@@ -598,23 +598,22 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const fade = useScrollFade(scroll, 24);
   const header = (
     <SidebarHeader className={cn("py-3", headerClassName, iconCollapsed && "items-center px-0")} style={headerStyle}>
-      {(!iconCollapsed || !hasExternalTrigger) && <div className={cn("flex h-8 items-center text-body font-semibold", !iconCollapsed && "justify-between px-2")}>
-        {!iconCollapsed && <span>{PRODUCT_NAME}</span>}
-        {!hasExternalTrigger && (iconCollapsed ? <Tooltip>
+      {!hasExternalTrigger && <div className={cn("flex h-8 items-center", !iconCollapsed && "justify-end px-2")}>
+        {iconCollapsed ? <Tooltip>
           <TooltipTrigger data-slot="sidebar-trigger" render={<SidebarTrigger className="hidden lg:inline-flex pointer-coarse:size-11" />} />
           <TooltipContent side="right">{ui(($) => $.toggle_sidebar)}</TooltipContent>
-        </Tooltip> : <SidebarTrigger className="hidden lg:inline-flex pointer-coarse:size-11" />)}
+        </Tooltip> : <SidebarTrigger className="hidden lg:inline-flex pointer-coarse:size-11" />}
       </div>}
       {!iconCollapsed && activeWorkspace && searchSlot && <SidebarMenu><SidebarMenuItem>{searchSlot}</SidebarMenuItem></SidebarMenu>}
     </SidebarHeader>
   );
+  const collaborationNavigation = <CollaborationNavigation key="collaboration" workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
   const directory = <>
-    <CollaborationNavigation workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />
     <div data-sidebar-scope="workspace" className="min-w-0">
-      {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} pickerProps={pickerProps} overflow={overflow} /> : <>
+      {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} pickerProps={pickerProps} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
         <WorkspacePicker {...pickerProps} />
         <SidebarWorkspaceActions workspace={workspace} workspaceActive={false} />
-        {workspace && <WorkspacePreview workspace={workspace} overflow={overflow} />}
+        {workspace && <WorkspacePreview workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} />}
       </>}
       {!workspace && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}><SidebarGroupContent>
         {workspaceListUnavailable ? <SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={onRetryWorkspaces}>
@@ -623,6 +622,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
         {iconCollapsed && <SidebarMore {...overflow} />}
       </SidebarGroupContent></SidebarGroup>}
     </div>
+    {!workspace && collaborationNavigation}
   </>;
   return <><Sidebar variant="inset" collapsible="icon" compactInitialFocus={() => {
     const requested = restoreCollaborationFocus.current;
@@ -1006,10 +1006,11 @@ function SidebarMore({ workspace, personalCounts, pinned, iterationEnabled = fal
   </DropdownMenu></SidebarMenuItem></SidebarMenu>;
 }
 
-function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute = false, iterationEnabled = false, triageEnabled = false, triageCount, overflow }: {
+function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute = false, iterationEnabled = false, triageEnabled = false, triageCount, overflow, collaborationNavigation }: {
   workspace: Workspace; personalCounts?: { inbox: number }; pinned?: React.ReactNode; isActivePinnedRoute?: boolean;
   iterationEnabled?: boolean; triageEnabled?: boolean; triageCount?: number;
   overflow: SidebarOverflowProps;
+  collaborationNavigation: React.ReactNode;
 }) {
   const { t } = useT("layout");
   const { pathname } = useNavigation();
@@ -1024,31 +1025,32 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
       isActive={!(!iconCollapsed && isActivePinnedRoute && (item.key === "issues" || item.key === "projects")) && isNavActive(pathname, href)}
       trailing={count !== undefined && (count > 0 || item.key === "triage") ? <CappedNumberFlow value={count} animated={false} className="ml-auto text-caption" /> : undefined} />;
   })}</SidebarMenu>;
-  if (iconCollapsed) return <SidebarGroup className="items-center px-0"><SidebarGroupContent>
+  if (iconCollapsed) return <><SidebarGroup className="items-center px-0"><SidebarGroupContent>
     {renderRows(commonNav)}
     <SidebarMore {...overflow} workspace={workspace} personalCounts={personalCounts} pinned={pinned} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} triageCount={triageCount} />
-  </SidebarGroupContent></SidebarGroup>;
+  </SidebarGroupContent></SidebarGroup>{collaborationNavigation}</>;
   return <>
     {pinned}
     <NavigationGroup group="work" label={t(($) => $.sidebar.work_group)} active={workNav.some((item) => isNavActive(pathname, p[item.key]()))}>
       {renderRows(workNav.filter((item) => (item.key !== "iterations" || iterationEnabled) && (item.key !== "triage" || triageEnabled)))}
     </NavigationGroup>
     <NavigationGroup group="ai" label={t(($) => $.sidebar.ai_team_group)} active={aiTeamNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(aiTeamNav)}</NavigationGroup>
+    {collaborationNavigation}
     <NavigationGroup group="resources" label={t(($) => $.sidebar.resources_group)} active={resourceNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(resourceNav)}</NavigationGroup>
   </>;
 }
 
 /** Cached capabilities may reveal links, but account scope never requests them. */
-function WorkspacePreview({ workspace, overflow }: { workspace: Workspace; overflow: SidebarOverflowProps }) {
+function WorkspacePreview({ workspace, overflow, collaborationNavigation }: { workspace: Workspace; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
   const { data: iteration } = useQuery({ ...iterationCapabilitiesOptions(workspace.id), enabled: false });
   const { data: triage } = useQuery({ ...triageSettingsOptions(workspace.id), enabled: false });
-  return <WorkspaceLinks workspace={workspace} overflow={overflow}
+  return <WorkspaceLinks workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation}
     iterationEnabled={iteration?.supported === true && iteration.manual === true && iteration.enabled === true}
     triageEnabled={triage?.enabled === true} />;
 }
 
 /** Workspace hooks and implicit-header mutations mount only under the active route. */
-function WorkspaceNavigation({ workspace, pickerProps, overflow }: { workspace: Workspace; pickerProps: WorkspacePickerProps; overflow: SidebarOverflowProps }) {
+function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNavigation }: { workspace: Workspace; pickerProps: WorkspacePickerProps; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
   const { t } = useT("layout");
   const { pathname } = useNavigation();
   const userId = useAuthStore((state) => state.user?.id);
@@ -1179,7 +1181,7 @@ function WorkspaceNavigation({ workspace, pickerProps, overflow }: { workspace: 
   return <>
     <WorkspacePicker {...pickerProps} otherUnread={otherWorkspaceUnread} unreadIds={unreadWsIds} />
     <SidebarWorkspaceActions workspace={workspace} workspaceActive inboxUnread={unreadCount} />
-    <WorkspaceLinks workspace={workspace} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow}
+    <WorkspaceLinks workspace={workspace} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
       iterationEnabled={iterationCapability?.supported === true && iterationCapability.manual === true && iterationCapability.enabled === true}
       triageEnabled={triageSettings?.enabled === true} triageCount={triageCounts?.ready} />
   </>;
