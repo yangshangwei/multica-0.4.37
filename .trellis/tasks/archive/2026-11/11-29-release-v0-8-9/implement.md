@@ -9,7 +9,7 @@
 - [x] 独立审查 39 份实际产物及原始验收凭据；36 份新增资产已上传正式 Release，3 份既有 changelog 保持原样，39 份远端尺寸及摘要与本地一致。
 - [x] 两份最终回执已最后上传；GitHub 与本地最终 41 份资产的名称集合、大小及 SHA256 完全一致，未覆盖冲突资产。
 - [x] 最终在线独立复核 PASS，无阻塞项；41 份实际下载、远端标签及资产状态复核见 research/final-publication-review.md。
-- [ ] 任务归档、会话记录。
+- [x] 任务于 2026-11-30 归档，当前会话任务指针已清除；会话记录见 .trellis/workspace/artisan/journal-4.md 的 Session 205。
 
 验收依据：当前 SHA CI、Release verify/vulnerability gate；原生 Windows lifecycle；真实 Docker 升级；归档结构和 embedded changelog/版本/架构；源文件差异审核；本地与 GitHub 资产 SHA256。
 

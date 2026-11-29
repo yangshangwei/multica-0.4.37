@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 196
-- **Last Active**: 2026-11-26
+- **Total Sessions**: 205
+- **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~837 | Active |
+| `journal-4.md` | ~872 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 205 | 2026-11-30 | 完成 v0.8.9 离线服务端与 Windows 发布验收 | `ebb42e4f6` | `main` |
 | 196 | 2026-11-26 | Complete V0.8.8 verified offline and Windows delivery | `d2c9240eaf9f768446faba93cac625bd63e9cf53` | `main` |
 | 195 | 2026-11-25 | Ship categorized issue mention discovery | `f0a64fdf33a276b1411a7b7fe395908ed58c3dd9` | `main` |
 | 194 | 2026-11-24 | Complete cross-workspace integration into main | `904160af8`, `ee38e36e8`, `f878b88bf`, `46b045167`, `662d66943`, `0302e4cb9` | `main` |

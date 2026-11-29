@@ -835,3 +835,38 @@ Released v0.8.8 with 40 matching local and GitHub assets. Formal Linux password/
 ### Status
 
 [OK] **Completed**
+
+
+## Session 205: 完成 v0.8.9 离线服务端与 Windows 发布验收
+<!-- trellis-session: v=2 fp=a130908f3410b94d -->
+
+**Date**: 2026-11-30
+**Task**: 完成 v0.8.9 离线服务端与 Windows 发布验收
+**Branch**: `main`
+
+### Summary
+
+v0.8.9 已发布至 fork GitHub Release：冻结源码 b22bec26b，41 份资产实际完整下载并与本地一致，下载校验清单 40/40；两次产物审查及最终在线复核 PASS。任务已归档，保留所有验收边界。
+
+### Main Changes
+
+- 交付 Linux amd64 离线升级包、Windows x64 原生安装包及更新元数据、中文升级与差异说明、来源与校验回执；未改运行时源码、依赖或下载服务代码。
+- 36 份新载荷上传、3 份既有相同 changelog 保留，2 份最终回执最后发布；无冲突覆盖、移动标签或 Windows 重建。
+- 审计记录位于 .trellis/tasks/archive/2026-11/11-29-release-v0-8-9；公开交付位于 dist/release/v0.8.9。三个收尾提交仅限任务证据、归档及会话记录，不推送。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ebb42e4f6` | chore(release): preserve evidence for reproducible v0.8.9 delivery |
+
+### Testing
+
+- [OK] 冻结 SHA 的 Main CI 46270690528、Windows 46271476253、Release 46276449159 均成功；真实漏洞扫描通过且旁路跳过。此收尾未重复构建或运行产品测试。
+- [OK] 正式服务端包 v0.8.8 password/device 两种实际升级、身份/配置/数据保留、备份恢复、重启与故障闸门通过；原生 Windows 安装、覆盖升级、卸载重装和 knowledge OFF 协作通过。
+- [OK] 41 份 GitHub 实际下载及清单 40/40、最终独立复核 PASS；收尾复查 JSON/JSONL、保留证据与回执哈希、文件名和大小、凭据模式及 git diff --check。
+- [OK] 边界：Windows 未签名；旧业务状态保留、自动/差分更新、knowledge ON、Namespace、付费提供商、客户内网/物理 Linux 及离线证书信任未验证。服务端仅构建阶段使用已披露的 4 GiB Node 堆限制，运行镜像无新增 NODE_OPTIONS。
+
+### Status
+
+[OK] **Completed**
