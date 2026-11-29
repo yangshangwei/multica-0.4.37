@@ -762,6 +762,12 @@ it("reveals collaboration on account routes and resets manual collapse on a new 
   expect(useSidebarPreferences.getState().groups.collaboration).toBe(false);
   await userEvent.click(screen.getByRole("button", { name: "Collapse collaboration navigation" }));
   expect(screen.getByRole("button", { name: "Expand collaboration navigation" })).toHaveAttribute("aria-expanded", "false");
+  sidebarState.state = "collapsed";
+  view.rerender(<AppSidebar />);
+  expect(screen.queryByRole("button", { name: "Expand collaboration navigation" })).not.toBeInTheDocument();
+  sidebarState.state = "expanded";
+  view.rerender(<AppSidebar />);
+  expect(screen.getByRole("button", { name: "Expand collaboration navigation" })).toHaveAttribute("aria-expanded", "false");
   navigation.current = { pathname: "/account", search: "view=participating&issue=00000000-0000-4000-8000-000000000001" };
   view.rerender(<AppSidebar />);
   expect(screen.getByRole("button", { name: "Collapse collaboration navigation" })).toHaveAttribute("aria-expanded", "true");
@@ -808,11 +814,26 @@ it("keeps Notifications selected for an archived notification detail without sel
   expect(screen.getByRole("status", { name: "Collaboration notifications 3 unread" })).toHaveTextContent("3");
 });
 
-it("exposes explicit collaboration views before workspace navigation", () => {
-  const { container } = renderWithI18n(<AppSidebar />);
-  fireEvent.click(screen.getByRole("button", { name: "Expand collaboration navigation" }));
+it.each(["workspace", "account"])("places collaboration between AI Team and Resources & connections in %s scope", (scope) => {
+  const workspace: Workspace = {
+    id: "ws-1", name: "Acme", slug: "acme", description: null, context: null,
+    settings: {}, repos: [], issue_prefix: "ACME", avatar_url: null,
+    created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
+  };
+  if (scope === "account") navigation.current = { pathname: "/account", search: "view=participating" };
+  const { container } = renderWithI18n(<AppSidebar {...(scope === "account" ? { navigationWorkspace: workspace } : {})} />);
+  const expand = screen.queryByRole("button", { name: "Expand collaboration navigation" });
+  if (expand) fireEvent.click(expand);
+  const aiTeam = screen.getByRole("button", { name: "AI Team" });
+  const collaboration = screen.getByRole("button", { name: "Collapse collaboration navigation" });
+  const resources = screen.getByRole("button", { name: "Resources & connections" });
+  expect(aiTeam.compareDocumentPosition(collaboration) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(collaboration.compareDocumentPosition(resources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const links = Array.from(container.querySelectorAll("[data-href]"), (link) => link.getAttribute("data-href"));
-  expect(links.slice(0, 3)).toEqual(["/account?view=current", "/account?view=participating", "/account?view=notifications&filter=unread"]);
+  const collaborationIndex = links.indexOf("/account?view=current");
+  expect(links.slice(collaborationIndex, collaborationIndex + 3)).toEqual([
+    "/account?view=current", "/account?view=participating", "/account?view=notifications&filter=unread",
+  ]);
   expect(screen.getByRole("navigation", { name: "Application navigation" })).toBeInTheDocument();
 });
 
@@ -1189,8 +1210,8 @@ describe("start-work navigation — AI Chat", () => {
   });
 });
 
-// The four sections and their order ARE the sidebar's information architecture:
-// personal → pinned → Work → AI Team, with Analytics and Settings parked in the
+// The sections and their order ARE the sidebar's information architecture:
+// personal → pinned → Work → AI Team → Collaboration → Resources, with Analytics and Settings in the
 // footer. The SidebarGroup primitives are mocked to fragments here, so document
 // order of the rendered links is what proves group membership. The group *labels*
 // are not asserted: `t($ => $.sidebar.work_group)` is typechecked against
@@ -1229,10 +1250,6 @@ describe("nav structure", () => {
     const { container } = render(<AppSidebar />);
     fireEvent.click(screen.getByRole("button", { name: "Expand collaboration navigation" }));
     expect(navHrefs(container)).toEqual([
-      // account collaboration
-      "/account?view=current",
-      "/account?view=participating",
-      "/account?view=notifications&filter=unread",
       // workspace actions
       "/acme/chat",
       // personal
@@ -1245,6 +1262,10 @@ describe("nav structure", () => {
       "/acme/agents",
       "/acme/squads",
       "/acme/autopilots",
+      // account collaboration
+      "/account?view=current",
+      "/account?view=participating",
+      "/account?view=notifications&filter=unread",
       // Resources & connections
       "/acme/skills",
       "/acme/mcp",

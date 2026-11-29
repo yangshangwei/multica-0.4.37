@@ -55,7 +55,14 @@ and task links keep explicit path/query/fragment semantics. Group disclosure
 only changes its open state; it never navigates. Do not send a default issue/list
 path to a global resume operation.
 
-In complete navigation, Collaboration appears above Workspace in the shared left directory. Its fresh
+The shared sidebar header omits the Multica wordmark and its dedicated row.
+Keep search and the sidebar toggle available; platform-provided controls and
+Desktop drag clearance retain their existing ownership.
+
+In complete navigation, Collaboration appears after AI Team and before Resources
+& connections, both in the active workspace and in an account workspace preview.
+Without a displayed workspace, it remains available below the workspace picker
+and empty/retry state. This visual position does not change its account scope. Its fresh
 preference is collapsed, presenting a single quiet heading with a neutral Beta
 marker. The heading is one native disclosure button: clicking its title,
 Beta marker, unread count, arrow or remaining row space toggles the directory
@@ -264,7 +271,7 @@ Resize begins only in expanded noncompact presentation. Folding, compact
 transition or unmount cancels live inline width previews without committing
 them. Icon content can scroll vertically in short windows; coarse icon controls
 retain centered 16px icons in 44px targets inside the same 64px rail. Compact
-complete navigation puts its header (brand and search) and directory, including
+complete navigation puts its header (search and available toggle) and directory, including
 the workspace action row, in one
 `SidebarContent` scrollport, with a nonshrinking content wrapper; the footer stays
 outside. Fixing a tall compact header outside the only directory scroller can
