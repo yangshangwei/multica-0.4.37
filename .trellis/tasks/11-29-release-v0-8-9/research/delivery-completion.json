@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "status": "verified",
+  "version": "v0.8.9",
+  "baseline": "v0.8.8",
+  "source_commit": "b22bec26b71a1977d942313298c8b169cd622f6c",
+  "baseline_commit": "d2c9240eaf9f768446faba93cac625bd63e9cf53",
+  "repository": "yangshangwei/multica-0.4.37",
+  "release_url": "https://github.com/yangshangwei/multica-0.4.37/releases/tag/v0.8.9",
+  "verified_at": "2026-11-29T16:56:30.985518+00:00",
+  "main_ci": 46270690528,
+  "windows_ci": 46271476253,
+  "release_ci": 46276449159,
+  "live_vulnerability_scan": "passed_without_bypass",
+  "runtime_source_changed": false,
+  "payloads_fully_downloaded": 39,
+  "all_assets_including_receipts_fully_downloaded": 41,
+  "downloaded_manifest_entries_verified": 40,
+  "final_remote_local_asset_sets_sizes_sha256_equal": true,
+  "conflicting_remote_assets_overwritten": false,
+  "server_archive_sha256": "b96ab594bb907364a4dc3ccbb02092226d9f728de03b27aede2ef54824e004df",
+  "windows_installer_sha256": "595a0987dfa183bde4384524402fdecfbd40d6e402c3ef2ea20abe8267cf27ee",
+  "final_receipt_sha256": "f87ba592cf691a8a26f9a7f5a8e2e7af77e41dbf06031efcb60602a60d3a1be6",
+  "checksum_manifest_sha256": "8284feac82f32036b5b264fff99d98dc1ca410ac3ec76e5cf7d28b7a4aaa8dd8",
+  "shared_spec_update": "Not required: existing offline-delivery and changelog-release-flow contracts already cover all measured release procedures.",
+  "final_publication_review": "research/final-publication-review.md",
+  "final_publication_review_status": "passed_no_blocking_findings",
+  "limits": [
+    "Unsigned Windows build: no Authenticode/SmartScreen/offline certificate trust acceptance.",
+    "Actual native installer upgrade baseline is 0.8.8. Pre-upgrade user business state retention and automatic updater were not tested in this run.",
+    "Installed collaboration knowledge OFF tested; knowledge ON, Namespace and paid providers untested.",
+    "Hosted Windows runner does not establish customer intranet hardware acceptance.",
+    "Blockmap gzip/structure/size coverage and transport hashes verified; per-block checksum algorithm not independently recalculated.",
+    "Local Docker amd64 and headless Chromium do not establish customer intranet acceptance.",
+    "Real customer intranet, physical Linux host, commercial provider accounts and Namespace runtime are not represented by this fixture.",
+    "Historical-source preflight remains separately scoped; full retained-data package upgrade was run only from actual v0.8.8.",
+    "Conditional migration accounting does not prove all optional extension branches; report actual extensions and valid fallback indexes.",
+    "Windows native evidence belongs to its separate source-bound workflow and is not claimed by this server receipt."
+  ],
+  "assets": [
+    {
+      "name": "BUILD-VERIFICATION-v0.8.9.zh-CN.md",
+      "bytes": 4132,
+      "sha256": "798e140145ddfe27413f15654161918047916de51951fc392dc739f6bddebab0",
+      "github_asset_id": 809088877,
+      "github_digest_matches": true
+    },
+    {
+      "name": "CONFIG-CHANGES-v0.8.9.zh-CN.md",
+      "bytes": 5140,
+      "sha256": "68973edb61492e298cc74b0e7b0c86c22eeba36239e7ad4b80519f56546c12e7",
+      "github_asset_id": 809089243,
+      "github_digest_matches": true
+    },
+    {
+      "name": "CONFIG-INVENTORY-v0.8.9.json",
+      "bytes": 4753,
+      "sha256": "ceb4c3c90998dcf69b997537eb5bff4164eb270ad2a874ace4b95919cd5b3805",
+      "github_asset_id": 809089534,
+      "github_digest_matches": true
+    },
+    {
+      "name": "FINAL-VERIFICATION.json",
+      "bytes": 12649,
+      "sha256": "f87ba592cf691a8a26f9a7f5a8e2e7af77e41dbf06031efcb60602a60d3a1be6",
+      "github_asset_id": 809124420,
+      "github_digest_matches": true
+    },
+    {
+      "name": "README-v0.8.9.zh-CN.md",
+      "bytes": 3102,
+      "sha256": "4634260e595a2f0d9cc0f90a494b050a382134da38dbd025f0d8437d6898bd18",
+      "github_asset_id": 809089727,
+      "github_digest_matches": true
+    },
+    {
+      "name": "RELEASE-NOTES-v0.8.9.zh-CN.md",
+      "bytes": 2465,
+      "sha256": "c247c4f021f950ca0d5689df140659447b82365c45c5464c54818dcbc0230abb",
+      "github_asset_id": 809089997,
+      "github_digest_matches": true
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 3836,
+      "sha256": "8284feac82f32036b5b264fff99d98dc1ca410ac3ec76e5cf7d28b7a4aaa8dd8",
+      "github_asset_id": 809124958,
+      "github_digest_matches": true
+    },
+    {
+      "name": "SQL-AUDIT-v0.8.9.zh-CN.md",
+      "bytes": 1972,
+      "sha256": "efe3fe0fb156aaba9593aaaf131cd14a8a777d8dafcc29aac50c4c0a0dbe37e8",
+      "github_asset_id": 809090309,
+      "github_digest_matches": true
+    },
+    {
+      "name": "SQL-INVENTORY-v0.8.9.json",
+      "bytes": 761409,
+      "sha256": "6f00d885885804acf25403846ccd2fca4b7c4a2f73b70017d2d46e08193c8cde",
+      "github_asset_id": 809090629,
+      "github_digest_matches": true
+    },
+    {
+      "name": "SQL-SHA256SUMS-v0.8.9.txt",
+      "bytes": 235345,
+      "sha256": "7d2eb34bc1b62727f8eb83a76ea66ce5d924ac818d7ba1c2af8a504a09e8ef97",
+      "github_asset_id": 809091022,
+      "github_digest_matches": true
+    },
+    {
+      "name": "UPGRADE-v0.8.9.zh-CN.md",
+      "bytes": 12563,
+      "sha256": "a090dfce7fefb113a1a9eace851e834594b2893b7f3bb6e7488be294020993ec",
+      "github_asset_id": 809091376,
+      "github_digest_matches": true
+    },
+    {
+      "name": "admin-resource-publishing.zh-CN.md",
+      "bytes": 4931,
+      "sha256": "e0585804ca33917a30c52f0eb574159105ba8fc961dca927db7515bb338ef2bc",
+      "github_asset_id": 809091753,
+      "github_digest_matches": true
+    },
+    {
+      "name": "build-source.json",
+      "bytes": 3876,
+      "sha256": "32d8e8b17af8a601bda36fb32b3492139019c93c575109f19b61cf33e3a04e0c",
+      "github_asset_id": 809092046,
+      "github_digest_matches": true
+    },
+    {
+      "name": "changelog-metadata.json",
+      "bytes": 546,
+      "sha256": "649eaee0b2d67fb110ff4d28933cddf8aadc0912645c0e558035c5ae5c7e0e7d",
+      "github_asset_id": 809011101,
+      "github_digest_matches": true
+    },
+    {
+      "name": "changelog.json",
+      "bytes": 132470,
+      "sha256": "238d5fffe7d25a87f555673f79ae584cc22cd08d3e3ddde591027f743470a636",
+      "github_asset_id": 809011052,
+      "github_digest_matches": true
+    },
+    {
+      "name": "changelog.md",
+      "bytes": 463,
+      "sha256": "2844dcee7a80b40f5d2669f849ee772576d0f37318be8977ba29d370ec969fa4",
+      "github_asset_id": 809011068,
+      "github_digest_matches": true
+    },
+    {
+      "name": "desktop-intranet-update-runbook.zh-CN.md",
+      "bytes": 38179,
+      "sha256": "c4b65f75a5c54a95c69b4480f5c290614f112414a0908a52dd0839cfa89e7414",
+      "github_asset_id": 809092456,
+      "github_digest_matches": true
+    },
+    {
+      "name": "download.json",
+      "bytes": 161,
+      "sha256": "fc27884d655658614b689a4261848efd810a8dcd7d23265542cf156631c964c4",
+      "github_asset_id": 809092708,
+      "github_digest_matches": true
+    },
+    {
+      "name": "latest.yml",
+      "bytes": 371,
+      "sha256": "8c3bff3ff018906e8a53522bef85692bc15fcdea40496cff52f569579f2a7740",
+      "github_asset_id": 809092976,
+      "github_digest_matches": true
+    },
+    {
+      "name": "linux-cli-provenance.json",
+      "bytes": 1843,
+      "sha256": "814a9a545dfaf74492afc74c07de97cfde430552a0a44b05cea993c33d99671c",
+      "github_asset_id": 809093293,
+      "github_digest_matches": true
+    },
+    {
+      "name": "mcp-catalog-publishing.md",
+      "bytes": 21404,
+      "sha256": "e46ce4d4a3020d6d1f08e232d30310397ae6e303b662db45801b940476e1e52d",
+      "github_asset_id": 809093533,
+      "github_digest_matches": true
+    },
+    {
+      "name": "mcp-intranet-setup.md",
+      "bytes": 6133,
+      "sha256": "a9e0cc0a012faff20db045febce3d3383dcaf3aee9a29206f3657dac7f65929a",
+      "github_asset_id": 809093812,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-cli-0.8.9-linux-amd64.tar.gz",
+      "bytes": 9255254,
+      "sha256": "3461ecf9817c4d5b1afcda12fc09f462db0102c76e870f5ed749e9c5095f0996",
+      "github_asset_id": 809094347,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-cli-0.8.9-linux-amd64.tar.gz.sha256",
+      "bytes": 103,
+      "sha256": "1e0e413b77b8f67378613c560c5ed188aea5ed18669b5c01aedd755a9c7fcf25",
+      "github_asset_id": 809094704,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-cli-0.8.9-windows-amd64.zip",
+      "bytes": 17918409,
+      "sha256": "74ef986400143ab86db5f20c9066ae08d8ae33b31151609575c095948c6419c8",
+      "github_asset_id": 809094923,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-cli-0.8.9-windows-amd64.zip.sha256",
+      "bytes": 102,
+      "sha256": "844c1ccf5c336b448d3f58e446fd30876e37a63d1ebe4e8de6583915272b649d",
+      "github_asset_id": 809095356,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-desktop-0.8.9-windows-x64.exe",
+      "bytes": 181995607,
+      "sha256": "595a0987dfa183bde4384524402fdecfbd40d6e402c3ef2ea20abe8267cf27ee",
+      "github_asset_id": 809095755,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-desktop-0.8.9-windows-x64.exe.blockmap",
+      "bytes": 191811,
+      "sha256": "c38412249974593725a098d7a776159e1f5ce23231f2eeb95f93fc9bc7a8deaa",
+      "github_asset_id": 809097902,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-desktop-0.8.9-windows-x64.exe.sha256",
+      "bytes": 104,
+      "sha256": "159f6b15c20e2ea267b82c254404d3ca149df133b59afa5ef851b55b5e3f88e8",
+      "github_asset_id": 809098398,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-server-upgrade-v0.8.9-linux-amd64.tar.gz",
+      "bytes": 308029219,
+      "sha256": "b96ab594bb907364a4dc3ccbb02092226d9f728de03b27aede2ef54824e004df",
+      "github_asset_id": 809098767,
+      "github_digest_matches": true
+    },
+    {
+      "name": "multica-server-upgrade-v0.8.9-linux-amd64.tar.gz.sha256",
+      "bytes": 115,
+      "sha256": "eaa0b3160716af937ce6a0d3fcad30aa7283c8ebd99995513c7772474912f3f6",
+      "github_asset_id": 809102659,
+      "github_digest_matches": true
+    },
+    {
+      "name": "offline-upgrade.zh-CN.md",
+      "bytes": 52906,
+      "sha256": "47de6290715cb1dd601f665f72f72b484c0ae41177480232e9ade331f6bcdb7b",
+      "github_asset_id": 809102983,
+      "github_digest_matches": true
+    },
+    {
+      "name": "release-ci-verification.json",
+      "bytes": 2932,
+      "sha256": "dcedd86adb3205474e4d351b397caadad3d4d158055c270a9be9daa6d2dd166f",
+      "github_asset_id": 809103331,
+      "github_digest_matches": true
+    },
+    {
+      "name": "saved-images-verification.json",
+      "bytes": 1412,
+      "sha256": "08f06604cdd46977e1c0907548269ba3d7a9564db3195e261b1faf5c6ab21acc",
+      "github_asset_id": 809103626,
+      "github_digest_matches": true
+    },
+    {
+      "name": "server-build-verification.json",
+      "bytes": 2871,
+      "sha256": "1015b26b0d868a57a553dcae521da861c31b1fc0109afc520eff3e63ee8ba1d8",
+      "github_asset_id": 809103926,
+      "github_digest_matches": true
+    },
+    {
+      "name": "server-package-verification.json",
+      "bytes": 4491,
+      "sha256": "9c4fb6963207afe86c81aa8593603d8dcca36b15ba3e490b011bd514455ca0c0",
+      "github_asset_id": 809104165,
+      "github_digest_matches": true
+    },
+    {
+      "name": "server-toolchain-verification.json",
+      "bytes": 22235,
+      "sha256": "a81521f0a5185f5531296b4ab67521f995a9244935b90342b65f637398485f47",
+      "github_asset_id": 809104443,
+      "github_digest_matches": true
+    },
+    {
+      "name": "server-verification.json",
+      "bytes": 7704,
+      "sha256": "c3f108cb265ae1bb7ffcca91d319777aee837a0f79be74a1da4c64b886fa26a4",
+      "github_asset_id": 809104705,
+      "github_digest_matches": true
+    },
+    {
+      "name": "upgrade-delta.json",
+      "bytes": 589,
+      "sha256": "ebea978590f79515378955699fbacdbe574314ecba9e3c439daf108447850100",
+      "github_asset_id": 809104982,
+      "github_digest_matches": true
+    },
+    {
+      "name": "windows-cli-provenance.json",
+      "bytes": 651,
+      "sha256": "f194b5332e68ce2346e029504f5426bf6dbaeb3b0038c90b1b045d795065b924",
+      "github_asset_id": 809105176,
+      "github_digest_matches": true
+    },
+    {
+      "name": "windows-verification.json",
+      "bytes": 3314,
+      "sha256": "42ecc5cc34a31a5b772dd7e17271d628cdf18848bcd2a23e39744b390dbfb293",
+      "github_asset_id": 809105548,
+      "github_digest_matches": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"file": "CLAUDE.md", "reason": "Repository contract"}
+{"file": ".trellis/spec/guides/changelog-release-flow.md", "reason": "Immutable provenance and publication"}
+{"file": ".github/RELEASING.md", "reason": "Release and native Windows workflow"}
+{"file": "docs/offline-upgrade.zh-CN.md", "reason": "Offline upgrade and authentication"}
+{"file": "docs/desktop-intranet-update-runbook.zh-CN.md", "reason": "Update service delivery"}

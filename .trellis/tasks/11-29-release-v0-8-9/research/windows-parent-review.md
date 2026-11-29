@@ -1,0 +1,1 @@
+Independent parent verification: all four public Windows artifact SHA256 values match native-bound report. Standalone ZIP CRC passes and extracted CLI SHA256 matches verified native payload. Baseline 0.8.8 and frozen full commit match. Signing/business-state retention/automatic update explicitly not claimed.
