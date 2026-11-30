@@ -2,8 +2,42 @@
   "page": {
     "breadcrumb": "我的任务",
     "workspace_fallback": "工作空间",
-    "empty_title": "没有分配给你的任务",
-    "empty_description": "你创建或被分配到的任务会显示在这里。"
+    "empty_title": "当前视图中暂无任务",
+    "empty_description": "你可以切换分类或视图，查看其他相关任务。"
+  },
+  "welcome": {
+    "title": "与你相关的任务，在这里跟进",
+    "description": "分配给你的、你创建的，以及与你的智能体和 AI小队相关的任务，都在这里。切换上方分类，专注处理眼前的工作。",
+    "docs": "查看任务指南",
+    "empty": {
+      "all": "暂时没有与你相关的任务。",
+      "assigned": "暂时没有分配给你的任务。",
+      "created": "你还没有创建任务。",
+      "agents": "暂时没有相关的智能体或 AI小队任务。"
+    },
+    "steps": {
+      "assigned": {
+        "title": "安排自己的下一步",
+        "description": "在“已分配”中查看由你负责的任务，安排处理顺序。"
+      },
+      "created": {
+        "title": "跟进自己发起的工作",
+        "description": "在“我创建的”中持续跟进任务，即使已经交给其他人处理。"
+      },
+      "agents": {
+        "title": "与智能体和 AI小队一起推进",
+        "description": "跟进分配给你的智能体，以及你或你的智能体参与的 AI小队的任务。"
+      }
+    },
+    "example_label": "任务示例",
+    "example_title": "与你相关的工作",
+    "example_description": "你、智能体与 AI小队，共同推进",
+    "examples": {
+      "member": { "title": "确认新版注册流程", "assignee": "你" },
+      "agent": { "title": "实现注册表单校验", "assignee": "开发智能体" },
+      "squad": { "title": "完成注册流程验收", "assignee": "测试 AI小队" }
+    },
+    "example_caption": "以上仅为示例。打开真实任务后，你可以查看进度、参与讨论、确认结果。"
   },
   "header": {
     "scope": {
