@@ -231,9 +231,9 @@ test.describe("selectively merged upstream regressions", () => {
         await expect(row).toBeVisible();
         await expect(triggers).toHaveCount(1);
         await triggers.click();
-        await expect(page.getByRole("dialog", { name: "Sidebar", exact: true })).toBeVisible();
+        await expect(page.getByRole("dialog", { name: "Application navigation", exact: true })).toBeVisible();
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog", { name: "Sidebar", exact: true })).toBeHidden();
+        await expect(page.getByRole("dialog", { name: "Application navigation", exact: true })).toBeHidden();
       }
       await page.screenshot({ path: info.outputPath("inbox-compact-390.png"), animations: "disabled" });
     } finally {

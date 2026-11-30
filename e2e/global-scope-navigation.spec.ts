@@ -98,7 +98,7 @@ async function expectStartWork(page: Page, workspace: Workspace, locale: "en" | 
   const group = navigation.getByRole("group", { name: chinese ? "开始工作" : "Start work", exact: true });
   const newIssue = group.getByRole("button", { name: chinese ? "新建任务" : "New Issue", exact: true });
   const collaboration = navigation.getByRole("button", { name: chinese ? "发起协作" : "Start collaboration", exact: true });
-  const chat = group.getByRole("link", { name: chinese ? "AI 对话" : "AI Chat", exact: true });
+  const chat = navigation.getByRole("link", { name: chinese ? "AI 对话" : "AI Chat", exact: true });
   await expect(group).toBeVisible();
   await expect(newIssue).toBeVisible();
   await expect(newIssue).toBeEnabled();
@@ -121,7 +121,7 @@ async function expectStartWork(page: Page, workspace: Workspace, locale: "en" | 
   await expect(navigation.getByRole("button", { name: /^(New|新建)$/ })).toHaveCount(0);
   const bounds = await Promise.all([newIssue, collaboration, chat].map((control) => control.boundingBox()));
   expect(bounds.every((box) => box !== null)).toBe(true);
-  expect(bounds[1]!.y).toBeLessThan(bounds[0]!.y);
+  expect(bounds[1]!.y).toBeGreaterThanOrEqual(bounds[2]!.y + bounds[2]!.height);
   expect(bounds[0]!.y + bounds[0]!.height).toBeLessThanOrEqual(bounds[2]!.y);
   expect(Math.abs(bounds[0]!.x - bounds[2]!.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(bounds[0]!.width - bounds[2]!.width)).toBeLessThanOrEqual(1);
@@ -147,15 +147,20 @@ async function setSidebarTheme(page: Page, theme: "light" | "dark" | "system") {
   }, theme)).toBe(true);
 }
 
-async function expectCompactStartWorkBounds(group: Locator, locale: "en" | "zh-Hans" = "en") {
+async function expectCompactStartWorkBounds(navigation: Locator, locale: "en" | "zh-Hans" = "en") {
   const labels = locale === "zh-Hans" ? ["新建任务", "AI 对话", "收件箱", "我的任务"] : ["New Issue", "AI Chat", "Inbox", "My Issues"];
-  const geometry = await group.locator("button, a").evaluateAll((controls, labelNames) => {
-    const bounds = (rect: DOMRect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
-      width: rect.width, height: rect.height });
-    return controls.map((control, index) => {
-      const name = labelNames[index];
+  const geometry = [];
+  for (const [index, name] of labels.entries()) {
+    const target = navigation.getByRole(index === 0 ? "button" : "link", { name, exact: true });
+    await target.scrollIntoViewIfNeeded();
+    geometry.push(await target.evaluate((control, name) => {
+      const bounds = (rect: DOMRect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        width: rect.width, height: rect.height });
       const labelRects: DOMRect[] = [];
       let labelClipped = false;
+      const clips: Array<{ tag: string; slot: string | null; className: string; overflowX: string; overflowY: string;
+        bounds: ReturnType<typeof bounds>; scrollTop: number; scrollLeft: number; clientHeight: number; scrollHeight: number;
+        clientWidth: number; scrollWidth: number; animations: string[] }> = [];
       const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (node.textContent?.trim() !== name) continue;
@@ -171,14 +176,19 @@ async function expectCompactStartWorkBounds(group: Locator, locale: "en" | "zh-H
             style.overflowX !== "visible" && (rect.left < clip.left - 1 || rect.right > clip.right + 1)
             || style.overflowY !== "visible" && (rect.top < clip.top - 1 || rect.bottom > clip.bottom + 1))) {
             labelClipped = true;
+            clips.push({ tag: ancestor.tagName, slot: ancestor.getAttribute("data-slot"), className: ancestor.getAttribute("class") ?? "",
+              overflowX: style.overflowX, overflowY: style.overflowY, bounds: bounds(clip),
+              scrollTop: ancestor.scrollTop, scrollLeft: ancestor.scrollLeft, clientHeight: ancestor.clientHeight,
+              scrollHeight: ancestor.scrollHeight, clientWidth: ancestor.clientWidth, scrollWidth: ancestor.scrollWidth,
+              animations: ancestor.getAnimations().map((animation) => `${animation.playState}:${animation.pending}`) });
           }
         }
       }
       return { name, control: bounds(control.getBoundingClientRect()), labels: labelRects.map(bounds),
-        labelClipped,
+        labelClipped, clips, fonts: document.fonts.status,
         viewport: { width: innerWidth, height: innerHeight }, coarse: matchMedia("(pointer: coarse)").matches };
-    });
-  }, labels);
+    }, name));
+  }
   expect(geometry).toHaveLength(labels.length);
   for (const row of geometry) {
     expect(row.control.width, `${row.name} must have a painted target`).toBeGreaterThan(0);
@@ -187,7 +197,7 @@ async function expectCompactStartWorkBounds(group: Locator, locale: "en" | "zh-H
     expect(row.control.top).toBeGreaterThanOrEqual(-1);
     expect(row.control.bottom).toBeLessThanOrEqual(row.viewport.height + 1);
     expect(row.labels.length, `${row.name} must retain its visible action text`).toBeGreaterThan(0);
-    expect(row.labelClipped, `${row.name} must remain readable inside its clipping ancestors`).toBe(false);
+    expect(row.labelClipped, `${row.name} must remain readable inside its clipping ancestors: ${JSON.stringify(row)}`).toBe(false);
     if (row.coarse) expect(row.control.height, `${row.name} needs a 44px coarse target`).toBeGreaterThanOrEqual(44);
   }
   return geometry;
@@ -252,9 +262,19 @@ for (const platform of ["Web", "Desktop"] as const) {
       const betaDescription = "For cross-workspace collaboration. This feature is in Beta, and some functionality is still being developed.";
       const collaborationHeading = collaborationDirectory.getByRole("button", { name: "Expand collaboration navigation", exact: true });
       await expect(collaborationHeading).toHaveAttribute("aria-expanded", "false");
-      await expect.poll(() => collaborationHeading.evaluate((element) =>
-        Math.abs(element.getBoundingClientRect().width - element.parentElement!.getBoundingClientRect().width)),
-      { message: "The collaboration heading must cover the complete menu row" }).toBeLessThan(1);
+      await expect.poll(() => collaborationHeading.evaluate((element) => {
+        const row = element.parentElement!;
+        const creation = row.querySelector('[aria-label="Start collaboration"]');
+        if (!creation) return false;
+        const headingBounds = element.getBoundingClientRect();
+        const creationBounds = creation.getBoundingClientRect();
+        const rowBounds = row.getBoundingClientRect();
+        const gap = Number.parseFloat(getComputedStyle(row).columnGap);
+        return headingBounds.width > 0 && creationBounds.width > 0
+          && Math.abs(headingBounds.left - rowBounds.left) < 1
+          && Math.abs(creationBounds.right - rowBounds.right) < 1
+          && Math.abs(creationBounds.left - headingBounds.right - gap) < 1;
+      }), { message: "The disclosure and separate creation button must cover their menu row without overlap" }).toBe(true);
       await expect(collaborationDirectory.getByRole("link", { name: "Participating", exact: true })).toHaveCount(0);
       await expect(collaborationDirectory.getByText("Beta", { exact: true })).toBeVisible();
 
@@ -539,7 +559,7 @@ for (const platform of ["Web", "Desktop"] as const) {
       await compactStartWork.newIssue.focus();
       await page.keyboard.press("Tab");
       await expect(compactStartWork.chat).toBeFocused();
-      const compactStartWorkBounds = await expectCompactStartWorkBounds(compactStartWork.group);
+      const compactStartWorkBounds = await expectCompactStartWorkBounds(compactNavigation);
       await testInfo.attach("start-work-compact-en-geometry.json", { body: JSON.stringify(compactStartWorkBounds), contentType: "application/json" });
       await expect(compactNavigation.getByRole("button", { name: "Switch workspace", exact: true })).toHaveAccessibleDescription(fixture.second.name);
       await expect(compactNavigation.getByRole("button", { name: /^(Expand|Collapse) collaboration navigation$/ })).toBeVisible();
@@ -564,8 +584,8 @@ for (const platform of ["Web", "Desktop"] as const) {
       // Web scope history lives for this document session; a full account
       // reload previews the first authoritative member. Desktop persists MRU.
       const reloadedWorkspace = native ? fixture.second : fixture.first;
-      const chineseStartWork = await expectStartWork(page, reloadedWorkspace, "zh-Hans");
-      const chineseStartWorkBounds = await expectCompactStartWorkBounds(chineseStartWork.group, "zh-Hans");
+      await expectStartWork(page, reloadedWorkspace, "zh-Hans");
+      const chineseStartWorkBounds = await expectCompactStartWorkBounds(chineseNavigation, "zh-Hans");
       await testInfo.attach("start-work-compact-zh-geometry.json", { body: JSON.stringify(chineseStartWorkBounds), contentType: "application/json" });
       await expect(chineseNavigation.getByRole("button", { name: "切换工作空间", exact: true })).toHaveAccessibleDescription(reloadedWorkspace.name);
       await expect(chineseNavigation.getByRole("button", { name: /^(展开|收起)协作空间导航$/ })).toBeVisible();
