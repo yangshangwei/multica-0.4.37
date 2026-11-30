@@ -10,6 +10,7 @@ import { WorkspaceSlugProvider } from '../../../packages/core/paths';
 import { WSProvider } from '../../../packages/core/realtime';
 import { NavigationProvider } from '../../../packages/views/navigation';
 import { AppSidebar } from '../../../packages/views/layout/app-sidebar';
+import { SearchCommand, SearchTrigger } from '../../../packages/views/search';
 import { SidebarProvider, SidebarTrigger, SidebarInset } from '../../../packages/ui/components/ui/sidebar';
 import { TooltipProvider } from '../../../packages/ui/components/ui/tooltip';
 import { pinKeys } from '../../../packages/core/pins/queries';
@@ -58,6 +59,8 @@ Object.assign(api, {
   getProject: (id: string) => read(id, project), getIssueView: (id: string) => read(id, view),
   getCollaborationCreationOptions: async () => null,
   listIssueStatuses: async () => ({ statuses: [] }), listMembers: async () => [], listAgents: async () => [], listSquads: async () => [], listProjects: async () => ({ projects: [] }), listLabels: async () => [],
+  searchIssues: async ({ q }: { q: string }) => { calls.push({ method: 'searchIssues', data: q }); return { issues: [] }; },
+  searchProjects: async ({ q }: { q: string }) => { calls.push({ method: 'searchProjects', data: q }); return { projects: [] }; },
   deletePin: async (itemType: string, itemId: string) => { calls.push({ method: 'deletePin', data: { itemType, itemId } }); pins = pins.filter((pin) => pin.item_type !== itemType || pin.item_id !== itemId); },
   reorderPins: async ({ items }: { items: Array<{ id: string; position: number }> }) => { calls.push({ method: 'reorderPins', data: items }); pins = items.map((item) => ({ ...pins.find((pin) => pin.id === item.id)!, position: item.position })); },
 });
@@ -89,7 +92,8 @@ function Fixture() {
     push: (next: string) => { calls.push({ method: 'navigate', data: next }); setPath(next); }, replace: setPath, back: () => {}, getShareableUrl: (next: string) => new URL(next, location.origin).href,
   }), [path]);
   return <QueryClientProvider client={client}><I18nProvider locale={locale} resources={RESOURCES}><WorkspaceSlugProvider slug={workspace.slug}><WSProvider wsUrl="ws://127.0.0.1:1" authStore={auth} storage={storage}><NavigationProvider value={navigation}><TooltipProvider><SidebarProvider className="h-dvh min-h-0 overflow-hidden" defaultOpen={!flags.has('collapsed')}>
-    <AppSidebar /><SidebarInset className="min-w-0"><header className="flex h-14 items-center gap-3 border-b px-4"><SidebarTrigger className="lg:hidden"/><span className="text-body font-medium">{locale === 'en' ? 'Workspace issues' : '任务'}</span></header><div className="p-6"><h1 className="text-title">{locale === 'en' ? 'Sidebar interaction review' : '左侧菜单交互检查'}</h1><p className="mt-3 text-body text-muted-foreground">{path}</p><p className="mt-3 max-w-xl text-body text-muted-foreground">{locale === 'en' ? 'Synthetic local fixture. Sidebar components, styles, keyboard and pointer behavior are the product implementation.' : '本地模拟数据。左侧菜单组件、样式、键盘与指针交互均使用产品实现。'}</p></div></SidebarInset>
+    <AppSidebar searchSlot={flags.has('search') ? <SearchTrigger /> : undefined} /><SidebarInset className="min-w-0"><header className="flex h-14 items-center gap-3 border-b px-4"><SidebarTrigger className="lg:hidden"/><span className="text-body font-medium">{locale === 'en' ? 'Workspace issues' : '任务'}</span></header><div className="p-6"><h1 className="text-title">{locale === 'en' ? 'Sidebar interaction review' : '左侧菜单交互检查'}</h1><p className="mt-3 text-body text-muted-foreground">{path}</p><p className="mt-3 max-w-xl text-body text-muted-foreground">{locale === 'en' ? 'Synthetic local fixture. Sidebar components, styles, keyboard and pointer behavior are the product implementation.' : '本地模拟数据。左侧菜单组件、样式、键盘与指针交互均使用产品实现。'}</p></div></SidebarInset>
+    {flags.has('search') && <SearchCommand />}
   </SidebarProvider></TooltipProvider></NavigationProvider></WSProvider></WorkspaceSlugProvider></I18nProvider></QueryClientProvider>;
 }
 createRoot(document.getElementById('root')!).render(<Fixture />);

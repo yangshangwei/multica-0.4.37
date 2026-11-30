@@ -549,22 +549,31 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const scroll = useRef<HTMLDivElement>(null);
   const fade = useScrollFade(scroll, 24);
   const header = (
-    <SidebarHeader className={cn("py-3", headerClassName, iconCollapsed && "items-center px-0")} style={headerStyle}>
+    <SidebarHeader className={cn("px-0 py-3", headerClassName, iconCollapsed && "items-center")} style={headerStyle}>
       {!hasExternalTrigger && !isCompact && <div className={cn("flex h-8 items-center", !iconCollapsed && "justify-end px-2")}>
         {iconCollapsed ? <Tooltip>
           <TooltipTrigger data-slot="sidebar-trigger" render={<SidebarTrigger className="hidden lg:inline-flex [@media(any-pointer:coarse)]:size-11" />} />
           <TooltipContent side="right">{ui(($) => $.toggle_sidebar)}</TooltipContent>
         </Tooltip> : <SidebarTrigger className="hidden lg:inline-flex [@media(any-pointer:coarse)]:size-11" />}
       </div>}
-      {!iconCollapsed && activeWorkspace && searchSlot && <SidebarMenu><SidebarMenuItem>{searchSlot}</SidebarMenuItem></SidebarMenu>}
+      <div data-sidebar-scope="workspace" className="min-w-0 w-full">
+        {activeWorkspace && workspace ? <ActiveWorkspacePicker {...pickerProps} workspace={workspace} /> : <WorkspacePicker {...pickerProps} />}
+        <SidebarGroup className={cn("py-1", iconCollapsed && "items-center px-0")}>
+          <div role="group" aria-label={t(($) => $.sidebar.start_work)} className="min-w-0 w-full">
+            <SidebarMenu className="gap-0.5">
+              {activeWorkspace && searchSlot && <SidebarMenuItem>{searchSlot}</SidebarMenuItem>}
+              <SidebarCreateIssue workspace={workspace} workspaceActive={activeWorkspace} />
+            </SidebarMenu>
+          </div>
+        </SidebarGroup>
+      </div>
     </SidebarHeader>
   );
   const collaborationNavigation = <CollaborationNavigation key="collaboration" workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
   const directory = <>
     <div data-sidebar-scope="workspace" className="min-w-0">
-      {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} pickerProps={pickerProps} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
-        <WorkspacePicker {...pickerProps} />
-        <SidebarWorkspaceActions workspace={workspace} workspaceActive={false} />
+      {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
+        <SidebarWorkspaceLinks workspace={workspace} workspaceActive={false} />
         {workspace && <WorkspacePreview workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} />}
       </>}
       {!workspace && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}><SidebarGroupContent>
@@ -641,10 +650,9 @@ function SidebarAccountMenu() {
   </DropdownMenu>;
 }
 
-function SidebarWorkspaceActions({ workspace, workspaceActive, inboxUnread }: {
+function SidebarCreateIssue({ workspace, workspaceActive }: {
   workspace: Workspace | null;
   workspaceActive: boolean;
-  inboxUnread?: number;
 }) {
   const { t } = useT("layout");
   const navigation = useNavigation();
@@ -688,10 +696,7 @@ function SidebarWorkspaceActions({ workspace, workspaceActive, inboxUnread }: {
     navigation.push(targetPath);
   };
 
-  return <SidebarGroup className={cn("py-1", iconCollapsed && "items-center px-0")}>
-    <div role="group" aria-label={t(($) => $.sidebar.start_work)} className="min-w-0">
-      <SidebarMenu className="gap-0.5">
-        <SidebarMenuItem className="min-w-0"><SidebarMenuButton disabled={!workspace} onClick={createIssue}
+  return <SidebarMenuItem className="min-w-0"><SidebarMenuButton disabled={!workspace} onClick={createIssue}
           aria-label={t(($) => $.sidebar.new_issue)}
           aria-description={workspace ? workspace.name : t(($) => $.sidebar.open_workspace_to_create)}
           title={createTooltip}
@@ -702,7 +707,20 @@ function SidebarWorkspaceActions({ workspace, workspaceActive, inboxUnread }: {
           {!iconCollapsed && workspaceActive && <span className="absolute right-1 top-1 size-1.5"><DraftDot /></span>}
           {iconCollapsed && workspaceActive && <DraftDot />}
           {!iconCollapsed && workspaceActive && shortcut && <ShortcutKeycaps shortcut={shortcut} decorative className="pointer-events-none ms-auto shrink-0" />}
-        </SidebarMenuButton></SidebarMenuItem>
+        </SidebarMenuButton></SidebarMenuItem>;
+}
+
+function SidebarWorkspaceLinks({ workspace, workspaceActive, inboxUnread }: {
+  workspace: Workspace | null;
+  workspaceActive: boolean;
+  inboxUnread?: number;
+}) {
+  const { t } = useT("layout");
+  const navigation = useNavigation();
+  const { state, isCompact } = useSidebar();
+  const iconCollapsed = state === "collapsed" && !isCompact;
+  return <SidebarGroup className={cn("py-1", iconCollapsed && "items-center px-0")}>
+      <SidebarMenu className="gap-0.5">
         {workspace ? workspaceActive ? <ActiveWorkspaceChatLink workspace={workspace} /> : <WorkspaceChatLink workspace={workspace} />
           : <SidebarMenuItem className="min-w-0"><SidebarMenuButton disabled aria-label={t(($) => $.nav.chat)}
             aria-description={t(($) => $.sidebar.open_workspace_to_chat)} title={t(($) => $.sidebar.open_workspace_to_chat)}
@@ -718,7 +736,6 @@ function SidebarWorkspaceActions({ workspace, workspaceActive, inboxUnread }: {
             trailing={count !== undefined && count > 0 ? <CappedNumberFlow value={count} animated={false} className="ml-auto text-caption" /> : undefined} />;
         })}
       </SidebarMenu>
-    </div>
   </SidebarGroup>;
 }
 
@@ -836,6 +853,26 @@ interface WorkspacePickerProps {
   selectWorkspace(slug: string): void;
   otherUnread?: boolean;
   unreadIds?: ReadonlySet<string>;
+}
+
+/** The picker observes unread summaries only inside the current workspace route. */
+function ActiveWorkspacePicker(props: WorkspacePickerProps & { workspace: Workspace }) {
+  const wsId = props.workspace.id;
+  // Cross-workspace unread summary backs the workspace-switcher dot. One
+  // shared cache entry across workspaces; gated on an active workspace since
+  // the endpoint resolves through the workspace-member middleware.
+  const { data: unreadSummary = EMPTY_INBOX_SUMMARY } = useQuery({
+    ...inboxUnreadSummaryOptions(),
+    enabled: !!wsId,
+  });
+  const otherWorkspaceUnread = React.useMemo(
+    () => hasOtherWorkspaceUnread(unreadSummary, wsId),
+    [unreadSummary, wsId],
+  );
+  // Which workspaces have unread, so the switcher dropdown can point at the
+  // specific one(s) rather than just the aggregate avatar dot.
+  const unreadWsIds = React.useMemo(() => unreadWorkspaceIds(unreadSummary), [unreadSummary]);
+  return <WorkspacePicker {...props} otherUnread={otherWorkspaceUnread} unreadIds={unreadWsIds} />;
 }
 
 function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled, selectWorkspace, otherUnread = false, unreadIds }: WorkspacePickerProps) {
@@ -1002,7 +1039,7 @@ function WorkspacePreview({ workspace, overflow, collaborationNavigation }: { wo
 }
 
 /** Workspace hooks and implicit-header mutations mount only under the active route. */
-function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNavigation }: { workspace: Workspace; pickerProps: WorkspacePickerProps; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
+function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: { workspace: Workspace; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
   const { t } = useT("layout");
   const { pathname } = useNavigation();
   const userId = useAuthStore((state) => state.user?.id);
@@ -1022,20 +1059,6 @@ function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNa
     () => deduplicateInboxItems(inboxItems).filter((i) => !i.read).length,
     [inboxItems],
   );
-  // Cross-workspace unread summary backs the workspace-switcher dot. One
-  // shared cache entry across workspaces; gated on an active workspace since
-  // the endpoint resolves through the workspace-member middleware.
-  const { data: unreadSummary = EMPTY_INBOX_SUMMARY } = useQuery({
-    ...inboxUnreadSummaryOptions(),
-    enabled: !!wsId,
-  });
-  const otherWorkspaceUnread = React.useMemo(
-    () => hasOtherWorkspaceUnread(unreadSummary, wsId),
-    [unreadSummary, wsId],
-  );
-  // Which workspaces have unread, so the switcher dropdown can point at the
-  // specific one(s) rather than just the aggregate avatar dot.
-  const unreadWsIds = React.useMemo(() => unreadWorkspaceIds(unreadSummary), [unreadSummary]);
   const { data: pinnedItems = EMPTY_PINS } = useQuery({
     ...pinListOptions(wsId ?? "", userId ?? ""),
     enabled: !!wsId && !!userId,
@@ -1076,8 +1099,7 @@ function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNa
     </Collapsible>
   )) : null;
   return <>
-    <WorkspacePicker {...pickerProps} otherUnread={otherWorkspaceUnread} unreadIds={unreadWsIds} />
-    <SidebarWorkspaceActions workspace={workspace} workspaceActive inboxUnread={unreadCount} />
+    <SidebarWorkspaceLinks workspace={workspace} workspaceActive inboxUnread={unreadCount} />
     <WorkspaceLinks workspace={workspace} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
       iterationEnabled={iterationCapability?.supported === true && iterationCapability.manual === true && iterationCapability.enabled === true}
       triageEnabled={triageSettings?.enabled === true} triageCount={triageCounts?.ready} />

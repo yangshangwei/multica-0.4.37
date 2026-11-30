@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { WORKSPACE_PAGES } from "@multica/core/paths";
+import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@multica/ui/components/ui/sidebar";
 import { SearchCommand } from "./search-command";
+import { SearchTrigger } from "./search-trigger";
 import { useSearchStore } from "./search-store";
 import enCommon from "../locales/en/common.json";
 import enAuth from "../locales/en/auth.json";
@@ -15,6 +17,7 @@ import enSearch from "../locales/en/search.json";
 import enLayout from "../locales/en/layout.json";
 import enProjects from "../locales/en/projects.json";
 import zhHansProjects from "../locales/zh-Hans/projects.json";
+import enUi from "../locales/en/ui.json";
 
 const triageSettingsState = vi.hoisted(() => ({ current: { supported: true, enabled: false } as { supported: boolean; enabled: boolean } | undefined }));
 
@@ -26,6 +29,7 @@ const TEST_RESOURCES = {
     search: enSearch,
     layout: enLayout,
     projects: enProjects,
+    ui: enUi,
   },
 };
 
@@ -346,6 +350,46 @@ describe("SearchCommand", () => {
       expect(useSearchStore.getState().open).toBe(false);
     });
     expect(screen.queryByPlaceholderText("Type a command or search...")).not.toBeInTheDocument();
+  });
+
+  it("opens actual search from the icon rail without rendering label or shortcut content in the button", async () => {
+    useSearchStore.setState({ open: false });
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
+    try {
+      render(<SidebarProvider defaultOpen={false}><Sidebar collapsible="icon"><SidebarMenu><SidebarMenuItem><SearchTrigger /></SidebarMenuItem></SidebarMenu></Sidebar><SearchCommand /></SidebarProvider>, { wrapper: I18nWrapper });
+      const trigger = screen.getByRole("button", { name: "Search..." });
+      expect(trigger.textContent).toBe("");
+      expect(trigger).toHaveAttribute("title", expect.stringContaining("Search"));
+      await userEvent.click(trigger);
+      await waitFor(() => expect(screen.getByPlaceholderText("Type a command or search...")).toHaveFocus());
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+    }
+  });
+
+  it("closes compact navigation and gives actual search input focus on repeated opening", async () => {
+    useSearchStore.setState({ open: false });
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      render(<SidebarProvider><SidebarTrigger /><Sidebar collapsible="icon"><SidebarMenu><SidebarMenuItem><SearchTrigger /></SidebarMenuItem></SidebarMenu></Sidebar><SearchCommand /></SidebarProvider>, { wrapper: I18nWrapper });
+      const user = userEvent.setup();
+      for (let iteration = 0; iteration < 2; iteration++) {
+        await user.click(screen.getByRole("button", { name: "Toggle left sidebar" }));
+        await user.click(await screen.findByRole("button", { name: "Search..." }));
+        const input = await screen.findByPlaceholderText("Type a command or search...");
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Application navigation" })).not.toBeInTheDocument());
+        await waitFor(() => expect(input).toHaveFocus());
+        await user.type(input, "project");
+        expect(input).toHaveValue("project");
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByPlaceholderText("Type a command or search...")).not.toBeInTheDocument());
+        expect(screen.getByRole("button", { name: "Toggle left sidebar" })).toHaveAttribute("aria-expanded", "false");
+      }
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+    }
   });
 
   it("shows only New Issue by default and hides Pages / low-frequency commands until query", () => {

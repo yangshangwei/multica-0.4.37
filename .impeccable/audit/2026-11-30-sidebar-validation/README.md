@@ -66,3 +66,26 @@ old failure screenshots are diagnostic artifacts, not the final verdict.
 Server shutdown and fixture-only cache deletion are recorded in `cleanup.json`.
 No real backend writes, external accounts, OS screen-reader checks, Safari or
 packaged Electron Main checks were performed.
+
+## Search placement follow-up
+
+The `?search` fixture flag mounts the actual `SearchTrigger` and `SearchCommand`;
+the original pin/resize fixture remains available without that flag. Run the
+focused search verification after starting the server:
+
+```sh
+node .impeccable/audit/2026-11-30-sidebar-validation/verify-search.mjs
+```
+
+`search-placement/results.json` records eight captures and successful desktop,
+icon-rail, compact and short-window checks. It verifies picker → search → create
+order, desktop fixed controls while the directory scrolls, a localized icon-rail
+tooltip, and compact touch opening the real search input after the Sheet exit
+animation. Repeated compact opens retain focus. The search API is in-memory and
+records calls; destinations still use the shallow navigation adapter.
+
+The first script used `getByRole('tooltip')`, but Base UI's popup in this setup
+was visible without that role. The script now inspects the actual visible
+`data-slot="tooltip-content"`; `failure.png` is the retained selector diagnostic,
+not a product failure. The final `results.json` passed without console/page
+errors. `search-placement/cleanup.json` records final process/cache cleanup.

@@ -105,20 +105,27 @@ localized `aria-description` independently of the floating content. The heading
 has a localized expand/collapse name, one keyboard stop and a coarse-pointer
 target; Enter and Space each toggle it once. Child links own account navigation.
 
-In complete navigation, workspace actions sit immediately below the displayed
-Workspace picker and above its directory. The accessible Start work group has
-no visible heading. New issue occupies a full-width row with a restrained
-sidebar-accent fill and its shortcut visible in expanded navigation. AI Chat
-sits below as a standard navigation row, retaining its native link, selected
+The displayed Workspace picker, active-workspace Search and New issue form the
+top operation area, in that order. On desktop this area sits outside the
+directory scrollport, including in icon mode. Search stays available as a named
+magnifier in the icon rail, with a localized shortcut tooltip and no hidden
+keycaps consuming width. The accessible Start work group contains Search and
+New issue without a visible heading. New issue occupies a full-width row with a
+restrained sidebar-accent fill and its shortcut visible in expanded navigation.
+AI Chat starts the scrolling directory as a standard navigation row, retaining its native link, selected
 state and known positive unread-message count. Both icons remain visible at
 expanded widths, including when Chat has unread messages. Inbox and My Issues
-follow Chat in that same group without a separate vertical gap. Account previews
+follow Chat in the same navigation list without a separate vertical gap. Account previews
 reuse those destinations without workspace-owned reads; icon mode retains the
 existing My Issues rail link and Inbox menu entry exactly once. The workspace name is
 shown once in the picker, with full scope descriptions on both actions rather
 than repeated visual captions. The Workspace label is omitted when a named
 workspace is available. Keep existing draft indicators and route-owned shortcuts.
 Coarse controls remain at least 44px tall; compact Sheets always show full labels.
+Search uses the existing workspace search palette and route-owned scope. Account
+previews do not mount it. Opening search from a compact sidebar closes navigation
+and transfers focus to the real search input; verify focus after the Sheet exit
+animation as well as immediately after opening the palette.
 
 Start collaboration is an always-visible plus button beside the Collaboration
 disclosure in complete navigation. It is a separate sibling control, never

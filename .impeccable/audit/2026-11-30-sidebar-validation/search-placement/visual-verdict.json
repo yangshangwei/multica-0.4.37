@@ -1,0 +1,15 @@
+{
+  "score": 95,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Workspace picker, Search and New issue now form the fixed desktop operation area; intended hierarchy change.",
+    "Collapsed sidebar retains a named magnifier and localized shortcut tooltip.",
+    "Compact header and directory remain a single scroller, with a separate footer."
+  ],
+  "suggestions": [],
+  "reasoning": "Compiled desktop, 200px, collapsed dark, and compact screenshots preserve incumbent tokens and alignment while making workspace search findable. The actual Sheet-to-search handoff retains input focus after animation, and narrow/short layouts have no horizontal overflow.",
+  "threshold": 90,
+  "threshold_pass": true,
+  "next_actions": []
+}

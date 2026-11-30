@@ -1,0 +1,116 @@
+{
+  "method": "Real shared AppSidebar, SearchTrigger, SearchCommand and compiled CSS; synthetic in-memory API; Chromium keyboard and synthesized touch",
+  "cases": [
+    {
+      "name": "desktop-en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "scrollWidth": 1440,
+      "content": [
+        {
+          "height": 600,
+          "scrollHeight": 934
+        }
+      ]
+    },
+    {
+      "name": "desktop-200",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "scrollWidth": 1440,
+      "content": [
+        {
+          "height": 600,
+          "scrollHeight": 934
+        }
+      ]
+    },
+    {
+      "name": "collapsed-zh-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "scrollWidth": 1440,
+      "content": [
+        {
+          "height": 586,
+          "scrollHeight": 586
+        }
+      ]
+    },
+    {
+      "name": "compact-zh",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "content": [
+        {
+          "height": 634,
+          "scrollHeight": 1436
+        }
+      ]
+    },
+    {
+      "name": "compact-zh-search",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "content": []
+    },
+    {
+      "name": "compact-dark-short",
+      "viewport": {
+        "width": 320,
+        "height": 480
+      },
+      "scrollWidth": 320,
+      "content": [
+        {
+          "height": 270,
+          "scrollHeight": 1436
+        }
+      ]
+    },
+    {
+      "name": "compact-dark-short-search",
+      "viewport": {
+        "width": 320,
+        "height": 480
+      },
+      "scrollWidth": 320,
+      "content": []
+    },
+    {
+      "name": "desktop-short-coarse",
+      "viewport": {
+        "width": 1100,
+        "height": 500
+      },
+      "scrollWidth": 1100,
+      "content": [
+        {
+          "height": 122,
+          "scrollHeight": 346
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    "Desktop picker/search/create ordered outside scrolling directory; keyboard search opens real input; search uses synthetic API; 200px controls fit",
+    "Collapsed rail retains localized named search icon and shortcut tooltip; keyboard Enter opens focused palette",
+    "compact-zh: 44px touch search; compact shared scroller remains usable; touch closes actual Sheet and focuses SearchCommand after exit animation; repeat opening works",
+    "compact-dark-short: 44px touch search; compact shared scroller remains usable; touch closes actual Sheet and focuses SearchCommand after exit animation; repeat opening works",
+    "500px desktop coarse layout retains a nonzero scrollport and fixed search while the navigation scrolls"
+  ],
+  "errors": [],
+  "passed": true
+}
