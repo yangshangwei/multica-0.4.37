@@ -1,0 +1,14 @@
+{"file": ".trellis/spec/server/collaboration-human-delivery.md", "reason": "当前人工交付、永久退役、兼容草稿和终止收尾合同；替代旧共享执行准入。"}
+{"file": ".trellis/spec/server/collaboration-foundation.md", "reason": "现有人工参与/权限和协作身份边界；本任务替代其中共享执行业务。"}
+{"file": ".trellis/spec/server/collaboration-delivery.md", "reason": "保留交付/验收/幂等事实；按本任务退役 AI policy，不能误删人工能力。"}
+{"file": ".trellis/spec/server/collaboration-content.md", "reason": "保留私有附件、人工评论与创建恢复合同。"}
+{"file": ".trellis/spec/server/collaboration-stage-approvals.md", "reason": "识别协作专属阶段退役与普通项目证据权限的边界。"}
+{"file": ".trellis/spec/server/collaboration-knowledge.md", "reason": "独立知识自动化及来源权限保留，不随共享执行误删。"}
+{"file": ".trellis/spec/core/frontend/collaboration-workbench.md", "reason": "客户端草稿、原请求恢复和账号隔离；旧 AI 路径被本任务替代。"}
+{"file": ".trellis/spec/views/frontend/collaboration-detail.md", "reason": "人的结果/验收、评论、资料焦点与恢复保留。"}
+{"file": ".trellis/tasks/archive/2026-12/11-30-collaboration-human-delivery/research/frontend.md", "reason": "前端/Core/平台/CLI 依赖图和现有回归资产。"}
+{"file": ".trellis/tasks/archive/2026-12/11-30-collaboration-human-delivery/research/backend.md", "reason": "后端权限耦合、SQL 隔离、在途退役和普通任务/知识边界。"}
+{"file": ".trellis/spec/views/frontend/quality-guidelines.md", "reason": "共享 UI 代码与测试归属规范。"}
+{"file": ".trellis/spec/server/database-test-isolation.md", "reason": "Go 和迁移测试数据库隔离，不将 PASS/skip 混为实际验证。"}
+{"file": ".trellis/spec/server/verification-environment.md", "reason": "全量验证的环境、配置与最终源码身份。"}
+{"file": ".trellis/spec/web/frontend/e2e-run-environment.md", "reason": "production Web 与真实 Desktop 证据要求。"}
