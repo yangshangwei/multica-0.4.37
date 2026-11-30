@@ -258,8 +258,6 @@ export function InboxPage() {
     replace(buildInboxUrl(nextView, ""));
   }, [replace, buildInboxUrl]);
 
-  // Stable identity: InboxList memoizes the archive entry on this callback, so
-  // an inline arrow here would rebuild (and remount) the entry every render.
   const openArchived = useCallback(() => setView("archived"), [setView]);
   const openSnoozed = useCallback(() => setView("snoozed"), [setView]);
 
