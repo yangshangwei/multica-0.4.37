@@ -9,9 +9,9 @@ import { projectKeys } from "@multica/core/projects/queries";
 import type { Project, Workspace } from "@multica/core/types";
 import * as collaboration from "@multica/core/collaboration";
 import { collaborationKnowledgeKeys, collaborationScope, parseCollaborationComment, parseCollaborationComments, parseCollaborationIssue,
-  parseCollaborationKnowledgeCandidates, parseCollaborationKnowledgeDetail, parseCollaborationKnowledgeTargetList, CollaborationExecutionSchema, parseCollaborationRunRecords, readPendingKnowledgeOperations, expireKnowledgeProjections,
+  parseCollaborationKnowledgeCandidates, parseCollaborationKnowledgeDetail, parseCollaborationKnowledgeTargetList, readPendingKnowledgeOperations, expireKnowledgeProjections,
   type CollaborationKnowledgeCandidate, type CollaborationKnowledgeReceipt, type CollaborationScope } from "@multica/core/collaboration";
-import { collaborationIssueFixture, collaborationExecutionFixture, knowledgeCandidateFixture, knowledgeUnavailableCandidateFixture } from "@multica/core/collaboration/test-fixtures";
+import { collaborationIssueFixture, knowledgeCandidateFixture, knowledgeUnavailableCandidateFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationKnowledgePanel, ManagedKnowledgePanel } from "./knowledge-panel";
 import { KnowledgeReview } from "./knowledge-review";
@@ -648,26 +648,15 @@ it("restarts at the first page when a later page loses its authorization boundar
   expect(await screen.findByRole("button", { name: "Next page" })).toBeInTheDocument();
 });
 
-it("picks an actual recorded run as a source without memory or a raw JSON form", async () => {
-  const execution = CollaborationExecutionSchema.parse(collaborationExecutionFixture); const run = execution.runs[1]!;
-  const recordId = `event:${commentId}:message-0`;
-  const records = parseCollaborationRunRecords({ protocol_version: 1, issue_id: issue.id, run,
-    resource: { agent_id: run.agent_id, runtime_id: projectId, resource_owner_user_id: auth.userId, execution_workspace_id: issue.source_workspace.id, grant_id: commentId,
-      provider: "recorded-provider", model: "recorded-model", account_source: "runtime_configuration" },
-    recording: { status: "complete", inputs_recorded: true }, usage: null,
-    items: [{ id: recordId, kind: "message", role: "assistant", body: "Observed test output" }], next_cursor: null });
-  vi.spyOn(api, "getCollaborationRunRecords").mockResolvedValue(records);
-  const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
-  mount(false, { ...issue, execution }); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Summary" }), { target: { value: "Run finding" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "Conclusion (Markdown)" }), { target: { value: "A conclusion based on this run" } });
-  await userEvent.click(screen.getByRole("combobox", { name: "Sources" })); await userEvent.click(await screen.findByRole("option", { name: "Run record" }));
-  await userEvent.click(screen.getByRole("combobox", { name: "Choose a recorded run" }));
-  await userEvent.click(await screen.findByRole("option", { name: new RegExp(run.id.slice(-8)) }));
-  await userEvent.click(await screen.findByRole("checkbox", { name: /Observed test output/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
-  await waitFor(() => expect(send).toHaveBeenCalledOnce());
-  expect(send.mock.calls[0]![1].sources).toEqual([expect.objectContaining({ kind: "run_record", run_id: run.id, record_id: recordId })]);
+it("preserves historical run sources in existing knowledge without reopening execution discovery", async () => {
+  const runId = "00000000-0000-4000-8000-000000000077";
+  candidate = { ...knowledgeCandidateFixture, source_issue_id: issue.id, source_workspace_id: issue.source_workspace.id,
+    sources: [{ kind: "run_record", issue_id: issue.id, run_id: runId, record_id: "result:1", sha256: "a".repeat(64) }] };
+  mount(); await openReview();
+  expect(screen.getByText(/result:1/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Sources" }));
+  expect(screen.queryByRole("option", { name: "Run record" })).not.toBeInTheDocument();
 });
 
 it("pages all candidate versions with the original page authorization boundary", async () => {

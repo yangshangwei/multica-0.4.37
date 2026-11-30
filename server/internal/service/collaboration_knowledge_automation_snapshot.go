@@ -211,14 +211,14 @@ func (w *KnowledgeAutomationWorker) snapshot(ctx context.Context, q *db.Queries,
 	if err != nil {
 		return out, err
 	}
-	session, err := q.GetCollaborationSession(ctx, job.SourceIssueID)
+	category, err := IssueStatusCategory(ctx, q, out.Issue)
 	if err != nil {
 		return out, err
 	}
-	if out.Issue.ProjectID != job.ProjectID || state.LifecycleEpoch != job.ValidatedCloseEpoch || session.QueueState != "closed" {
+	if out.Issue.ProjectID != job.ProjectID || state.LifecycleEpoch != job.ValidatedCloseEpoch || category != "done" {
 		return out, &knowledgeAutomationStop{"source_changed", "cancelled"}
 	}
-	if state.AiPolicy == "manual" {
+	if state.AiPolicy.String == "manual" {
 		return out, &knowledgeAutomationStop{"task_manual", "skipped"}
 	}
 	for _, g := range hints.Sources {

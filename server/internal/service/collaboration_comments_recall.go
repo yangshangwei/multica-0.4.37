@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -239,66 +238,14 @@ func (s *CollaborationService) RecallComments(ctx context.Context, issueID pgtyp
 
 func (s *CollaborationService) RecallRuntimeComments(ctx context.Context, runID pgtype.UUID, token string, p CollaborationCommentsRecallQuery) (protocol.CollaborationCommentsRecallPage[protocol.CollaborationRecallComment], error) {
 	var out protocol.CollaborationCommentsRecallPage[protocol.CollaborationRecallComment]
-	before, beforeID, err := p.pagination()
+	_, _, err := p.pagination()
 	if err != nil {
 		return out, err
 	}
+
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationCommentsRecallPage[protocol.CollaborationRecallComment], error) {
-		r, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
-		if err != nil {
-			return out, err
-		}
-		rows, err := r.q.ListCollaborationRecallComments(ctx, db.ListCollaborationRecallCommentsParams{IssueID: r.access.Issue.ID, WorkspaceID: r.access.Issue.WorkspaceID, BeforeAt: before, BeforeID: beforeID, RowLimit: int32(p.Limit + 1)})
-		if err != nil {
-			return out, err
-		}
-		total, err := r.q.CountCollaborationRecallComments(ctx, db.CountCollaborationRecallCommentsParams{IssueID: r.access.Issue.ID, WorkspaceID: r.access.Issue.WorkspaceID})
-		if err != nil {
-			return out, err
-		}
-		more := len(rows) > p.Limit
-		if more {
-			rows = rows[:p.Limit]
-		}
-		authorities, err := collaborationCommentAuthorities(ctx, r.q, r.access, rows)
-		if err != nil {
-			return out, err
-		}
-		authorIDs := make([]pgtype.UUID, 0, len(rows))
-		for _, row := range rows {
-			if row.AuthorType == "member" {
-				authorIDs = append(authorIDs, row.AuthorID)
-			}
-		}
-		accounts, err := collaborationContentAccounts(ctx, r.q, r.access.Issue.WorkspaceID, authorIDs)
-		if err != nil {
-			return out, err
-		}
-		items := make([]protocol.CollaborationRecallComment, 0, len(rows))
-		for _, row := range rows {
-			var parent *string
-			if row.ParentID.Valid {
-				value := util.UUIDToString(row.ParentID)
-				parent = &value
-			}
-			name := ""
-			if account := accounts[row.AuthorID]; row.AuthorType == "member" && account != nil {
-				name = account.Name
-			}
-			items = append(items, protocol.CollaborationRecallComment{CollaborationCommentContent: collaborationCommentContent(row, authorities),
-				ID: util.UUIDToString(row.ID), IssueID: util.UUIDToString(row.IssueID), AuthorType: row.AuthorType, AuthorID: util.UUIDToString(row.AuthorID),
-				AuthorName: name, Content: row.Content, ParentID: parent, CreatedAt: row.CreatedAt.Time, CommentRevision: strconv.FormatInt(row.Revision, 10)})
-		}
-		identity := collaborationRunIdentity(r.run, r.access.Issue.ID)
-		return budgetCollaborationComments(identity.IssueID, &identity, items, total, more, p,
-			func(item protocol.CollaborationRecallComment) string {
-				return protocol.EncodeCollaborationCommentCursor(item.CreatedAt, item.ID)
-			},
-			func(item protocol.CollaborationRecallComment) protocol.CollaborationRecallComment {
-				item.Content, item.ContentState, item.OmissionReason = "", "omitted", "byte_budget"
-				item.ContentRef = "/api/collaboration/runtime/runs/" + identity.RunID + "/comments/" + item.ID + "/content?revision=" + item.CommentRevision
-				return item
-			})
+		_, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
+		return protocol.CollaborationCommentsRecallPage[protocol.CollaborationRecallComment]{}, err
 	})
 }
 
@@ -314,23 +261,10 @@ func (s *CollaborationService) RuntimeCommentContent(ctx context.Context, runID 
 	if err != nil || revision < 1 || strconv.FormatInt(revision, 10) != p.Revision || !commentID.Valid || p.MaxBytes < protocol.CollaborationRecallMinBytes || p.MaxBytes > protocol.CollaborationRecallMaxBytes {
 		return out, collaborationError(http.StatusBadRequest, "invalid_comment_query")
 	}
+
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationCommentContentChunk, error) {
-		r, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
-		if err != nil {
-			return out, err
-		}
-		row, err := r.q.GetCollaborationComment(ctx, db.GetCollaborationCommentParams{IssueID: r.access.Issue.ID, WorkspaceID: r.access.Issue.WorkspaceID, CommentID: commentID})
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && row.DeletedAt.Valid {
-			return out, collaborationError(http.StatusNotFound, "comment_not_found")
-		}
-		if err != nil {
-			return out, err
-		}
-		if row.Revision != revision {
-			return out, collaborationError(http.StatusConflict, "stale_comment_revision")
-		}
-		identity := collaborationRunIdentity(r.run, r.access.Issue.ID)
-		return chunkCollaborationComment(identity, util.UUIDToString(commentID), row.Content, p)
+		_, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
+		return protocol.CollaborationCommentContentChunk{}, err
 	})
 }
 

@@ -181,7 +181,7 @@ func TestCollaborationCommentHTTPCreateKeepsOneCommentAndLocatedNotification(t *
 		"expected_lifecycle_epoch": "1", "expected_participant_epoch": "1", "expected_account_epoch": "1"}
 	var preview service.CollaborationCommentPreview
 	testutil.Call(t, testHandler.PreviewCollaborationComment, collaborationContentRequest(http.MethodPost, issue, "", external, "", map[string]any{"content": content})).Want(http.StatusOK).JSON(&preview)
-	if len(preview.Recipients) != 1 || !preview.Recipients[0].IsMention || len(preview.Targets) != 1 || preview.Targets[0].State != "blocked" ||
+	if len(preview.Recipients) != 1 || !preview.Recipients[0].IsMention || len(preview.Targets) != 0 ||
 		dbfx.Count(t, `SELECT count(*) FROM comment WHERE issue_id=$1`, issue) != 0 {
 		t.Fatalf("preview changed state or lost independent human recipient: %+v", preview)
 	}
@@ -189,7 +189,7 @@ func TestCollaborationCommentHTTPCreateKeepsOneCommentAndLocatedNotification(t *
 	var receipt service.CollaborationCommentReceipt
 	r := collaborationContentRequest(http.MethodPost, issue, "", external, key, body)
 	testutil.Call(t, testHandler.CreateCollaborationComment, r).Want(http.StatusCreated).JSON(&receipt)
-	if !receipt.CommentID.Valid || receipt.CommentRevision != 1 || len(receipt.Targets) != 1 || receipt.Targets[0].State != "blocked" ||
+	if !receipt.CommentID.Valid || receipt.CommentRevision != 1 || len(receipt.Targets) != 0 ||
 		!receipt.EventID.Valid || receipt.EventSeq < 1 || r.Header.Get("X-Workspace-ID") != "" {
 		t.Fatalf("create receipt lost frozen identity/outcome: %+v", receipt)
 	}

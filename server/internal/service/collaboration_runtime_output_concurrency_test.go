@@ -1,7 +1,6 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -9,10 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/multica-ai/multica/server/internal/util"
 )
 
 type runtimeOutputRaceResult struct {
@@ -52,74 +49,6 @@ func raceRuntimeOutputs(t *testing.T, f *runtimeOutputFixture, inputs [2]Collabo
 	finish()
 	wg.Wait()
 	return results
-}
-
-func TestCollaborationRuntimeOutputO04ConcurrentChangedFingerprintPreservesWinner(t *testing.T) {
-	for _, kind := range []string{"bytes", "name", "content", "parent"} {
-		t.Run(kind, func(t *testing.T) {
-			f := newRuntimeOutputFixture(t)
-			first := runtimeOutputInput()
-			first.Content += " [@human](mention://member/" + f.handler + ")"
-			second := first
-			comments := 1
-			switch kind {
-			case "bytes":
-				second.Data = []byte("another immutable output")
-			case "name":
-				second.Name = "another.txt"
-			case "content":
-				second.Content += " changed body"
-			case "parent":
-				parent, err := f.svc.CreateRuntimeComment(f.ctx, f.run, f.permit.BusinessToken, CollaborationRuntimeCommentParams{CommentID: util.MustParseUUID(uuid.NewString()), Content: "real parent comment"})
-				if err != nil {
-					t.Fatal(err)
-				}
-				second.ParentID = parent.CommentID
-				comments++
-			}
-			inputs := [2]CollaborationRuntimeCommentAttachmentParams{first, second}
-			results := raceRuntimeOutputs(t, f, inputs)
-			winner := 0
-			if results[0].err != nil {
-				winner = 1
-			}
-			if results[winner].err != nil || !collaborationErrorCode(results[1-winner].err, "comment_conflict") || results[winner].receipt.Attachment == nil {
-				t.Fatalf("different %s inputs did not produce one winner and exact conflict: %+v", kind, results)
-			}
-			row, err := f.svc.RuntimeAttachment(context.Background(), f.run, results[winner].receipt.Attachment.ID, 1, f.permit.BusinessToken)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, err := f.svc.ReadAttachmentBytes(f.ctx, row); err != nil || !bytes.Equal(got, inputs[winner].Data) || row.Name != inputs[winner].Name {
-				t.Fatalf("losing fingerprint changed winning bytes/name: %v", err)
-			}
-			if got := runtimeOutputObjectNames(t, f.dir); len(got) != 1 || got[0] != util.UUIDToString(row.ID) {
-				t.Fatalf("loser retained an object or deleted winner: %v", got)
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_notification WHERE issue_id=$1 AND source_id=$2 AND recipient_user_id=$3`, f.issue.Issue.ID, first.CommentID, f.handler) != 1 {
-				t.Fatal("concurrent changed output duplicated its original human notification")
-			}
-			assertRuntimeOutputCount(t, f, comments, 1)
-		})
-	}
-}
-
-func TestCollaborationRuntimeOutputO07ConcurrentThirtySecondOutputBound(t *testing.T) {
-	f := newRuntimeOutputFixture(t)
-	for range 31 {
-		if _, err := f.write(runtimeOutputInput()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	results := raceRuntimeOutputs(t, f, [2]CollaborationRuntimeCommentAttachmentParams{runtimeOutputInput(), runtimeOutputInput()})
-	winner := 0
-	if results[0].err != nil {
-		winner = 1
-	}
-	if results[winner].err != nil || !collaborationErrorCode(results[1-winner].err, "attachment_limit") || len(runtimeOutputObjectNames(t, f.dir)) != 32 {
-		t.Fatalf("concurrent output capacity was not serialized at exactly 32: %+v", results)
-	}
-	assertRuntimeOutputCount(t, f, 32, 32)
 }
 
 type runtimeOutputRetryReplayStarter struct {
@@ -175,27 +104,4 @@ func (t *runtimeOutputRetryReplayTx) Commit(ctx context.Context) error {
 		return errors.New("lost read-only replay commit reply")
 	}
 	return nil
-}
-
-func TestCollaborationRuntimeOutputO05RolledBackCallbackNeverOwnsReplayedObject(t *testing.T) {
-	f := newRuntimeOutputFixture(t)
-	p := runtimeOutputInput()
-	other := *f.svc
-	other.TxStarter = f.pool
-	fault := &runtimeOutputRetryReplayStarter{TxStarter: f.pool, other: other, fixture: f, input: p}
-	f.svc.TxStarter = fault
-	_, err := f.write(p)
-	var unknown *collaborationRuntimeCommitError
-	if !errors.As(err, &unknown) || !fault.failed || !fault.recovered || fault.otherErr != nil {
-		t.Fatalf("actual insert/rollback/other-winner/unknown-replay sequence did not occur: %v other=%v", err, fault.otherErr)
-	}
-	f.svc.TxStarter = f.pool
-	receipt, err := f.write(p)
-	if err != nil || receipt.Attachment == nil {
-		t.Fatalf("original winner was not recoverable after callback retry: %v", err)
-	}
-	if objects := runtimeOutputObjectNames(t, f.dir); len(objects) != 1 || objects[0] != util.UUIDToString(receipt.Attachment.ID) {
-		t.Fatalf("rolled-back callback retained its losing object on an unknown replay commit: %v", objects)
-	}
-	assertRuntimeOutputCount(t, f, 1, 1)
 }

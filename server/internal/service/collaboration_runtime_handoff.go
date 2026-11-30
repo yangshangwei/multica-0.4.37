@@ -139,11 +139,8 @@ func handoffSource(kind, id, run, version, body string, maxBytes int) protocol.C
 
 func (s *CollaborationService) RuntimeHandoff(ctx context.Context, runID pgtype.UUID, token string, p CollaborationHandoffQuery) (protocol.CollaborationHandoffEnvelope, error) {
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationHandoffEnvelope, error) {
-		r, e := s.lockRuntimeBusiness(ctx, tx, runID, token)
-		if e != nil {
-			return protocol.CollaborationHandoffEnvelope{}, e
-		}
-		return buildCollaborationHandoff(ctx, r.q, r.access, r.run, p, nil)
+		_, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
+		return protocol.CollaborationHandoffEnvelope{}, err
 	})
 }
 func (s *CollaborationService) RunHandoff(ctx context.Context, issueID, runID pgtype.UUID, p CollaborationHandoffQuery) (protocol.CollaborationHandoffEnvelope, error) {

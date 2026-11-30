@@ -7,29 +7,23 @@ if (args.length !== 2 || !args[0] || !["Linux", "macOS", "Windows"].includes(arg
 }
 const [path, runnerOS] = args;
 const required = [
-  "TestHostRunnerReusesOrdinaryProviderAndOriginalPermitAndProof",
-  "TestHostRunnerEOFDoesNotEndExecutionBeforeRealWait",
-  "TestHostRunnerFreshRetryGetsNewTokenAndStopForbidsFallback",
-  "TestHostRunnerOpenCodeEmptyExitDoesNotInventBusinessOutcome",
-  "TestHostRunnerUsesSelectedCLIUnderCanonicalCommandName",
+  "TestRetiredRunnerNeverClaimsOrLaunchesWithoutRetainedIdentity",
+  "TestRunnerRestartConvergesPreBurnRecordsToNeverLaunched",
+  "TestRunnerRestartNeverRepeatsUncertainPermitOrFork",
+  "TestRunnerReplaysSameSealedProofAfterLostHTTPResponse",
+  "TestRetiredCollaborationPollerNeverDispatches",
+  "TestCollaborationRestartReservesUnknownMachineCapacity",
   "TestHostSessionLockKeepsUnknownOwnershipAfterSupervisorRestart",
-  "TestHostLifecycleCodexInternalRetryUsesNewGateAfterWait",
-  "TestHostLifecycleCodexTimeoutDoesNotLaunchUnpermittedDiagnostic",
-  "TestHostLifecycleRepeatedStartKeepsActiveLaunch",
-  "TestHostGitPreparationRegistersEachHelperAndOnlyDeliversSelectedCommit",
-  "TestCollaborationHostPollerUsesNativeModeAndSharedLedger",
+  "TestHostRecordingSealReplaysBeforeAdvancingAcknowledgement",
+  "TestHostRecordingRecoveredUnflushedTailRemainsUnknown"
 ];
 if (runnerOS === "Windows") {
   required.push(
     "TestHostWindowsLedgerProtectsFilesAndLocksAcrossProcesses",
     "TestHostWindowsLedgerRejectsSharedACL",
     "TestHostWindowsLedgerSupportsLongPaths",
-    "TestHostLifecycleWindowsWrapperRequiresJobBeforeResume",
-    "TestHostLifecycleWindowsWrapperWaitRequiresManagedChildEnd",
     "TestHostHandoffCheckpointRestartRecoversWithoutExecution",
-    "TestHostRecordingSealReplaysBeforeAdvancingAcknowledgement",
     "TestHostCheckpointLedgerFitsMaximumEscapedRecordingAndClaim",
-    "TestHostRecordingRecoveredUnflushedTailRemainsUnknown",
   );
 }
 const results = new Map();

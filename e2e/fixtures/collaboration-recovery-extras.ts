@@ -3,16 +3,15 @@ import { expect, type Browser, type CDPSession, type Page, type Request, type Ro
 import { z } from "zod";
 import {
   CollaborationAttachmentSchema, CollaborationAttachmentsSchema, CollaborationCommentInputSchema,
-  CollaborationCommentReceiptSchema, CollaborationCommentsSchema, CollaborationCommandHistorySchema,
+  CollaborationCommentReceiptSchema, CollaborationCommentsSchema,
   CollaborationDraftAttachmentsSchema, CollaborationIssueSchema,
   CollaborationMentionTargetsSchema, CollaborationNotificationReceiptSchema, CollaborationNotificationsSchema, CollaborationParticipantsSchema,
-  CollaborationResourceReceiptSchema, CollaborationResourcesSchema, CollaborationTriggerPreviewSchema,
   parseCollaborationAttachmentCapability, readCollaborationDeliveryRecords,
   type CollaborationAttachment, type CollaborationCommentInput, type CollaborationCommentReceipt,
   type CollaborationIssue, type CollaborationNotification, type CollaborationUploadDraft,
 } from "@multica/core/collaboration";
 import { TestApiClient } from "../fixtures";
-import { seedCollaborationControlJourney, type CollaborationControlJourney, type ControlTarget } from "./collaboration-control-journey";
+import { seedOfflineHandoff, type OfflineHandoffFixture } from "./collaboration-offline-handoff";
 import { commentMenuItem } from "./collaboration-comment-menu";
 import { revealCollaborationDisclosure, revealCollaborationMentions } from "./collaboration-disclosures";
 import {
@@ -53,7 +52,7 @@ function caseInventory(evidence: RecoveryEvidence, names: readonly string[]) {
 }
 
 interface ExtrasFixture {
-  control: CollaborationControlJourney;
+  control: OfflineHandoffFixture;
   issueId: string;
   surface: RecoverySurface;
   actors: { creator: RecoveryActor; handler: RecoveryActor; owner: RecoveryActor };
@@ -62,27 +61,21 @@ const account = z.object({ id: z.uuid(), name: z.string(), email: z.string().opt
 async function seedExtras(evidence: RecoveryEvidence): Promise<ExtrasFixture> {
   if (!recoveryExtrasEnvironmentReady()) throw new Error("Extras-A requires its separately authorized managed password allocation");
   expect(new URL(process.env.DATABASE_URL!).pathname.slice(1)).toBe(process.env.TASK_DATABASE_NAME);
-  const control = await seedCollaborationControlJourney();
-  const actor = async (client: TestApiClient, id: string, authenticateWeb: RecoveryActor["authenticateWeb"]): Promise<RecoveryActor> => {
-    const current = account.parse(await client.requestJSON("/api/me"));
-    expect(current.id).toBe(id); expect(client.getToken()).toBeTruthy();
-    return { client, id, name: current.name, authenticateWeb };
-  };
-  const actors = { creator: await actor(control.creator, control.creatorId, control.authenticateWeb),
-    handler: await actor(control.handler, control.handlerId, control.authenticateHandlerWeb),
-    owner: await actor(control.owner, control.ownerId, control.authenticateOwnerWeb) };
+  const control = await seedOfflineHandoff();
+  const extra = await seedOfflineHandoff();
+  await extra.recipient.client.requestJSON("/api/me", { method: "PATCH", body: { name: "Recovery observer" } });
+  const actors = { creator: control.creator, handler: control.recipient, owner: extra.recipient };
   const fixture = { control, issueId: control.issueId, actors,
-    surface: { issueId: control.issueId, title: control.title, apiUrl: control.apiUrl,
-      accountPath: `/account?view=participating&issue=${control.issueId}` } };
+    surface: { issueId: control.issueId, title: control.title, apiUrl: control.apiUrl, accountPath: control.accountPath } };
+  await invite(fixture, actors.handler, evidence);
+  await invite(fixture, actors.owner, evidence);
   const issue = await readIssue(fixture);
   assertNoExecution(issue);
-  evidence.set({ issue_id: fixture.issueId, source_workspace_id: control.sourceWorkspace.id,
-    execution_workspace_id: control.executionWorkspace.id, api_url: control.apiUrl, database: process.env.TASK_DATABASE_NAME,
+  evidence.set({ issue_id: fixture.issueId, source_workspace_id: control.workspace.id,
+    api_url: control.apiUrl, database: process.env.TASK_DATABASE_NAME,
     deployment_id: process.env.MULTICA_DEPLOYMENT_ID, actors: Object.fromEntries(Object.entries(actors).map(([role, actor]) => [role, actor.id])),
-    runtime: { id: control.runtimeId, installation_id: control.installationId, binding_id: control.bindingId, state: "offline" },
-    targets: control.targets, creation_enabled: true, execution_enabled: false, provider_processes: 0,
-    simulated_permits: 0, real_model_execution: false, installed_main_execution: false });
-  evidence.checkpoint("public_password_enrollment_offer_adoption_owner_consent", { issue });
+    creation_enabled: true, execution_enabled: false, provider_processes: 0, real_model_execution: false });
+  evidence.checkpoint("public_password_human_participants", { issue });
   return fixture;
 }
 
@@ -111,10 +104,8 @@ function authority(issue: CollaborationIssue) {
     expected_participant_epoch: issue.write_context.participant_epoch, expected_account_epoch: issue.write_context.account_epoch };
 }
 function assertNoExecution(issue: CollaborationIssue) {
-  if (!issue.execution) throw new Error("The current execution projection is required to count recovery effects");
-  expect(issue.execution.execution_gate.enabled).toBe(false);
-  expect(issue.session.queue_state).toBe("paused"); expect(issue.execution.groups).toEqual([]); expect(issue.execution.runs).toEqual([]);
-  expect(issue.execution.commands.every((command) => command.group_id === null)).toBe(true);
+  expect(issue.human_delivery_version).toBe(1);
+  expect(issue.execution).toBeNull();
 }
 async function invite(fixture: ExtrasFixture, actor: RecoveryActor, evidence: RecoveryEvidence) {
   const requestId = randomUUID();
@@ -151,23 +142,13 @@ async function readComments(fixture: ExtrasFixture, actor = fixture.actors.creat
   } while (cursor);
   return rows;
 }
-async function commands(fixture: ExtrasFixture) {
-  const rows: z.infer<typeof CollaborationCommandHistorySchema>["items"] = [], seen = new Set<string>(); let cursor: string | null = null;
-  do {
-    const query = new URLSearchParams({ limit: "100" }); if (cursor) query.set("cursor", cursor);
-    const page = CollaborationCommandHistorySchema.parse(await fixture.actors.creator.client.requestJSON(`${rootPath(fixture)}/commands?${query}`));
-    for (const item of page.items) { expect(seen.has(item.id)).toBe(false); seen.add(item.id); rows.push(item); }
-    if (page.next_cursor) expect(page.next_cursor).not.toBe(cursor); cursor = page.next_cursor;
-  } while (cursor);
-  return rows;
-}
 const commentFacts = (rows: Awaited<ReturnType<typeof readComments>>) => rows.map((row) => ({ id: row.id, content: row.content,
   author_user_id: row.author?.user_id ?? null, revision: row.comment_revision, parent_id: row.parent_id, deleted_at: row.deleted_at, attachment_ids: row.attachment_ids }));
 async function state(fixture: ExtrasFixture, actors: RecoveryActor[]) {
   const issue = await readIssue(fixture); assertNoExecution(issue);
   return { issue: { id: issue.id, title: issue.title, handler: issue.handler, creator: issue.creator,
     collaboration_revision: issue.collaboration_revision, lifecycle_epoch: issue.lifecycle_epoch, status: issue.status, session: issue.session },
-    comments: commentFacts(await readComments(fixture)), commands: await commands(fixture), notifications: await notificationPages(fixture, actors) };
+    comments: commentFacts(await readComments(fixture)), notifications: await notificationPages(fixture, actors) };
 }
 async function clickResponse(session: RecoverySession, path: string, method: string, action: () => Promise<unknown>) {
   const wait = session.page.waitForResponse((response) => new URL(response.url()).pathname === path && response.request().method() === method, { timeout: 15_000 });
@@ -176,15 +157,11 @@ async function clickResponse(session: RecoverySession, path: string, method: str
   if (received.status === "rejected") throw received.reason;
   return received.value;
 }
-async function preview(session: RecoverySession, fixture: ExtrasFixture) {
-  const response = await clickResponse(session, `${rootPath(fixture)}/comments/trigger-preview`, "POST",
-    () => composer(session.page).getByRole("button", { name: "Preview delivery", exact: true }).click());
-  expect(response.status()).toBe(200);
-  const value = CollaborationTriggerPreviewSchema.parse(await response.json());
+async function readyToSend(session: RecoverySession) {
+  await expect(composer(session.page).getByRole("button", { name: "Preview delivery", exact: true })).toHaveCount(0);
   await expect(composer(session.page).getByRole("button", { name: "Send comment", exact: true })).toBeEnabled();
-  return value;
 }
-interface SentComment { requestId: string; input: CollaborationCommentInput; receipt: CollaborationCommentReceipt }
+interface SentComment { requestId: string; input: CollaborationCommentInput; receipt: CollaborationCommentReceipt & { comment_id: string } }
 async function sendComment(session: RecoverySession, fixture: ExtrasFixture, evidence: RecoveryEvidence,
   beforeForward?: () => Promise<void>): Promise<SentComment> {
   const held = new HeldRequest(session, `${rootPath(fixture)}/comments`, "POST"); await held.install();
@@ -197,10 +174,11 @@ async function sendComment(session: RecoverySession, fixture: ExtrasFixture, evi
     const response = await held.forward(); await clicked; expect(response.status).toBe(201);
     const receipt = CollaborationCommentReceiptSchema.parse(response.body);
     expect(receipt).toMatchObject({ issue_id: fixture.issueId, status: 201, code: "comment_created" });
+    if (receipt.comment_id === null) throw new Error("A created human comment must have its durable identity");
     evidence.checkpoint("actual_UI_comment_committed", { request_id: requestId, input, receipt, browser_status: response.status });
     await expect(composer(session.page).getByText("Comment confirmed.", { exact: true })).toBeVisible();
     await expect(session.page.locator(`[id="comment-${receipt.comment_id}"]`)).toBeVisible();
-    return { requestId, input, receipt };
+    return { requestId, input, receipt: { ...receipt, comment_id: receipt.comment_id } };
   } finally { await held.close(); await Promise.allSettled([clicked]); }
 }
 async function replayComment(fixture: ExtrasFixture, original: SentComment, evidence: RecoveryEvidence) {
@@ -212,23 +190,16 @@ async function replayComment(fixture: ExtrasFixture, original: SentComment, evid
   expect(recovered).toEqual(original.receipt);
   evidence.checkpoint("same_original_request_replay_and_GET", { request_id: original.requestId, replay: receipt, GET: recovered });
 }
-async function selectMixed(session: RecoverySession, fixture: ExtrasFixture, targets: ControlTarget[], repeat = false) {
+async function selectHuman(session: RecoverySession, fixture: ExtrasFixture, repeat = false) {
   const catalogue = CollaborationMentionTargetsSchema.parse(await fixture.actors.creator.client.requestJSON(`${rootPath(fixture)}/mention-targets?execution_view_version=6`));
-  await composer(session.page).getByLabel("Add comment", { exact: true }).fill(`Mixed recovery input ${randomUUID()}`);
+  await composer(session.page).getByLabel("Add comment", { exact: true }).fill(`Human recovery input ${randomUUID()}`);
   await revealCollaborationMentions(composer(session.page));
   const human = catalogue.participants.find((person) => person.user_id === fixture.actors.handler.id);
   if (!human) throw new Error("The actual mention catalogue lacks the current human handler");
-  for (let n = 0; n < (repeat ? 2 : 1); n++) await composer(session.page).getByRole("group", { name: "People", exact: true })
+  for (let n = 0; n < (repeat ? 2 : 1); n++) await composer(session.page)
     .getByRole("button", { name: human.name, exact: true }).click();
-  for (const target of targets) {
-    const item = catalogue.targets.find((candidate) => candidate.target_id === target.targetId);
-    if (!item) throw new Error("The actually consented target is absent from the current typed mention catalogue");
-    for (let n = 0; n < (repeat ? 2 : 1); n++) await composer(session.page).getByRole("group", { name: "AI targets", exact: true })
-      .getByRole("button", { name: item.name, exact: true }).click();
-  }
   const content = await composer(session.page).getByLabel("Add comment", { exact: true }).inputValue();
   expect(content.split(`mention://member/${human.user_id}`).length - 1).toBe(repeat ? 2 : 1);
-  for (const target of targets) expect(content.split(`mention://${target.kind}/${target.resourceId}`).length - 1).toBe(repeat ? 2 : 1);
   return { content, catalogue };
 }
 function eventRecipients(notifications: Record<string, CollaborationNotification[]>, receipt: CollaborationCommentReceipt) {
@@ -247,24 +218,19 @@ async function editComment(session: RecoverySession, fixture: ExtrasFixture, com
 }
 
 export async function exerciseRecoveryNotifications(browser: Browser, platform: RecoveryPlatform, info: TestInfo, evidence: RecoveryEvidence) {
-  const run = caseInventory(evidence, ["mixed_repeat_replay_reconnect", "late_join_and_edit_delta", "target_withdrawal_after_preview"]);
+  const run = caseInventory(evidence, ["human_repeat_replay_reconnect", "late_join_and_edit_delta"]);
   const fixture = await seedExtras(evidence), outsider = await newPasswordActor(fixture, "outsider");
   const actors = [...Object.values(fixture.actors), outsider]; let original: SentComment;
   return withSessions(browser, platform, fixture.surface, info, evidence, async (open) => {
     const author = await open(fixture.actors.creator), human = await open(fixture.actors.handler);
-    await run("mixed_repeat_replay_reconnect", async () => {
+    await run("human_repeat_replay_reconnect", async () => {
       const before = await state(fixture, actors);
-      const selected = await selectMixed(author, fixture, [fixture.control.agentA], true), viewed = await preview(author, fixture);
-      expect(viewed.targets).toHaveLength(1); expect(viewed.targets[0]).toMatchObject({ target_id: fixture.control.agentA.targetId, state: "waiting", command_id: null });
-      expect(viewed.recipients.map((item) => [item.recipient.user_id, item.is_mention]).sort()).toEqual(
-        [[fixture.actors.handler.id, true], [fixture.actors.owner.id, false]].sort());
+      const selected = await selectHuman(author, fixture, true);
+      await readyToSend(author);
       original = await sendComment(author, fixture, evidence); expect(original.input.content).toBe(selected.content);
-      expect(original.receipt.targets).toHaveLength(1);
-      const queued = original.receipt.targets[0]!; expect(queued).toMatchObject({ target_id: fixture.control.agentA.targetId, state: "waiting" });
+      expect(original.receipt.targets).toEqual([]);
       const after = await state(fixture, actors);
-      expect(after.comments).toHaveLength(before.comments.length + 1); expect(after.commands).toHaveLength(before.commands.length + 1);
-      expect(after.commands.find((item) => item.id === queued.command_id)).toMatchObject({ input_event_id: original.receipt.event_id,
-        comment_id: original.receipt.comment_id, content: original.input.content, state: "waiting", group_id: null, author_user_id: fixture.actors.creator.id });
+      expect(after.comments).toHaveLength(before.comments.length + 1);
       const recipients = eventRecipients(after.notifications, original.receipt);
       expect(recipients.map((item) => [item.actor_id, item.is_mention]).sort()).toEqual([[fixture.actors.handler.id, true], [fixture.actors.owner.id, false]].sort());
       for (const item of recipients) expect(item).toMatchObject({ kind: "comment_created", source_kind: "comment", source_id: original.receipt.comment_id });
@@ -305,8 +271,8 @@ export async function exerciseRecoveryNotifications(browser: Browser, platform: 
       const replacement = await authenticatedSocket(author, reconnectAt, socket.id);
       await replayComment(fixture, original, evidence); expect(await state(fixture, actors)).toEqual(frozen);
       await Promise.allSettled([...author.pendingReads]); expect(author.writes).toHaveLength(beforeUIWrites);
-      expect(await fixture.control.owner.countIssueDispatches(fixture.issueId)).toBe(0);
-      return { original, recipients, notification_denominator: 2, command_denominator: 1, explicit_notification_read: readReceipt,
+      expect(await fixture.actors.creator.client.countIssueDispatches(fixture.issueId)).toBe(0);
+      return { original, recipients, notification_denominator: 2, command_denominator: 0, explicit_notification_read: readReceipt,
         distinct_reauthenticated_socket: replacement.id,
         old_socket_id: socket.id, recovery_comment_input_notification_increments: 0, recovery_UI_POSTs: 0, ordinary_dispatches: 0 };
     });
@@ -320,61 +286,15 @@ export async function exerciseRecoveryNotifications(browser: Browser, platform: 
         `${original.input.content}\nA new explicit human mention [@${late.name}](mention://member/${late.id})`);
       const delta = eventRecipients(await notificationPages(fixture, actors), edited.receipt);
       expect(delta.map((item) => [item.actor_id, item.is_mention])).toEqual([[late.id, true]]);
-      const prose = await editComment(author, fixture, original.receipt.comment_id, `${String(edited.input.content)}\nSurrounding prose changed; original AI input stays frozen.`);
+      const prose = await editComment(author, fixture, original.receipt.comment_id, `${String(edited.input.content)}\nSurrounding prose changed; original event stays frozen.`);
       expect(eventRecipients(await notificationPages(fixture, actors), prose.receipt)).toEqual([]);
-      expect(await commands(fixture)).toEqual(before.commands);
       expect(eventRecipients(await notificationPages(fixture, actors), original.receipt)).toEqual(frozenRecipients);
       assertNoExecution(await readIssue(fixture));
       return { late_actor_id: late.id, joined, original_request_id: original.requestId, frozenRecipients, edited, prose,
         edit_mention_notification_denominator: 1, prose_notification_denominator: 0, new_AI_inputs_runs_launches: 0 };
     });
-    await run("target_withdrawal_after_preview", async () => {
-      const beforeCommands = await commands(fixture);
-      await selectMixed(author, fixture, [fixture.control.agentA, fixture.control.agentB]); const viewed = await preview(author, fixture);
-      expect(viewed.targets.map((item) => item.target_id).sort()).toEqual([fixture.control.agentA.targetId, fixture.control.agentB.targetId].sort());
-      let revoked: unknown;
-      const sent = await sendComment(author, fixture, evidence, async () => {
-        const resources = CollaborationResourcesSchema.parse(await fixture.actors.owner.client.requestJSON(`${rootPath(fixture)}/resources`));
-        const resource = resources.targets.find((item) => item.target_id === fixture.control.agentA.targetId)?.resources[0];
-        if (!resource?.grant_id || !resource.grant_epoch) throw new Error("The real previewed target has no current owner grant");
-        const requestId = randomUUID();
-        const observed = authority(await readIssue(fixture, fixture.actors.owner));
-        const body = { expected_lifecycle_epoch: observed.expected_lifecycle_epoch,
-          expected_participant_epoch: observed.expected_participant_epoch, expected_account_epoch: observed.expected_account_epoch,
-          expected_grant_epoch: resource.grant_epoch };
-        const path = `${rootPath(fixture)}/grants/${resource.grant_id}/revoke`;
-        evidence.checkpoint("original_owner_grant_request_before_dispatch", { request_id: requestId, path, method: "POST", body,
-          actor_id: fixture.actors.owner.id, target_id: fixture.control.agentA.targetId, grant_id: resource.grant_id, grant_epoch: resource.grant_epoch });
-        revoked = CollaborationResourceReceiptSchema.parse(await fixture.actors.owner.client.requestJSON(path, {
-          method: "POST", headers: { "Idempotency-Key": requestId }, body,
-        }));
-        expect(revoked).toMatchObject({ status: 200, code: "grant_revoked" });
-        evidence.checkpoint("actual_owner_grant_withdrawal_after_original_UI_preview", { request_id: requestId, grant_id: resource.grant_id, revoked });
-      });
-      expect(sent.receipt.targets).toHaveLength(2);
-      expect(sent.receipt.targets.find((item) => item.resource_id === fixture.control.agentA.resourceId)).toMatchObject({ state: "blocked", code: "target_unavailable", command_id: null });
-      const accepted = sent.receipt.targets.find((item) => item.resource_id === fixture.control.agentB.resourceId)!;
-      expect(accepted).toMatchObject({ target_id: fixture.control.agentB.targetId, state: "waiting" });
-      const after = await state(fixture, actors);
-      expect(after.commands).toHaveLength(beforeCommands.length + 1);
-      expect(after.commands.find((item) => item.id === accepted.command_id)).toMatchObject({ input_event_id: sent.receipt.event_id, content: sent.input.content, state: "waiting", group_id: null });
-      for (const old of beforeCommands) {
-        const retained = after.commands.find((item) => item.id === old.id);
-        if (!retained) throw new Error("Grant withdrawal removed an original immutable input identity");
-        const identity = (item: typeof old) => ({ id: item.id, channel_id: item.channel_id, target_id: item.target_id, batch_id: item.batch_id,
-          input_event_id: item.input_event_id, input_event_seq: item.input_event_seq, author_user_id: item.author_user_id, content: item.content, attachment_ids: item.attachment_ids });
-        expect(identity(retained)).toEqual(identity(old));
-      }
-      const recipients = eventRecipients(after.notifications, sent.receipt);
-      expect(recipients).toHaveLength(actors.length - 2); expect(recipients.some((item) => item.actor_id === outsider.id)).toBe(false);
-      await replayComment(fixture, sent, evidence); expect(await state(fixture, actors)).toEqual(after);
-      await expect(composer(author.page).getByText(/Target is unavailable or its configuration changed/)).toBeVisible();
-      expect(await fixture.control.owner.countIssueDispatches(fixture.issueId)).toBe(0);
-      return { preview: viewed, original_request_id: sent.requestId, sent, revoked, recipients, old_commands_before: beforeCommands,
-        commands_after: after.commands, accepted_new_command_count: 1, refused_new_command_count: 0, recovery_effect_increments: 0, physical_launches: 0 };
-    });
     evidence.checkpoint("complete_notification_inventory", { final: await state(fixture, actors) });
-    return { issue_id: fixture.issueId, platform, cases: 3, runtime_processes: 0 };
+    return { issue_id: fixture.issueId, platform, cases: 2, runtime_processes: 0 };
   });
 }
 
@@ -524,8 +444,7 @@ async function showConfirmedSelection(session: RecoverySession, original: Awaite
 }
 async function deliverUploadedComment(session: RecoverySession, fixture: ExtrasFixture, evidence: RecoveryEvidence,
   attachment: CollaborationAttachment, bytes: Buffer, content: string) {
-  await composer(session.page).getByLabel("Add comment", { exact: true }).fill(content); const viewed = await preview(session, fixture);
-  expect(viewed.targets).toEqual([]); const sent = await sendComment(session, fixture, evidence);
+  await composer(session.page).getByLabel("Add comment", { exact: true }).fill(content); await readyToSend(session); const sent = await sendComment(session, fixture, evidence);
   expect(sent.receipt.attachment_ids).toEqual([attachment.id]); expect(sent.input.draft_id).toBe(attachment.draft_id);
   const listed = CollaborationAttachmentsSchema.parse(await session.actor.client.requestJSON(`${rootPath(fixture)}/attachments`));
   const file = listed.attachments.find((item) => item.id === attachment.id);
@@ -599,8 +518,8 @@ export async function exerciseRecoveryUploads(browser: Browser, platform: Recove
     expect(new Set(attachmentIds).size).toBe(3); expect(new Set(draftIds).size).toBe(3);
     const files = CollaborationAttachmentsSchema.parse(await fixture.actors.creator.client.requestJSON(`${rootPath(fixture)}/attachments`));
     expect(files.attachments.map((file) => file.id).sort()).toEqual([...attachmentIds].sort());
-    expect(await readComments(fixture)).toHaveLength(3); expect(await commands(fixture)).toEqual([]); assertNoExecution(await readIssue(fixture));
-    expect(await fixture.control.owner.countIssueDispatches(fixture.issueId)).toBe(0);
+    expect(await readComments(fixture)).toHaveLength(3); assertNoExecution(await readIssue(fixture));
+    expect(await fixture.actors.creator.client.countIssueDispatches(fixture.issueId)).toBe(0);
     evidence.checkpoint("complete_three_distinct_original_upload_tuples", { attachment_ids: attachmentIds, draft_ids: draftIds, files,
       upload_tuples: tuples, count: 3, ordinary_dispatches: 0, physical_launches: 0 });
     return { issue_id: fixture.issueId, platform, upload_tuples: tuples, cases: 3 };
@@ -707,7 +626,6 @@ class PausedCommentResponse {
   private failure: unknown;
   constructor(private session: RecoverySession, private evidence: RecoveryEvidence) {}
   async install() {
-    if (process.env.PAY241_S3_RESPONSE_STAGE_HOLD_ACCEPTED !== "1") throw new Error("Main must first accept the natural native response-stage transport probe");
     this.cdp = await this.session.context.newCDPSession(this.session.page);
     this.cdp.on("Fetch.requestPaused", this.handler);
     this.cdp.on("Network.loadingFailed", (event) => { if (event.canceled || event.errorText === "net::ERR_ABORTED") this.cancelledNetworkIds.add(event.requestId); });
@@ -763,12 +681,12 @@ class PausedCommentResponse {
 
 async function joinSource(fixture: ExtrasFixture, actor: RecoveryActor, evidence: RecoveryEvidence) {
   const link = z.object({ id: z.uuid(), code: z.string().min(1), workspace_id: z.uuid(), role: z.literal("admin") }).parse(
-    await fixture.actors.creator.client.requestJSON(`/api/workspaces/${fixture.control.sourceWorkspace.id}/share-links`, {
+    await fixture.actors.creator.client.requestJSON(`/api/workspaces/${fixture.control.workspace.id}/share-links`, {
       method: "POST", body: { role: "admin", expires_in: 1, max_uses: 1 },
     }));
   const joined = z.object({ workspace_id: z.uuid(), member: z.object({ id: z.uuid(), user_id: z.uuid(), role: z.literal("admin") }) }).parse(
     await actor.client.requestJSON("/api/share-links/join", { method: "POST", body: { code: link.code } }));
-  expect(joined.workspace_id).toBe(fixture.control.sourceWorkspace.id); expect(joined.member.user_id).toBe(actor.id);
+  expect(joined.workspace_id).toBe(fixture.control.workspace.id); expect(joined.member.user_id).toBe(actor.id);
   const fact = { actor_id: actor.id, link_id: link.id, share_code_sha256: sha(link.code), bounded_uses: 1, source_workspace_id: joined.workspace_id,
     member_id: joined.member.id, role: joined.member.role, password_account_email_not_fabricated: true };
   evidence.checkpoint("actual_public_source_membership_join", fact); return fact;
@@ -883,7 +801,7 @@ export async function exerciseRecoveryRevocations(browser: Browser, platform: Re
       const drawer = session.page.getByRole("dialog", { name: "Attachments", exact: true });
       await drawer.getByRole("button", { name: "Close resources", exact: true }).click();
       await expect(drawer).toBeHidden();
-      await preview(session, fixture); const response = await clickResponse(session, `${rootPath(fixture)}/comments`, "POST",
+      await readyToSend(session); const response = await clickResponse(session, `${rootPath(fixture)}/comments`, "POST",
         () => composer(session.page).getByRole("button", { name: "Send comment", exact: true }).click());
       expect(response.status()).toBe(201); const receipt = CollaborationCommentReceiptSchema.parse(await response.json()); expect(receipt.targets).toEqual([]);
       expect((await readComments(fixture, survivor)).some((comment) => comment.id === receipt.comment_id && comment.content === draftText)).toBe(true);
@@ -895,8 +813,8 @@ export async function exerciseRecoveryRevocations(browser: Browser, platform: Re
         manager_structure_edit_was_never_granted: true, current_comments_and_draft_survived: true, new_comment_receipt: receipt,
         fresh_capability_identities: newCapabilities.map(({ intent, capability }) => ({ intent, attachment_id: capability.attachment_id, version: capability.version, URL_sha256: sha(capability.url) })) };
     });
-    assertNoExecution(await readIssue(fixture)); expect(await commands(fixture)).toEqual([]); expect(await fixture.control.owner.countIssueDispatches(fixture.issueId)).toBe(0);
-    evidence.checkpoint("complete_human_read_basis_inventory", { issue: await readIssue(fixture), runtime_reader_revocation: "NOT_RUN_EXTRAS_B_REQUIRES_ACTUAL_RUN_PERMIT",
+    assertNoExecution(await readIssue(fixture)); expect(await fixture.actors.creator.client.countIssueDispatches(fixture.issueId)).toBe(0);
+    evidence.checkpoint("complete_human_read_basis_inventory", { issue: await readIssue(fixture), runtime_reader_revocation: "retired; terminal proof covered by daemon suites",
       actual_run_record_handoff_ID_denominator: 0, provider_processes: 0, ordinary_dispatches: 0 });
     return { issue_id: fixture.issueId, platform, cases: 3, controlled_runtime_read_claim: false };
   });

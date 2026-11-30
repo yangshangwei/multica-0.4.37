@@ -198,7 +198,7 @@ func knowledgeWaitForBlock(t *testing.T, pool *pgxpool.Pool, holder uint32) {
 	t.Fatal("competing transaction never reached the observed PostgreSQL lock barrier")
 }
 
-func TestKnowledgeSourceProjectEditRespectsStagePolicy(t *testing.T) {
+func TestKnowledgeSourceProjectEditIgnoresRetiredStagePolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		policy  bool
@@ -215,18 +215,11 @@ func TestKnowledgeSourceProjectEditRespectsStagePolicy(t *testing.T) {
 			}
 			next := util.MustParseUUID(f.fx.Project(t, "Next project"))
 			receipt, err := f.svc.EditIssue(f.ctx, CollaborationEditParams{CollaborationWorkflowRequest: f.req(t, f.ctx), ProjectID: &next})
-			wantCode, wantStatus := "issue_edited", http.StatusOK
-			wantProject := util.UUIDToString(next)
-			if tc.enabled {
-				wantCode, wantStatus = "stage_policy_exit_required", http.StatusConflict
-				wantProject = f.project
+			if err != nil || receipt.Code != "issue_edited" || receipt.Status != http.StatusOK {
+				t.Fatalf("human source edit blocked by retained %s policy: %+v %v", tc.name, receipt, err)
 			}
-			if receipt.Code != wantCode || receipt.Status != wantStatus ||
-				(tc.enabled && stageGateCode(err) != wantCode) || (!tc.enabled && err != nil) {
-				t.Fatalf("source edit under %s policy: %+v %v", tc.name, receipt, err)
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id=$2`, f.issue.Issue.ID, wantProject) != 1 {
-				t.Fatal("source edit did not preserve the current policy outcome")
+			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id=$2`, f.issue.Issue.ID, next) != 1 {
+				t.Fatal("source edit did not preserve the current human relationship")
 			}
 			if !tc.policy && f.fx.Count(t, `SELECT count(*) FROM project_stage_policy WHERE project_id=$1`, f.project) != 0 {
 				t.Fatal("the virtual disabled policy was unexpectedly persisted")

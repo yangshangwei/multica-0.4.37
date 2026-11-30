@@ -20,24 +20,19 @@ func TestCollaborationRecordingSealRetainsMaximumCheckpointHistory(t *testing.T)
 	f, caps := newHostCollaborationFixture(t)
 	submitHostCommand(t, f, f.handler, "retain the bounded recording history")
 	run, claim := claimHostRun(t, f, caps)
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, run, hostPermitRequest(claim, 1, "provider"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, run, hostPermitRequest(claim, 1, "provider"))
+	var err error
 	p := checkpointFor(claim, permit)
 	for seq := 1; seq <= protocol.CollaborationCheckpointCountLimit; seq++ {
 		p.Sequence, p.MessageOffset = seq, seq-1
 		p.Messages[0].Body = fmt.Sprintf("message %d", seq)
+		seedHistoricalCheckpoint(t, f, run, p)
 		ack, err := f.svc.RecordRuntimeCheckpoint(context.Background(), run, permit.BusinessToken, p)
 		if err != nil || ack.RetainedThrough != seq {
 			t.Fatalf("checkpoint %d: retained=%d: %v", seq, ack.RetainedThrough, err)
 		}
 	}
-	stop := f.issueControl(t)
-	stop.ExecutionViewVersion = 6
-	if _, err := f.svc.StopQueue(f.ctx, stop); err != nil {
-		t.Fatal(err)
-	}
+	f.fx.Exec(t, `UPDATE collaboration_termination SET stop_requested_at=now() WHERE run_id=$1`, claim.Identity.RunID)
 	observed := protocol.CollaborationRecordItemLimit
 	seal := protocol.CollaborationRecordingSeal{Version: 1, Sequence: 1, Identity: claim.Identity, AttemptSeq: permit.AttemptSeq, AttemptNonce: permit.AttemptNonce, StreamID: p.StreamID, ObservedThrough: &observed, Reason: "stopped"}
 	first := seal
@@ -74,20 +69,15 @@ func TestCollaborationCheckpointStopKeepsOriginalPrefixAndContentFreeACK(t *test
 	submitHostCommand(t, f, f.handler, "retain interrupted discoveries")
 	id, claim := claimHostRun(t, f, caps)
 	launch := hostPermitRequest(claim, 1, "provider")
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, id, launch)
-	if err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, id, launch)
+	var err error
 	p := checkpointFor(claim, permit)
+	seedHistoricalCheckpoint(t, f, id, p)
 	ack, err := f.svc.RecordRuntimeCheckpoint(context.Background(), id, permit.BusinessToken, p)
 	if err != nil || !ack.Accepted || ack.RetainedThrough != 1 {
 		t.Fatalf("checkpoint: %+v %v", ack, err)
 	}
-	stop := f.issueControl(t)
-	stop.ExecutionViewVersion = 6
-	if _, err := f.svc.StopQueue(f.ctx, stop); err != nil {
-		t.Fatal(err)
-	}
+	f.fx.Exec(t, `UPDATE collaboration_termination SET stop_requested_at=now() WHERE run_id=$1`, claim.Identity.RunID)
 	if _, err = f.svc.RecordRuntimeCheckpoint(context.Background(), id, permit.BusinessToken, p); err != nil {
 		t.Fatalf("lost ACK cannot confirm original: %v", err)
 	}
@@ -144,22 +134,16 @@ func TestCollaborationCheckpointOutcomeOverlapAndInternalEventsStayReadable(t *t
 	submitHostCommand(t, f, f.handler, "record stream overlap")
 	id, claim := claimHostRun(t, f, caps)
 	launch := hostPermitRequest(claim, 1, "provider")
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, id, launch)
-	if err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, id, launch)
+	var err error
 	p := checkpointFor(claim, permit)
 	p.Messages[0].Body = "secret mcb_" + strings.Repeat("a", 64)
-	if _, err = f.svc.RecordRuntimeCheckpoint(context.Background(), id, permit.BusinessToken, p); err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalCheckpoint(t, f, id, p)
 	for i, kind := range []string{"handoff_snapshot", "handoff_binding", "wakeup_pending", "wakeup_assigned"} {
 		f.fx.Exec(t, `INSERT INTO collaboration_run_event(issue_id,run_id,producer_event_id,seq,kind,payload) VALUES($1,$2,$3,(SELECT max(seq)+1 FROM collaboration_run_event WHERE run_id=$2),$4,'{}')`, f.issue.Issue.ID, id, fmt.Sprintf("internal-%d", i), kind)
 	}
 	outcome := protocol.CollaborationRunOutcome{ProtocolVersion: 3, Containment: launch.Containment, Identity: claim.Identity, AttemptSeq: permit.AttemptSeq, AttemptNonce: permit.AttemptNonce, EventID: uuid.NewString(), Outcome: "success", Body: "final", Record: &protocol.CollaborationRunRecord{Version: 2, StreamID: p.StreamID, Completeness: "complete", Messages: append(p.Messages, protocol.CollaborationRecordedMessage{Kind: "message", Role: "assistant", Body: "final suffix"})}}
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), id, permit.BusinessToken, outcome); err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalOutcome(t, f, id, redactCollaborationCheckpointOutcome(outcome))
 	viewer := WithCollaborationExecutionViewVersion(collaborationPasswordContext(util.MustParseUUID(f.handler), 1), 6)
 	page, err := f.svc.RunRecords(viewer, f.issue.Issue.ID, id, CollaborationRunRecordsQuery{Limit: 1})
 	if err != nil {

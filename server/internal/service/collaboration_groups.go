@@ -306,74 +306,7 @@ func (t *collaborationQueueTx) settleProvenGroup(ctx context.Context, target db.
 // A missing started report, failed outcome or one unlaunched descendant is
 // insufficient. Retained membership keeps the settled group's original facts.
 func (t *collaborationQueueTx) returnNeverLaunchedInputs(ctx context.Context, group db.CollaborationExecutionGroup, runs []db.CollaborationRun) error {
-	if len(runs) == 0 {
-		return invalidCollaborationLedger("settled group has no runs")
-	}
-	allNeverLaunched := true
-	byID := make(map[pgtype.UUID]db.CollaborationRun, len(runs))
-	for _, run := range runs {
-		byID[run.ID] = run
-		if !collaborationRunProvenEnded(run) || run.ProofState != "never_launched_proven" {
-			allNeverLaunched = false
-		}
-	}
-	retained, err := t.q.ListCollaborationGroupInputs(ctx, group.ID)
-	if err != nil {
-		return err
-	}
-	var batch db.CollaborationBatch
-	for _, input := range retained {
-		consumer, exists := byID[input.ConsumingRunID]
-		if !exists {
-			return invalidCollaborationLedger("nonlaunch input consumer missing")
-		}
-		if consumer.StepKind.String == "continuation" {
-			readers, err := collaborationInputReaders(input, runs)
-			if err != nil {
-				return err
-			}
-			if !collaborationReadersNeverLaunched(readers) {
-				continue
-			}
-		} else if !group.SettledAt.Valid || !allNeverLaunched {
-			continue
-		}
-		command, err := t.q.LockCollaborationCommand(ctx, db.LockCollaborationCommandParams{SessionID: t.session.ID, CommandID: input.CommandID})
-		if err != nil {
-			return err
-		}
-		if command.GroupID != group.ID || command.State != "in_flight" {
-			continue
-		}
-		if err = t.q.DetachCollaborationGroupDependency(ctx, db.DetachCollaborationGroupDependencyParams{GroupID: group.ID, CommandID: command.ID, Reason: "never_launched"}); err != nil {
-			return err
-		}
-		code, err := collaborationCurrentBatchAuthors(ctx, t.q, t.access.Issue.ID, t.access.LifecycleEpoch, []db.CollaborationCommand{command}, "in_flight")
-		if err != nil {
-			return err
-		}
-		state, reason := "waiting", "never_launched"
-		if t.session.QueueState == "closed" || code != "" {
-			state, reason = "cancelled", group.DispositionReason.String
-			if reason == "" {
-				reason = "stale_authority"
-			}
-		}
-		if !batch.ID.Valid {
-			batch, err = t.newWaitingBatch(ctx, group.ChannelID, group.TargetID)
-			if err != nil {
-				return err
-			}
-		}
-		returned, err := t.q.ReturnNeverLaunchedCollaborationInput(ctx, db.ReturnNeverLaunchedCollaborationInputParams{CommandID: command.ID, GroupID: group.ID, BatchID: batch.ID, State: state, Reason: reason})
-		if err != nil {
-			return err
-		}
-		if returned.State == "cancelled" {
-			if err = t.recordCommandCancellation(ctx, returned); err != nil {
-				return err
-			}
-		}
-	}
-	return t.q.CloseEmptyCollaborationBatches(ctx, t.session.ID)
+	// Retired execution never returns input to waiting or constructs a new batch.
+	// Retained input membership remains available for historical attribution.
+	return nil
 }

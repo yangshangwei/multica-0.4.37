@@ -33,7 +33,8 @@ func collaborationError(status int, code string) error {
 }
 
 type CollaborationService struct {
-	// Trusted server construction only. Nil disables stage execution.
+	// Trusted source checks for retained stage receipts and termination facts.
+	// This dependency cannot authorize or start retired stage execution.
 	StageExecutionSources StageExecutionSources
 	Queries               *db.Queries
 	TxStarter             TxStarter
@@ -68,6 +69,8 @@ type CollaborationIssueAccess struct {
 	AccountEpoch     pgtype.Int8 `json:"-"`
 	StatusCategory   string      `json:"-"`
 	SourceMember     bool        `json:"-"`
+	Participant      bool        `json:"-"`
+	Creator          bool        `json:"-"`
 	AIPolicy         string      `json:"-"`
 	// InformationRequestID is the open top of the request chain, if any.
 	InformationRequestID pgtype.UUID                `json:"-"`
@@ -127,6 +130,8 @@ func (s *CollaborationService) ResolveIssueAccess(ctx context.Context, q *db.Que
 		AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq,
 		SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion,
 		ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember,
+		Participant:          row.Participant,
+		Creator:              row.Issue.CreatorType == "member" && row.Issue.CreatorID == viewerID,
 		AIPolicy:             row.AiPolicy,
 		InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
 }

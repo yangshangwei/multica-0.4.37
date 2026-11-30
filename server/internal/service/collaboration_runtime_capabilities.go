@@ -3,8 +3,6 @@ package service
 import (
 	"bytes"
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -19,7 +17,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -39,44 +36,6 @@ func collaborationRuntimeVersion(value string, zero bool) (int64, bool) {
 	}
 	n, err := strconv.ParseInt(value, 10, 64)
 	return n, err == nil
-}
-
-func collaborationCapabilityAEAD() (cipher.AEAD, error) {
-	key := sha256.Sum256(append([]byte("collaboration-runtime-result-v1\x00"), auth.JWTSecret()...))
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(block)
-}
-
-func sealCollaborationCapability(runID pgtype.UUID, purpose, token string) ([]byte, error) {
-	aead, err := collaborationCapabilityAEAD()
-	if err != nil {
-		return nil, err
-	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err = rand.Read(nonce); err != nil {
-		return nil, err
-	}
-	associated := append(append([]byte(nil), runID.Bytes[:]...), []byte(purpose)...)
-	return aead.Seal(nonce, nonce, []byte(token), associated), nil
-}
-
-func openCollaborationCapability(runID pgtype.UUID, purpose string, sealed []byte) (string, error) {
-	aead, err := collaborationCapabilityAEAD()
-	if err != nil {
-		return "", err
-	}
-	if len(sealed) < aead.NonceSize() {
-		return "", collaborationError(http.StatusServiceUnavailable, "capability_recovery_unavailable")
-	}
-	associated := append(append([]byte(nil), runID.Bytes[:]...), []byte(purpose)...)
-	plain, err := aead.Open(nil, sealed[:aead.NonceSize()], sealed[aead.NonceSize():], associated)
-	if err != nil {
-		return "", collaborationError(http.StatusServiceUnavailable, "capability_recovery_unavailable")
-	}
-	return string(plain), nil
 }
 
 func newCollaborationCapability(prefix string) (string, string, error) {
@@ -123,306 +82,29 @@ func collaborationFrozenIdentity(term db.CollaborationTermination) (protocol.Col
 }
 
 func (s *CollaborationService) ClaimRuntimeRun(ctx context.Context, runID pgtype.UUID, p protocol.CollaborationRunClaimRequest) (protocol.CollaborationRunClaimResponse, error) {
-	if !protocol.CollaborationRuntimeModeVersion(p.ProtocolVersion, p.Containment) || !runID.Valid {
-		return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusBadRequest, "unsupported_runtime_protocol")
-	}
-	host := p.ProtocolVersion == protocol.CollaborationHostRuntimeProtocolVersion
-	if host {
-		digest, err := hex.DecodeString(p.CapabilityDigest)
-		if p.PreparationVersion != protocol.CollaborationHostPreparationVersion || p.BundleDigest != "" || err != nil || len(digest) != 32 || strings.ToLower(p.CapabilityDigest) != p.CapabilityDigest {
-			return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusBadRequest, "unsupported_runtime_preparation")
-		}
-	} else if p.CapabilityDigest != "" {
-		return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusBadRequest, "unsupported_runtime_protocol")
-	} else if p.PreparationVersion != 0 || p.BundleDigest != "" {
-		digest, err := hex.DecodeString(p.BundleDigest)
-		if p.PreparationVersion != protocol.CollaborationPreparationVersion || err != nil || len(digest) != 32 || strings.ToLower(p.BundleDigest) != p.BundleDigest {
-			return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusBadRequest, "unsupported_runtime_preparation")
-		}
-	}
-	memoryMode, err := collaborationClaimMemoryMode(p)
+	runtimeID, err := util.ParseUUID(p.RuntimeID)
 	if err != nil {
+		return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusForbidden, "managed_runtime_required")
+	}
+	if _, _, err = s.authorizeCollaborationDaemon(ctx, s.Queries, runtimeID); err != nil {
 		return protocol.CollaborationRunClaimResponse{}, err
 	}
-	var refusal error
-	claimed, err := collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationRunClaimResponse, error) {
-		refusal = nil
-		var out protocol.CollaborationRunClaimResponse
-		r, err := s.lockCollaborationRuntimeRun(ctx, tx, runID, true, true)
-		if err != nil {
-			return out, err
-		}
-		if p.DeploymentID != util.UUIDToString(r.run.DeploymentID) || p.InstallationID != util.UUIDToString(r.run.InstallationID) || p.RuntimeID != util.UUIDToString(r.run.RuntimeID) ||
-			p.BindingID != util.UUIDToString(r.run.BindingID) || p.BindingEpoch != strconv.FormatInt(r.run.BindingEpoch, 10) {
-			return out, collaborationError(http.StatusConflict, "stale_runtime_binding")
-		}
-		if err = r.currentAdmission(ctx); err != nil {
-			return out, err
-		}
-		if host && !r.gate.HostExecutionEnabled {
-			return out, collaborationError(http.StatusConflict, "execution_mode_unsupported")
-		}
-		if !host && r.gate.HostExecutionEnabled {
-			legacyDrain := r.run.Containment.String == protocol.CollaborationContainmentLinuxPIDNamespace && r.run.PromptSnapshot != nil
-			if !legacyDrain && r.run.ParentRunID.Valid {
-				// A retained namespace squad still needs its separately admitted
-				// members and leader continuations to finish in the original mode.
-				runs, err := r.q.LockCollaborationGroupRuns(ctx, r.group.ID)
-				if err != nil {
-					return out, err
-				}
-				for _, root := range runs {
-					if !root.ParentRunID.Valid && root.StepKey.String == "root" && root.Containment.String == protocol.CollaborationContainmentLinuxPIDNamespace && root.PromptSnapshot != nil {
-						legacyDrain = true
-						break
-					}
-				}
-			}
-			if !legacyDrain {
-				return out, collaborationError(http.StatusConflict, "execution_mode_unsupported")
-			}
-		}
-		preparation, err := s.preparationForClaim(ctx, r, p)
-		if err != nil {
-			settled, settleErr := s.settleUnclaimedPreparationRefusal(ctx, r, err)
-			if settleErr != nil {
-				return out, settleErr
-			}
-			if settled {
-				refusal = err
-				return out, nil
-			}
-			return out, err
-		}
-		if err = r.reserveRun(ctx); err != nil {
-			return out, err
-		}
-		if r.run.Containment.Valid && r.run.Containment.String != p.Containment {
-			return out, collaborationError(http.StatusConflict, "runtime_capability_changed")
-		}
-		identity := collaborationRunIdentity(r.run, r.access.Issue.ID)
-		term, err := r.q.LockCollaborationTermination(ctx, runID)
-		var token string
-		if errors.Is(err, pgx.ErrNoRows) {
-			var hash string
-			token, hash, err = newCollaborationCapability(CollaborationTerminationTokenPrefix)
-			if err != nil {
-				return out, err
-			}
-			sealed, err := sealCollaborationCapability(runID, "termination", token)
-			if err != nil {
-				return out, err
-			}
-			encoded, err := json.Marshal(identity)
-			if err != nil {
-				return out, err
-			}
-			installation, err := r.q.GetManagedInstallation(ctx, r.run.InstallationID)
-			if err != nil {
-				return out, err
-			}
-			term, err = r.q.CreateCollaborationTerminationCapability(ctx, db.CreateCollaborationTerminationCapabilityParams{IssueID: r.access.Issue.ID, RunID: runID,
-				Fence: r.run.Fence, LaunchNonce: r.run.LaunchNonce, DeploymentID: r.run.DeploymentID, InstallationID: r.run.InstallationID, PublicKey: installation.PublicKey,
-				TokenHash: hash, RuntimeIdentity: encoded, TokenCiphertext: sealed})
-			if err != nil {
-				return out, err
-			}
-		} else if err != nil {
-			return out, err
-		} else {
-			frozen, err := collaborationFrozenIdentity(term)
-			if err != nil {
-				return out, err
-			}
-			if frozen != identity || term.RevokedAt.Valid || term.ConfirmedAt.Valid {
-				return out, collaborationError(http.StatusConflict, "stale_execution")
-			}
-			token, err = openCollaborationCapability(runID, "termination", term.TokenCiphertext)
-			if err != nil {
-				return out, err
-			}
-		}
-		if !collaborationCapabilityMatches(token, CollaborationTerminationTokenPrefix, term.TokenHash) {
-			return out, invalidCollaborationLedger("termination recovery hash mismatch")
-		}
-		newClaim := r.run.ProgressState == "prepared"
-		if _, err = r.q.ClaimCollaborationRuntimeRun(ctx, db.ClaimCollaborationRuntimeRunParams{RunID: runID, Containment: p.Containment}); err != nil {
-			return out, err
-		}
-		freezing := r.run.PromptSnapshot == nil
-		inputs, err := s.claimPromptSnapshot(ctx, r, preparation)
-		if err != nil {
-			return out, err
-		}
-		if freezing {
-			if err = recordClaimMemoryMode(ctx, r, memoryMode); err != nil {
-				return out, err
-			}
-		}
-		if newClaim {
-			if err = recordCollaborationExecutionChange(ctx, r.q, r.access.Issue.ID, r.group.ID, runID, "runtime_claimed"); err != nil {
-				return out, err
-			}
-		}
-		out = protocol.CollaborationRunClaimResponse{Identity: identity, Inputs: inputs, AgentID: util.UUIDToString(r.run.AgentID), ResourceOwnerID: util.UUIDToString(r.run.ResourceOwnerUserID), ExecutionWorkspaceID: util.UUIDToString(r.run.ExecutionWorkspaceID), TerminationToken: token}
-		if preparation != nil {
-			manifest, err := s.readRuntimePreparation(ctx, r)
-			if err != nil {
-				return protocol.CollaborationRunClaimResponse{}, err
-			}
-			out.Preparation = &manifest
-			if host {
-				out.ProtocolVersion, out.Containment = protocol.CollaborationHostRuntimeProtocolVersion, p.Containment
-				out.HostContext = &protocol.CollaborationHostContext{AgentOwnerUserID: manifest.Resource.AgentOwnerUserID,
-					RuntimeID: util.UUIDToString(r.run.RuntimeID), Role: r.run.StepKind.String, StepKey: r.run.StepKey.String,
-					ParentRunID: util.UUIDToPtr(r.run.ParentRunID), SessionGeneration: strconv.FormatInt(r.run.ConfigVersion.Int64, 10) + ":" + strconv.FormatInt(r.run.ResourceEpoch, 10)}
-			}
-		}
-		out.KnowledgeContext, err = s.claimRuntimeKnowledge(ctx, r, p, out, freezing)
-		if err != nil {
-			return protocol.CollaborationRunClaimResponse{}, err
-		}
-		return out, nil
-	})
-	if err != nil {
-		return protocol.CollaborationRunClaimResponse{}, err
+	run, err := s.Queries.GetCollaborationRuntimeRun(ctx, runID)
+	if err != nil || run.RuntimeID != runtimeID {
+		return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusNotFound, "not_found")
 	}
-	return claimed, refusal
-}
-
-func (s *CollaborationService) claimPromptSnapshot(ctx context.Context, r *collaborationRuntimeState, preparation *protocol.CollaborationRuntimeCapabilityRegistration) ([]protocol.CollaborationRunInput, error) {
-	if r.run.PromptSnapshot == nil {
-		if err := r.consumeJoinedInputs(ctx); err != nil {
-			return nil, err
-		}
-		commands := []db.CollaborationCommand{}
-		for _, input := range r.inputs {
-			if input.State == "in_flight" && input.GroupID == r.group.ID {
-				commands = append(commands, input)
-			}
-		}
-		inputs, err := collaborationRunInputs(commands)
-		if err != nil {
-			return nil, err
-		}
-		encoded, err := json.Marshal(inputs)
-		if err != nil {
-			return nil, err
-		}
-		if preparation == nil {
-			r.run, err = r.q.FreezeCollaborationRunPrompt(ctx, db.FreezeCollaborationRunPromptParams{RunID: r.run.ID, PromptSnapshot: encoded})
-		} else {
-			err = s.freezePreparedPrompt(ctx, r, inputs, encoded, preparation)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if err = s.freezeResourceRecording(ctx, r); err != nil {
-			return nil, err
-		}
-		if err = s.freezeRuntimeTestSubject(ctx, r, inputs); err != nil {
-			return nil, err
-		}
-	}
-	inputs, err := decodeCollaborationRoster[protocol.CollaborationRunInput](r.run.PromptSnapshot)
-	if err != nil {
-		return nil, err
-	}
-	return inputs, nil
+	return protocol.CollaborationRunClaimResponse{}, collaborationError(http.StatusGone, collaborationAIRemoved)
 }
 
 func (s *CollaborationService) PermitRuntimeRun(ctx context.Context, runID pgtype.UUID, p protocol.CollaborationRunPermitRequest) (protocol.CollaborationRunPermitResponse, error) {
-	if p.ProtocolVersion == protocol.CollaborationHostRuntimeProtocolVersion || p.Containment == protocol.CollaborationContainmentHostProcessSupervision {
-		return s.permitHostRuntimeRun(ctx, runID, p)
+	run, err := s.Queries.GetCollaborationRuntimeRun(ctx, runID)
+	if err != nil {
+		return protocol.CollaborationRunPermitResponse{}, collaborationError(http.StatusNotFound, "not_found")
 	}
-	seq, ok := collaborationRuntimeVersion(p.AttemptSeq, false)
-	if p.ProtocolVersion != 0 || p.LaunchDescriptor != nil || !ok || seq != 1 || len(p.AttemptNonce) < 16 || len(p.AttemptNonce) > 128 || p.Containment != protocol.CollaborationContainmentLinuxPIDNamespace {
-		return protocol.CollaborationRunPermitResponse{}, collaborationError(http.StatusBadRequest, "invalid_runtime_attempt")
+	if _, _, err = s.authorizeCollaborationDaemon(ctx, s.Queries, run.RuntimeID); err != nil {
+		return protocol.CollaborationRunPermitResponse{}, err
 	}
-	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationRunPermitResponse, error) {
-		var out protocol.CollaborationRunPermitResponse
-		r, err := s.lockCollaborationRuntimeRun(ctx, tx, runID, true, true)
-		if err != nil {
-			return out, err
-		}
-		if err = r.currentAdmission(ctx); err != nil {
-			return out, err
-		}
-		if err = r.requireReservation(ctx); err != nil {
-			return out, err
-		}
-		if r.run.PreparationSnapshot != nil {
-			if _, err = s.readRuntimePreparation(ctx, r); err != nil {
-				return out, err
-			}
-		}
-		if r.run.Containment.String != p.Containment || p.Identity != collaborationRunIdentity(r.run, r.access.Issue.ID) {
-			return out, collaborationError(http.StatusConflict, "stale_execution")
-		}
-		term, err := r.q.GetCollaborationTermination(ctx, runID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return out, collaborationError(http.StatusConflict, "claim_required")
-		}
-		if err != nil {
-			return out, err
-		}
-		identity, err := collaborationFrozenIdentity(term)
-		if err != nil {
-			return out, err
-		}
-		if identity != p.Identity || term.RevokedAt.Valid || term.ConfirmedAt.Valid {
-			return out, collaborationError(http.StatusConflict, "stale_execution")
-		}
-		attempt, err := r.q.GetCollaborationAttempt(ctx, db.GetCollaborationAttemptParams{RunID: runID, AttemptSeq: seq})
-		var token string
-		if err == nil {
-			if attempt.AttemptNonce != p.AttemptNonce || attempt.ClaimGeneration != r.run.ClaimGeneration || attempt.Containment != p.Containment {
-				return out, collaborationError(http.StatusConflict, "attempt_conflict")
-			}
-			capability, err := r.q.GetCollaborationBusinessCapability(ctx, db.GetCollaborationBusinessCapabilityParams{RunID: runID, AttemptSeq: seq})
-			if err != nil {
-				return out, err
-			}
-			if capability.RevokedAt.Valid {
-				return out, collaborationError(http.StatusForbidden, "business_capability_revoked")
-			}
-			token, err = openCollaborationCapability(runID, "business", capability.TokenCiphertext)
-			if err != nil {
-				return out, err
-			}
-			if !collaborationCapabilityMatches(token, CollaborationBusinessTokenPrefix, capability.TokenHash) {
-				return out, invalidCollaborationLedger("business recovery hash mismatch")
-			}
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return out, err
-		} else {
-			if r.run.AuthorizedAttemptSeq != 0 {
-				return out, collaborationError(http.StatusConflict, "attempt_conflict")
-			}
-			if err = r.q.CreateCollaborationAttempt(ctx, db.CreateCollaborationAttemptParams{RunID: runID, AttemptSeq: seq, AttemptNonce: p.AttemptNonce, ClaimGeneration: r.run.ClaimGeneration, Containment: p.Containment}); err != nil {
-				return out, err
-			}
-			var hash string
-			token, hash, err = newCollaborationCapability(CollaborationBusinessTokenPrefix)
-			if err != nil {
-				return out, err
-			}
-			sealed, err := sealCollaborationCapability(runID, "business", token)
-			if err != nil {
-				return out, err
-			}
-			if err = r.q.CreateCollaborationBusinessCapability(ctx, db.CreateCollaborationBusinessCapabilityParams{RunID: runID, AttemptSeq: seq, TokenHash: hash, TokenCiphertext: sealed}); err != nil {
-				return out, err
-			}
-			if _, err = r.q.AuthorizeCollaborationAttempt(ctx, db.AuthorizeCollaborationAttemptParams{RunID: runID, AttemptSeq: seq}); err != nil {
-				return out, err
-			}
-			if err = recordCollaborationExecutionChange(ctx, r.q, r.access.Issue.ID, r.group.ID, runID, "runtime_permitted"); err != nil {
-				return out, err
-			}
-		}
-		return protocol.CollaborationRunPermitResponse{Identity: identity, AttemptSeq: p.AttemptSeq, AttemptNonce: p.AttemptNonce, BusinessToken: token}, nil
-	})
+	return protocol.CollaborationRunPermitResponse{}, collaborationError(http.StatusGone, collaborationAIRemoved)
 }
 
 func (s *CollaborationService) RecordRuntimeOutcome(ctx context.Context, runID pgtype.UUID, token string, p protocol.CollaborationRunOutcome) error {
@@ -445,89 +127,11 @@ func (s *CollaborationService) RecordRuntimeOutcome(ctx context.Context, runID p
 		}
 		// An issued capability may confirm its own already recorded event after
 		// revocation or settlement. This branch performs no business write and
-		// returns no stored content. New events still pass every current gate.
+		// returns no stored content. New events are permanently refused.
 		if recorded, err := acknowledgeRecordedRuntimeOutcome(ctx, q, runID, p); recorded || err != nil {
 			return recorded, err
 		}
-		if capability.RevokedAt.Valid {
-			return false, collaborationError(http.StatusForbidden, "business_capability_required")
-		}
-		r, err := s.lockCollaborationRuntimeRun(ctx, tx, runID, true, false)
-		if err != nil {
-			return false, err
-		}
-		if err = r.currentAdmission(ctx); err != nil {
-			return false, err
-		}
-		if err = r.requireReservation(ctx); err != nil {
-			return false, err
-		}
-		if p.Identity != collaborationRunIdentity(r.run, r.access.Issue.ID) {
-			return false, collaborationError(http.StatusConflict, "stale_execution")
-		}
-		if !collaborationRuntimeMessageMode(p.ProtocolVersion, p.Containment, r.run.Containment.String) {
-			return false, collaborationError(http.StatusConflict, "execution_identity_mismatch")
-		}
-		attempt, err := q.GetCollaborationAttempt(ctx, db.GetCollaborationAttemptParams{RunID: runID, AttemptSeq: seq})
-		if err != nil {
-			return false, err
-		}
-		if attempt.AttemptNonce != p.AttemptNonce || attempt.ClaimGeneration != r.run.ClaimGeneration || r.run.AuthorizedAttemptSeq != seq {
-			return false, collaborationError(http.StatusConflict, "stale_execution")
-		}
-		prior, err := q.GetCollaborationRuntimeEvent(ctx, db.GetCollaborationRuntimeEventParams{RunID: runID, ProducerEventID: p.EventID})
-		if err == nil {
-			saved, decodeErr := decodeCollaborationStoredOutcome(prior.Payload)
-			if prior.Kind != "outcome" || decodeErr != nil || !reflect.DeepEqual(saved.CollaborationRunOutcome, p) {
-				return false, collaborationError(http.StatusConflict, "outcome_conflict")
-			}
-			return true, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return false, err
-		}
-		if r.run.BusinessOutcome.Valid {
-			// A squad activity can finish the business turn before stdout supplies
-			// its recording. Accept one matching immutable result; never replace
-			// that activity's outcome or an earlier stdout recording.
-			if r.run.BusinessOutcome.String != p.Outcome {
-				return false, collaborationError(http.StatusConflict, "outcome_already_recorded")
-			}
-			recorded, err := q.GetCollaborationRunRecordMetadata(ctx, db.GetCollaborationRunRecordMetadataParams{IssueID: r.access.Issue.ID, RunID: runID})
-			if err != nil {
-				return false, err
-			}
-			for _, event := range recorded {
-				if event.Kind == "outcome" {
-					return false, collaborationError(http.StatusConflict, "outcome_already_recorded")
-				}
-			}
-		}
-		if err = validateCollaborationCheckpointOutcome(ctx, q, r.access.Issue.ID, runID, p); err != nil {
-			return false, err
-		}
-		outputs, err := r.frozenOutputAttachmentIDs(ctx)
-		if err != nil {
-			return false, err
-		}
-		payload, err := json.Marshal(collaborationStoredOutcome{CollaborationRunOutcome: p, OutputAttachmentIDs: outputs})
-		if err != nil {
-			return false, err
-		}
-		if _, err = q.CreateCollaborationRuntimeOutcomeEvent(ctx, db.CreateCollaborationRuntimeOutcomeEventParams{IssueID: r.access.Issue.ID, RunID: runID, EventID: p.EventID, Payload: payload}); err != nil {
-			return false, err
-		}
-		if !r.run.BusinessOutcome.Valid {
-			if _, err = q.RecordCollaborationRuntimeOutcome(ctx, db.RecordCollaborationRuntimeOutcomeParams{RunID: runID, Outcome: p.Outcome}); err != nil {
-				return false, err
-			}
-		}
-		if p.Record != nil && p.Record.Completeness == "partial" {
-			if err = q.MarkCollaborationRunRecordingIncomplete(ctx, runID); err != nil {
-				return false, err
-			}
-		}
-		return true, recordCollaborationExecutionChange(ctx, q, r.access.Issue.ID, r.group.ID, runID, "runtime_outcome_recorded")
+		return false, collaborationError(http.StatusGone, collaborationAIRemoved)
 	})
 	return err
 }
@@ -603,7 +207,7 @@ func (s *CollaborationService) RuntimeStopIntent(ctx context.Context, runID pgty
 		if err != nil {
 			return out, err
 		}
-		out = protocol.CollaborationRunStopIntent{Identity: identity, StopRequested: term.StopRequestedAt.Valid || r.run.ForcedDisposition.Valid || r.run.SettledAt.Valid || r.session.QueueState != "active" || r.channel.QueueState != "active"}
+		out = protocol.CollaborationRunStopIntent{Identity: identity, StopRequested: true}
 		if r.run.Containment.String == protocol.CollaborationContainmentHostProcessSupervision {
 			out.ProtocolVersion, out.Containment = protocol.CollaborationHostRuntimeProtocolVersion, r.run.Containment.String
 		}
@@ -731,53 +335,26 @@ func completeProvenRuntimeRun(ctx context.Context, r *collaborationRuntimeState)
 	if !collaborationRunProvenEnded(r.run) {
 		return invalidCollaborationLedger("runtime completion requires proven termination")
 	}
-	q, runID := r.q, r.run.ID
-	if err := q.RevokeCollaborationRunBusinessCapabilities(ctx, runID); err != nil {
+	if err := r.q.RevokeCollaborationRunBusinessCapabilities(ctx, r.run.ID); err != nil {
 		return err
 	}
-	if err := q.ReleaseCollaborationRunReservation(ctx, runID); err != nil {
+	if err := r.q.ReleaseCollaborationRunReservation(ctx, r.run.ID); err != nil {
 		return err
 	}
-	if err := q.SettleCollaborationRunDelegations(ctx, runID); err != nil {
+	if err := r.q.SettleCollaborationRunDelegations(ctx, r.run.ID); err != nil {
 		return err
 	}
-	if !r.group.SettledAt.Valid {
-		var err error
-		if r.target.Kind == "agent" {
-			r.group, err = q.SealCollaborationCompletedGroup(ctx, r.group.ID)
-			if err != nil {
-				return err
-			}
-		} else if !r.group.ExpansionSealedAt.Valid {
-			if r.run.StepKind.String == "member" {
-				if err = r.recordPendingWakeCause(ctx, "proof", runID); err != nil {
-					return err
-				}
-				if err = q.ScheduleCollaborationSquadWakeup(ctx, db.ScheduleCollaborationSquadWakeupParams{ID: r.group.ID, WakeParentRunID: runID}); err != nil {
-					return err
-				}
-			} else {
-				runs, err := q.LockCollaborationGroupRuns(ctx, r.group.ID)
-				if err != nil {
-					return err
-				}
-				complete := !r.group.WakePending
-				for _, run := range runs {
-					if !run.SettledAt.Valid {
-						complete = false
-					}
-				}
-				if complete {
-					r.group, err = q.SealCollaborationCompletedGroup(ctx, r.group.ID)
-					if err != nil {
-						return err
-					}
-				}
-			}
-		}
-		if _, err = r.settleProvenGroup(ctx, r.target, r.group); err != nil {
-			return err
-		}
+	if r.group.SettledAt.Valid {
+		return nil
 	}
-	return nil
+	var err error
+	r.group, err = r.q.SealCollaborationGroup(ctx, db.SealCollaborationGroupParams{GroupID: r.group.ID, Disposition: "stopped", Reason: collaborationAIRemoved})
+	if err != nil {
+		return err
+	}
+	if err = r.q.CancelCollaborationGroupDelegations(ctx, db.CancelCollaborationGroupDelegationsParams{GroupID: r.group.ID, Reason: collaborationAIRemoved}); err != nil {
+		return err
+	}
+	_, err = r.settleProvenGroup(ctx, r.target, r.group)
+	return err
 }

@@ -16,56 +16,6 @@ import (
 	"github.com/multica-ai/multica/server/pkg/redact"
 )
 
-// Shared-context support is declared per claim, never registered as a runtime
-// capability: a daemon upgrade must not advance the configuration epoch or
-// revoke owner consent. Only a host claim may declare it.
-func collaborationClaimMemoryMode(p protocol.CollaborationRunClaimRequest) (string, error) {
-	host := p.ProtocolVersion == protocol.CollaborationHostRuntimeProtocolVersion
-	switch {
-	case p.MemoryVersion == 0:
-		return "unsupported", nil
-	case host && p.MemoryVersion == protocol.CollaborationMemoryVersion:
-		return "supported", nil
-	default:
-		return "", collaborationError(http.StatusBadRequest, "unsupported_runtime_protocol")
-	}
-}
-
-// recordClaimMemoryMode runs in the first-claim transaction, beside the frozen
-// prompt. A run frozen before shared context existed keeps its NULL mode.
-func recordClaimMemoryMode(ctx context.Context, r *collaborationRuntimeState, mode string) error {
-	updated, err := r.q.SetCollaborationRunMemoryMode(ctx, db.SetCollaborationRunMemoryModeParams{RunID: r.run.ID, MemoryMode: mode})
-	if err != nil {
-		return err
-	}
-	if updated != 1 {
-		return invalidCollaborationLedger("run shared-context mode already recorded")
-	}
-	r.run.MemoryMode = pgtype.Text{String: mode, Valid: true}
-	return nil
-}
-
-// lockRuntimeMemory applies the runtime comment gate, then requires that this
-// run's claim declared shared-context support.
-func (s *CollaborationService) lockRuntimeMemory(ctx context.Context, tx pgx.Tx, runID pgtype.UUID, token string) (*collaborationRuntimeState, error) {
-	r, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
-	if err != nil {
-		return nil, err
-	}
-	if r.run.MemoryMode.String != "supported" {
-		return nil, collaborationError(http.StatusConflict, "memory_unsupported")
-	}
-	return r, nil
-}
-
-func (s *CollaborationService) runtimeMemoryView(r *collaborationRuntimeState, row *db.CollaborationMemoryVersion) protocol.CollaborationRunMemory {
-	out := protocol.CollaborationRunMemory{IssueID: util.UUIDToString(r.access.Issue.ID), RunID: util.UUIDToString(r.run.ID), Version: "0", MaxBytes: s.MemoryLimit()}
-	if row != nil {
-		out.Version, out.Content, out.Bytes = strconv.FormatInt(row.Version, 10), row.Content, int(row.Bytes)
-	}
-	return out
-}
-
 func currentCollaborationMemory(ctx context.Context, q *db.Queries, issueID pgtype.UUID) (*db.CollaborationMemoryVersion, error) {
 	row, err := q.GetCollaborationMemoryCurrent(ctx, issueID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -77,66 +27,19 @@ func currentCollaborationMemory(ctx context.Context, q *db.Queries, issueID pgty
 	return &row, nil
 }
 
-// RuntimeMemoryBase returns the document a run starts from. The first call
-// records the current version; every later call, including a fresh-session
-// retry, returns that same version. A purged base is replaced by the current
-// version, which purge can never target.
+// Retired machine reads preserve the old credential boundary without exposing
+// current human context or freezing a new execution baseline.
 func (s *CollaborationService) RuntimeMemoryBase(ctx context.Context, runID pgtype.UUID, token string) (protocol.CollaborationRunMemory, error) {
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationRunMemory, error) {
-		r, err := s.lockRuntimeMemory(ctx, tx, runID, token)
-		if err != nil {
-			return protocol.CollaborationRunMemory{}, err
-		}
-		if r.run.MemoryBaseVersion.Valid {
-			if r.run.MemoryBaseVersion.Int64 == 0 {
-				return s.runtimeMemoryView(r, nil), nil
-			}
-			row, err := r.q.GetCollaborationMemoryVersion(ctx, db.GetCollaborationMemoryVersionParams{IssueID: r.access.Issue.ID, Version: r.run.MemoryBaseVersion.Int64})
-			if errors.Is(err, pgx.ErrNoRows) {
-				return protocol.CollaborationRunMemory{}, invalidCollaborationLedger("shared-context base version missing")
-			}
-			if err != nil {
-				return protocol.CollaborationRunMemory{}, err
-			}
-			if !row.PurgedAt.Valid {
-				return s.runtimeMemoryView(r, &row), nil
-			}
-		}
-		current, err := currentCollaborationMemory(ctx, r.q, r.access.Issue.ID)
-		if err != nil {
-			return protocol.CollaborationRunMemory{}, err
-		}
-		if current != nil && current.PurgedAt.Valid {
-			return protocol.CollaborationRunMemory{}, invalidCollaborationLedger("current shared-context version purged")
-		}
-		base := int64(0)
-		if current != nil {
-			base = current.Version
-		}
-		updated, err := r.q.SetCollaborationRunMemoryBase(ctx, db.SetCollaborationRunMemoryBaseParams{RunID: runID, Version: base})
-		if err != nil {
-			return protocol.CollaborationRunMemory{}, err
-		}
-		if updated != 1 {
-			return protocol.CollaborationRunMemory{}, invalidCollaborationLedger("run shared-context base unavailable")
-		}
-		return s.runtimeMemoryView(r, current), nil
+		_, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
+		return protocol.CollaborationRunMemory{}, err
 	})
 }
 
-// RuntimeMemory returns the latest version so parallel channels can see each
-// other's writes during a run.
 func (s *CollaborationService) RuntimeMemory(ctx context.Context, runID pgtype.UUID, token string) (protocol.CollaborationRunMemory, error) {
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationRunMemory, error) {
-		r, err := s.lockRuntimeMemory(ctx, tx, runID, token)
-		if err != nil {
-			return protocol.CollaborationRunMemory{}, err
-		}
-		current, err := currentCollaborationMemory(ctx, r.q, r.access.Issue.ID)
-		if err != nil {
-			return protocol.CollaborationRunMemory{}, err
-		}
-		return s.runtimeMemoryView(r, current), nil
+		_, err := s.lockRuntimeBusiness(ctx, tx, runID, token)
+		return protocol.CollaborationRunMemory{}, err
 	})
 }
 
@@ -153,10 +56,8 @@ func collaborationRuntimeMemoryHash(baseVersion int64, content string) string {
 	return hex.EncodeToString(digest[:])
 }
 
-// UpdateRuntimeMemory appends one AI-authored version. The content is redacted
-// before the byte limit, the replay comparison and storage, so a secret never
-// reaches the version history. A refusal writes nothing; its receipt carries
-// the current version it was decided against.
+// UpdateRuntimeMemory confirms only an immutable original write receipt.
+// Its redacted fingerprint survives purged text; no new version is written.
 func (s *CollaborationService) UpdateRuntimeMemory(ctx context.Context, runID pgtype.UUID, token string, p CollaborationRuntimeMemoryParams) (protocol.CollaborationRunMemoryReceipt, int, error) {
 	if !p.RequestID.Valid || p.BaseVersion < 0 {
 		return protocol.CollaborationRunMemoryReceipt{}, 0, collaborationError(http.StatusBadRequest, "invalid_memory_request")
@@ -169,7 +70,7 @@ func (s *CollaborationService) UpdateRuntimeMemory(ctx context.Context, runID pg
 		status  int
 	}
 	out, err := collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (result, error) {
-		r, err := s.lockRuntimeMemory(ctx, tx, runID, token)
+		r, err := s.retainedRuntimeReceipt(ctx, s.Queries.WithTx(tx), runID, token)
 		if err != nil {
 			return result{}, err
 		}
@@ -199,26 +100,7 @@ func (s *CollaborationService) UpdateRuntimeMemory(ctx context.Context, runID pg
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return result{}, err
 		}
-		written, err := writeCollaborationMemoryVersion(ctx, r.q, collaborationMemoryWrite{IssueID: r.access.Issue.ID, ExpectedVersion: p.BaseVersion,
-			Content: content, MaxBytes: maxBytes, AuthorKind: "agent", AgentID: r.run.AgentID, RunID: runID,
-			ResourceOwnerUserID: r.run.ResourceOwnerUserID, RequestID: pgtype.Text{String: requestID, Valid: true},
-			RequestHash: pgtype.Text{String: requestHash, Valid: true}, Action: "update"})
-		if err != nil {
-			return result{}, err
-		}
-		receipt.Code, receipt.CurrentVersion = written.Code, strconv.FormatInt(written.CurrentVersion, 10)
-		if written.Status >= 400 {
-			receipt.Error = written.Code
-		}
-		if written.Version.ID.Valid {
-			version := strconv.FormatInt(written.Version.Version, 10)
-			receipt.Version = &version
-		}
-		if written.Version.ID.Valid || written.Code == "memory_too_large" {
-			bytes := written.Bytes
-			receipt.Bytes = &bytes
-		}
-		return result{receipt, written.Status}, nil
+		return result{}, collaborationError(http.StatusGone, collaborationAIRemoved)
 	})
 	return out.receipt, out.status, err
 }

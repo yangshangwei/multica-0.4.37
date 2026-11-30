@@ -129,7 +129,7 @@ export function CollaborationCreationPanel({ scope, sourceWorkspaceId, onCreated
       <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={recovery.isPending} onClick={() => recovery.mutate(draft)}>{t(($) => $.creation.recover)}</Button></div>)}
     {recovery.error && <CollaborationQueryState error={recovery.error} />}
     {sources.data && <>
-      {!sources.data.creation_enabled && <p role="status" className="text-body text-muted-foreground">{t(($) => $.creation.disabled)}</p>}
+      {!sources.data.creation_enabled && <p role="status" className="text-body text-muted-foreground">{sources.data.human_delivery_version !== 1 ? t(($) => $.page.upgradeRequired) : t(($) => $.creation.disabled)}</p>}
       {sources.data.sources.length === 0 && <p className="text-body text-muted-foreground">{t(($) => $.creation.noSources)}</p>}
     </>}
   </>;
@@ -312,12 +312,6 @@ function CreationForm({ scope, options, draft, onCreated, parentSearch, onParent
           onSelect={(account) => draft.update({ recipient: account ? { ...account, external: account.external === true } : null, recipientQuery: "" })} />
         {/* Keep field-summary growth from adding a fixed-toolbar row. */}
         <div className="flex min-w-0 max-w-full basis-80 grow items-center gap-1.5">
-          <label htmlFor={`${id}-policy`} className="sr-only">{t(($) => $.policy.title)}</label>
-          <select id={`${id}-policy`} value={form.aiPolicy ?? "assisted"} disabled={!editable} title={t(($) => $.policy.creationHint)}
-            className="min-w-0 max-w-56 cursor-pointer rounded-full border bg-background px-2.5 py-1 text-caption transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            aria-describedby={`${id}-policy-help`} onChange={(event) => draft.update({ aiPolicy: event.target.value === "manual" ? "manual" : "assisted" })}>
-            <option value="manual">{t(($) => $.policy.manual)}</option><option value="assisted">{t(($) => $.policy.assisted)}</option>
-          </select>
           {fields && <PillButton aria-expanded={fieldsOpen} aria-controls={`${id}-initial`} onClick={() => setFieldsOpen((open) => !open)}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground">
             <SlidersHorizontal aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{t(($) => $.fields.initial)}</span>
@@ -336,10 +330,6 @@ function CreationForm({ scope, options, draft, onCreated, parentSearch, onParent
       </>}>
     {notices}
     {Boolean(optionsError) && <CollaborationQueryState error={optionsError} retry={onRetryOptions} />}
-    {initial.project_id && (optionsPending ? <p role="status" className="text-caption text-muted-foreground">{t(($) => $.information.creation.pending)}</p>
-      : !optionsError && options.stage_policy_observation?.state === "known" && options.stage_policy_observation.managed === true
-        ? <p className="text-caption text-muted-foreground">{t(($) => $.information.creation.managed)}</p>
-        : !optionsError && options.stage_policy_observation === undefined && <p className="text-caption text-muted-foreground">{t(($) => $.information.creation.unknown)}</p>)}
     <div className="space-y-1">
       {/* The hint sits at the far end so it reads as a status, not as part of the label. */}
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-caption text-muted-foreground">
@@ -360,7 +350,6 @@ function CreationForm({ scope, options, draft, onCreated, parentSearch, onParent
     </div>
     <div className="min-w-0 space-y-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">
       <p role="status">{form.recipient ? t(($) => $.creation.assignedTo, { name: form.recipient.name }) : t(($) => $.creation.assignedSelf)}</p>
-      <p id={`${id}-policy-help`}>{t(($) => $.policy.creationHint)}</p>
     </div>
     {details}
     {fields && <section ref={initialSection} id={`${id}-initial`} aria-label={t(($) => $.fields.initial)} hidden={!fieldsOpen} className="min-w-0">

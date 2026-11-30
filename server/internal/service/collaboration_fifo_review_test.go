@@ -15,16 +15,13 @@ func TestCollaborationReviewLateProofRejectsContradictorySettledRun(t *testing.T
 	f.submitManaged(t, f.creator, "retain contradictory historical evidence")
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
-	run, err := f.svc.Queries.GetCollaborationRuntimeRun(f.ctx, runID)
+	_, err := f.svc.Queries.GetCollaborationRuntimeRun(f.ctx, runID)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.StopQueue(f.ctx, f.stopParams(run, queueTarget(t, f.collaborationQueueFixture, f.targetID).ControlVersion)); err != nil {
 		t.Fatal(err)
 	}
 	// A late supervisor proof must validate retained evidence even after the
 	// group was settled. Keep a reservation while simulating contradictory data.
-	f.fx.Exec(t, `UPDATE collaboration_run SET progress_state='running' WHERE id=$1`, runID)
+	f.fx.Exec(t, `UPDATE collaboration_run SET progress_state='running',proof_state='never_launched_proven',sealed_attempt_seq=0,settled_at=now() WHERE id=$1`, runID)
 	f.fx.Exec(t, `UPDATE collaboration_runtime_reservation SET released_at=NULL WHERE run_id=$1`, runID)
 	proof := protocol.CollaborationRunProof{
 		ReceiptID: uuid.NewString(), Identity: claim.Identity,

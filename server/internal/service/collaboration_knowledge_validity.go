@@ -132,14 +132,14 @@ func knowledgeAutomaticValidity(ctx context.Context, q *db.Queries, row db.Colla
 	if err != nil {
 		return proof, false, err
 	}
-	session, err := q.GetCollaborationSession(ctx, row.SourceIssueID)
+	category, err := IssueStatusCategory(ctx, q, issue)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return proof, false, nil
 	}
 	if err != nil {
 		return proof, false, err
 	}
-	if state.LifecycleEpoch != head.ValidatedCloseEpoch || session.QueueState != "closed" {
+	if state.LifecycleEpoch != head.ValidatedCloseEpoch || category != "done" {
 		return proof, false, nil
 	}
 	boundary, err := q.GetCollaborationDeliveryLifecycleBoundary(ctx, row.SourceIssueID)

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -53,7 +54,7 @@ it("does not call a partial affected relation complete or omit legacy identities
 
 it("binds the affected read to the original repair's immutable decimal denominator", async () => {
   setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(affected([2], "next", "3"))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response(affected([2], "next", "3")))));
   await expect(client.fetchInfiniteQuery(collaborationInformationAffectedOptions(client, scope, id, uuid(9), undefined, "2"))).rejects.toThrow();
 });
 
@@ -61,7 +62,7 @@ it("treats a missing exact handoff as unavailable after a successful current par
   setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
   client.setQueryData(collaborationKeys.issue(scope, id), collaborationIssueFixture);
   const fetch = vi.fn().mockResolvedValueOnce(response({ code: "not_found" }, 404)).mockResolvedValueOnce(response(collaborationIssueFixture));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(client.fetchQuery(collaborationInformationHandoffOptions(client, scope, id, uuid(7)))).rejects.toThrow();
   expect(collaborationIssueAccessDenied(client, scope, id)).toBe(false);
   expect(client.getQueryData(collaborationKeys.issue(scope, id))).toEqual(collaborationIssueFixture);
@@ -71,7 +72,7 @@ it("treats a missing exact handoff as unavailable after a successful current par
 it("clears protected history only after the current parent denial and rejects late private pages", async () => {
   setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
   let finish!: (value: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; }))));
   const options = collaborationInformationHistoryOptions(client, scope, id);
   client.setQueryData(options.queryKey, { pages: [history(2, null, "000900")], pageParams: [undefined] });
   if (typeof options.queryFn !== "function") throw new Error("The protected history query is required");
@@ -86,10 +87,10 @@ it("never reuses a previous project's policy as the selected project observation
   const a = collaborationCreationOptions(client, scope, id, "", uuid(2)), b = collaborationCreationOptions(client, scope, id, "", uuid(3));
   expect(a.queryKey).not.toEqual(b.queryKey);
   const source = { id, name: "Source", slug: "source" };
-  const fetch = vi.fn().mockResolvedValue(response({ creation_enabled: true, sources: [source], source,
+  const fetch = vi.fn().mockResolvedValue(response({ human_delivery_version: 1, creation_enabled: true, sources: [source], source,
     max_attachment_bytes: 104857600, stage_policy_observation: { protocol_version: 1, state: "known", source_workspace_id: id,
       project_id: uuid(2), policy_revision: "0", managed: false } }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(api.getCollaborationCreationOptions(id, { projectId: uuid(3) })).resolves.toBeNull();
   expect(fetch.mock.calls[0]?.[0]).toContain(`project_id=${uuid(3)}`);
 });
@@ -98,7 +99,7 @@ it("rejects oversized history responses and malformed identities without fabrica
   const api = new ApiClient("https://server.example"); setApiInstance(api);
   const large = { ...history(2, null, "000900"), unexpected: "x".repeat(65_536) };
   const fetch = vi.fn().mockResolvedValueOnce(response(large)).mockResolvedValueOnce(response({ ...history(2, null, "000900"), issue_id: uuid(8) }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(api.getCollaborationInformationHistory(id)).resolves.toBeNull();
   await expect(api.getCollaborationInformationHistory(id)).resolves.toBeNull();
 });

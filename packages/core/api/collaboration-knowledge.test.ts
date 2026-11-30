@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { setCurrentWorkspace } from "../platform/workspace-storage";
@@ -14,7 +15,7 @@ it("routes every human read with the source-independent scope and exact paginati
   const project = { kind: "project" as const, workspace_id: knowledgeIds.workspace, project_id: knowledgeIds.project };
   const fetchMock = vi.fn().mockResolvedValueOnce(json(knowledgeCandidatesFixture)).mockResolvedValueOnce(json(knowledgeDetailFixture))
     .mockResolvedValueOnce(json(knowledgeTargetFixture)).mockResolvedValueOnce(json({ ...knowledgeTargetFixture, target: project, items: [] }))
-    .mockResolvedValueOnce(json(knowledgeReceiptFixture)); vi.stubGlobal("fetch", fetchMock);
+    .mockResolvedValueOnce(json(knowledgeReceiptFixture)); vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = api();
   expect(await client.getCollaborationKnowledgeCandidates(knowledgeIds.issue)).toEqual(knowledgeCandidatesFixture);
   expect(await client.getCollaborationKnowledgeCandidate(knowledgeIds.candidate)).toEqual(knowledgeDetailFixture);
@@ -39,7 +40,7 @@ it("serializes all writes with the preselected candidate/request and exact revis
   const receipts = [ { ...knowledgeReceiptFixture, action: "propose", code: "knowledge_proposed", state: "pending" }, knowledgeReceiptFixture,
     { ...knowledgeReceiptFixture, action: "reject", code: "knowledge_rejected", state: "rejected", state_revision: "3" },
     { ...knowledgeReceiptFixture, action: "withdraw", code: "knowledge_withdrawn", state: "withdrawn", state_revision: "3" }, knowledgeReceiptFixture ];
-  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(receipts.shift()))); vi.stubGlobal("fetch", fetchMock);
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(receipts.shift()))); vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = api(), decision = { protocol_version: 1 as const, request_id: knowledgeIds.request, expected_state_revision: "2", reason: "Current reason" };
   await client.proposeCollaborationKnowledge(knowledgeIds.issue, knowledgeProposalFixture);
   await client.approveCollaborationKnowledge(knowledgeIds.candidate, approve);
@@ -58,7 +59,7 @@ it("uses each original write/recovery version without retrying a v2 write as v1"
   const fetchMock = vi.fn().mockResolvedValueOnce(json({ ...knowledgeReceiptFixture, protocol_version: 2 }))
     .mockResolvedValueOnce(json(knowledgeReceiptFixture))
     .mockResolvedValueOnce(json({ code: "knowledge_protocol_unsupported" }, 409));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = api();
   await client.approveCollaborationKnowledge(knowledgeIds.candidate, { ...approve, protocol_version: 2 });
   await client.getCollaborationKnowledgeOperation(knowledgeIds.candidate, knowledgeIds.request, { protocolVersion: 1 });
@@ -70,7 +71,7 @@ it("uses each original write/recovery version without retrying a v2 write as v1"
 it("does not misclassify structured access loss or malformed claimed support as an older route", async () => {
   const fetchMock = vi.fn().mockResolvedValueOnce(json({}, 404)).mockResolvedValueOnce(json({ code: "knowledge_candidate_not_found" }, 404))
     .mockResolvedValueOnce(json({ protocol_version: 1, candidate: { content: "PRIVATE" } })).mockResolvedValueOnce(json({ code: "operation_not_found" }, 404));
-  vi.stubGlobal("fetch", fetchMock); const client = api();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock)); const client = api();
   expect(await client.getCollaborationKnowledgeCandidate(knowledgeIds.candidate)).toBeNull();
   await expect(client.getCollaborationKnowledgeCandidate(knowledgeIds.candidate)).rejects.toMatchObject({ status: 404 });
   await expect(client.getCollaborationKnowledgeCandidate(knowledgeIds.candidate)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
@@ -81,7 +82,7 @@ it("rejects mismatched identities, cyclic pages, over-limit pages and foreign op
   const fetchMock = vi.fn().mockResolvedValueOnce(json({ ...knowledgeCandidatesFixture, issue_id: knowledgeIds.actor, items: [] }))
     .mockResolvedValueOnce(json({ ...knowledgeCandidatesFixture, next_cursor: "same" })).mockResolvedValueOnce(json({ ...knowledgeReceiptFixture, candidate_id: knowledgeIds.actor }))
     .mockResolvedValueOnce(json({ ...knowledgeTargetFixture, items: Array.from({ length: 21 }, () => knowledgeTargetFixture.items[0]) }));
-  vi.stubGlobal("fetch", fetchMock); const client = api();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock)); const client = api();
   await expect(client.getCollaborationKnowledgeCandidates(knowledgeIds.issue)).rejects.toThrow();
   await expect(client.getCollaborationKnowledgeCandidates(knowledgeIds.issue, { cursor: "same" })).rejects.toThrow();
   await expect(client.getCollaborationKnowledgeOperation(knowledgeIds.candidate, knowledgeIds.request)).rejects.toThrow();
@@ -89,7 +90,7 @@ it("rejects mismatched identities, cyclic pages, over-limit pages and foreign op
 });
 
 it("fails malformed write intent before transport and preserves HTTP conflicts for explicit reread", async () => {
-  const fetchMock = vi.fn().mockResolvedValue(json({ code: "knowledge_revision_conflict" }, 409)); vi.stubGlobal("fetch", fetchMock); const client = api();
+  const fetchMock = vi.fn().mockResolvedValue(json({ code: "knowledge_revision_conflict" }, 409)); vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock)); const client = api();
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, { ...approve, expected_content_sha256: "stale" })).rejects.toThrow();
   expect(fetchMock).not.toHaveBeenCalled();
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, approve)).rejects.toMatchObject({ status: 409 });
@@ -98,7 +99,7 @@ it("fails malformed write intent before transport and preserves HTTP conflicts f
 it("rejects in-progress recovery, malformed JSON and an approval of a different observed version", async () => {
   const fetchMock = vi.fn().mockResolvedValueOnce(json(knowledgeReceiptFixture, 202)).mockResolvedValueOnce(new Response("invalid PRIVATE json"))
     .mockResolvedValueOnce(json({ ...knowledgeReceiptFixture, version: "9007199254740994" }));
-  vi.stubGlobal("fetch", fetchMock); const client = api();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock)); const client = api();
   await expect(client.getCollaborationKnowledgeOperation(knowledgeIds.candidate, knowledgeIds.request)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
   await expect(client.getCollaborationKnowledgeCandidate(knowledgeIds.candidate)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, approve)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
@@ -107,7 +108,7 @@ it("rejects in-progress recovery, malformed JSON and an approval of a different 
 it("does not confirm contradictory HTTP status and sealed receipt outcomes", async () => {
   const conflict = { ...knowledgeReceiptFixture, code: "knowledge_revision_conflict", state: "pending" };
   const fetchMock = vi.fn().mockResolvedValueOnce(json(knowledgeReceiptFixture, 409)).mockResolvedValueOnce(json(conflict, 200))
-    .mockResolvedValueOnce(json(conflict, 409)); vi.stubGlobal("fetch", fetchMock); const client = api();
+    .mockResolvedValueOnce(json(conflict, 409)); vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock)); const client = api();
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, approve)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, approve)).rejects.toMatchObject({ name: "CollaborationKnowledgeProtocolError" });
   await expect(client.approveCollaborationKnowledge(knowledgeIds.candidate, approve)).resolves.toEqual(conflict);
@@ -119,7 +120,7 @@ it.each([
   setCurrentWorkspace("ambient-private-slug", knowledgeIds.actor);
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const fetchMock = vi.fn().mockResolvedValue(json({ code: "knowledge_target_not_found", error: "PRIVATE_ERROR_SENTINEL" }, status));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://server.example", { logger });
   const target = kind === "project" ? { kind, workspace_id: knowledgeIds.workspace, project_id: knowledgeIds.project }
     : { kind, workspace_id: knowledgeIds.workspace };

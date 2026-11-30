@@ -33,11 +33,6 @@ func TestCollaborationInformationCreationEffectiveProjectAndOriginalKeys(t *test
 	if err != nil || on.StagePolicyObservation == nil || on.StagePolicyObservation.Managed == nil || !*on.StagePolicyObservation.Managed {
 		t.Fatalf("managed selected-project observation absent: %+v %v", on, err)
 	}
-	for _, status := range on.Fields.Statuses {
-		if status.Category == "blocked" {
-			t.Fatal("managed options retained a blocked category")
-		}
-	}
 	if replay, err := f.svc.Create(f.ctx, legacy); err != nil || replay.Issue.ID != created.Issue.ID {
 		t.Fatalf("old successful creation re-ran new admission: %+v %v", replay, err)
 	}
@@ -57,21 +52,18 @@ func TestCollaborationInformationCreationEffectiveProjectAndOriginalKeys(t *test
 	probe := f.params(t)
 	probe.Status, probe.ParentIssueID, probe.ProjectID = &blocked, parent.Issue.ID, pgtype.UUID{}
 	before := f.fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, ws)
-	if _, err := f.svc.Create(f.ctx, probe); !collaborationErrorCode(err, "status_unavailable") || before != f.fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, ws) {
-		t.Fatalf("raw omitted project bypassed inherited managed blocked guard: %v", err)
+	first, err := f.svc.Create(f.ctx, probe)
+	if err != nil || first.StatusCategory != "blocked" || first.Issue.ProjectID != project {
+		t.Fatalf("historical stage policy blocked human creation: %+v %v", first, err)
 	}
-	result, err := f.svc.GetCreationResult(f.ctx, ws, probe.RequestID)
-	if err != nil || result.Code != "status_unavailable" || result.Outcome != "rejected" {
-		t.Fatalf("managed selection refusal not sealed under original key: %+v %v", result, err)
+	if replay, err := f.svc.Create(f.ctx, probe); err != nil || replay.Issue.ID != first.Issue.ID {
+		t.Fatalf("human creation lost original request identity: %+v %v", replay, err)
 	}
-	f.revise(t, false)
-	if _, err := f.svc.Create(f.ctx, probe); !collaborationErrorCode(err, "status_unavailable") || before != f.fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, ws) {
-		t.Fatalf("old blocked refusal became a deferred create after policy off: %v", err)
-	}
+	before++
 	probe.RequestID = uuid.NewString()
 	fresh, err := f.svc.Create(f.ctx, probe)
 	if err != nil || fresh.Issue.ParentIssueID != parent.Issue.ID || fresh.Issue.ProjectID != project || fresh.StatusCategory != "blocked" ||
-		fresh.Issue.Number != parent.Issue.Number+1 || before+1 != f.fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, ws) {
+		fresh.Issue.Number != parent.Issue.Number+2 || before+1 != f.fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, ws) {
 		t.Fatalf("fresh unmanaged intent did not independently inherit its real parent/project/number: %+v %v", fresh, err)
 	}
 	workspace, err = f.svc.Queries.GetWorkspace(f.ctx, ws)

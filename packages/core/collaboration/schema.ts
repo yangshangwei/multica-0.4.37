@@ -4,11 +4,10 @@ import { parseWithFallback } from "../api/schema";
 import { isReservedSlug } from "../paths/reserved-slugs";
 import type { IssuePriority } from "../types/issue";
 import { ISSUE_PROPERTY_TYPES, parseActorRef, type IssuePropertyValue } from "../types/property";
-import { CollaborationExecutionSchema } from "./execution-schema";
 import { CollaborationStageRefusalFieldsSchema, parseCollaborationStageRefusalFields } from "./stage-schema";
 import { nonnegativeVersion, positiveVersion } from "./version";
 import { CollaborationAccountSummarySchema } from "./account-schema";
-import { CollaborationAIPolicySchema, CollaborationDeliverySummarySchema, CollaborationDeliveryConfirmationSchema, type CollaborationAIPolicy } from "./delivery-schema";
+import { CollaborationAIPolicySchema, CollaborationDeliverySummarySchema, CollaborationDeliveryConfirmationSchema } from "./delivery-schema";
 import { CollaborationInformationBlockSchema, CollaborationInformationWorkflowSchema,
   CollaborationInformationRepairStatusOptionsSchema, CollaborationInformationRepairConfirmationSchema,
   collaborationInformationTextValid, type CollaborationInformationRepairSelection } from "./information-schema";
@@ -222,7 +221,10 @@ export const CollaborationIssueSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
   description: z.string(),
-  ai_policy: CollaborationAIPolicySchema.optional(),
+  human_delivery_version: z.literal(1).optional().catch(undefined),
+  ai_policy: CollaborationAIPolicySchema.nullish(),
+  // Legacy ai_policy is an inert compatibility projection, not knowledge intent.
+  legacy_knowledge_excluded: z.boolean().optional().default(true),
   delivery: CollaborationDeliverySummarySchema.optional(),
   // Absence on an older server is unknown, not a date-clear instruction.
   start_date: z.iso.date().nullish(),
@@ -251,13 +253,13 @@ export const CollaborationIssueSchema = z.object({
     id: z.string().uuid(),
     queue_state: z.enum(["paused", "active", "closed"]),
     control_version: positiveVersion,
-  }),
-  // Missing on older servers: human reads/workflow remain usable, execution
-  // is explicitly unavailable. A malformed present protocol is never dropped.
-  execution: CollaborationExecutionSchema.optional().transform((value) => value ?? null),
+  }).optional(),
+  // Retired execution metadata is ignored, including malformed old projections.
+  // Human writes still require the independent versioned contract below.
+  execution: z.unknown().transform(() => null),
   capabilities: z.object({
     reference: z.boolean(), read: z.boolean(), comment: z.boolean(),
-    control_ai: z.boolean(), submit_command: z.boolean(),
+    control_ai: z.boolean().catch(false), submit_command: z.boolean().catch(false),
     invite: z.boolean(), transfer: z.boolean(), remove_participants: z.boolean(),
     leave: z.boolean(), edit: z.boolean(), edit_source_structure: z.boolean(),
     reorder: z.boolean(), change_status: z.boolean(), complete: z.boolean(),
@@ -289,15 +291,12 @@ export const CollaborationIssueSchema = z.object({
     const definition = byId.get(id.toLowerCase());
     return definition !== undefined && collaborationPropertyValueMatchesDefinition(value, definition);
   });
-}, "Current property values require matching definitions and value types").refine((issue) => {
-  const execution = issue.execution;
-  return execution === null || (execution.issue_id === issue.id.toLowerCase() && execution.session_id === issue.session.id.toLowerCase() &&
-    execution.control.queue_state === issue.session.queue_state && execution.control.control_version === issue.session.control_version);
-}, "Execution must belong to the current issue and control snapshot").transform((issue) => ({
+}, "Current property values require matching definitions and value types").transform((issue) => ({
   ...issue,
-  // Human controls need a supported snapshot and current participant context.
-  // Stop/cancel do not require runtime availability; Resume rechecks admission.
-  capabilities: { ...issue.capabilities, control_ai: issue.capabilities.control_ai === true && issue.execution !== null && issue.write_context != null, submit_command: false },
+  // Retired execution metadata never grants authority or blocks human reads.
+  capabilities: Object.fromEntries(Object.entries(issue.capabilities).map(([key, value]) => [key,
+    ["reference", "read"].includes(key) ? value : ["control_ai", "submit_command", "change_ai_policy"].includes(key) ? false : issue.human_delivery_version === 1 && value === true,
+  ])) as typeof issue.capabilities,
 }));
 
 export type CollaborationIssue = z.infer<typeof CollaborationIssueSchema>;
@@ -420,9 +419,6 @@ export interface CollaborationAcceptanceReturnInput extends CollaborationWriteIn
   submissionId: string;
   targetUserId: string;
   note: string;
-}
-export interface CollaborationAIPolicyInput extends CollaborationWriteInput {
-  aiPolicy: CollaborationAIPolicy;
 }
 
 /** Omit untouched fields. Dates clear with null/empty; metadata null preserves. */

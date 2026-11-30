@@ -36,13 +36,15 @@ test("Electron resource drawer keeps its titlebar close control clickable and re
   const user = await actor.registerPassword(`drawer${suffix}`, `Drawer-${randomUUID()}!`, "Drawer pointer owner");
   expect((await actor.requestJSON<{ onboarded_at: string | null }>("/api/me/onboarding/complete", { method: "POST", body: {} })).onboarded_at).not.toBeNull();
   const workspace = await actor.ensureWorkspace("Drawer pointer source", `drawer-${suffix}`);
+  expect(await actor.requestJSON("/api/collaboration/creation-options")).toMatchObject({ human_delivery_version: 1, creation_enabled: true });
   const issue = await actor.requestJSON<CollaborationIssue>("/api/collaboration/issues", {
     method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: {
       source_workspace_id: workspace.id, handler_user_id: user.id, title: `Drawer pointer ${suffix}`,
-      description: "Manual collaboration used to verify native resource drawer controls.", ai_policy: "manual", attachment_ids: [],
+      description: "Human collaboration used to verify native resource drawer controls.", attachment_ids: [],
     },
   });
   expect(issue.ai_policy).toBe("manual");
+  expect(issue).toMatchObject({ human_delivery_version: 1, legacy_knowledge_excluded: false });
   const token = actor.getToken();
   if (!token) throw new Error("The isolated password actor has no session");
   const profile = mkdtempSync(join(tmpdir(), "multica-drawer-pointer-"));

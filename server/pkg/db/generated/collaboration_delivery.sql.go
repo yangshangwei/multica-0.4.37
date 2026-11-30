@@ -217,7 +217,7 @@ func (q *Queries) ListCollaborationDeliveryHandoffs(ctx context.Context, arg Lis
 }
 
 const updateCollaborationAIPolicy = `-- name: UpdateCollaborationAIPolicy :exec
-UPDATE issue_collaboration SET ai_policy = $1::text
+UPDATE issue_collaboration SET ai_policy = NULLIF($1::text, '')
 WHERE issue_id = $2::uuid
 `
 

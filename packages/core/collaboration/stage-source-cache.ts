@@ -1,6 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { collaborationKeys, protectCollaborationRead, type CollaborationScope } from "./access";
-import type { CollaborationStageCodeCandidate, CollaborationStageRead } from "./stage-schema";
 
 const generations = new WeakMap<QueryClient, Map<string, number>>();
 function state(client: QueryClient) {
@@ -22,14 +21,9 @@ export function eraseCollaborationStageSource(client: QueryClient, scope: Collab
   const current = (key: QueryKey) => currentKey !== undefined && JSON.stringify(key) === JSON.stringify(currentKey);
   const queries = client.getQueryCache().findAll({ predicate: owned }).map((query) => ({ query, previous: query.state }));
   void client.cancelQueries({ predicate: (query) => owned(query) && !current(query.queryKey) }, { revert: false });
-  for (const { query, previous } of queries) {
-    const read = previous.data as CollaborationStageRead<CollaborationStageCodeCandidate> | undefined;
-    const preserved = query.queryKey.at(-3) === "code-candidate" && read?.state === "available" && read.value.candidate.baseline === null ? read : undefined;
-    // Keep a server-issued anonymous identity and its original read/error state;
-    // another denial is not a new positive read or a reason to discard recovery UI.
-    query.setData(preserved, { manual: true, updatedAt: preserved ? previous.dataUpdatedAt : 0 });
-    query.setState({ data: preserved, dataUpdatedAt: preserved ? previous.dataUpdatedAt : 0,
-      error: preserved ? previous.error : null, status: preserved ? previous.status : "pending" });
+  for (const { query } of queries) {
+    query.setData(undefined, { manual: true, updatedAt: 0 });
+    query.setState({ data: undefined, dataUpdatedAt: 0, error: null, status: "pending" });
   }
 }
 
@@ -48,12 +42,5 @@ export async function protectCollaborationStageSource<T>(client: QueryClient, sc
     }
   });
   if ((entries.get(key) ?? 0) !== generation) throw superseded();
-  return result;
-}
-
-export async function readCollaborationStageSource(client: QueryClient, scope: CollaborationScope, issueId: string, workspaceId: string, queryKey: QueryKey,
-  request: () => Promise<CollaborationStageRead<CollaborationStageCodeCandidate>>): Promise<CollaborationStageRead<CollaborationStageCodeCandidate>> {
-  const result = await protectCollaborationStageSource(client, scope, issueId, workspaceId, request);
-  if (result.state === "available" && result.value.candidate.baseline === null) eraseCollaborationStageSource(client, scope, workspaceId, queryKey);
   return result;
 }

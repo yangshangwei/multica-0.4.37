@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -22,12 +23,12 @@ function setup() {
 it("keeps all three filtered cursor chains in independent account caches", async () => {
   const { client, scope } = setup();
   const calls: string[] = [];
-  vi.stubGlobal("fetch", vi.fn((url: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn((url: string) => {
     calls.push(url);
     const query = new URL(url).searchParams;
     const view = query.get("view");
     return Promise.resolve(response({ items: [], unread_count: 7, view, next_cursor: query.has("cursor") ? null : `${view}-next` }));
-  }));
+  })));
   const options = (["unread", "all", "archived"] as const).map((view) => collaborationNotificationsOptions(client, scope, view));
   for (const option of options) {
     const result = await client.fetchInfiniteQuery({ ...option, pages: 2 });
@@ -44,7 +45,7 @@ it("keeps all three filtered cursor chains in independent account caches", async
 it("surfaces an unsupported filtered page as unavailable instead of cached empty success", async () => {
   const { client, scope } = setup();
   const options = collaborationNotificationsOptions(client, scope, "unread");
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ items: [], unread_count: 0, next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ items: [], unread_count: 0, next_cursor: null }))));
   await expect(client.fetchInfiniteQuery(options)).rejects.toMatchObject({ name: "CollaborationUnavailableError" });
   expect(client.getQueryData(options.queryKey)).toBeUndefined();
 });
@@ -57,7 +58,7 @@ it("clears a denied notification snapshot and keeps query retry read-only", asyn
     created_at: "2026-11-22T00:00:00Z", read_at: null, archived_at: "2026-11-22T01:00:00Z" }], unread_count: 7, next_cursor: null }], pageParams: [undefined] });
   const fetch = vi.fn().mockResolvedValueOnce(response({ code: "forbidden" }, 403))
     .mockResolvedValueOnce(response({ items: [], unread_count: 7, next_cursor: null, view: "archived" }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(client.fetchInfiniteQuery(options)).rejects.toThrow();
   expect(client.getQueryData(options.queryKey)).toBeUndefined();
   await client.fetchInfiniteQuery(options);
@@ -71,7 +72,7 @@ it("fences a filtered page that arrives after the viewer changes", async () => {
   let finish!: (response: Response) => void;
   let began!: () => void;
   const started = new Promise<void>((resolve) => { began = resolve; });
-  vi.stubGlobal("fetch", vi.fn(() => { began(); return new Promise<Response>((resolve) => { finish = resolve; }); }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => { began(); return new Promise<Response>((resolve) => { finish = resolve; }); })));
   const pending = client.fetchInfiniteQuery(options);
   await started;
   auth.userId = "00000000-0000-4000-8000-000000000002";

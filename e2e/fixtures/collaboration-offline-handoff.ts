@@ -23,7 +23,7 @@ export function offlineHandoffEnvironment() {
   return { apiUrl: apiUrl! };
 }
 
-async function passwordActor(apiUrl: string, username: string, name: string) {
+export async function passwordActor(apiUrl: string, username: string, name: string) {
   const client = new TestApiClient();
   const password = `Offline-${randomUUID()}!`;
   const user = await client.registerPassword(username, password, name);
@@ -101,9 +101,7 @@ export async function assertLists(actor: HandoffActor, fixture: OfflineHandoffFi
 function assertExecutionAndBusiness(before: CollaborationIssue, after: CollaborationIssue) {
   expect(after).toMatchObject({ id: before.id, title: before.title, description: before.description, status: before.status,
     creator: before.creator, source_workspace: before.source_workspace, session: before.session, execution: before.execution });
-  expect(after.execution?.runs ?? []).toEqual([]);
-  expect(after.execution?.targets ?? []).toEqual([]);
-  expect(after.execution?.commands ?? []).toEqual([]);
+  expect(after.capabilities).toMatchObject({ control_ai: false, submit_command: false });
 }
 
 export async function selectCollaborationRecipient(page: Page, form: Locator, recipient: { id: string; name: string }) {
@@ -249,7 +247,7 @@ export async function exerciseOfflineHandoff(fixture: OfflineHandoffFixture, cli
   await checkVisibleLists(active, fixture, fixture.recipient, true);
   const accountIssue = await issueFor(fixture, fixture.recipient);
   expect(accountIssue.capabilities.transfer).toBe(true);
-  expect(accountIssue.execution?.targets ?? []).toEqual([]);
+  expect(accountIssue.capabilities).toMatchObject({ control_ai: false, submit_command: false });
   expect(await fixture.recipient.client.requestJSON(`${issuePath(fixture)}/mention-targets`)).toMatchObject({ targets: [] });
   const beforeTransferNotices = await handoffNotifications(fixture.recipient, fixture.issueId);
   const transferBack = await uiWorkflow(active, fixture, fixture.recipient, "transfer", fixture.creator, "Former handler hands responsibility back to creator.");

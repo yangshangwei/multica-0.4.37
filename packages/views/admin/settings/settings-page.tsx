@@ -42,11 +42,7 @@ function AdminCollaborationGateSection() {
       : <>
         <MetricRows layout="settings" rows={[
           { label: t($ => $.settings.gate.creation), value: state(gate.creationEnabled) },
-          { label: t($ => $.settings.gate.execution), value: state(gate.executionEnabled) },
-          { label: t($ => $.settings.gate.mode), value: gate.hostExecutionEnabled ? t($ => $.settings.gate.hostMode) : t($ => $.settings.gate.isolatedMode) },
         ]} />
-        {gate.creationEnabled && !gate.executionEnabled && <p className="max-w-prose text-body">{t($ => $.settings.gate.creationWithoutExecution)}</p>}
-        {gate.executionEnabled && <p className="max-w-prose text-caption text-muted-foreground">{t($ => $.settings.gate.closeExecutionUnavailable)}</p>}
         {query.isError && <p role="alert" className="text-caption">{t($ => $.settings.gate.error)}</p>}
         <AdminCollaborationGateControls gate={gate} onRefresh={() => query.refetch()} />
       </>}

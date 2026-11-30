@@ -7,6 +7,8 @@ const capabilities = {
   resolve_thread: true, react: true,
 };
 export const collaborationIssueFixture = {
+  human_delivery_version: 1,
+  legacy_knowledge_excluded: false,
   id, title: "Collaboration", description: "Private content", status: "todo",
   status_category: "todo", priority: "none",
   source_workspace: { id, name: "Source", identifier: "SRC-1" },
@@ -137,10 +139,11 @@ export const collaborationFieldOptionsFixture = {
     config: { options: [{ id: "option-one", name: "First", color: "#445566" }] },
   }],
 };
-export { collaborationCommandHistoryFixture, collaborationUnknownCancellationFixture } from "./command-history-test-fixtures";
 export { knowledgeCandidateFixture, knowledgeUnavailableCandidateFixture } from "./knowledge-test-fixtures";
 
 // PAY-241 S2 stage fixtures, shared with the views suite through this entry.
 export * from "./stage-test-fixtures";
 export * from "./stage-test-report-fixtures";
 export { knowledgePolicyFixture, knowledgeJobFixture, knowledgeJobsFixture } from "./knowledge-test-fixtures";
+
+export { withHumanDeliveryContract } from "./test-server";

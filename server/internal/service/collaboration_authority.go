@@ -451,7 +451,7 @@ func authorizeCollaborationTargetInput(ctx context.Context, q *db.Queries, issue
 // AuthorizeTargetInputInTx accepts an already locked issue/session/target set.
 // Its empty code authorizes only durable waiting input, never execution.
 func (s *CollaborationService) AuthorizeTargetInputInTx(ctx context.Context, tx pgx.Tx, issueID pgtype.UUID, target db.CollaborationTarget) (string, error) {
-	return lockAndAuthorizeCollaborationTargetInput(ctx, s.Queries.WithTx(tx), issueID, target)
+	return collaborationAIRemoved, nil
 }
 
 func lockAndAuthorizeCollaborationTargetInput(ctx context.Context, q *db.Queries, issueID pgtype.UUID, target db.CollaborationTarget) (string, error) {
@@ -462,7 +462,7 @@ func lockAndAuthorizeCollaborationTargetInput(ctx context.Context, q *db.Queries
 	if err != nil {
 		return "", err
 	}
-	if code := collaborationAIPolicyRefusal(state.AiPolicy); code != "" {
+	if code := collaborationAIPolicyRefusal(state.AiPolicy.String); code != "" {
 		return code, nil
 	}
 	grants, err := q.LockCollaborationTargetGrants(ctx, target.ID)
@@ -491,173 +491,14 @@ func lockAndAuthorizeCollaborationTargetInput(ctx context.Context, q *db.Queries
 // AuthorizedMentionTargets never enumerates personal/workspace directories.
 // The caller owns an authorized repeatable-read snapshot, including preview.
 func (s *CollaborationService) AuthorizedMentionTargets(ctx context.Context, q *db.Queries, access CollaborationIssueAccess) ([]CollaborationMentionTarget, error) {
-	result := make([]CollaborationMentionTarget, 0)
-	if !access.Capabilities.Read || !access.Issue.ID.Valid {
-		return nil, collaborationError(http.StatusNotFound, "not_found")
-	}
-	targets, err := q.ListCollaborationTargets(ctx, access.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	for _, target := range targets {
-		configuration, code, err := authorizeCollaborationTargetInput(ctx, q, access.Issue.ID, target)
-		if err != nil {
-			return nil, err
-		}
-		if code != "" {
-			continue
-		}
-		reason := "shared_runtime_unavailable"
-		switch {
-		case !access.Capabilities.SubmitCommand:
-			reason = "command_unavailable"
-		case access.QueueState != "active":
-			reason = "issue_paused"
-		case target.QueueState != "active":
-			reason = "target_paused"
-		case target.HoldReason.Valid:
-			reason = target.HoldReason.String
-		case target.ActiveGroupID.Valid:
-			reason = "target_busy"
-		case configuration.Offline:
-			reason = "runtime_offline"
-		}
-		if code := collaborationAIPolicyRefusal(access.AIPolicy); code != "" {
-			reason = code
-		}
-		result = append(result, CollaborationMentionTarget{TargetID: target.ID, Kind: collaboration.TargetKind(target.Kind), ResourceID: target.ResourceID,
-			Name: configuration.Name, TargetEpoch: target.TargetEpoch, ConfigVersion: target.ConfigVersion,
-			HoldReason: collaborationTargetHoldReason(target), HoldVersion: target.HoldVersion, QueueState: target.QueueState, WaitingReason: reason})
-	}
-	return result, nil
+	return []CollaborationMentionTarget{}, nil
 }
 
 // ConsentTargetResource records the actual owner's confirmation of one current
 // target resource. Every squad resource is independently required; no member or
 // direct-agent target is created by this operation.
 func (s *CollaborationService) ConsentTargetResource(ctx context.Context, p CollaborationConsentParams) (CollaborationQueueReceipt, error) {
-	if !p.TargetID.Valid || !p.AgentID.Valid || p.ExpectedTargetEpoch < 1 || p.ExpectedConfigVersion < 1 || !validCollaborationResourceIdentity(p.Identity) {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_resource_consent")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "consent_resource", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		target, ok := t.target(p.TargetID)
-		if !ok {
-			return t.receipt("target_not_found", http.StatusNotFound), nil
-		}
-		deny := func(code string, status int) (CollaborationQueueReceipt, error) {
-			return t.targetReceipt(code, status, target), nil
-		}
-		if !t.access.Capabilities.SubmitCommand {
-			return deny("issue_closed", http.StatusConflict)
-		}
-		if target.TargetEpoch != p.ExpectedTargetEpoch || target.ConfigVersion != p.ExpectedConfigVersion {
-			return deny("stale_target", http.StatusConflict)
-		}
-		if target.RevokedAt.Valid {
-			return deny("target_configuration_changed", http.StatusConflict)
-		}
-		roster, err := decodeCollaborationRoster[collaboration.TargetResource](target.Roster)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		var selected collaboration.TargetResource
-		for _, resource := range roster {
-			if resource.AgentID == util.UUIDToString(p.AgentID) {
-				selected = resource
-				break
-			}
-		}
-		if selected.AgentID == "" || selected.OwnerUserID != util.UUIDToString(t.actor) {
-			return deny("forbidden", http.StatusForbidden)
-		}
-		grants, err := t.q.LockCollaborationTargetGrants(ctx, target.ID)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if err = lockCollaborationResources(ctx, t.q, collaboration.TargetKind(target.Kind), target.ResourceID, roster); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if err = lockCollaborationResourceIdentity(ctx, t.q, p.Identity); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		configuration, code, err := collaborationConfigurationSnapshot(ctx, t.q, collaboration.TargetKind(target.Kind), target.ResourceID, roster)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if code != "" {
-			return deny(code, http.StatusConflict)
-		}
-		refresh := collaborationBoundaryRetained(target, configuration)
-		if !refresh && (!target.ConfigurationFingerprint.Valid || target.ConfigurationFingerprint.String != configuration.Fingerprint) {
-			return deny("target_configuration_changed", http.StatusConflict)
-		}
-		current, err := collaborationIdentityCurrent(ctx, t.q, selected, p.Identity)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if !current {
-			return deny("runtime_registration_required", http.StatusConflict)
-		}
-		if refresh {
-			// The owner re-confirms an edit inside the recorded boundary. Every
-			// refusal above left state unchanged. The new configuration version
-			// retires the old configuration's grants of every roster resource, so
-			// each owner confirms again and old groups stay distinguishable for
-			// the configuration consumer. Waiting inputs keep their position.
-			if err = t.q.RevokeCollaborationTargetConsents(ctx, db.RevokeCollaborationTargetConsentsParams{TargetID: target.ID, Reason: "configuration_changed"}); err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			target, err = t.q.RefreshCollaborationTargetConfiguration(ctx, db.RefreshCollaborationTargetConfigurationParams{
-				TargetID: target.ID, SessionID: t.session.ID, ExpectedConfigVersion: target.ConfigVersion,
-				ConfigurationFingerprint: configuration.Fingerprint, ConfigurationBoundaryFingerprint: configuration.Boundary})
-			if err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			t.replaceTarget(target)
-			grants = nil
-		}
-		for _, prior := range grants {
-			if prior.RevokedAt.Valid || prior.ConfigVersion.Int64 != target.ConfigVersion || !collaborationResourceMatchesGrant(selected, prior) {
-				continue
-			}
-			if prior.OwnerAuthEpoch != t.account.Epoch || prior.OwnerParticipantEpoch.Int64 != t.participant.Epoch ||
-				prior.TargetEpoch.Int64 != target.TargetEpoch || prior.ConfigurationFingerprint.String != configuration.Fingerprint || collaborationGrantIdentity(prior) != p.Identity {
-				return deny("target_configuration_changed", http.StatusConflict)
-			}
-			r := t.targetReceipt("resource_consented", http.StatusOK, target)
-			r.GrantID = prior.ID
-			return r, nil
-		}
-		_, runtime, _, workspace, err := collaborationResourceUUIDs(selected)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		grant, err := t.q.CreateCollaborationResourceConsent(ctx, db.CreateCollaborationResourceConsentParams{
-			IssueID: p.IssueID, TargetID: target.ID, ConfigVersion: target.ConfigVersion, Role: selected.Role,
-			OwnerUserID: t.actor, OwnerAuthEpoch: t.account.Epoch, OwnerParticipantEpoch: t.participant.Epoch,
-			TargetEpoch: target.TargetEpoch, ConfigurationFingerprint: configuration.Fingerprint,
-			ExecutionWorkspaceID: workspace, AgentID: p.AgentID, RuntimeID: runtime,
-			IdentityKind: p.Identity.Kind, InstallationID: p.Identity.InstallationID, BindingID: p.Identity.BindingID, BindingEpoch: p.Identity.BindingEpoch,
-		})
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		hold := collaboration.TargetHoldReason(target.HoldReason.String)
-		switch {
-		case refresh:
-			// A refreshed configuration is still a changed one; only Resume releases it.
-			hold = collaboration.HoldConfigInvalid
-		case !target.HoldReason.Valid:
-			hold = collaboration.HoldGrantRequired
-		}
-		target, err = t.setTargetHold(ctx, target, hold, true)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		r := t.targetReceipt("resource_consented", http.StatusCreated, target)
-		r.GrantID = grant.ID
-		return r, t.event(ctx, "resource_consented", r)
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 // All pre-existing channels were locked in UUID order by the queue entry. A
@@ -665,67 +506,7 @@ func (s *CollaborationService) ConsentTargetResource(ctx context.Context, p Coll
 // upsert conflict after target/resource locks. Retry the complete source
 // transaction so a concurrently created destination joins the sorted lock set.
 func (t *collaborationQueueTx) moveReconfiguredTarget(ctx context.Context, target db.CollaborationTarget) (db.CollaborationTarget, error) {
-	root, err := collaborationRootAgent(target)
-	if err != nil {
-		return target, err
-	}
-	var destination db.CollaborationChannel
-	for _, channel := range t.channels {
-		if channel.RootAgentID == root {
-			destination = channel
-			break
-		}
-	}
-	if !destination.ID.Valid {
-		destination, err = t.q.CreateCollaborationChannel(ctx, db.CreateCollaborationChannelParams{SessionID: t.session.ID, RootAgentID: root})
-		if err != nil {
-			var conflict *pgconn.PgError
-			if errors.As(err, &conflict) && conflict.Code == "23505" && conflict.ConstraintName == "idx_collaboration_channel_root" {
-				err = &pgconn.PgError{Code: "40001", Message: "collaboration destination channel changed"}
-			}
-			return target, err
-		}
-		t.channels = append(t.channels, destination)
-	}
-	if target.ChannelID == destination.ID {
-		return target, nil
-	}
-	oldChannel := target.ChannelID
-	target, err = t.q.BindCollaborationTargetChannel(ctx, db.BindCollaborationTargetChannelParams{TargetID: target.ID, SessionID: t.session.ID, ChannelID: destination.ID})
-	if err != nil {
-		return target, err
-	}
-	t.replaceTarget(target)
-	if !oldChannel.Valid {
-		return target, nil
-	}
-	inputs, err := t.q.ListCollaborationChannelWaitingInputs(ctx, oldChannel)
-	if err != nil {
-		return target, err
-	}
-	var batch db.CollaborationBatch
-	for _, input := range inputs {
-		if input.TargetID != target.ID {
-			continue
-		}
-		if input.GroupID.Valid {
-			return target, invalidCollaborationLedger("cannot switch a joined waiting input")
-		}
-		if !batch.ID.Valid {
-			batch, err = t.newWaitingBatch(ctx, destination.ID, target.ID)
-			if err != nil {
-				return target, err
-			}
-		}
-		seq, err := t.q.AllocateCollaborationCommandSequence(ctx, db.AllocateCollaborationCommandSequenceParams{SessionID: t.session.ID, ChannelID: destination.ID})
-		if err != nil {
-			return target, err
-		}
-		if _, err = t.q.MoveCollaborationWaitingInput(ctx, db.MoveCollaborationWaitingInputParams{CommandID: input.ID, ChannelID: destination.ID, BatchID: batch.ID, Seq: seq}); err != nil {
-			return target, err
-		}
-	}
-	return target, t.q.CloseEmptyCollaborationBatches(ctx, t.session.ID)
+	return db.CollaborationTarget{}, collaborationError(http.StatusGone, collaborationAIRemoved)
 }
 
 func (t *collaborationQueueTx) validateResourceOwners(ctx context.Context, roster []collaboration.TargetResource) (string, error) {

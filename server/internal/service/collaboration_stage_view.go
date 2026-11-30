@@ -264,8 +264,7 @@ func stageReadState(ctx context.Context, q *db.Queries, access CollaborationIssu
 }
 
 // StageView projects the current stage facts of one collaboration root for a
-// reader with current issue authority. Capabilities are display hints; every
-// write rechecks them.
+// reader with current issue authority. Retired workflow capabilities stay false.
 func (s *CollaborationService) StageView(ctx context.Context, issueID pgtype.UUID) (CollaborationStageView, error) {
 	var out CollaborationStageView
 	err := s.readCollaborationContent(ctx, issueID, func(q *db.Queries, access CollaborationIssueAccess) error {
@@ -273,7 +272,7 @@ func (s *CollaborationService) StageView(ctx context.Context, issueID pgtype.UUI
 			return err
 		}
 		principal, _ := collaboration.PrincipalFromContext(ctx)
-		viewer, err := util.ParseUUID(principal.UserID)
+		_, err := util.ParseUUID(principal.UserID)
 		if err != nil {
 			return collaborationError(http.StatusNotFound, "not_found")
 		}
@@ -395,17 +394,7 @@ func (s *CollaborationService) StageView(ctx context.Context, issueID pgtype.UUI
 				ApprovedLifecycle: row.ApprovedLifecycleEpoch.Int64, RootLifecycle: access.LifecycleEpoch}) != ""
 			out.Children.Items = append(out.Children.Items, item)
 		}
-		if managed && access.Capabilities.ControlAI && !collaboration.TerminalCategory(access.StatusCategory) && access.QueueState != "closed" {
-			approver := state.role != nil && state.role.ProductApproverUserID == viewer
-			out.Capabilities = CollaborationStageCapabilities{CreateProposal: true, DecideProposal: approver, ConfirmScope: approver}
-			if access.SourceMember {
-				member, err := q.GetMemberByUserAndWorkspace(ctx, db.GetMemberByUserAndWorkspaceParams{UserID: viewer, WorkspaceID: issue.WorkspaceID})
-				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return err
-				}
-				out.Capabilities.ConfigureRoles = err == nil && (member.Role == "owner" || member.Role == "admin")
-			}
-		}
+
 		return nil
 	})
 	return out, err

@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { webcrypto } from "node:crypto";
 import { useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -20,7 +21,7 @@ const fileId = "00000000-0000-4000-8000-000000000004";
 const otherSource = "00000000-0000-4000-8000-000000000007";
 vi.mock("@multica/core/auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
 const sourceChoice = { id: source, name: "Source workspace", slug: "source" };
-const options = { creation_enabled: true, sources: [sourceChoice], source: null, max_attachment_bytes: 104857600 };
+const options = { human_delivery_version: 1, creation_enabled: true, sources: [sourceChoice], source: null, max_attachment_bytes: 104857600 };
 const created = { ...collaborationIssueFixture, source_workspace: { ...collaborationIssueFixture.source_workspace, id: source }, handler: { ...collaborationIssueFixture.handler, user_id: other, name: "External recipient" } };
 const clients: QueryClient[] = [];
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); localStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -59,27 +60,25 @@ function mount(onCreated = vi.fn(), sourceWorkspaceId?: string, locale: "en" | "
   return { ...renderWithI18n(<QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} sourceWorkspaceId={sourceWorkspaceId} onCreated={onCreated} constrained={constrained} /></QueryClientProvider>, { locale }), onCreated, client };
 }
 
-it("preserves the manual policy choice with the creation draft and sends it explicitly", async () => {
+it("preserves human creation content without an AI mode", async () => {
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => new URL(url).pathname.endsWith("creation-options")
-    ? json({ ...options, source: new URL(url).searchParams.has("source_workspace_id") ? sourceChoice : null })
-    : json({ ...created, ai_policy: "manual" }));
-  vi.stubGlobal("fetch", fetch);
+    ? json({ ...options, source: new URL(url).searchParams.has("source_workspace_id") ? sourceChoice : null }) : json(created));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const initial = mount(vi.fn(), source);
-  expect(await screen.findByLabelText("AI participation")).toHaveValue("assisted");
-  await user.selectOptions(screen.getByLabelText("AI participation"), "manual");
-  await user.type(screen.getByLabelText("Title"), "A manual collaboration");
+  await user.type(await screen.findByLabelText("Title"), "A human collaboration");
+  expect(screen.queryByLabelText("AI participation")).not.toBeInTheDocument();
   initial.unmount();
   const current = mount(vi.fn(), source);
-  expect(await screen.findByLabelText("AI participation")).toHaveValue("manual");
+  expect(await screen.findByLabelText("Title")).toHaveValue("A human collaboration");
   await user.click(screen.getByRole("button", { name: "Create collaboration issue" }));
-  await waitFor(() => expect(current.onCreated).toHaveBeenCalledWith(expect.objectContaining({ ai_policy: "manual" })));
+  await waitFor(() => expect(current.onCreated).toHaveBeenCalled());
   const write = fetch.mock.calls.find(([url]) => new URL(url).pathname === "/api/collaboration/issues");
-  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ title: "A manual collaboration", ai_policy: "manual" });
+  expect(JSON.parse(String(write?.[1]?.body))).not.toHaveProperty("ai_policy");
 });
 
 it.each([false, true])("announces recipient changes independently of the toolbar trigger: constrained=%s", async (constrained) => {
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
     if (url.pathname.endsWith("recipients/search")) return json({ issue_id: null, source_workspace_id: source,
@@ -87,7 +86,7 @@ it.each([false, true])("announces recipient changes independently of the toolbar
       recipients: [{ user_id: other, name: "External recipient", avatar_url: "", external: true }] });
     if (url.pathname.includes("/attachments/drafts/")) return json({ draft_id: url.pathname.split("/").pop(), attachments: [] });
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   mount(vi.fn(), source, "en", constrained);
   await screen.findByLabelText("Title");
@@ -105,7 +104,7 @@ it("locks the source through delayed creation and completes the original form on
   let finishCreate!: (response: Response) => void;
   const keys: string[] = [];
   const sources = [sourceChoice, { id: otherSource, name: "Other workspace", slug: "other" }];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, sources, source: sources.find((item) => item.id === url.searchParams.get("source_workspace_id")) ?? null });
     if (url.pathname === "/api/collaboration/issues") {
@@ -113,7 +112,7 @@ it("locks the source through delayed creation and completes the original form on
       return new Promise<Response>((resolve) => { finishCreate = resolve; });
     }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source);
   await user.type(await screen.findByLabelText("Title"), "Complete the original source");
@@ -133,7 +132,7 @@ it("keeps an unknown request on its source and locks original-key recovery until
   let finishRecovery!: (response: Response) => void;
   const keys: string[] = [], recovered: string[] = [];
   const sources = [sourceChoice, { id: otherSource, name: "Other workspace", slug: "other" }];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, sources, source: sources.find((item) => item.id === url.searchParams.get("source_workspace_id")) ?? null });
     if (url.pathname === "/api/collaboration/issues") { keys.push((init.headers as Record<string, string>)["Idempotency-Key"]!); throw new TypeError("Response lost"); }
@@ -143,7 +142,7 @@ it("keeps an unknown request on its source and locks original-key recovery until
       return new Promise<Response>((resolve) => { finishRecovery = resolve; });
     }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const view = mount(vi.fn(), source);
   await user.type(await screen.findByLabelText("Title"), "Keep the uncertain intention");
@@ -172,7 +171,7 @@ it("allows another source beside idle content-free recovery but locks its active
     draftId: fileId, requestId: other, createdAt: 1, input: null });
   let finishRecovery!: (response: Response) => void;
   const recovered: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, sources: [{ id: otherSource, name: "Other workspace", slug: "other" }],
       source: url.searchParams.has("source_workspace_id") ? { id: otherSource, name: "Other workspace", slug: "other" } : null });
@@ -181,7 +180,7 @@ it("allows another source beside idle content-free recovery but locks its active
       return new Promise<Response>((resolve) => { finishRecovery = resolve; });
     }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), otherSource);
   await screen.findByLabelText("Title");
@@ -222,7 +221,7 @@ it("restores the form and private file after lost responses, then opens the reco
     if (url.pathname.includes("/creations/")) { recoveryPaths.push(url.pathname); return json(created); }
     throw new Error(`Unexpected test path ${url.pathname}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const onCreated = vi.fn();
   let view = mount(onCreated);
@@ -258,7 +257,7 @@ it("restores the form and private file after lost responses, then opens the reco
 
 it("keeps account creation entry usable with zero sources and returns keyboard focus on close", async () => {
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...options, creation_enabled: false, sources: [] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...options, human_delivery_version: 1, creation_enabled: false, sources: [] }))));
   const client = new QueryClient(); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/account", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   const onDismiss = vi.fn();
@@ -285,7 +284,7 @@ it("keeps account creation entry usable with zero sources and returns keyboard f
 it("opens the existing dialog from a controlled New action and returns focus without a duplicate trigger", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const fetch = vi.fn().mockResolvedValue(json({ ...options, creation_enabled: false, sources: [] }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const client = new QueryClient(); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/account", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   const onDismiss = vi.fn();
@@ -310,10 +309,10 @@ it("opens the existing dialog from a controlled New action and returns focus wit
 
 it("opens from a sidebar trigger with the current source and restores its keyboard focus", async () => {
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => json({ ...options,
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => json({ ...options,
     sources: [{ id: otherSource, name: "Other workspace", slug: "other" }, sourceChoice],
     source: new URL(input).searchParams.has("source_workspace_id") ? sourceChoice : null,
-  })));
+  }))));
   const client = new QueryClient(); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/source/issues", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   renderWithI18n(<QueryClientProvider client={client}><NavigationProvider value={navigation}><SidebarProvider>
@@ -336,7 +335,7 @@ it("opens from a sidebar trigger with the current source and restores its keyboa
 it("keeps a durably rejected form through reload and sends identical input only on explicit resubmission", async () => {
   const keys: string[] = [];
   const inputs: unknown[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, source: url.searchParams.has("source_workspace_id") ? sourceChoice : null });
     if (url.pathname.endsWith("recipients/search")) return json({ issue_id: null, source_workspace_id: source, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null });
@@ -351,7 +350,7 @@ it("keeps a durably rejected form through reload and sends identical input only 
       return json(created);
     }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const onCreated = vi.fn();
   const view = mount(onCreated);
@@ -390,7 +389,7 @@ it("opens real source-option candidates and ignores a late previous search witho
     if (search === "release") return new Promise<Response>((resolve) => { finishOldSearch = resolve; });
     return json(parentOptions(search === "design" ? [designParent] : [releaseParent, designParent]));
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const { onCreated } = mount();
   await user.type(await screen.findByLabelText("Title"), "Keep this creation title");
@@ -421,7 +420,7 @@ it("opens real source-option candidates and ignores a late previous search witho
 it("keeps the parent picker and draft mounted after a failed search and retries that search", async () => {
   let failSearch = true;
   const searches: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (!url.pathname.endsWith("creation-options")) throw new Error(`Unexpected test path ${url.pathname}`);
     if (!url.searchParams.has("source_workspace_id")) return json(options);
@@ -429,7 +428,7 @@ it("keeps the parent picker and draft mounted after a failed search and retries 
     searches.push(search);
     if (search === "release" && failSearch) return new Response(JSON.stringify({ error: "Temporary failure" }), { status: 500 });
     return json(parentOptions(search ? [releaseParent] : [releaseParent, designParent]));
-  }));
+  })));
   const user = userEvent.setup();
   mount();
   await user.type(await screen.findByLabelText("Title"), "Keep this draft through retry");
@@ -452,12 +451,12 @@ it("keeps the parent picker and draft mounted after a failed search and retries 
 });
 
 it("does not reuse retained parent options after authoritative source-access denial", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (!url.pathname.endsWith("creation-options")) throw new Error(`Unexpected test path ${url.pathname}`);
     if (!url.searchParams.has("source_workspace_id")) return json(options);
     return url.searchParams.has("parent_search") ? new Response(JSON.stringify({ code: "source_access_denied" }), { status: 403 }) : json(parentOptions());
-  }));
+  })));
   const user = userEvent.setup();
   mount();
   await user.type(await screen.findByLabelText("Title"), "Private source draft");
@@ -495,7 +494,7 @@ for (const locale of ["en", "zh-Hans"] as const) it(`explains a confirmed issue 
     if (url.pathname.endsWith("/result")) return json({ request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "issue_limit_reached" });
     throw new Error(`Unexpected test path ${url.pathname}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source, locale);
   await user.type(await screen.findByLabelText(locale === "en" ? "Title" : "标题"), "Keep my quota draft");
@@ -516,13 +515,13 @@ for (const locale of ["en", "zh-Hans"] as const) it(`explains a confirmed issue 
 it("keeps parent input immediate but waits 250ms and blocks Enter on previous candidates", async () => {
   const requested: string[] = [];
   const updatedParent = { ...designParent, name: "协作任务改进" };
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (!url.searchParams.has("source_workspace_id")) return json(options);
     const search = url.searchParams.get("parent_search");
     if (search) requested.push(search);
     return json(parentOptions(search ? [updatedParent] : [releaseParent, designParent]));
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount();
   await screen.findByLabelText("Title");
@@ -553,12 +552,12 @@ it("keeps parent input immediate but waits 250ms and blocks Enter on previous ca
 it("cancels a queued parent search when the source changes before debounce", async () => {
   const requested: { source: string | null; search: string | null }[] = [];
   const sources = [sourceChoice, { id: otherSource, name: "Other workspace", slug: "other" }];
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     const id = url.searchParams.get("source_workspace_id");
     requested.push({ source: id, search: url.searchParams.get("parent_search") });
     return json({ ...parentOptions(), sources, source: sources.find((item) => item.id === id) ?? null, ...(id ? {} : { fields: undefined }) });
-  }));
+  })));
   const user = userEvent.setup();
   mount(vi.fn(), source);
   await screen.findByLabelText("Title");
@@ -577,12 +576,12 @@ it("cancels a queued parent search when the source changes before debounce", asy
 it("cancels with its draft intact and still submits natively by Enter after reopening", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const writes: unknown[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, source: url.searchParams.has("source_workspace_id") ? sourceChoice : null });
     if (url.pathname === "/api/collaboration/issues") { writes.push(JSON.parse(String(init.body))); return json(created); }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/account", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   const onDismiss = vi.fn();
@@ -611,7 +610,7 @@ it("reveals settled creation feedback once without moving focus or scrolling aga
   const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   let requestId = "";
   let writes = 0;
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, source: url.searchParams.has("source_workspace_id") ? sourceChoice : null });
     if (url.pathname === "/api/collaboration/issues") {
@@ -621,7 +620,7 @@ it("reveals settled creation feedback once without moving focus or scrolling aga
     }
     if (url.pathname.endsWith("/result")) return json({ request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "issue_limit_reached" });
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { client } = mount(vi.fn(), source, "en", true);
   const title = await screen.findByLabelText("Title");
@@ -643,13 +642,13 @@ it("reveals settled creation feedback once without moving focus or scrolling aga
 for (const constrained of [true, false]) it(`reveals original request recovery only for a constrained form: ${constrained}`, async () => {
   const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   let writes = 0;
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json({ ...options, source: url.searchParams.has("source_workspace_id") ? sourceChoice : null });
     if (url.pathname === "/api/collaboration/issues") { writes += 1; throw new TypeError("Original response lost"); }
     if (url.pathname.endsWith("/result")) return new Response(JSON.stringify({}), { status: 202 });
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source, "en", constrained);
   await user.type(await screen.findByLabelText("Title"), "Retain the original request");
@@ -676,7 +675,7 @@ for (const constrained of [true, false]) it(`reveals clipped body focus without 
     if (url.pathname.endsWith("recipients/search")) return json({ issue_id: null, source_workspace_id: source, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null });
     throw new Error(`Unexpected test path ${url.pathname}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const view = mount(vi.fn(), source, "en", constrained);
   const title = await screen.findByLabelText("Title");
@@ -707,7 +706,7 @@ for (const constrained of [true, false]) it(`reveals clipped body focus without 
 
 
 it("summarizes retained non-default fields on the collapsed toolbar toggle", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => new URL(input).searchParams.has("source_workspace_id") ? json(parentOptions()) : json(options)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new URL(input).searchParams.has("source_workspace_id") ? json(parentOptions()) : json(options))));
   const user = userEvent.setup();
   let view = mount(vi.fn(), source, "en", true);
   await screen.findByLabelText("Title");
@@ -739,13 +738,13 @@ it("locates invalid stage values and enables corrected submission without losing
     uploader_user_id: actor, name: "stage-notes.txt", content_type: "text/plain", size_bytes: 5, version: "1",
     created_at: "2026-10-18T00:00:00Z", delivered_at: null };
   const writes: unknown[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
     if (url.pathname.includes("/attachments/drafts/")) return json({ draft_id: saved.draftId, attachments: [attachment] });
     if (url.pathname === "/api/collaboration/issues") { writes.push(JSON.parse(String(init?.body))); return json(created); }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source);
   const stage = await screen.findByRole("spinbutton", { name: "Subtask stage number (optional)" });
@@ -793,7 +792,7 @@ it("describes an invalid stage in Chinese and clears its error when the field is
     if (!url.pathname.endsWith("creation-options")) throw new Error(`Unexpected test path ${url.pathname}`);
     return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   mount(vi.fn(), source, "zh-Hans");
   const stage = await screen.findByRole("spinbutton", { name: "子任务阶段编号（可选）" });
@@ -811,12 +810,12 @@ it("describes an invalid stage in Chinese and clears its error when the field is
 it("keeps a restored invalid stage without a parent visible and directly clearable", async () => {
   const saved = saveInitialFields({ stage: 0, priority: "high" });
   const writes: unknown[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
     if (url.pathname === "/api/collaboration/issues") { writes.push(JSON.parse(String(init?.body))); return json(created); }
     throw new Error(`Unexpected test path ${url.pathname}`);
-  }));
+  })));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source);
   const stage = await screen.findByRole("spinbutton", { name: "Subtask stage number (optional)" });
@@ -846,11 +845,11 @@ it("keeps a restored invalid stage without a parent visible and directly clearab
 it("keeps unavailable label/property feedback distinct when a simultaneous stage error is corrected", async () => {
   const saved = saveInitialFields({ parent_issue_id: releaseParent.id, stage: 0,
     label_ids: [fileId], properties: { [otherSource]: "Retained unavailable value" } });
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const url = new URL(input);
     if (!url.pathname.endsWith("creation-options")) throw new Error(`Unexpected test path ${url.pathname}`);
     return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
-  }));
+  })));
   const user = userEvent.setup();
   mount(vi.fn(), source);
   const stage = await screen.findByRole("spinbutton", { name: "Subtask stage number (optional)" });
@@ -881,7 +880,7 @@ it("keeps composing Enter out of native submission while plain Enter still creat
     if (url.pathname.endsWith("creation-options")) return json({ ...options, source: url.searchParams.has("source_workspace_id") ? sourceChoice : null });
     return json(created);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   const { onCreated } = mount(vi.fn(), source);
   const title = await screen.findByLabelText("Title");
@@ -906,8 +905,8 @@ it.each([false, true])("focuses a delayed known-source title after touch open wi
   vi.stubGlobal("cancelAnimationFrame", (id: number) => { frames.delete(id); });
   setApiInstance(new ApiClient("https://server.example"));
   let resolveSource!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => new URL(input).searchParams.has("source_workspace_id")
-    ? new Promise<Response>((resolve) => { resolveSource = resolve; }) : json(options)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new URL(input).searchParams.has("source_workspace_id")
+    ? new Promise<Response>((resolve) => { resolveSource = resolve; }) : json(options))));
   const client = new QueryClient(); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/account", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   renderWithI18n(<QueryClientProvider client={client}><NavigationProvider value={navigation}><CollaborationCreationEntry scope={collaborationScope(actor)} sourceWorkspaceId={source} /></NavigationProvider></QueryClientProvider>);
@@ -940,7 +939,7 @@ it("restores the opener when creation closes before its initial focus frame", as
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => { frames.delete(id); });
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => json({ ...options, source: new URL(input).searchParams.has("source_workspace_id") ? sourceChoice : null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => json({ ...options, source: new URL(input).searchParams.has("source_workspace_id") ? sourceChoice : null }))));
   const client = new QueryClient(); clients.push(client);
   const navigation: NavigationAdapter = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), pathname: "/account", searchParams: new URLSearchParams(), hash: "", getShareableUrl: (path) => path };
   renderWithI18n(<QueryClientProvider client={client}><NavigationProvider value={navigation}><CollaborationCreationEntry scope={collaborationScope(actor)} sourceWorkspaceId={source} /></NavigationProvider></QueryClientProvider>);

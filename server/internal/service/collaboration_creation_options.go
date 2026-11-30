@@ -19,6 +19,7 @@ type CollaborationCreationSource struct {
 }
 
 type CollaborationCreationOptions struct {
+	HumanDeliveryVersion   int                                          `json:"human_delivery_version"`
 	CreationEnabled        bool                                         `json:"creation_enabled"`
 	Sources                []CollaborationCreationSource                `json:"sources"`
 	Source                 *CollaborationCreationSource                 `json:"source"`
@@ -47,7 +48,7 @@ func (s *CollaborationService) CreationOptionsForProject(ctx context.Context, so
 }
 
 func (s *CollaborationService) creationOptions(ctx context.Context, source, project pgtype.UUID, parentSearch ...string) (CollaborationCreationOptions, error) {
-	out := CollaborationCreationOptions{Sources: make([]CollaborationCreationSource, 0), MaxAttachmentBytes: CollaborationAttachmentMaxBytes}
+	out := CollaborationCreationOptions{HumanDeliveryVersion: 1, Sources: make([]CollaborationCreationSource, 0), MaxAttachmentBytes: CollaborationAttachmentMaxBytes}
 	if p, ok := collaboration.PrincipalFromContext(ctx); !ok || !p.Human() {
 		return out, collaborationError(http.StatusForbidden, "forbidden")
 	}
@@ -112,25 +113,7 @@ func (s *CollaborationService) creationOptions(ctx context.Context, source, proj
 		revision := strconv.FormatInt(policy.Revision, 10)
 		out.StagePolicyObservation = &CollaborationCreationStagePolicyObservation{ProtocolVersion: 1, State: "known", SourceWorkspaceID: source,
 			ProjectID: project, PolicyRevision: &revision, Managed: &policy.Managed}
-		if policy.Managed && out.Fields != nil {
-			statuses := make([]CollaborationStatusOption, 0, len(out.Fields.Statuses))
-			for _, status := range out.Fields.Statuses {
-				if status.Category != "blocked" {
-					statuses = append(statuses, status)
-				}
-			}
-			out.Fields.Statuses = statuses
-			foundDefault := false
-			for _, status := range statuses {
-				foundDefault = foundDefault || status.Key == out.Fields.DefaultStatus
-			}
-			if !foundDefault {
-				if len(statuses) == 0 {
-					return out, collaborationError(http.StatusServiceUnavailable, "information_context_unavailable")
-				}
-				out.Fields.DefaultStatus = statuses[0].Key
-			}
-		}
+
 	}
 	return out, tx.Commit(ctx)
 }

@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -55,7 +56,7 @@ it("opens and locates an exact linked submission through bounded existing histor
   const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(new URL(url).searchParams.has("cursor")
     ? { issue_id: issueId, items: [prior], next_cursor: null }
     : { issue_id: issueId, items: [current], next_cursor: "older" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(detail(current), "en", { submissionId: prior.id, onSubmissionReady: ready });
   await waitFor(() => expect(ready).toHaveBeenCalledOnce());
   expect(ready.mock.calls[0]?.[0]).toHaveAttribute("id", `delivery-${prior.id}`);
@@ -78,7 +79,7 @@ it("keeps exact current and earlier results distinct while loading prior decisio
       { ...file, id: "00000000-0000-4000-8000-000000000011", name: "other.txt" }] }));
     throw new Error(`Unexpected result request: ${path}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(detail(selected));
   const panel = screen.getByRole("region", { name: "Delivered result" });
   expect(within(panel).getByText(selected.result!)).toBeInTheDocument();
@@ -112,7 +113,7 @@ it("keeps the current result readable when earlier history is unavailable and re
     return ++reads === 1 ? new Response(JSON.stringify({ error: "Unavailable" }), { status: 503 })
       : new Response(JSON.stringify({ issue_id: issueId, items: [current, prior], next_cursor: null }));
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(detail(current));
   const panel = screen.getByRole("region", { name: "Delivered result" });
   await userEvent.click(within(panel).getByRole("button", { name: "Earlier results and decisions" }));

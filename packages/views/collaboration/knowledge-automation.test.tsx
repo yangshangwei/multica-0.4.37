@@ -21,7 +21,7 @@ const lease = () => { const now = Date.now(); return { protocol_version: 2 as co
 function mount(content: React.ReactNode, locale: "en" | "zh-Hans" = "en") { return renderWithI18n(<QueryClientProvider client={client}>{content}</QueryClientProvider>, { locale }); }
 function acceptedIssue(): CollaborationIssue {
   const actor = collaborationIssueFixture.creator;
-  const issue = parseCollaborationIssue({ ...collaborationIssueFixture, ai_policy: "assisted", status: "done", status_category: "done",
+  const issue = parseCollaborationIssue({ ...collaborationIssueFixture, ai_policy: "manual", legacy_knowledge_excluded: false, status: "done", status_category: "done",
     source_structure: { issue_revision: "1", project: { id: knowledgePolicyFixture.project_id, name: "Project" }, parent_issue: null, iteration: null, stage: null },
     delivery: { current: null, has_history: true, latest: { id: knowledgeJobFixture.submission_id, issue_id: collaborationIssueFixture.id, event_seq: "10",
       lifecycle_epoch: "1", author_user_id: actor.user_id, author: actor, created_at: "2026-11-14T00:00:00Z", result: "Delivered result", basis: "Recorded basis",
@@ -76,7 +76,7 @@ it("shows paused automatic knowledge and actual zero usage without claiming veri
 it("does not request automatic status or show processing for no-project or manual tasks", () => {
   const read = vi.spyOn(api, "getCollaborationKnowledgeJobs");
   const issue = acceptedIssue();
-  const result = mount(<KnowledgeAutomationStatus scope={collaborationScope(userId)} issue={{ ...issue, ai_policy: "manual" }} />);
+  const result = mount(<KnowledgeAutomationStatus scope={collaborationScope(userId)} issue={{ ...issue, legacy_knowledge_excluded: true }} />);
   expect(screen.queryByRole("region", { name: "Project knowledge" })).not.toBeInTheDocument();
   result.rerender(<QueryClientProvider client={client}><KnowledgeAutomationStatus scope={collaborationScope(userId)} issue={{ ...issue,
     source_structure: { ...issue.source_structure!, project: null } }} /></QueryClientProvider>);

@@ -74,8 +74,8 @@ export const parseKnowledgeAutomationRetryReceipt = (data: unknown) => parse(dat
 
 /** A previous acceptance is historical, never evidence that the latest one is processing. */
 export function selectKnowledgeAutomationJob(jobs: KnowledgeAutomationJobs | undefined, selection: {
-  issueId: string; projectId: string | null; submissionId: string | null; acceptedEventSeq: string | null; aiPolicy: string | undefined;
+  issueId: string; projectId: string | null; submissionId: string | null; acceptedEventSeq: string | null; legacyKnowledgeExcluded: boolean;
 }): KnowledgeAutomationJob | null {
-  if (!jobs || selection.aiPolicy === "manual" || !selection.projectId || !selection.submissionId || !selection.acceptedEventSeq || jobs.issue_id !== selection.issueId) return null;
+  if (!jobs || selection.legacyKnowledgeExcluded || !selection.projectId || !selection.submissionId || !selection.acceptedEventSeq || jobs.issue_id !== selection.issueId) return null;
   return jobs.items.find((job) => job.project_id === selection.projectId && job.submission_id === selection.submissionId && job.accepted_event_seq === selection.acceptedEventSeq) ?? null;
 }

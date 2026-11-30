@@ -352,7 +352,7 @@ func collaborationDeliverySummary(ctx context.Context, q *db.Queries, access Col
 	if err != nil {
 		return out, err
 	}
-	if collaboration.NonterminalCategory(access.StatusCategory) && access.QueueState != "closed" && items[0].Decision == nil && items[0].EventSeq > boundary &&
+	if collaboration.NonterminalCategory(access.StatusCategory) && items[0].Decision == nil && items[0].EventSeq > boundary &&
 		(items[0].LifecycleEpoch == nil || *items[0].LifecycleEpoch == strconv.FormatInt(access.LifecycleEpoch, 10)) {
 		out.Current = out.Latest
 	}
@@ -372,7 +372,7 @@ func (s *CollaborationService) DeliveryView(ctx context.Context, access Collabor
 // responsibility and authority under the original workflow owner.
 func CollaborationDeliveryCapabilities(access CollaborationIssueAccess, summary *CollaborationDeliverySummary) collaboration.Capabilities {
 	caps := access.Capabilities
-	if !caps.ControlAI || !collaboration.NonterminalCategory(access.StatusCategory) || access.QueueState == "closed" {
+	if !access.Participant || !caps.Read || !collaboration.NonterminalCategory(access.StatusCategory) {
 		return caps
 	}
 	pending := summary == nil || summary.Current != nil
@@ -381,7 +381,7 @@ func CollaborationDeliveryCapabilities(access CollaborationIssueAccess, summary 
 	}
 	replaceable := summary == nil || summary.Current != nil && summary.Current.EvidenceState != "available"
 	caps.SubmitAcceptance = caps.SubmitAcceptance && (summary == nil || summary.Current == nil || replaceable)
-	creatorHandler := caps.ChangeAIPolicy && access.Issue.CreatorID == access.Issue.AssigneeID
+	creatorHandler := access.Creator && access.Issue.CreatorID == access.Issue.AssigneeID
 	if creatorHandler {
 		caps.SubmitAcceptance = replaceable
 	}

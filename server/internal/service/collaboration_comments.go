@@ -197,12 +197,7 @@ func (s *CollaborationService) collaborationContentInTx(ctx context.Context, tx 
 	if err = authorizeWorkflowAccount(ctx, t.q, actor, actorRow); err != nil {
 		return CollaborationCommentReceipt{}, err
 	}
-	if kind == "create_comment" {
-		t.gate, err = t.q.LockCollaborationGateShared(ctx)
-		if err != nil {
-			return CollaborationCommentReceipt{}, err
-		}
-	}
+
 	if _, err = t.q.LockWorkspaceForChatSessionCreate(ctx, hint.Issue.WorkspaceID); err != nil {
 		return CollaborationCommentReceipt{}, err
 	}
@@ -232,14 +227,6 @@ func (s *CollaborationService) collaborationContentInTx(ctx context.Context, tx 
 	}
 	if !sameCollaborationUserIDs(ids, currentIDs) {
 		return CollaborationCommentReceipt{}, &pgconn.PgError{Code: "40001", Message: "collaboration content account lock set changed"}
-	}
-	t.channels, err = t.q.LockCollaborationChannels(ctx, t.session.ID)
-	if err != nil {
-		return CollaborationCommentReceipt{}, err
-	}
-	t.targets, err = t.q.LockCollaborationTargets(ctx, t.session.ID)
-	if err != nil {
-		return CollaborationCommentReceipt{}, err
 	}
 	t.access, err = s.ResolveIssueAccess(ctx, t.q, issueID)
 	if err != nil {

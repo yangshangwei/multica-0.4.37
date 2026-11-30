@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { setSchemaLogger } from "./schema";
@@ -21,7 +22,7 @@ describe("collaboration notification transport", () => {
     setCurrentWorkspace("ambient", id(9));
     const wire = { ...page, view, items: [{ ...notification, archived_at: view === "archived" ? timestamp : null }] };
     const fetch = vi.fn().mockResolvedValue(response(wire));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const cancellation = new AbortController();
     const signal = cancellation.signal;
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ view, cursor: "next+page/=" }, { signal })).toEqual(wire);
@@ -38,7 +39,7 @@ describe("collaboration notification transport", () => {
   });
 
   it.each([undefined, "all"] as const)("accepts an unarchived legacy envelope for the %s view", async (view) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(page)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response(page))));
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ view })).toEqual(page);
   });
 
@@ -46,22 +47,22 @@ describe("collaboration notification transport", () => {
     const api = new ApiClient("https://server.example");
     const empty = { items: [], unread_count: 7, next_cursor: null };
     for (const marker of [undefined, "all", view === "unread" ? "archived" : "unread"]) {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ ...empty, view: marker })));
+      vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ ...empty, view: marker }))));
       expect(await api.getCollaborationNotifications({ view })).toBeNull();
     }
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ ...empty, view })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ ...empty, view }))));
     expect(await api.getCollaborationNotifications({ view })).toEqual({ ...empty, view });
   });
 
   it("refuses a mismatching explicit All marker", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ items: [], unread_count: 7, next_cursor: null, view: "archived" })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ items: [], unread_count: 7, next_cursor: null, view: "archived" }))));
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ view: "all" })).toBeNull();
   });
 
   it("preserves the legacy mixed include-archived request", async () => {
     const mixed = { ...page, items: [notification, { ...notification, id: id(4), archived_at: timestamp }] };
     const fetch = vi.fn().mockResolvedValue(response(mixed));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ includeArchived: true })).toEqual(mixed);
     const query = new URL(fetch.mock.calls[0]?.[0]).searchParams;
     expect(query.get("include_archived")).toBe("true");
@@ -70,20 +71,20 @@ describe("collaboration notification transport", () => {
 
   it.each([true, false])("refuses an explicit view combined with includeArchived=%s before transport", async (includeArchived) => {
     const fetch = vi.fn().mockResolvedValue(response(page));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(new ApiClient("https://server.example").getCollaborationNotifications({ view: "unread", includeArchived })).rejects.toBeInstanceOf(TypeError);
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("does not let the default legacy view return archived membership", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ ...page, items: [{ ...notification, archived_at: timestamp }] })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ ...page, items: [{ ...notification, archived_at: timestamp }] }))));
     expect(await new ApiClient("https://server.example").getCollaborationNotifications()).toBeNull();
   });
 
   it("validates and redacts malformed notification payloads", async () => {
     const warn = vi.fn();
     setSchemaLogger({ ...noopLogger, warn });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ ...page, view: "unread", items: [{ ...notification, event_seq: "PRIVATE_SENTINEL" }] })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ ...page, view: "unread", items: [{ ...notification, event_seq: "PRIVATE_SENTINEL" }] }))));
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ view: "unread" })).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_SENTINEL");
@@ -92,7 +93,7 @@ describe("collaboration notification transport", () => {
   it.each(["read", "archive"] as const)("retains the confirmed %s receipt without private issue data", async (action) => {
     const receipt = { id: notification.id, read_at: action === "read" ? timestamp : null, archived_at: action === "archive" ? timestamp : null };
     const fetch = vi.fn().mockResolvedValue(response(receipt));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     expect(await new ApiClient("https://server.example").updateCollaborationNotification(notification.id, action)).toEqual(receipt);
     expect(fetch.mock.calls[0]?.[0]).toBe(`https://server.example/api/me/collaboration-notifications/${notification.id}/${action}`);
     expect(fetch.mock.calls[0]?.[1]?.method).toBe("POST");

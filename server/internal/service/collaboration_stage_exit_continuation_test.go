@@ -55,28 +55,20 @@ func TestStageExitContinuationRootMoveClearM1Modes(t *testing.T) {
 					target = util.MustParseUUID(f.fx.Project(t, "Unmanaged destination"))
 				}
 				p := CollaborationEditParams{CollaborationWorkflowRequest: f.req(t, f.ctx), ProjectID: &target, ProjectChangeReason: "Explicit attempted project exit"}
-				before := stageExitServiceSnapshot(t, f)
 				receipt, err := f.svc.EditIssue(f.ctx, p)
-				if stageGateCode(err) != "stage_policy_exit_required" || receipt.Code != "stage_policy_exit_required" {
-					t.Fatalf("%s %s escaped the enabled stage policy: receipt=%+v err=%v", mode, action, receipt, err)
+				if err != nil || receipt.Code != "issue_edited" {
+					t.Fatalf("retired stage policy blocked human %s/%s: %+v %v", mode, action, receipt, err)
 				}
-				if after := stageExitServiceSnapshot(t, f); after != before {
-					t.Fatalf("refused project exit changed issue, queue, submission, attachment or adjustment facts: before=%s after=%s", before, after)
-				}
+				after := stageExitServiceSnapshot(t, f)
 				stored, err := f.svc.GetWorkflowOperation(f.ctx, p.IssueID, p.RequestID)
-				if err != nil || stored.Code != receipt.Code || stored.Status != 409 {
-					t.Fatalf("original exit refusal did not recover: %+v %v", stored, err)
+				if err != nil || stored.Code != receipt.Code || stored.Status != 200 {
+					t.Fatalf("original human project edit did not recover: %+v %v", stored, err)
 				}
-				f.revise(t, false)
-				if replay, err := f.svc.EditIssue(f.ctx, p); stageGateCode(err) != "stage_policy_exit_required" || !reflect.DeepEqual(replay, receipt) {
-					t.Fatalf("closing the policy rewrote the original refusal: %+v %v", replay, err)
+				if replay, err := f.svc.EditIssue(f.ctx, p); err != nil || !reflect.DeepEqual(replay, receipt) || stageExitServiceSnapshot(t, f) != after {
+					t.Fatalf("project edit replay changed retained facts: %+v %v", replay, err)
 				}
-				if stageExitServiceSnapshot(t, f) != before {
-					t.Fatal("original refusal replay produced new effects")
-				}
-				p.CollaborationWorkflowRequest = f.req(t, f.ctx)
-				if applied, err := f.svc.EditIssue(f.ctx, p); err != nil || applied.Code != "issue_edited" {
-					t.Fatalf("fresh explicit exit after policy close failed: %+v %v", applied, err)
+				if f.fx.Count(t, `SELECT count(*) FROM project_stage_policy WHERE project_id=$1 AND enabled`, f.project) != 1 {
+					t.Fatal("human project edit disabled an independent project policy")
 				}
 				if n := f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id IS NOT DISTINCT FROM $2::uuid`, p.IssueID, target); n != 1 {
 					t.Fatal("fresh exit did not preserve the root identity at the chosen destination")
@@ -86,13 +78,12 @@ func TestStageExitContinuationRootMoveClearM1Modes(t *testing.T) {
 	}
 }
 
-func TestStageExitContinuationExplicitClosePreservesM1AndSourceAuthority(t *testing.T) {
+func TestStageExitContinuationHumanMovePreservesM1AndSourceAuthority(t *testing.T) {
 	for _, control := range []string{"reason", "done", "source_member"} {
 		t.Run(control, func(t *testing.T) {
 			f := newCollaborationStageFixture(t)
 			stageExitServiceM1(t, f, "enforce")
 			f.revise(t, true)
-			f.revise(t, false)
 			target := pgtype.UUID{}
 			p := CollaborationEditParams{CollaborationWorkflowRequest: f.req(t, f.ctx), ProjectID: &target, ProjectChangeReason: "Explicit M1 adjustment"}
 			want := "delivery_project_change_reason_required"
@@ -110,7 +101,7 @@ func TestStageExitContinuationExplicitClosePreservesM1AndSourceAuthority(t *test
 			}
 			before := stageExitServiceSnapshot(t, f)
 			if _, err := f.svc.EditIssue(f.ctx, p); stageGateCode(err) != want {
-				t.Fatalf("policy close weakened %s: want=%s err=%v", control, want, err)
+				t.Fatalf("retired collaboration stage weakened %s: want=%s err=%v", control, want, err)
 			}
 			if stageExitServiceSnapshot(t, f) != before {
 				t.Fatal("an existing M1/source refusal changed root or execution facts")
@@ -236,13 +227,12 @@ func TestStageExitContinuationPolicyCompletionCommitOrders(t *testing.T) {
 					t.Fatalf("policy could not commit after completion released its fences: %v", err)
 				}
 				if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, p.IssueID) != 1 ||
-					f.fx.Count(t, `SELECT count(*) FROM collaboration_stage_submission WHERE issue_id=$1`, p.IssueID) != 1 {
+					f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE issue_id=$1 AND purpose='acceptance'`, p.IssueID) != 1 {
 					t.Fatal("completion-first did not commit exactly one result")
 				}
 			} else {
 				go func() { _, err := first.ReviseStagePolicy(f.ctx, policy); finished <- err }()
 				stageExitServiceWait(t, reached)
-				before := stageExitServiceSnapshot(t, f.stage.collaborationStageFixture)
 				completed := make(chan error, 1)
 				go func() { _, err := f.svc.ChangeLifecycle(f.ctx, p); completed <- err }()
 				stageExitServiceWaiter(t, f.fx, pid.Load())
@@ -250,12 +240,10 @@ func TestStageExitContinuationPolicyCompletionCommitOrders(t *testing.T) {
 				if err := <-finished; err != nil {
 					t.Fatal(err)
 				}
-				if err := <-completed; stageGateCode(err) != "stage_incomplete" {
-					t.Fatalf("committed new policy revived earlier stage approval: %v", err)
+				if err := <-completed; err != nil {
+					t.Fatalf("human completion still depends on old stage policy revision: %v", err)
 				}
-				if stageExitServiceSnapshot(t, f.stage.collaborationStageFixture) != before {
-					t.Fatal("policy-first completion changed status, result, attachments or queue")
-				}
+
 			}
 		})
 	}
@@ -289,15 +277,23 @@ func TestStageExitContinuationRootMoveCompletionCommitOrders(t *testing.T) {
 				go func() { r, err := f.svc.ChangeLifecycle(f.ctx, p); second <- stageExitServiceResult{r, err} }()
 				stageExitServiceWaiter(t, f.fx, pid.Load())
 				release()
-				if result := <-finished; stageGateCode(result.err) != "stage_policy_exit_required" {
-					t.Fatalf("move-first escaped stage: %+v %v", result.receipt, result.err)
+				if result := <-finished; result.err != nil || result.receipt.Code != "issue_edited" {
+					t.Fatalf("move-first human edit failed: %+v %v", result.receipt, result.err)
 				}
-				if result := <-second; result.err != nil || result.receipt.Code != "completed" {
-					t.Fatalf("waiting completion failed after the refused move committed: %+v %v", result.receipt, result.err)
+				if result := <-second; stageGateCode(result.err) != "stale_revision" {
+					t.Fatalf("waiting completion ignored the committed project edit: %+v %v", result.receipt, result.err)
+				}
+				p.CollaborationWorkflowRequest = f.stage.req(t, f.ctx)
+				if result, err := f.svc.ChangeLifecycle(f.ctx, p); err != nil || result.Code != "completed" {
+					t.Fatalf("fresh completion after the human move failed: %+v %v", result, err)
 				}
 			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id=$2 AND status='done'`, p.IssueID, f.stage.project) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_stage_submission WHERE issue_id=$1`, p.IssueID) != 1 {
+			project := util.MustParseUUID(f.stage.project)
+			if order == "move_first" {
+				project = pgtype.UUID{}
+			}
+			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id IS NOT DISTINCT FROM $2::uuid AND status='done'`, p.IssueID, project) != 1 ||
+				f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE issue_id=$1 AND purpose='acceptance'`, p.IssueID) != 1 {
 				t.Fatal("root identity/project or one-result completion changed across the lock order")
 			}
 		})

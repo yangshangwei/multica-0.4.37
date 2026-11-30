@@ -5,7 +5,7 @@ import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import type { TestApiClient } from "./fixtures";
 import { captureNativeSection, deepLink, nativeScreenshot, openDesktop, responseEvidence, type NativeHarness } from "./fixtures/collaboration-native";
 import {
-  exerciseDurableMentionNotifications, exerciseMixedMentionJourney, exercisePartialMentionRefusal,
+  exerciseDurableMentionNotifications,
   mentionAccountPath, mentionEnvironmentReady, seedCollaborationMentionJourney, sendOfflineHumanMention,
   type CollaborationMentionJourney, type MentionJourneyAdapter,
 } from "./fixtures/collaboration-mention-journeys";
@@ -14,7 +14,7 @@ test.use({ actionTimeout: 15_000, trace: "retain-on-failure" });
 test.beforeEach(() => {
   test.setTimeout(300_000);
   test.skip(!mentionEnvironmentReady() || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,
-    "Requires the task-owned API/DB, production native renderer and explicit enrollment deployment");
+    "Requires the task-owned API/DB, production native renderer");
   expect(["localhost", "127.0.0.1"]).toContain(new URL(process.env.COLLABORATION_ELECTRON_RENDERER_URL!).hostname);
 });
 
@@ -93,16 +93,6 @@ async function withNativeJourney(testInfo: TestInfo, exercise: (journey: NativeJ
     for (const profile of profiles) rmSync(profile, { recursive: true, force: true });
   }
 }
-
-test("Desktop mixed H+A+B+S mentions retain one comment and exact queued target associations", async ({ browserName: _browserName }, testInfo) => {
-  await withNativeJourney(testInfo, ({ fixture, creator, human, adapter }) =>
-    exerciseMixedMentionJourney(creator.page, human.page, fixture, adapter));
-});
-
-test("Desktop owner revocation after preview refuses only A and original-key replay stays deduplicated", async ({ browserName: _browserName }, testInfo) => {
-  await withNativeJourney(testInfo, ({ fixture, creator, human, adapter }) =>
-    exercisePartialMentionRefusal(creator.page, human.page, fixture, adapter));
-});
 
 test("Desktop offline mentions survive a fresh profile and edits notify only newly added people", async ({ browserName: _browserName }, testInfo) => {
   await withNativeJourney(testInfo, async ({ fixture, creator, human, adapter, close, start }) => {

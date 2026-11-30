@@ -28,7 +28,7 @@ describe("collaboration response boundary", () => {
   it("keeps versions beyond the JS safe integer range exact", () => {
     const result = parseCollaborationIssue(valid);
     expect(result?.collaboration_revision).toBe("9007199254740993");
-    expect(result?.session.control_version).toBe("9007199254740995");
+    expect(result?.session?.control_version).toBe("9007199254740995");
   });
 
   it.each(invalidVersions)("rejects invalid version %s", (version) => {

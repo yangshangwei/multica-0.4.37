@@ -12,8 +12,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,42 +39,6 @@ type collaborationResourceRecording struct {
 	Provider      *string `json:"provider"`
 	Model         *string `json:"model"`
 	AccountSource *string `json:"account_source"`
-}
-
-// This is configured resource provenance at claim, not a billing assertion or
-// an inference from subsequent live resource names/configuration.
-func (s *CollaborationService) freezeResourceRecording(ctx context.Context, r *collaborationRuntimeState) error {
-	runtime, err := s.collaborationRuntimeLookup(r.q).Get(ctx, r.run.RuntimeID)
-	if err != nil {
-		return err
-	}
-	agent, err := r.q.GetAgent(ctx, r.run.AgentID)
-	if err != nil {
-		return err
-	}
-	label := func(value string) *string {
-		if value == "" || len(value) > 128 || !utf8.ValidString(value) || strings.HasPrefix(value, "/") || strings.HasPrefix(value, ".") || strings.HasPrefix(value, "~") || strings.Contains(value, "://") || strings.Contains(value, "..") {
-			return nil
-		}
-		for _, char := range value {
-			if char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' || strings.ContainsRune("._-:/", char) {
-				continue
-			}
-			return nil
-		}
-		return &value
-	}
-	resource := collaborationResourceRecording{Provider: label(runtime.Provider), Model: label(agent.Model.String)}
-	if resource.Provider != nil {
-		source := "runtime_configuration"
-		resource.AccountSource = &source
-	}
-	payload, err := json.Marshal(resource)
-	if err != nil {
-		return err
-	}
-	_, err = r.q.CreateCollaborationBusinessEvent(ctx, db.CreateCollaborationBusinessEventParams{IssueID: r.access.Issue.ID, RunID: r.run.ID, EventID: "resource-snapshot", Kind: "resource_snapshot", Payload: payload})
-	return err
 }
 
 // Optional fields belong only to their discriminant. This explicit projection

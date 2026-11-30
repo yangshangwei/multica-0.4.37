@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +52,7 @@ it("requires and sends the four managed information fields without changing the 
     if (url.pathname.endsWith("recipients/search")) return json(recipientPage());
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_requested", collaboration_revision: "9007199254740994" });
     throw new Error(`Unexpected shared test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(false); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
@@ -80,7 +81,7 @@ it("requires explicit repair basis, status and recipient before one atomic repai
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_repaired", collaboration_revision: "9007199254740994",
       information_repair_confirmation: { repair_handoff_id: repairId, prior_active_request_id: null, status: "todo", handler_user_id: recipient, superseded_count: "0" } });
     throw new Error(`Unexpected shared test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(true); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
   const form = screen.getByRole("form", { name: "Repair information block" });
@@ -119,7 +120,7 @@ it("wires pending repair with closed generic capabilities to one explicit creato
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_repaired", collaboration_revision: "9007199254740994",
       information_repair_confirmation: { repair_handoff_id: repairId, prior_active_request_id: null, status: "in_review", handler_user_id: actor, superseded_count: "0" } });
     throw new Error(`Unexpected pending repair test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const pending = informationIssue(true, { delivery: { current: submission, latest: submission, has_history: true } });
   mount(true, pending); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
@@ -161,7 +162,7 @@ it("preserves the original repair after a recovered refusal and requires an expl
         repair_handoff_id: repairId, prior_active_request_id: null, status: "in_review", handler_user_id: actor, superseded_count: "0" } });
     }
     throw new Error(`Unexpected retained repair test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup(); const initial = mount(true);
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
   let form = screen.getByRole("form", { name: "Repair information block" });

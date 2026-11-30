@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClient, setApiInstance } from "../api";
 import type { StorageAdapter } from "../types/storage";
-import { completionIds as ids, completionAuthorizationFixture, completionIssueFixture, completionPreviewFixture, completionReceiptFixture } from "./completion-test-fixtures";
+import { completionIds as ids, completionAuthorizationFixture, completionCollaborationRequestFixture, completionIssueFixture, completionPreviewFixture, completionReceiptFixture } from "./completion-test-fixtures";
 import { deliveryCompletionScope } from "./completion";
-import { readCompletionDrafts } from "./completion-draft";
+import { CompletionDraftSchema, readCompletionDrafts, saveCompletionDraft } from "./completion-draft";
 import { authorizeIssueCompletion, recoverIssueCompletion, submitIssueCompletion, retireCompletionDraft, revokeIssueCompletion } from "./completion-queries";
 
 const current = vi.hoisted(() => ({ userId: "33333333-3333-4333-8333-333333333333" }));
@@ -20,6 +20,20 @@ const scope = () => deliveryCompletionScope(ids.user, ids.workspace, ids.issue);
 const input = { reason: "Human accepts this artifact", expiresAt: "2099-01-01T00:15:00Z" };
 
 describe("completion original-operation recovery", () => {
+  it("protects a retained collaboration revocation on an old server while preserving its original authorization", async () => {
+    const store = storage(), s = scope();
+    const draft = CompletionDraftSchema.parse({ version: 1, scope: { server: s.server, userId: s.userId, workspaceId: s.workspaceId, issueId: s.issueId },
+      requestKey: ids.key, request: completionCollaborationRequestFixture("collaboration_self"), createdAt: 1,
+      creationDispatched: true, authorizationId: ids.authorization, submissionDispatched: false, revocation: null });
+    saveCompletionDraft(draft, store);
+    const fetchMock = vi.fn().mockImplementation(async () => response({ creation_enabled: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await revokeIssueCompletion(s, draft, "Withdraw original authorization", { storage: store });
+    expect(result).toMatchObject({ outcome: "refused", reason: "collaboration_server_upgrade_required" });
+    expect(readCompletionDrafts(s, store)[0]).toMatchObject({ requestKey: draft.requestKey, request: draft.request, authorizationId: ids.authorization });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.test/api/collaboration/creation-options");
+  });
   it("retains a timed-out create and recovers issued without another POST", async () => {
     const store = storage(), s = scope();
     const fetchMock = vi.fn().mockRejectedValueOnce(new Error("response lost"));

@@ -86,7 +86,7 @@ func completionCollaborationAccessInTx(ctx context.Context, tx pgx.Tx, issue db.
 	if !caps.Read {
 		return CollaborationIssueAccess{}, pgx.ErrNoRows
 	}
-	return CollaborationIssueAccess{Issue: row.Issue, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch, AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq, SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion, ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember, AIPolicy: row.AiPolicy, InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
+	return CollaborationIssueAccess{Issue: row.Issue, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch, AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq, SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion, ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember, Participant: row.Participant, Creator: issue.CreatorType == "member" && issue.CreatorID == viewer, AIPolicy: row.AiPolicy, InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
 }
 
 func completionSourceIssue(ctx context.Context, tx pgx.Tx, req DeliveryCompletionAuthorizationRequest, target db.Issue, exact bool) (db.Issue, error) {
@@ -203,7 +203,7 @@ func completionCollaborationConsumer(ctx context.Context, tx pgx.Tx, row db.Deli
 	if err != nil {
 		return err
 	}
-	if issue.CreatorType != "member" || issue.CreatorID != row.ConsumerUserID || !a.Capabilities.ControlAI {
+	if issue.CreatorType != "member" || issue.CreatorID != row.ConsumerUserID || !(a.Capabilities.Read && a.Participant) {
 		return completionDenied()
 	}
 	return nil
@@ -236,14 +236,14 @@ func completionCollaborationIntentInTx(ctx context.Context, tx pgx.Tx, issue db.
 	if err != nil {
 		return a, nil, "", err
 	}
-	if !collaboration.NonterminalCategory(a.StatusCategory) || a.QueueState == "closed" {
+	if !collaboration.NonterminalCategory(a.StatusCategory) {
 		return a, nil, "", completionConflict()
 	}
 	if checkVersions && (target.ExpectedCollaborationRevision != strconv.FormatInt(a.Revision, 10) || target.ExpectedLifecycleEpoch != strconv.FormatInt(a.LifecycleEpoch, 10)) {
 		return a, nil, "", completionConflict()
 	}
 	if target.Kind != "collaboration_admin" {
-		if issue.CreatorType != "member" || issue.CreatorID != actor || issue.AssigneeID != actor || !a.Capabilities.ControlAI || a.InformationRequestID.Valid {
+		if issue.CreatorType != "member" || issue.CreatorID != actor || issue.AssigneeID != actor || !(a.Capabilities.Read && a.Participant) || a.InformationRequestID.Valid {
 			return a, nil, "", completionDenied()
 		}
 		if checkVersions && (target.ExpectedParticipantEpoch != strconv.FormatInt(a.ParticipantEpoch.Int64, 10) || target.ExpectedAccountEpoch != strconv.FormatInt(a.AccountEpoch.Int64, 10)) {
@@ -276,7 +276,7 @@ func completionCollaborationIntentInTx(ctx context.Context, tx pgx.Tx, issue db.
 		if current != nil {
 			return a, nil, "", completionConflict()
 		}
-		t := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{q: q, actor: actor, access: a}, tx: tx}
+		t := &collaborationWorkflowTx{q: q, actor: actor, access: a, tx: tx}
 		input := completionSelfInput(target)
 		refusal, e := t.prepareDeliveryMode(ctx, input, false)
 		if e != nil {

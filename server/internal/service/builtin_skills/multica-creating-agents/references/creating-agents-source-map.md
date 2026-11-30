@@ -194,8 +194,8 @@ go test ./internal/service -run TestBuiltinSkillsConformToTemplate
 | Contract | Line | Behavior |
 |---|---|---|
 | `LoadAgentSkills` | 1685 | `ListAgentSkills` + per-skill `ListSkillFiles` → content + supporting files for execution |
-| Shared skill changes invalidate resource consent | `migrations/709_collaboration_skill_content_invalidation.up.sql`; service/handler `collaboration_skill_invalidation_test.go` | Body/files/release or enabled-binding changes advance all affected agent epochs and durable invalidation; disabled bindings and presentation-only changes are excluded |
-| Idempotent bundle/binding replacement | `internal/handler/skill_files.go` `replaceSkillFiles`; `skill.go` `SetAgentSkills` | Preserve unchanged identities; reenable requested disabled bindings; no delete/reinsert consent churn |
+| Historical shared resource invalidation remains retirement bookkeeping | `migrations/709_collaboration_skill_content_invalidation.up.sql`; `internal/service/collaboration_config_invalidation.go`; `collaboration_retirement.go` | Skill changes may invalidate old resource facts; all new shared registration, consent and execution remain permanently refused |
+| Idempotent bundle/binding replacement | `internal/handler/skill_files.go` `replaceSkillFiles`; `skill.go` `SetAgentSkills` | Preserve unchanged identities; reenable requested disabled bindings; no unnecessary delete/reinsert of unchanged bindings |
 
 ## Built-in skills — `server/internal/service/builtin_skills.go`
 

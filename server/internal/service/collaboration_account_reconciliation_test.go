@@ -81,17 +81,11 @@ func (f *accountReconciliationFixture) targetFor(t *testing.T, issue pgtype.UUID
 
 func (f *accountReconciliationFixture) submit(t *testing.T, issue, author pgtype.UUID, epoch int64) CollaborationQueueReceipt {
 	t.Helper()
-	_, target := f.targetFor(t, issue)
-	r, err := f.queue.SubmitCommand(collaborationPasswordContext(author, epoch), CollaborationSubmitCommandParams{
-		CollaborationQueueRequest: CollaborationQueueRequest{IssueID: issue, RequestID: uuid.NewString(),
-			ExpectedLifecycleEpoch: 1, ExpectedParticipantEpoch: 1, ExpectedAccountEpoch: epoch},
-		TargetID: target.ID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: target.TargetEpoch, ExpectedConfigVersion: target.ConfigVersion,
-		Content: "Immutable delivered command",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	session, target := f.targetFor(t, issue)
+	fixture := &collaborationQueueFixture{collaborationFixture: &collaborationFixture{pool: f.pool, fx: f.fx, svc: f.queue, ctx: t.Context()}, issue: CollaborationIssueAccess{SessionID: session.ID}, targetID: target.ID}
+	receipt := fixture.submit(t, util.UUIDToString(author), "Immutable delivered command")
+	f.fx.Exec(t, `UPDATE collaboration_command SET author_auth_epoch=$2 WHERE id=$1`, receipt.CommandID, epoch)
+	return receipt
 }
 
 func (f *accountReconciliationFixture) grant(t *testing.T, issue, owner pgtype.UUID, epoch int64, active bool) pgtype.UUID {
@@ -238,14 +232,8 @@ func TestCollaborationOldInvalidationPreservesFreshGrantOnSameTypedTarget(t *tes
 	// A fresh run cannot include an obsolete author from the same waiting
 	// batch. Close that batch through the real cancellation boundary before
 	// replacing consent; delayed invalidation must still spare the new run.
-	_, err := f.queue.CancelWaitingCommand(collaborationPasswordContext(f.target, 3), CollaborationCancelCommandParams{
-		CollaborationQueueRequest: CollaborationQueueRequest{IssueID: f.first, RequestID: uuid.NewString(),
-			ExpectedLifecycleEpoch: 1, ExpectedParticipantEpoch: 1, ExpectedAccountEpoch: 3},
-		TargetID: before.ID, CommandID: oldInput.CommandID, ExpectedCollaborationRevision: 1,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	f.fx.Exec(t, `UPDATE collaboration_command SET state='cancelled',reason='credentials_revoked' WHERE id=$1`, oldInput.CommandID)
+	f.fx.Exec(t, `UPDATE collaboration_batch SET state='cancelled',settled_at=now() WHERE id=$1`, oldInput.BatchID)
 	newGrant := f.grant(t, f.first, f.target, 3, true)
 	freshInput := f.submit(t, f.first, f.target, 3)
 	freshRun := f.run(t, f.first, freshInput, newGrant, 1)
@@ -291,7 +279,7 @@ func TestCollaborationAccountReconciliationStopEvidence(t *testing.T) {
 				commandState := "cancelled"
 				if scenario == "never_launched_owner" {
 					disposition, wantQueue = "stopped", "active"
-					commandState = "waiting"
+					commandState = "stopped"
 					if f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND hold_reason='grant_required'`, run.TargetID) != 1 {
 						t.Fatal("never-launched owner loss did not retain its target hold")
 					}

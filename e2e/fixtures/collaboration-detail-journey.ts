@@ -11,12 +11,12 @@ import {
 import {
   CollaborationCommentReceiptSchema, CollaborationCommentSchema, CollaborationDeliveryHistorySchema,
   CollaborationIssueSchema, CollaborationOperationSchema, CollaborationStatusOptionsSchema,
-  CollaborationTriggerPreviewSchema,
+
   type CollaborationIssue, type CollaborationStatusAction, type CollaborationSubmission,
 } from "@multica/core/collaboration";
 import { accountPath as collaborationAccountPath, parseAccountPath } from "@multica/core/paths";
 import { TestApiClient } from "../fixtures";
-import { gapWorkflowObservations } from "./collaboration-control-gaps";
+import { gapWorkflowObservations } from "./collaboration-human-workflow";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
 import { chooseView } from "./collaboration-source-surface";
 import { deepLink, nativeScreenshot, openDesktop, selectDesktopWorkspace, type NativeHarness } from "./collaboration-native";
@@ -198,7 +198,7 @@ export async function detailJourneyProvenance(authMode: DetailJourneyAuthMode = 
     throw new Error("The native listener is not serving the pinned renderer");
   }
   const webHtml = await webResponse.text();
-  if (!webHtml.includes('apiBaseUrl\\\":\\\"' + apiUrl) || !webHtml.includes('wsUrl\\\":\\\"' + apiUrl.replace(/^http/, "ws") + "/ws")) {
+  if (!webHtml.includes('apiBaseUrl\\":\\"' + apiUrl) || !webHtml.includes('wsUrl\\":\\"' + apiUrl.replace(/^http/, "ws") + "/ws")) {
     throw new Error("The production Web runtime points at different API or WebSocket services");
   }
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL, options: "-c default_transaction_read_only=on -c statement_timeout=5000" });
@@ -270,15 +270,15 @@ export async function seedDetailJourney(authMode: DetailJourneyAuthMode = "legac
   const requirements = Array.from({ length: 24 }, (_, index) => `Requirement ${index + 1}: preserve the original task identity, explain the requested change, and provide a reproducible outcome with supporting evidence. 长内容仍应换行并保留可读的顺序。`).join("\n\n");
   const create = async (title: string, handlerId: string, description: string, parentId?: string) => {
     const requestId = randomUUID();
-    const input = { source_workspace_id: workspace.id, handler_user_id: handlerId, ai_policy: "manual", title, description,
+    const input = { source_workspace_id: workspace.id, handler_user_id: handlerId, title, description,
       attachment_ids: [], ...(parentId ? { parent_issue_id: parentId } : {}) };
     const issue = CollaborationIssueSchema.parse(await creator.client.requestJSON("/api/collaboration/issues", {
       method: "POST", body: input, headers: { "Idempotency-Key": requestId },
     }));
-    expect(issue).toMatchObject({ ai_policy: "manual", source_workspace: { id: workspace.id }, creator: { user_id: creator.id }, handler: { user_id: handlerId } });
+    expect(issue).toMatchObject({ human_delivery_version: 1, source_workspace: { id: workspace.id }, creator: { user_id: creator.id }, handler: { user_id: handlerId } });
     return { issue, requestId, input };
   };
-  const shared = await create(`Manual delivery journey ${suffix}: preserve earlier results through revision and complete the same source task after exact acceptance · 跨空间协作与长标题`, handler.id, requirements, parent.id);
+  const shared = await create(`Human delivery journey ${suffix}: preserve earlier results through revision and complete the same source task after exact acceptance · 跨空间协作与长标题`, handler.id, requirements, parent.id);
   const self = await create(`Self delivery journey ${suffix}`, creator.id, "Record a text-only result and its basis, then complete without a self-transfer.");
   return { provenance, creator, handler, workspace, parent, shared, self, requirements };
 }
@@ -305,14 +305,15 @@ export function journeyCopy(locale: DetailJourneyLocale) {
     accepted: textField(object(object(collaboration.delivery).decisions), "accepted"), history: read("delivery", "history"),
     sourceComment: read("delivery", "sourceComment"), useComment: read("delivery", "useComment"), delivery: read("delivery", "title"),
     requirements: read("detail", "description"), comments: read("detail", "comments"), commentLabel: read("composer", "label"),
-    publish: read("composer", "send"), preview: read("composer", "preview"), commentConfirmed: read("composer", "sent"),
+    publish: read("composer", "send"), commentConfirmed: read("composer", "sent"),
     editComment: read("commentActions", "edit"), commentMore: read("commentActions", "more"), editText: read("commentActions", "editText"), saveComment: read("commentActions", "save"),
     deleteComment: read("commentActions", "delete"), confirmDelete: read("commentActions", "confirmDelete"), deleted: read("detail", "deleted"),
-    unknown: read("workflow", "unknown"), recover: read("workflow", "recover"), manual: read("policy", "manual"),
-    ai: read("execution", "title"), external: read("detail", "external"), handler: read("detail", "handler"),
+    unknown: read("workflow", "unknown"), recover: read("workflow", "recover"),
+    ai: locale === "en" ? "AI execution" : "AI 执行", external: read("detail", "external"), handler: read("detail", "handler"),
     context: read("detail", "context"), permissionContext: read("participants", "permissionContext"),
     navigation: textField(object(layout.global_navigation), "label"), workspaces: textField(object(layout.sidebar), "workspaces_label"),
-    collaboration: read("page", "title"), participating: read("page", "participating"), resume: read("page", "resume"), participants: read("participants", "title"), refresh: read("page", "refresh"),
+    switchWorkspace: textField(object(layout.sidebar), "switch_workspace"),
+    collaboration: read("page", "title"), expandNavigation: read("page", "expandNavigation"), participating: read("page", "participating"), resume: read("page", "resume"), participants: read("participants", "title"), refresh: read("page", "refresh"),
   };
 }
 
@@ -565,18 +566,16 @@ export async function publishJourneyComment(session: DetailJourneySession, id: s
   };
   session.page.on("request", observer);
   try {
-    const previewPending = session.page.waitForResponse((response) => new URL(response.url()).pathname === `${issuePath(id)}/comments/trigger-preview` && response.request().method() === "POST");
     const commentPending = session.page.waitForResponse((response) => new URL(response.url()).pathname === `${issuePath(id)}/comments` && response.request().method() === "POST");
     const publish = form.getByRole("button", { name: copy.publish, exact: true });
     await expect(publish).toBeEnabled();
     await publish.focus();
     await publish.press("Enter");
-    const previewResponse = await previewPending;
-    expect(previewResponse.status()).toBe(200);
-    const preview = CollaborationTriggerPreviewSchema.parse(await previewResponse.json());
     const response = await commentPending;
     expect(response.status()).toBe(201);
-    const receipt = CollaborationCommentReceiptSchema.parse(await response.json());
+    const parsed = CollaborationCommentReceiptSchema.parse(await response.json());
+    if (!parsed.comment_id) throw new Error("Human comment needs its committed identity");
+    const receipt = { ...parsed, comment_id: parsed.comment_id };
     expect(response.request().postDataJSON()).toMatchObject({ content });
     const requestId = response.request().headers()["idempotency-key"];
     if (!requestId) throw new Error("The composer omitted its original request identity");
@@ -584,7 +583,7 @@ export async function publishJourneyComment(session: DetailJourneySession, id: s
     await expect(form.getByRole("status").filter({ hasText: copy.commentConfirmed })).toBeVisible();
     await expect(textarea).toHaveValue("");
     const input: Record<string, unknown> = response.request().postDataJSON();
-    return { receipt, preview, requestId, writes, input, authentication: journeyAuthentication(response.request(), session) };
+    return { receipt, requestId, writes, input, authentication: journeyAuthentication(response.request(), session) };
   } finally { session.page.off("request", observer); }
 }
 
@@ -827,11 +826,14 @@ export async function assertJourneyScopeRestoration(session: DetailJourneySessio
   await session.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   const saved = await detail.evaluate((element) => element.scrollTop);
   const nav = session.page.getByRole("navigation", { name: copy.navigation, exact: true });
-  await nav.getByRole("button", { name: workspaceName, exact: true }).click();
+  await nav.getByRole("button", { name: copy.switchWorkspace, exact: true }).click();
+  await session.page.getByRole("menuitem").filter({ hasText: workspaceName }).click();
   if (session.native) await expect.poll(() => session.page.evaluate(() =>
     JSON.parse(localStorage.getItem("multica_tabs") ?? "null")?.state?.activeScope)).toBe("workspace");
   else await expect(session.page).not.toHaveURL(/\/account(?:\?|$)/);
   await expect(session.page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  const expand = nav.getByRole("button", { name: copy.expandNavigation, exact: true });
+  if (await expand.isVisible()) await expand.click();
   await nav.getByRole("button", { name: copy.resume, exact: true }).click();
   await expect(nav.getByRole("link", { name: copy.participating, exact: true })).toHaveAttribute("aria-current", "location");
   await expect(session.page.getByRole("heading", { name: title, exact: true })).toBeVisible();

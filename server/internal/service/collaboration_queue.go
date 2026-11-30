@@ -121,76 +121,11 @@ func (t *collaborationQueueTx) receipt(code string, status int) CollaborationQue
 // SubmitCommand saves an immutable input for one explicitly selected target.
 // It does not promote, wake a daemon, or clear either level of pause.
 func (s *CollaborationService) SubmitCommand(ctx context.Context, p CollaborationSubmitCommandParams) (CollaborationQueueReceipt, error) {
-	if !p.TargetID.Valid || !p.InputEventID.Valid || p.ExpectedTargetEpoch < 1 || p.ExpectedConfigVersion < 1 {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_command_target")
-	}
-	if strings.TrimSpace(p.Content) == "" {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "empty_command")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "submit_command", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		receipt, inserted, err := t.appendInput(ctx, p)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if inserted {
-			err = t.event(ctx, "command_queued", receipt)
-		}
-		return receipt, err
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func (s *CollaborationService) CancelWaitingCommand(ctx context.Context, p CollaborationCancelCommandParams) (CollaborationQueueReceipt, error) {
-	if !p.TargetID.Valid || !p.CommandID.Valid || p.ExpectedCollaborationRevision < 1 {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_command_cancellation")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "cancel_command", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		command, err := t.q.LockCollaborationCommand(ctx, db.LockCollaborationCommandParams{SessionID: t.session.ID, CommandID: p.CommandID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return t.receipt("not_found", http.StatusNotFound), nil
-		}
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		target, ok := t.target(p.TargetID)
-		if !ok || command.TargetID != p.TargetID {
-			return t.receipt("target_not_found", http.StatusNotFound), nil
-		}
-		creator := t.access.Issue.CreatorType == "member" && t.access.Issue.CreatorID == t.actor
-		handler := t.access.Issue.AssigneeType.String == "member" && t.access.Issue.AssigneeID == t.actor
-		if command.AuthorUserID != t.actor && !creator && !handler {
-			return t.receipt("forbidden", http.StatusForbidden), nil
-		}
-		if command.State != "waiting" {
-			return t.receipt("command_not_waiting", http.StatusConflict), nil
-		}
-		if t.access.Revision != p.ExpectedCollaborationRevision {
-			return t.receipt("stale_revision", http.StatusConflict), nil
-		}
-		if command.GroupID.Valid {
-			group, err := t.q.LockCollaborationRuntimeGroup(ctx, command.GroupID)
-			if err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			if err = t.detachUnreadInput(ctx, group, command, "cancelled", "cancelled_by_participant"); err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			command.State = "cancelled"
-		} else {
-			command, err = t.q.CancelWaitingCollaborationCommand(ctx, db.CancelWaitingCollaborationCommandParams{SessionID: t.session.ID, CommandID: p.CommandID, Reason: "cancelled_by_participant"})
-			if err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			if err = t.recordCommandCancellation(ctx, command); err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-		}
-		if err = t.q.CloseEmptyCollaborationBatches(ctx, t.session.ID); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		receipt := t.targetReceipt("command_cancelled", http.StatusOK, target)
-		receipt.CommandID, receipt.CommandSequence, receipt.ChannelID, receipt.BatchID = command.ID, command.Seq, command.ChannelID, command.BatchID
-		return receipt, nil
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func (t *collaborationQueueTx) event(ctx context.Context, kind string, receipt CollaborationQueueReceipt) error {

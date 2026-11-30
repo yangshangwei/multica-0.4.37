@@ -8,8 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/internal/auth"
-	"github.com/multica-ai/multica/server/internal/collaboration"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -236,115 +234,8 @@ func (s *CollaborationService) StageCodeEvidence(ctx context.Context, issueID, c
 				return err
 			}
 		}
-		principal, _ := auth.AuthenticatedPrincipalFromContext(ctx)
-		for _, step := range []string{"code_review", "qa", "release", "rollback"} {
-			signable := CollaborationStageSignable{Step: step, Blockers: []CollaborationStageBlocker{}}
-			block := func(code string) {
-				stage := step
-				if step == "rollback" {
-					stage = "verification"
-				}
-				if code == "stage_not_reached" {
-					stage = state.task.Stage
-				}
-				signable.Blockers = append(signable.Blockers, CollaborationStageBlocker{Code: code, Stage: stage})
-			}
-			if !sourceReadable {
-				block("stage_evidence_unavailable")
-				out.Signable = append(out.Signable, signable)
-				continue
-			}
-			switch step {
-			case "release", "rollback":
-				signable, err = s.stageExecutionSignable(ctx, tx, access, state, candidate, content, out, step, now.Time)
-				if err != nil {
-					return err
-				}
-			case "code_review", "qa":
-				holder, _ := stageRoleHolder(state.role, step)
-				if !access.Capabilities.ControlAI || holder != util.MustParseUUID(principal.UserID) || step == "code_review" && principal.UserID == content.ImplementerUserID {
-					block("stage_evidence_unavailable")
-				}
-				if state.task.Stage != step {
-					block("stage_not_reached")
-				}
-				if state.role == nil {
-					block("stage_roles_unconfigured")
-				}
-				if len(collaboration.StageMissing(state.facts)) != 0 {
-					block("stage_scope_unconfirmed")
-				}
-				if !state.policy.Enabled {
-					block("stage_policy_changed")
-				}
-				if out.Candidate.State != "current" {
-					block("stage_candidate_stale")
-				}
-				if refusal != "" {
-					block(refusal)
-				} else if code := stageCIRefusal(out.Observed.CI); code != "" {
-					block(code)
-				}
-				var expiry *time.Time
-				if principal.Kind == auth.CredentialJWT {
-					if principal.ExpiresAt.IsZero() || !now.Time.Before(principal.ExpiresAt) {
-						block("stage_evidence_unavailable")
-					} else {
-						v := principal.ExpiresAt
-						expiry = &v
-					}
-				} else if principal.Kind == auth.CredentialPAT {
-					token, err := q.GetPersonalAccessTokenByHash(ctx, principal.PATTokenHash)
-					if errors.Is(err, pgx.ErrNoRows) || err == nil && util.UUIDToString(token.UserID) != principal.UserID {
-						block("stage_evidence_unavailable")
-					} else if err != nil {
-						return err
-					} else if token.ExpiresAt.Valid {
-						v := token.ExpiresAt.Time
-						expiry = &v
-					}
-				} else {
-					block("stage_evidence_unavailable")
-				}
-				var dependencyExpiry *time.Time
-				if step == "qa" {
-					for _, decision := range out.Decisions {
-						if decision.Step != "code_review" {
-							continue
-						}
-						if decision.Decision == "approved" && decision.State == "valid" {
-							dependencyExpiry = decision.ExpiresAt
-						}
-						break
-					}
-					if dependencyExpiry == nil {
-						block("stage_code_review_missing")
-					}
-					usable := false
-					for _, report := range out.TestReports {
-						if report.Applicability == "usable" && report.ReportedResult == "passed" {
-							usable = true
-						}
-					}
-					if !usable {
-						block("stage_test_report_unusable")
-					}
-				}
-				if len(signable.Blockers) == 0 {
-					maximum := stageMaxExpiry(now.Time, out.Observed.CI, expiry, content)
-					if dependencyExpiry != nil && dependencyExpiry.Before(maximum) {
-						maximum = *dependencyExpiry
-					}
-					if maximum.After(now.Time) {
-						signable.Allowed = true
-						signable.MaxExpiresAt = &maximum
-					} else {
-						block("stage_decision_expired")
-					}
-				}
-			}
-			out.Signable = append(out.Signable, signable)
-		}
+		// Retained evidence is read-only; retired stage actions are never signable.
+
 		return nil
 	})
 	if err != nil {

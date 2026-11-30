@@ -79,7 +79,7 @@ test("evidence upload always runs and excludes private configuration/registry", 
 
 test("Windows CI enables long paths before checking out retained evidence", () => {
   for (const [file, names] of [
-    ["ci.yml", ["collaboration-host-native", "windows-execenv", "installer"]],
+    ["ci.yml", ["collaboration-retirement-native", "windows-execenv", "installer"]],
     ["desktop-smoke.yml", ["desktop", "windows-acceptance"]],
     ["release.yml", ["desktop"]],
   ]) {

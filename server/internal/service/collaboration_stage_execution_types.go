@@ -8,15 +8,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// StageExecutionSources is installed by trusted server construction only.
-// Implementations authenticate captured evidence under live trust locks; stage
-// policy and human authorization remain owned by this service. Nil is unavailable.
+// StageExecutionSources authenticates retained execution evidence under live
+// trust locks. It has no dispatch capability. Nil is unavailable.
 type StageExecutionSources interface {
 	Targets(context.Context, pgx.Tx, pgtype.UUID) ([]StageExecutionTarget, error)
 	AuthorizeExecution(context.Context, pgx.Tx, StageExecutionRequest, StageExecutionTarget, StageExecutionProof) (StageExecutionConsumer, error)
-	Execute(context.Context, StageExecutionInvocation) (StageExecutionProof, error)
 	ExecutionObservation(context.Context, pgx.Tx, StageExecutionInvocation, StageExecutionProof) (StageExecutionObservation, error)
-	MetricObservation(context.Context, pgx.Tx, StageExecutionDeployment, StageExecutionProof) (StageRollbackMetric, error)
 	CheckMetricCurrent(context.Context, pgx.Tx, StageExecutionTarget, StageRollbackMetric) error
 }
 

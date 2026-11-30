@@ -47,7 +47,7 @@ func r29NewConsumedFixture(t *testing.T) *r29ConsumedFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := completionCollaborationTargetFromWorkflow(&collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{actor: util.MustParseUUID(f.creator), access: access}}, params)
+	target := completionCollaborationTargetFromWorkflow(&collaborationWorkflowTx{actor: util.MustParseUUID(f.creator), access: access}, params)
 	binding := stageCompletionM1ForLifecycle(t, f, f.ctx, params)
 	params.Completion = &binding
 	completed, err := f.svc.ChangeLifecycle(f.ctx, params)
@@ -93,8 +93,8 @@ func r29NewConsumedFixture(t *testing.T) *r29ConsumedFixture {
 	if err != nil {
 		t.Fatal("own completed operation failed before read-concurrency setup")
 	}
-	if f.fx.Count(t, `SELECT count(*) FROM delivery_completion_terminal WHERE authorization_id=$1 AND kind='consumed'`, out.grant.ID) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_stage_submission WHERE issue_id=$1 AND submission_id=$2`, out.after.ID, submission) != 1 {
-		t.Fatal("real completion did not retain one original terminal and stage submission")
+	if f.fx.Count(t, `SELECT count(*) FROM delivery_completion_terminal WHERE authorization_id=$1 AND kind='consumed'`, out.grant.ID) != 1 || f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE issue_id=$1 AND id=$2`, out.after.ID, submission) != 1 {
+		t.Fatal("real completion did not retain one original terminal and human submission")
 	}
 	return out
 }

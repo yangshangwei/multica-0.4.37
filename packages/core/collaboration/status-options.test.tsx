@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "./test-server";
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -39,7 +40,7 @@ it("keeps the completed issue readable when scope invalidation refetches the sti
   const fetch = vi.fn(async (url: string) => new URL(url).pathname.endsWith("status-options")
     ? response(completed ? { code: "forbidden" } : options, completed ? 403 : 200)
     : response({ ...done, execution: undefined }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const { client, scope, wrapper } = setup();
   const { result } = renderHook(() => useCollaborationStatusOptions(scope, issue.id, "complete", true), { wrapper });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -59,7 +60,7 @@ it("keeps the completed issue readable when scope invalidation refetches the sti
 
 it.each([403, 404])("clears private issue data only when the authoritative re-read also denies access (%s)", async (status) => {
   const fetch = vi.fn(async (url: string) => response({ code: "forbidden" }, new URL(url).pathname.endsWith("status-options") ? 403 : status));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const { client, scope, wrapper } = setup();
   renderHook(() => useCollaborationStatusOptions(scope, issue.id, "complete", true), { wrapper });
   await waitFor(() => expect(collaborationIssueAccessDenied(client, scope, issue.id)).toBe(true));
@@ -68,7 +69,7 @@ it.each([403, 404])("clears private issue data only when the authoritative re-re
 });
 
 it("keeps private issue data and the action disabled when revalidating read access is temporarily unavailable", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => response({ code: "unavailable" }, new URL(url).pathname.endsWith("status-options") ? 403 : 503)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => response({ code: "unavailable" }, new URL(url).pathname.endsWith("status-options") ? 403 : 503))));
   const { client, scope, wrapper } = setup();
   const { result } = renderHook(() => useCollaborationStatusOptions(scope, issue.id, "complete", true), { wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
@@ -80,11 +81,11 @@ it("keeps private issue data and the action disabled when revalidating read acce
 it("does not restore access when a newer denial arrives while status-option revalidation is pending", async () => {
   let release: (value: Response) => void = () => undefined;
   let revalidating = false;
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => {
     if (new URL(url).pathname.endsWith("status-options")) return response({ code: "forbidden" }, 403);
     revalidating = true;
     return new Promise<Response>((resolve) => { release = resolve; });
-  }));
+  })));
   const { client, scope, wrapper } = setup();
   renderHook(() => useCollaborationStatusOptions(scope, issue.id, "complete", true), { wrapper });
   await waitFor(() => expect(revalidating).toBe(true));

@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"sort"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/collaboration"
@@ -33,114 +31,14 @@ type CollaborationRevokeGrantParams struct {
 // RevokeGrant withdraws only the actual actor's retained grant. Stopping its
 // dependent group does not cancel other participants' waiting root inputs.
 func (s *CollaborationService) RevokeGrant(ctx context.Context, p CollaborationRevokeGrantParams) (CollaborationQueueReceipt, error) {
-	if !p.GrantID.Valid || p.ExpectedGrantEpoch < 1 {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_grant_revocation")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "revoke_grant", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		grants, err := t.q.LockCollaborationOwnerGrants(ctx, db.LockCollaborationOwnerGrantsParams{IssueID: p.IssueID, OwnerUserID: t.actor})
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		var selected db.CollaborationGrant
-		for _, grant := range grants {
-			if grant.ID == p.GrantID {
-				selected = grant
-				break
-			}
-		}
-		if !selected.ID.Valid {
-			return t.receipt("not_found", http.StatusNotFound), nil
-		}
-		if selected.Epoch != p.ExpectedGrantEpoch {
-			return t.receipt("stale_grant", http.StatusConflict), nil
-		}
-		if selected.RevokedAt.Valid {
-			return t.receipt("grant_already_revoked", http.StatusOK), nil
-		}
-		if _, err = t.q.RevokeCollaborationGrant(ctx, db.RevokeCollaborationGrantParams{GrantID: selected.ID, IssueID: p.IssueID, Reason: "owner_revoked"}); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		stopped, err := t.stopInvalidatedWork(ctx, pgtype.UUID{}, 0, []db.CollaborationGrant{selected}, "owner_revoked")
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		r := t.receipt("grant_revoked", http.StatusOK)
-		if stopped != nil {
-			r = *stopped
-			r.Code = "grant_revoked"
-		}
-		return r, t.event(ctx, "grant_revoked", r)
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 // RegisterTarget records a pending configuration. It never grants consent,
 // enrolls an owner, or resumes either control scope. The public target/consent
 // API is independent of the still-unavailable shared launch protocol.
 func (s *CollaborationService) RegisterTarget(ctx context.Context, p CollaborationRegisterTargetParams) (CollaborationQueueReceipt, error) {
-	if p.ExpectedTargetSetVersion < 1 || !p.ResourceID.Valid || !validCollaborationRoster(p.Kind, p.ResourceID, p.Roster) {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_target_configuration")
-	}
-	p.Roster = append([]collaboration.TargetResource(nil), p.Roster...)
-	sort.Slice(p.Roster, func(i, j int) bool { return p.Roster[i].AgentID < p.Roster[j].AgentID })
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "register_target", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		return t.registerTarget(ctx, p)
-	})
-}
-
-// Both direct registration and adoption borrow this exact primitive. Only the
-// queue transaction owner may commit the target, channel, event and operation.
-func (t *collaborationQueueTx) registerTarget(ctx context.Context, p CollaborationRegisterTargetParams) (CollaborationQueueReceipt, error) {
-	if !t.access.Capabilities.Invite {
-		return t.receipt("forbidden", http.StatusForbidden), nil
-	}
-	if !t.access.Capabilities.SubmitCommand {
-		return t.receipt("issue_closed", http.StatusConflict), nil
-	}
-	if t.session.TargetSetVersion != p.ExpectedTargetSetVersion {
-		return t.receipt("stale_scope", http.StatusConflict), nil
-	}
-	for _, existing := range t.targets {
-		if existing.Kind == string(p.Kind) && existing.ResourceID == p.ResourceID {
-			return t.targetReceipt("target_exists", http.StatusConflict, existing), nil
-		}
-	}
-	if code, err := t.validateResourceOwners(ctx, p.Roster); code != "" || err != nil {
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		return t.receipt(code, http.StatusConflict), nil
-	}
-	if err := lockCollaborationResources(ctx, t.q, p.Kind, p.ResourceID, p.Roster); err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	configuration, code, err := collaborationConfigurationSnapshot(ctx, t.q, p.Kind, p.ResourceID, p.Roster)
-	if err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	if code != "" {
-		return t.receipt(code, http.StatusConflict), nil
-	}
-	roster, err := json.Marshal(p.Roster)
-	if err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	target, err := t.q.CreateConsentedCollaborationTarget(ctx, db.CreateConsentedCollaborationTargetParams{SessionID: t.session.ID,
-		Kind: string(p.Kind), ResourceID: p.ResourceID, Roster: roster, ConfigurationFingerprint: pgtype.Text{String: configuration.Fingerprint, Valid: true},
-		ConfigurationBoundaryFingerprint: pgtype.Text{String: configuration.Boundary, Valid: true}})
-	if err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	t.targets = append(t.targets, target)
-	if _, err = t.ensureTargetChannel(ctx, target); err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	target, _ = t.target(target.ID)
-	t.session, err = t.q.AdvanceCollaborationTargetSet(ctx, t.session.ID)
-	if err != nil {
-		return CollaborationQueueReceipt{}, err
-	}
-	r := t.targetReceipt("target_registered", http.StatusCreated, target)
-	return r, t.event(ctx, "target_registered", r)
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func validCollaborationRoster(kind collaboration.TargetKind, resourceID pgtype.UUID, roster []collaboration.TargetResource) bool {

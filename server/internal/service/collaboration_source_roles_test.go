@@ -104,7 +104,7 @@ func TestCollaborationSourceStructureAndIterationRejectNonManagers(t *testing.T)
 			if err != nil || !access.Capabilities.Read || access.SourceMember != sourceMember || access.Capabilities.Edit != manager || access.Capabilities.EditSourceStructure {
 				t.Fatalf("direct source-role prerequisite mismatch: %+v %v", access, err)
 			}
-			if (role == "participant" || role == "source_participant") && !access.Capabilities.ControlAI {
+			if (role == "participant" || role == "source_participant") && (!access.Capabilities.Comment || access.Capabilities.ControlAI) {
 				t.Fatal("other collaborator did not retain full participation rights")
 			}
 			fields, err := f.svc.IssueFields(ctx, access)

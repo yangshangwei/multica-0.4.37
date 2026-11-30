@@ -126,7 +126,7 @@ func (s *CollaborationService) collaborationMemoryInTx(ctx context.Context, tx p
 	}
 	// Role refusals are not sealed: restoring authority must not replay a
 	// refusal, and a former writer cannot use replay to probe current state.
-	allowed := t.access.Capabilities.ControlAI
+	allowed := t.access.Capabilities.Read && t.access.Participant
 	if kind == "memory_purge" {
 		allowed = collaborationMemoryInitiator(t.access, actor)
 	}

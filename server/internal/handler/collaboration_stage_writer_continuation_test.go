@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +33,7 @@ func stageWriterWorkflow(t *testing.T, s *stageHTTP, actor string) service.Colla
 // The ordinary artifact is packaged/approved by the existing fixture. Its root
 // and scope are established by real collaboration services, never by a second
 // completion implementation or a client-supplied approval marker.
-func stageWriterCompletionFixture(t *testing.T, mode string) (*completionFixture, *stageHTTP, service.CollaborationStageCandidateRef) {
+func stageWriterCompletionFixture(t *testing.T, mode string) (*completionFixture, *stageHTTP) {
 	t.Helper()
 	t.Setenv("MULTICA_AUTH_MODE", "legacy")
 	f := newCompletionFixture(t)
@@ -78,59 +77,12 @@ func stageWriterCompletionFixture(t *testing.T, mode string) (*completionFixture
 	s := &stageHTTP{h: &f.h, fx: fx, svc: service.NewCollaborationService(f.h.Queries, f.h.TxStarter, f.h.IssueService),
 		actor: f.actor, recipient: f.actor, issue: root, project: f.project}
 	s.revise(t, true)
-	users := make([]string, 3)
-	for i := range users {
-		users[i] = fx.User(t, "Synthetic stage signer", "writer-signer-"+uuid.NewString()+"@example.invalid")
-		fx.Member(t, f.ws, users[i], "admin")
-		fx.Cleanup(t, `DELETE FROM collaboration_account_fence WHERE user_id=$1`, users[i])
-		_, err := s.svc.InviteParticipant(f.artifactFixture.request(http.MethodPost, "/unused", nil).Context(), service.CollaborationParticipantParams{
-			CollaborationWorkflowRequest: stageWriterWorkflow(t, s, f.actor), TargetUserID: parseUUID(users[i])})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	ctx := f.artifactFixture.request(http.MethodPost, "/unused", nil).Context()
-	_, err := s.svc.ConfigureStageRoles(ctx, service.CollaborationStageRolesParams{CollaborationWorkflowRequest: stageWriterWorkflow(t, s, f.actor),
-		ExpectedPolicyRevision: 1, ExpectedRoleRevision: 0, Roles: service.CollaborationStageRoleSet{BusinessOwner: parseUUID(f.actor), Implementer: parseUUID(f.actor),
-			ProductApprover: parseUUID(f.actor), CodeReviewer: parseUUID(users[0]), QAApprover: parseUUID(users[1]), ReleaseApprover: parseUUID(users[2])}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	fx.Insert(t, "github_installation", testutil.Cols{"workspace_id": f.ws, "installation_id": int64(1), "account_login": "synthetic-writer", "account_type": "User"})
-	fx.Exec(t, `UPDATE github_pull_request SET snapshot_head_sha=head_sha,snapshot_fetched_at=clock_timestamp()-interval '1 minute',snapshot_complete=true WHERE id=$1`, f.pr)
-	fx.InsertNoID(t, "github_pull_request_check_run", testutil.Cols{"pr_id": f.pr, "head_sha": f.artifactFixture.req.SourceRevision,
-		"ordinal": int32(0), "name": "Synthetic writer unit tests", "status": "completed", "conclusion": "success"}, "pr_id=$1", f.pr)
-	view, err := s.svc.StageView(ctx, parseUUID(root))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var contentDigest string
-	for _, item := range view.Children.Items {
-		if item.IssueID == f.request.Target.IssueID && item.ContentDigest != nil {
-			contentDigest = *item.ContentDigest
-		}
-	}
-	if contentDigest == "" {
-		t.Fatal("fixture child is not source-readable")
-	}
-	code := service.CollaborationStageCodeRef{Provider: "github", PullRequestID: parseUUID(f.pr), HeadSHA: f.artifactFixture.req.SourceRevision}
-	_, err = s.svc.ConfirmStageScope(ctx, service.CollaborationStageScopeParams{CollaborationWorkflowRequest: stageWriterWorkflow(t, s, f.actor),
-		ExpectedPolicyRevision: 1, ExpectedRoleRevision: 1, ExpectedScopeRevision: 0, Reason: "Explicit synthetic child/code scope", Children: []service.CollaborationStageScopeChild{
-			{IssueID: parseUUID(f.request.Target.IssueID), ContentDigest: contentDigest, Code: &code}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	createdCode, err := s.svc.CreateStageCodeCandidate(ctx, service.CollaborationStageCodeParams{CollaborationWorkflowRequest: stageWriterWorkflow(t, s, f.actor),
-		ExpectedPolicyRevision: 1, ExpectedRoleRevision: 1, ChildIssueID: parseUUID(f.request.Target.IssueID), PullRequest: code,
-		Artifact: &service.CollaborationStageArtifactSelection{ApprovalID: parseUUID(f.request.Evidence.ApprovalID)}})
-	if err != nil || createdCode.StageConfirmation == nil {
-		t.Fatalf("fixture code candidate: %+v %v", createdCode, err)
-	}
-	version, err := strconv.ParseInt(createdCode.StageConfirmation.Version, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return f, s, service.CollaborationStageCandidateRef{CandidateID: parseUUID(createdCode.StageConfirmation.CandidateID), Version: version, ContentDigest: createdCode.StageConfirmation.ContentDigest}
+	// Import a retained child mapping. Stage creation/review is retired; these
+	// HTTP regressions own ordinary child completion and semantic writes only.
+	decision := uuid.NewString()
+	fx.InsertNoID(t, "collaboration_stage_task", testutil.Cols{"issue_id": root, "workspace_id": f.ws, "role_revision": 0}, "issue_id=$1", root)
+	fx.InsertNoID(t, "collaboration_stage_child", testutil.Cols{"child_issue_id": f.request.Target.IssueID, "root_issue_id": root, "workspace_id": f.ws, "origin": "confirmed", "decision_id": decision, "scope_decision_id": decision, "lifecycle_epoch": 1}, "child_issue_id=$1", f.request.Target.IssueID)
+	return f, s
 }
 
 func stageWriterBinding(grant service.DeliveryCompletionAuthorizationView) map[string]any {
@@ -184,7 +136,7 @@ func TestStageWriterContinuationOrdinaryCompletionAndMoveM1Modes(t *testing.T) {
 	for _, mode := range []string{"off", "observe", "enforce"} {
 		for _, method := range []string{"put", "move"} {
 			t.Run(mode+"/"+method, func(t *testing.T) {
-				f, s, candidate := stageWriterCompletionFixture(t, mode)
+				f, s := stageWriterCompletionFixture(t, mode)
 				body := map[string]any{"status": "done"}
 				call, verb, path := f.h.UpdateIssue, http.MethodPut, "/api/issues/"+f.request.Target.IssueID
 				if method == "move" {
@@ -211,11 +163,10 @@ func TestStageWriterContinuationOrdinaryCompletionAndMoveM1Modes(t *testing.T) {
 				testutil.Call(t, call, request()).Want(http.StatusOK)
 				var semantic int64
 				s.fx.QueryRow(t, `SELECT semantic_version FROM collaboration_stage_child WHERE child_issue_id=$1`, f.request.Target.IssueID).Scan(&semantic)
-				evidence, err := s.svc.StageCodeEvidence(f.artifactFixture.request(http.MethodGet, "/unused", nil).Context(), parseUUID(s.issue), candidate.CandidateID)
-				if err != nil || evidence.Candidate.State != "current" || semantic != 1 ||
+				if semantic != 1 ||
 					s.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='todo'`, s.issue) != 1 ||
 					s.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.request.Target.IssueID) != 1 {
-					t.Fatalf("ordinary child completion changed its semantic identity or imposed/advanced root workflow: semantic=%d evidence=%+v err=%v", semantic, evidence.Candidate, err)
+					t.Fatalf("ordinary child completion changed its semantic identity or imposed/advanced root workflow: semantic=%d", semantic)
 				}
 				if mode == "enforce" {
 					testutil.Call(t, call, request()).Want(http.StatusOK)
@@ -229,7 +180,7 @@ func TestStageWriterContinuationOrdinaryCompletionAndMoveM1Modes(t *testing.T) {
 }
 
 func TestStageWriterContinuationBatchCommittedPrefix(t *testing.T) {
-	f, s, _ := stageWriterCompletionFixture(t, "enforce")
+	f, s := stageWriterCompletionFixture(t, "enforce")
 	second := s.fx.Issue(t, "Rejected ordinary child in batch", testutil.Cols{"parent_issue_id": s.issue, "project_id": s.project})
 	third := s.fx.Issue(t, "Unattempted ordinary child in batch", testutil.Cols{"parent_issue_id": s.issue, "project_id": s.project})
 	grant := f.create(t, uuid.NewString(), http.StatusCreated)
@@ -252,7 +203,7 @@ func TestStageWriterContinuationBatchCommittedPrefix(t *testing.T) {
 func TestStageWriterContinuationDuplicateBatchBindingsBeforeEffects(t *testing.T) {
 	for _, repeated := range []string{"authorization", "operation"} {
 		t.Run(repeated, func(t *testing.T) {
-			f, s, _ := stageWriterCompletionFixture(t, "enforce")
+			f, s := stageWriterCompletionFixture(t, "enforce")
 			other := s.fx.Issue(t, "Duplicate-binding ordinary child", testutil.Cols{"parent_issue_id": s.issue, "project_id": s.project})
 			grant := f.create(t, uuid.NewString(), http.StatusCreated)
 			authorization, operation := uuid.NewString(), uuid.NewString()
@@ -339,14 +290,10 @@ func TestStageWriterContinuationHumanCreateAndCommentChildM1Modes(t *testing.T) 
 	}
 }
 
-func TestStageWriterContinuationChildSemanticEditsInvalidateCandidate(t *testing.T) {
+func TestStageWriterContinuationChildSemanticEditsPreserveHistoricalMapping(t *testing.T) {
 	for _, field := range []string{"title", "description", "parent", "project", "delete"} {
 		t.Run(field, func(t *testing.T) {
-			f, s, candidate := stageWriterCompletionFixture(t, "enforce")
-			before, err := s.svc.StageCodeEvidence(f.artifactFixture.request(http.MethodGet, "/unused", nil).Context(), parseUUID(s.issue), candidate.CandidateID)
-			if err != nil || before.Candidate.State != "current" {
-				t.Fatalf("fixture has no current exact code candidate: %+v %v", before.Candidate, err)
-			}
+			f, s := stageWriterCompletionFixture(t, "enforce")
 			body := map[string]any{}
 			switch field {
 			case "title":
@@ -371,26 +318,9 @@ func TestStageWriterContinuationChildSemanticEditsInvalidateCandidate(t *testing
 			if s.fx.Count(t, `SELECT count(*) FROM collaboration_stage_child WHERE child_issue_id=$1 AND root_issue_id=$2`, f.request.Target.IssueID, s.issue) != 1 {
 				t.Fatal("ordinary child structure/deletion erased its immutable root mapping")
 			}
-			evidence, err := s.svc.StageCodeEvidence(f.artifactFixture.request(http.MethodGet, "/unused", nil).Context(), parseUUID(s.issue), candidate.CandidateID)
-			if err != nil || field != "delete" && evidence.Candidate.State != "stale" {
-				t.Fatalf("actual %s writer left the old candidate applicable: %+v %v", field, evidence.Candidate, err)
-			}
-			if field == "delete" && (evidence.Candidate.Baseline != nil || evidence.BlockedEvidence == 0) {
-				t.Fatal("deleted artifact source remained readable or usable in the old candidate")
-			}
-			// State names the immutable current head. A deleted private source
-			// withholds its baseline; prove non-applicability at the real advance
-			// writer instead of inferring permission from that head label.
-			var revision int64
-			s.fx.QueryRow(t, `SELECT stage_revision FROM collaboration_stage_task WHERE issue_id=$1`, s.issue).Scan(&revision)
-			advance := s.body(t, s.actor, map[string]any{"expected_policy_revision": "1", "expected_role_revision": "1",
-				"expected_stage_revision": int64Text(revision), "target_stage": "code_review", "decision_ids": []string{},
-				"candidate": map[string]any{"candidate_id": uuidToString(candidate.CandidateID), "version": int64Text(candidate.Version), "content_digest": candidate.ContentDigest}})
-			out := testutil.Call(t, s.h.AdvanceCollaborationStage, s.request(http.MethodPost, "/stage/advance", s.actor, uuid.NewString(), advance)).Want(http.StatusConflict).Map()
-			switch out["code"] {
-			case "stage_candidate_stale", "stage_evidence_unavailable", "stage_needs_confirmation", "stage_scope_unconfirmed":
-			default:
-				t.Fatalf("%s did not invalidate the old exact candidate at its actual consumption writer: %v", field, out)
+			out := testutil.Call(t, s.h.AdvanceCollaborationStage, s.request(http.MethodPost, "/stage/advance", s.actor, uuid.NewString(), map[string]any{})).Want(http.StatusGone).Map()
+			if out["code"] != "collaboration_ai_removed" {
+				t.Fatal("historical child restored a stage writer")
 			}
 			if s.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='todo'`, s.issue) != 1 ||
 				s.fx.Count(t, `SELECT count(*) FROM collaboration_stage_task WHERE issue_id=$1 AND stage='development'`, s.issue) != 1 {

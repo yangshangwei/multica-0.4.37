@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient, ApiError } from "./client";
 import type { CollaborationRecipientSearchInput } from "../collaboration/schema";
@@ -30,7 +31,7 @@ it.each([
   setCurrentWorkspace("unrelated-workspace", member.user_id);
   const info = vi.fn();
   const fetchMock = vi.fn().mockResolvedValue(json(data));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const api = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   const controller = new AbortController();
   await expect(api.searchCollaborationRecipients(input, { signal: controller.signal })).resolves.not.toBeNull();
@@ -49,7 +50,7 @@ it.each([
 });
 
 it("keeps recent collaborators only on the first unfiltered page", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(json(page))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(() => Promise.resolve(json(page)))));
   const api = client();
   await expect(api.searchCollaborationRecipients(issueInput)).resolves.toEqual(page);
   await expect(api.searchCollaborationRecipients({ issueId, q: "Mem" })).resolves.toMatchObject({ recent: [], recipients: [member, outsider] });
@@ -60,9 +61,9 @@ it("drops one malformed account without emptying the rest of the page", async ()
   const warn = vi.fn();
   setSchemaLogger({ ...noopLogger, warn });
   const extra = { ...member, email: "PRIVATE_EMAIL", username: "PRIVATE_USERNAME" };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...page, recent: [null, outsider],
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...page, recent: [null, outsider],
     recipients: [extra, { ...outsider, user_id: "PRIVATE_USER" }, { ...outsider, external: "true" },
-      { ...outsider, name: 42 }, { ...outsider, avatar_url: null }, { name: "No identity" }, outsider] })));
+      { ...outsider, name: 42 }, { ...outsider, avatar_url: null }, { name: "No identity" }, outsider] }))));
   const result = await client().searchCollaborationRecipients(issueInput);
   expect(result).toEqual({ ...page, recent: [outsider], recipients: [member, outsider] });
   expect(JSON.stringify(result)).not.toContain("PRIVATE_");
@@ -70,7 +71,7 @@ it("drops one malformed account without emptying the rest of the page", async ()
 });
 
 it("drops an ambiguous membership row when the caller is a source member", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...page, recent: [{ ...outsider, external: null }], recipients: [{ ...outsider, external: null }, member] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...page, recent: [{ ...outsider, external: null }], recipients: [{ ...outsider, external: null }, member] }))));
   await expect(client().searchCollaborationRecipients(issueInput)).resolves.toMatchObject({ recent: [], recipients: [member] });
 });
 
@@ -83,7 +84,7 @@ it.each([
 ])("returns unavailable for %s without logging private values", async (_, response) => {
   const warn = vi.fn();
   setSchemaLogger({ ...noopLogger, warn });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   await expect(client().searchCollaborationRecipients(issueInput)).resolves.toBeNull();
   expect(warn).toHaveBeenCalledOnce();
   expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_");
@@ -97,13 +98,13 @@ it.each([
   { input: { issueId, limit: 1 } satisfies CollaborationRecipientSearchInput, data: page },
   { input: { issueId, cursor: "page-two" } satisfies CollaborationRecipientSearchInput, data: page },
 ])("rejects a page that belongs to a different search context", async ({ input, data }) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(data)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json(data))));
   await expect(client().searchCollaborationRecipients(input)).resolves.toBeNull();
 });
 
 it("does not reinterpret an in-flight search when its caller changes context", async () => {
   let resolve!: (value: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((done) => { resolve = done; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(new Promise<Response>((done) => { resolve = done; }))));
   const input = { ...issueInput };
   const result = client().searchCollaborationRecipients(input);
   input.issueId = sourceWorkspaceId;
@@ -112,10 +113,10 @@ it("does not reinterpret an in-flight search when its caller changes context", a
 });
 
 it("never discloses membership to an outside caller or offers non-members in a members-only list", async () => {
-  vi.stubGlobal("fetch", vi.fn()
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()
     .mockResolvedValueOnce(json({ ...page, source_member: false }))
     .mockResolvedValueOnce(json({ ...page, recent: [member, outsider], next_cursor: "page-two" }))
-    .mockResolvedValueOnce(json({ ...page, source_member: false, recent: [member], recipients: [member] })));
+    .mockResolvedValueOnce(json({ ...page, source_member: false, recent: [member], recipients: [member] }))));
   const api = client();
   await expect(api.searchCollaborationRecipients(issueInput)).resolves.toMatchObject({
     recent: [{ ...outsider, external: null }], recipients: [{ ...member, external: null }, { ...outsider, external: null }] });
@@ -125,7 +126,7 @@ it("never discloses membership to an outside caller or offers non-members in a m
 
 it("refuses missing, mixed or invalid searches before sending a request", async () => {
   const fetchMock = vi.fn();
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const api = client();
   // @ts-expect-error Exercise callers that bypass the exclusive context type.
   await expect(api.searchCollaborationRecipients({ issueId, sourceWorkspaceId })).rejects.toThrow("exactly one context");
@@ -141,7 +142,7 @@ it("treats an older server without the route as unavailable but keeps structured
     .mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
     .mockResolvedValueOnce(json({ error: "PRIVATE_ERROR", code: "not_found" }, 404))
     .mockResolvedValueOnce(json({ error: "PRIVATE_ERROR", code: "invalid_recipient_query" }, 400));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const api = client();
   await expect(api.searchCollaborationRecipients(issueInput)).resolves.toBeNull();
   await expect(api.searchCollaborationRecipients(issueInput)).rejects.toMatchObject({ status: 404, body: { code: "not_found" } });

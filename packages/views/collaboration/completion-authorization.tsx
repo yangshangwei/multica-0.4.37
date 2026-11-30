@@ -11,7 +11,7 @@ import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { useT } from "../i18n";
 import { StageBlockers } from "./stage-blockers";
-import { useStageClock } from "./stage-code-panel";
+
 
 export interface CompletionAuthorizationSelection { active: boolean; binding: DeliveryCompletionBinding | null }
 export function CollaborationCompletionAuthorization({ scope, sourceChildren, makeTarget, targetStatus, disabled, onChange, onBusyChange }: {
@@ -22,7 +22,8 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
 }) {
   const { t } = useT("collaboration");
   const id = useId(), client = useQueryClient();
-  const now = useStageClock();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const [active, setActive] = useState(false), [sourceId, setSource] = useState(""), [approvalId, setApproval] = useState("");
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [reason, setReason] = useState(""), [expires, setExpires] = useState(""), [revocationReason, setRevocationReason] = useState("");
@@ -113,7 +114,7 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
         {currentTarget !== null && currentTarget !== originalTarget && <p role="status" className="text-caption">{t(($) => $.completion.changed)}</p>}
         <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate("recover")}>{t(($) => $.completion.recover)}</Button>
         {draft.authorizationId && !draft.revocation && result?.outcome !== "consumed" && <><label htmlFor={`${id}-revoke`} className="block text-caption">{t(($) => $.completion.revocationReason)}</label><Input id={`${id}-revoke`} value={revocationReason} onChange={(event) => setRevocationReason(event.target.value)} />
-          <Button type="button" variant="outline" disabled={mutation.isPending || !completionReason.safeParse(revocationReason).success} onClick={() => mutation.mutate("revoke")}>{t(($) => $.completion.revoke)}</Button></>}
+          <Button type="button" variant="outline" disabled={disabled || mutation.isPending || !completionReason.safeParse(revocationReason).success} onClick={() => mutation.mutate("revoke")}>{t(($) => $.completion.revoke)}</Button></>}
         {canRetire && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { if (result) retireCompletionDraft(scope, result); mutation.reset(); setOperationId(crypto.randomUUID()); setActive(false); }}>{t(($) => $.completion.newReview)}</Button>}
       </>}
     </div>}

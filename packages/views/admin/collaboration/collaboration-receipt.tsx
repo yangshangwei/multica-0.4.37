@@ -17,10 +17,7 @@ export function AdminCollaborationReceipt({ input, receipt, refused = false }: {
       <div className="min-w-0"><dt className="text-caption text-muted-foreground">{t($ => $.collaboration.currentStatus)}</dt><dd>{input.body.expectedStatus}</dd></div>
       <div className="min-w-0"><dt className="text-caption text-muted-foreground">{t($ => $.collaboration.targetStatus)}</dt><dd>{input.body.targetStatus}</dd></div>
       <div className="min-w-0 sm:col-span-2"><dt className="text-caption text-muted-foreground">{t($ => $.collaboration.reason)}</dt><dd className="whitespace-pre-wrap">{input.body.reason}</dd></div>
-      {result && <>
-        <div className="min-w-0"><dt className="text-caption text-muted-foreground">{t($ => $.collaboration.queue)}</dt><dd>{t($ => $.collaboration.queues[result.queueState])}</dd></div>
-        <div className="min-w-0"><dt className="text-caption text-muted-foreground">{t($ => $.collaboration.unsettledRuns)}</dt><dd>{result.unsettledRuns}</dd></div>
-      </>}
+
     </dl>
     <p className="max-w-prose text-caption text-muted-foreground">{t($ => $.collaboration.lifecycleNotice)}</p>
     <details className="min-w-0 text-caption">

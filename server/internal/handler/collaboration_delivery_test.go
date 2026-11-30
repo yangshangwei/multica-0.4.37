@@ -165,32 +165,23 @@ func TestCollaborationDeliveryHTTPRefusalHasCommittedStatusAndOriginalKey(t *tes
 
 func TestCollaborationAIPolicyHTTPRejectsInvalidPolicyWithDurableRefusal(t *testing.T) {
 	h, fx, actor, recipient, issue := deliveryHTTPFixture(t)
-	for i, policy := range []any{"unexpected", "", nil} {
-		body := collaborationEditBodyValues()
-		body["ai_policy"] = policy
-		key := uuid.NewString()
-		out := testutil.Call(t, h.UpdateCollaborationAIPolicy, deliveryHTTPRequest(http.MethodPost, issue, "/ai-policy", actor, key, body)).Want(http.StatusBadRequest).Map()
-		if out["code"] != "invalid_ai_policy" || out["status"] != float64(http.StatusBadRequest) || out["collaboration_revision"] != "1" ||
-			fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND ai_policy='assisted' AND revision=1`, issue) != 1 {
-			t.Fatalf("invalid policy case %d changed state or lost a final refusal: %v", i, out)
-		}
-		result := testutil.Call(t, h.GetCollaborationOperation, deliveryHTTPRequest(http.MethodGet, issue, "/operations/"+key, actor, key, nil)).Want(http.StatusOK).Map()
-		if result["status"] != float64(http.StatusBadRequest) || result["code"] != "invalid_ai_policy" {
-			t.Fatal("original policy refusal was not recoverable")
+	for _, user := range []string{actor, recipient} {
+		for _, policy := range []any{"assisted", "manual", "unexpected"} {
+			body := collaborationEditBodyValues()
+			body["ai_policy"] = policy
+			out := testutil.Call(t, h.UpdateCollaborationAIPolicy, deliveryHTTPRequest(http.MethodPost, issue, "/ai-policy", user, uuid.NewString(), body)).Want(http.StatusGone).Map()
+			if out["code"] != "collaboration_ai_removed" {
+				t.Fatalf("retired policy: %v", out)
+			}
 		}
 	}
-	body := collaborationEditBodyValues()
-	body["ai_policy"] = "manual"
-	if out := testutil.Call(t, h.UpdateCollaborationAIPolicy, deliveryHTTPRequest(http.MethodPost, issue, "/ai-policy", recipient, uuid.NewString(), body)).Want(http.StatusForbidden).Map(); out["code"] != "forbidden" {
-		t.Fatal("external handler changed initiator-owned policy")
+	if fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND revision=1`, issue) != 1 {
+		t.Fatal("retired write changed issue")
 	}
-	changed := testutil.Call(t, h.UpdateCollaborationAIPolicy, deliveryHTTPRequest(http.MethodPost, issue, "/ai-policy", actor, uuid.NewString(), body)).Want(http.StatusOK).Map()
-	if changed["code"] != "ai_policy_changed" || changed["collaboration_revision"] != "2" {
-		t.Fatal("valid initiator policy operation was refused")
-	}
+
 }
 
-func TestCollaborationCreationPolicyHTTPPersistsExplicitManualAndDefaultAssisted(t *testing.T) {
+func TestCollaborationCreationPolicyHTTPPreservesLegacyKnowledgeExclusion(t *testing.T) {
 	h, fx, actor, recipient := collaborationCreationHTTPFixture(t)
 	for _, policy := range []string{"", "assisted", "manual"} {
 		body := map[string]any{"source_workspace_id": fx.WorkspaceID, "handler_user_id": recipient,
@@ -201,23 +192,35 @@ func TestCollaborationCreationPolicyHTTPPersistsExplicitManualAndDefaultAssisted
 		key := uuid.NewString()
 		request := collaborationCreationHTTPRequest(http.MethodPost, fx.WorkspaceID, key, actor, body, false)
 		created := testutil.Call(t, h.CreateCollaborationIssue, request).Want(http.StatusCreated).Map()
-		want := policy
-		if want == "" {
-			want = "assisted"
+		want := "manual"
+		if created["ai_policy"] != want || created["legacy_knowledge_excluded"] != (policy == "manual") {
+			t.Fatalf("created task did not separate inert policy from legacy knowledge exclusion: %v", created)
 		}
-		if created["ai_policy"] != want {
-			t.Fatalf("created task policy = %v; want %s", created["ai_policy"], want)
-		}
-		if fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND ai_policy=$2`, created["id"], want) != 1 ||
+		if fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND (ai_policy IS NULL OR ai_policy='manual')`, created["id"]) != 1 ||
 			fx.Count(t, `SELECT count(*) FROM member WHERE workspace_id=$1 AND user_id=$2`, fx.WorkspaceID, recipient) != 0 ||
 			fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id IN (SELECT id FROM collaboration_session WHERE issue_id=$1)`, created["id"]) != 0 {
 			t.Fatal("creation lost its policy, enrolled the external account or created AI input")
 		}
 		replay := testutil.Call(t, h.CreateCollaborationIssue,
 			collaborationCreationHTTPRequest(http.MethodPost, fx.WorkspaceID, key, actor, body, false)).Want(http.StatusCreated).Map()
-		if replay["id"] != created["id"] || replay["ai_policy"] != want {
+		if replay["id"] != created["id"] || replay["ai_policy"] != want || replay["legacy_knowledge_excluded"] != created["legacy_knowledge_excluded"] {
 			t.Fatal("original creation replay changed its identity or task policy")
 		}
+	}
+}
+
+func TestCollaborationDetailHTTPProjectsLegacyKnowledgeExclusion(t *testing.T) {
+	h, fx, actor, _, issue := deliveryHTTPFixture(t)
+	for _, policy := range []string{"", "assisted", "manual"} {
+		t.Run(policy, func(t *testing.T) {
+			if _, err := fx.Pool.Exec(t.Context(), `UPDATE issue_collaboration SET ai_policy=NULLIF($2,'') WHERE issue_id=$1`, issue, policy); err != nil {
+				t.Fatal(err)
+			}
+			out := testutil.Call(t, h.GetCollaborationIssue, deliveryHTTPRequest(http.MethodGet, issue, "", actor, "", nil)).Want(http.StatusOK).Map()
+			if out["ai_policy"] != "manual" || out["legacy_knowledge_excluded"] != (policy == "manual") || out["human_delivery_version"] != float64(1) {
+				t.Fatalf("stored policy %q did not preserve explicit knowledge exclusion: %v", policy, out)
+			}
+		})
 	}
 }
 

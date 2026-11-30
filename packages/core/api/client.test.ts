@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthStore } from "../auth";
 import { configStore } from "../config";
@@ -18,7 +19,7 @@ describe("ApiClient agent conversation-starter compatibility", () => {
 
   it("rejects create writes before an older backend can drop them", async () => {
     const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
 
     await expect(
@@ -33,7 +34,7 @@ describe("ApiClient agent conversation-starter compatibility", () => {
 
   it("rejects update writes before an older backend can drop them", async () => {
     const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
 
     await expect(
@@ -52,7 +53,7 @@ describe("ApiClient agent conversation-starter compatibility", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await client.createAgent({
@@ -83,7 +84,7 @@ describe("ApiClient edit guards", () => {
         headers: { "Content-Type": "application/json" },
       }),
     ));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
 
     await client.updateIssue("issue-1", { title: "Latest", title_base: "Original" });
@@ -134,7 +135,7 @@ describe("ApiClient edit guards", () => {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
 
     const parsedLegacy = await client.listIssues();
@@ -148,7 +149,7 @@ describe("ApiClient edit guards", () => {
       status: 200,
       headers: { "Content-Type": "application/json" },
     }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     await new ApiClient("https://api.example.test").listIssues({ status_category: "in_review", limit: 50 });
     const query = new URL(String(fetchMock.mock.calls[0]![0])).searchParams;
     expect(query.get("status_category")).toBe("in_review");
@@ -159,7 +160,7 @@ describe("ApiClient edit guards", () => {
       status: 200,
       headers: { "Content-Type": "application/json" },
     }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     await new ApiClient("https://api.example.test").listIssues({ include_no_iteration: true, status_categories: ["todo", "blocked"] });
     const query = new URL(String(fetchMock.mock.calls[0]![0])).searchParams;
     expect(query.get("include_no_iteration")).toBe("true");
@@ -193,12 +194,12 @@ describe("ApiClient pull-request response schema", () => {
   it("parses and defaults a valid pull-request list", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ pull_requests: [validPR] }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const result = await new ApiClient("https://api.example.test").listIssuePullRequests("issue-1");
@@ -212,7 +213,7 @@ describe("ApiClient pull-request response schema", () => {
   it("falls back safely when failed_check_names is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             pull_requests: [{ ...validPR, failed_check_names: "backend" }],
@@ -222,7 +223,7 @@ describe("ApiClient pull-request response schema", () => {
             headers: { "Content-Type": "application/json" },
           },
         ),
-      ),
+      )),
     );
 
     await expect(
@@ -235,12 +236,12 @@ describe("ApiClient Plugin preview response schema", () => {
   it("degrades a malformed preview so a blank scope list is never shown as approval", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ scopes: "issues:read" }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     await expect(new ApiClient("https://api.example.test").previewPlugin(
@@ -253,12 +254,12 @@ describe("ApiClient Plugin preview response schema", () => {
   it("falls back to an empty surface launch when the response is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ url: 42, bridge_token: "proof" }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     await expect(new ApiClient("https://api.example.test").getPluginSurfaceLaunch(
@@ -271,12 +272,12 @@ describe("ApiClient Plugin preview response schema", () => {
   it("falls back to an empty package list when the response is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ packages: "nope" }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     await expect(new ApiClient("https://api.example.test").listPluginPackages("workspace-1"))
@@ -289,7 +290,7 @@ describe("ApiClient Plugin surface bridge routes", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     await new ApiClient("https://api.example.test").callPluginAction(
       "installation-1",
@@ -317,7 +318,7 @@ describe("ApiClient Plugin surface bridge routes", () => {
         attempts: 1,
       }), { status: 200, headers: { "Content-Type": "application/json" } }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     await new ApiClient("https://api.example.test").invokePluginHook(
       "installation-1",
@@ -384,7 +385,7 @@ describe("ApiClient server Table query", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
       );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     const query = {
@@ -440,7 +441,7 @@ describe("ApiClient server Table query", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     const query = {
@@ -529,7 +530,7 @@ describe("ApiClient server Table query", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     const query = {
@@ -590,7 +591,7 @@ describe("ApiClient server Table query", () => {
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
     const query = {
       scope: { kind: "workspace" as const },
@@ -634,7 +635,7 @@ describe("ApiClient issue move intent", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
 
     await client.moveIssue("issue-1", {
@@ -676,7 +677,7 @@ describe("ApiClient workspace working agents", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await expect(
@@ -714,7 +715,7 @@ describe("ApiClient label response schemas", () => {
         }),
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
 
@@ -751,7 +752,7 @@ describe("ApiClient agent builder runtime switch", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await expect(
@@ -775,7 +776,7 @@ describe("ApiClient agent builder runtime switch", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await expect(
@@ -792,7 +793,7 @@ describe("ApiClient agent builder runtime switch", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await expect(
@@ -815,7 +816,7 @@ describe("ApiClient notification preferences", () => {
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await expect(
@@ -849,12 +850,12 @@ describe("ApiClient notification preferences", () => {
   it("falls back safely when a preference response is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({ workspace_id: "workspace-1", preferences: [] }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -884,12 +885,12 @@ describe("ApiClient Inbox response schemas", () => {
   it("schema-parses the main Inbox and preserves omitted legacy projections", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify([legacyRow]), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const result = await new ApiClient("https://api.example.test").listInbox();
@@ -902,7 +903,7 @@ describe("ApiClient Inbox response schemas", () => {
   it("falls back safely when the main Inbox projection is wrong-typed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify([{ ...legacyRow, issue_priority: 3 }]),
           {
@@ -910,7 +911,7 @@ describe("ApiClient Inbox response schemas", () => {
             headers: { "Content-Type": "application/json" },
           },
         ),
-      ),
+      )),
     );
 
     await expect(
@@ -923,13 +924,13 @@ describe("ApiClient", () => {
   it("preserves HTTP status on failed requests", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ error: "workspace slug already exists" }), {
           status: 409,
           statusText: "Conflict",
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -950,7 +951,7 @@ describe("ApiClient", () => {
   it("preserves planned and delivered comment coverage from issue task runs", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify([
             {
@@ -963,7 +964,7 @@ describe("ApiClient", () => {
           ]),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -984,7 +985,7 @@ describe("ApiClient", () => {
   it("keeps task runs when optional comment coverage is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify([
             {
@@ -1001,7 +1002,7 @@ describe("ApiClient", () => {
           ]),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -1019,7 +1020,7 @@ describe("ApiClient", () => {
   it("parses per-run token usage on task runs", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify([
             {
@@ -1042,7 +1043,7 @@ describe("ApiClient", () => {
           ]),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -1063,7 +1064,7 @@ describe("ApiClient", () => {
   it("keeps task runs when per-run usage is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify([
             // Usage is not an array at all.
@@ -1082,7 +1083,7 @@ describe("ApiClient", () => {
           ]),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -1104,7 +1105,7 @@ describe("ApiClient", () => {
         headers: { "Content-Type": "application/json" },
       }),
     ));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
 
@@ -1204,7 +1205,7 @@ describe("ApiClient", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const autopilot = await new ApiClient("https://api.example.test").createAutopilot({
       title: "Set up before running",
@@ -1222,12 +1223,12 @@ describe("ApiClient", () => {
     async (payload) => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify(payload), {
             status: 201,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       await expect(new ApiClient("https://api.example.test").createAutopilot({
@@ -1245,7 +1246,7 @@ describe("ApiClient", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test", {
       identity: { platform: "desktop", version: "1.2.3", os: "macos" },
@@ -1265,7 +1266,7 @@ describe("ApiClient", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await client.listWorkspaces();
@@ -1283,7 +1284,7 @@ describe("ApiClient", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     const response = await client.createFeedback({
@@ -1332,12 +1333,12 @@ describe("ApiClient", () => {
   it("falls back to an empty feedback response when the server shape drifts", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ id: 42, created_at: "2026-06-26T00:00:00Z" }), {
           status: 201,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const client = new ApiClient("https://api.example.test");
@@ -1391,7 +1392,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await client.previewCommentTriggers("issue-1", "hello", "parent-1", "comment-1");
@@ -1468,7 +1469,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await client.listCloudRuntimeNodes({ limit: 20, offset: 5 });
@@ -1508,7 +1509,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
 
@@ -1522,7 +1523,7 @@ describe("ApiClient", () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(null, { status: 204 }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const client = new ApiClient("https://api.example.test");
     await client.deleteCloudRuntimeNode("i-0123456789abcdef0");
@@ -1543,7 +1544,7 @@ describe("ApiClient", () => {
     it("returns the parsed attachment for a well-formed response", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(
             JSON.stringify({
               id: "att-1",
@@ -1562,7 +1563,7 @@ describe("ApiClient", () => {
             }),
             { status: 200, headers: { "Content-Type": "application/json" } },
           ),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1575,12 +1576,12 @@ describe("ApiClient", () => {
     it("falls back to an empty attachment when the response is missing download_url", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify({ id: "att-1" }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1598,7 +1599,7 @@ describe("ApiClient", () => {
     it("returns body text and the original content type from the X-* header", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response("# heading\n\nbody\n", {
             status: 200,
             headers: {
@@ -1606,7 +1607,7 @@ describe("ApiClient", () => {
               "X-Original-Content-Type": "text/markdown",
             },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1621,9 +1622,9 @@ describe("ApiClient", () => {
       const { PreviewTooLargeError } = await import("./client");
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response("", { status: 413, statusText: "Payload Too Large" }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1636,9 +1637,9 @@ describe("ApiClient", () => {
       const { PreviewUnsupportedError } = await import("./client");
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response("", { status: 415, statusText: "Unsupported Media Type" }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1683,7 +1684,7 @@ describe("ApiClient", () => {
         .fn()
         .mockResolvedValueOnce(jsonResponse({ error: "not found" }, 404, "Not Found"))
         .mockResolvedValueOnce(jsonResponse(legacy, 200));
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       const page = await client.listChatMessagesPage("session-1", { limit: 50 });
@@ -1708,7 +1709,7 @@ describe("ApiClient", () => {
         created_at: "2026-06-01T00:00:00Z",
         quick_actions: [{ label: 42, prompt: false }],
       }];
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(malformed, 200)));
+      vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse(malformed, 200))));
 
       const client = new ApiClient("https://api.example.test");
       await expect(client.listChatMessages("session-1")).resolves.toEqual([
@@ -1719,7 +1720,7 @@ describe("ApiClient", () => {
     it("falls back to an empty page for a malformed paged response", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(jsonResponse({ messages: "broken" }, 200)),
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ messages: "broken" }, 200))),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1732,7 +1733,7 @@ describe("ApiClient", () => {
       const fetchMock = vi
         .fn()
         .mockResolvedValue(jsonResponse({ error: "not found" }, 404, "Not Found"));
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       await expect(
@@ -1748,7 +1749,7 @@ describe("ApiClient", () => {
       const fetchMock = vi
         .fn()
         .mockResolvedValue(jsonResponse({ error: "boom" }, 500, "Internal Server Error"));
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       await expect(client.listChatMessagesPage("session-1")).rejects.toMatchObject({
@@ -1789,7 +1790,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       const result = await client.cancelTaskById("task-1");
@@ -1809,7 +1810,7 @@ describe("ApiClient", () => {
     it("parses task attribution when the backend enriches it", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify({
             ...taskResponse,
             attribution: {
@@ -1823,7 +1824,7 @@ describe("ApiClient", () => {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1841,12 +1842,12 @@ describe("ApiClient", () => {
     it("leaves attribution absent on servers that predate it", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify(taskResponse), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1866,7 +1867,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       await new ApiClient("https://api.example.test").cancelTaskById("task-1");
 
@@ -1881,7 +1882,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       await new ApiClient("https://api.example.test").cancelTaskById("task-1", {
         queuedAction: "edit",
@@ -1897,7 +1898,7 @@ describe("ApiClient", () => {
     it("treats a null cancelled chat message as absent", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify({
             ...taskResponse,
             cancelled_chat_message: null,
@@ -1905,7 +1906,7 @@ describe("ApiClient", () => {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1933,12 +1934,12 @@ describe("ApiClient", () => {
     ])("falls back for %s", async (_label, body) => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify(body), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       const client = new ApiClient("https://api.example.test");
@@ -1951,7 +1952,7 @@ describe("ApiClient", () => {
 
   it("clears a chat queue with one session-scoped request", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     await new ApiClient("https://api.example.test").clearQueuedChatTasks("session-1");
 
@@ -1969,7 +1970,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       const file = new File(["hi"], "hi.png", { type: "image/png" });
@@ -1993,7 +1994,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       const controller = new AbortController();
@@ -2016,7 +2017,7 @@ describe("ApiClient", () => {
         }
         return Promise.resolve(new Response("{}", { status: 200 }));
       });
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       const controller = new AbortController();
@@ -2035,7 +2036,7 @@ describe("ApiClient", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       await client.sendChatMessage("session-1", "hello", ["att-1", "att-2"]);
@@ -2056,7 +2057,7 @@ describe("ApiClient", () => {
           }),
         ),
       );
-      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
       const client = new ApiClient("https://api.example.test");
       await client.sendChatMessage("session-1", "hello");
@@ -2069,7 +2070,7 @@ describe("ApiClient", () => {
     it("sendChatMessage accepts the server's null attachment_ids for text-only sends", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify({
             message_id: "m1",
             task_id: "t1",
@@ -2079,7 +2080,7 @@ describe("ApiClient", () => {
             status: 201,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       await expect(
@@ -2090,12 +2091,12 @@ describe("ApiClient", () => {
     it("sendChatMessage rejects a malformed response", async () => {
       vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
+        withHumanDeliveryContract(vi.fn().mockResolvedValue(
           new Response(JSON.stringify({ message_id: "m1", task_id: 42 }), {
             status: 201,
             headers: { "Content-Type": "application/json" },
           }),
-        ),
+        )),
       );
 
       await expect(
@@ -2117,7 +2118,7 @@ describe("ApiClient explicit workspace targeting", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     return fetchMock;
   }
 
@@ -2165,15 +2166,14 @@ describe("ApiClient model discovery response schema", () => {
   };
 
   function stubJSON(body: unknown) {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
+    const fetchMock = vi.fn().mockResolvedValue(
         new Response(JSON.stringify(body), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
     );
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
+    return fetchMock;
   }
 
   it("parses a live completed discovery", async () => {
@@ -2200,16 +2200,16 @@ describe("ApiClient model discovery response schema", () => {
   });
 
   it("requests a live model list when force refresh is selected", async () => {
-    stubJSON(completed);
+    const fetchMock = stubJSON(completed);
 
     await new ApiClient("https://api.example.test").initiateListModels("rt-1", {
       force: true,
     });
 
-    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
       "https://api.example.test/api/runtimes/rt-1/models?force=true",
     );
-    expect(vi.mocked(fetch).mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
   });
 
   // The picker drives a state machine off `status`, so a malformed body must
@@ -2264,7 +2264,7 @@ describe("ApiClient model discovery response schema", () => {
 describe("ApiClient unsubscribe endpoints", () => {
   function stubOK() {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     return fetchMock;
   }
 
@@ -2300,12 +2300,12 @@ describe("ApiClient unsubscribe endpoints", () => {
   it("rejects when the backend does not know the subtree route", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ error: "not found" }), {
           status: 404,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     await expect(
@@ -2319,7 +2319,7 @@ describe("ApiClient startMikaOnboarding", () => {
   it("returns the opening a well-formed response reports", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             started: true,
@@ -2328,7 +2328,7 @@ describe("ApiClient startMikaOnboarding", () => {
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
-      ),
+      )),
     );
 
     await expect(
@@ -2345,12 +2345,12 @@ describe("ApiClient startMikaOnboarding", () => {
   it("falls back to started=false when the response is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ started: "yes" }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     // started=false is the safe reading: the flow treats it as "someone else
@@ -2366,12 +2366,12 @@ describe("ApiClient startMikaOnboarding", () => {
   it("tolerates a backend that omits the optional opening fields", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ started: false }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     await expect(
@@ -2408,12 +2408,12 @@ describe("ApiClient refreshSkill response schema", () => {
   it("parses a valid refreshed skill", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify(validSkill), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const result = await new ApiClient("https://api.example.test").refreshSkill("skill-1");
@@ -2427,12 +2427,12 @@ describe("ApiClient refreshSkill response schema", () => {
   it("falls back to the empty skill when the response is malformed", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ skill: 42 }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const result = await new ApiClient("https://api.example.test").refreshSkill("skill-1");
@@ -2443,12 +2443,12 @@ describe("ApiClient refreshSkill response schema", () => {
     const { description, content, files, ...minimal } = validSkill;
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify(minimal), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
 
     const result = await new ApiClient("https://api.example.test").refreshSkill("skill-1");
@@ -2469,7 +2469,7 @@ describe("ApiClient workspace MCP servers", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     return fetchMock;
   }
 
@@ -2609,7 +2609,7 @@ describe("importSkillArchive", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const file = new File(["pk"], "review-helper.skill", { type: "application/zip" });
     const result = await new ApiClient("https://api.example.test").importSkillArchive(
@@ -2639,7 +2639,7 @@ describe("importSkillArchive", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const file = new File(["pk"], "review-helper.skill");
     await expect(
@@ -2654,7 +2654,7 @@ describe("importSkillArchive", () => {
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const file = new File(["pk"], "review-helper.skill");
     await expect(
@@ -2672,7 +2672,7 @@ describe("importSkillArchive", () => {
         { status: 409, headers: { "Content-Type": "application/json" } },
       ),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
 
     const file = new File(["pk"], "review-helper.skill");
     await expect(
@@ -2733,12 +2733,12 @@ describe("ApiClient session expiry", () => {
   it("ends the session when the server rejects the credential mid-flight", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      withHumanDeliveryContract(vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ error: "missing authorization" }), {
           status: 401,
           headers: { "Content-Type": "application/json" },
         }),
-      ),
+      )),
     );
     const storage = makeStorage({ multica_token: "live-token" });
     // The client is constructed before the store it notifies, exactly as
@@ -2845,12 +2845,12 @@ describe("ApiClient session expiry", () => {
       let call = 0;
       vi.stubGlobal(
         "fetch",
-        vi.fn(() => {
+        withHumanDeliveryContract(vi.fn(() => {
           call += 1;
           return call === 1
             ? held.promise
             : Promise.resolve(loginResponse("u2"));
-        }),
+        })),
       );
 
       const storage = makeStorage(
@@ -2903,11 +2903,11 @@ describe("ApiClient session expiry", () => {
 describe("agent category response compatibility", () => {
   it.each([undefined, null, 123, {}, ["Engineering"]])("repairs malformed category %j for list, detail, and mutations", async (category) => {
     const agent = { id: "agent-1", name: "Reviewer", category, template_key: "reviewer" };
-    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) => Promise.resolve(
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation((url: string) => Promise.resolve(
       new Response(JSON.stringify(url.includes("/api/agents?") ? [agent] : agent), {
         status: 200, headers: { "Content-Type": "application/json" },
       }),
-    )));
+    ))));
     const client = new ApiClient("https://api.example.test");
     const results = [
       ...(await client.listAgents()),
@@ -2932,14 +2932,14 @@ describe("ApiClient shared-context compatibility", () => {
     author: null, created_at: null, restored_from_version: null, can_edit: true, can_purge: true };
 
   it("returns null for a well-formed response belonging to another issue", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...empty, issue_id: "00000000-0000-4000-8000-000000000004" })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...empty, issue_id: "00000000-0000-4000-8000-000000000004" }))));
     await expect(new ApiClient("https://api.example.test").getCollaborationMemory(issueId)).resolves.toBeNull();
   });
 
   it("rejects overflow cursors locally and accepts a sealed stale-write receipt", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ request_id: requestId, action: "memory_update", status: 409,
       code: "stale_memory_version", protocol_version: 1, issue_id: issueId, version: null, current_version: "2", max_bytes: 131072 }, 409));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const client = new ApiClient("https://api.example.test");
     await expect(client.getCollaborationMemoryVersions(issueId, { cursor: "9223372036854775808" })).rejects.toThrow(TypeError);
     await expect(client.updateCollaborationMemory(issueId, requestId, { expected_version: "1", content: "stale" })).resolves.toMatchObject({ code: "stale_memory_version", status: 409 });
@@ -2947,14 +2947,14 @@ describe("ApiClient shared-context compatibility", () => {
   });
 
   it("keeps an HTTP/receipt mismatch unconfirmed instead of retiring the write", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ request_id: requestId, action: "memory_update", status: 409,
-      code: "stale_memory_version", protocol_version: 1, issue_id: issueId, version: null, current_version: "2", max_bytes: 131072 })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ request_id: requestId, action: "memory_update", status: 409,
+      code: "stale_memory_version", protocol_version: 1, issue_id: issueId, version: null, current_version: "2", max_bytes: 131072 }))));
     await expect(new ApiClient("https://api.example.test").updateCollaborationMemory(issueId, requestId, { expected_version: "1", content: "draft" })).resolves.toBeNull();
   });
 
   it("drops malformed version pages instead of returning partial history", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ issue_id: issueId, current_version: "1", max_bytes: 131072, can_purge: true,
-      items: [{ version: "1", bytes: 1, author: null, created_at: "2026-10-26T00:00:00Z", restored_from_version: null, purged: true, purged_at: null, purged_by: null, purged_by_admin: false }], next_cursor: null })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ issue_id: issueId, current_version: "1", max_bytes: 131072, can_purge: true,
+      items: [{ version: "1", bytes: 1, author: null, created_at: "2026-10-26T00:00:00Z", restored_from_version: null, purged: true, purged_at: null, purged_by: null, purged_by_admin: false }], next_cursor: null }))));
     await expect(new ApiClient("https://api.example.test").getCollaborationMemoryVersions(issueId)).resolves.toBeNull();
   });
 });

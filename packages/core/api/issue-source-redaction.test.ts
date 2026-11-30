@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { noopLogger } from "../logger";
 import type { IssueTableQuerySpec } from "../types";
@@ -30,10 +31,10 @@ describe("mixed source issue response privacy", () => {
     const warn = vi.fn();
     const info = vi.fn();
     setSchemaLogger({ ...noopLogger, warn });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({
       description: secret, collaboration: { handler: { email: secret }, has_external_collaborators: "bad" },
       issues: [{ description: secret, collaboration: "bad" }], groups: "bad", total: "bad",
-    }), { headers: { "Content-Type": "application/json" } })));
+    }), { headers: { "Content-Type": "application/json" } }))));
     const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
     await Promise.allSettled([read(client)]);
     expect(warn).toHaveBeenCalled();
@@ -42,9 +43,9 @@ describe("mixed source issue response privacy", () => {
 
   it("does not log private source filters or server error bodies", async () => {
     const info = vi.fn(), error = vi.fn();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: secret }), {
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: secret }), {
       status: 400, headers: { "Content-Type": "application/json" },
-    })));
+    }))));
     const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info, error } });
     await expect(client.searchIssues({ q: secret })).rejects.toThrow();
     expect(error).toHaveBeenCalled();
@@ -52,7 +53,7 @@ describe("mixed source issue response privacy", () => {
   });
 
   it("does not expose private bytes through JSON syntax errors", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(`invalid ${secret}`)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(`invalid ${secret}`))));
     const client = new ApiClient("https://api.example.test");
     const [result] = await Promise.allSettled([client.getIssue("issue-1")]);
     expect(result.status).toBe("rejected");

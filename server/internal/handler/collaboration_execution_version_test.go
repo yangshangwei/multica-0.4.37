@@ -61,31 +61,3 @@ func TestCollaborationRuntimeDecoderRejectsNewFieldsOnLegacyMessages(t *testing.
 		})
 	}
 }
-
-func TestCollaborationExecutionV6ReadsHostAndV5KeepsHumanAccess(t *testing.T) {
-	ids := collaborationExecutionReadFixture(t)
-	dbfx.Exec(t, `UPDATE collaboration_run SET containment='host_process_supervision_v1' WHERE target_id=$1`, ids.target)
-	request := collaborationFieldsReadRequest(ids.issue, testUserID, "")
-	request.URL.RawQuery = "execution_view_version=6"
-	var current CollaborationIssueResponse
-	testutil.Call(t, testHandler.GetCollaborationIssue, request).Want(http.StatusOK).JSON(&current)
-	if current.Execution.ProtocolVersion != 6 || len(current.Execution.Runs) != 3 {
-		t.Fatal("new client lost mixed-mode history")
-	}
-	for _, run := range current.Execution.Runs {
-		if run.LaunchCount == nil || len(run.DescendantCleanup) == 0 {
-			t.Fatal("v6 dropped independent execution facts")
-		}
-		if run.TargetID == ids.target && run.ExecutionMode != protocol.CollaborationContainmentHostProcessSupervision {
-			t.Fatal("host mode was projected as namespace isolation")
-		}
-	}
-	var legacy CollaborationIssueResponse
-	testutil.Call(t, testHandler.GetCollaborationIssue, collaborationFieldsReadRequest(ids.issue, testUserID, "")).Want(http.StatusOK).JSON(&legacy)
-	if legacy.Execution.ProtocolVersion != 5 || len(legacy.Execution.Runs) != 0 || len(legacy.Execution.Groups) != 0 || len(legacy.Execution.Channels) != 0 || len(legacy.Execution.Commands) != 0 || len(legacy.Execution.Targets) != 0 {
-		t.Fatal("legacy unavailable graph retained dangling/new-mode nodes")
-	}
-	if !legacy.Capabilities.Comment || legacy.Capabilities.ControlAI || legacy.Capabilities.SubmitCommand {
-		t.Fatal("legacy mode compatibility changed human access or exposed AI controls")
-	}
-}

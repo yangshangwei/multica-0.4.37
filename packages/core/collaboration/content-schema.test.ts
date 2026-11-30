@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSchemaLogger } from "../api/schema";
 import { noopLogger } from "../logger";
-import { parseCollaborationComment, parseCollaborationComments, parseCollaborationMentionTargets, parseCollaborationTriggerPreview, parseCollaborationCommentReceipt, parseCollaborationNotifications } from "./content-schema";
+import { parseCollaborationComment, parseCollaborationComments, parseCollaborationMentionTargets, parseCollaborationCommentReceipt, parseCollaborationNotifications } from "./content-schema";
 
 const id = (tail: number) => `00000000-0000-4000-8000-${String(tail).padStart(12, "0")}`;
 const account = { user_id: id(1), name: "Participant", avatar_url: "", external: true };
@@ -57,75 +57,6 @@ describe("comment Agent author summaries", () => {
   });
 });
 
-describe("trigger preview grouping", () => {
-  const direct = { target_id: id(4), kind: "agent", resource_id: id(5), target_epoch: "1", config_version: "1", hold_reason: null, hold_version: "1", state: "waiting", code: "command_waiting", command_id: null };
-  const squad = { ...direct, target_id: id(6), kind: "squad", resource_id: id(7) };
-  const grouping = { kind: "pending_batch", target_ids: [direct.target_id, squad.target_id], has_existing_inputs: true, follows_pending_batch: false };
-  const preview = { protocol_version: 2, issue_id: id(3), lifecycle_epoch: "1", targets: [{ ...direct, grouping }, { ...squad, grouping }], recipients: [] };
-
-  it("preserves same-comment grouping and distinguishes existing inputs, later batches and squad continuation", () => {
-    expect(parseCollaborationTriggerPreview(preview)?.targets[0]).toMatchObject({ grouping, command_id: null, group_id: null });
-    for (const facts of [
-      { ...grouping, target_ids: [direct.target_id], has_existing_inputs: false },
-      { ...grouping, target_ids: [direct.target_id], follows_pending_batch: true },
-      { ...grouping, target_ids: [direct.target_id], kind: "squad_continuation" },
-    ]) {
-      expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping: facts }] })?.targets[0]).toHaveProperty("grouping", facts);
-    }
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping }, { ...squad, grouping: { ...grouping, target_ids: [...grouping.target_ids].reverse() } }] })).not.toBeNull();
-  });
-
-  it("accepts older previews without grouping without changing queued receipt semantics", () => {
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [direct] })?.targets[0]).not.toHaveProperty("grouping");
-    const receipt = { status: 201, code: "comment_created", protocol_version: 2, issue_id: id(3), comment_id: id(2), comment_revision: "1", event_id: id(8), event_seq: "1", targets: [{ ...direct, command_id: id(9), command_sequence: "1", grouping }] };
-    expect(parseCollaborationCommentReceipt(receipt)?.targets[0]).not.toHaveProperty("grouping");
-    expect(parseCollaborationCommentReceipt({ ...receipt, targets: [{ ...direct, grouping }] })).toBeNull();
-  });
-
-  it.each([
-    null,
-    {},
-    { ...grouping, kind: "started" },
-    { ...grouping, target_ids: [] },
-    { ...grouping, target_ids: [direct.target_id, direct.target_id] },
-    { ...grouping, target_ids: [squad.target_id] },
-    { ...grouping, target_ids: [direct.target_id, id(99)] },
-    { ...grouping, target_ids: [direct.target_id, "private-invalid-id"] },
-    { ...grouping, has_existing_inputs: undefined },
-    { ...grouping, has_existing_inputs: "true" },
-    { ...grouping, follows_pending_batch: undefined },
-    { ...grouping, follows_pending_batch: "false" },
-    { ...grouping, kind: "squad_continuation", follows_pending_batch: true },
-  ])("rejects malformed or contradictory grouping: %j", (invalid) => {
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping: invalid }, { ...squad, grouping: invalid }] })).toBeNull();
-  });
-
-  it("requires reciprocal facts for eligible unsuppressed targets in the same preview", () => {
-    for (const patch of [
-      { grouping: undefined },
-      { grouping: { ...grouping, target_ids: [squad.target_id] } },
-      { grouping: { ...grouping, has_existing_inputs: false } },
-      { grouping: { ...grouping, follows_pending_batch: true } },
-      { grouping: { ...grouping, kind: "squad_continuation" } },
-      { state: "suppressed" },
-      { state: "blocked" },
-      { hold_reason: "initial" },
-    ]) {
-      expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping }, { ...squad, grouping, ...patch }] })).toBeNull();
-    }
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, target_id: null, target_epoch: undefined, config_version: undefined, hold_version: null, state: "blocked", grouping }] })).toBeNull();
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping }, { ...squad, target_id: direct.target_id, grouping }] })).toBeNull();
-  });
-
-  it("redacts malformed grouping instead of logging its private values", () => {
-    const warn = vi.fn();
-    setSchemaLogger({ ...noopLogger, warn });
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...direct, grouping: { ...grouping, kind: "PRIVATE_GROUPING_SENTINEL" } }] })).toBeNull();
-    expect(warn).toHaveBeenCalledOnce();
-    expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_GROUPING_SENTINEL");
-  });
-});
-
 describe("private collaboration content boundaries", () => {
   it("keeps legacy completeness unknown and validates budgeted placeholders without inventing admission", () => {
     const legacy = { issue_id: id(3), items: [comment], next_cursor: null };
@@ -159,13 +90,11 @@ describe("private collaboration content boundaries", () => {
     expect(parseCollaborationMentionTargets({ ...candidates, protocol_version: 3 })).toBeNull();
   });
 
-  it("separates a side-effect-free preview from accepted immutable inputs in a pending batch", () => {
+  it("preserves accepted immutable inputs and exact group attribution in historical comment receipts", () => {
     const result = { target_id: id(4), kind: "agent", resource_id: id(5), target_epoch: "1", config_version: "1", state: "waiting", code: "command_queued", command_id: null, group_id: null, hold_reason: "initial", hold_version: "9007199254740993" };
-    const preview = { protocol_version: 2, issue_id: id(3), lifecycle_epoch: "1", targets: [result], recipients: [{ recipient: account, is_mention: true }] };
-    expect(parseCollaborationTriggerPreview(preview)).not.toBeNull();
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...result, command_id: id(6) }] })).toBeNull();
     const receipt = { status: 201, code: "comment_created", protocol_version: 2, issue_id: id(3), comment_id: id(2), comment_revision: "1", event_id: id(7), event_seq: "9", targets: [{ ...result, command_id: id(6), command_sequence: "1", channel_id: id(8), batch_id: id(9) }] };
     expect(parseCollaborationCommentReceipt(receipt)?.targets[0]?.batch_id).toBe(id(9));
+    expect(parseCollaborationCommentReceipt({ ...receipt, targets: [{ ...receipt.targets[0], grouping: { kind: "pending_batch" } }] })?.targets[0]).not.toHaveProperty("grouping");
     expect(parseCollaborationCommentReceipt({ ...receipt, targets: [{ ...receipt.targets[0], group_id: undefined }] })?.targets[0]?.group_id).toBeNull();
     expect(parseCollaborationCommentReceipt({ ...receipt, targets: [result] })).toBeNull();
     const joined = { ...receipt, targets: [{ ...receipt.targets[0], code: "command_joined_squad", waiting_reason: "joined_squad", group_id: id(10) }] };
@@ -173,21 +102,24 @@ describe("private collaboration content boundaries", () => {
     for (const patch of [{ group_id: null }, { group_id: undefined }, { waiting_reason: "waiting" }, { channel_id: null }, { batch_id: null }, { state: "blocked" }]) {
       expect(parseCollaborationCommentReceipt({ ...joined, targets: [{ ...joined.targets[0], ...patch }] })).toBeNull();
     }
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...result, group_id: id(10) }] })).toBeNull();
     expect(parseCollaborationCommentReceipt({ ...receipt, targets: [{ ...receipt.targets[0], group_id: id(10) }] })).toBeNull();
   });
 
-  it("keeps hold feedback explicit and withholds it when the target is unavailable", () => {
+  it("keeps legacy mention target versions explicit", () => {
     const candidates = { protocol_version: 2, issue_id: id(3), participants: [account], targets: [target], can_submit_commands: true };
     expect(parseCollaborationMentionTargets(candidates)?.targets[0]).toMatchObject({ hold_reason: "initial", hold_version: "9007199254740993", queue_state: "paused" });
     for (const patch of [{ hold_reason: undefined }, { hold_reason: "paused" }, { hold_version: null }, { hold_version: "0" }]) {
       expect(parseCollaborationMentionTargets({ ...candidates, targets: [{ ...target, ...patch }] })).toBeNull();
     }
-    const hidden = { target_id: null, kind: "agent", resource_id: id(5), state: "blocked", code: "target_unavailable", command_id: null, group_id: null, hold_reason: null, hold_version: null };
-    const preview = { protocol_version: 2, issue_id: id(3), lifecycle_epoch: "1", targets: [hidden], recipients: [] };
-    expect(parseCollaborationTriggerPreview(preview)?.targets[0]?.hold_version).toBeNull();
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...hidden, hold_version: "1" }] })).toBeNull();
-    expect(parseCollaborationTriggerPreview({ ...preview, targets: [{ ...hidden, hold_reason: "grant_required" }] })).toBeNull();
+  });
+
+  it("retains historical unavailable target receipts without exposing hold details", () => {
+    const hidden = { target_id: null, kind: "agent", resource_id: id(5), state: "blocked", code: "target_unavailable", command_id: null, hold_reason: null, hold_version: null };
+    const receipt = { status: 201, code: "comment_created", protocol_version: 2, issue_id: id(3), comment_id: id(2), comment_revision: "1", event_id: id(7), event_seq: "9", targets: [hidden] };
+    expect(parseCollaborationCommentReceipt(receipt)?.targets[0]?.hold_version).toBeNull();
+    for (const patch of [{ hold_reason: "grant_required" }, { hold_version: "1" }]) {
+      expect(parseCollaborationCommentReceipt({ ...receipt, targets: [{ ...hidden, ...patch }] })).toBeNull();
+    }
   });
 
   it("keeps an unchanged edit receipt without inventing an event or weakening changed receipts", () => {

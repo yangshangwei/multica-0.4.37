@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient, ApiError } from "./client";
 import { setSchemaLogger } from "./schema";
@@ -62,11 +63,6 @@ const mutations = [
     body: { ...expectedVersions, expected_status: "in_progress", status_options_version: statusOptionsVersion, submission_id: issueId, target_user_id: targetUserId, note: "PRIVATE_REVISION" },
   },
   {
-    name: "AI policy", route: "ai-policy",
-    invoke: (client: ApiClient, signal?: AbortSignal) => client.changeCollaborationAIPolicy(issueId, { ...input, aiPolicy: "manual" }, { signal }),
-    body: { ...expectedVersions, ai_policy: "manual" },
-  },
-  {
     name: "exact result acceptance", route: "lifecycle",
     invoke: (client: ApiClient, signal?: AbortSignal) => client.changeCollaborationLifecycle(issueId, { ...input, action: "complete", status: "done", statusOptionsVersion, submissionId: targetUserId }, { signal }),
     body: { ...expectedVersions, action: "complete", status: "done", status_options_version: statusOptionsVersion, submission_id: targetUserId },
@@ -120,7 +116,7 @@ afterEach(() => {
 it.each(mutations)("sends $name with the original key and string versions in account scope", async ({ invoke, route, body, method }) => {
   setCurrentWorkspace("unrelated-workspace", targetUserId);
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(receipt));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   client.setToken("test-only-token");
   const controller = new AbortController();
@@ -143,7 +139,7 @@ it.each(mutations)("sends $name with the original key and string versions in acc
 it.each(["participant_left", "forbidden", "stale_revision"])("reads the original %s receipt after leaving without a write context", async (code) => {
   setCurrentWorkspace("unrelated-workspace", targetUserId);
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ...receipt, code }));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   client.setToken("test-only-token");
   await expect(client.getCollaborationOperation(issueId, "original/request?key")).resolves.toEqual({ ...receipt, code });
@@ -164,7 +160,7 @@ it("keeps the same key and payload when retrying an unknown then refused operati
     .mockRejectedValueOnce(new TypeError("Network unavailable"))
     .mockResolvedValueOnce(jsonResponse({ error: "Changed", code: "stale_revision", collaboration_revision: "9007199254740999" }, 409))
     .mockResolvedValueOnce(jsonResponse({ error: "Changed", code: "stale_revision", collaboration_revision: "9007199254740999" }, 409));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const handoff = { ...input, targetUserId, purpose: "transfer" as const, note: "Original note" };
   await expect(client.createCollaborationHandoff(issueId, handoff)).rejects.toThrow("Network unavailable");
@@ -189,7 +185,7 @@ it.each([
 ])("preserves the committed $code POST receipt while stripping private error fields", async ({ code, status }) => {
   const error = vi.fn();
   const refusal = { code, status, collaboration_revision: "9007199254740999" };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ...refusal, error: "PRIVATE_ERROR", note: "PRIVATE_RESULT" }, status)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ ...refusal, error: "PRIVATE_ERROR", note: "PRIVATE_RESULT" }, status))));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, error } });
   await expect(client.submitCollaborationAcceptance(issueId, { ...input, expectedStatus: "in_review", statusOptionsVersion,
     note: "Result", basis: "Checks" })).resolves.toEqual(refusal);
@@ -197,15 +193,15 @@ it.each([
 });
 
 it("keeps original-operation GET denials outside the POST refusal boundary", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code: "forbidden", status: 403, collaboration_revision: "2" }, 403)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ code: "forbidden", status: 403, collaboration_revision: "2" }, 403))));
   const client = new ApiClient("https://api.example.test");
   await expect(client.getCollaborationOperation(issueId, input.requestId)).rejects.toMatchObject({ status: 403, body: undefined });
 });
 
 it("returns unavailable for a contradictory declared POST receipt without exposing private fields", async () => {
   const error = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code: "attachment_not_found", status: 403,
-    collaboration_revision: "2", note: "PRIVATE_RESULT" }, 404)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ code: "attachment_not_found", status: 403,
+    collaboration_revision: "2", note: "PRIVATE_RESULT" }, 404))));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, error } });
   await expect(client.submitCollaborationAcceptance(issueId, { ...input, expectedStatus: "in_review", statusOptionsVersion,
     note: "Result", basis: "Checks" })).resolves.toBeNull();
@@ -219,7 +215,7 @@ it.each(operations)("returns null for malformed $name JSON or receipts without l
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response("PRIVATE_INVALID_JSON"))
     .mockResolvedValueOnce(jsonResponse({ code: "PRIVATE_CODE", collaboration_revision: "PRIVATE_REVISION" }));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   await expect(invoke(client)).resolves.toBeNull();
   await expect(invoke(client)).resolves.toBeNull();
@@ -230,7 +226,7 @@ it.each(operations)("returns null for malformed $name JSON or receipts without l
 it.each(operations)("keeps $name HTTP rejection codes and original revision out of logs", async ({ invoke }) => {
   const error = vi.fn();
   const body = { error: "PRIVATE_ERROR", code: "target_unavailable", collaboration_revision: "9007199254740999", note: "PRIVATE_NOTE" };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(body, 409)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse(body, 409))));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, error } });
   const result = invoke(client);
   await expect(result).rejects.toBeInstanceOf(ApiError);
@@ -246,7 +242,7 @@ it.each(operations)("discards $name results after a credential change during par
   const parsing = deferred<void>();
   const response = new Response();
   vi.spyOn(response, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const client = new ApiClient("https://api.example.test");
   client.setToken("first-account");
   const result = expect(invoke(client)).rejects.toMatchObject({ name: "AbortError" });
@@ -259,7 +255,7 @@ it.each(operations)("discards $name results after a credential change during par
 it.each(operations.flatMap((operation) => [401, 403].map((status) => ({ ...operation, status }))))("discards stale $name $status responses without rejecting the new account", async ({ status, invoke }) => {
   const response = deferred<Response>();
   const onUnauthorized = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(response.promise));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(response.promise)));
   const client = new ApiClient("https://api.example.test", { onUnauthorized });
   client.setToken("first-account");
   const result = expect(invoke(client)).rejects.toMatchObject({ name: "AbortError" });
@@ -274,7 +270,7 @@ it.each(operations.flatMap((operation) => ["caller cancellation", "server switch
   const parsing = deferred<void>();
   const response = new Response();
   vi.spyOn(response, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const client = new ApiClient("https://api.example.test");
   const controller = new AbortController();
   const result = expect(invoke(client, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
@@ -294,7 +290,7 @@ it.each([
 ])("preserves edit field omission, explicit clears and ordinary date syntax", async ({ fields, wire }) => {
   const result = { code: "issue_edited", collaboration_revision: "9223372036854775807" };
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(result));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const options = { signal: new AbortController().signal, method: "POST", body: "PRIVATE_REPLACEMENT", headers: { "Idempotency-Key": "wrong-key" } };
   await expect(client.editCollaborationIssue(issueId, { ...input, ...fields }, options)).resolves.toEqual(result);
@@ -309,7 +305,7 @@ it("keeps the original edit after an unknown response or stale-revision refusal"
   const fetchMock = vi.fn()
     .mockRejectedValueOnce(new TypeError("Network unavailable"))
     .mockImplementation(() => Promise.resolve(jsonResponse(failure, 409)));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const edit = { ...input, description: "PRIVATE_ORIGINAL_EDIT", dueDate: null };
   await expect(client.editCollaborationIssue(issueId, edit)).rejects.toThrow("Network unavailable");
@@ -327,7 +323,7 @@ it.each([
   { statusOptionsVersion }, { statusOptionsVersion: undefined },
 ])("rejects status confirmation fields on an ordinary transfer before sending", async (fields) => {
   const fetchMock = vi.fn();
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const handoff = { ...input, targetUserId, purpose: "transfer" as const, note: "Ordinary transfer", ...fields };
   await expect(client.createCollaborationHandoff(issueId, handoff)).rejects.toThrow("Transfer does not accept status confirmation fields");
@@ -339,7 +335,7 @@ it.each(mutations.filter(({ name }) => ["information request", "information retu
     action: "return_information", status_options_version: "b".repeat(64), default_status: "replacement", options: [{ key: "replacement", name: "PRIVATE_OPTION", category: "in_progress" }],
   } };
   const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(failure, 409)));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   await expect(invoke(client)).rejects.toMatchObject({ status: 409, body: failure });
   expect(fetchMock).toHaveBeenCalledOnce();

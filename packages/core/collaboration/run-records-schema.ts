@@ -4,7 +4,7 @@ import { collaborationAttachmentIds } from "./attachment-schema";
 import { CollaborationExecutionRunSchema } from "./execution-schema";
 import { collaborationTextByteLength } from "./text-limits";
 import { nonnegativeVersion, positiveVersion } from "./version";
-import { collaborationResourceExecutionFields } from "./resource-schema";
+import { CollaborationExecutionModeSchema } from "./execution-schema";
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 const recordId = z.string().min(1).max(200);
@@ -69,7 +69,8 @@ const preparation = z.object({
 export const CollaborationRunRecordsSchema = z.object({
   protocol_version: z.literal(1), issue_id: uuid, run: CollaborationExecutionRunSchema,
   resource: z.object({
-    ...collaborationResourceExecutionFields,
+    execution_mode: CollaborationExecutionModeSchema.optional(), agent_owner_user_id: uuid.optional(),
+    provider_version: z.string().min(1).max(128).nullable().optional(),
     agent_id: uuid, runtime_id: uuid, resource_owner_user_id: uuid, execution_workspace_id: uuid, grant_id: uuid,
     provider: recordedName.nullable(), model: recordedName.nullable(), account_source: z.literal("runtime_configuration").nullable(),
   }),

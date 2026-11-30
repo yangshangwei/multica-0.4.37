@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,8 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -21,7 +18,6 @@ import (
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/testutil"
 	"github.com/multica-ai/multica/server/internal/util"
-	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 const collaborationSquadFakeArg = "__multica_collaboration_squad_fake"
@@ -166,116 +162,4 @@ func registerCollaborationRouteSquad(t *testing.T, f *collaborationRouteFixture)
 		consentCollaborationRouteTarget(t, &copy)
 	}
 	return squad, member
-}
-
-func TestCollaborationSquadCapacityOneRoutesLinux(t *testing.T) {
-	if runtime.GOOS != "linux" || os.Getenv("MULTICA_RUN_COLLAB_RUNTIME_E2E") != "1" {
-		t.Skip("requires explicit Linux namespace integration environment")
-	}
-	f := newCollaborationRouteFixture(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
-	t.Cleanup(cancel)
-	squad, _ := registerCollaborationRouteSquad(t, f)
-	base := "/api/collaboration/issues/" + f.issue
-	comment := func(text string) service.CollaborationCommentReceipt {
-		t.Helper()
-		var receipt service.CollaborationCommentReceipt
-		f.managed.request(t, f.contributorToken, false, http.MethodPost, base+"/comments", map[string]any{
-			"expected_lifecycle_epoch": "1", "expected_participant_epoch": "1", "expected_account_epoch": "1",
-			"content":         "[@Squad](mention://squad/" + squad + ") " + text,
-			"target_versions": []map[string]string{{"target_id": f.target, "expected_target_epoch": "1", "expected_config_version": "1"}},
-		}, nil).Want(http.StatusCreated).JSON(&receipt)
-		return receipt
-	}
-	input := comment("Review using the squad")
-	if len(input.Targets) != 1 || !input.Targets[0].CommandID.Valid {
-		t.Fatalf("public squad mention did not enqueue its authorized input: %+v", input)
-	}
-	f.control(t, uuid.NewString(), f.controlBody(t, "resume", "issue"), http.StatusOK)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	controller := collaborationRouteController(t, "succeed", listener.Addr().String())
-	controller.Arguments = []string{collaborationSquadFakeArg, listener.Addr().String()}
-	ledger, err := collaborationrun.OpenLedger(filepath.Join(t.TempDir(), "ledger"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	client, err := collaborationrun.NewClient(f.server.URL, f.binding.DaemonToken, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := protocol.CollaborationRunClaimRequest{ProtocolVersion: protocol.CollaborationRuntimeProtocolVersion, DeploymentID: f.deployment,
-		InstallationID: f.installationID, RuntimeID: f.runtime, BindingID: f.binding.BindingID, BindingEpoch: f.binding.BindingEpoch, Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	seen := map[string]bool{}
-	joinedID, cancelledID := "", ""
-	for _, step := range []string{"leader", "member", "continuation"} {
-		list, err := client.List(ctx, f.runtime)
-		if err != nil || len(list.RunIDs) == 0 {
-			t.Fatalf("%s was not queued: %+v %v", step, list, err)
-		}
-		run := list.RunIDs[0]
-		if seen[run] {
-			t.Fatal("continuation reopened a sealed run")
-		}
-		seen[run] = true
-		done := make(chan error, 1)
-		go func() {
-			done <- (&collaborationrun.Runner{Ledger: ledger, Client: client, Controller: controller}).Run(ctx, run, request)
-		}()
-		_ = listener.(*net.TCPListener).SetDeadline(time.Now().Add(25 * time.Second))
-		connection, err := listener.Accept()
-		if err != nil {
-			t.Fatalf("%s provider failed to reach the business API: %v", step, err)
-		}
-		var observed service.CollaborationRuntimeContext
-		if err = json.NewDecoder(connection).Decode(&observed); err != nil {
-			t.Fatal(err)
-		}
-		expectedInputs := 1
-		if step == "continuation" {
-			expectedInputs = 2
-		}
-		if observed.StepKind != step || observed.Identity.RunID != run || observed.Identity.TargetID != f.target || len(observed.Inputs) != expectedInputs ||
-			observed.Inputs[0].AuthorUserID != f.contributor || f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_runtime_reservation WHERE released_at IS NULL`) != 1 {
-			t.Fatalf("%s lost identity, authorship or capacity: %+v", step, observed)
-		}
-		if step == "leader" {
-			joined, cancelled := comment("Include this followup in the next leader turn"), comment("Cancel this unread followup")
-			if len(joined.Targets) != 1 || joined.Targets[0].Code != "command_joined_squad" || len(cancelled.Targets) != 1 || cancelled.Targets[0].Code != "command_joined_squad" {
-				t.Fatalf("public human followup did not join the live squad: %+v %+v", joined, cancelled)
-			}
-			joinedID, cancelledID = util.UUIDToString(joined.Targets[0].CommandID), util.UUIDToString(cancelled.Targets[0].CommandID)
-			f.managed.request(t, f.contributorToken, false, http.MethodPost, base+"/commands/"+cancelledID+"/cancel", map[string]string{
-				"target_id": f.target, "expected_lifecycle_epoch": "1", "expected_participant_epoch": "1", "expected_account_epoch": "1", "expected_collaboration_revision": "1",
-			}, nil).Want(http.StatusOK)
-			var detail struct {
-				Execution service.CollaborationExecutionView `json:"execution"`
-			}
-			f.managed.request(t, f.ownerToken, false, http.MethodGet, base, nil, nil).Want(http.StatusOK).JSON(&detail)
-			if detail.Execution.ProtocolVersion != 5 || len(detail.Execution.Groups) != 1 || len(detail.Execution.Groups[0].UnreadInputs) != 1 ||
-				detail.Execution.Groups[0].UnreadInputs[0].CommandID != joinedID || detail.Execution.Groups[0].QueuedContinuationRunID == nil {
-				t.Fatalf("public v5 read lost unread/consumed distinction: %+v", detail.Execution)
-			}
-		}
-		if step == "continuation" && (observed.Inputs[1].CommandID != joinedID || observed.Inputs[1].CommandID == cancelledID) {
-			t.Fatal("continuation consumed cancelled input or lost the joined followup")
-		}
-		_, _ = connection.Write([]byte{1})
-		_ = connection.Close()
-		if err = <-done; err != nil {
-			t.Fatalf("%s did not produce and acknowledge a native sealed proof: %v", step, err)
-		}
-		if f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_runtime_reservation WHERE released_at IS NULL`) != 0 {
-			t.Fatalf("%s native proof retained its physical slot", step)
-		}
-	}
-	if f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_execution_group WHERE session_id=$1 AND state='succeeded' AND settled_at IS NOT NULL`, f.session) != 1 ||
-		f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id IN ($1,$2) AND state='succeeded'`, input.Targets[0].CommandID, joinedID) != 2 ||
-		f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled'`, cancelledID) != 1 ||
-		f.managed.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE session_id=$1 AND proof_state='exited_proven' AND settled_at IS NOT NULL`, f.session) != 3 {
-		t.Fatal("the final leader result or complete per-run proof ledger was lost")
-	}
 }
