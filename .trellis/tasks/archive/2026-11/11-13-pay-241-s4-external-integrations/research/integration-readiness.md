@@ -145,7 +145,7 @@ Existing regression entry points (identified, **not executed**):
 
 Read and applicable: root `AGENTS.md`/`CLAUDE.md`; `.trellis/workflow.md`; `.trellis/spec/server/index.md`, `security-boundaries.md`, `delivery-evidence-observation.md`, `controlled-artifact-execution.md`, `verification-environment.md`. Observe-only PR/artifact results are not authorizations; local-synthetic packaging is not deployment. Verification must bind real environment/source and retain failed runs.
 
-Adjacent boundary: `.trellis/tasks/11-10-git-engineering-material-workflow/design.md:13` and `:155` keep Git material publishing, requirement merge and D8 orchestration in their existing task. Multica human decisions and native Git actions retain different actual actors; no bot impersonation, protection disabling or automatic code merge is introduced here.
+Multica human decisions and native Git actions retain different actual actors; no bot impersonation, protection disabling or automatic code merge is introduced here.
 
 No external documentation was fetched. First-party API references evidenced in local code: GitHub `https://api.github.com`, installation token endpoint and GraphQL (`ghsnapshot/client.go:40`, `:162`, `:216`); repository-browser REST header version `2022-11-28` (`github.go:917`), which is not a GraphQL version guarantee; GitLab token validation `/api/v4/user` (`gitlab.go:205`); Forgejo/Gitea adapter validation (`forgejo.go:184`). Repository Go module declares Go1.26.6 (`server/go.mod:3`). Actual GitLab/Forgejo instance, payment, fulfillment, deployment and metrics versions/contracts remain unknown and must be supplied/verified before use.
 
