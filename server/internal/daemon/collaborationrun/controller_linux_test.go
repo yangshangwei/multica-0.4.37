@@ -3,11 +3,9 @@
 package collaborationrun
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -171,96 +169,4 @@ func runTestAgent() int {
 	var b [1]byte
 	_, _ = conn.Read(b[:])
 	return 0
-}
-
-func TestLinuxNamespaceKillsDetachedDoubleForkAndEarlyStdio(t *testing.T) {
-	for _, natural := range []bool{false, true} {
-		t.Run(fmt.Sprintf("natural=%t", natural), func(t *testing.T) {
-			listener, err := net.Listen("tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer listener.Close()
-			c := testController(t, "tree", listener.Addr().String())
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			proc, err := c.Start(ctx, ProviderInput{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer proc.Stop()
-			connections := make(map[string]net.Conn)
-			for range 2 {
-				if err := listener.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-					t.Fatal(err)
-				}
-				conn, err := listener.Accept()
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer conn.Close()
-				if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-					t.Fatal(err)
-				}
-				role, err := bufio.NewReader(conn).ReadString('\n')
-				if err != nil {
-					t.Fatal(err)
-				}
-				connections[strings.TrimSpace(role)] = conn
-			}
-			if connections["tree"] == nil || connections["orphan"] == nil {
-				t.Fatalf("missing detached process: %v", connections)
-			}
-			finished := make(chan error, 1)
-			go func() { _, err := proc.Wait(); finished <- err }()
-			select {
-			case err := <-finished:
-				t.Fatalf("stdio close falsely proved exit: %v", err)
-			default:
-			}
-			if natural {
-				_, err = connections["tree"].Write([]byte("x"))
-			} else {
-				err = proc.Stop()
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case err := <-finished:
-				if err != nil {
-					t.Fatal(err)
-				}
-			case <-ctx.Done():
-				t.Fatal("namespace did not terminate")
-			}
-			var b [1]byte
-			if _, err := connections["orphan"].Read(b[:]); err != io.EOF {
-				t.Fatalf("detached double-fork descendant survived namespace: %v", err)
-			}
-		})
-	}
-}
-
-func TestLinuxNamespaceHidesSupervisorFilesAndDropsPrivileges(t *testing.T) {
-	secret := filepath.Join(t.TempDir(), "supervisor-secret")
-	if err := os.WriteFile(secret, []byte("SUPERVISOR_SENTINEL"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MULTICA_TEST_SUPERVISOR_SECRET", "SUPERVISOR_SENTINEL")
-	c := testController(t, "boundary", secret)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	proc, err := c.Start(ctx, ProviderInput{Identity: testIdentity(), Inputs: []protocol.CollaborationRunInput{{Body: "first"}, {Body: "second"}}, BusinessToken: "only-business-token"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer proc.Stop()
-	result, err := proc.Wait()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.ExitCode != 0 || !strings.Contains(string(result.Output), "two immutable inputs") {
-		t.Fatalf("boundary fixture failed: exit=%d output=%s", result.ExitCode, result.Output)
-	}
 }

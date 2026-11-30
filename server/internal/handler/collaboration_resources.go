@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/collaboration"
 	"github.com/multica-ai/multica/server/internal/service"
-	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
 func collaborationResourceRead(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
@@ -24,17 +23,7 @@ func collaborationResourceRead(w http.ResponseWriter, r *http.Request) (pgtype.U
 }
 
 func (h *Handler) GetCollaborationResources(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	result, err := svc.Resources(r.Context(), issue)
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) GetCollaborationParticipants(w http.ResponseWriter, r *http.Request) {
@@ -52,65 +41,11 @@ func (h *Handler) GetCollaborationParticipants(w http.ResponseWriter, r *http.Re
 }
 
 func (h *Handler) GetCollaborationResourceOptions(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	query := r.URL.Query()
-	if len(query) != 1 || len(query["execution_workspace_id"]) != 1 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_scope"})
-		return
-	}
-	workspace, ok := parseUUIDOrBadRequest(w, query.Get("execution_workspace_id"), "execution_workspace_id")
-	if !ok {
-		return
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	result, err := svc.ResourceOptions(r.Context(), issue, workspace, func(member db.Member, agent db.Agent, runtime db.AgentRuntime, targets []db.AgentInvocationTarget) bool {
-		return memberAllowedToViewAgent(agent, targets, uuidToString(member.UserID), member.Role) &&
-			(canUseRuntimeForAgent(member, runtime) || roleAllowed(member.Role, "owner", "admin"))
-	})
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) GetCollaborationResourceIdentity(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	query := r.URL.Query()
-	for key, values := range query {
-		if (key != "target_id" && key != "agent_id" && key != "proposal_id") || len(values) != 1 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_scope"})
-			return
-		}
-	}
-	target, ok := parseUUIDOrBadRequest(w, query.Get("target_id"), "target_id")
-	if !ok {
-		return
-	}
-	agent, ok := parseUUIDOrBadRequest(w, query.Get("agent_id"), "agent_id")
-	if !ok {
-		return
-	}
-	var proposal pgtype.UUID
-	if query.Has("proposal_id") {
-		proposal, ok = parseUUIDOrBadRequest(w, query.Get("proposal_id"), "proposal_id")
-		if !ok {
-			return
-		}
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	result, err := svc.ResourceIdentity(r.Context(), issue, target, agent, proposal)
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) GetCollaborationResourceOperation(w http.ResponseWriter, r *http.Request) {

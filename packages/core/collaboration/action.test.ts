@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient, setApiInstance } from "../api";
 import { collaborationScope } from "./access";
@@ -22,7 +23,7 @@ describe("collaboration human action recovery", () => {
     const scope = collaborationScope(auth.user.id);
     const receipt = { code: "transferred", collaboration_revision: "9007199254740994" };
     const fetchMock = vi.fn().mockResolvedValue(response(receipt));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     const draft: CollaborationDraft = { scope: { ...scope, issueId }, requestId: key, kind: "operation", payload: action, createdAt: 1 };
     expect(await recoverCollaborationAction(scope, draft)).toEqual(receipt);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -37,7 +38,7 @@ describe("collaboration human action recovery", () => {
       .mockRejectedValueOnce(new TypeError("Connection lost"))
       .mockResolvedValueOnce(response({ code: "operation_not_found", error: "Not found" }, 404))
       .mockResolvedValueOnce(response(receipt));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
     await expect(sendCollaborationAction(scope, issueId, action)).rejects.toThrow();
     const draft: CollaborationDraft = { scope: { ...scope, issueId }, requestId: key, kind: "operation", payload: action, createdAt: 1 };
     expect(await recoverCollaborationAction(scope, draft)).toEqual(receipt);

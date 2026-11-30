@@ -121,7 +121,7 @@ func TestKnowledgeApprovalRequiresCurrentHumanProjectLeadOrAdmin(t *testing.T) {
 }
 
 func TestKnowledgeRequestIDConflictsAcrossOperationKinds(t *testing.T) {
-	for _, kind := range []string{"memory", "command"} {
+	for _, kind := range []string{"memory", "comment"} {
 		for _, knowledgeFirst := range []bool{false, true} {
 			t.Run(kind+"/"+map[bool]string{false: "knowledge_second", true: "knowledge_first"}[knowledgeFirst], func(t *testing.T) {
 				f := newCollaborationMemoryFixture(t)
@@ -133,7 +133,7 @@ func TestKnowledgeRequestIDConflictsAcrossOperationKinds(t *testing.T) {
 					}
 					request := f.request()
 					request.RequestID = p.RequestID
-					_, err := f.svc.SubmitCommand(f.ctx, CollaborationSubmitCommandParams{CollaborationQueueRequest: request, TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "one input"})
+					_, err := f.svc.CreateComment(f.ctx, CollaborationCreateCommentParams{CollaborationQueueRequest: request, CollaborationCommentInput: CollaborationCommentInput{Content: "human namespace fixture"}})
 					return err
 				}
 				if knowledgeFirst {

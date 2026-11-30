@@ -96,7 +96,7 @@ func (confirmation *CollaborationInformationRepairConfirmation) valid() bool {
 
 func informationRepairOptions(ctx context.Context, q *db.Queries, state *informationState, catalog []db.IssueStatus) (CollaborationStatusOptions, error) {
 	out := CollaborationStatusOptions{Action: "repair_information", DefaultStatus: "", Options: []CollaborationStatusOption{}}
-	if !state.Policy.Managed || state.Access.StatusCategory != "blocked" || state.Access.QueueState == "closed" {
+	if !state.Policy.Managed || state.Access.StatusCategory != "blocked" {
 		return out, collaborationError(http.StatusConflict, "information_repair_not_applicable")
 	}
 	if !state.Access.Capabilities.Transfer || !state.Access.Capabilities.ChangeStatus {
@@ -169,7 +169,7 @@ func (s *CollaborationService) RepairInformation(ctx context.Context, p Collabor
 			if err != nil {
 				return CollaborationWorkflowReceipt{}, err
 			}
-			if !state.Policy.Managed || t.access.StatusCategory != "blocked" || t.session.QueueState == "closed" {
+			if !state.Policy.Managed || t.access.StatusCategory != "blocked" {
 				return t.result("information_repair_not_applicable", http.StatusConflict), nil
 			}
 			if state.ContextVersion != p.InformationRepair.ContextVersion || state.RawActive != p.InformationRepair.ActiveRequestID {

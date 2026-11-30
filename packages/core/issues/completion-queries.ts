@@ -191,7 +191,8 @@ export function revokeIssueCompletion(scope: CompletionScope, input: CompletionD
     saveCompletionDraft(draft, options?.storage);
     assertCompletionScope(scope, options?.signal);
     try {
-      const authorization = await getApi().revokeDeliveryCompletionAuthorization(draft.authorizationId!, draft.revocation!.requestKey, draft.revocation!.reason, requestOptions(scope, options));
+      const authorization = await getApi().revokeDeliveryCompletionAuthorization(draft.authorizationId!, draft.revocation!.requestKey, draft.revocation!.reason,
+        { ...requestOptions(scope, options), targetKind: draft.request.target.kind });
       assertCompletionScope(scope, options?.signal);
       const result = acceptAuthorization(scope, draft, authorization, options);
       return result.outcome === "consumed" ? withCurrentIssue(scope, result, options) : result;

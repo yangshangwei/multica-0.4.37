@@ -467,7 +467,7 @@ func (state *informationState) workflow(ctx context.Context, q *db.Queries, cata
 			out.RecordState = state.Block.State
 		}
 	}
-	open := collaboration.NonterminalCategory(state.Access.StatusCategory) && state.Access.QueueState != "closed"
+	open := collaboration.NonterminalCategory(state.Access.StatusCategory)
 	request := state.Access.Capabilities.Transfer && open
 	requestCode := "forbidden"
 	if state.Policy.Managed && state.Access.StatusCategory == "blocked" &&

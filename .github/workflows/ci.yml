@@ -611,7 +611,7 @@ jobs:
   # Preserve the existing required-check name while allowing tests, generated
   # SQL verification, and the vulnerability scan to run independently.
   backend:
-    needs: [backend-tests, sqlc-check, go-vulnerability-scan, collaboration-host-native]
+    needs: [backend-tests, sqlc-check, go-vulnerability-scan, collaboration-retirement-native]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -620,18 +620,18 @@ jobs:
           TEST_RESULT: ${{ needs.backend-tests.result }}
           SQLC_RESULT: ${{ needs.sqlc-check.result }}
           VULNERABILITY_RESULT: ${{ needs.go-vulnerability-scan.result }}
-          COLLABORATION_HOST_RESULT: ${{ needs.collaboration-host-native.result }}
+          COLLABORATION_HOST_RESULT: ${{ needs.collaboration-retirement-native.result }}
         run: |
           echo "backend-tests:        $TEST_RESULT"
           echo "sqlc-check:           $SQLC_RESULT"
           echo "go-vulnerability-scan: $VULNERABILITY_RESULT"
-          echo "collaboration-host-native: $COLLABORATION_HOST_RESULT"
+          echo "collaboration-retirement-native: $COLLABORATION_HOST_RESULT"
           if [ "$TEST_RESULT" != "success" ] || [ "$SQLC_RESULT" != "success" ] || [ "$VULNERABILITY_RESULT" != "success" ] || [ "$COLLABORATION_HOST_RESULT" != "success" ]; then
             echo "::error::backend validation failed"
             exit 1
           fi
 
-  collaboration-host-native:
+  collaboration-retirement-native:
     needs: changes
     strategy:
       fail-fast: false
@@ -661,7 +661,7 @@ jobs:
         if: ${{ needs.changes.outputs.backend == 'true' }}
         shell: bash
         run: node --test scripts/check-collaboration-native-tests.test.mjs
-      - name: Native host lifecycle and recovery
+      - name: Retired collaboration recovery and ordinary host lifecycle
         if: ${{ needs.changes.outputs.backend == 'true' }}
         shell: bash
         run: |
@@ -669,9 +669,9 @@ jobs:
           go version > native-collaboration/runtime.txt
           go env GOOS GOARCH >> native-collaboration/runtime.txt
           if [ "$RUNNER_OS" = "Windows" ]; then
-            go -C server test -json -p 1 -parallel 2 -count=1 -timeout=5m ./pkg/agent ./internal/daemon/collaborationrun ./internal/daemon ./internal/cli -run '^(TestHost|TestCollaborationHost)' | tee native-collaboration/tests.jsonl
+            go -C server test -json -p 1 -parallel 2 -count=1 -timeout=5m ./pkg/agent ./internal/daemon/collaborationrun ./internal/daemon ./internal/cli -run '^(TestHost|TestRetired|TestRunnerRestart|TestRunnerReplaysSameSealedProof|TestCollaborationRestartReservesUnknownMachineCapacity)' | tee native-collaboration/tests.jsonl
           else
-            bash scripts/go-test-with-agent-cli-guard.sh -- go -C server test -json -p 1 -parallel 2 -count=1 -timeout=5m ./pkg/agent ./internal/daemon/collaborationrun ./internal/daemon ./internal/cli -run '^(TestHost|TestCollaborationHost)' | tee native-collaboration/tests.jsonl
+            bash scripts/go-test-with-agent-cli-guard.sh -- go -C server test -json -p 1 -parallel 2 -count=1 -timeout=5m ./pkg/agent ./internal/daemon/collaborationrun ./internal/daemon ./internal/cli -run '^(TestHost|TestRetired|TestRunnerRestart|TestRunnerReplaysSameSealedProof|TestCollaborationRestartReservesUnknownMachineCapacity)' | tee native-collaboration/tests.jsonl
           fi
           node scripts/check-collaboration-native-tests.mjs native-collaboration/tests.jsonl "$RUNNER_OS"
       - name: Retain native verification evidence

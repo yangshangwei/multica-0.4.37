@@ -15,13 +15,11 @@ import (
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/daemon/collaborationrun"
-	"github.com/multica-ai/multica/server/pkg/agent"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
-// CollaborationRunnerConfig is an explicit single-runtime opt-in. Host mode
-// selects an already registered ordinary runtime; legacy bundle settings remain
-// separate and never become an implicit fallback for host execution.
+// CollaborationRunnerConfig preserves legacy configuration decoding solely to
+// locate the original installation ledger for termination and receipt recovery.
 type CollaborationRunnerConfig struct {
 	RuntimeID                  string                                 `json:"runtime_id"`
 	Executable                 string                                 `json:"executable"`
@@ -138,35 +136,12 @@ func (d *Daemon) initializeCollaborationPoller(ctx context.Context) (*collaborat
 	if err != nil {
 		return nil, 0, err
 	}
-	p := &collaborationPoller{daemon: d, config: config, ledger: ledger, controller: &collaborationrun.NamespaceController{Executable: config.Executable, CLIExecutable: config.CLIExecutable, Directory: config.SandboxDirectory, Arguments: config.Arguments, Bundle: config.Bundle}, proofClient: proofClient}
-	var hostErr error
-	if config.Host != nil {
-		p.host, hostErr = d.hostCollaborationExecutor(config)
-		p.controller = nil
-	}
+	p := &collaborationPoller{daemon: d, config: config, ledger: ledger, proofClient: proofClient}
 	reserved := 0
 	for _, entry := range retained {
 		if entry.Unconfirmed {
 			reserved++
 			p.blocked.Store(entry.Identity.RunID, true)
-		}
-	}
-	available := false
-	var probeErr error
-	if config.Host != nil {
-		available = hostErr == nil && p.host != nil && p.host.Probe(ctx) == nil
-	} else {
-		probeErr = p.controller.Probe(ctx)
-		available = probeErr == nil
-	}
-	if d.managed != nil && d.client.managed != nil && available {
-		p.enabled = true
-	} else {
-		var probe *collaborationrun.NamespaceProbeError
-		if errors.As(probeErr, &probe) {
-			d.logger.Warn("collaboration runtime unavailable", "reason", "managed_identity_or_execution_capability_required", "probe_error", probe.Error())
-		} else {
-			d.logger.Warn("collaboration runtime unavailable", "reason", "managed_identity_or_execution_capability_required")
 		}
 	}
 	return p, reserved, nil
@@ -222,195 +197,15 @@ func (p *collaborationPoller) recoverProofs(ctx context.Context) (err error) {
 }
 
 func (p *collaborationPoller) managedClient() (*collaborationrun.Client, protocol.CollaborationRunClaimRequest, error) {
-	d := p.daemon
-	var request protocol.CollaborationRunClaimRequest
-	if d.managed == nil || d.client.managed == nil {
-		return nil, request, collaborationrun.ErrUnsupported
-	}
-	d.managed.mu.Lock()
-	if d.managed.store != nil {
-		request.DeploymentID = d.managed.store.DeploymentID
-		request.InstallationID = d.managed.store.InstallationID
-	}
-	d.managed.mu.Unlock()
-	registry := d.client.managed
-	registry.mu.RLock()
-	scoped, err := registry.workspaceLocked(registry.runtimes[p.config.RuntimeID])
-	var credential ManagedDaemonCredential
-	if err == nil {
-		credential = scoped.credential
-	}
-	registry.mu.RUnlock()
-	if err != nil {
-		return nil, request, err
-	}
-	request.ProtocolVersion = protocol.CollaborationRuntimeProtocolVersion
-	request.RuntimeID = p.config.RuntimeID
-	request.BindingID = credential.BindingID
-	request.BindingEpoch = credential.BindingEpoch
-	request.Containment = protocol.CollaborationContainmentLinuxPIDNamespace
-	if p.config.Host != nil {
-		request.ProtocolVersion = protocol.CollaborationHostRuntimeProtocolVersion
-		request.Containment = protocol.CollaborationContainmentHostProcessSupervision
-	}
-	client, err := collaborationrun.NewClient(d.cfg.ServerBaseURL, credential.DaemonToken, d.client.client.Transport)
-	return client, request, err
+	return nil, protocol.CollaborationRunClaimRequest{}, collaborationrun.ErrUnsupported
 }
 
-// dispatch owns an existing machine slot before the claim. An unknown run keeps
-// that slot and the update barrier; only a known, reaped scope may release it.
+// Shared dispatch is retired. Unknown historical runs reserve their original
+// capacity during initialization and converge only through proof recovery.
 func (p *collaborationPoller) dispatch(pollCtx, runCtx context.Context, slot int, sem chan int, wakeup chan struct{}, wg *sync.WaitGroup) bool {
-	if !p.enabled || !p.active.CompareAndSwap(false, true) {
-		return false
-	}
-	dispatched := false
-	defer func() {
-		if !dispatched {
-			p.active.Store(false)
-		}
-	}()
-	client, request, err := p.managedClient()
-	if err != nil {
-		return false
-	}
-	runtimeConfigEpoch := ""
-	if p.host != nil {
-		entry, found := p.daemon.agents()[p.host.Config.Provider]
-		version, valid := agent.NormalizeHostProviderVersion(p.host.Config.Provider, p.daemon.agentVersion(p.host.Config.Provider))
-		if !found || !valid || entry.Path != p.host.Config.Executable || version != p.host.Config.ProviderVersion {
-			return false
-		}
-		capabilities, err := p.host.Config.Capabilities()
-		if err != nil {
-			return false
-		}
-		registration, err := client.EnsureCapabilities(pollCtx, request, p.config.ExpectedRuntimeConfigEpoch, capabilities)
-		if err != nil {
-			return false
-		}
-		runtimeConfigEpoch = registration.RuntimeConfigEpoch
-		request.PreparationVersion = protocol.CollaborationHostPreparationVersion
-		request.CapabilityDigest, err = protocol.CollaborationRuntimeCapabilityDigest(capabilities)
-		if err != nil {
-			return false
-		}
-	} else if p.config.Bundle != nil {
-		capabilities, err := p.config.Bundle.Capabilities()
-		if err != nil {
-			return false
-		}
-		registration, err := client.EnsureCapabilities(pollCtx, request, p.config.ExpectedRuntimeConfigEpoch, capabilities)
-		if err != nil {
-			return false
-		}
-		runtimeConfigEpoch = registration.RuntimeConfigEpoch
-		request.PreparationVersion = protocol.CollaborationPreparationVersion
-		request.BundleDigest = capabilities.Provider.BundleDigest
-	}
-	candidates, err := client.List(pollCtx, request.RuntimeID)
-	if err != nil {
-		return false
-	}
-	runID := ""
-	for _, id := range candidates.RunIDs {
-		_, busy := p.running.Load(id)
-		if _, blocked := p.blocked.Load(id); !blocked && !busy {
-			runID = id
-			break
-		}
-	}
-	if runID == "" && p.host != nil {
-		retained, err := p.ledger.Retained()
-		if err != nil {
-			return false
-		}
-		for _, entry := range retained {
-			_, busy := p.running.Load(entry.Identity.RunID)
-			if entry.Waiting && entry.RuntimeID == request.RuntimeID && entry.Identity.DeploymentID == request.DeploymentID && entry.Identity.InstallationID == request.InstallationID && !busy {
-				runID = entry.Identity.RunID
-				break
-			}
-		}
-	}
-	if runID == "" {
-		return false
-	}
-	dispatched = true
-	p.running.Store(runID, true)
-	wg.Add(1)
-	p.daemon.activeTasks.Add(1)
-	go func() {
-		defer wg.Done()
-		runner := &collaborationrun.Runner{Ledger: p.ledger, Client: client, Controller: p.controller, Host: p.host, RuntimeConfigEpoch: runtimeConfigEpoch}
-		err := runner.Run(runCtx, runID, request)
-		if errors.Is(err, collaborationrun.ErrUnconfirmed) {
-			p.blocked.Store(runID, true)
-			p.daemon.logger.Warn("collaboration run retains capacity until termination is proven", "run_id", runID)
-		} else {
-			p.daemon.activeTasks.Add(-1)
-			sem <- slot
-			if err != nil {
-				p.daemon.logger.Warn("collaboration run ended with pending recording or proof", "run_id", runID)
-			}
-		}
-		p.running.Delete(runID)
-		if p.host == nil {
-			p.active.Store(false)
-		}
-		signalPollerWakeup(wakeup)
-	}()
-	if p.host != nil {
-		p.active.Store(false)
-	}
-	return true
+	return false
 }
 
 func (d *Daemon) hostCollaborationExecutor(config *CollaborationRunnerConfig) (*collaborationrun.HostExecutor, error) {
-	if config.Host == nil || config.Host.Validate() != nil {
-		return nil, collaborationrun.ErrUnsupported
-	}
-	host := *config.Host
-	host.ProviderVersion, _ = agent.NormalizeHostProviderVersion(host.Provider, host.ProviderVersion)
-	if _, custom := d.customProfileLaunchForRuntime(config.RuntimeID); custom {
-		return nil, collaborationrun.ErrUnsupported
-	}
-	entry, found := d.agents()[host.Provider]
-	version, valid := agent.NormalizeHostProviderVersion(host.Provider, d.agentVersion(host.Provider))
-	if !found || !valid || !filepath.IsAbs(entry.Path) || version != host.ProviderVersion {
-		return nil, collaborationrun.ErrUnsupported
-	}
-	host.Executable, host.DefaultModel = entry.Path, entry.Model
-	switch host.Provider {
-	case "claude":
-		host.ExtraArgs = append([]string(nil), d.cfg.ClaudeArgs...)
-	case "codex":
-		host.ExtraArgs = append([]string(nil), d.cfg.CodexArgs...)
-	}
-	cliExecutable := config.CLIExecutable
-	if cliExecutable == "" {
-		var err error
-		cliExecutable, err = resolveSelfExecutable()
-		if err != nil {
-			return nil, err
-		}
-	}
-	h := &collaborationrun.HostExecutor{Config: &host, Directory: config.WorkspaceDirectory, CLIExecutable: cliExecutable, Logger: d.logger,
-		Options: agent.ExecOptions{Timeout: d.cfg.AgentTimeout, SemanticInactivityTimeout: d.cfg.CodexSemanticInactivityTimeout,
-			FirstTurnNoProgressTimeout: d.cfg.CodexFirstTurnNoProgressTimeout, HandshakeTimeout: d.cfg.CodexHandshakeTimeout,
-			ThreadHandshakeTimeout: d.cfg.CodexThreadHandshakeTimeout}}
-	if host.Provider == "opencode" {
-		h.Options.IdleWatchdogTimeout = d.cfg.OpenCodeIdleWatchdog
-	}
-	h.Watchdog = func(ctx context.Context, activity *collaborationrun.HostActivity, cancel context.CancelFunc, messages <-chan agent.Message) {
-		window := d.cfg.AgentIdleWatchdog
-		if window <= 0 {
-			return
-		}
-		if override := h.Options.IdleWatchdogTimeout; override > 0 && override < window {
-			window = override
-		}
-		d.runIdleWatchdog(ctx, window, d.cfg.AgentToolWatchdog, &activity.LastActivity, &activity.InFlightTools, &activity.WatchdogFired,
-			&activity.WatchdogThreshold, cancel, messages, d.logger, config.RuntimeID)
-	}
-	return h, nil
+	return nil, collaborationrun.ErrUnsupported
 }

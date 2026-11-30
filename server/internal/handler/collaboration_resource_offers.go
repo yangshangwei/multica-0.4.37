@@ -1,18 +1,12 @@
 package handler
 
 import (
-	"bytes"
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
-	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/collaboration"
-	"github.com/multica-ai/multica/server/internal/iteration"
 	"github.com/multica-ai/multica/server/internal/service"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -23,26 +17,7 @@ func collaborationOfferInventoryVisible(member db.Member, agent db.Agent, runtim
 }
 
 func (h *Handler) GetCollaborationResourceOfferOptions(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(query) != 1 || len(query["execution_workspace_id"]) != 1 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_scope"})
-		return
-	}
-	workspace, ok := parseUUIDOrBadRequest(w, query.Get("execution_workspace_id"), "execution_workspace_id")
-	if !ok {
-		return
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	result, err := svc.ResourceOfferOptions(r.Context(), issue, workspace, collaborationOfferInventoryVisible)
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+	h.retiredCollaborationAI(w, r)
 }
 
 type collaborationResourceOfferCursor struct {
@@ -53,91 +28,11 @@ type collaborationResourceOfferCursor struct {
 }
 
 func (h *Handler) ListCollaborationResourceOffers(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	principal, _ := collaboration.PrincipalFromContext(r.Context())
-	viewer, ok := parseUUIDOrBadRequest(w, principal.UserID, "viewer_id")
-	if !ok {
-		return
-	}
-	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_offer_query"})
-		return
-	}
-	for key, values := range query {
-		if len(values) != 1 || key != "limit" && key != "cursor" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_offer_query"})
-			return
-		}
-	}
-	p := service.CollaborationResourceOfferQuery{Limit: 50}
-	if query.Has("limit") {
-		limit, err := strconv.Atoi(query.Get("limit"))
-		if err != nil || limit < 1 || limit > 100 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_limit"})
-			return
-		}
-		p.Limit = limit
-	}
-	if query.Has("cursor") {
-		raw := query.Get("cursor")
-		if len(raw) == 0 || len(raw) > 512 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_cursor"})
-			return
-		}
-		data, err := base64.RawURLEncoding.Strict().DecodeString(raw)
-		var cursor collaborationResourceOfferCursor
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.DisallowUnknownFields()
-		if err != nil || base64.RawURLEncoding.EncodeToString(data) != raw || iteration.ValidateObjectJSON(data) != nil || decoder.Decode(&cursor) != nil ||
-			cursor.IssueID != issue || cursor.ViewerID != viewer || !cursor.BeforeID.Valid || cursor.BeforeCreatedAt.IsZero() {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_cursor"})
-			return
-		}
-		p.BeforeCreatedAt, p.BeforeID = pgtype.Timestamptz{Time: cursor.BeforeCreatedAt, Valid: true}, cursor.BeforeID
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	page, err := svc.ListResourceOffers(r.Context(), issue, p)
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	if page.HasMore && len(page.Items) > 0 {
-		last := page.Items[len(page.Items)-1]
-		data, err := json.Marshal(collaborationResourceOfferCursor{IssueID: issue, ViewerID: viewer, BeforeCreatedAt: last.CreatedAt, BeforeID: last.OfferID})
-		if err != nil {
-			writeCollaborationError(w, err)
-			return
-		}
-		cursor := base64.RawURLEncoding.EncodeToString(data)
-		page.NextCursor = &cursor
-	}
-	writeJSON(w, http.StatusOK, page)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) GetCollaborationResourceOffer(w http.ResponseWriter, r *http.Request) {
-	issue, ok := collaborationResourceRead(w, r)
-	if !ok {
-		return
-	}
-	if r.URL.RawQuery != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_resource_scope"})
-		return
-	}
-	offer, ok := parseUUIDOrBadRequest(w, chi.URLParam(r, "offerId"), "offer_id")
-	if !ok {
-		return
-	}
-	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	result, err := svc.GetResourceOffer(r.Context(), issue, offer)
-	if err != nil {
-		writeCollaborationError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+	h.retiredCollaborationAI(w, r)
 }
 
 func prepareCollaborationResourceOfferWrite(w http.ResponseWriter, r *http.Request) bool {

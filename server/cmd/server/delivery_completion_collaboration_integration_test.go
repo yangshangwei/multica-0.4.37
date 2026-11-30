@@ -391,7 +391,7 @@ func TestDeliveryCompletionCollaborationRouterActualSourceAndRecovery(t *testing
 			if beforeRevision != req.Target.ExpectedIssueRevision || afterRevision <= beforeRevision || operation != req.OperationID || status != "done" {
 				t.Fatal("actual completed version and original grant did not commit together")
 			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='closed'`, f.parent) != 1 {
+			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='paused'`, f.parent) != 1 {
 				t.Fatal("real collaboration lifecycle did not close")
 			}
 			var collaborationOperation, adminOperation, resultSubmission pgtype.UUID

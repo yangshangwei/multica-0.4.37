@@ -56,6 +56,20 @@ func newCollaborationFixture(t *testing.T) *collaborationFixture {
 	// Services own the rows created below. Test cleanup stays scoped to these
 	// fixture accounts/workspace and runs before their parent fixture cleanup.
 	fx.Cleanup(t, `DELETE FROM collaboration_account_fence WHERE user_id=ANY($1::uuid[])`, []string{creator, handler, outsider})
+	// Some retention tests delete the source issue before teardown. Its immutable
+	// creation event still identifies this fixture's outbox even after that delete.
+	// Drain only these fixture-owned rows so a later relay test cannot see orphans.
+	t.Cleanup(func() {
+		_, err := pool.Exec(context.Background(), `WITH sources AS MATERIALIZED (
+			SELECT issue_id FROM collaboration_event WHERE actor_user_id=ANY($1::uuid[])
+		), notifications AS (
+			DELETE FROM collaboration_notification WHERE issue_id IN (SELECT issue_id FROM sources)
+		)
+		DELETE FROM collaboration_event WHERE issue_id IN (SELECT issue_id FROM sources)`, []string{creator, handler, outsider})
+		if err != nil {
+			t.Errorf("clean fixture collaboration outbox: %v", err)
+		}
+	})
 	for _, table := range []string{"issue", "issue_collaboration", "issue_participant", "collaboration_session", "collaboration_event", "collaboration_notification"} {
 		if table == "issue" {
 			fx.Cleanup(t, `DELETE FROM issue WHERE workspace_id=$1`, workspace)

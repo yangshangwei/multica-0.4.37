@@ -54,13 +54,7 @@ func TestCollaborationCompletionPreviewManagedSubmission(t *testing.T) {
 		if observation.Verdict != "pass" || observation.IssueID != f.stage.child || observation.IssueRevision != child.Revision || observation.ApprovalID != request.ApprovalID || observation.ExecutionID != util.UUIDToString(artifact.ExecutionID) || observation.SourceRevision != artifact.SourceRevision || observation.ObservedHeadSHA != f.stage.head || observation.SpecDigest != artifact.SpecDigest || observation.ArtifactDigest != artifact.OutputArtifactDigest || observation.ReceiptDigest != artifact.ReceiptDigest || observation.ValidUntil == nil || observation.ObservedAt.IsZero() || observation.ObservedAt.After(out.CheckedAt) {
 			t.Fatalf("preview lost the current canonical artifact observation: %+v", observation)
 		}
-		release, err := f.svc.Queries.GetCollaborationStageReviewHead(f.ctx, db.GetCollaborationStageReviewHeadParams{IssueID: f.issue.Issue.ID, CandidateID: f.candidate.CandidateID, Step: "release"})
-		if err != nil || !release.ExpiresAt.Valid {
-			t.Fatalf("original real release approval unavailable: %v", err)
-		}
-		// The default fixture's one-minute release is its earliest stage approval.
-		// Preserve the exact saved horizon; a preview cannot renew that signature.
-		until := release.ExpiresAt.Time
+		until := *observation.ValidUntil
 		for _, horizon := range []time.Time{*observation.ValidUntil, completionRequestCredential(f.ctx).Principal.ExpiresAt} {
 			if horizon.Before(until) {
 				until = horizon
@@ -170,11 +164,13 @@ func completionPreviewSubmissionFixture(t *testing.T, mode string) (*stageExecut
 	if err != nil {
 		t.Fatal(err)
 	}
-	writer := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{actor: util.MustParseUUID(f.creator), access: access}}
+	writer := &collaborationWorkflowTx{actor: util.MustParseUUID(f.creator), access: access}
 	request := CollaborationCompletionPreviewRequest{SourceIssueID: f.stage.child, ApprovalID: util.UUIDToString(f.stage.artifact.ApprovalID), Target: completionCollaborationTargetFromWorkflow(writer, params)}
-	bound, err := f.svc.Queries.GetCollaborationStageSubmission(f.ctx, db.GetCollaborationStageSubmissionParams{IssueID: f.issue.Issue.ID, SubmissionID: submission})
-	if err != nil || request.Target.Validate() != nil || request.Target.Kind != "collaboration_submission" || request.Target.SubmissionID == nil || *request.Target.SubmissionID != util.UUIDToString(submission) || request.Target.ExpectedIssueRevision != access.Issue.Revision || access.Issue.Status != "in_review" || bound.SubmissionID != submission || bound.IssueID != access.Issue.ID || bound.WorkspaceID != access.Issue.WorkspaceID || bound.LifecycleEpoch != access.LifecycleEpoch || bound.CandidateID != f.candidate.CandidateID || bound.CandidateVersion != f.candidate.Version || !bound.OperationID.Valid || bound.ActorUserID != util.MustParseUUID(f.handler) {
-		t.Fatalf("setup did not retain the real current verification submission and exact target: bound=%+v target=%+v err=%v", bound, request.Target, err)
+	if request.Target.Validate() != nil || request.Target.Kind != "collaboration_submission" || request.Target.SubmissionID == nil || *request.Target.SubmissionID != util.UUIDToString(submission) || request.Target.ExpectedIssueRevision != access.Issue.Revision || access.Issue.Status != "in_review" {
+		t.Fatalf("setup lost the real human submission target: %+v", request.Target)
+	}
+	if n := f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE id=$1 AND issue_id=$2`, submission, f.issue.Issue.ID); n != 1 {
+		t.Fatal("missing human submission")
 	}
 	for table, count := range completionPreviewDurableCounts(t, f) {
 		if count != 0 {
@@ -182,27 +178,7 @@ func completionPreviewSubmissionFixture(t *testing.T, mode string) (*stageExecut
 		}
 	}
 	completionCandidatesNoWrites(t, f.stage)
-	adapterState := func() []byte {
-		f.source.mu.Lock()
-		defer f.source.mu.Unlock()
-		state := struct {
-			Calls  int                      `json:"calls"`
-			Target StageExecutionTarget     `json:"target"`
-			Last   StageExecutionInvocation `json:"last"`
-		}{f.source.calls, f.source.target, f.source.last}
-		raw, err := json.Marshal(state)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	before := adapterState()
-	t.Cleanup(func() {
-		after := adapterState()
-		if !reflect.DeepEqual(after, before) {
-			t.Errorf("preview changed the controlled adapter's actual call/target/invocation state: before_sha256=%s after_sha256=%s", hexHash(before), hexHash(after))
-		}
-	})
+
 	return f, request
 }
 

@@ -1,13 +1,10 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 func TestCollaborationCommandHistoryReasonPreservesNullableValues(t *testing.T) {
@@ -43,22 +40,9 @@ func TestCollaborationCommandHistoryReasonFromSucceededManagedCommand(t *testing
 	f := newManagedCollaborationFixture(t)
 	input := f.submitManaged(t, f.creator, "managed command with no terminal reason")
 	f.resumeManaged(t)
-	runID, _, claim := f.claimManaged(t)
-	nonce := uuid.NewString()
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{
-		Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: nonce, Containment: protocol.CollaborationContainmentLinuxPIDNamespace,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, protocol.CollaborationRunOutcome{
-		Identity: claim.Identity, EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: nonce, Outcome: "success", Body: "completed without a reason",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, nonce)); err != nil {
-		t.Fatal(err)
-	}
+	f.claimManaged(t)
+	f.fx.Exec(t, `UPDATE collaboration_command SET state='succeeded',reason='' WHERE id=$1`, input.CommandID)
+	var err error
 	var state string
 	var reason pgtype.Text
 	f.fx.QueryRow(t, `SELECT state,reason FROM collaboration_command WHERE id=$1 AND session_id=$2`, input.CommandID, f.issue.SessionID).Scan(&state, &reason)

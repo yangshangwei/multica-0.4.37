@@ -3,12 +3,12 @@
 ## 1. Scope / Trigger
 
 Apply to `packages/core/collaboration`, shared collaboration views and the
-`/account` route. The surface includes account records, resource/participant
+`/account` route. The surface includes account records, participant
 forms, gated creation and controlled attachment delivery. Source-page routing,
 fields, iterations and discussion editing follow the shared
 [source/editing contract](../../server/collaboration-source-editing.md).
-General AI execution and full product acceptance retain their separate gates.
-Formal results, exact initiator decisions and manual policy follow
+Shared collaboration execution is permanently retired; [human delivery](../../server/collaboration-human-delivery.md) owns client negotiation and compatibility.
+Formal results, exact initiator decisions and historical knowledge exclusion follow
 [the delivery contract](../../server/collaboration-delivery.md); shared layout and
 disclosure behavior follow [the detail contract](../../views/frontend/collaboration-detail.md).
 The independent account notification page, recipient filters, view markers and
@@ -21,7 +21,7 @@ retained notification return state follow
 draft/operation helpers bind reads and writes to Server, viewer and access epoch.
 `AccountWorkbenchPage` is shared by Web and Desktop; platform adapters own routes.
 `GET /api/collaboration/issues/{id}/activity` supplies cursor-based activity.
-Cancellation and Switch recover by GET with the original request key.
+Human operations recover by GET with the original request key. Retired execution intents never auto-POST.
 Creation and upload also have original-key GETs before an issue UUID is known.
 The source picker, private draft/byte API and native capability signatures are
 defined in [collaboration content](../../server/collaboration-content.md).
@@ -30,8 +30,7 @@ Account/issue subscriptions follow [collaboration realtime](../../server/collabo
 `delivery-schema.ts` is a pure schema leaf for submission/decision/policy and
 content-free `delivery_confirmation`. `collaborationDeliveryHistoryOptions` uses
 a protected infinite Query; `deriveCollaborationDetailState` owns stage and
-primary/secondary actions, and `collaborationHasAIActivity` owns facts-based
-console presence. `useCollaborationDeliveryForm(scope, "result")` is separate
+primary/secondary human actions. No execution console remains. `useCollaborationDeliveryForm(scope, "result")` is separate
 from `"comment"`; result intents carry the exact `deliveryDraftId`.
 
 ## 3. Contracts

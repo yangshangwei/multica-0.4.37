@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
-func informationPendingSnapshot(t *testing.T, f *stageExecutionFixture) string {
+func informationPendingSnapshot(t *testing.T, f *collaborationStageFixture) string {
 	t.Helper()
 	var value string
 	f.fx.QueryRow(t, `SELECT jsonb_build_object(
@@ -25,15 +26,16 @@ func informationPendingSnapshot(t *testing.T, f *stageExecutionFixture) string {
 
 func TestCollaborationInformationRepairPreservesPendingSubmission(t *testing.T) {
 	t.Setenv("MULTICA_AUTH_MODE", "legacy")
-	f := newStageCompletionFixture(t)
+	f := newCollaborationStageFixture(t)
+	f.revise(t, true)
 	t.Cleanup(func() { f.fx.Exec(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID) })
-	submission := stageCompletionSubmit(t, f)
+	submission := informationRepairSubmission(t, f)
 	id := f.issue.Issue.ID
-	if _, err := f.svc.RequestInformation(f.ctx, informationTestAsk(t, f.svc, id, f.ctx, f.stage.qa)); err != nil {
+	if _, err := f.svc.RequestInformation(f.ctx, informationTestAsk(t, f.svc, id, f.ctx, f.qa)); err != nil {
 		t.Fatal(err)
 	}
 	before := informationPendingSnapshot(t, f)
-	options, err := f.svc.StatusOptions(f.stage.qaCtx, id, "repair_information")
+	options, err := f.svc.StatusOptions(f.qaCtx, id, "repair_information")
 	if err != nil || options.InformationRepairContext == nil || options.InformationRepairContext.PendingSubmission == nil ||
 		options.DefaultStatus != "" || options.InformationRepairContext.HumanSelectionAllowed || options.InformationRepairContext.HistoricalOrigin != nil {
 		t.Fatalf("pending repair context did not take priority: %+v %v", options, err)
@@ -43,7 +45,7 @@ func TestCollaborationInformationRepairPreservesPendingSubmission(t *testing.T) 
 		t.Fatal("pending context changed original submission or required creator")
 	}
 	params := CollaborationInformationRepairParams{CollaborationTransferParams: CollaborationTransferParams{CollaborationParticipantParams: CollaborationParticipantParams{
-		CollaborationWorkflowRequest: informationTestRequest(t, f.svc, id, f.stage.qaCtx), TargetUserID: util.MustParseUUID(f.creator)}, Note: "Return the unchanged pending result to its creator."},
+		CollaborationWorkflowRequest: informationTestRequest(t, f.svc, id, f.qaCtx), TargetUserID: util.MustParseUUID(f.creator)}, Note: "Return the unchanged pending result to its creator."},
 		ExpectedStatus: "in_review", StatusOptionsVersion: options.StatusOptionsVersion,
 		InformationRepair: CollaborationInformationRepairSelection{ContextVersion: options.InformationRepairContext.ContextVersion,
 			ActiveRequestID: options.InformationRepairContext.ActiveRequestID, Basis: CollaborationInformationRepairBasis{Kind: "pending_submission",
@@ -51,12 +53,12 @@ func TestCollaborationInformationRepairPreservesPendingSubmission(t *testing.T) 
 	for _, mutation := range []string{"human_basis", "wrong_target", "wrong_submission", "wrong_event", "ordinary_work"} {
 		t.Run(mutation, func(t *testing.T) {
 			probe := params
-			probe.CollaborationWorkflowRequest = informationTestRequest(t, f.svc, id, f.stage.qaCtx)
+			probe.CollaborationWorkflowRequest = informationTestRequest(t, f.svc, id, f.qaCtx)
 			switch mutation {
 			case "human_basis":
 				probe.InformationRepair.Basis = CollaborationInformationRepairBasis{Kind: "human_selected"}
 			case "wrong_target":
-				probe.TargetUserID = util.MustParseUUID(f.stage.qa)
+				probe.TargetUserID = util.MustParseUUID(f.qa)
 			case "wrong_submission":
 				wrong := util.MustParseUUID(uuid.NewString())
 				probe.InformationRepair.Basis.SubmissionID = &wrong
@@ -66,12 +68,12 @@ func TestCollaborationInformationRepairPreservesPendingSubmission(t *testing.T) 
 			case "ordinary_work":
 				probe.ExpectedStatus = "todo"
 			}
-			if receipt, err := f.svc.RepairInformation(f.stage.qaCtx, probe); err == nil || receipt.Status != 409 || before != informationPendingSnapshot(t, f) {
+			if receipt, err := f.svc.RepairInformation(f.qaCtx, probe); err == nil || receipt.Status != 409 || before != informationPendingSnapshot(t, f) {
 				t.Fatalf("pending repair bypassed original evidence/creator: %+v %v", receipt, err)
 			}
 		})
 	}
-	result, err := f.svc.RepairInformation(f.stage.qaCtx, params)
+	result, err := f.svc.RepairInformation(f.qaCtx, params)
 	if err != nil || result.InformationRepairConfirmation == nil || before != informationPendingSnapshot(t, f) ||
 		result.InformationRepairConfirmation.HandlerUserID != util.MustParseUUID(f.creator) || result.InformationRepairConfirmation.Status != "in_review" {
 		t.Fatalf("legal pending repair changed evidence or acceptance authority: %+v %v", result, err)
@@ -88,32 +90,33 @@ func TestCollaborationInformationRepairPreservesPendingSubmission(t *testing.T) 
 
 func TestCollaborationInformationRepairRefusesUnavailablePendingCreator(t *testing.T) {
 	t.Setenv("MULTICA_AUTH_MODE", "legacy")
-	f := newStageCompletionFixture(t)
+	f := newCollaborationStageFixture(t)
+	f.revise(t, true)
 	t.Cleanup(func() { f.fx.Exec(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID) })
-	stageCompletionSubmit(t, f)
+	informationRepairSubmission(t, f)
 	id := f.issue.Issue.ID
-	if _, err := f.svc.RequestInformation(f.ctx, informationTestAsk(t, f.svc, id, f.ctx, f.stage.qa)); err != nil {
+	if _, err := f.svc.RequestInformation(f.ctx, informationTestAsk(t, f.svc, id, f.ctx, f.qa)); err != nil {
 		t.Fatal(err)
 	}
-	options, err := f.svc.StatusOptions(f.stage.qaCtx, id, "repair_information")
+	options, err := f.svc.StatusOptions(f.qaCtx, id, "repair_information")
 	if err != nil || options.InformationRepairContext == nil || options.InformationRepairContext.PendingSubmission == nil {
 		t.Fatal("pending prerequisite unavailable")
 	}
 	pending := options.InformationRepairContext.PendingSubmission
 	params := CollaborationInformationRepairParams{CollaborationTransferParams: CollaborationTransferParams{CollaborationParticipantParams: CollaborationParticipantParams{
-		CollaborationWorkflowRequest: informationTestRequest(t, f.svc, id, f.stage.qaCtx), TargetUserID: util.MustParseUUID(f.creator)}, Note: "Preserve the required pending creator."},
+		CollaborationWorkflowRequest: informationTestRequest(t, f.svc, id, f.qaCtx), TargetUserID: util.MustParseUUID(f.creator)}, Note: "Preserve the required pending creator."},
 		ExpectedStatus: "in_review", StatusOptionsVersion: options.StatusOptionsVersion,
 		InformationRepair: CollaborationInformationRepairSelection{ContextVersion: options.InformationRepairContext.ContextVersion, ActiveRequestID: options.InformationRepairContext.ActiveRequestID,
 			Basis: CollaborationInformationRepairBasis{Kind: "pending_submission", SubmissionID: &pending.SubmissionID, SubmissionEventID: &pending.SubmissionEventID}}}
 	f.fx.Exec(t, `UPDATE "user" SET disabled_at=now() WHERE id=$1`, f.creator)
-	view, err := f.svc.InformationWorkflowView(f.stage.qaCtx, mustAccess(t, f.collaborationQueueFixture, f.stage.qaCtx))
+	view, err := f.svc.InformationWorkflowView(f.qaCtx, mustAccess(t, f.collaborationQueueFixture, f.qaCtx))
 	if err != nil || view == nil || view.Actions.Repair.Available || view.Actions.Repair.Code == nil || *view.Actions.Repair.Code != "return_target_unavailable" {
 		t.Fatalf("unavailable creator offered a proxy repair: %+v %v", view, err)
 	}
 	params.InformationRepair.ContextVersion = view.ContextVersion
 	params.InformationRepair.ActiveRequestID = view.ActiveRequestID
 	before := informationPendingSnapshot(t, f)
-	if result, err := f.svc.RepairInformation(f.stage.qaCtx, params); !collaborationErrorCode(err, "return_target_unavailable") || before != informationPendingSnapshot(t, f) {
+	if result, err := f.svc.RepairInformation(f.qaCtx, params); !collaborationErrorCode(err, "return_target_unavailable") || before != informationPendingSnapshot(t, f) {
 		t.Fatalf("repair substituted a disabled pending creator: %+v %v", result, err)
 	}
 }
@@ -210,4 +213,20 @@ func TestCollaborationInformationRepairRequiredWritesRollback(t *testing.T) {
 			}
 		})
 	}
+}
+
+func informationRepairSubmission(t *testing.T, f *collaborationStageFixture) pgtype.UUID {
+	t.Helper()
+	options, err := f.svc.StatusOptions(f.handlerCtx, f.issue.Issue.ID, "submit_acceptance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := f.svc.SubmitAcceptance(f.handlerCtx, CollaborationAcceptanceParams{
+		CollaborationWorkflowRequest: f.req(t, f.handlerCtx), ExpectedStatus: options.DefaultStatus,
+		StatusOptionsVersion: options.StatusOptionsVersion, Note: "Exact human result", Basis: "Checked the agreed acceptance criteria",
+	})
+	if err != nil || receipt.DeliveryConfirmation == nil {
+		t.Fatalf("human pending submission: %+v %v", receipt, err)
+	}
+	return receipt.DeliveryConfirmation.SubmissionID
 }

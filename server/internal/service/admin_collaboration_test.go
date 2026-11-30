@@ -126,7 +126,7 @@ func TestAdminCollaborationLifecyclePreservesCreatorAndRealActor(t *testing.T) {
 				t.Fatalf("disabled creator's %s: %v", action, err)
 			}
 			if result.Result.CollaborationRevision != 2 || result.Result.CreatorUserID != util.MustParseUUID(f.creator) ||
-				result.Result.HandlerUserID != util.MustParseUUID(f.handler) || result.Result.QueueState != "closed" ||
+				result.Result.HandlerUserID != util.MustParseUUID(f.handler) || result.Result.QueueState != "paused" ||
 				result.Operation.ActorID != f.admin || result.Operation.ActorAuthVersion != 1 {
 				t.Fatalf("lifecycle result changed identity or missed closure: %+v", result)
 			}

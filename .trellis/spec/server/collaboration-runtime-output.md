@@ -1,5 +1,7 @@
 # Run-bound Agent output attachments
 
+> Shared collaboration execution retired: see [human delivery](./collaboration-human-delivery.md). Positive admission, launch, write and UI instructions below are historical contracts only. Retain only necessary historical reads, original receipt/termination recovery and independent ordinary-object rules. Do not restore execution from these notes.
+
 ## 1. Scope / Trigger
 
 Apply to Agent file writes, encrypted output provenance, runtime file reads,

@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,7 +27,7 @@ function mount(locale: "en" | "zh-Hans" = "en") {
 
 it("opens the default unread page with a native link while its count is unknown", async () => {
   let resolve!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((ready) => { resolve = ready; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((ready) => { resolve = ready; }))));
   const push = mount();
   const link = screen.getByRole("link", { name: "Collaboration notifications" });
   expect(link).toHaveAttribute("href", "/account?view=notifications&filter=unread");
@@ -40,7 +41,7 @@ it("opens the default unread page with a native link while its count is unknown"
 });
 
 it("keeps a translated page entry without presenting a known zero as a badge", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null, view: "all" }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null, view: "all" })))));
   mount("zh-Hans");
   const link = await screen.findByRole("link", { name: "协作通知" });
   expect(link).toHaveAttribute("href", "/account?view=notifications&filter=unread");

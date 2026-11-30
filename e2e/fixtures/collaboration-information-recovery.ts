@@ -3,15 +3,18 @@ import { expect, type Browser, type Frame, type Locator, type Request, type Resp
 import { z } from "zod";
 import { CollaborationCreationInputSchema, CollaborationCreationOptionsSchema, CollaborationCreationResultSchema,
   CollaborationInformationAffectedSchema, CollaborationInformationDetailSchema, CollaborationInformationHistorySchema,
-  CollaborationIssueSchema, CollaborationOperationSchema, CollaborationStageConfirmationSchema, CollaborationStagePolicySchema,
+  CollaborationIssueSchema, CollaborationOperationSchema,
   CollaborationStatusOptionsSchema, collaborationInformationHistoryHasDetails, compareCollaborationInformationTuple,
   type CollaborationInformationHistoryItem, type CollaborationInformationRepairBasis, type CollaborationIssue,
   type CollaborationOperation, type CollaborationStatusOptions } from "@multica/core/collaboration";
-import { closureActor } from "./collaboration-multi-account-closure";
-import { seedOfflineHandoff, selectHandoffRecipient } from "./collaboration-offline-handoff";
+import { passwordActor, seedOfflineHandoff, selectHandoffRecipient } from "./collaboration-offline-handoff";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
 import { HeldRequest, withSessions, type RecoveryActor, type RecoveryEvidence, type RecoveryPlatform,
   type RecoverySession, type RecoverySurface } from "./collaboration-recovery";
+
+// Ordinary project policy remains independent of the retired collaboration UI.
+const CollaborationStagePolicySchema = z.object({ project_id: z.uuid(), policy_revision: z.string(), enabled: z.boolean(), activation_available: z.boolean() });
+const CollaborationStageConfirmationSchema = z.object({ action: z.literal("revise_policy"), project_id: z.uuid(), enabled: z.boolean() });
 
 export const informationRecoveryCases = ["A", "B", "C", "E", "F", "G"] as const;
 export type InformationRecoveryCase = typeof informationRecoveryCases[number];
@@ -85,13 +88,12 @@ async function current(fixture: InformationFixture, actor = fixture.creator) {
 }
 
 function executionFacts(issue: CollaborationIssue) {
-  const session = issue.session === null ? null : Object.fromEntries(Object.entries(object.parse(issue.session)).filter(([key]) => key !== "event_seq"));
+  const session = issue.session == null ? null : Object.fromEntries(Object.entries(object.parse(issue.session)).filter(([key]) => key !== "event_seq"));
   return { session, execution: issue.execution, lifecycle_epoch: issue.lifecycle_epoch };
 }
 function unchangedExecution(before: CollaborationIssue, after: CollaborationIssue) {
   expect(executionFacts(after)).toEqual(executionFacts(before));
-  expect(after.execution?.runs ?? []).toEqual([]); expect(after.execution?.commands ?? []).toEqual([]);
-  expect(after.execution?.targets ?? []).toEqual([]);
+  expect(after.capabilities).toMatchObject({ control_ai: false, submit_command: false });
 }
 
 async function options(fixture: InformationFixture, actor: RecoveryActor, action: InformationForm["action"]) {
@@ -124,7 +126,7 @@ async function policy(fixture: InformationFixture, enabled: boolean) {
 async function seedInformation(caseName: InformationRecoveryCase, evidence: RecoveryEvidence): Promise<InformationFixture> {
   expect(new URL(process.env.DATABASE_URL!).pathname.slice(1)).toBe(process.env.TASK_DATABASE_NAME);
   const seed = await seedOfflineHandoff();
-  const qa = await closureActor(seed.apiUrl, "InformationQA", randomUUID().replaceAll("-", "").slice(0, 12));
+  const qa = await passwordActor(seed.apiUrl, `infoqa${randomUUID().replaceAll("-", "").slice(0, 12)}`, "Information QA");
   const fixture: InformationFixture = { ...seed, handler: seed.recipient, qa, projectId: "", setupIssueId: seed.issueId,
     evidence, http: [], operations: [], requestIds: [], returnIds: [], repairIds: [] };
   evidence.set({ case: caseName, database: process.env.TASK_DATABASE_NAME, api_url: seed.apiUrl,
@@ -540,11 +542,16 @@ export async function exerciseInformationRecovery(browser: Browser, platform: Re
         expected_status: oldReturn.default_status, status_options_version: oldReturn.status_options_version }, "information_repair_required");
       await refuseBlockedB2(fixture, fixture.creator, fixture.handler);
       const creationKey = randomUUID(), blockedInput = { source_workspace_id: fixture.workspace.id, project_id: fixture.projectId,
-        handler_user_id: fixture.handler.id, title: "Managed initial blocked must be refused", status: "blocked", attachment_ids: [] };
+        handler_user_id: fixture.handler.id, title: "Human task may start blocked independently of project policy", status: "blocked", attachment_ids: [] };
       const blocked = await api(fixture, fixture.creator, "/api/collaboration/issues", "POST", blockedInput, creationKey);
-      expect(blocked.status).toBe(409); expect(object.parse(blocked.body).code).toBe("status_unavailable");
+      expect(blocked.status).toBe(201);
+      const createdBlocked = CollaborationIssueSchema.parse(blocked.body);
+      expect(createdBlocked).toMatchObject({ status: "blocked", status_category: "blocked", handler: { user_id: fixture.handler.id },
+        capabilities: { control_ai: false, submit_command: false } });
       const saved = await api(fixture, fixture.creator, `/api/collaboration/creations/${creationKey}/result?source_workspace_id=${fixture.workspace.id}`);
-      expect(saved.status).toBe(200); expect(CollaborationCreationResultSchema.parse(saved.body)).toMatchObject({ outcome: "rejected", code: "status_unavailable", request_id: creationKey });
+      expect(saved.status).toBe(200); expect(CollaborationCreationResultSchema.parse(saved.body)).toMatchObject({ outcome: "created", code: "created", request_id: creationKey });
+      const original = await api(fixture, fixture.creator, `/api/collaboration/creations/${creationKey}?source_workspace_id=${fixture.workspace.id}`);
+      expect(original.status).toBe(200); expect(CollaborationIssueSchema.parse(original.body).id).toBe(createdBlocked.id);
       await repair(fixture, creator, "human_selected", fixture.creator, "1");
       await laterB2(fixture, creator, fixture.handler, async () => handler);
       const old = (await historyPage(fixture, fixture.creator, null, 50)).items.find((item) => item.handoff_id === first.request.id);

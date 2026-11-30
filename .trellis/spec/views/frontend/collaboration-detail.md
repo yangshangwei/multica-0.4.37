@@ -23,9 +23,8 @@ or a second workflow model.
 - `CollaborationDeliveryPanel({scope, issue})` renders immutable result/basis,
   author/time, decision and protected evidence, with lazy bounded history.
 - `CollaborationWorkflow` receives explicit `resultFromComment` preparation;
-  `CollaborationCommentComposer` uses Core's validated preview/send correlation.
-- `collaborationHasAIActivity` and optional command-history discovery determine
-  `CollaborationExecutionPanel` presence; existing Stop/recovery controls remain.
+  `CollaborationCommentComposer` captures a human draft and sends once without an AI preview.
+- No execution console, shared resource/authorization/mode control or managed-stage workflow is rendered. Historical run links return safely to the task description. See [human delivery](../../server/collaboration-human-delivery.md).
 
 ## 3. Contracts
 
@@ -67,7 +66,7 @@ linked decision says “No initiator acceptance is recorded for this result.” 
 both locales, preserving the R38 management exception. History cannot say there
 are no earlier results while `hasNextPage` is true.
 
-### One-action ordinary comments and explicit AI confirmation
+### One-action human comments
 
 Comment lists and reply hints share `collaborationCommentAuthor`. Named Agent
 comments display the current name plus a textual localized Agent badge; missing,
@@ -82,13 +81,7 @@ Comment tools (mentions and attachments) are explicit compact toggles. The
 attachment picker stays mounted, and retained files/uploads/errors reveal it;
 hiding optional tools must never reset the composer or change send semantics.
 
-An ordinary Publish click obtains the validated preflight and sends once if the
-captured draft UUID, text, parent, selected files, suppressions and execution
-observations still match. Preflight failure or edits while awaiting it preserve
-the input and do not publish. Explicit AI targeting opens the impact/target
-confirmation instead of automatic send. Manual policy denies new AI admission
-and still permits ordinary human discussion under current authority. A lost
-write response retains its original intent and offers original-key recovery.
+An ordinary Publish click captures the exact draft UUID, text, parent and selected files and sends once under the verified human-delivery contract. No AI preflight, suppression or target confirmation remains. A lost response keeps its original intent and original-key GET recovery. A new client on an old server remains read-only and preserves drafts; historical execution pending records cannot disable human forms.
 
 ### Comment threads, folding and row actions
 

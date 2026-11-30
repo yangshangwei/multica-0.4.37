@@ -15,30 +15,25 @@ import (
 )
 
 func TestKnowledgeResolverCanonicalContributionsMatchPreparedReplay(t *testing.T) {
-	f := newRuntimeKnowledgeFixture(t, false, true)
-	project := f.fx.Project(t, "Canonical runtime contributions")
-	f.fx.Exec(t, `UPDATE issue SET project_id=$2 WHERE id=$1`, f.issue.Issue.ID, project)
-	for _, target := range []struct{ id, kind string }{
-		{"f" + uuid.NewString()[1:], "project"},
-		{"0" + uuid.NewString()[1:], "workspace"},
-	} {
-		p := f.proposal
-		p.CandidateID, p.RequestID = target.id, uuid.NewString()
-		if target.kind == "project" {
-			p.Target.Kind, p.Target.ProjectID = "project", project
-		}
-		if _, err := f.svc.ProposeKnowledge(f.ctx, f.issue.Issue.ID, p); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := f.svc.ApproveKnowledge(f.ctx, util.MustParseUUID(p.CandidateID), knowledgeApproveRequest(p)); err != nil {
-			t.Fatal(err)
-		}
+	f := newTaskKnowledgeFixture(t)
+	project := f.fx.Project(t, "Canonical ordinary-task contributions")
+	f.fx.Exec(t, `UPDATE issue SET project_id=$2 WHERE id=$1`, f.task.IssueID, project)
+	p := f.candidate
+	p.CandidateID, p.RequestID = "f"+uuid.NewString()[1:], uuid.NewString()
+	p.Target.Kind, p.Target.ProjectID = "project", project
+	if _, err := f.svc.ProposeKnowledge(f.ctx, f.issue.Issue.ID, p); err != nil {
+		t.Fatal(err)
 	}
-	first, err := f.svc.PrepareRuntimeKnowledge(f.daemonCtx, f.run, f.hash, f.prepare)
+	if _, err := f.svc.ApproveKnowledge(f.ctx, util.MustParseUUID(p.CandidateID), knowledgeApproveRequest(p)); err != nil {
+		t.Fatal(err)
+	}
+	d := f.finalize(t, "")
+	req := f.prepareRequest(d)
+	first, err := f.tasks.PrepareTaskKnowledge(f.ctx, f.caller, f.task.ID, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	replay, err := f.svc.PrepareRuntimeKnowledge(f.daemonCtx, f.run, f.hash, f.prepare)
+	replay, err := f.tasks.PrepareTaskKnowledge(f.ctx, f.caller, f.task.ID, req)
 	if err != nil {
 		t.Fatal(err)
 	}

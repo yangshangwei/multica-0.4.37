@@ -174,36 +174,3 @@ func TestCollaborationRuntimePreparationHTTPRejectsCredentialFallbacks(t *testin
 		testutil.Call(t, bare.RecordCollaborationRuntimePreparation, preparationHTTPRequest(http.MethodPost, uuid.NewString(), "", "mcb_"+strings.Repeat("a", 64), json.RawMessage(raw))).Want(http.StatusBadRequest)
 	}
 }
-
-func TestCollaborationRuntimePreparationHTTPUsesStorageAndRechecksAfterIO(t *testing.T) {
-	f := newRuntimePreparationHTTPFixture(t)
-	runID, fileID := f.claim.Identity.RunID, uuidToString(f.file.ID)
-	request := func(version string) *http.Request {
-		r := preparationHTTPRequest(http.MethodGet, runID, fileID, f.permit.BusinessToken, nil)
-		r.URL.RawQuery = "version=" + version
-		return r
-	}
-	var manifest protocol.CollaborationPreparation
-	testutil.Call(t, f.handler.GetCollaborationRuntimePreparation, preparationHTTPRequest(http.MethodGet, runID, "", f.permit.BusinessToken, nil)).Want(http.StatusOK).JSON(&manifest)
-	if manifest.ManifestDigest != f.claim.Preparation.ManifestDigest {
-		t.Fatal("business manifest changed after claim")
-	}
-	response := testutil.Call(t, f.handler.GetCollaborationRuntimeAttachmentContent, request("1")).Want(http.StatusOK)
-	if response.Text() != "run-bound private storage bytes" || response.Header().Get("X-Multica-Run-ID") != runID || response.Header().Get("X-Multica-Attachment-ID") != fileID ||
-		response.Header().Get("X-Multica-Attachment-Version") != "1" || response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Location") != "" {
-		t.Fatal("runtime download lost exact identity, storage bytes or privacy headers")
-	}
-	testutil.Call(t, f.handler.GetCollaborationRuntimeAttachmentContent, request("2")).Want(http.StatusNotFound)
-	testutil.Call(t, f.handler.GetCollaborationRuntimeAttachmentContent, request("01")).Want(http.StatusBadRequest)
-	f.handler.Storage = collaborationReadHookStorage{Storage: f.handler.Storage, read: func() {
-		_, err := f.svc.RevokeGrant(f.ctx, service.CollaborationRevokeGrantParams{CollaborationQueueRequest: service.CollaborationQueueRequest{IssueID: parseUUID(f.issue), RequestID: uuid.NewString(),
-			ExpectedLifecycleEpoch: 1, ExpectedParticipantEpoch: 1, ExpectedAccountEpoch: 1}, GrantID: f.grant, ExpectedGrantEpoch: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}}
-	denied := testutil.Call(t, f.handler.GetCollaborationRuntimeAttachmentContent, request("1")).Want(http.StatusForbidden)
-	if strings.Contains(denied.Text(), "run-bound private storage bytes") || denied.Header().Get("Cache-Control") != "no-store" || denied.Header().Get("X-Multica-Attachment-ID") != "" {
-		t.Fatal("storage revocation crossed the final byte authorization")
-	}
-}

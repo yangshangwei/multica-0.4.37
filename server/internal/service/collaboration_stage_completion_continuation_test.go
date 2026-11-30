@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/multica-ai/multica/server/internal/util"
-	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
 type stageCompletionMissingLedgerStarter struct {
@@ -43,29 +42,6 @@ func (transaction *stageCompletionMissingLedgerTx) QueryRow(ctx context.Context,
 	return transaction.Tx.QueryRow(ctx, statement, args...)
 }
 
-func TestStageCompletionGuardRequiresPreparedTransaction(t *testing.T) {
-	if err := FinishStageMutationInTx(context.Background(), nil, DeliveryPrepareResult{}, db.Issue{}, DeliveryWriterResult{}); err == nil {
-		t.Fatal("a missing transaction and guard passed the final writer check")
-	}
-}
-
-func TestStageCompletionGuardCannotBeOmittedForManagedRoot(t *testing.T) {
-	fixture := newCollaborationStageFixture(t)
-	fixture.revise(t, true)
-	transaction, err := fixture.pool.Begin(fixture.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer transaction.Rollback(fixture.ctx)
-	issue, err := db.New(transaction).GetIssue(fixture.ctx, fixture.issue.Issue.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = FinishStageMutationInTx(fixture.ctx, transaction, DeliveryPrepareResult{State: DeliveryNotApplicable}, issue, DeliveryWriterResult{}); err == nil {
-		t.Fatal("an enabled root passed the final writer check without preparation")
-	}
-}
-
 func TestStageCompletionPolicyActivationRequiresExact864Ledger(t *testing.T) {
 	fixture := newCollaborationStageFixture(t)
 	hits := 0
@@ -79,31 +55,6 @@ func TestStageCompletionPolicyActivationRequiresExact864Ledger(t *testing.T) {
 	}
 	if count := fixture.fx.Count(t, `SELECT count(*) FROM project_stage_policy WHERE project_id=$1`, fixture.project); count != 0 {
 		t.Fatalf("missing final ledger activated a policy: rows=%d", count)
-	}
-}
-
-func TestStageCompletionStoredBlockersRecoverWithoutFreshEffects(t *testing.T) {
-	fixture := newCollaborationStageFixture(t)
-	fixture.revise(t, true)
-	options, err := fixture.svc.StatusOptions(fixture.handlerCtx, fixture.issue.Issue.ID, "submit_acceptance")
-	if err != nil {
-		t.Fatal(err)
-	}
-	params := CollaborationAcceptanceParams{CollaborationWorkflowRequest: fixture.req(t, fixture.handlerCtx), ExpectedStatus: options.DefaultStatus,
-		StatusOptionsVersion: options.StatusOptionsVersion, Note: "A retained result", Basis: "The original verification basis"}
-	receipt, err := fixture.svc.SubmitAcceptance(fixture.handlerCtx, params)
-	if !collaborationErrorCode(err, "stage_incomplete") || len(receipt.StageBlockers) == 0 || receipt.StageBlockersTruncated == nil {
-		t.Fatalf("missing persisted stage refusal: %+v %v", receipt, err)
-	}
-	events := fixture.stageInt(t, `SELECT count(*) FROM collaboration_event WHERE issue_id=$1`)
-	fixture.revise(t, false)
-	recovered, err := fixture.svc.GetWorkflowOperation(fixture.handlerCtx, fixture.issue.Issue.ID, params.RequestID)
-	if err != nil || recovered.Status != 409 || recovered.Code != "stage_incomplete" || len(recovered.StageBlockers) == 0 {
-		t.Fatalf("original refusal recovery lost its bounded blockers: %+v %v", recovered, err)
-	}
-	replayed, err := fixture.svc.SubmitAcceptance(fixture.handlerCtx, params)
-	if !collaborationErrorCode(err, "stage_incomplete") || replayed.Code != receipt.Code || fixture.stageInt(t, `SELECT count(*) FROM collaboration_event WHERE issue_id=$1`) != events {
-		t.Fatalf("policy change revived the original refused write: %+v %v", replayed, err)
 	}
 }
 

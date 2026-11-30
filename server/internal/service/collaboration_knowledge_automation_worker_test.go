@@ -972,3 +972,34 @@ func TestKnowledgeAutomationWorkerLateComparisonIsAuthorizedBeforeAnyModel(t *te
 		t.Fatal("race did not exercise an actual committed publication")
 	}
 }
+
+// A retained manual source is an exclusion fact even when it has an old queued
+// knowledge job. Human reopen/reacceptance must not silently broaden that intent.
+func TestKnowledgeAutomationLegacyManualExclusionSurvivesRecovery(t *testing.T) {
+	f, _, job := automationAcceptFixture(t, "Retained manually completed project result")
+	f.fx.Exec(t, `UPDATE issue_collaboration SET ai_policy='manual' WHERE issue_id=$1`, f.issue.Issue.ID)
+	model, calls := automationTestModel(t, automationSupportedResponse)
+	worker := NewKnowledgeAutomationWorker(f.svc, model)
+	done := automationDrive(t, worker, f, job)
+	if done.Phase != "skipped" || done.ReasonCode.String != "task_manual" || calls.Load() != 0 {
+		t.Fatalf("legacy manual job called model or lost exclusion: phase=%s reason=%s calls=%d", done.Phase, done.ReasonCode.String, calls.Load())
+	}
+	request := KnowledgeAutomationRetryRequest{RequestID: uuid.NewString(), ExpectedRevision: "1"}
+	receipt, err := f.svc.RetryKnowledgeAutomationJob(f.ctx, f.issue.Issue.ID, job.ID, request)
+	if !knowledgeErrorCode(err, "knowledge_automation_disabled") || receipt.Code != "knowledge_automation_disabled" {
+		t.Fatalf("explicit retry revived legacy manual extraction: %+v %v", receipt, err)
+	}
+	if recovered, err := f.svc.GetKnowledgeAutomationRetryOperation(f.ctx, f.issue.Issue.ID, job.ID, request.RequestID); err != nil || recovered != receipt {
+		t.Fatalf("original refusal recovery changed exclusion: %+v %v", recovered, err)
+	}
+	before := f.fx.Count(t, `SELECT count(*) FROM collaboration_knowledge_job WHERE source_issue_id=$1`, f.issue.Issue.ID)
+	retained := automationReaccept(t, f, "The person supplied an updated accepted result")
+	if retained.ID != job.ID || f.fx.Count(t, `SELECT count(*) FROM collaboration_knowledge_job WHERE source_issue_id=$1`, f.issue.Issue.ID) != before || calls.Load() != 0 {
+		t.Fatal("human reopen/reacceptance created automatic work for a legacy manual source")
+	}
+	var policy string
+	f.fx.QueryRow(t, `SELECT ai_policy FROM issue_collaboration WHERE issue_id=$1`, f.issue.Issue.ID).Scan(&policy)
+	if policy != "manual" {
+		t.Fatal("human lifecycle rewrote legacy knowledge exclusion")
+	}
+}

@@ -11,13 +11,11 @@ import { useT } from "../i18n";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
 import { CollaborationWorkflow } from "./workflow";
-import { CollaborationExecutionPanel } from "./execution-panel";
 import { CollaborationCommentComposer } from "./comment-composer";
 import { CollaborationCommentList } from "./comment-list";
 import { CollaborationIssueReactions } from "./discussion-actions";
 import { CollaborationDetailAuxiliary, type CollaborationDetailAuxiliaryHandle } from "./detail-auxiliary";
 import { CollaborationDeliveryPanel } from "./delivery-panel";
-import { CollaborationStagePanel, CollaborationStageRecovery } from "./stage-panel";
 import { useRestoredScrollRef } from "../platform";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { useNavigation } from "../navigation";
@@ -80,7 +78,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     restored.current = true;
   }, [query.data, comments.data, linkedComment.data, linkedComment.error, restoreScroll, restoration, returning, returnRestorationKey, destination.view, destination.commentId, destination.runId, destination.submissionId, destination.anchor, restoringPosition]);
   useEffect(() => {
-    const anchor = destination.runId ? `run-${destination.runId}` : destination.commentId ? `comment-${destination.commentId}` : destination.anchor;
+    const anchor = destination.runId ? "description" : destination.commentId ? `comment-${destination.commentId}` : destination.anchor;
     if (!anchor || restoringPosition || returning) { consumedAnchor.current = null; return; }
     const intent = `${navigation.navigationKey ?? 0}:${anchor}`;
     if (consumedAnchor.current === intent) return;
@@ -109,7 +107,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   if (!query.data || denied || isCollaborationDenied(query.error)) return <>
     {query.isPending ? <p role="status" className="py-10 text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
       : <CollaborationQueryState error={query.error} denied={denied} retry={() => void query.refetch()} />}
-    {(denied || isCollaborationDenied(query.error)) && <CollaborationStageRecovery key={`stage-recovery:${identity}`} scope={scope} issueId={issueId} />}
   </>;
   const issue = query.data;
   const state = deriveCollaborationDetailState(issue, scope.userId);
@@ -134,7 +131,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-display-sm font-semibold [overflow-wrap:anywhere]">{issue.title}</h2>
         <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => {
-          void copyText(navigation.getShareableUrl(accountPath({ ...destination, view: "participating" }))).then((copied) => {
+          void copyText(navigation.getShareableUrl(accountPath({ ...destination, view: "participating", ...(destination.runId ? { runId: null, anchor: "description" as const } : {}) }))).then((copied) => {
             if (copied) toast.success(tIssues(($) => $.detail.link_copied));
             else toast.error(tIssues(($) => $.detail.link_copy_failed));
           });
@@ -145,7 +142,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         <div><dt>{t(($) => $.detail.handler)}</dt><dd>{issue.handler.name}{issue.handler.external === true && <span className="ml-2 text-caption text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd></div>
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
-      <CollaborationWorkflow key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+      {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
+    <CollaborationWorkflow key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
         onResultPrepared={() => setResultComment(null)} onDiscuss={() => {
           const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
@@ -159,7 +157,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       <div className="max-w-[75ch]"><RichContent resourcePolicy="restricted" content={issue.description} /></div>
       <Button variant="link" size="sm" className="h-auto max-w-full whitespace-normal px-0 py-1 text-caption text-muted-foreground underline-offset-4 pointer-coarse:min-h-11" onClick={(event) => auxiliary.current?.open("files", event.currentTarget)}>{t(($) => $.detail.referenceFiles)}</Button>
     </section>
-    <CollaborationStagePanel key={`stage:${identity}`} scope={scope} issue={issue} readUnavailable={query.isError} />
     <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} submissionId={returning ? null : destination.submissionId}
       navigationKey={navigation.navigationKey} isScopeResume={restoringPosition}
       onOpenKnowledge={(opener) => auxiliary.current?.open("knowledge", opener)} onSubmissionReady={(element) => {
@@ -196,7 +193,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       </div>}
       <CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} />
     </div></section>
-    <CollaborationExecutionPanel scope={scope} issue={issue} selectedRunId={destination.runId} />
     </div>
 
   </div>;

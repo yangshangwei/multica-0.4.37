@@ -106,20 +106,53 @@ func stageArtifactReadFixture(t *testing.T, f *stageReviewFixture) {
 
 func hexHash(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
 
+// Import a pre-retirement artifact-bound report without invoking any retired
+// producer. The read tests exercise the real current authorization services.
 func stageArtifactReportFixture(t *testing.T) (*stageRuntimeFixture, protocol.CollaborationTestReportReceipt) {
 	t.Helper()
-	f := newStageRuntimeFixture(t, true, stageArtifactReadFixture)
-	run, claim, permit := startStageReportRuntime(t, f)
-	subject, err := f.svc.RuntimeTestSubject(context.Background(), run, permit.BusinessToken)
+	f := newStageCompletionFixture(t).stageRuntimeFixture
+	for _, user := range []string{f.stage.qa, f.stage.release} {
+		f.fx.Member(t, f.workspace, user, "member")
+	}
+	target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
+	f.targetID = target.ID
+	command := f.submit(t, f.creator, "Retained test report input")
+	run := f.run(t, command, 1)
+	identity := collaborationRunIdentity(run, f.issue.Issue.ID)
+	identity.DeploymentID = uuid.NewString()
+	identity.ClaimGeneration = "1"
+	raw, _ := json.Marshal(identity)
+	f.fx.Insert(t, "collaboration_termination", testutil.Cols{"issue_id": f.issue.Issue.ID, "run_id": run.ID, "fence": run.Fence, "launch_nonce": run.LaunchNonce, "deployment_id": identity.DeploymentID, "installation_id": run.InstallationID, "identity_kind": "enrolled", "public_key": []byte("retained fixture"), "token_hash": uuid.NewString(), "runtime_identity": raw})
+	candidate, err := f.svc.Queries.GetCollaborationStageCodeCandidate(f.ctx, db.GetCollaborationStageCodeCandidateParams{IssueID: f.issue.Issue.ID, CandidateID: f.candidate.CandidateID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := stageRuntimeReport(subject.Subject, claim.Identity)
-	ack, err := f.svc.RecordRuntimeTestReport(context.Background(), run, permit.BusinessToken, p)
+	content, err := decodeStageCode(candidate)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f, ack
+	reference := protocol.CollaborationTestSubjectRef{CandidateID: util.UUIDToString(candidate.CandidateID), CandidateVersion: stageVersion(candidate.Version), CandidateDigest: candidate.ContentDigest}
+	subject := protocol.CollaborationTestSubject{CandidateID: reference.CandidateID, CandidateVersion: reference.CandidateVersion, CandidateDigest: reference.CandidateDigest, SourceRevision: f.stage.head, ArtifactDigest: &content.Baseline.Artifact.ArtifactDigest}
+	frozen := collaborationFrozenTestSubject{Version: 1, Identity: identity, Subject: subject, Binding: collaborationBoundTestSubject{Version: 1, Reference: reference, Code: content, ReviewDecisionID: uuid.NewString(), LifecycleEpoch: 1}, CommandIDs: []string{util.UUIDToString(command.CommandID)}, ManifestDigest: strings.Repeat("a", 64), Git: protocol.CollaborationPreparationGit{ObjectFormat: "sha1", CommitOID: f.stage.head, BundleDigest: strings.Repeat("b", 64)}, Salt: uuid.NewString()}
+	_, digest, _ := stageJSONDigest(frozen)
+	frozen.Subject.BindingDigest = digest
+	raw, _ = json.Marshal(frozen)
+	f.fx.Insert(t, "collaboration_run_event", testutil.Cols{"issue_id": f.issue.Issue.ID, "run_id": run.ID, "producer_event_id": "test-subject", "seq": int64(1), "kind": "test_subject", "payload": raw})
+	return f, seedStageArtifactReport(t, f, run, identity, frozen.Subject, 1)
+}
+
+func seedStageArtifactReport(t *testing.T, f *stageRuntimeFixture, run db.CollaborationRun, identity protocol.CollaborationRunIdentity, subject protocol.CollaborationTestSubject, attempt int64) protocol.CollaborationTestReportReceipt {
+	t.Helper()
+	nonce := uuid.NewString()
+	f.fx.InsertNoID(t, "collaboration_attempt", testutil.Cols{"run_id": run.ID, "attempt_seq": attempt, "attempt_nonce": nonce, "claim_generation": int64(1), "containment": protocol.CollaborationContainmentLinuxPIDNamespace}, "run_id=$1 AND attempt_seq=$2", run.ID, attempt)
+	request := stageRuntimeReport(subject, identity)
+	_, requestDigest, _ := stageJSONDigest(request)
+	_, reportDigest, _ := stageJSONDigest(request.Report)
+	stored := collaborationStoredTestReport{Version: 1, Identity: identity, RequestID: request.RequestID, RequestDigest: requestDigest, ReportDigest: reportDigest, AgentID: util.UUIDToString(run.AgentID), AttemptSeq: stageVersion(attempt), AttemptNonce: nonce, ClaimGeneration: "1", Containment: protocol.CollaborationContainmentLinuxPIDNamespace, SourceKind: "runtime_reported", Report: request.Report}
+	raw, _ := json.Marshal(stored)
+	id := f.fx.Insert(t, "collaboration_run_event", testutil.Cols{"issue_id": f.issue.Issue.ID, "run_id": run.ID, "producer_event_id": testReportProducerKey(attempt), "seq": attempt + 1, "kind": "test_report", "payload": raw})
+	f.fx.Exec(t, `UPDATE collaboration_run SET authorized_attempt_seq=$2 WHERE id=$1`, run.ID, attempt)
+	return protocol.CollaborationTestReportReceipt{Version: 1, IssueID: util.UUIDToString(f.issue.Issue.ID), RunID: util.UUIDToString(run.ID), RequestID: request.RequestID, ReportID: id, ReportDigest: reportDigest, Accepted: true}
 }
 
 func TestStageArtifactReportReadAuthorityMatchesR4(t *testing.T) {
@@ -147,15 +180,6 @@ func TestStageArtifactReportReadAuthorityMatchesR4(t *testing.T) {
 	}
 	if _, err = f.svc.TestReports(denied, f.issue.Issue.ID, run, CollaborationTestReportsQuery{Limit: 20}); !collaborationErrorCode(err, "not_found") {
 		t.Errorf("ordinary source member read artifact report list: %v", err)
-	}
-	qa := CollaborationStageReviewParams{CollaborationWorkflowRequest: f.stage.req(t, denied), ExpectedPolicyRevision: 1, ExpectedRoleRevision: 1, ExpectedStageRevision: f.stage.stageInt(t, `SELECT stage_revision FROM collaboration_stage_task WHERE issue_id=$1`), Step: "qa", Decision: "return", Candidate: f.candidate, Evidence: CollaborationStageReviewEvidence{TestReportID: &ack.ReportID}, DependsOn: []string{}, Reason: "Synthetic QA return"}
-	if _, err = f.svc.DecideStage(denied, qa); !collaborationErrorCode(err, "stage_evidence_unavailable") {
-		t.Errorf("QA cited an unreadable artifact report: %v", err)
-	}
-	qa.CollaborationWorkflowRequest = f.stage.req(t, denied)
-	qa.Evidence = CollaborationStageReviewEvidence{}
-	if _, err = f.svc.DecideStage(denied, qa); err != nil {
-		t.Fatalf("reason-only return was narrowed: %v", err)
 	}
 	f.stage.code(t, &f.candidate)
 	if detail, err := read(f.ctx); err != nil || detail.Applicability != "stale" {
@@ -205,31 +229,8 @@ func stageDemoteArtifactManager(t *testing.T, f *stageRuntimeFixture, user strin
 	return tx.Commit(context.Background())
 }
 
-func TestStageArtifactReportQAReferenceUsesCurrentManager(t *testing.T) {
-	f, ack := stageArtifactReportFixture(t)
-	f.fx.Exec(t, `UPDATE member SET role='admin' WHERE workspace_id=$1 AND user_id=$2`, f.workspace, f.stage.qa)
-	params := func() CollaborationStageReviewParams {
-		return CollaborationStageReviewParams{CollaborationWorkflowRequest: f.stage.req(t, f.stage.qaCtx), ExpectedPolicyRevision: 1, ExpectedRoleRevision: 1, ExpectedStageRevision: f.stage.stageInt(t, `SELECT stage_revision FROM collaboration_stage_task WHERE issue_id=$1`), Step: "qa", Decision: "return", Candidate: f.candidate, Evidence: CollaborationStageReviewEvidence{TestReportID: &ack.ReportID}, DependsOn: []string{}, Reason: "Synthetic manager QA reviews retained failure"}
-	}
-	p := params()
-	if _, err := f.svc.DecideStage(f.stage.qaCtx, p); err != nil {
-		t.Fatalf("authorized manager report reference: %v", err)
-	}
-	if err := stageDemoteArtifactManager(t, f, f.stage.qa); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.DecideStage(f.stage.qaCtx, params()); !collaborationErrorCode(err, "stage_evidence_unavailable") {
-		t.Fatalf("revoked manager used cached QA reference: %v", err)
-	}
-	p = params()
-	p.Evidence = CollaborationStageReviewEvidence{}
-	if _, err := f.svc.DecideStage(f.stage.qaCtx, p); err != nil {
-		t.Fatalf("reason-only return after artifact revocation: %v", err)
-	}
-}
-
 func TestStageArtifactReportAuthorityLocksAcrossReadAndQA(t *testing.T) {
-	for _, path := range []string{"list", "detail", "r4", "qa_reference"} {
+	for _, path := range []string{"list", "detail", "r4"} {
 		t.Run(path, func(t *testing.T) {
 			f, ack := stageArtifactReportFixture(t)
 			user, ctx := f.stage.reviewer, f.stage.reviewerCtx
@@ -315,52 +316,26 @@ func TestStageArtifactReportRevocationBeforeAuthorityLockDiscardsSnapshot(t *tes
 }
 
 func TestStageArtifactReportCachedCursorDoesNotRestoreAuthority(t *testing.T) {
-	f := newStageRuntimeFixture(t, true, stageArtifactReadFixture)
-	f.fx.Exec(t, `UPDATE agent_runtime SET runtime_mode='local' WHERE id=$1`, f.runtime.ID)
-	var err error
-	f.runtime, err = f.svc.Queries.GetAgentRuntime(f.ctx, f.runtime.ID)
+	f, first := stageArtifactReportFixture(t)
+	run := util.MustParseUUID(first.RunID)
+	original, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := hostCapabilityRegistration(f.managedCollaborationFixture)
-	p.Capabilities.Git = &protocol.CollaborationPreparationGit{ObjectFormat: "sha1", CommitOID: f.stage.head, BundleDigest: strings.Repeat("d", 64)}
-	if _, err = f.svc.RegisterRuntimeCapabilities(f.daemonCtx, p); err != nil {
-		t.Fatal(err)
-	}
-	renewHostConsent(t, f.managedCollaborationFixture)
-	gate, err := f.svc.Queries.GetCollaborationGate(f.ctx)
+	term, err := f.svc.Queries.GetCollaborationTermination(f.ctx, run)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.fx.Cleanup(t, `UPDATE collaboration_execution_gate SET host_execution_enabled=$1 WHERE id=1`, gate.HostExecutionEnabled)
-	f.fx.Exec(t, `UPDATE collaboration_execution_gate SET host_execution_enabled=true,epoch=epoch+1 WHERE id=1`)
-	f.gateEpoch = gate.Epoch + 1
-	if _, err = f.svc.CreateComment(f.ctx, f.input(t)); err != nil {
+	identity, err := collaborationFrozenIdentity(term)
+	if err != nil {
 		t.Fatal(err)
 	}
-	run, claim := claimHostRun(t, f.managedCollaborationFixture, p.Capabilities)
-	var firstReport string
-	for attempt := 1; attempt <= 2; attempt++ {
-		launch := hostPermitRequest(claim, attempt, "provider")
-		permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, run, launch)
-		if err != nil {
-			t.Fatal(err)
-		}
-		subject, err := f.svc.RuntimeTestSubject(context.Background(), run, permit.BusinessToken)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ack, err := f.svc.RecordRuntimeTestReport(context.Background(), run, permit.BusinessToken, stageRuntimeReport(subject.Subject, claim.Identity))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if attempt == 1 {
-			firstReport = ack.ReportID
-			if _, err = f.svc.AcceptRuntimeLaunchTermination(context.Background(), run, claim.TerminationToken, hostLaunchEnded(launch, true)); err != nil {
-				t.Fatal(err)
-			}
-		}
+	frozen, err := loadFrozenTestSubject(f.ctx, f.svc.Queries, run, f.issue.Issue.ID, identity)
+	if err != nil {
+		t.Fatal(err)
 	}
+	seedStageArtifactReport(t, f, original, identity, frozen.Subject, 2)
+	firstReport := first.ReportID
 	page, err := f.svc.TestReports(f.stage.reviewerCtx, f.issue.Issue.ID, run, CollaborationTestReportsQuery{Limit: 1})
 	if err != nil || len(page.Items) != 1 || page.NextCursor == nil {
 		t.Fatalf("manager did not receive a real continuation cursor: %+v %v", page, err)
@@ -380,8 +355,9 @@ func TestStageArtifactReportCachedCursorDoesNotRestoreAuthority(t *testing.T) {
 }
 
 func TestStageArtifactReportEmptyListStillChecksFrozenSource(t *testing.T) {
-	f := newStageRuntimeFixture(t, true, stageArtifactReadFixture)
-	run, _, _ := startStageReportRuntime(t, f)
+	f, report := stageArtifactReportFixture(t)
+	run := util.MustParseUUID(report.RunID)
+	f.fx.Exec(t, `DELETE FROM collaboration_run_event WHERE run_id=$1 AND kind='test_report'`, run)
 	allowed, err := f.svc.TestReports(f.stage.reviewerCtx, f.issue.Issue.ID, run, CollaborationTestReportsQuery{Limit: 20})
 	if err != nil || len(allowed.Items) != 0 || allowed.NextCursor != nil {
 		t.Fatalf("authorized empty report page: %+v %v", allowed, err)
@@ -395,18 +371,9 @@ func TestStageArtifactReportEmptyListStillChecksFrozenSource(t *testing.T) {
 }
 
 func TestStageTestReportUnboundRunKeepsAuthorizedEmptyList(t *testing.T) {
-	f := newStageRuntimeFixture(t, true)
-	input := f.input(t)
-	input.TestSubject = nil
-	if _, err := f.svc.CreateComment(f.ctx, input); err != nil {
-		t.Fatal(err)
-	}
-	f.resumeManaged(t)
-	list, err := f.svc.ListRuntimeRuns(f.daemonCtx, f.runtime.ID)
-	if err != nil || len(list.RunIDs) != 1 {
-		t.Fatalf("unbound run: %+v %v", list, err)
-	}
-	run := util.MustParseUUID(list.RunIDs[0])
+	f, report := stageArtifactReportFixture(t)
+	run := util.MustParseUUID(report.RunID)
+	f.fx.Exec(t, `DELETE FROM collaboration_run_event WHERE run_id=$1`, run)
 	page, err := f.svc.TestReports(f.stage.qaCtx, f.issue.Issue.ID, run, CollaborationTestReportsQuery{Limit: 20})
 	if err != nil || page.Items == nil || len(page.Items) != 0 || page.NextCursor != nil {
 		t.Fatalf("unbound authorized empty run changed: %+v %v", page, err)

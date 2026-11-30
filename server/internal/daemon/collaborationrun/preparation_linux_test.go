@@ -5,12 +5,10 @@ package collaborationrun
 import (
 	"archive/tar"
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"testing"
 	"time"
 
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -350,177 +347,5 @@ func (h *preparedNativeHTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(protocol.CollaborationRunProofReceipt{Identity: proof.Identity, ReceiptID: proof.ReceiptID, Accepted: true})
 	default:
 		w.WriteHeader(404)
-	}
-}
-
-func preparedNativeController(t *testing.T, adapter string, git bool) *NamespaceController {
-	t.Helper()
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(self)
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := bundleTestFile(t, "agent", raw, 0700)
-	secret := filepath.Join(t.TempDir(), "host-secret")
-	if err := os.WriteFile(secret, []byte("host credential sentinel"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	mode := "boundary"
-	if git {
-		mode = "git"
-	}
-	bundle := &ProviderBundleConfig{Version: 1, Provider: "claude", ProtocolFamily: "claude", AdapterID: adapter, Entrypoint: "/agent",
-		Files: []ProviderBundleFile{file}, Arguments: []string{"--prepared-test-agent", mode, secret}, Limits: preparationTestCapabilities().Limits,
-		Account: &ProviderAccountConfig{Environment: []ProviderCredentialEnvironment{{Name: "ANTHROPIC_API_KEY", SourceEnv: "S4_EXPLICIT_NATIVE_KEY"}}}}
-	bundle.Limits.TimeoutSeconds = 20
-	if adapter == "claude_stream_json_v1" {
-		bundle.Entrypoint, bundle.Files[0].Destination, bundle.Arguments = "/claude", "/claude", nil
-	}
-	if git {
-		gitFile := bundleTestFile(t, "git", raw, 0700)
-		objects := bundleTestFile(t, "fixture.bundle", []byte("fixture with extra unexported Git objects"), 0600)
-		bundle.Git = &ProviderGitConfig{BundleFile: objects.Source, BundleSHA256: objects.SHA256, SizeBytes: objects.SizeBytes, ObjectFormat: "sha1", CommitOID: strings.Repeat("a", 40),
-			Executable: "/git", Files: []ProviderBundleFile{gitFile}}
-	}
-	t.Setenv("S4_EXPLICIT_NATIVE_KEY", "explicit-native-fixture-key")
-	t.Setenv("S4_AMBIENT_SECRET", "must-not-enter-the-namespace")
-	return &NamespaceController{Bundle: bundle, HelperExecutable: self, Directory: filepath.Join(t.TempDir(), "sandboxes")}
-}
-
-func preparedNativeRun(t *testing.T, c *NamespaceController, denyAt, attachmentStatus int, hooks ...func(*preparedNativeHTTP)) (*preparedNativeHTTP, error) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	if err := c.Probe(ctx); err != nil {
-		if os.Getenv("MULTICA_REQUIRE_COLLAB_NAMESPACE") == "1" {
-			t.Fatalf("required native preparation containment: %v", err)
-		}
-		t.Skipf("native preparation kernel unavailable: %v", err)
-	}
-	handler, server := preparedNativeHTTPFixture(t, c, denyAt, attachmentStatus)
-	defer server.Close()
-	client, err := NewClient(server.URL, "mdt_fixture", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runner := &Runner{Ledger: newTestLedger(t), Client: client, Controller: c, RuntimeConfigEpoch: "5", StopPollInterval: 20 * time.Millisecond}
-	for _, hook := range hooks {
-		hook(handler)
-	}
-	err = runner.Run(ctx, handler.claim.Identity.RunID, handler.request)
-	return handler, err
-}
-
-func preparedNativeHTTPFixture(t *testing.T, c *NamespaceController, denyAt, attachmentStatus int) (*preparedNativeHTTP, *httptest.Server) {
-	t.Helper()
-	request, claim := preparationTestClaim(t)
-	caps, err := c.Bundle.Capabilities()
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.BundleDigest = caps.Provider.BundleDigest
-	claim.Preparation.Provider, claim.Preparation.Limits, claim.Preparation.Git = caps.Provider, caps.Limits, caps.Git
-	claim.Preparation.Invocation = protocol.CollaborationPreparationInvocation{Instructions: "frozen system instructions", Model: "fixture-model", ThinkingLevel: "high"}
-	if err := protocol.SealCollaborationPreparation(claim.Preparation); err != nil {
-		t.Fatal(err)
-	}
-	handler := &preparedNativeHTTP{claim: claim, request: request, denyAt: denyAt, attachmentStatus: attachmentStatus}
-	server := httptest.NewServer(handler)
-	return handler, server
-}
-
-func TestLinuxPreparedRunMaterializesFilesAndUsesFreshExplicitAccount(t *testing.T) {
-	for _, adapter := range []string{"static_json_v1", "claude_stream_json_v1"} {
-		t.Run(adapter, func(t *testing.T) {
-			h, err := preparedNativeRun(t, preparedNativeController(t, adapter, false), 0, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if len(h.proofs) != 1 || h.proofs[0].State != "exited_proven" || len(h.outcomes) != 1 || h.outcomes[0].Body != "prepared" || h.checks != 3 {
-				t.Fatalf("missing prepared execution: proof=%+v outcomes=%+v checks=%d facts=%+v", h.proofs, h.outcomes, h.checks, h.facts)
-			}
-			if adapter == "claude_stream_json_v1" {
-				record := h.outcomes[0].Record
-				if record == nil || record.Usage == nil || record.Usage.InputTokens == nil || *record.Usage.InputTokens != "9007199254740993" ||
-					record.Usage.OutputTokens == nil || *record.Usage.OutputTokens != "0" || record.Usage.TotalTokens != nil || record.Usage.CostUSD == nil || *record.Usage.CostUSD != "0.0000000001" {
-					t.Fatal("native codec lost exact or missing usage")
-				}
-			}
-		})
-	}
-}
-
-func TestLinuxPreparedRunDistinguishesPreburnAndContainedFailure(t *testing.T) {
-	for _, afterBurn := range []bool{false, true} {
-		t.Run(fmt.Sprint(afterBurn), func(t *testing.T) {
-			denyAt, status := 0, 503
-			wantProof := "never_launched_proven"
-			if afterBurn {
-				denyAt, status, wantProof = 3, 0, "exited_proven"
-			}
-			h, err := preparedNativeRun(t, preparedNativeController(t, "static_json_v1", false), denyAt, status)
-			if !afterBurn && err == nil {
-				t.Fatal("download failure was hidden")
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if len(h.proofs) != 1 || h.proofs[0].State != wantProof || len(h.outcomes) != 0 || len(h.facts) == 0 || h.facts[len(h.facts)-1].State != "failed" {
-				t.Fatalf("preparation failure fabricated launch/outcome/proof: proofs=%+v outcomes=%d facts=%+v err=%v", h.proofs, len(h.outcomes), h.facts, err)
-			}
-		})
-	}
-}
-
-func TestLinuxPreparedGitReapsDetachedObjectReaderBeforeProvider(t *testing.T) {
-	h, err := preparedNativeRun(t, preparedNativeController(t, "static_json_v1", true), 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if len(h.proofs) != 1 || h.proofs[0].State != "exited_proven" || len(h.outcomes) != 1 || h.outcomes[0].Body != "prepared" {
-		t.Fatalf("contained Git export did not reach provider after subtree exit: proofs=%+v outcomes=%+v facts=%+v", h.proofs, h.outcomes, h.facts)
-	}
-	gitPrepared := false
-	for _, fact := range h.facts {
-		gitPrepared = gitPrepared || fact.Stage == "git" && fact.State == "prepared"
-	}
-	if !gitPrepared {
-		t.Fatal("Git preparation fact missing")
-	}
-}
-
-func TestLinuxPreparedEntropyRequiresExplicitProviderDevice(t *testing.T) {
-	c := preparedNativeController(t, "static_json_v1", false)
-	c.Bundle.Devices = []string{"/dev/urandom"}
-	c.Bundle.Arguments[1] = "entropy"
-	h, err := preparedNativeRun(t, c, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if len(h.outcomes) != 1 || h.outcomes[0].Record == nil || len(h.outcomes[0].Record.Messages) != 1 ||
-		h.outcomes[0].Record.Messages[0].Body != "entropy_read=true;write_open=true;metadata_write=false" {
-		t.Fatalf("actual explicit character-device semantics changed: outcomes=%+v proofs=%+v", h.outcomes, h.proofs)
-	}
-}
-
-func TestLinuxPreparationProbeNeverReadsAccountOrGitInputs(t *testing.T) {
-	c := preparedNativeController(t, "static_json_v1", true)
-	c.Bundle.Git.BundleFile = filepath.Join(t.TempDir(), "must-not-open.bundle")
-	c.Bundle.Git.Files[0].Source = filepath.Join(t.TempDir(), "must-not-open-git")
-	c.Bundle.Account.Environment[0].SourceEnv = "S4_EXPLICIT_EMPTY_PROBE_ACCOUNT"
-	t.Setenv("S4_EXPLICIT_EMPTY_PROBE_ACCOUNT", "")
-	if err := c.Probe(t.Context()); err != nil {
-		if os.Getenv("MULTICA_REQUIRE_COLLAB_NAMESPACE") == "1" {
-			t.Fatalf("business-free probe failed: %v", err)
-		}
-		t.Skipf("native probe unavailable: %v", err)
 	}
 }

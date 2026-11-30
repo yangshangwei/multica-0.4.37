@@ -201,6 +201,11 @@ func TestAdminCollaborationCloseReopenPreservesProofAndCancellationHistory(t *te
 	f, originalRun, waiting := adminCollaborationFixtureWithRetainedWork(t)
 	f.fx.Exec(t, `UPDATE collaboration_execution_gate SET enabled=false,creation_enabled=false WHERE id=1`)
 	f.fx.Exec(t, `UPDATE "user" SET disabled_at=now() WHERE id=$1`, f.creator)
+	// Simulate the upgrade's retained terminal queue and canceled old input.
+	f.fx.Exec(t, `UPDATE collaboration_session SET queue_state='closed' WHERE id=$1`, f.issue.SessionID)
+	f.fx.Exec(t, `UPDATE collaboration_channel SET queue_state='paused' WHERE session_id=$1`, f.issue.SessionID)
+	f.fx.Exec(t, `UPDATE collaboration_command SET state='cancelled',reason='collaboration_ai_removed' WHERE id=$1`, waiting.CommandID)
+	f.fx.Exec(t, `UPDATE collaboration_termination SET stop_requested_at=now() WHERE run_id=$1`, originalRun.ID)
 	closed, err := f.actions.ChangeLifecycle(f.adminCtx, f.params(t, "cancel"))
 	if err != nil || closed.Result.UnsettledRuns != 1 || closed.Result.QueueState != "closed" {
 		t.Fatalf("close with unproven work = %+v, %v", closed, err)
@@ -212,16 +217,14 @@ func TestAdminCollaborationCloseReopenPreservesProofAndCancellationHistory(t *te
 	if beforeReopen.ProofState != "unknown" || beforeReopen.SettledAt.Valid || beforeReopen.LaunchNonce != originalRun.LaunchNonce || beforeReopen.Fence != originalRun.Fence {
 		t.Fatal("administrative close fabricated termination or replaced the original run identity")
 	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command c JOIN collaboration_event e ON e.id=c.cancellation_event_id
-		WHERE c.id=$1 AND c.state='cancelled' AND c.content='Immutable waiting input' AND c.reason='issue_cancelled'
-		AND e.actor_user_id=$2 AND e.payload->>'cancellation_kind'='automatic' AND e.payload->>'command_id'=c.id::text`, waiting.CommandID, f.admin) != 1 {
-		t.Fatal("close lost exact automatic cancellation provenance or its real administrator")
+	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled' AND reason='collaboration_ai_removed' AND content='Immutable waiting input'`, waiting.CommandID) != 1 {
+		t.Fatal("human lifecycle changed retired input history")
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_termination WHERE run_id=$1 AND stop_requested_at IS NOT NULL AND proof IS NULL AND confirmed_at IS NULL`, originalRun.ID) != 1 {
 		t.Fatal("close did not retain unconfirmed supervisor stop intent")
 	}
 	reopened, err := f.actions.ChangeLifecycle(f.adminCtx, f.params(t, "reopen"))
-	if err != nil || reopened.Result.QueueState != "paused" || reopened.Result.UnsettledRuns != 1 {
+	if err != nil || reopened.Result.QueueState != "closed" || reopened.Result.UnsettledRuns != 1 {
 		t.Fatalf("reopen with retained proof barrier = %+v, %v", reopened, err)
 	}
 	afterReopen, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: originalRun.ID})
@@ -272,17 +275,15 @@ func TestAdminCollaborationIterationFailureRollsBackSuccessorAndReopen(t *testin
 
 func TestAdminCollaborationRequiredWritesRollbackEverything(t *testing.T) {
 	for _, action := range []string{"complete", "reopen"} {
-		needles := []string{"INSERT INTO admin_operation", "INSERT INTO collaboration_operation", "UPDATE collaboration_session SET queue_state",
+		needles := []string{"INSERT INTO admin_operation", "INSERT INTO collaboration_operation",
 			"UPDATE issue AS i SET", "UPDATE issue_handoff SET resolution", "UPDATE issue_collaboration SET active_information_request_id",
 			"UPDATE issue_collaboration SET revision", "INSERT INTO collaboration_event", "INSERT INTO admin_audit_event", "UPDATE collaboration_operation"}
-		if action == "complete" {
-			needles = append(needles, "UPDATE collaboration_command SET state", "UPDATE collaboration_run", "UPDATE collaboration_termination SET")
-		} else {
+		if action == "reopen" {
 			needles = append(needles, "UPDATE issue SET assignee_type", "INSERT INTO issue_handoff")
 		}
 		for _, needle := range needles {
 			t.Run(action+"/"+needle, func(t *testing.T) {
-				f, _, _ := adminCollaborationFixtureWithRetainedWork(t)
+				f := newAdminCollaborationFixture(t)
 				if action == "reopen" {
 					f.closeAsCreator(t)
 				}

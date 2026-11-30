@@ -3,7 +3,6 @@ package collaborationrun
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"slices"
 
 	"github.com/google/uuid"
@@ -28,31 +27,11 @@ func validateHostKnowledgeClaim(claim protocol.CollaborationRunClaimResponse, ve
 }
 
 func (c *Client) PrepareKnowledge(ctx context.Context, p protocol.CollaborationRunKnowledgePrepare) (protocol.CollaborationRunKnowledgeBundle, error) {
-	var out protocol.CollaborationRunKnowledgeBundle
-	if c.managedToken == "" || validateIdentity(p.Identity) != nil || protocol.ValidateCollaborationRunKnowledgePrepare(p) != nil {
-		return out, ErrProtocol
-	}
-	if err := c.requestLimit(ctx, http.MethodPost, runPath(p.Identity.RunID, "knowledge-context/prepare"), c.managedToken, p, &out, protocol.CollaborationKnowledgeMaxRuntimeJSONBytes); err != nil {
-		return out, err
-	}
-	if out.CollaborationRunKnowledgePrepare != p || protocol.ValidateCollaborationRunKnowledgeBundle(out, 0) != nil {
-		return out, ErrProtocol
-	}
-	return out, nil
+	return protocol.CollaborationRunKnowledgeBundle{}, ErrUnsupported
 }
 
 func (c *Client) AuthorizeKnowledge(ctx context.Context, p protocol.CollaborationRunKnowledgeAuthorization) error {
-	if c.managedToken == "" {
-		return ErrUnsupported
-	}
-	var out protocol.CollaborationRunKnowledgeAuthorization
-	if err := c.request(ctx, http.MethodPost, runPath(p.Identity.RunID, "knowledge-context/authorize"), c.managedToken, p, &out); err != nil {
-		return err
-	}
-	if out != p {
-		return ErrProtocol
-	}
-	return nil
+	return ErrUnsupported
 }
 
 type hostKnowledgeInput struct {

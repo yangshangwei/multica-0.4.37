@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -48,119 +49,38 @@ func grantTarget(t *testing.T, f *collaborationQueueFixture, grant pgtype.UUID) 
 	return target
 }
 
-func TestCollaborationWorkflowRemovalRevokesAuthorAndResourceWithoutInventingProof(t *testing.T) {
-	for _, scenario := range []struct {
-		name       string
-		attempts   int64
-		owner      bool
-		priorStop  bool
-		badRunning bool
-	}{
-		{name: "never_permitted_author"},
-		{name: "permitted_author", attempts: 1},
-		{name: "permitted_owner_other_author", attempts: 1, owner: true},
-		{name: "never_permitted_owner_other_author", owner: true},
-		{name: "preserve_first_stop", attempts: 1, priorStop: true},
-		{name: "contradictory_running_without_permit", badRunning: true},
-	} {
-		t.Run(scenario.name, func(t *testing.T) {
-			f := newCollaborationQueueFixture(t)
-			f.fx.Cleanup(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID)
-			author := f.handler
-			if scenario.owner {
-				author = f.creator
-			}
-			grant := workflowGrant(t, f, f.handler)
-			if scenario.owner {
-				f.targetID = grantTarget(t, f, grant)
-			}
-			first := f.submit(t, author, "running content stays immutable")
-			run := f.run(t, first, scenario.attempts)
-			ownWaiting := f.submit(t, f.handler, "removed author waiting")
-			otherWaiting := f.submit(t, f.creator, "remaining author waiting")
-			if scenario.priorStop {
-				f.fx.Exec(t, `UPDATE collaboration_run SET forced_disposition='stopped', disposition_reason='participant_stop', progress_state='ending',claim_generation=2 WHERE id=$1`, run.ID)
-			}
-			if scenario.badRunning {
-				f.fx.Exec(t, `UPDATE collaboration_run SET progress_state='running' WHERE id=$1`, run.ID)
-			}
-			f.fx.Insert(t, "collaboration_termination", testutil.Cols{
-				"issue_id": f.issue.Issue.ID, "run_id": run.ID, "fence": run.Fence, "launch_nonce": run.LaunchNonce,
-				"deployment_id": uuid.NewString(), "installation_id": run.InstallationID, "identity_kind": "enrolled",
-				"public_key": []byte("fake supervisor key"), "token_hash": uuid.NewString(),
-			})
-			p := CollaborationParticipantParams{CollaborationWorkflowRequest: workflowRequest(f, 1), TargetUserID: util.MustParseUUID(f.handler)}
-			r, err := f.svc.RemoveParticipant(f.ctx, p)
-			settled := scenario.attempts == 0 && !scenario.badRunning
-			stopped, found := groupControlResult(r.Execution, run.GroupID)
-			wantQueue, wantControl := "paused", int64(2)
-			if scenario.owner {
-				wantQueue, wantControl = "active", 1
-			}
-			if err != nil || !found || r.Code != "participant_removed" || stopped.GroupSettled != settled || stopped.QueueState != wantQueue || stopped.ControlVersion != wantControl || r.QueueState != "active" || r.ControlVersion != 1 {
-				t.Fatalf("removal: %+v %v", r, err)
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND hold_reason='grant_required'`, grantTarget(t, f, grant)) != 1 {
-				t.Fatal("departed owner lost its independent target hold")
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue_participant WHERE issue_id=$1 AND user_id=$2 AND revoked_at IS NOT NULL AND epoch=2`, f.issue.Issue.ID, f.handler) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND assignee_id=$2`, f.issue.Issue.ID, f.creator) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE issue_id=$1 AND purpose='removal_return' AND from_user_id=$2 AND to_user_id=$3`, f.issue.Issue.ID, f.handler, f.creator) != 1 {
-				t.Fatal("removal did not atomically revoke and return responsibility")
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled' AND reason='participant_removed' AND content='removed author waiting' AND seq=2`, ownWaiting.CommandID) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='waiting' AND seq=3`, otherWaiting.CommandID) != 1 {
-				t.Fatal("removal lost immutable content, own cancellation or another author's waiting input")
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE id=$1 AND revoked_at IS NOT NULL AND epoch=2`, grant) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_termination WHERE run_id=$1 AND stop_requested_at IS NOT NULL AND confirmed_at IS NULL AND proof IS NULL`, run.ID) != 1 {
-				t.Fatal("grant or supervisor stop intent was lost")
-			}
-			current, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run.ID})
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantDisposition := "stopped"
-			if settled && !scenario.owner && !scenario.priorStop {
-				wantDisposition = "cancelled"
-			}
-			if current.ForcedDisposition.String != wantDisposition || current.SettledAt.Valid != settled || current.Fence != run.Fence || current.LaunchNonce != run.LaunchNonce || current.ClaimGeneration != 2 {
-				t.Fatalf("run identity/disposition/proof changed incorrectly: %+v", current)
-			}
-			if !settled && current.ProofState != "unknown" {
-				t.Fatal("removal fabricated process proof")
-			}
-			commandState := "in_flight"
-			if settled {
-				commandState = "cancelled"
-				if scenario.owner {
-					commandState = "waiting"
-				}
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state=$2`, first.CommandID, commandState) != 1 {
-				t.Fatal("removal changed a potentially running command to a terminal state or misclassified unlaunched work")
-			}
-			if scenario.priorStop && current.DispositionReason.String != "participant_stop" {
-				t.Fatal("departure reversed the first termination root")
-			}
-			replay, err := f.svc.RemoveParticipant(f.ctx, p)
-			if err != nil || !reflect.DeepEqual(replay, r) {
-				t.Fatalf("removal replay: %+v %v", replay, err)
-			}
-			p.RequestID = uuid.NewString()
-			p.ExpectedCollaborationRevision = 2
-			if _, err = f.svc.InviteParticipant(f.ctx, p); err != nil {
-				t.Fatal(err)
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue_participant WHERE issue_id=$1 AND user_id=$2 AND revoked_at IS NULL AND epoch=3`, f.issue.Issue.ID, f.handler) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE id=$1 AND revoked_at IS NOT NULL AND epoch=2`, grant) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled'`, ownWaiting.CommandID) != 1 {
-				t.Fatal("reinvite resurrected revoked identities, grants or commands")
-			}
-			if _, err = f.svc.SubmitCommand(collaborationContext(f.handler), CollaborationSubmitCommandParams{CollaborationQueueRequest: f.request(), TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "stale client after rejoin"}); !collaborationErrorCode(err, "stale_authority") {
-				t.Fatalf("rejoin revived old participant epoch: %v", err)
-			}
-		})
+func TestCollaborationWorkflowRemovalPreservesRetiredExecutionHistory(t *testing.T) {
+	f := newCollaborationQueueFixture(t)
+	f.fx.Cleanup(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID)
+	run := f.run(t, f.submit(t, f.handler, "Retained running content"), 1)
+	waiting := f.submit(t, f.handler, "Retained cancelled content")
+	f.fx.Exec(t, `UPDATE collaboration_command SET state='cancelled',reason='collaboration_ai_removed' WHERE id=$1`, waiting.CommandID)
+	p := CollaborationParticipantParams{CollaborationWorkflowRequest: workflowRequest(f, 1), TargetUserID: util.MustParseUUID(f.handler)}
+	receipt, err := f.svc.RemoveParticipant(f.ctx, p)
+	if err != nil || receipt.Code != "participant_removed" || receipt.Execution != nil || receipt.ControlVersion != 1 {
+		t.Fatalf("remove human: %+v %v", receipt, err)
+	}
+	if f.fx.Count(t, `SELECT count(*) FROM issue_participant WHERE issue_id=$1 AND user_id=$2 AND revoked_at IS NOT NULL AND epoch=2`, f.issue.Issue.ID, f.handler) != 1 || f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND assignee_id=$2`, f.issue.Issue.ID, f.creator) != 1 {
+		t.Fatal("removal did not revoke participant and return responsibility")
+	}
+	after, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run.ID})
+	if err != nil || !reflect.DeepEqual(run, after) {
+		t.Fatal("human removal fabricated process proof")
+	}
+	replay, err := f.svc.RemoveParticipant(f.ctx, p)
+	if err != nil || !reflect.DeepEqual(replay, receipt) {
+		t.Fatal("removal did not recover original result")
+	}
+	p.RequestID = uuid.NewString()
+	p.ExpectedCollaborationRevision = 2
+	if _, err = f.svc.InviteParticipant(f.ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if f.fx.Count(t, `SELECT count(*) FROM issue_participant WHERE issue_id=$1 AND user_id=$2 AND revoked_at IS NULL AND epoch=3`, f.issue.Issue.ID, f.handler) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled'`, waiting.CommandID) != 1 {
+		t.Fatal("reinvite changed participant generation or revived old input")
+	}
+	if _, err = f.svc.SubmitCommand(collaborationContext(f.handler), CollaborationSubmitCommandParams{CollaborationQueueRequest: f.request()}); !collaborationErrorCode(err, "collaboration_ai_removed") {
+		t.Fatalf("rejoin revived AI: %v", err)
 	}
 }
 
@@ -212,63 +132,27 @@ func TestCollaborationWorkflowVoluntaryLeaveAndMinimalRecovery(t *testing.T) {
 	}
 }
 
-func TestCollaborationWorkflowDepartureOnlyStopsAffectedExecution(t *testing.T) {
-	for _, scenario := range []string{"unrelated_participant", "idle_active_owner", "leaving_author", "leaving_owner"} {
-		t.Run(scenario, func(t *testing.T) {
+func TestCollaborationWorkflowDeparturePreservesHumanResponsibility(t *testing.T) {
+	for _, leave := range []bool{false, true} {
+		t.Run(fmt.Sprint(leave), func(t *testing.T) {
 			f := newCollaborationQueueFixture(t)
 			p := CollaborationParticipantParams{CollaborationWorkflowRequest: workflowRequest(f, 1), TargetUserID: util.MustParseUUID(f.outsider)}
 			if _, err := f.svc.InviteParticipant(f.ctx, p); err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "idle_active_owner" || scenario == "leaving_owner" {
-				f.targetID = grantTarget(t, f, workflowGrant(t, f, f.outsider))
-			}
-			var run db.CollaborationRun
-			if scenario != "idle_active_owner" {
-				author := f.handler
-				if scenario == "leaving_author" {
-					author = f.outsider
-				}
-				run = f.run(t, f.submit(t, author, "current execution"), 1)
-			} else {
-				f.fx.Exec(t, `UPDATE collaboration_session SET queue_state='active' WHERE id=$1`, f.issue.SessionID)
-				f.fx.Exec(t, `UPDATE collaboration_target SET queue_state='active' WHERE id=$1`, f.targetID)
-				f.fx.Exec(t, `UPDATE collaboration_channel SET queue_state='active' WHERE id=(SELECT channel_id FROM collaboration_target WHERE id=$1)`, f.targetID)
-			}
-			f.fx.Exec(t, `UPDATE collaboration_execution_gate SET creation_enabled=false, enabled=false WHERE id=1`)
-			var r CollaborationWorkflowReceipt
+			f.fx.Exec(t, `UPDATE collaboration_session SET queue_state='closed' WHERE id=$1`, f.issue.SessionID)
+			p.CollaborationWorkflowRequest = workflowRequest(f, 2)
 			var err error
-			if strings.HasPrefix(scenario, "leaving_") {
-				r, err = f.svc.Leave(collaborationContext(f.outsider), workflowRequest(f, 2))
+			if leave {
+				_, err = f.svc.Leave(collaborationContext(f.outsider), p.CollaborationWorkflowRequest)
 			} else {
-				p.CollaborationWorkflowRequest = workflowRequest(f, 2)
-				r, err = f.svc.RemoveParticipant(f.ctx, p)
+				_, err = f.svc.RemoveParticipant(f.ctx, p)
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "unrelated_participant" {
-				if r.QueueState != "active" || r.ControlVersion != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND forced_disposition IS NULL AND claim_generation=1`, run.ID) != 1 {
-					t.Fatal("unrelated departure stopped the current execution")
-				}
-			} else {
-				wantQueue, wantControl := "paused", int64(2)
-				if scenario == "idle_active_owner" || scenario == "leaving_owner" {
-					wantQueue, wantControl = "active", 1
-				}
-				if r.QueueState != "active" || r.ControlVersion != 1 ||
-					f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND queue_state=$2 AND control_version=$3`, f.targetID, wantQueue, wantControl) != 1 {
-					t.Fatalf("departure coupled owner hold with author channel pause: %+v", r)
-				}
-			}
-			if scenario == "idle_active_owner" || scenario == "leaving_owner" {
-				if f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE target_id=$1 AND revoked_at IS NOT NULL`, f.targetID) != 1 ||
-					f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND hold_reason='grant_required'`, f.targetID) != 1 {
-					t.Fatal("owner departure retained active resource identity")
-				}
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND assignee_id=$2`, f.issue.Issue.ID, f.handler) != 1 {
-				t.Fatal("nonhandler departure changed responsibility")
+			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND assignee_id=$2`, f.issue.Issue.ID, f.handler) != 1 || f.fx.Count(t, `SELECT count(*) FROM issue_participant WHERE issue_id=$1 AND user_id=$2 AND revoked_at IS NOT NULL`, f.issue.Issue.ID, f.outsider) != 1 {
+				t.Fatal("nonhandler departure changed responsibility or retained access")
 			}
 		})
 	}
@@ -377,7 +261,7 @@ func TestCollaborationWorkflowCurrentAuthorityAndPersistentRefusals(t *testing.T
 				code = "issue_closed"
 			case "closed_session":
 				f.fx.Exec(t, `UPDATE collaboration_session SET queue_state='closed' WHERE id=$1`, f.issue.SessionID)
-				code = "issue_closed"
+				code = ""
 			case "unknown_status":
 				f.fx.Exec(t, `UPDATE issue SET status='unknown_custom_status' WHERE id=$1`, f.issue.Issue.ID)
 				code = "status_unavailable"
@@ -552,7 +436,7 @@ func TestCollaborationWorkflowRemovalRechecksPermitUnderSessionLock(t *testing.T
 	if err = <-done; err != nil {
 		t.Fatal(err)
 	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND authorized_attempt_seq=1 AND proof_state='unknown' AND settled_at IS NULL AND forced_disposition='stopped'`, run.ID) != 1 {
+	if f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND authorized_attempt_seq=1 AND proof_state='unknown' AND settled_at IS NULL AND forced_disposition IS NULL`, run.ID) != 1 {
 		t.Fatal("removal settled or classified a concurrently permitted run as never-launched cancellation")
 	}
 }
@@ -598,9 +482,9 @@ func (t *workflowFaultTx) Query(ctx context.Context, sql string, args ...any) (p
 
 func TestCollaborationWorkflowRequiredWriteFailuresRollbackEverything(t *testing.T) {
 	for _, needle := range []string{
-		"UPDATE issue SET assignee_type", "INSERT INTO issue_handoff", "UPDATE issue_participant SET", "UPDATE collaboration_grant SET",
-		"UPDATE collaboration_command SET", "UPDATE collaboration_channel SET queue_state", "UPDATE collaboration_target t SET", "UPDATE collaboration_execution_group", "UPDATE collaboration_delegation", "UPDATE collaboration_run SET",
-		"UPDATE collaboration_termination SET", "UPDATE issue_collaboration SET revision", "INSERT INTO collaboration_event",
+		"UPDATE issue SET assignee_type", "INSERT INTO issue_handoff", "UPDATE issue_participant SET",
+
+		"UPDATE issue_collaboration SET revision", "INSERT INTO collaboration_event",
 		"INSERT INTO collaboration_notification", "UPDATE collaboration_operation",
 	} {
 		t.Run(needle, func(t *testing.T) {
@@ -739,7 +623,7 @@ func TestCollaborationWorkflowInviteTransferPreservesExecution(t *testing.T) {
 		t.Fatalf("former handler retained transfer authority: %v", err)
 	}
 	access, err := f.svc.ResolveIssueAccess(collaborationContext(f.handler), nil, f.issue.Issue.ID)
-	if err != nil || !access.Capabilities.ControlAI || access.Capabilities.Transfer {
+	if err != nil || access.Capabilities.ControlAI || access.Capabilities.Transfer {
 		t.Fatalf("former handler permissions: %+v %v", access, err)
 	}
 }

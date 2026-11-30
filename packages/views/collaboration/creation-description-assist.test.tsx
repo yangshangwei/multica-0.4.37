@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import type { CSSProperties } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,14 +27,14 @@ function mountAI({ modal = false, optimize = async () => json({ text: "Improved 
   const fetch = vi.fn(async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
     if (url.pathname.endsWith("creation-options")) return sourceDenied() && url.searchParams.has("source_workspace_id")
-      ? json({ code: "source_access_denied" }, 403) : json({ creation_enabled: true, sources,
+      ? json({ code: "source_access_denied" }, 403) : json({ human_delivery_version: 1, creation_enabled: true, sources,
       source: sources.find((item) => item.id === url.searchParams.get("source_workspace_id")) ?? null, max_attachment_bytes: 104857600 });
     if (url.pathname === "/api/collaboration/issues") { creations.push(JSON.parse(String(init.body))); return json(collaborationIssueFixture); }
     if (url.pathname.includes("/attachments/drafts/")) return json({ draft_id: url.pathname.split("/").pop(), attachments: [] });
     if (url.pathname.endsWith("optimize-description")) { requests.push(init); return optimize(init); }
     throw new Error(`Unexpected test request ${url.pathname}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   setApiInstance(new ApiClient("https://server.example"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   const scope = collaborationScope(actor);

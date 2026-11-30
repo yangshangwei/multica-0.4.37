@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -20,74 +19,6 @@ func testClaim() protocol.CollaborationRunClaimResponse {
 		{CommandID: testIdentity().IssueID, AuthorUserID: testIdentity().DeploymentID, ParticipantEpoch: "1", AccountEpoch: "1", LifecycleEpoch: "1", Body: "first immutable input", AttachmentIDs: []string{}},
 		{CommandID: testIdentity().SessionID, AuthorUserID: testIdentity().InstallationID, ParticipantEpoch: "2", AccountEpoch: "3", LifecycleEpoch: "1", Body: "second immutable input", AttachmentIDs: []string{}},
 	}, AgentID: testIdentity().TargetID, ResourceOwnerID: testIdentity().SessionID, ExecutionWorkspaceID: testIdentity().BatchID, TerminationToken: "termination-only"}
-}
-
-func TestClientPreservesAllInputAuthorsAndNarrowCredentials(t *testing.T) {
-	var methods []string
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Workspace-ID") != "" || r.Header.Get("Cookie") != "" {
-			t.Error("ambient authorization leaked")
-		}
-		methods = append(methods, r.Method)
-		if strings.HasSuffix(r.URL.Path, "/claim") {
-			if r.Header.Get("Authorization") != "Bearer mdt_test" {
-				t.Error("claim did not use managed credential")
-			}
-			_ = json.NewEncoder(w).Encode(testClaim())
-		} else if strings.HasSuffix(r.URL.Path, "/stop-intent") {
-			if r.Header.Get("Authorization") != "Bearer termination-only" {
-				t.Error("stop used business or managed credential")
-			}
-			_ = json.NewEncoder(w).Encode(protocol.CollaborationRunStopIntent{Identity: testIdentity(), StopRequested: true})
-		} else {
-			t.Error("unexpected path")
-			w.WriteHeader(404)
-		}
-	}))
-	defer s.Close()
-	c, err := NewClient(s.URL, "mdt_test", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	claim, err := c.Claim(context.Background(), testIdentity().RunID, testClaimRequest())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(claim.Inputs) != 2 || claim.Inputs[1].AuthorUserID == claim.Inputs[0].AuthorUserID || claim.Inputs[1].ParticipantEpoch != "2" {
-		t.Fatal("batch lost a human authorization")
-	}
-	stop, err := c.StopIntent(context.Background(), testIdentity(), claim.TerminationToken)
-	if err != nil || !stop.StopRequested {
-		t.Fatalf("stop=%v err=%v", stop.StopRequested, err)
-	}
-	if len(methods) != 2 {
-		t.Fatal("unexpected retry")
-	}
-}
-
-func TestClientRejectsBadSecondAuthorAndDuplicateIdentityField(t *testing.T) {
-	for _, duplicate := range []bool{false, true} {
-		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			claim := testClaim()
-			claim.Inputs[1].AccountEpoch = "0"
-			if duplicate {
-				claim.Inputs[1].AccountEpoch = "3"
-			}
-			b, _ := json.Marshal(claim)
-			if duplicate {
-				b = []byte(strings.Replace(string(b), `"fence":"1"`, `"fence":"2","fence":"1"`, 1))
-			}
-			_, _ = w.Write(b)
-		}))
-		c, err := NewClient(s.URL, "mdt_test", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := c.Claim(context.Background(), testIdentity().RunID, testClaimRequest()); err == nil {
-			t.Fatal("accepted corrupt or ambiguous claim")
-		}
-		s.Close()
-	}
 }
 
 func TestClientNeverForwardsTokensAcrossRedirects(t *testing.T) {

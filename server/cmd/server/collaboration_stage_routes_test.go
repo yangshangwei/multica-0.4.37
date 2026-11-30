@@ -95,16 +95,14 @@ func TestCollaborationStageRoutesActivateReadyPolicyAndPreserveOriginalKey(t *te
 	roles := map[string]any{"business_owner_user_id": testUserID, "implementer_user_id": testUserID, "product_approver_user_id": testUserID,
 		"code_reviewer_user_id": uuid.NewString(), "qa_approver_user_id": testUserID, "release_approver_user_id": uuid.NewString()}
 	refusedBody := with(map[string]any{"expected_policy_revision": "1", "expected_role_revision": "0", "roles": roles})
-	refused := call(testToken, http.MethodPost, stage+"/roles", key, refusedBody).Want(http.StatusConflict).Map()
-	if refused["code"] != "stage_policy_disabled" || refused["status"] != float64(http.StatusConflict) {
-		t.Fatalf("stored refusal through the router: %v", refused)
+	refused := call(testToken, http.MethodPost, stage+"/roles", key, refusedBody).Want(http.StatusGone).Map()
+	if refused["code"] != "collaboration_ai_removed" {
+		t.Fatalf("retired stage writer: %v", refused)
 	}
-	if recovered := call(testToken, http.MethodGet, "/api/collaboration/issues/"+issue+"/operations/"+key, "", nil).Want(http.StatusOK).Map(); recovered["code"] != "stage_policy_disabled" || recovered["status"] != float64(http.StatusConflict) {
-		t.Fatalf("original operation recovery through the router: %v", recovered)
-	}
+	call(testToken, http.MethodGet, "/api/collaboration/issues/"+issue+"/operations/"+key, "", nil).Want(http.StatusNotFound)
 	proposal := uuid.NewString()
 	for _, path := range []string{"/proposals", "/proposals/" + proposal + "/versions", "/proposals/" + proposal + "/decisions", "/scope-confirmations"} {
-		if out := call(testToken, http.MethodPost, stage+path, uuid.NewString(), `{"unknown":true}`).Want(http.StatusBadRequest).Map(); out["code"] != "invalid_request" {
+		if out := call(testToken, http.MethodPost, stage+path, uuid.NewString(), `{"unknown":true}`).Want(http.StatusGone).Map(); out["code"] != "collaboration_ai_removed" {
 			t.Fatalf("stage route %s is not registered with the strict decoder: %v", path, out)
 		}
 	}
@@ -154,13 +152,7 @@ func TestCollaborationStageRoutesActivateReadyPolicyAndPreserveOriginalKey(t *te
 	if view["managed"] != true || view["needs_confirmation"] != true || len(missing) != 2 || view["stage"].(map[string]any)["current"] != "development" {
 		t.Fatalf("managed stage view through the router: %v", view)
 	}
-	created := call(testToken, http.MethodPost, stage+"/proposals", uuid.NewString(), with(map[string]any{"expected_policy_revision": "1",
-		"content": map[string]any{"summary": "", "children": []any{map[string]any{"title": "Router child", "description": "", "priority": "none"}}},
-		"source":  map[string]any{"kind": "manual"}})).Want(http.StatusOK).Map()
-	if confirmation, _ := created["stage_confirmation"].(map[string]any); created["code"] != "stage_proposal_created" || confirmation["action"] != "create_proposal" ||
-		fx.Count(t, `SELECT count(*) FROM issue WHERE parent_issue_id=$1`, issue) != 0 {
-		t.Fatalf("proposal creation through the router: %v", created)
-	}
+	call(testToken, http.MethodPost, stage+"/proposals", uuid.NewString(), with(map[string]any{"expected_policy_revision": "1"})).Want(http.StatusGone)
 	// The explicit rollback path stays available, with its own original-key read.
 	beforeCycle := business()
 	disableKey := uuid.NewString()
@@ -197,14 +189,12 @@ func TestCollaborationStageRoutesActivateReadyPolicyAndPreserveOriginalKey(t *te
 	if out := call(testToken, http.MethodGet, policy+"/operations/"+unknownKey, "", nil).Want(http.StatusNotFound).Map(); out["code"] != "stage_policy_operation_not_found" {
 		t.Fatalf("router inferred an unknown policy key: %v", out)
 	}
-	for _, result := range []map[string]any{
-		call(testToken, http.MethodGet, "/api/collaboration/issues/"+issue+"/operations/"+key, "", nil).Want(http.StatusOK).Map(),
-		call(testToken, http.MethodPost, stage+"/roles", key, refusedBody).Want(http.StatusConflict).Map(),
-	} {
-		if result["code"] != refused["code"] || result["status"] != refused["status"] || business() != beforeCycle || rows() != 3 {
-			t.Fatalf("policy cycle revived an original workflow refusal: %v", result)
-		}
+	call(testToken, http.MethodGet, "/api/collaboration/issues/"+issue+"/operations/"+key, "", nil).Want(http.StatusNotFound)
+	call(testToken, http.MethodPost, stage+"/roles", key, refusedBody).Want(http.StatusGone)
+	if business() != beforeCycle || rows() != 3 {
+		t.Fatal("retired stage key changed business facts")
 	}
+
 }
 
 // This is one real-JWT/router composition: a legacy stage-off completion
@@ -310,7 +300,7 @@ func TestCollaborationStagePolicyActivationPreservesConsumedCompletionHistory(t 
 	reopenedTasks := f.fx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, f.parent)
 	reopenedConsumed := f.fx.Count(t, `SELECT count(*) FROM delivery_completion_terminal WHERE authorization_id IN ($1,$2) AND kind='consumed'`, grant.AuthorizationID, unusedGrant.AuthorizationID)
 	t.Logf("K06 actual reopen lifecycle_before=%d lifecycle_after=%d queue=%s pause_reason=%s runs_before=%d runs_after=%d commands_before=%d commands_after=%d tasks_before=%d tasks_after=%d consumed_before=%d consumed_after=%d", beforeReopenLifecycle, reopenedLifecycle, queueState, pauseReason, beforeReopenRuns, reopenedRuns, beforeReopenCommands, reopenedCommands, beforeReopenTasks, reopenedTasks, beforeReopenConsumed, reopenedConsumed)
-	if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 0 || reopenedLifecycle != beforeReopenLifecycle+1 || queueState != "paused" || pauseReason != "issue_reopened" || reopenedRuns != beforeReopenRuns || reopenedCommands != beforeReopenCommands || reopenedTasks != beforeReopenTasks || reopenedConsumed != beforeReopenConsumed {
+	if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 0 || reopenedLifecycle != beforeReopenLifecycle+1 || queueState != "paused" || reopenedRuns != beforeReopenRuns || reopenedCommands != beforeReopenCommands || reopenedTasks != beforeReopenTasks || reopenedConsumed != beforeReopenConsumed {
 		t.Fatal("actual reopen did not preserve its paused new lifecycle and existing execution facts")
 	}
 	baseline := collaborationCompletionReadRows(t, f)

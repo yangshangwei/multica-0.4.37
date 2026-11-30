@@ -180,44 +180,7 @@ func (s *CollaborationService) RecordRuntimeCheckpoint(ctx context.Context, run 
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return empty, err
 		}
-		r, err := s.lockRuntimeBusiness(ctx, tx, run, token)
-		if err != nil {
-			return empty, err
-		}
-		if p.Identity != collaborationRunIdentity(r.run, r.access.Issue.ID) || r.run.AuthorizedAttemptSeq != seq {
-			return empty, collaborationError(http.StatusConflict, "stale_execution")
-		}
-		// A concurrent identical request may have committed while this caller
-		// waited for the group/run locks. Recheck the original key under lock.
-		prior, err = q.GetCollaborationRuntimeEvent(ctx, db.GetCollaborationRuntimeEventParams{RunID: run, ProducerEventID: checkpointKey(p)})
-		if err == nil {
-			var saved protocol.CollaborationRecordingCheckpoint
-			if prior.Kind != "record_checkpoint" || decodeCollaborationPreparationJSON(prior.Payload, &saved) != nil || !reflect.DeepEqual(saved, p) {
-				return empty, collaborationError(http.StatusConflict, "checkpoint_conflict")
-			}
-			return receipt, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return empty, err
-		}
-		state, err := readCollaborationRecording(ctx, q, r.access.Issue.ID, run, math.MaxInt64)
-		if err != nil {
-			return empty, err
-		}
-		if state.seal != nil || state.outcome || p.Sequence != state.sequence+1 || p.MessageOffset != len(state.messages) {
-			return empty, collaborationError(http.StatusConflict, "checkpoint_out_of_order")
-		}
-		if err := state.retain(p.StreamID, p.MessageOffset, p.Messages); err != nil {
-			return empty, collaborationError(http.StatusConflict, "checkpoint_conflict")
-		}
-		payload, err := json.Marshal(p)
-		if err != nil {
-			return empty, err
-		}
-		if _, err = q.CreateCollaborationBusinessEvent(ctx, db.CreateCollaborationBusinessEventParams{IssueID: r.access.Issue.ID, RunID: run, EventID: checkpointKey(p), Kind: "record_checkpoint", Payload: payload}); err != nil {
-			return empty, err
-		}
-		return receipt, recordCollaborationExecutionChange(ctx, q, r.access.Issue.ID, r.group.ID, run, "runtime_record_checkpoint")
+		return empty, collaborationError(http.StatusGone, collaborationAIRemoved)
 	})
 }
 
@@ -271,27 +234,6 @@ func (s *CollaborationService) SealRuntimeRecording(ctx context.Context, run pgt
 		state.seal = &p
 		return *state.retention(), recordCollaborationExecutionChange(ctx, q, r.access.Issue.ID, r.group.ID, run, "runtime_recording_sealed")
 	})
-}
-
-// Called under the existing outcome authority and run/group locks, before insert.
-func validateCollaborationCheckpointOutcome(ctx context.Context, q *db.Queries, issue, run pgtype.UUID, p protocol.CollaborationRunOutcome) error {
-	state, err := readCollaborationRecording(ctx, q, issue, run, math.MaxInt64)
-	if err != nil {
-		return err
-	}
-	if p.Record == nil || p.Record.Version != 2 {
-		if state.stream != "" {
-			return collaborationError(http.StatusConflict, "recording_stream_required")
-		}
-		return nil
-	}
-	if state.seal != nil && p.Record.MessageOffset+len(p.Record.Messages) > len(state.messages) {
-		return collaborationError(http.StatusConflict, "recording_stream_sealed")
-	}
-	if err := state.retain(p.Record.StreamID, p.Record.MessageOffset, p.Record.Messages); err != nil {
-		return collaborationError(http.StatusConflict, "recording_stream_conflict")
-	}
-	return nil
 }
 
 func redactCollaborationCheckpointOutcome(p protocol.CollaborationRunOutcome) protocol.CollaborationRunOutcome {

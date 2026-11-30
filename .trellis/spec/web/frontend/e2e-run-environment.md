@@ -912,6 +912,43 @@ changing its retry, download or install behavior.
 
 ## Complete local gate: Desktop and Collaboration prerequisites
 
+### Verification opt-ins must match the allocated deployment
+
+1. **Scope:** a task wrapper supplies environment variables before invoking
+   `make check ENV_FILE=<private-file>`. Loading another dotenv file does not
+   unset inherited keys that the file omits.
+2. **Signatures:** `scripts/check.sh:prepare_check_environment()` allocates a new
+   API database and selects legacy authentication with platform administration
+   disabled. Password/admin test switches and task-bound recovery allocations
+   describe a different deployment.
+3. **Contract:** make the private source configuration explicit for the selected
+   lane. For the default check, set `E2E_PASSWORD_AUTH=0`,
+   `E2E_PLATFORM_ADMIN=0`, blank the administrator username/password and
+   `TASK_DATABASE_NAME`, and disable inherited `PAY241_S3_*_ACCEPTANCE` flags.
+   Keep password/admin/recovery acceptance in its separately allocated and
+   verified environment; do not relabel those tests as passed by the default
+   lane. Preserve the original configuration and failed receipt.
+4. **Validation/error matrix:** inherited password opt-in plus a legacy API
+   produces registration/login403 or a mode mismatch; an old task database name
+   plus the new check database must fail the fixture's identity guard before
+   writes. A corrected default run does not prove the separate opt-in journeys.
+5. **Good/base/bad:** explicit matching configuration and actual per-lane runs
+   provide evidence; a prepared configuration alone does not. Weakening an
+   authentication assertion or replacing the expected database with whatever
+   database answered would conceal the mismatch.
+6. **Verification:** inspect the effective nonsecret mode/opt-in values and
+   recorded database allocation before execution. Require a new complete run
+   after correcting the environment, with separate pass/fail/skip/not-run
+   inventories. Retain the earlier command's failure status.
+7. **Wrong/correct:** omitting password keys from a new env file does not clear
+   the wrapper's values. Override them explicitly for the selected deployment
+   and replay the original business cases in their appropriate lane.
+
+Evidence: `11-30-collaboration-human-delivery` retained `make-check-03` with
+66 authentication failures,16 allocation failures and one Knowledge setup
+failure caused by these inherited settings. The four other failures were
+independent stale E2E contracts; environment correction does not explain them.
+
 `make check` owns the default native fixture environment as well as production
 Web. Its copied task env binds `COLLABORATION_E2E_API_URL` and the native WS URL
 to the newly allocated API, and records the current checkout as the native
@@ -1005,3 +1042,26 @@ their epoch monotonic, and stop only the recorded owned services.
    evidence; subsequent runs create their own private allocation using the
    archived task path and a newly computed digest. Archive only after current
    verification and owned-resource cleanup are complete.
+
+### Evidence collectors must distinguish cancelled catalog reads
+
+The PAY creation fixture observes real creation-options responses while source
+and project selection change the query key. The owning hook passes TanStack's
+abort signal through to fetch, so replacing the selection or closing the form
+can cancel a response whose headers were already observed.
+
+- Classify cancellation only from the exact request's transport failure. The
+  PAY collector permits only a GET to `/api/collaboration/creation-options`, in
+  the response-body phase, with `request.failure().errorText ===
+  "net::ERR_ABORTED"`. A bounded wait for that same request's `requestfailed`
+  event is acceptable when event delivery lags the body rejection.
+- Record cancelled reads separately. Never append them to successful catalogs,
+  suppress schema/detail/write errors, or infer cancellation from a generic
+  `response.body()` exception. The final source/project catalog must still be
+  successfully parsed and asserted before submission.
+- Error diagnostics must not await `response.finished()` after a body rejection:
+  a cancelled CDP response can leave that diagnostic pending until test teardown.
+  Keep bounded, credential-free error facts and preserve the original failure.
+
+Executable reference: `e2e/fixtures/collaboration-pay-creation.ts` (`Traffic`),
+exercised by `e2e/collaboration-pay-creation.spec.ts` on Web and real Electron.

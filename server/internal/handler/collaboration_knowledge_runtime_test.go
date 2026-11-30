@@ -54,9 +54,12 @@ func TestCollaborationKnowledgeRuntimeClaimRejectsSpoofedBodyCapability(t *testi
 	run := uuid.NewString()
 	r := knowledgeRuntimeHTTPRequest(run, json.RawMessage(`{"protocol_version":3,"knowledge_version":1}`))
 	testutil.Call(t, (&Handler{}).ClaimCollaborationRuntimeRun, r).Want(http.StatusBadRequest)
-	for _, query := range []string{"knowledge_version=2", "knowledge_version=1&knowledge_version=1"} {
+	for _, tc := range []struct {
+		query  string
+		status int
+	}{{"knowledge_version=2", http.StatusForbidden}, {"knowledge_version=1&knowledge_version=1", http.StatusBadRequest}} {
 		r = knowledgeRuntimeHTTPRequest(run, protocol.CollaborationRunClaimRequest{ProtocolVersion: 3})
-		r.URL.RawQuery = query
-		testutil.Call(t, (&Handler{}).ClaimCollaborationRuntimeRun, r).Want(http.StatusBadRequest)
+		r.URL.RawQuery = tc.query
+		testutil.Call(t, (&Handler{}).ClaimCollaborationRuntimeRun, r).Want(tc.status)
 	}
 }

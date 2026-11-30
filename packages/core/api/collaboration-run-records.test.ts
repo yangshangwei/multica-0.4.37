@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { noopLogger } from "../logger";
@@ -16,7 +17,7 @@ describe("collaboration run-record transport", () => {
   it("uses only the protected run path, omits ambient workspace headers and preserves an opaque cursor", async () => {
     setCurrentWorkspace("ambient", otherId);
     const fetch = vi.fn(async () => json(fixture));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const signal = new AbortController().signal;
     await expect(new ApiClient("https://server.example").getCollaborationRunRecords(issueId, runId, { cursor: "opaque+/position=2", limit: 50 }, { signal })).resolves.toEqual(fixture);
     expect(fetch).toHaveBeenCalledOnce();
@@ -32,7 +33,7 @@ describe("collaboration run-record transport", () => {
       .mockResolvedValueOnce(json({ ...fixture, run: { ...fixture.run, id: otherId } }))
       .mockResolvedValueOnce(json({ ...fixture, next_cursor: "same-cursor" }))
       .mockResolvedValueOnce(json(fixture));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const api = new ApiClient("https://server.example");
     await expect(api.getCollaborationRunRecords(issueId, runId)).resolves.toBeNull();
     await expect(api.getCollaborationRunRecords(issueId, runId)).resolves.toBeNull();
@@ -42,7 +43,7 @@ describe("collaboration run-record transport", () => {
 
   it("validates identities and page bounds before transport", async () => {
     const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const api = new ApiClient("https://server.example");
     for (const params of [{ limit: 0 }, { limit: 101 }, { limit: 1.5 }, { cursor: "" }, { cursor: "x".repeat(1025) }]) {
       await expect(api.getCollaborationRunRecords(issueId, runId, params)).rejects.toThrow();
@@ -53,8 +54,8 @@ describe("collaboration run-record transport", () => {
   });
 
   it("distinguishes an absent route or authorized missing run from a denied issue", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
-      .mockResolvedValueOnce(json({ code: "run_not_found" }, 404)).mockResolvedValueOnce(json({ code: "not_found" }, 404)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
+      .mockResolvedValueOnce(json({ code: "run_not_found" }, 404)).mockResolvedValueOnce(json({ code: "not_found" }, 404))));
     const api = new ApiClient("https://server.example");
     await expect(api.getCollaborationRunRecords(issueId, runId)).resolves.toBeNull();
     await expect(api.getCollaborationRunRecords(issueId, runId)).resolves.toBeNull();
@@ -65,9 +66,9 @@ describe("collaboration run-record transport", () => {
     const log = vi.fn();
     const logger = { ...noopLogger, info: log, warn: log, error: log };
     setSchemaLogger(logger);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response('{"PRIVATE_SYNTAX":'))
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response('{"PRIVATE_SYNTAX":'))
       .mockResolvedValueOnce(json({ ...fixture, items: [{ kind: "PRIVATE_KIND", body: "PRIVATE_BODY" }] }))
-      .mockResolvedValueOnce(json({ error: "PRIVATE_ERROR" }, 500)));
+      .mockResolvedValueOnce(json({ error: "PRIVATE_ERROR" }, 500))));
     const api = new ApiClient("https://server.example", { logger });
     await expect(api.getCollaborationRunRecords(issueId, runId, { cursor: "PRIVATE_CURSOR" })).resolves.toBeNull();
     await expect(api.getCollaborationRunRecords(issueId, runId)).resolves.toBeNull();

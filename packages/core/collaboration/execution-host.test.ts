@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { CollaborationExecutionRunSchema, CollaborationExecutionSchema } from "./execution-schema";
+import { CollaborationExecutionRunSchema } from "./execution-schema";
 import { parseCollaborationIssue } from "./schema";
 import { collaborationExecutionFixture as legacy, collaborationExecutionIssueFixture as issue } from "./test-fixtures";
 
@@ -16,12 +16,6 @@ const v6 = {
 };
 
 describe("collaboration host execution views", () => {
-  it("keeps v5 Linux reads and explicitly negotiated v6 graphs", () => {
-    expect(CollaborationExecutionSchema.parse(legacy)).toEqual(legacy);
-    expect(CollaborationExecutionSchema.safeParse(v6).success).toBe(true);
-    expect(parseCollaborationIssue({ ...issue, execution: v6 })?.execution?.protocol_version).toBe(6);
-  });
-
   it.each(["success", "failure", null])("keeps the business result independent of host termination: %s", (outcome) => {
     const result = CollaborationExecutionRunSchema.safeParse({ ...ended, business_outcome: outcome, recording_incomplete: outcome === null });
     expect(result.success).toBe(true);
@@ -33,7 +27,6 @@ describe("collaboration host execution views", () => {
     const result = CollaborationExecutionRunSchema.safeParse(run);
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.proof_state).toBe("unknown");
-    expect(CollaborationExecutionSchema.safeParse({ ...v6, runs: [{ ...run, progress_state: "settled", settled_at: ended.settled_at }, ...v6.runs.slice(1)] }).success).toBe(false);
   });
 
   it.each([
@@ -59,19 +52,12 @@ describe("collaboration host execution views", () => {
       { execution_mode: mode }, { descendant_cleanup: cleanup }, { launch_count: "1" },
       { execution_mode: "future_mode", descendant_cleanup: null, launch_count: "1" },
     ]) expect(CollaborationExecutionRunSchema.safeParse({ ...legacy.runs[0], ...patch }).success).toBe(false);
-    expect(CollaborationExecutionSchema.safeParse({ ...legacy, runs: v6.runs }).success).toBe(false);
-    expect(CollaborationExecutionSchema.safeParse({ ...v6, runs: legacy.runs }).success).toBe(false);
-  });
-
-  it("requires a complete linked graph, even for a known host mode", () => {
-    expect(CollaborationExecutionSchema.safeParse({ ...v6, runs: v6.runs.slice(1) }).success).toBe(false);
-    expect(CollaborationExecutionSchema.safeParse({ ...v6, protocol_version: 7 }).success).toBe(false);
   });
 
   it("keeps a valid old-client unavailable projection readable for humans", () => {
     const old = { ...legacy, channels: [], targets: [], commands: [], groups: [], runs: [] };
     const result = parseCollaborationIssue({ ...issue, execution: old, capabilities: { ...issue.capabilities, control_ai: false, submit_command: false } });
     expect(result?.capabilities).toMatchObject({ read: true, comment: true, control_ai: false, submit_command: false });
-    expect(result?.execution?.runs).toEqual([]);
+    expect(result?.execution).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/testutil"
 	"github.com/multica-ai/multica/server/internal/util"
 )
@@ -38,13 +39,13 @@ func TestCollaborationCommentAgentProjectionRetainsRunIdentityAndCurrentAccess(t
 	agentID := util.UUIDToString(f.grant.AgentID)
 	name := "支付研发 Agent"
 	f.fx.Exec(t, `UPDATE agent SET name=$2 WHERE id=$1`, f.grant.AgentID, name)
-	created, err := f.svc.CreateRuntimeComment(context.Background(), run, token, CollaborationRuntimeCommentParams{
+	created := seedHistoricalRuntimeComment(t, f, run, CollaborationRuntimeCommentParams{
 		CommentID: util.MustParseUUID(uuid.NewString()), Content: "Result text cannot choose its own author " + uuid.NewString(),
 	})
-	if err != nil {
+	_ = token
+	if _, err := f.svc.AcceptRuntimeProof(context.Background(), run, claim.TerminationToken, managedProof(claim.Identity, nonce)); err != nil {
 		t.Fatal(err)
 	}
-	finishSquadRun(t, f, run, claim, token, nonce, "success")
 	viewer := collaborationPasswordContext(util.MustParseUUID(f.handler), 1)
 	view, err := f.svc.GetComment(viewer, f.issue.Issue.ID, created.CommentID)
 	if err != nil {
@@ -153,40 +154,34 @@ func (f *collaborationContentFixture) input(content string, targets ...pgtype.UU
 	return p
 }
 
-func TestCollaborationCommentCommitPreservesValidTargetAndHumanWhenAnotherTargetWasRevoked(t *testing.T) {
-	f := newCollaborationContentFixture(t)
-	a, grantA := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
-	b, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
-	p := f.input("[@A](mention://agent/"+util.UUIDToString(a.ResourceID)+") [@B](mention://agent/"+util.UUIDToString(b.ResourceID)+") [@H](mention://member/"+f.handler+")", a.ID, b.ID)
-	preview, err := f.svc.PreviewComment(f.ctx, f.issue.Issue.ID, p.CollaborationCommentInput)
-	if err != nil || len(preview.Targets) != 2 || preview.Targets[0].State != "waiting" || preview.Targets[1].State != "waiting" {
-		t.Fatalf("initial preview: %+v %v", preview, err)
+// historicalComment seeds a formerly dispatched input next to a real human
+// comment. It is test data, never an authorization or execution path.
+func (f *collaborationContentFixture) historicalComment(t *testing.T, ctx context.Context, p CollaborationCreateCommentParams) (CollaborationCommentReceipt, error) {
+	t.Helper()
+	targets := p.TargetVersions
+	p.TargetVersions = nil
+	receipt, err := f.svc.CreateComment(ctx, p)
+	if err != nil {
+		return receipt, err
 	}
-	f.fx.Exec(t, `UPDATE collaboration_grant SET revoked_at=now(),revocation_reason='fixture_revocation' WHERE id=$1`, grantA.ID)
-	created, err := f.svc.CreateComment(f.ctx, p)
-	if err != nil || created.Code != "comment_created" || len(created.Targets) != 2 || created.Targets[0].State != "blocked" ||
-		created.Targets[0].CommandID.Valid || created.Targets[1].State != "waiting" || !created.Targets[1].BatchID.Valid {
-		t.Fatalf("invalid A swallowed B or comment: %+v %v", created, err)
+	author := f.creator
+	if principal, ok := auth.AuthenticatedPrincipalFromContext(ctx); ok {
+		author = principal.UserID
 	}
-	if f.fx.Count(t, `SELECT count(*) FROM comment WHERE issue_id=$1`, f.issue.Issue.ID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_event WHERE issue_id=$1 AND kind='comment_created'`, f.issue.Issue.ID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE target_id=$1 AND input_event_id=$2 AND content=$3 AND author_user_id=$4 AND state='waiting'`, b.ID, created.EventID, p.Content, f.creator) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE target_id=$1`, a.ID) != 0 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_notification WHERE issue_id=$1 AND event_seq=$2 AND recipient_user_id=$3 AND is_mention AND source_kind='comment' AND source_id=$4`, f.issue.Issue.ID, created.EventSeq, f.handler, created.CommentID) != 1 {
-		t.Fatal("comment/input/human notification did not commit exactly once")
+	for _, input := range targets {
+		fixture := &collaborationQueueFixture{collaborationFixture: f.collaborationFixture, issue: f.issue, targetID: input.TargetID}
+		// Reserve historical ordering with a synthetic input, replace it before
+		// seeding the immutable original event and attachment snapshot.
+		placeholder := fixture.submit(t, author, p.Content)
+		var seq int64
+		f.fx.QueryRow(t, `DELETE FROM collaboration_command WHERE id=$1 RETURNING seq`, placeholder.CommandID).Scan(&seq)
+		seeded := seedHistoricalCommand(t, fixture, input.TargetID, placeholder.ChannelID, placeholder.BatchID, seq, author, p.Content, receipt.EventID, p.AttachmentIDs)
+		if err = recordCollaborationAttachmentReferences(ctx, f.svc.Queries, "command", seeded.CommandID, 1, p.AttachmentIDs); err != nil {
+			t.Fatal(err)
+		}
+		receipt.Targets = append(receipt.Targets, CollaborationCommentTargetResult{TargetID: input.TargetID, CommandID: seeded.CommandID, ChannelID: seeded.ChannelID, BatchID: seeded.BatchID})
 	}
-	// A replay freezes the original recipient set instead of notifying people
-	// who joined after this comment was committed.
-	f.fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": f.issue.Issue.ID, "user_id": f.outsider}, "issue_id=$1 AND user_id=$2", f.issue.Issue.ID, f.outsider)
-	replay, err := f.svc.CreateComment(f.ctx, p)
-	if err != nil || replay.CommentID != created.CommentID || replay.EventID != created.EventID ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_notification WHERE issue_id=$1 AND event_seq=$2`, f.issue.Issue.ID, created.EventSeq) != 1 {
-		t.Fatalf("request replay changed input/recipients: %+v %v", replay, err)
-	}
-	p.Content += " changed retry payload"
-	if _, err = f.svc.CreateComment(f.ctx, p); !collaborationErrorCode(err, "idempotency_conflict") {
-		t.Fatalf("changed retry was silently accepted: %v", err)
-	}
+	return receipt, nil
 }
 
 func TestCollaborationCommentInputsShareOneWaitingBatchAndSurviveEditing(t *testing.T) {
@@ -194,12 +189,12 @@ func TestCollaborationCommentInputsShareOneWaitingBatchAndSurviveEditing(t *test
 	target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
 	mention := "[@A](mention://agent/" + util.UUIDToString(target.ResourceID) + ") "
 	firstInput := f.input(mention+"first", target.ID)
-	first, err := f.svc.CreateComment(f.ctx, firstInput)
+	first, err := f.historicalComment(t, f.ctx, firstInput)
 	if err != nil {
 		t.Fatal(err)
 	}
 	secondInput := f.input(mention+"second", target.ID)
-	second, err := f.svc.CreateComment(collaborationContext(f.handler), secondInput)
+	second, err := f.historicalComment(t, collaborationContext(f.handler), secondInput)
 	if err != nil || first.Targets[0].BatchID != second.Targets[0].BatchID || first.Targets[0].ChannelID != second.Targets[0].ChannelID ||
 		first.Targets[0].CommandID == second.Targets[0].CommandID {
 		t.Fatalf("two inputs must share one pending batch and retain individual identities: %+v %v", second, err)
@@ -220,11 +215,11 @@ func TestCollaborationCommentInputsShareOneWaitingBatchAndSurviveEditing(t *test
 }
 
 func TestCollaborationCommentCommitFailureRollsBackEveryEffect(t *testing.T) {
-	for _, query := range []string{"CreateCollaborationComment", "CreateCollaborationCommand", "CreateCollaborationContentEvent", "CreateCollaborationContentNotification", "CompleteCollaborationOperation"} {
+	for _, query := range []string{"CreateCollaborationComment", "CreateCollaborationContentEvent", "CreateCollaborationContentNotification", "CompleteCollaborationOperation"} {
 		t.Run(query, func(t *testing.T) {
 			f := newCollaborationContentFixture(t)
 			target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
-			p := f.input("[@A](mention://agent/"+util.UUIDToString(target.ResourceID)+") [@H](mention://member/"+f.handler+")", target.ID)
+			p := f.input("[@A](mention://agent/" + util.UUIDToString(target.ResourceID) + ") [@H](mention://member/" + f.handler + ")")
 			f.svc.TxStarter = collaborationFailureStarter{TxStarter: f.pool, queryName: query}
 			if _, err := f.svc.CreateComment(f.ctx, p); err == nil || !strings.Contains(err.Error(), "injected") {
 				t.Fatalf("required create write fault not returned: %v", err)
@@ -376,15 +371,15 @@ func TestCollaborationCommentSourceMemberAndPlainRepliesStayHumanOnly(t *testing
 	f := newCollaborationContentFixture(t)
 	target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
 	f.fx.Member(t, f.workspace, f.outsider, "member")
-	p := f.input("[@A](mention://agent/"+util.UUIDToString(target.ResourceID)+") [@H](mention://member/"+f.handler+")", target.ID)
+	p := f.input("[@A](mention://agent/" + util.UUIDToString(target.ResourceID) + ") [@H](mention://member/" + f.handler + ")")
 	p.ExpectedParticipantEpoch, p.ExpectedAccountEpoch = 0, 0
 	created, err := f.svc.CreateComment(collaborationContext(f.outsider), p)
-	if err != nil || len(created.Targets) != 1 || created.Targets[0].State != "blocked" || created.Targets[0].Code != "not_participant" {
+	if err != nil || len(created.Targets) != 0 {
 		t.Fatalf("source membership was not limited to a human comment: %+v %v", created, err)
 	}
 	parent := util.MustParseUUID(f.fx.Insert(t, "comment", testutil.Cols{"issue_id": f.issue.Issue.ID, "workspace_id": f.workspace,
 		"author_type": "agent", "author_id": target.ResourceID, "type": "comment", "content": "Earlier agent output", "dispatch_eligible": false}))
-	reply := f.input("A plain reply and unresolved @AI", target.ID)
+	reply := f.input("A plain reply and unresolved @AI")
 	reply.ParentID = parent
 	result, err := f.svc.CreateComment(f.ctx, reply)
 	if err != nil || len(result.Targets) != 0 || f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1`, f.issue.SessionID) != 0 {

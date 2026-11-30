@@ -13,7 +13,6 @@ import (
 
 func (h *Handler) adminCollaborationService() *service.AdminCollaborationService {
 	s := service.NewAdminCollaborationService(h.Queries, h.TxStarter, h.cfg.PlatformAdminEnabled)
-	s.StageExecutionSources = h.StageExecutionSources
 	return s
 }
 

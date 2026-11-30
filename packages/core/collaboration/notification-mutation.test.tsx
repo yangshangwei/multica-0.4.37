@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "./test-server";
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -32,7 +33,7 @@ it("invalidates every notification view only after the write is confirmed", asyn
   const { client, options, hook } = setup();
   let finish!: (response: Response) => void;
   const fetch = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   let pending!: Promise<unknown>;
   act(() => { pending = hook.result.current.mutateAsync({ id, action: "archive" }); });
   await waitFor(() => {
@@ -53,7 +54,7 @@ it("preserves a failed write while a list refresh retries only GET, and permits 
   const fetch = vi.fn().mockResolvedValueOnce(response({ code: "unavailable" }, 503))
     .mockResolvedValueOnce(response({ items: [], unread_count: 7, next_cursor: null, view: "unread" }))
     .mockResolvedValueOnce(response({ id, read_at: timestamp, archived_at: null }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await act(async () => {
     await expect(hook.result.current.mutateAsync({ id, action: "read" })).rejects.toMatchObject({ status: 503 });
   });

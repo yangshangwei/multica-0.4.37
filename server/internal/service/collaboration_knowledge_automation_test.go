@@ -103,8 +103,8 @@ func TestKnowledgeAutomationOnlyFormalProjectAcceptanceCreatesIntent(t *testing.
 			if got := f.fx.Count(t, `SELECT count(*) FROM collaboration_knowledge_job WHERE source_issue_id=$1`, f.issue.Issue.ID); got != want {
 				t.Fatalf("automatic acceptance intents=%d want%d", got, want)
 			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='closed'`, f.issue.Issue.ID) != 1 {
-				t.Fatal("knowledge work reopened the completed business queue")
+			if f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='paused'`, f.issue.Issue.ID) != 1 {
+				t.Fatal("knowledge work changed the retired execution queue")
 			}
 			if kind == "project" {
 				jobs, err := f.svc.ListKnowledgeAutomationJobs(f.ctx, f.issue.Issue.ID)

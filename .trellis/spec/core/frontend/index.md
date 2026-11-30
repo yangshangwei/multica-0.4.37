@@ -12,6 +12,8 @@ This directory contains guidelines for frontend development. Fill in each file w
 
 ## Guidelines Index
 
+Current collaboration contract: [human delivery and permanent shared execution retirement](../../server/collaboration-human-delivery.md). Older execution specs document retained history only.
+
 | Guide | Description | Status |
 |-------|-------------|--------|
 | [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
@@ -28,10 +30,10 @@ This directory contains guidelines for frontend development. Fill in each file w
 | [Personal Inbox snooze](../../server/inbox-snooze.md) | Strict receipts, captured workspace headers, group counts, calendar helpers and recovery | Shared contract; evidence in task |
 | [Collaboration execution protocol](../../server/collaboration-targets.md) | v5 channel/input/reader history, exact hold/control receipts, original-key/access-epoch recovery and gated execution | Direct/squad foundation; full product pending |
 | [Collaboration recorded runs](../../server/collaboration-records.md) | Private record paging, exact usage, page-chain integrity, child hints and compatible run anchors | Current R51/R52 increment |
-| [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Additive grouping facts, strict peer validation and current-draft preview identity | Focused preview increment |
-| [Collaboration workbench](./collaboration-workbench.md) | Account reads, scoped creation/files, resource forms, schema boundaries and original-key recovery | Gated Web/Desktop workflow; full product pending |
+| [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Historical grouping protocol and retained human preview compatibility | AI preview UI and producer APIs retired |
+| [Collaboration workbench](./collaboration-workbench.md) | Account reads, scoped human creation/files, schema boundaries and original-key recovery | Human Web/Desktop workflow; v1 write contract required |
 | [Collaboration stage authority](../../server/collaboration-stage-approvals.md) | Current source denial, private R4/T4 fencing, exact scope and original approval consumption | Shared boundary checks; full stage acceptance separate |
-| [Collaboration results and manual policy](../../server/collaboration-delivery.md) | Exact result/decision schema, protected bounded history, confirmation and task-owned admission | Human workflow verified; general execution evidence separate |
+| [Collaboration results and legacy knowledge exclusion](../../server/collaboration-delivery.md) | Exact result/decision schema, protected bounded history, confirmation and task-owned admission | Human workflow verified; general execution evidence separate |
 | [Collaboration knowledge](./collaboration-knowledge.md) | Strict v1/v2 origins/status/policies, monotonic leases, exact sources and sealed original-intent recovery | Implemented client contract; integrated execution acceptance separate |
 | [Settings Recovery](../../views/frontend/settings-recovery.md) | Exact-Query denial and cancellation rollback, PAT parsing and one-time secret ownership | Active |
 | [Connection Recovery](../../desktop/frontend/connection-recovery.md) | Recovery request deadlines/cancellation, transient auth metadata and workspace query errors | Active |

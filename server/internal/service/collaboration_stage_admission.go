@@ -68,16 +68,6 @@ func checkStageMachineParent(ctx context.Context, q *db.Queries, parent pgtype.U
 // which approves nothing and creates no proposal mapping.
 func checkStageChildCreate(ctx context.Context, q *db.Queries, p IssueCreateParams, parent db.Issue) error {
 	if !p.ParentIssueID.Valid {
-		if p.stagePermit != nil {
-			return errors.New("stage materialization requires its root as parent")
-		}
-		return nil
-	}
-	if p.stagePermit != nil {
-		// The permit is bound to one root by the acceptance transaction.
-		if p.stagePermit.root != parent.ID {
-			return errors.New("stage materialization permit does not match the parent")
-		}
 		return nil
 	}
 	principal, authenticated := collaboration.PrincipalFromContext(ctx)

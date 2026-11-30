@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { focusManager, onlineManager, QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -23,7 +24,7 @@ const json = (data: unknown) => new Response(JSON.stringify(data));
 
 it("doesNotRestoreUnavailableKnowledgeFromLateResponse", async () => {
   const f = setup(); let finish!: (response: Response) => void; let signal: AbortSignal | undefined;
-  vi.stubGlobal("fetch", vi.fn((_url, init) => { signal = init.signal; return new Promise<Response>((resolve) => { finish = resolve; }); }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn((_url, init) => { signal = init.signal; return new Promise<Response>((resolve) => { finish = resolve; }); })));
   const pending = f.client.fetchQuery(f.detail).catch((error: unknown) => error);
   expireKnowledgeProjections(f.client, f.scope, false);
   expect(signal?.aborted).toBe(true);
@@ -33,7 +34,7 @@ it("doesNotRestoreUnavailableKnowledgeFromLateResponse", async () => {
 });
 
 it("erases all source/target/detail pages before refetch while preserving content-free recovery and other viewers", async () => {
-  const f = setup(); vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(knowledgeDetailFixture)).mockResolvedValueOnce(json(knowledgeCandidatesFixture)).mockResolvedValueOnce(json(knowledgeTargetFixture)));
+  const f = setup(); vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(knowledgeDetailFixture)).mockResolvedValueOnce(json(knowledgeCandidatesFixture)).mockResolvedValueOnce(json(knowledgeTargetFixture))));
   await f.client.fetchQuery(f.detail);
   const source = { ...collaborationKnowledgeCandidatesOptions(f.client, f.scope, knowledgeIds.issue), gcTime: Infinity };
   const target = { ...collaborationKnowledgeTargetOptions(f.client, f.scope, knowledgeTargetFixture.target), gcTime: Infinity };
@@ -47,7 +48,7 @@ it("erases all source/target/detail pages before refetch while preserving conten
 });
 
 it("clears prior body at a failed refresh and never restores it on cancellation rollback", async () => {
-  const f = setup(); const fetchMock = vi.fn().mockResolvedValueOnce(json(knowledgeDetailFixture)).mockRejectedValueOnce(new Error("offline")); vi.stubGlobal("fetch", fetchMock);
+  const f = setup(); const fetchMock = vi.fn().mockResolvedValueOnce(json(knowledgeDetailFixture)).mockRejectedValueOnce(new Error("offline")); vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   await f.client.fetchQuery(f.detail); expect(f.client.getQueryData(f.detail.queryKey)?.value.candidate.availability).toBe("available");
   const pending = f.client.fetchQuery(f.detail).catch((error: unknown) => error);
   expect(f.client.getQueryData(f.detail.queryKey)).toBeUndefined();
@@ -57,7 +58,7 @@ it("clears prior body at a failed refresh and never restores it on cancellation 
 });
 
 it("expires at the earlier candidate expiry even while no hint or successful refresh arrives", async () => {
-  const f = setup(); vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...knowledgeDetailFixture, next_expiry_at: "2026-11-01T00:00:07Z" })));
+  const f = setup(); vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...knowledgeDetailFixture, next_expiry_at: "2026-11-01T00:00:07Z" }))));
   await f.client.fetchQuery(f.detail);
   await vi.advanceTimersByTimeAsync(6999); expect(f.client.getQueryData(f.detail.queryKey)).toBeDefined();
   await vi.advanceTimersByTimeAsync(1); expect(f.client.getQueryData(f.detail.queryKey)).toBeUndefined();

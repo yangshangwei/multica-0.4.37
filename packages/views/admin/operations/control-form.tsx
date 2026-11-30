@@ -88,8 +88,7 @@ export function AdminControlForm({ scope, target, restoredInput, onClose, onRefr
     const input: AdminControlInput | null = snapshot.current ?? alertInput ?? (target.action === "cancel"
       ? { id: target.id, key, action: "cancel", body: { expectedExecutionFence: target.fence, reason } }
       : target.action === "admission" ? { id: target.id, key, action: "admission", body: { admission: target.admission, expectedAdmissionVersion: target.version, reason } }
-      : target.action === "collaboration_gate" ? { id: target.id, key, action: "collaboration_gate", body: target.gateAction === "open_execution"
-        ? { action: target.gateAction, expectedExecutionEpoch: target.epoch, reason } : { action: target.gateAction, reason } } : null);
+      : target.action === "collaboration_gate" ? { id: target.id, key, action: "collaboration_gate", body: { action: target.gateAction, reason } } : null);
     if (!input) return;
     snapshot.current = input;
     setFeedback("");

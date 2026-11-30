@@ -21,7 +21,7 @@ func TestCollaborationCompletionPreviewAdminCurrentSubmission(t *testing.T) {
 		t.Fatal("admin submission preview requires an explicitly admitted task-owned DATABASE_URL")
 	}
 	t.Run("admin_available", func(t *testing.T) {
-		f := newStageCompletionFixture(t, stageCompletionIndependentArtifact, stageCompletionIndependentProductRole)
+		f := newStageCompletionFixture(t, stageCompletionIndependentArtifact)
 		stageCompletionM1Policy(t, f, "enforce")
 		submission := stageCompletionSubmit(t, f)
 		admin := stageCompletionAdmin(t, f)
@@ -39,29 +39,11 @@ func TestCollaborationCompletionPreviewAdminCurrentSubmission(t *testing.T) {
 		}
 		completionCandidatesNoWrites(t, f.stage)
 		adminBefore := adminCollaborationStateSnapshot(t, admin)
-		adapterState := func() []byte {
-			f.source.mu.Lock()
-			defer f.source.mu.Unlock()
-			state := struct {
-				Calls  int                      `json:"calls"`
-				Target StageExecutionTarget     `json:"target"`
-				Last   StageExecutionInvocation `json:"last"`
-			}{f.source.calls, f.source.target, f.source.last}
-			raw, err := json.Marshal(state)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return raw
-		}
-		adapterBefore := adapterState()
+
 		t.Cleanup(func() {
 			adminAfter := adminCollaborationStateSnapshot(t, admin)
 			if adminBefore != adminAfter {
 				t.Errorf("R38 preview changed original admin/audit/control rows: before_sha256=%s after_sha256=%s", hexHash([]byte(adminBefore)), hexHash([]byte(adminAfter)))
-			}
-			adapterAfter := adapterState()
-			if !reflect.DeepEqual(adapterBefore, adapterAfter) {
-				t.Errorf("R38 preview changed controlled call/target/invocation state: before_sha256=%s after_sha256=%s", hexHash(adapterBefore), hexHash(adapterAfter))
 			}
 		})
 
@@ -85,11 +67,7 @@ func TestCollaborationCompletionPreviewAdminCurrentSubmission(t *testing.T) {
 		if err != nil || delivery.Current == nil || delivery.Current.ID != submission || delivery.Current.EvidenceState != "available" {
 			t.Fatalf("actual R38 nomination did not retain the genuine current submission: current=%+v err=%v", delivery.Current, err)
 		}
-		bound, err := queries.GetCollaborationStageSubmission(prepare.ctx, db.GetCollaborationStageSubmissionParams{IssueID: issue.ID, SubmissionID: submission})
-		if err != nil || bound.SubmissionID != submission || bound.IssueID != issue.ID || bound.WorkspaceID != issue.WorkspaceID || bound.LifecycleEpoch != access.LifecycleEpoch || bound.CandidateID != f.candidate.CandidateID || bound.CandidateVersion != f.candidate.Version || !bound.OperationID.Valid || bound.ActorUserID != util.MustParseUUID(f.handler) {
-			t.Fatalf("actual R38 delivery lost its immutable verification binding: bound=%+v err=%v", bound, err)
-		}
-		writer := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{access: access}}
+		writer := &collaborationWorkflowTx{access: access}
 		request := CollaborationCompletionPreviewRequest{SourceIssueID: f.stage.child, ApprovalID: util.UUIDToString(f.stage.artifact.ApprovalID), Target: completionAdminTarget(writer, params, delivery.Current)}
 		if request.Target.Validate() != nil || request.Target.Kind != "collaboration_admin" || request.Target.SubmissionID == nil || *request.Target.SubmissionID != util.UUIDToString(submission) || request.Target.IssueID != util.UUIDToString(issue.ID) || request.Target.ExpectedIssueRevision != issue.Revision || request.Target.ExpectedLifecycleEpoch != stageVersion(access.LifecycleEpoch) || request.Target.ExpectedCollaborationRevision != stageVersion(access.Revision) || issue.Status != "in_review" {
 			t.Fatalf("actual R38 target does not name the fresh current submission: %+v", request.Target)
@@ -157,11 +135,7 @@ func TestCollaborationCompletionPreviewAdminCurrentSubmission(t *testing.T) {
 		if observation.Verdict != "pass" || observation.IssueID != util.UUIDToString(child.ID) || observation.IssueRevision != child.Revision || observation.ApprovalID != request.ApprovalID || observation.ExecutionID != util.UUIDToString(artifact.ExecutionID) || observation.SourceRevision != artifact.SourceRevision || observation.ObservedHeadSHA != f.stage.head || observation.SpecDigest != artifact.SpecDigest || observation.ArtifactDigest != artifact.OutputArtifactDigest || observation.ReceiptDigest != artifact.ReceiptDigest || observation.ValidUntil == nil || observation.ObservedAt.IsZero() || observation.ObservedAt.After(out.CheckedAt) {
 			t.Fatalf("R38 preview lost the exact current artifact observation: %+v", observation)
 		}
-		release, err := f.svc.Queries.GetCollaborationStageReviewHead(admin.adminCtx, db.GetCollaborationStageReviewHeadParams{IssueID: issue.ID, CandidateID: f.candidate.CandidateID, Step: "release"})
-		if err != nil || !release.ExpiresAt.Valid || release.DecisionID != bound.ReleaseDecisionID {
-			t.Fatalf("R38 preview's original release approval unavailable: %v", err)
-		}
-		until := release.ExpiresAt.Time
+		until := *out.Observation.ValidUntil
 		for _, horizon := range []time.Time{*observation.ValidUntil, credential.Principal.ExpiresAt} {
 			if horizon.Before(until) {
 				until = horizon

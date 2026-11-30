@@ -1,7 +1,6 @@
 import { test, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { authenticateCollaborationResourcesPage } from "./fixtures/collaboration-resources";
 import {
-  exerciseDurableMentionNotifications, exerciseMixedMentionJourney, exercisePartialMentionRefusal,
+  authenticateMentionPage, exerciseDurableMentionNotifications,
   mentionAccountPath, mentionEnvironmentReady, seedCollaborationMentionJourney, sendOfflineHumanMention,
 } from "./fixtures/collaboration-mention-journeys";
 
@@ -39,34 +38,11 @@ async function captureSection(page: Page, focus: Locator, stage: string, testInf
   await testInfo.attach(`${stage}-geometry`, { contentType: "application/json", body: JSON.stringify(geometry, null, 2) });
 }
 
-for (const [name, exercise] of [
-  ["Web mixed H+A+B+S mentions retain one comment and exact queued target associations", exerciseMixedMentionJourney],
-  ["Web owner revocation after preview refuses only A and original-key replay stays deduplicated", exercisePartialMentionRefusal],
-] as const) {
-  test(name, async ({ page, browser }, testInfo) => {
-    const fixture = await seedCollaborationMentionJourney();
-    const humanContext = await browser.newContext();
-    try {
-      const humanPage = await humanContext.newPage();
-      const errors: string[] = [];
-      for (const currentPage of [page, humanPage]) currentPage.on("pageerror", (error) => errors.push(error.message));
-      await authenticateCollaborationResourcesPage(page, fixture.creator);
-      await authenticateCollaborationResourcesPage(humanPage, fixture.handler);
-      const evidence = await exercise(page, humanPage, fixture, {
-        navigate: async (currentPage, path) => { await currentPage.goto(new URL(path, testInfo.project.use.baseURL).href); },
-        capture: (stage, currentPage, focus) => captureSection(currentPage, focus, stage, testInfo),
-      });
-      expect(errors).toEqual([]);
-      await testInfo.attach("mention-journey-identities", { contentType: "application/json", body: JSON.stringify(evidence, null, 2) });
-    } finally { await humanContext.close(); }
-  });
-}
-
 test("Web offline mentions survive a fresh context and edits notify only newly added people", async ({ page, browser }, testInfo) => {
   const fixture = await seedCollaborationMentionJourney();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await authenticateCollaborationResourcesPage(page, fixture.creator);
+  await authenticateMentionPage(page, fixture.creator);
   const adapter = {
     navigate: async (currentPage: Page, path: string) => { await currentPage.goto(new URL(path, testInfo.project.use.baseURL).href); },
     capture: (stage: string, currentPage: Page, focus: Locator) => captureSection(currentPage, focus, stage, testInfo),
@@ -75,7 +51,7 @@ test("Web offline mentions survive a fresh context and edits notify only newly a
   const previousPage = await previousContext.newPage();
   try {
     previousPage.on("pageerror", (error) => errors.push(error.message));
-    await authenticateCollaborationResourcesPage(previousPage, fixture.handler);
+    await authenticateMentionPage(previousPage, fixture.handler);
     await adapter.navigate(previousPage, mentionAccountPath(fixture, "current"));
     await expect(previousPage.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
   } finally { await previousContext.close(); }
@@ -89,7 +65,7 @@ test("Web offline mentions survive a fresh context and edits notify only newly a
     expect(freshContext).not.toBe(previousContext);
     const humanPage = await freshContext.newPage();
     humanPage.on("pageerror", (error) => errors.push(error.message));
-    await authenticateCollaborationResourcesPage(humanPage, fixture.handler);
+    await authenticateMentionPage(humanPage, fixture.handler);
     const evidence = await exerciseDurableMentionNotifications(page, humanPage, fixture, offline, adapter);
     expect(errors).toEqual([]);
     await testInfo.attach("durable-mention-identities", { contentType: "application/json",

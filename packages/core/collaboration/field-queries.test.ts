@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -24,7 +25,7 @@ function setup() {
 it("never submits source catalog search for an external editor", async () => {
   const { client, scope } = setup();
   const fetch = vi.fn().mockResolvedValue(response(collaborationFieldOptionsFixture));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await client.fetchQuery(collaborationFieldOptions(client, scope, issue, "private source search"));
   expect(fetch).toHaveBeenCalledOnce();
   expect(fetch.mock.calls[0]?.[0]).not.toContain("parent_search");
@@ -34,7 +35,7 @@ it.each([false, true])("revalidates read access when field editing is refused (r
   const { client, scope } = setup();
   const fetch = vi.fn().mockResolvedValueOnce(response({ code: "forbidden" }, 403))
     .mockResolvedValueOnce(denied ? response({ code: "not_found" }, 404) : response({ ...issue, execution: undefined }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(client.fetchQuery(collaborationFieldOptions(client, scope, issue))).rejects.toThrow();
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(collaborationIssueAccessDenied(client, scope, issue.id)).toBe(denied);

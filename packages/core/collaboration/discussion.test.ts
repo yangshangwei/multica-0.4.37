@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -34,7 +35,7 @@ it("retains original target, action and emoji and recovers by GET without repeat
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationDiscussion(scope, issue, requestId, { action: "add_reaction", commentId: target, emoji: "👍" });
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(new Response(JSON.stringify(receipt)));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationDiscussion(client, scope, draft, false, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   await expect(executeCollaborationDiscussion(client, scope, draft, true, storage)).resolves.toEqual(receipt);
@@ -49,8 +50,8 @@ it("keeps a missing or mismatched result pending without revoking the issue", as
   setApiInstance(new ApiClient("https://discussion.example"));
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationDiscussion(scope, issue, requestId, { action: "resolve", commentId: target });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: "operation_not_found" }), { status: 404 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify(receipt))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: "operation_not_found" }), { status: 404 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(receipt)))));
   await expect(executeCollaborationDiscussion(client, scope, draft, true, storage)).rejects.toThrow();
   await expect(executeCollaborationDiscussion(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
@@ -62,7 +63,7 @@ it("can settle only a content-free own receipt after known access loss", async (
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationDiscussion(scope, issue, requestId, { action: "add_reaction", commentId: target, emoji: "👍" });
   clearCollaborationAccess(client, scope, actor);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(receipt))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify(receipt)))));
   await expect(executeCollaborationDiscussion(client, scope, draft, true, storage)).resolves.toEqual(receipt);
   expect(collaborationIssueAccessDenied(client, scope, actor)).toBe(true);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
@@ -73,7 +74,7 @@ it.each([undefined, null, "🎉", 1])("retains an original reaction when immedia
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationDiscussion(scope, issue, requestId, { action: "add_reaction", commentId: target, emoji: "👍" });
   const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ...receipt, emoji })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationDiscussion(client, scope, draft, false, storage)).rejects.toThrow();
   await expect(executeCollaborationDiscussion(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);

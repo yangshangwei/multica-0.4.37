@@ -11,7 +11,7 @@ func TestCreatorKeepsLifecycleAfterLeavingSourceWorkspace(t *testing.T) {
 	s := AccessState{AccountActive: true, Participant: true, Creator: true, StatusCategory: "todo", QueueState: "paused"}
 	p := Principal{UserID: "creator", Kind: auth.CredentialJWT}
 	c := CapabilitiesFor(p, s)
-	if !c.Read || !c.Comment || !c.Complete || !c.Cancel || !c.Edit || !c.ControlAI {
+	if !c.Read || !c.Comment || !c.Complete || !c.Cancel || !c.Edit || c.ControlAI {
 		t.Fatalf("valid creator lost collaboration rights after workspace departure: %+v", c)
 	}
 	if c.EditSourceStructure || c.Reorder {
@@ -38,8 +38,8 @@ func TestExternalHandlerCannotReopenThroughOrdinaryStatusChange(t *testing.T) {
 		}
 	}
 	s.StatusCategory, s.QueueState = "todo", "closed"
-	if CapabilitiesFor(p, s).ChangeStatus {
-		t.Fatal("closed session can be reopened by ordinary status change")
+	if !CapabilitiesFor(p, s).ChangeStatus {
+		t.Fatal("retired closed execution session blocked human status change")
 	}
 }
 
@@ -52,7 +52,7 @@ func TestCollaborationAccessKeepsMembershipAndParticipationIndependent(t *testin
 	}
 	s.SourceMember, s.Participant = false, true
 	c = CapabilitiesFor(p, s)
-	if !c.Read || !c.ControlAI || !c.Leave || c.Reorder || c.Edit || c.Invite {
+	if !c.Read || c.ControlAI || !c.Leave || c.Reorder || c.Edit || c.Invite {
 		t.Fatalf("external participant rights incorrect: %+v", c)
 	}
 	s.Participant = false
@@ -129,5 +129,25 @@ func TestDirectedHandoffsFollowCurrentResponsibility(t *testing.T) {
 	s.Creator, s.Handler, s.StatusCategory, s.QueueState = false, true, "done", "closed"
 	if c := CapabilitiesFor(p, s); c.RequestInformation || c.ReturnInformation || c.SubmitAcceptance {
 		t.Fatalf("ended issue allows handoffs: %+v", c)
+	}
+}
+
+func TestHumanDeliveryAuthorityDoesNotDependOnRetiredExecutionState(t *testing.T) {
+	p := Principal{UserID: "creator", Kind: auth.CredentialJWT}
+	for _, queue := range []string{"active", "paused", "closed", "unknown", ""} {
+		for _, policy := range []string{"manual", "assisted", ""} {
+			s := AccessState{AccountActive: true, Participant: true, Creator: true, Handler: true, StatusCategory: "todo", QueueState: queue, AIPolicy: policy}
+			c := CapabilitiesFor(p, s)
+			if !c.ChangeStatus || !c.Complete || !c.Cancel || !c.RequestInformation || !c.Transfer {
+				t.Fatalf("human authority depends on retired queue=%q policy=%q: %+v", queue, policy, c)
+			}
+			if c.ControlAI || c.SubmitCommand || c.ChangeAIPolicy {
+				t.Fatalf("retired shared execution remains available: %+v", c)
+			}
+			s.StatusCategory = "done"
+			if c = CapabilitiesFor(p, s); !c.Reopen || c.Complete || c.ChangeStatus {
+				t.Fatalf("human lifecycle depends on retired queue=%q: %+v", queue, c)
+			}
+		}
 	}
 }

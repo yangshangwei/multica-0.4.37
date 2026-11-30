@@ -108,6 +108,12 @@ describe("frozen lifecycle confirmation", () => {
       : field === "source" ? { sourceWorkspaceId: id(20) } : { actions: [] }) };
     expect(adminCollaborationSnapshotMatches(detail, current)).toBe(false);
   });
+  it("keeps human confirmation valid during legacy termination while rejecting a changed human status category", () => {
+    for (const queueState of ["active", "paused", "closed"] as const) {
+      expect(adminCollaborationSnapshotMatches(detail, { ...detail, queueState, unsettledRuns: 0 })).toBe(true);
+    }
+    expect(adminCollaborationSnapshotMatches(detail, { ...detail, statusCategory: "cancelled" })).toBe(false);
+  });
 });
 
 describe("durable original-key submission and recovery", () => {

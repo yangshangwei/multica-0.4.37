@@ -34,42 +34,6 @@ func stageCredentialFailure(err error) error {
 	return err
 }
 
-func freezeStageSigner(ctx context.Context, tx pgx.Tx, workspace pgtype.UUID) (stageSignerCredential, []byte, error) {
-	c := completionRequestCredential(ctx)
-	if kind, _, err := c.Actor(); err != nil || kind != "human" {
-		return stageSignerCredential{}, nil, artifactDeny()
-	}
-	if err := CheckArtifactCredentialInTx(ctx, tx, c); err != nil {
-		return stageSignerCredential{}, nil, stageCredentialFailure(err)
-	}
-	s := stageSignerCredential{Version: 1, Kind: c.Principal.Kind, PasswordSession: c.PasswordSession}
-	// Membership existence alone cannot distinguish removal followed by a new
-	// grant. Freeze the original server-created member row under its live lock.
-	members, err := db.New(tx).LockArtifactMembers(ctx, db.LockArtifactMembersParams{WorkspaceID: workspace, UserIds: []pgtype.UUID{util.MustParseUUID(c.Principal.UserID)}})
-	if err != nil {
-		return s, nil, err
-	}
-	if len(members) == 1 {
-		s.SourceMemberID = util.UUIDToString(members[0].ID)
-	}
-	if c.Principal.Kind == auth.CredentialPAT {
-		row, err := db.New(tx).LockArtifactPAT(ctx, db.LockArtifactPATParams{TokenHash: c.Principal.PATTokenHash, UserID: util.MustParseUUID(c.Principal.UserID)})
-		if err != nil {
-			return s, nil, err
-		}
-		s.PATID, s.PATHash = util.UUIDToString(row.ID), row.TokenHash
-		if row.ExpiresAt.Valid {
-			v := row.ExpiresAt.Time.UTC()
-			s.ExpiresAt = &v
-		}
-	} else {
-		v := c.Principal.ExpiresAt.UTC()
-		s.ExpiresAt = &v
-	}
-	raw, err := json.Marshal(s)
-	return s, raw, err
-}
-
 func (s stageSignerCredential) credential(user string) ArtifactCredentialSnapshot {
 	c := ArtifactCredentialSnapshot{Principal: auth.AuthenticatedPrincipal{UserID: user, Kind: s.Kind, PATTokenHash: s.PATHash}, PasswordSession: s.PasswordSession}
 	if s.ExpiresAt != nil {
@@ -193,20 +157,6 @@ func stageSignerCurrent(ctx context.Context, q *db.Queries, role *db.Collaborati
 	return true, signer, nil
 }
 
-func stageMaxExpiry(now time.Time, ci CollaborationStageObservedCI, credentialExpiry *time.Time, content stageCodeContent) time.Time {
-	maximum := now.Add(stageApprovalHorizon)
-	if ci.ObservedAt != nil && ci.ObservedAt.Add(stageCIHorizon).Before(maximum) {
-		maximum = ci.ObservedAt.Add(stageCIHorizon)
-	}
-	if credentialExpiry != nil && credentialExpiry.Before(maximum) {
-		maximum = *credentialExpiry
-	}
-	if a := content.Source.ArtifactObservation; a != nil && a.ValidUntil != nil && a.ValidUntil.Before(maximum) {
-		maximum = *a.ValidUntil
-	}
-	return maximum.UTC().Truncate(time.Microsecond)
-}
-
 // Consume retained signer identities only after slow evidence observers finish.
 // The returned database time also bounds time-sensitive evidence at the writer.
 func lockStageFinalSigners(ctx context.Context, tx pgx.Tx, access CollaborationIssueAccess, state *collaborationStageState, decisions []db.CollaborationStageDecision) ([]stageSignerCredential, string, error) {
@@ -274,76 +224,4 @@ func lockStageFinalSigners(ctx context.Context, tx pgx.Tx, access CollaborationI
 		signers = append(signers, signer)
 	}
 	return signers, "", nil
-}
-
-func checkStageFinalAuthority(ctx context.Context, tx pgx.Tx, access CollaborationIssueAccess, state *collaborationStageState, decisions []db.CollaborationStageDecision) (time.Time, string, error) {
-	now, _, code, err := checkStageFinalAuthorityWithFinalCheck(ctx, tx, access, state, decisions, nil)
-	return now, code, err
-}
-
-func checkStageFinalAuthorityWithFinalCheck(ctx context.Context, tx pgx.Tx, access CollaborationIssueAccess, state *collaborationStageState, decisions []db.CollaborationStageDecision, finalCheck func() (time.Time, error)) (time.Time, time.Time, string, error) {
-	q := db.New(tx)
-	signers, code, err := lockStageFinalSigners(ctx, tx, access, state, decisions)
-	if err != nil || code != "" {
-		return time.Time{}, time.Time{}, code, err
-	}
-	caller := completionRequestCredential(ctx)
-	if err := CheckArtifactCredentialInTx(ctx, tx, caller); err != nil {
-		var denied *CollaborationError
-		if errors.As(stageCredentialFailure(err), &denied) && denied.Code == "forbidden" {
-			return time.Time{}, time.Time{}, "forbidden", nil
-		}
-		return time.Time{}, time.Time{}, "", err
-	}
-	var callerExpiry *time.Time
-	if caller.Principal.Kind == auth.CredentialJWT {
-		v := caller.Principal.ExpiresAt
-		callerExpiry = &v
-	} else {
-		token, err := q.LockArtifactPAT(ctx, db.LockArtifactPATParams{TokenHash: caller.Principal.PATTokenHash, UserID: util.MustParseUUID(caller.Principal.UserID)})
-		if err != nil {
-			return time.Time{}, time.Time{}, "", err
-		}
-		if token.ExpiresAt.Valid {
-			v := token.ExpiresAt.Time
-			callerExpiry = &v
-		}
-	}
-	var extraExpiry time.Time
-	if finalCheck != nil {
-		if extraExpiry, err = finalCheck(); err != nil {
-			return time.Time{}, time.Time{}, "", err
-		}
-	}
-	now, err := q.ArtifactExecutionDatabaseTime(ctx)
-	if err != nil {
-		return time.Time{}, time.Time{}, "", err
-	}
-	if callerExpiry != nil && !now.Time.Before(*callerExpiry) {
-		return now.Time, time.Time{}, "forbidden", nil
-	}
-	if !extraExpiry.IsZero() && !now.Time.Before(extraExpiry) {
-		return now.Time, time.Time{}, "stage_evidence_changed", nil
-	}
-	expires := extraExpiry
-	if callerExpiry != nil {
-		if expires.IsZero() || callerExpiry.Before(expires) {
-			expires = *callerExpiry
-		}
-	}
-	for index, decision := range decisions {
-		if decision.ExpiresAt.Valid && !now.Time.Before(decision.ExpiresAt.Time) {
-			return now.Time, time.Time{}, "stage_decision_expired", nil
-		}
-		if signers[index].ExpiresAt != nil && !now.Time.Before(*signers[index].ExpiresAt) {
-			return now.Time, time.Time{}, "stage_signer_changed", nil
-		}
-		if decision.ExpiresAt.Valid && (expires.IsZero() || decision.ExpiresAt.Time.Before(expires)) {
-			expires = decision.ExpiresAt.Time
-		}
-		if signers[index].ExpiresAt != nil && (expires.IsZero() || signers[index].ExpiresAt.Before(expires)) {
-			expires = *signers[index].ExpiresAt
-		}
-	}
-	return now.Time, expires, "", nil
 }

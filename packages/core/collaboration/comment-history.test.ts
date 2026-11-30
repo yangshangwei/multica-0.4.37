@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "../api";
 import { parseCollaborationCommentHistory } from "./content-schema";
@@ -16,8 +17,8 @@ it("retains comment history and refuses missing versions and repeated events", (
 });
 
 it("binds the history response to both the issue and requested comment", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(history)))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ ...history, comment_id: issue }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(history)))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...history, comment_id: issue })))));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationCommentHistory(issue, comment)).resolves.toEqual(history);
   await expect(api.getCollaborationCommentHistory(issue, comment)).resolves.toBeNull();

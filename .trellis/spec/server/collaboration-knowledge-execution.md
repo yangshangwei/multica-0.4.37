@@ -1,5 +1,7 @@
 # Knowledge preparation and physical launches
 
+> Shared collaboration claims/preparation/authorization are retired under [human delivery](./collaboration-human-delivery.md). The ordinary task, Chat and independent project knowledge contracts below remain active. Historical collaboration identities remain only for required read/recovery; never re-enable shared launches.
+
 ## 1. Scope / trigger
 
 Apply when changing ordinary claim/resume/pointer writers, agent launch lifecycle,

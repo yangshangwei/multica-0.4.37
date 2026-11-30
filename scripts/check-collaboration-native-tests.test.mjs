@@ -8,24 +8,20 @@ import { fileURLToPath } from "node:url";
 
 const checker = fileURLToPath(new URL("./check-collaboration-native-tests.mjs", import.meta.url));
 const required = [
-  "TestHostRunnerReusesOrdinaryProviderAndOriginalPermitAndProof",
-  "TestHostRunnerEOFDoesNotEndExecutionBeforeRealWait",
-  "TestHostRunnerFreshRetryGetsNewTokenAndStopForbidsFallback",
-  "TestHostRunnerOpenCodeEmptyExitDoesNotInventBusinessOutcome",
-  "TestHostRunnerUsesSelectedCLIUnderCanonicalCommandName",
+  "TestRetiredRunnerNeverClaimsOrLaunchesWithoutRetainedIdentity",
+  "TestRunnerRestartConvergesPreBurnRecordsToNeverLaunched",
+  "TestRunnerRestartNeverRepeatsUncertainPermitOrFork",
+  "TestRunnerReplaysSameSealedProofAfterLostHTTPResponse",
+  "TestRetiredCollaborationPollerNeverDispatches",
+  "TestCollaborationRestartReservesUnknownMachineCapacity",
   "TestHostSessionLockKeepsUnknownOwnershipAfterSupervisorRestart",
-  "TestHostLifecycleCodexInternalRetryUsesNewGateAfterWait",
-  "TestHostLifecycleCodexTimeoutDoesNotLaunchUnpermittedDiagnostic",
-  "TestHostLifecycleRepeatedStartKeepsActiveLaunch",
-  "TestHostGitPreparationRegistersEachHelperAndOnlyDeliversSelectedCommit",
-  "TestCollaborationHostPollerUsesNativeModeAndSharedLedger",
+  "TestHostRecordingSealReplaysBeforeAdvancingAcknowledgement",
+  "TestHostRecordingRecoveredUnflushedTailRemainsUnknown"
 ];
 const windows = [
   "TestHostWindowsLedgerProtectsFilesAndLocksAcrossProcesses",
   "TestHostWindowsLedgerRejectsSharedACL",
   "TestHostWindowsLedgerSupportsLongPaths",
-  "TestHostLifecycleWindowsWrapperRequiresJobBeforeResume",
-  "TestHostLifecycleWindowsWrapperWaitRequiresManagedChildEnd",
   "TestHostHandoffCheckpointRestartRecoversWithoutExecution",
   "TestHostRecordingSealReplaysBeforeAdvancingAcknowledgement",
   "TestHostCheckpointLedgerFitsMaximumEscapedRecordingAndClaim",
@@ -45,13 +41,13 @@ function check(t, events, runnerArgs = ["macOS"]) {
 }
 
 test("accepts required parent and child passes", (t) => {
-  const child = `${required[9]}/fixed_commit`;
+  const child = `${required[3]}/fixed_commit`;
   assert.equal(check(t, [...passing(), { Action: "pass", Test: child }]).status, 0);
 });
 
 test("rejects a skipped required descendant even when its parent passes", (t) => {
   for (const suffix of ["fixed_commit", "fixed_commit/native"]) {
-    const child = `${required[9]}/${suffix}`;
+    const child = `${required[3]}/${suffix}`;
     const result = check(t, [{ Action: "skip", Test: child }, ...passing()]);
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(child));
@@ -59,7 +55,7 @@ test("rejects a skipped required descendant even when its parent passes", (t) =>
 });
 
 test("keeps unrelated skipped tests outside required subtrees", (t) => {
-  assert.equal(check(t, [...passing(), { Action: "skip", Test: `${required[9]}Optional/platform` }]).status, 0);
+  assert.equal(check(t, [...passing(), { Action: "skip", Test: `${required[3]}Optional/platform` }]).status, 0);
 });
 
 test("rejects missing and skipped required parents", (t) => {
@@ -76,7 +72,7 @@ test("requires every Windows-specific case", (t) => {
 
 test("requires Windows handoff and recording recovery cases without skipped descendants", (t) => {
   for (const name of windows.slice(-4)) {
-    const result = check(t, passing([...required, ...windows.filter((entry) => entry !== name)]), ["Windows"]);
+    const result = check(t, passing([...required, ...windows].filter((entry) => entry !== name)), ["Windows"]);
     assert.equal(result.status, 1, `Missing required recovery case ${name} was accepted`);
     assert.ok(result.stderr.includes(name));
     const child = `${name}/recovered`;

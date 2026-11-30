@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -72,7 +73,7 @@ function row(id: string) {
 it("dispatches the unread page with named filters and an unknown loading count", async () => {
   let resolve!: (response: Response) => void;
   const fetch = vi.fn((_input: string) => new Promise<Response>((ready) => { resolve = ready; }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount();
   expect(screen.getByRole("heading", { name: "Collaboration notifications" })).toBeInTheDocument();
   const filters = screen.getByRole("navigation", { name: "Notification views" });
@@ -93,7 +94,7 @@ it.each([
   ["all", "No notifications to review."],
   ["archived", "No archived notifications."],
 ] as const)("shows the complete %s empty state while preserving filter navigation", async (view, empty) => {
-  vi.stubGlobal("fetch", vi.fn(async () => page([], view, null, 0)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([], view, null, 0))));
   mount(destination({ notificationView: view }));
   expect(await screen.findByText(empty)).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Notification views" })).toBeInTheDocument();
@@ -104,7 +105,7 @@ it.each(["unread", "all", "archived"] as const)("opens the exact %s notification
   const item = notification({ source_kind: "comment", source_id: commentId,
     read_at: notificationView === "all" ? timestamp : null, archived_at: notificationView === "archived" ? timestamp : null });
   const fetch = vi.fn(async (_input: string, _options?: RequestInit) => page([item], notificationView));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationView }));
   const title = await screen.findByRole("link", { name: "Shared issue" });
   const card = title.closest("li")!;
@@ -119,7 +120,7 @@ it.each(["unread", "all", "archived"] as const)("opens the exact %s notification
 
 it("preserves title middle-click behavior and isolates notification action middle clicks", async () => {
   const fetch = vi.fn(async (_input: string, _options?: RequestInit) => page([notification()]));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount();
   const title = await screen.findByRole("link", { name: "Shared issue" });
   const open = vi.spyOn(window, "open").mockReturnValue(null);
@@ -145,7 +146,7 @@ it("retries a failed later page without losing loaded rows or calling a write", 
     }
     return page([notification()], "unread", "older-page");
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount();
   expect(await screen.findByRole("link", { name: "Shared issue" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Load more" }));
@@ -163,7 +164,7 @@ it("keeps the list and same-issue draft mounted across exact notification select
     notification({ id: secondId, event_seq: "9", source_kind: "comment", source_id: secondCommentId, issue_title: "Second comment" }),
     notification({ id: runId, event_seq: "8", kind: "ai_failed", run_id: runId, issue_title: "Recorded run" }),
     notification({ id: bodyId, event_seq: "7", source_kind: "body", issue_title: "Issue requirements" })];
-  vi.stubGlobal("fetch", vi.fn(async () => page(items, "unread", null, 4)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page(items, "unread", null, 4))));
   const view = mount();
   const first = await screen.findByRole("link", { name: "First comment" });
   const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
@@ -192,7 +193,7 @@ it("keeps the list and same-issue draft mounted across exact notification select
 });
 
 it("restores the notification list after data arrives without consuming it again on selection", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => page([notification()])));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([notification()]))));
   const get = vi.fn((key: string) => key === "account-notifications-list" ? { top: 88, height: 1200 } : undefined);
   const view = mount(destination(), "en", { get });
   await screen.findByRole("link", { name: "Shared issue" });
@@ -206,7 +207,7 @@ it("restores the notification list after data arrives without consuming it again
 
 it("preserves selected-detail scrolling during unrelated notification reads", async () => {
   const fetch = vi.fn(async () => page([notification()]));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(destination({ notificationId: firstId, issueId }), "en", {
     get: (key) => key === "account-detail" ? { top: 42, height: 1200 } : undefined,
   });
@@ -221,7 +222,7 @@ it("preserves selected-detail scrolling during unrelated notification reads", as
 });
 
 it("consumes each matching history list offset once with a stable adapter, including zero", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => page([notification(), notification({ id: secondId, event_seq: "9" })])));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([notification(), notification({ id: secondId, event_seq: "9" })]))));
   let active = firstId;
   const offsets = new Map([[firstId, 88], [secondId, 214]]);
   const view = mount(destination({ notificationId: firstId, issueId }), "en", {
@@ -252,9 +253,9 @@ it("consumes each matching history list offset once with a stable adapter, inclu
 });
 
 it("opens an exact target beyond the first page and preserves its preview when the row loads", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => new URL(input).searchParams.has("cursor")
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new URL(input).searchParams.has("cursor")
     ? page([notification({ id: secondId, event_seq: "9", kind: "ai_failed", run_id: runId, issue_title: "Older run" })])
-    : page([notification()], "unread", "older-page")));
+    : page([notification()], "unread", "older-page"))));
   mount(destination({ notificationId: secondId, issueId, runId }));
   await screen.findByRole("link", { name: "Shared issue" });
   const preview = screen.getByRole("textbox", { name: "Preview draft" });
@@ -270,7 +271,7 @@ it("opens an exact target beyond the first page and preserves its preview when t
 });
 
 it("refuses a known notification's mismatched issue route before reading or subscribing", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => page([notification()])));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([notification()]))));
   const view = mount(destination({ notificationId: firstId, issueId: viewerId }));
   await screen.findByRole("link", { name: "Shared issue" });
   expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
@@ -281,8 +282,8 @@ it("refuses a known notification's mismatched issue route before reading or subs
 });
 
 it("keeps an empty intermediate page recoverable rather than declaring the view empty", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => new URL(input).searchParams.has("cursor")
-    ? page([notification()]) : page([], "unread", "older-page")));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new URL(input).searchParams.has("cursor")
+    ? page([notification()]) : page([], "unread", "older-page"))));
   mount();
   const more = await screen.findByRole("button", { name: "Load more" });
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
@@ -295,7 +296,7 @@ it("keeps removed and unavailable notifications content-free even with a stale i
     notification({ id: secondId, event_seq: "9", kind: "removed", can_open: false, issue_title: null }),
     notification({ id: runId, event_seq: "8", kind: "future_event", issue_title: "Other activity" })];
   const fetch = vi.fn(async (_input: string) => page(items, "unread", null, 3));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationId: firstId, issueId, commentId }));
   await screen.findByRole("link", { name: "Other activity" });
   expect(row(firstId).getByRole("link", { name: "Issue unavailable" })).toHaveAttribute("href", `/account?view=notifications&filter=unread&notification=${firstId}`);
@@ -320,7 +321,7 @@ it("awaits read confirmation, retains the selected preview and recovers focus wh
     if (options?.method === "POST") return new Promise<Response>((ready) => { confirm = () => { readAt = timestamp; ready(new Response(JSON.stringify({ id: firstId, read_at: readAt, archived_at: null }))); }; });
     return page([...(readAt ? [] : [notification()]), notification({ id: secondId, event_seq: "9", issue_title: "Still unread" })], "unread", null, readAt ? 1 : 2);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationId: firstId, issueId }));
   await screen.findByRole("link", { name: "Shared issue" });
   await userEvent.click(row(firstId).getByRole("button", { name: "Mark read" }));
@@ -351,7 +352,7 @@ it("recovers to a stable list before a confirmed archive's final Query projectio
       publishProjection = () => ready(page([], "all", null, 0));
     });
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(destination({ notificationView: "all", notificationId: firstId, issueId }));
   const link = await screen.findByRole("link", { name: "Shared issue" });
   const originalRow = link.closest("li")!;
@@ -393,7 +394,7 @@ it("keeps stable recovery after a confirmed archive when refetch fails, without 
     if (archived && failRead) return new Response("{}", { status: 503 });
     return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(destination({ notificationView: "all", notificationId: firstId, issueId }));
   await screen.findByRole("link", { name: "Shared issue" });
   const archive = row(firstId).getByRole("button", { name: "Archive" });
@@ -414,12 +415,12 @@ it("keeps stable recovery after a confirmed archive when refetch fails, without 
 it("preserves a live preview control's focus while a confirmed archive removes the notification", async () => {
   let archived = false;
   let confirm!: () => void;
-  vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") return new Promise<Response>((ready) => {
       confirm = () => { archived = true; ready(new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp }))); };
     });
     return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
-  }));
+  })));
   mount(destination({ notificationView: "all", notificationId: firstId, issueId }));
   await screen.findByRole("link", { name: "Shared issue" });
   const archive = row(firstId).getByRole("button", { name: "Archive" });
@@ -435,13 +436,13 @@ it("preserves a live preview control's focus while a confirmed archive removes t
 
 it("recovers within the surviving All row after confirmed read", async () => {
   let readAt: string | null = null;
-  vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") {
       readAt = timestamp;
       return new Response(JSON.stringify({ id: firstId, read_at: readAt, archived_at: null }));
     }
     return page([notification({ read_at: readAt })], "all", null, readAt ? 0 : 1);
-  }));
+  })));
   mount(destination({ notificationView: "all", notificationId: firstId, issueId }));
   const link = await screen.findByRole("link", { name: "Shared issue" });
   const read = row(firstId).getByRole("button", { name: "Mark read" });
@@ -462,7 +463,7 @@ it.each([
     if (options?.method === "POST") { writes += 1; return new Response("{}", { status: 503 }); }
     return failRead ? new Response("{}", { status: 503 }) : page([notification()]);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount();
   await screen.findByRole("link", { name: "Shared issue" });
   await userEvent.click(row(firstId).getByRole("button", { name: action }));
@@ -494,7 +495,7 @@ it("awaits archive confirmation without marking read and keeps the archived unre
     const view = new URL(input).searchParams.get("view") === "archived" ? "archived" : "all";
     return page(view === "all" ? archivedAt ? [] : [notification()] : [notification({ archived_at: archivedAt })], view, null, archivedAt ? 0 : 1);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationView: "all", notificationId: firstId, issueId }));
   await screen.findByRole("link", { name: "Shared issue" });
   await userEvent.click(row(firstId).getByRole("button", { name: "Archive" }));
@@ -513,7 +514,7 @@ it("awaits archive confirmation without marking read and keeps the archived unre
 });
 
 it("shows an unavailable filtered read instead of a false empty view on an older server", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null })))));
   mount();
   expect(await screen.findByText("This collaboration response is unavailable. Refresh to check again.")).toBeInTheDocument();
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
@@ -522,7 +523,7 @@ it("shows an unavailable filtered read instead of a false empty view on an older
 });
 
 it("localizes recipient assignment, filters, timestamps and the list-return action", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => page([notification({ issue_title: "产品派单给开发" })])));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([notification({ issue_title: "产品派单给开发" })]))));
   mount(destination({ notificationId: firstId, issueId }), "zh-Hans");
   expect(await screen.findByRole("heading", { name: "协作通知" })).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "通知视图" })).toBeInTheDocument();

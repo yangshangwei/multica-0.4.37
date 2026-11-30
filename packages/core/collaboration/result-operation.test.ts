@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient, setApiInstance } from "../api";
@@ -46,7 +47,7 @@ it("retains a bound completion until the exact M1 terminal is confirmed, then re
   const fetch = vi.fn().mockResolvedValueOnce(json(receipt)).mockResolvedValueOnce(json(grant)).mockResolvedValueOnce(json(receipt))
     .mockResolvedValueOnce(json({ ...grant, state: "consumed", applicability: "consumed", completion_receipt: { authorization_id: id(6), operation_id: id(4), issue_id: issue.id,
       completed_revision: 8, target_status: "done", completed_at: "2026-11-03T00:01:00Z", replayed: false, collaboration_revision: completedRevision, submission_id: submission.id } }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toMatchObject({ code: "completed" });
@@ -63,7 +64,7 @@ describe("formal result original intent and bundle retirement", () => {
     const pending = parseCollaborationIssue({ ...issue, execution: undefined, status: "review", status_category: "in_review", delivery: { current: submission, latest: submission, has_history: true } })!;
     const draft = prepareCollaborationAction(scope, pending, id(4), { action: "complete", submissionId: submission.id, status: "done", statusOptionsVersion: "a".repeat(64) });
     const fetch = vi.fn().mockResolvedValue(json({ code: "completed", collaboration_revision: "2", delivery_confirmation: { submission_id: submission.id, attachment_ids: [id(8)] } }));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toMatchObject({ code: "completed" });
     const body = JSON.parse(fetch.mock.calls[0]?.[1]?.body);
     expect(body.submission_id).toBe(submission.id);
@@ -72,7 +73,7 @@ describe("formal result original intent and bundle retirement", () => {
   });
   it("retires exactly the result bundle after correlated text-only success, preserving discussion", async () => {
     const { scope, draft, resultForm, commentForm } = setup();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: { submission_id: id(3), attachment_ids: [] } })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }))));
     await executeCollaborationAction(client, scope, draft, false, storage);
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toEqual([commentForm]);
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
@@ -87,8 +88,8 @@ describe("formal result original intent and bundle retirement", () => {
     saveCollaborationDeliveryRecord(commentForm, storage);
     const draft = prepareCollaborationAction(scope, issue, id(4), { action: "submit_acceptance", note: form.content, basis: form.basis!,
       expectedStatus: "review", statusOptionsVersion: "a".repeat(64), deliveryDraftId: draftId.toUpperCase() });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2",
-      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2",
+      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }))));
     await executeCollaborationAction(client, scope, draft, false, storage);
     expect(readCollaborationDeliveryRecords(form.scope, storage)).toEqual([commentForm]);
   });
@@ -100,7 +101,7 @@ describe("formal result original intent and bundle retirement", () => {
     { submission_id: id(3), attachment_ids: [id(8)], result: "Unexpected private prose" },
   ])("preserves an uncertain result on absent/malformed/mismatched file confirmation", async (confirmation) => {
     const { scope, draft, resultForm, commentForm } = setup([id(8)]);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: confirmation })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: confirmation }))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toEqual([resultForm, commentForm]);
@@ -110,7 +111,7 @@ describe("formal result original intent and bundle retirement", () => {
     const { scope, draft, resultForm } = setup([id(8)]);
     const fetch = vi.fn().mockRejectedValueOnce(new TypeError("Disconnected"))
       .mockResolvedValueOnce(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: { submission_id: id(3), attachment_ids: [id(8)] } }));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     await executeCollaborationAction(client, scope, draft, true, storage);
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -124,7 +125,7 @@ describe("formal result original intent and bundle retirement", () => {
     { code: "acceptance_pending", status: 409 }, { code: "task_manual", status: 409 },
   ])("settles only the durable $code refusal while retaining unsent result text/files", async ({ code, status }) => {
     const { scope, draft, resultForm, commentForm } = setup([id(8)]);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code, collaboration_revision: "2" }, status)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code, collaboration_revision: "2" }, status))));
     expect(await executeCollaborationAction(client, scope, draft, false, storage)).toEqual({ code, status, collaboration_revision: "2" });
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toEqual([resultForm, commentForm]);
@@ -136,7 +137,7 @@ describe("formal result original intent and bundle retirement", () => {
     const { scope, issue, draft, resultForm, commentForm } = setup([id(8)]);
     const issueKey = collaborationKeys.issue(scope, issue.id);
     client.setQueryData(issueKey, issue);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code, error: code, status, collaboration_revision: "2" }, status)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code, error: code, status, collaboration_revision: "2" }, status))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toEqual({ code, status, collaboration_revision: "2" });
     expect(collaborationIssueAccessDenied(client, scope, issue.id)).toBe(false);
     expect(client.getQueryData(issueKey)).toEqual(issue);
@@ -146,7 +147,7 @@ describe("formal result original intent and bundle retirement", () => {
 
   it("settles a content-free statusless original refusal returned by GET 200", async () => {
     const { scope, draft, resultForm } = setup();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "basis_required", collaboration_revision: "2" })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "basis_required", collaboration_revision: "2" }))));
     expect(await executeCollaborationAction(client, scope, draft, true, storage)).toMatchObject({ code: "basis_required", status: 400 });
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toContainEqual(resultForm);
   });
@@ -160,7 +161,7 @@ describe("formal result original intent and bundle retirement", () => {
     { code: "acceptance_submitted", http: 200, status: 302 },
   ])("retains unknown intent for contradictory/unrecognized refusal tuples", async ({ code, http, status }) => {
     const { scope, draft } = setup();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code, status, collaboration_revision: "2" }, http)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code, status, collaboration_revision: "2" }, http))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   });
@@ -174,7 +175,7 @@ describe("formal result original intent and bundle retirement", () => {
     const { scope, issue, draft, resultForm, commentForm } = setup();
     const issueKey = collaborationKeys.issue(scope, issue.id);
     client.setQueryData(issueKey, issue);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code, status, collaboration_revision: revision, delivery_confirmation: confirmation }, http)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code, status, collaboration_revision: revision, delivery_confirmation: confirmation }, http))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(collaborationIssueAccessDenied(client, scope, issue.id)).toBe(false);
     expect(client.getQueryData(issueKey)).toEqual(issue);
@@ -184,16 +185,16 @@ describe("formal result original intent and bundle retirement", () => {
 
   it("keeps a refusal that contradictorily carries delivery confirmation uncertain", async () => {
     const { scope, draft } = setup();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "basis_required", status: 400, collaboration_revision: "2",
-      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }, 400)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "basis_required", status: 400, collaboration_revision: "2",
+      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }, 400))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   });
 
   it.each([100, 199])("keeps an informational body status %s from confirming a formal result", async (status) => {
     const { scope, draft, resultForm, commentForm } = setup();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", status, collaboration_revision: "2",
-      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", status, collaboration_revision: "2",
+      delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toEqual([resultForm, commentForm]);
@@ -203,7 +204,7 @@ describe("formal result original intent and bundle retirement", () => {
     const { scope, issue, draft } = setup([id(8)]);
     clearCollaborationAccess(client, scope, issue.id);
     const fetch = vi.fn().mockResolvedValue(json({ code: "acceptance_submitted", collaboration_revision: "2", delivery_confirmation: { submission_id: id(3), attachment_ids: [id(8)] } }));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toMatchObject({ code: "acceptance_submitted" });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[0]).toContain(`/operations/${draft.requestId}`);
@@ -216,7 +217,7 @@ describe("stage refusal through the existing completion operation", () => {
   const refusal = { code: "stage_incomplete", error: "stage_incomplete", status: 409, collaboration_revision: "12", stage_blockers: blockers, stage_blockers_truncated: false };
   it.each([false, true])("retains original result input and historical blockers on stored refusal (recovery=%s)", async (recovery) => {
     const { scope, draft, resultForm } = setup([id(8)]);
-    const fetcher = vi.fn().mockResolvedValue(json(refusal, recovery ? 200 : 409));vi.stubGlobal("fetch", fetcher);
+    const fetcher = vi.fn().mockResolvedValue(json(refusal, recovery ? 200 : 409));vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
     await expect(executeCollaborationAction(client, scope, draft, recovery, storage)).resolves.toMatchObject({ code: "stage_incomplete", status: 409, stage_blockers: blockers, stage_blockers_truncated: false });
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
     expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toContainEqual(resultForm);
@@ -224,13 +225,13 @@ describe("stage refusal through the existing completion operation", () => {
     expect(fetcher.mock.calls[0]?.[1]?.method ?? "GET").toBe(recovery ? "GET" : "POST");
   });
   it("keeps a malformed stage GET result unknown without invoking generic missing-receipt resend", async () => {
-    const { scope, draft } = setup();const fetcher = vi.fn().mockResolvedValue(json({ ...refusal, stage_blockers: [] }));vi.stubGlobal("fetch", fetcher);
+    const { scope, draft } = setup();const fetcher = vi.fn().mockResolvedValue(json({ ...refusal, stage_blockers: [] }));vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
     await expect(executeCollaborationAction(client, scope, draft, true, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
     expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher.mock.calls[0]?.[1]?.method ?? "GET").toBe("GET");
   });
   it("preserves the original request and result input on a contradictory POST refusal", async () => {
-    const { scope, draft, resultForm } = setup();vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...refusal, stage_blockers: [] }, 409)));
+    const { scope, draft, resultForm } = setup();vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...refusal, stage_blockers: [] }, 409))));
     await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toContainEqual(resultForm);
   });
@@ -247,7 +248,7 @@ it.each(["self_complete", "accept_submission", "source_exit"] as const)("S2 pres
   const draft = prepareCollaborationAction(scope, kind === "accept_submission" ? pendingIssue : issue, id(4), input);
   const refusal = kind === "source_exit" ? { code: "stage_policy_exit_required", status: 409, collaboration_revision: "12" }
     : { code: "stage_incomplete", status: 409, collaboration_revision: "12", stage_blockers: [{ code: "stage_qa_missing", stage: "qa" }], stage_blockers_truncated: false };
-  const fetcher = vi.fn().mockResolvedValue(json(refusal, 409));vi.stubGlobal("fetch", fetcher);
+  const fetcher = vi.fn().mockResolvedValue(json(refusal, 409));vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toEqual(refusal);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toContainEqual(resultForm);
   expect(fetcher.mock.calls[0]?.[1]?.method).toBe(kind === "source_exit" ? "PATCH" : "POST");

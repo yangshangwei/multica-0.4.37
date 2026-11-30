@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { authenticateCollaborationEditor } from "./fixtures/collaboration-editing";
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
-import { attachRecordedChild, detachRecordedChild, exerciseRecordedPages, recordedAccountPath,
-  removeRecordViewer, seedCollaborationRecordJourney, showRecordedUsage } from "./fixtures/collaboration-records";
+import { attachRecordedChild, detachRecordedChild,  recordedAccountPath,
+  removeRecordViewer, seedCollaborationRecordJourney } from "./fixtures/collaboration-records";
 import { openCollaborationNotifications, notificationList, notificationPath } from "./fixtures/collaboration-notifications";
 
-test("Web shares ordinary child references and retained run records through account notification links", async ({ page, browser }, testInfo) => {
+test("Web preserves ordinary child references and sends retained run links to the human task", async ({ page, browser }, testInfo) => {
   test.setTimeout(180_000);
   const apiUrl = process.env.COLLABORATION_E2E_API_URL;
   test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,
@@ -35,18 +35,11 @@ test("Web shares ordinary child references and retained run records through acco
   await page.screenshot({ path: testInfo.outputPath("web-record-source-children.png"), animations: "disabled" });
   await page.goto(`/${fixture.workspace.slug}/issues/${fixture.issue.id}#run-${fixture.runId}`);
   await expect(page).toHaveURL(new RegExp(`/${fixture.workspace.slug}/issues/${fixture.issue.identifier}#run-${fixture.runId}$`));
-  const sourceRun = page.locator(`[id="run-${fixture.runId}"]`);
-  await expect(sourceRun).toBeFocused();
-  await expect(sourceRun.getByText(fixture.input, { exact: true })).toBeVisible();
-  await showRecordedUsage(page, fixture.runId);
-  await page.screenshot({ path: testInfo.outputPath("web-source-run-anchor.png"), animations: "disabled" });
+  await expect(page.locator("#description")).toBeFocused();
+  await expect(page.getByRole("region", { name: "AI execution", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Copy link", exact: true }).click();
   const runLink = await page.evaluate(() => navigator.clipboard.readText());
-  expect(new URL(runLink).pathname + new URL(runLink).search + new URL(runLink).hash).toBe(recordedAccountPath(fixture, true));
-  await expect(page.getByRole("link", { name: "Open in collaboration", exact: true })).toHaveAttribute("href", recordedAccountPath(fixture, true));
-  await page.getByRole("link", { name: "Open in collaboration", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`#run-${fixture.runId}$`));
-  await expect(sourceRun.getByText(fixture.input, { exact: true })).toBeVisible();
+  expect(new URL(runLink).hash).toBe("#description");
   await page.goto(`/${fixture.workspace.slug}/issues/${fixture.issue.id}`);
   await revealCollaborationDisclosure(page, "Sub-issues");
   await expect(childLink).toBeVisible();
@@ -104,31 +97,14 @@ test("Web shares ordinary child references and retained run records through acco
     await expect(notification).toHaveAttribute("data-selected", "true");
     await expect(notificationsList).toBeVisible();
     await expect(outside.locator('[data-slot="popover-content"]').filter({ has: outside.getByText("Notifications", { exact: true }) })).toHaveCount(0);
-    const run = outside.locator(`[id="run-${fixture.runId}"]`);
-    await expect(run).toBeFocused();
-    await exerciseRecordedPages(outside, fixture);
-    await run.getByRole("button", { name: `Hide records for ${fixture.runId}`, exact: true }).click();
-    const closedUrl = new URL(selectedUrl);
-    closedUrl.hash = "";
-    await expect(outside).toHaveURL(closedUrl.href);
-    await expect(outside.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
-    await notificationLink.click();
-    await expect(outside).toHaveURL(selectedUrl.href);
-    await expect(run.getByText(fixture.input, { exact: true })).toBeVisible();
-    await expect(run).toBeFocused();
-    await run.getByRole("button", { name: `Hide records for ${fixture.runId}`, exact: true }).evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await outside.screenshot({ path: testInfo.outputPath("web-records-wide.png"), animations: "disabled" });
+    await expect(outside.locator("#description")).toBeFocused();
+    await expect(outside.getByRole("region", { name: "Run records", exact: true })).toHaveCount(0);
     await outside.setViewportSize({ width: 390, height: 844 });
     await expect(notificationList(outside)).toBeHidden();
     await expect(outside.getByRole("link", { name: "Back to notifications", exact: true })).toBeVisible();
-    await showRecordedUsage(outside, fixture.runId);
     expect(await outside.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await outside.screenshot({ path: testInfo.outputPath("web-records-narrow.png"), animations: "disabled", fullPage: false });
-    await run.getByText(/^Recorded step 2\./).evaluate((element) => element.scrollIntoView({ block: "start" }));
-    expect(await outside.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await outside.screenshot({ path: testInfo.outputPath("web-records-body-narrow.png"), animations: "disabled", fullPage: false });
-    // Selecting shared body/process text must not create an ordinary source-copy action.
-    await run.getByText(fixture.input, { exact: true }).evaluate((element) => {
+    await outside.screenshot({ path: testInfo.outputPath("web-history-task-narrow.png"), animations: "disabled" });
+    await outside.locator("#description").evaluate((element) => {
       const range = document.createRange(); range.selectNodeContents(element);
       const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
       document.dispatchEvent(new Event("selectionchange"));

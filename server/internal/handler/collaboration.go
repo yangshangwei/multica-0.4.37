@@ -41,15 +41,16 @@ type CollaborationOrdinaryChildren struct {
 
 type CollaborationIssueResponse struct {
 	service.CollaborationIssueFields
-	ID              string  `json:"id"`
-	Title           string  `json:"title"`
-	Description     string  `json:"description"`
-	Status          string  `json:"status"`
-	StatusCategory  string  `json:"status_category"`
-	Priority        string  `json:"priority"`
-	StartDate       *string `json:"start_date"`
-	DueDate         *string `json:"due_date"`
-	SourceWorkspace struct {
+	HumanDeliveryVersion int     `json:"human_delivery_version"`
+	ID                   string  `json:"id"`
+	Title                string  `json:"title"`
+	Description          string  `json:"description"`
+	Status               string  `json:"status"`
+	StatusCategory       string  `json:"status_category"`
+	Priority             string  `json:"priority"`
+	StartDate            *string `json:"start_date"`
+	DueDate              *string `json:"due_date"`
+	SourceWorkspace      struct {
 		ID         string `json:"id"`
 		Name       string `json:"name"`
 		Identifier string `json:"identifier"`
@@ -72,6 +73,7 @@ type CollaborationIssueResponse struct {
 	CurrentInformationRequest *CollaborationInformationRequestResponse  `json:"current_information_request"`
 	InformationWorkflow       *service.CollaborationInformationWorkflow `json:"information_workflow,omitempty"`
 	AIPolicy                  string                                    `json:"ai_policy"`
+	LegacyKnowledgeExcluded   bool                                      `json:"legacy_knowledge_excluded"`
 	Delivery                  *service.CollaborationDeliverySummary     `json:"delivery,omitempty"`
 	Capabilities              collaboration.Capabilities                `json:"capabilities"`
 	OrdinaryChildren          CollaborationOrdinaryChildren             `json:"ordinary_children"`
@@ -157,6 +159,7 @@ func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, acce
 	if err != nil {
 		return out, err
 	}
+	out.HumanDeliveryVersion = 1
 	out.ID, out.Title, out.Description = uuidToString(i.ID), i.Title, i.Description.String
 	out.Status, out.StatusCategory, out.Priority = i.Status, access.StatusCategory, i.Priority
 	out.StartDate, out.DueDate = dateToPtr(i.StartDate), dateToPtr(i.DueDate)
@@ -188,7 +191,8 @@ func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, acce
 	// and a complete supported projection, independently of runtime availability.
 	out.Capabilities.ControlAI, out.Capabilities.SubmitCommand = false, false
 	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	out.AIPolicy = access.AIPolicy
+	out.AIPolicy = service.CollaborationAIPolicyManual // Inert legacy response; stored policy only preserves knowledge exclusion.
+	out.LegacyKnowledgeExcluded = access.AIPolicy == service.CollaborationAIPolicyManual
 	out.Delivery, err = svc.DeliveryView(ctx, access)
 	if err != nil {
 		return out, err
@@ -203,7 +207,7 @@ func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, acce
 	if err != nil {
 		return out, err
 	}
-	out.Capabilities.ControlAI = access.Capabilities.ControlAI && out.WriteContext != nil && !out.Execution.RequiresUpgrade && (out.Execution.ProtocolVersion == 5 || out.Execution.ProtocolVersion == 6)
+	out.Capabilities.ControlAI, out.Capabilities.SubmitCommand = false, false
 	out.InformationWorkflow, err = svc.InformationWorkflowView(ctx, access)
 	if err != nil {
 		return out, err

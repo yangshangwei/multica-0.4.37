@@ -30,7 +30,7 @@ import { CollaborationInformationBlock, CollaborationInformationFields, Collabor
 
 type ActionName = CollaborationAction["action"];
 type RepairObservation = Pick<CollaborationInformationRepairContext, "context_version" | "active_request_id"> & { status_options_version: string };
-const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "ai_policy_changed", "ai_policy_unchanged", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
+const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 
 export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, onResultPrepared, onDiscuss, embedded = false, onDismiss, onApplied, onBusyChange }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
@@ -73,7 +73,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const actions: [ActionName, boolean][] = [["invite", issue.capabilities.invite], ["transfer", issue.capabilities.transfer],
     ["request_information", issue.capabilities.request_information], ["return_information", issue.capabilities.return_information], ["submit_acceptance", issue.capabilities.submit_acceptance],
     ["repair_information", state.primary === "repair_information" || state.secondary.includes("repair_information")],
-    ["return_acceptance", issue.capabilities.return_acceptance === true], ["change_ai_policy", issue.capabilities.change_ai_policy === true],
+    ["return_acceptance", issue.capabilities.return_acceptance === true],
     ["change_status", issue.capabilities.change_status], ["complete", issue.capabilities.complete && (state.canAccept || state.canSelfComplete)], ["cancel", issue.capabilities.cancel], ["reopen", issue.capabilities.reopen],
     ["leave", issue.capabilities.leave], ["edit", issue.capabilities.edit],
     ["edit_source_structure", issue.capabilities.edit_source_structure && issue.source_structure !== undefined],
@@ -193,7 +193,6 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     context_version: restoredRepair.informationRepair.context_version, active_request_id: restoredRepair.informationRepair.active_request_id,
     status_options_version: restoredRepair.statusOptionsVersion,
   } : null);
-  const [aiPolicy, setAIPolicy] = useState(restoredAction?.action === "change_ai_policy" ? restoredAction.aiPolicy : baseline.ai_policy ?? "");
   const result = useCollaborationDeliveryForm({ server: scope.server, userId: scope.userId,
     context: { kind: "issue", issueId: issue.id, sourceWorkspaceId: issue.source_workspace.id } }, "result");
   const [uploading, setUploading] = useState(false);
@@ -293,9 +292,8 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     : repairBasis?.kind === "human_selected" && repairContext?.human_selection_allowed === true && pendingRepair == null && options.data?.options.some((item) => item.key === chosenStatus && ["backlog", "todo", "in_progress"].includes(item.category)) === true;
   const repairReady = action !== "repair_information" || repairObservation !== null && repairContext !== null && repairOptions !== null && repairBasisReady && collaborationInformationTextValid(note) && !staleBaseline &&
     (currentState.primary === "repair_information" || currentState.secondary.includes("repair_information"));
-  const policyReady = action !== "change_ai_policy" || aiPolicy === "manual" || aiPolicy === "assisted";
   const ready = !locked && (!needsRecipient || recipient !== null) && (!needsStatus || (options.isSuccess && !options.isFetching && options.data.options.some((item) => item.key === chosenStatus))) &&
-    editReady && sourceReady && iterationReady && resultReady && decisionReady && completionReady && informationReady && metadataReady && repairReady && policyReady && (!needsResult || !staleBaseline) && (action !== "complete" || !completion.active || completion.binding !== null);
+    editReady && sourceReady && iterationReady && resultReady && decisionReady && completionReady && informationReady && metadataReady && repairReady && (!needsResult || !staleBaseline) && (action !== "complete" || !completion.active || completion.binding !== null);
   const formLabel = action === "complete" ? deciding ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
     : startWork ? t(($) => $.delivery.start) : labels.action(action);
   const evidence = () => ({ deliveryDraftId: result.form.draftId, attachmentIds: [...result.form.selectedAttachmentIds],
@@ -314,10 +312,6 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       case "return_acceptance": return { action, submissionId: submissionId!, targetUserId: recipient!.user_id, note, expectedStatus: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
       case "complete": return deciding ? { action, submissionId: submissionId!, note, status: chosenStatus, statusOptionsVersion: options.data!.status_options_version, ...(completion.binding ? { completion: completion.binding } : {}) }
         : { action, note: result.form.content, basis: result.form.basis ?? "", ...evidence(), status: chosenStatus, statusOptionsVersion: options.data!.status_options_version, ...(completion.binding ? { completion: completion.binding } : {}) };
-      case "change_ai_policy": {
-        if (aiPolicy !== "manual" && aiPolicy !== "assisted") throw new Error("Unsupported AI policy");
-        return { action, aiPolicy };
-      }
       case "change_status": case "cancel": case "reopen": return { action, status: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
       case "leave": return { action };
       case "edit": return { action, title, description, startDate: startDate || null, dueDate: dueDate || null, priority: priority as "none" | "low" | "medium" | "high" | "urgent", ...(fields.data && labelIds ? { labelIds, properties } : {}) };
@@ -412,14 +406,6 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {draftFiles.error && <CollaborationQueryState error={draftFiles.error} retry={() => void draftFiles.refetch()} />}
         {Boolean(result.error) && <p role="alert" className="text-body">{t(($) => $.workflow.storageError)}</p>}
       </>}
-      {action === "change_ai_policy" && <div className="space-y-3">
-        <label htmlFor={`${fieldId}-policy`} className="text-body">{t(($) => $.policy.title)}</label>
-        <select id={`${fieldId}-policy`} value={aiPolicy} onChange={(event) => setAIPolicy(event.target.value === "manual" ? "manual" : "assisted")} className="block min-h-11 max-w-full rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {!aiPolicy && <option value="">{t(($) => $.policy.unknown)}</option>}
-          <option value="manual">{t(($) => $.policy.manual)}</option><option value="assisted">{t(($) => $.policy.assisted)}</option>
-        </select>
-        <p className="text-caption text-muted-foreground">{aiPolicy === "manual" ? t(($) => $.policy.manualHint) : t(($) => $.policy.assistedHint)}</p>
-      </div>}
       {action === "edit" && <>
         <div className="space-y-2"><label htmlFor={`${fieldId}-title`} className="text-body">{t(($) => $.workflow.titleLabel)}</label><Input id={`${fieldId}-title`} value={title} onChange={(event) => setTitle(event.target.value)} className="pointer-coarse:min-h-11" /></div>
         <div className="space-y-2"><label htmlFor={`${fieldId}-body`} className="text-body">{t(($) => $.workflow.descriptionLabel)}</label><Textarea id={`${fieldId}-body`} value={description} onChange={(event) => setDescription(event.target.value)} /></div>

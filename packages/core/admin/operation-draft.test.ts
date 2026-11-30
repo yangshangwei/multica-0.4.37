@@ -68,8 +68,8 @@ it("preserves exact nonsecret alert disposition and owner across refresh", () =>
   saveAdminControlDraft(scope, alert);
   expect(readAdminControlDraft(scope, id)?.input).toEqual(alert);
 });
-it("restores a pending collaboration gate change with its epoch and refuses malformed gate intents", () => {
-  const gate = { id, key, action: "collaboration_gate" as const, body: { action: "open_execution" as const, expectedExecutionEpoch: "8", reason: "Pilot agents" } };
+it("restores a pending creation gate change and refuses malformed gate intents", () => {
+  const gate = { id, key, action: "collaboration_gate" as const, body: { action: "open_creation" as const, reason: "Pilot agents" } };
   saveAdminControlDraft(scope, gate);
   expect(readAdminControlDraft(scope, id)?.input).toEqual(gate);
   removeAdminControlDraft(scope, id, key);

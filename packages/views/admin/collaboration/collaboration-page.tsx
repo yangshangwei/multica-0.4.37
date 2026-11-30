@@ -50,8 +50,6 @@ function IssueMetadata({ issue, identifiers = false }: { issue: AdminCollaborati
     { label: t($ => $.collaboration.creator), value: `${issue.creator.name || issue.creator.userId} · ${t($ => $.collaboration.disabled)}` },
     { label: t($ => $.collaboration.handler), value: `${issue.handler.name || issue.handler.userId} · ${issue.handler.disabled ? t($ => $.collaboration.disabled) : t($ => $.collaboration.enabled)}` },
     { label: t($ => $.collaboration.status), value: labels.status(issue.status) },
-    { label: t($ => $.collaboration.queue), value: t($ => $.collaboration.queues[issue.queueState]) },
-    { label: t($ => $.collaboration.unsettledRuns), value: issue.unsettledRuns },
   ];
   return <div className="min-w-0 space-y-4">
     <dl className="grid min-w-0 gap-x-8 gap-y-3 text-body sm:grid-cols-2 lg:grid-cols-3">

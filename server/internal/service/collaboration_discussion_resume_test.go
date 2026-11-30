@@ -29,7 +29,7 @@ func TestCollaborationDiscussionResolveUnresolveUsesCurrentReadBasis(t *testing.
 			ctx := collaborationContext(actor)
 			target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
 			input := f.input("[@A](mention://agent/"+util.UUIDToString(target.ResourceID)+") retained external human instruction", target.ID)
-			comment, err := f.svc.CreateComment(collaborationContext(f.handler), input)
+			comment, err := f.historicalComment(t, collaborationContext(f.handler), input)
 			if err != nil || len(comment.Targets) != 1 || !comment.Targets[0].CommandID.Valid {
 				t.Fatalf("retained AI input fixture: %+v %v", comment, err)
 			}

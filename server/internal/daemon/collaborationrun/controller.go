@@ -17,7 +17,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -194,182 +193,15 @@ func namespaceReadyFailure(result namespaceReadyResult, contextErr error) *Names
 }
 
 func (c *NamespaceController) Probe(ctx context.Context) error {
-	if !namespaceSupported() {
-		return namespaceProbeFailure("platform", ErrUnsupported)
-	}
-	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	p, err := c.start(probeCtx, ProviderInput{}, true)
-	if err != nil {
-		return err
-	}
-	result, err := p.Wait()
-	if err != nil || result.ExitCode != 0 {
-		failure := namespaceProbeFailure("helper_wait", errors.Join(err, probeCtx.Err()))
-		failure.ExitCode = result.ExitCode
-		return failure
-	}
-	return nil
+	return ErrUnsupported
 }
 
 func (c *NamespaceController) Start(ctx context.Context, input ProviderInput) (*Process, error) {
-	if !namespaceSupported() {
-		return nil, ErrUnsupported
-	}
-	return c.start(ctx, input, false)
+	return nil, ErrUnsupported
 }
 
 func (c *NamespaceController) start(ctx context.Context, input ProviderInput, probe bool) (_ *Process, failure error) {
-	stage := "prepare_root"
-	if probe {
-		defer func() {
-			var diagnosed *NamespaceProbeError
-			if failure != nil && !errors.As(failure, &diagnosed) {
-				failure = namespaceProbeFailure(stage, failure)
-			}
-		}()
-	}
-	var root string
-	var execution *preparedExecution
-	var err error
-	if c.Bundle != nil {
-		if probe {
-			root, err = c.prepareBundleRoot(ctx, true)
-		} else if input.prepared == nil || input.Preparation == nil {
-			return nil, ErrUnsupported
-		} else {
-			root, execution = input.prepared.root, &input.prepared.execution
-		}
-	} else {
-		if input.Preparation != nil || input.prepared != nil {
-			return nil, ErrUnsupported
-		}
-		root, err = c.prepareRoot()
-	}
-	if err != nil {
-		return nil, err
-	}
-	ok := false
-	forked := false
-	defer func() {
-		if !ok && !forked && input.prepared == nil {
-			_ = os.RemoveAll(root)
-		}
-	}()
-	stage = "helper_lookup"
-	helper := c.HelperExecutable
-	if helper == "" {
-		helper, err = os.Executable()
-		if err != nil {
-			return nil, ErrUnsupported
-		}
-	}
-	if !filepath.IsAbs(helper) {
-		return nil, ErrUnsupported
-	}
-	body, err := json.Marshal(input)
-	if err != nil {
-		return nil, err
-	}
-	configuration := namespaceRequest{Root: root, Arguments: c.Arguments, Input: body, BusinessToken: input.BusinessToken, ServerURL: input.ServerURL,
-		Probe: probe, ProbeGit: probe && c.Bundle != nil && c.Bundle.Git != nil, Execution: execution}
-	if c.Bundle != nil {
-		configuration.Devices = c.Bundle.preparationDevices()
-		if configuration.ProbeGit {
-			configuration.ProbeGitDevices = c.Bundle.Git.Devices
-		}
-	}
-	request, err := json.Marshal(configuration)
-	if err != nil || len(request) > 2*1024*1024 {
-		return nil, errors.New("collaboration batch exceeds local input limit")
-	}
-	stage = "helper_pipes"
-	configR, configW, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	defer configR.Close()
-	defer configW.Close()
-	readyR, readyW, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	defer readyR.Close()
-	defer readyW.Close()
-	liveR, liveW, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	defer liveR.Close()
-	defer func() {
-		if !ok {
-			_ = liveW.Close()
-		}
-	}()
-	factsR, factsW, err := os.Pipe()
-	if err != nil {
-		return nil, err
-	}
-	defer factsW.Close()
-	defer func() {
-		if !forked {
-			_ = factsR.Close()
-		}
-	}()
-	output := &limitedOutput{}
-	cmd := exec.CommandContext(ctx, helper, NamespaceHelperArg)
-	cmd.Env = []string{"LANG=C"}
-	cmd.ExtraFiles = []*os.File{configR, readyW, liveR, factsW}
-	cmd.Stdout, cmd.Stderr = output, io.Discard
-	configureNamespace(cmd)
-	stage = "helper_start"
-	if err := cmd.Start(); err != nil {
-		if probe {
-			return nil, err
-		}
-		return nil, ErrUnsupported
-	}
-	forked = true
-	_ = factsW.Close()
-	facts := make(chan []preparationFact, 1)
-	go func() {
-		defer factsR.Close()
-		facts <- readPreparationFacts(factsR)
-	}()
-	p := &Process{cmd: cmd, liveness: liveW, root: root, output: output, waitDone: make(chan struct{}), facts: facts}
-	_ = configR.Close()
-	_ = readyW.Close()
-	_ = liveR.Close()
-	go func() { _, _ = configW.Write(request); _ = configW.Close() }()
-	ready := make(chan namespaceReadyResult, 1)
-	go func() { ready <- readNamespaceReady(readyR) }()
-	stage = "helper_ready"
-	select {
-	case result := <-ready:
-		if result.err != nil {
-			contextErr := ctx.Err()
-			_ = p.Stop()
-			_, _ = p.Wait()
-			if probe {
-				return nil, namespaceReadyFailure(result, contextErr)
-			}
-			return nil, result.err
-		}
-		p.namespaceID = result.response.NamespaceID
-	case <-ctx.Done():
-		_ = p.Stop()
-		_, _ = p.Wait()
-		return nil, ctx.Err()
-	case <-time.After(10 * time.Second):
-		_ = p.Stop()
-		_, _ = p.Wait()
-		if probe {
-			return nil, context.DeadlineExceeded
-		}
-		return nil, ErrUnsupported
-	}
-	ok = true
-	return p, nil
+	return nil, ErrUnsupported
 }
 
 func (c *NamespaceController) prepareRoot() (string, error) {

@@ -515,7 +515,6 @@ func TestStageExitContinuationProjectDeleteSubmitCommitOrders(t *testing.T) {
 			first.TxStarter = stageExitHTTPBarrierStarter{inner: s.h.TxStarter, reached: reached, release: release, beforeCommit: order == "submit_first", once: &once, pid: pid}
 			finished := make(chan *testutil.Response, 1)
 			second := make(chan *testutil.Response, 1)
-			before := stageExitHTTPState(t, s)
 			if order == "submit_first" {
 				go func() {
 					finished <- testutil.Call(t, first.SubmitCollaborationAcceptance, s.request(http.MethodPost, "/acceptance-submissions", s.recipient, key, body))
@@ -541,28 +540,21 @@ func TestStageExitContinuationProjectDeleteSubmitCommitOrders(t *testing.T) {
 			}
 			stageExitHTTPWaiter(t, s, pid.Load())
 			unblock()
-			out := (<-finished).Want(http.StatusConflict).Map()
-			want := "stage_policy_exit_required"
-			if order == "submit_first" {
-				want = "stage_incomplete"
+			firstResponse, secondResponse := <-finished, <-second
+			submitted, deleted := firstResponse, secondResponse
+			if order == "delete_first" {
+				submitted, deleted = secondResponse, firstResponse
 			}
-			if out["code"] != want || stageExitHTTPState(t, s) != before {
-				t.Fatalf("first commit order escaped stage or changed facts: out=%v", out)
+			if out := submitted.Want(http.StatusOK).Map(); out["code"] != "acceptance_submitted" {
+				t.Fatalf("human submission remained stage-blocked: %v", out)
 			}
-			waiting := (<-second).Want(http.StatusConflict).Map()
-			secondWant := "stage_incomplete"
-			if order == "submit_first" {
-				secondWant = "stage_policy_exit_required"
+			if out := deleted.Want(http.StatusConflict).Map(); out["code"] != "stage_policy_exit_required" {
+				t.Fatalf("ordinary project deletion guard changed: %v", out)
 			}
-			if waiting["code"] != secondWant || stageExitHTTPState(t, s) != before {
-				t.Fatalf("waiting writer ignored the first writer's committed policy/result: %v", waiting)
+			if out := testutil.Call(t, s.h.SubmitCollaborationAcceptance, s.request(http.MethodPost, "/acceptance-submissions", s.recipient, key, body)).Want(http.StatusOK).Map(); out["code"] != "acceptance_submitted" {
+				t.Fatalf("original submission did not recover: %v", out)
 			}
-			if out := testutil.Call(t, s.h.DeleteProject, stageExitHTTPRequest(s, http.MethodDelete, "/api/projects/"+s.project, s.project, nil)).Want(http.StatusConflict).Map(); out["code"] != "stage_policy_exit_required" {
-				t.Fatalf("project exit did not recheck after submit released its fence: %v", out)
-			}
-			if out := testutil.Call(t, s.h.SubmitCollaborationAcceptance, s.request(http.MethodPost, "/acceptance-submissions", s.recipient, key, body)).Want(http.StatusConflict).Map(); out["code"] != "stage_incomplete" {
-				t.Fatalf("submit did not recheck after delete released its fence: %v", out)
-			}
+
 		})
 	}
 }

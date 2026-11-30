@@ -24,15 +24,12 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
 vi.mock("./workflow", () => ({ CollaborationWorkflow: () => null }));
-vi.mock("./execution-panel", () => ({ CollaborationExecutionPanel: ({ selectedRunId }: { selectedRunId?: string }) => selectedRunId ? <div id={`run-${selectedRunId}`} data-testid="linked-run" tabIndex={-1} /> : null }));
 // The detail composition suite isolates its sibling identities; shared-context
 // query/mutation behavior is covered by memory-panel.test.tsx.
 vi.mock("./memory-panel", () => ({ CollaborationMemoryPanel: () => <section id="memory" data-testid="memory-mount" tabIndex={-1} /> }));
 vi.mock("./knowledge-panel", () => ({ CollaborationKnowledgePanel: ({ issue: value }: { issue: CollaborationIssue }) => <div data-testid="knowledge-mount">{value.id}</div> }));
 // The real status/query/recovery flow is covered by knowledge-automation.test.tsx.
 vi.mock("./knowledge-automation-status", () => ({ KnowledgeAutomationStatus: ({ issue: value }: { issue: CollaborationIssue }) => <div data-testid="knowledge-status-mount">{value.id}</div> }));
-// Stage reads, forms and recovery are covered by stage-panel.test.tsx; this suite owns only where the panel is mounted.
-vi.mock("./stage-panel", () => ({ CollaborationStageRecovery: ({ issueId }: { issueId: string }) => <section data-testid="stage-recovery-mount">{issueId}</section>, CollaborationStagePanel: ({ issue: value }: { issue: CollaborationIssue }) => <section id="stage" data-testid="stage-mount">{value.id}</section> }));
 vi.mock("./activity", () => ({ CollaborationActivity: () => null }));
 vi.mock("./discussion-actions", () => ({ CollaborationIssueReactions: () => null }));
 vi.mock("./attachment-panel", () => ({ CollaborationAttachmentPanel: () => <section data-testid="files-mount" /> }));
@@ -54,10 +51,9 @@ it.each(["en", "zh-Hans"] as const)("keeps the main journey visible and task met
   const requirements = document.getElementById("description")!;
   const delivery = document.getElementById("delivery")!;
   const discussion = document.getElementById("discussion")!;
-  const stage = screen.getByTestId("stage-mount");
-  expect(stage).toHaveTextContent(issue.id);
+  expect(document.getElementById("stage")).toBeNull();
   const resources = screen.getByRole("group", { name: locale === "en" ? "Issue resources" : "任务资料" });
-  for (const [before, after] of [[resources, requirements], [requirements, stage], [stage, delivery], [delivery, discussion]]) {
+  for (const [before, after] of [[resources, requirements], [requirements, delivery], [delivery, discussion]]) {
     expect(before!.compareDocumentPosition(after!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
   expect(screen.getByTestId("comment-composer")).toBeVisible();
@@ -181,17 +177,17 @@ it("restores an anchored detail on scope resume and refocuses repeated explicit 
   const view = () => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "current", issueId: issue.id, commentId: null, runId }} /></section>;
   const mounted = renderWithI18n(view());
   expect(restoreScroll).toHaveBeenCalledWith(document.querySelector('[data-tab-scroll-root="account-detail"]'));
-  expect(screen.getByTestId("linked-run")).not.toHaveFocus();
+  expect(document.getElementById("description")).not.toHaveFocus();
   navigation.isScopeResume = false;
   navigation.navigationKey += 1;
   mounted.rerender(view());
-  expect(screen.getByTestId("linked-run")).toHaveFocus();
+  expect(document.getElementById("description")).toHaveFocus();
   screen.getByLabelText("Composer draft").focus();
   mounted.rerender(view());
   expect(screen.getByLabelText("Composer draft")).toHaveFocus();
   navigation.navigationKey += 1;
   mounted.rerender(view());
-  expect(screen.getByTestId("linked-run")).toHaveFocus();
+  expect(document.getElementById("description")).toHaveFocus();
 });
 
 it("restores an anchored detail on history traversal without replaying its anchor", () => {
@@ -247,15 +243,15 @@ it("distinguishes missing child support from an explicitly empty projected list"
   expect(screen.getByText("No sub-issues.")).toBeInTheDocument();
 });
 
-it("focuses the selected run and copies its account anchor from the shared detail", async () => {
+it("falls back from a historical run to the task and copies its human detail anchor", async () => {
   const user = userEvent.setup();
   const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   setApiInstance(new ApiClient("https://detail.example"));
   const runId = "00000000-0000-4000-8000-000000000009";
   renderWithI18n(<section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "current", issueId: issue.id, commentId: null, runId }} /></section>);
-  expect(screen.getByTestId("linked-run")).toHaveFocus();
+  expect(document.getElementById("description")).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Copy link" }));
-  expect(clipboard).toHaveBeenCalledWith(`https://detail.example/account?view=participating&issue=${issue.id}#run-${runId}`);
+  expect(clipboard).toHaveBeenCalledWith(`https://detail.example/account?view=participating&issue=${issue.id}#description`);
 });
 
 it("keeps one comment list and composer across loading, polling and first-comment updates", async () => {
@@ -298,11 +294,11 @@ it("removes an open resource drawer when its protected issue is no longer availa
   expect(screen.queryByTestId("knowledge-mount")).toBeNull();
 });
 
-it("C01 mounts only the account recovery surface after issue access is denied", () => {
+it("removes all protected content after issue access is denied", () => {
   setApiInstance(new ApiClient("https://detail.example"));const scope = collaborationScope(issue.creator.user_id);
   clearCollaborationAccess(client, scope, issue.id);
   renderWithI18n(<CollaborationDetail scope={scope} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
-  expect(screen.getByTestId("stage-recovery-mount")).toHaveTextContent(issue.id);
-  expect(screen.queryByTestId("stage-mount")).not.toBeInTheDocument();
+  expect(document.getElementById("description")).toBeNull();
+  expect(screen.queryByTestId("knowledge-mount")).not.toBeInTheDocument();
   expect(screen.queryByTestId("comment-composer")).not.toBeInTheDocument();
 });

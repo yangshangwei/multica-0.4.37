@@ -53,20 +53,16 @@ test("a super administrator closes and reopens new collaboration issues from Set
 
     const region = page.getByRole("region", { name: "Collaboration", exact: true });
     await expect(row(region, "New collaboration issues")).toHaveText("Open");
-    await expect(row(region, "AI execution")).toHaveText(start.enabled ? "Open" : "Closed");
-    await expect(row(region, "Execution mode")).toHaveText(start.host_execution_enabled ? "Standard host execution" : "Isolated Linux execution");
-    if (!start.enabled) {
-      await expect(region.getByText("Members can create collaboration issues, but agents will not run on them until AI execution is open.", { exact: true })).toBeVisible();
-    }
-    // The page offers exactly what the server lists; closing execution is never offered.
+    await expect(region.getByText("AI execution", { exact: true })).toHaveCount(0);
+    await expect(region.getByRole("button", { name: "Open AI execution", exact: true })).toHaveCount(0);
     const view = await admin.requestJSON<{ allowed_actions: string[] }>("/api/admin/collaboration/gate");
-    const labels: Record<string, string> = { close_creation: "Close new collaboration issues", open_execution: "Open AI execution" };
+    const labels: Record<string, string> = { close_creation: "Close new collaboration issues" };
     expect(view.allowed_actions).toContain("close_creation");
     await expect(region.getByRole("button")).toHaveText(view.allowed_actions.map((action) => labels[action] ?? action));
 
     await region.getByRole("button", { name: "Close new collaboration issues", exact: true }).click();
     await expect(region.getByRole("heading", { name: "Close new collaboration issues", exact: true })).toBeVisible();
-    await expect(region.getByText("Stops new collaboration issues. Existing issues, comments and execution are unchanged.", { exact: true })).toBeVisible();
+    await expect(region.getByText("Stops new collaboration issues. Existing issues and comments are unchanged.", { exact: true })).toBeVisible();
     await expect(region.getByText("Collaboration switches for this server", { exact: true })).toBeVisible();
     const closeReason = `Supplemental acceptance close ${suffix}`;
     await region.getByLabel("Reason", { exact: true }).fill(closeReason);

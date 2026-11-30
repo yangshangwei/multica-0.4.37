@@ -1,5 +1,7 @@
 # Collaboration execution with ordinary host permissions
 
+> Shared collaboration execution retired: see [human delivery](./collaboration-human-delivery.md). Positive admission, launch, write and UI instructions below are historical contracts only. Retain only necessary historical reads, original receipt/termination recovery and independent ordinary-object rules. Do not restore execution from these notes.
+
 > Implementation contract, 2026-10-26. Protocol/service/daemon and shared-client implementations exist behind default-closed admission. Existing Linux runs keep their original namespace semantics. Native/account/packaged acceptance is tracked separately in [the task verification ledger](../../tasks/10-24-cross-platform-collaboration-runtime/verification.md); unverified combinations are not released.
 
 ## 1. Scope / Trigger

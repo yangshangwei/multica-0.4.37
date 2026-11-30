@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -22,7 +23,7 @@ const issue = parseCollaborationIssue({ ...fixture, execution: { ...execution,
   groups: [{ ...execution.groups[0], state: "failed", forced_disposition: null, settled_at: settledAt }],
   runs: [{ ...execution.runs[0], progress_state: "settled", proof_state: "exited_proven", business_outcome: "failure", forced_disposition: null, settled_at: settledAt }],
 } })!;
-const run = issue.execution!.runs[0]!;
+const run = execution.runs[0]!;
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 vi.mock("@multica/core/auth", () => {
   const state = { user: { id: "00000000-0000-4000-8000-000000000001" } };
@@ -39,20 +40,15 @@ vi.mock("./comment-list", () => ({ CollaborationCommentList: () => null }));
 vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: () => <textarea aria-label="Retained draft" defaultValue="" /> }));
 afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); });
 
-it("reopens and focuses a run from the same result notification after hiding its anchored records", async () => {
+it("opens historical run notifications as human tasks without loading retired execution surfaces", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const destination = accountPath({ view: "notifications", notificationView: "all", notificationId: issue.id, issueId: issue.id, runId: run.id });
   const replace = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(url.includes("/collaboration-notifications") ? {
+  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("/collaboration-notifications") ? {
     view: "all", items: [{ id: issue.id, issue_id: issue.id, event_seq: "10", kind: "ai_failed", is_mention: false, source_kind: "issue", source_id: null,
       run_id: run.id, issue_title: issue.title, can_open: true, created_at: settledAt, read_at: null, archived_at: null }], unread_count: 1, next_cursor: null,
-  } : url.includes("/records") ? {
-    protocol_version: 1, issue_id: issue.id, run,
-    resource: { agent_id: run.agent_id, runtime_id: issue.id, resource_owner_user_id: issue.id, execution_workspace_id: issue.id, grant_id: issue.id,
-      provider: null, model: null, account_source: null },
-    recording: { status: "not_recorded", inputs_recorded: false }, usage: null,
-    items: [{ id: "result:1", kind: "result", outcome: "failure", body: "Result opened again" }], next_cursor: null,
-  } : { issue_id: issue.id, items: [], next_cursor: null }))));
+  } : { issue_id: issue.id, items: [], next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   function RoutedDetail() {
     const [path, setPath] = useState(destination);
     const url = new URL(path, "https://server.example");
@@ -64,13 +60,10 @@ it("reopens and focuses a run from the same result notification after hiding its
     </NavigationProvider>;
   }
   renderWithI18n(<QueryClientProvider client={client}><RoutedDetail /></QueryClientProvider>);
-  expect(await screen.findByText("Result opened again")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: `Hide records for ${run.id}` }));
-  expect(screen.queryByText("Result opened again")).not.toBeInTheDocument();
-  await userEvent.click(await screen.findByRole("link", { name: issue.title }));
-  expect(await screen.findByText("Result opened again")).toBeInTheDocument();
-  expect(document.getElementById(`run-${run.id}`)).toHaveFocus();
-  expect(replace).toHaveBeenCalledWith(accountPath({ view: "notifications", notificationView: "all", notificationId: issue.id, issueId: issue.id }));
+  await screen.findByRole("link", { name: issue.title });
+  await waitFor(() => expect(document.getElementById("description")).toHaveFocus());
+  expect(screen.queryByRole("button", { name: /records/ })).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([url]) => /\/(records|execution|targets|commands)(?:[/?]|$)/.test(url))).toBe(false);
   expect(screen.getByRole("link", { name: issue.title })).toHaveAttribute("aria-current", "true");
 });
 
@@ -85,14 +78,14 @@ it("restores distinct same-issue notification history offsets without remounting
   let navigationKey = 0;
   const offsets = new Map<string, Record<string, { top: number; height: number }>>();
   const restoration: ScrollRestorationAdapter = { get: (key) => offsets.get(accountRouteKey(navigationPath)!)?.[key] };
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => new Response(JSON.stringify(input.includes("/collaboration-notifications") ? {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new Response(JSON.stringify(input.includes("/collaboration-notifications") ? {
     view: "all", items: [
       { id: issue.id, issue_id: issue.id, event_seq: "10", kind: "issue_edited", is_mention: false, source_kind: "body", source_id: null,
         issue_title: "First notification", can_open: true, created_at: settledAt, read_at: null, archived_at: null },
       { id: secondId, issue_id: issue.id, event_seq: "9", kind: "assigned", is_mention: false, source_kind: "issue", source_id: null,
         issue_title: "Second notification", can_open: true, created_at: settledAt, read_at: null, archived_at: null },
     ], unread_count: 2, next_cursor: null,
-  } : { issue_id: issue.id, items: [], next_cursor: null }))));
+  } : { issue_id: issue.id, items: [], next_cursor: null })))));
   function content() {
     const current = parseAccountPath(renderedPath);
     if (!current || current.view !== "notifications") throw new Error("Invalid notification test route");

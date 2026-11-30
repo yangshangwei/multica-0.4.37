@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,7 +21,7 @@ const account = { user_id: id, name: "Handler", avatar_url: "", external: true }
 const caps = { reference: true, read: true, comment: false, control_ai: true, submit_command: true, invite: false, transfer: false,
   remove_participants: false, leave: false, edit: false, edit_source_structure: false, reorder: false, change_status: false,
   complete: false, cancel: false, reopen: false, resolve_thread: false, react: false };
-const issue = { id, title: "Outside current list", description: "Shared history", status: "blocked", status_category: "blocked", priority: "none",
+const issue = { human_delivery_version: 1, id, title: "Outside current list", description: "Shared history", status: "blocked", status_category: "blocked", priority: "none",
   source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: account, handler: account,
   collaboration_revision: "1", lifecycle_epoch: "1", session: { id, queue_state: "paused", control_version: "1" }, capabilities: caps };
 const clients: QueryClient[] = [];
@@ -39,7 +40,7 @@ function mount(view: "current" | "participating" = "current", locale: "en" | "zh
 }
 
 it("lets the full sidebar own account navigation and creation without duplicating controls", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], total: 0, next_cursor: null }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ items: [], total: 0, next_cursor: null })))));
   mount("participating", "en", null, { get: () => undefined }, true);
   expect(await screen.findByRole("heading", { name: "Participating" })).toBeInTheDocument();
   expect(screen.getByText("For cross-workspace collaboration. This feature is in Beta, and some functionality is still being developed.")).toBeVisible();
@@ -51,7 +52,7 @@ it("lets the full sidebar own account navigation and creation without duplicatin
 
 it("dispatches notifications before ordinary workbench reads", async () => {
   const fetch = vi.fn(async (_input: string) => new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null, view: "unread" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   setApiInstance(new ApiClient("https://server.example"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -70,7 +71,7 @@ it("opens selected detail independently of an empty current list without workspa
       : url.includes("/comments?") || url.includes("/activity?") ? { issue_id: id, items: [], next_cursor: null }
       : url.includes("/mention-targets") ? { protocol_version: 2, issue_id: id, participants: [], can_submit_commands: false, targets: [] } : issue,
   ), { status: 200 }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount();
   expect(await screen.findByRole("heading", { name: "Outside current list" })).toBeInTheDocument();
   expect(screen.getByText("No issues need your handling.")).toBeInTheDocument();
@@ -89,7 +90,7 @@ it("searches trimmed text across explicitly loaded pages and clears only search 
     ? new URL(url).searchParams.has("cursor") ? { items: [third], total: 3, next_cursor: null }
       : { items: [first, second], total: 3, next_cursor: "next-page" }
     : { items: [], unread_count: 0, next_cursor: null })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const state = new Map([["account-search", "   Beta   "], ["account-sort", "title"]]);
   const setViewState = vi.fn((key: string, value: string | undefined) => { if (value !== undefined) state.set(key, value); });
   const restoration = { get: () => ({ top: 72, height: 1000 }), getViewState: (key: string) => state.get(key), setViewState };
@@ -123,8 +124,8 @@ it("searches trimmed text across explicitly loaded pages and clears only search 
 
 it("keeps the initial count unknown and does not call an incomplete empty page an empty queue", async () => {
   let resolve!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn((url: string) => url.includes("workbench") ? new Promise<Response>(ready => { resolve = ready; })
-    : Promise.resolve(new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null })))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn((url: string) => url.includes("workbench") ? new Promise<Response>(ready => { resolve = ready; })
+    : Promise.resolve(new Response(JSON.stringify({ items: [], unread_count: 0, next_cursor: null }))))));
   mount("current", "en", null);
   const list = screen.getByRole("region", { name: "Collaboration issues" });
   expect(within(list).getByText("Loading collaboration...")).toBeInTheDocument();
@@ -136,9 +137,9 @@ it("keeps the initial count unknown and does not call an incomplete empty page a
 });
 
 it("does not hide selected detail or filter rows for whitespace-only Chinese search", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("workbench")
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("workbench")
     ? { items: [{ ...issue, title: "已加载任务", updated_at: "2026-11-04T10:00:00Z" }], total: 1, next_cursor: null }
-    : url.includes("/comments?") || url.includes("/activity?") ? { issue_id: id, items: [], next_cursor: null } : issue))));
+    : url.includes("/comments?") || url.includes("/activity?") ? { issue_id: id, items: [], next_cursor: null } : issue)))));
   mount("participating", "zh-Hans");
   const list = screen.getByRole("region", { name: "协作任务" });
   expect(await screen.findByRole("heading", { name: "Outside current list" })).toBeInTheDocument();
@@ -154,9 +155,9 @@ it("does not hide selected detail or filter rows for whitespace-only Chinese sea
 });
 
 it("clears denied detail and keeps the account list usable", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => url.includes("/api/me/workbench")
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async (url: string) => url.includes("/api/me/workbench")
     ? new Response(JSON.stringify({ items: [], total: 0, next_cursor: null }))
-    : new Response(JSON.stringify({ error: "PRIVATE_DENIED_BODY" }), { status: 403 })));
+    : new Response(JSON.stringify({ error: "PRIVATE_DENIED_BODY" }), { status: 403 }))));
   mount("participating");
   expect(await screen.findByText("You no longer have access to this issue.")).toBeInTheDocument();
   const list = screen.getByRole("region", { name: "Collaboration issues" });
@@ -167,19 +168,19 @@ it("clears denied detail and keeps the account list usable", async () => {
 });
 
 it("provides translated workbench navigation", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(url.includes("workbench") ? { items: [], total: 0, next_cursor: null } : issue))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(url.includes("workbench") ? { items: [], total: 0, next_cursor: null } : issue)))));
   mount("current", "zh-Hans");
   expect(screen.getByRole("link", { name: "当前处理" })).toHaveAttribute("href", `/account?view=current&issue=${id}`);
   expect(screen.getByRole("link", { name: "我参与的" })).toBeInTheDocument();
 });
 
 it.each(["en", "zh-Hans"] as const)("renders persisted activity in %s with the original actor and before/after values", async locale => {
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(
     url.includes("workbench") ? { items: [], total: 0, next_cursor: null }
       : url.includes("/activity?") ? { issue_id: id, next_cursor: null, items: [{ id, issue_id: id, event_seq: "9007199254740993", kind: "issue_edited", actor: { ...account, name: "Original editor" }, created_at: "2026-10-18T00:00:00Z", details_available: true,
         target: null, handoff: null, comment_id: null, changes: [{ field: "title", before: "Previous title", after: "Updated title" }] }] }
       : url.includes("/comments?") ? { issue_id: id, items: [], next_cursor: null } : issue,
-  ))));
+  )))));
   mount("current", locale);
   expect(await screen.findByText("Original editor")).toBeInTheDocument();
   expect(screen.getByText("Previous title")).toBeInTheDocument();
@@ -200,7 +201,7 @@ it("keeps account administration on dedicated metadata reads and administration 
   vi.spyOn(api, "getAdminCollaborationMemoryVersions").mockResolvedValue({ scope: administrationIssue.scope, issueId: administrationIssue.issueId,
     currentVersion: "0", items: [], nextCursor: null });
   const ordinaryFetch = vi.fn().mockRejectedValue(new Error("Ordinary reads must not mount during administration"));
-  vi.stubGlobal("fetch", ordinaryFetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(ordinaryFetch));
   const content = (path: string) => {
     const destination = parseAccountPath(path);
     if (!destination) throw new Error("Invalid administration test route");
