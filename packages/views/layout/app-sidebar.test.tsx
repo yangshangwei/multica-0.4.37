@@ -601,7 +601,7 @@ it("groups workspace actions below the workspace picker without repeating its na
   renderWithI18n(<AppSidebar />);
   const group = screen.getByRole("group", { name: "Start work" });
   const create = within(group).getByRole("button", { name: "New Issue" });
-  const chat = within(group).getByRole("link", { name: "AI Chat" });
+  const chat = screen.getByRole("link", { name: "AI Chat" });
   expect(create).toBeEnabled();
   expect(chat).toHaveAttribute("href", "/acme/chat");
   expect(create).toHaveAccessibleDescription("Acme");
@@ -615,6 +615,28 @@ it("groups workspace actions below the workspace picker without repeating its na
   expect(within(group).queryByRole("button", { name: "Start collaboration" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "New" })).not.toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: "AI Chat" })).toHaveLength(1);
+});
+
+it.each(["expanded", "collapsed"] as const)("keeps picker, search and creation above the scrolling directory when %s", (state) => {
+  sidebarState.state = state;
+  renderWithI18n(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
+  const picker = screen.getByRole("button", { name: "Switch workspace" });
+  const search = screen.getByRole("button", { name: "Search workspace" });
+  const create = screen.getByRole("button", { name: "New Issue" });
+  expect(picker.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(search.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const control of [picker, search, create]) expect(control.closest('[data-slot="sidebar-content"]')).toBeNull();
+  expect(screen.getByRole("link", { name: "AI Chat" }).closest('[data-slot="sidebar-content"]')).not.toBeNull();
+});
+
+it("keeps workspace search with compact scrolling controls and out of account previews", () => {
+  sidebarState.isCompact = true;
+  const view = renderWithI18n(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
+  const search = screen.getByRole("button", { name: "Search workspace" });
+  expect(search.closest('[data-slot="sidebar-content"]')).toBe(screen.getByRole("button", { name: "New Issue" }).closest('[data-slot="sidebar-content"]'));
+  navigation.current = { pathname: "/account", search: "view=participating" };
+  view.rerender(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
+  expect(screen.queryByRole("button", { name: "Search workspace" })).not.toBeInTheDocument();
 });
 
 describe("workspace picker row", () => {
@@ -670,12 +692,11 @@ it.each([
     created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
   };
   renderWithI18n(<AppSidebar {...(scope === "account" ? { navigationWorkspace: workspace } : {})} />);
-  const group = screen.getByRole("group", { name: "Start work" });
   const slug = scope === "account" ? "other" : "acme";
   for (const [name, path] of [["AI Chat", "chat"], ["Inbox", "inbox"], ["My Issues", "my-issues"]]) {
     const links = screen.getAllByRole("link", { name });
     expect(links).toHaveLength(1);
-    expect(group).toContainElement(links[0]!);
+    expect(links[0]!.closest('[data-slot="sidebar-content"]')).not.toBeNull();
     expect(links[0]).toHaveAttribute("href", `/${slug}/${path}`);
   }
   if (scope === "account") {
