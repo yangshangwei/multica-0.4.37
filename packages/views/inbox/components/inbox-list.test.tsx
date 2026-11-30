@@ -111,7 +111,7 @@ describe("InboxList keyboard navigation", () => {
     expect(onOpenSnoozed).toHaveBeenCalledOnce();
   });
 
-  it("retains the snoozed footer node and its focus across selection updates", () => {
+  it("retains the snoozed entry and its focus across selection updates", () => {
     const callbacks = { onSelect: vi.fn(), onAction: vi.fn(), onOpenArchived: vi.fn(), onOpenSnoozed: vi.fn() };
     const contents = (selectedKey: string) => <NavigationProvider value={adapter}>
       <InboxList items={items} view="inbox" selectedKey={selectedKey} archivedCount={0} snoozedCount={1} {...callbacks} />
@@ -124,6 +124,53 @@ describe("InboxList keyboard navigation", () => {
 
     expect(screen.getByRole("button", { name: "Snoozed 1" })).toBe(footer);
     expect(footer).toHaveFocus();
+  });
+
+  it("keeps section navigation outside the notification list", async () => {
+    const callbacks = { onSelect: vi.fn(), onAction: vi.fn(), onOpenArchived: vi.fn(), onOpenSnoozed: vi.fn() };
+    renderWithI18n(<NavigationProvider value={adapter}>
+      <InboxList items={items} view="inbox" selectedKey="issue-a" archivedCount={2} snoozedCount={1} {...callbacks} />
+    </NavigationProvider>);
+
+    const list = screen.getByRole("list", { name: "Inbox" });
+    const snoozed = screen.getByRole("button", { name: "Snoozed 1" });
+    const archived = screen.getByRole("button", { name: "Archived 2" });
+    expect(list).not.toContainElement(snoozed);
+    expect(list).not.toContainElement(archived);
+
+    const user = userEvent.setup();
+    snoozed.focus();
+    expect(press(snoozed, "ArrowDown")).toBe(false);
+    expect(callbacks.onSelect).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(callbacks.onOpenSnoozed).toHaveBeenCalledOnce();
+    await user.tab();
+    expect(archived).toHaveFocus();
+    await user.keyboard(" ");
+    expect(callbacks.onOpenArchived).toHaveBeenCalledOnce();
+  });
+
+  it("retains section focus when the last notification is removed and new ones arrive", () => {
+    const callbacks = { onSelect: vi.fn(), onAction: vi.fn(), onOpenArchived: vi.fn(), onOpenSnoozed: vi.fn() };
+    const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
+      <InboxList items={data} view="inbox" selectedKey="" archivedCount={2} snoozedCount={1} {...callbacks} />
+    </NavigationProvider>;
+    const view = renderWithI18n(contents(items));
+    const snoozed = screen.getByRole("button", { name: "Snoozed 1" });
+    const archived = screen.getByRole("button", { name: "Archived 2" });
+    snoozed.focus();
+
+    view.rerender(contents([]));
+
+    expect(screen.getByRole("button", { name: "Snoozed 1" })).toBe(snoozed);
+    expect(screen.getByRole("button", { name: "Archived 2" })).toBe(archived);
+    expect(snoozed).toHaveFocus();
+
+    view.rerender(contents(items));
+
+    expect(screen.getByRole("button", { name: "Snoozed 1" })).toBe(snoozed);
+    expect(screen.getByRole("button", { name: "Archived 2" })).toBe(archived);
+    expect(snoozed).toHaveFocus();
   });
 
   it("moves current state and DOM focus with arrow keys", () => {

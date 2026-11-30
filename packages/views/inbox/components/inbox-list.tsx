@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -173,80 +172,64 @@ export function InboxList({
     onSelect(nextItem);
   };
 
-  // The entry into the archive sits below the last row and scrolls with the
-  // list (same placement as chat's). Virtuoso mounts it via `components.Footer`,
-  // and swaps the component whenever that prop's identity changes — so both the
-  // element and the Footer wrapping it are memoized. Without that the entry
-  // remounts on every parent render and drops hover/focus mid-click.
-  const archivedEntry = useMemo(
-    () =>
-      isInboxView && archivedCount > 0 ? (
-        <button
-          type="button"
-          onClick={onOpenArchived}
-          aria-label={`${t(($) => $.list.archived_title)} ${archivedCount}`}
-          className="mt-1 flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
-        >
-          <span className="flex size-7 shrink-0 items-center justify-center">
-            <Archive className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {t(($) => $.list.archived_title)}
-          </span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">
-            {" "}{archivedCount}
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
-        </button>
-      ) : null,
-    [isInboxView, archivedCount, onOpenArchived, t],
-  );
+  // These destinations stay outside the notification scroller so their
+  // position and focus do not depend on the virtualized rows.
+  const archivedEntry = isInboxView && archivedCount > 0 ? (
+    <button
+      type="button"
+      onClick={onOpenArchived}
+      aria-label={`${t(($) => $.list.archived_title)} ${archivedCount}`}
+      className="flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
+    >
+      <span className="flex size-7 shrink-0 items-center justify-center">
+        <Archive className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-medium">
+        {t(($) => $.list.archived_title)}
+      </span>
+      <span className="shrink-0 tabular-nums text-muted-foreground">
+        {" "}{archivedCount}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
+    </button>
+  ) : null;
 
-  const snoozedEntry = useMemo(
-    () => isInboxView && onOpenSnoozed ? (
-      <button
-        type="button"
-        data-inbox-snoozed-entry=""
-        onClick={onOpenSnoozed}
-        aria-label={`${t(($) => $.list.snoozed_title)}${snoozedCount === undefined ? "" : ` ${snoozedCount}`}`}
-        className="mt-1 flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
-      >
-        <span className="flex size-7 shrink-0 items-center justify-center">
-          <Clock className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1 truncate font-medium">
-          {t(($) => $.list.snoozed_title)}
-        </span>
-        {snoozedCount !== undefined && (
-          <span className="shrink-0 tabular-nums text-muted-foreground">{" "}{snoozedCount}</span>
-        )}
-        <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
-      </button>
-    ) : null,
-    [isInboxView, onOpenSnoozed, snoozedCount, t],
-  );
-  const Footer = useCallback(() => <>{snoozedEntry}{archivedEntry}</>, [snoozedEntry, archivedEntry]);
+  const snoozedEntry = isInboxView && onOpenSnoozed ? (
+    <button
+      type="button"
+      data-inbox-snoozed-entry=""
+      onClick={onOpenSnoozed}
+      aria-label={`${t(($) => $.list.snoozed_title)}${snoozedCount === undefined ? "" : ` ${snoozedCount}`}`}
+      className="flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
+    >
+      <span className="flex size-7 shrink-0 items-center justify-center">
+        <Clock className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-medium">
+        {t(($) => $.list.snoozed_title)}
+      </span>
+      {snoozedCount !== undefined && (
+        <span className="shrink-0 tabular-nums text-muted-foreground">{" "}{snoozedCount}</span>
+      )}
+      <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
+    </button>
+  ) : null;
   const EmptyIcon = isSnoozedView ? Clock : Inbox;
 
-  if (items.length === 0) {
-    return (
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <EmptyIcon className="mb-3 h-8 w-8 text-faint-foreground" />
-          <p className="text-body">
-            {emptyLabel ??
-              (isArchivedView
-                ? t(($) => $.list.archived_empty)
-                : isSnoozedView ? t(($) => $.list.snoozed_empty) : t(($) => $.list.empty))}
-          </p>
-          {emptyAction && <div className="mt-3">{emptyAction}</div>}
-        </div>
-        {/* Still offer the archive when the main list is empty — that is
-            exactly when a user goes looking for what they filed away. */}
-        {(snoozedEntry || archivedEntry) && <div className="px-2">{snoozedEntry}{archivedEntry}</div>}
+  const emptyContent = (
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+        <EmptyIcon className="mb-3 h-8 w-8 text-faint-foreground" />
+        <p className="text-body">
+          {emptyLabel ??
+            (isArchivedView
+              ? t(($) => $.list.archived_empty)
+              : isSnoozedView ? t(($) => $.list.snoozed_empty) : t(($) => $.list.empty))}
+        </p>
+        {emptyAction && <div className="mt-3">{emptyAction}</div>}
       </div>
-    );
-  }
+    </div>
+  );
 
   const computeItemKey = (_index: number, item: InboxItem) => item.id;
   const itemContent = (index: number, item: InboxItem) => (
@@ -266,7 +249,7 @@ export function InboxList({
   // render after a remount), seed a bounded slice of real rows so the list
   // never paints blank; once it's set, mount the Virtuoso with a matching
   // `initialItemCount` so the measurement frame keeps those rows (MUL-4750).
-  return (
+  const listContent = (
     <div
       ref={attachScrollEl}
       data-tab-scroll-root="list"
@@ -296,23 +279,28 @@ export function InboxList({
             defaultItemHeight={INBOX_ROW_ESTIMATED_HEIGHT}
             increaseViewportBy={{ top: 400, bottom: 400 }}
             itemContent={itemContent}
-            components={{ Footer }}
           />
         ) : (
-          <>
-            <VirtuosoSeed
-              data={items}
-              itemContent={itemContent}
-              computeItemKey={computeItemKey}
-              estimatedItemHeight={INBOX_ROW_ESTIMATED_HEIGHT}
-            />
-            {/* The seed frame renders a bounded slice, so the entry would be
-                mid-list rather than after the last row — only show it once the
-                seed IS the whole list. */}
-            {items.length <= VIRTUOSO_SEED_COUNT && <>{snoozedEntry}{archivedEntry}</>}
-          </>
+          <VirtuosoSeed
+            data={items}
+            itemContent={itemContent}
+            computeItemKey={computeItemKey}
+            estimatedItemHeight={INBOX_ROW_ESTIMATED_HEIGHT}
+          />
         )}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col">
+      {items.length === 0 ? emptyContent : listContent}
+      {(snoozedEntry || archivedEntry) && (
+        <div className="flex shrink-0 flex-col gap-1 border-t bg-background px-2 py-2">
+          {snoozedEntry}
+          {archivedEntry}
+        </div>
+      )}
     </div>
   );
 }
