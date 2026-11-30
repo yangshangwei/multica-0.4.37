@@ -44,7 +44,7 @@ describe("left sidebar resizing", () => {
     const sidebarContainer = container.querySelector<HTMLElement>("[data-slot='sidebar-container']")!;
     const sidebarGap = container.querySelector<HTMLElement>("[data-slot='sidebar-gap']")!;
     const sidebar = container.querySelector<HTMLElement>("[data-slot='sidebar']")!;
-    const rail = container.querySelector<HTMLButtonElement>("[data-slot='sidebar-rail']")!;
+    const rail = container.querySelector<HTMLDivElement>("[data-slot='sidebar-rail']")!;
     const setPointerCapture = vi.fn();
     const releasePointerCapture = vi.fn();
     rail.setPointerCapture = setPointerCapture;
@@ -113,7 +113,7 @@ describe("left sidebar resizing", () => {
     const wrapper = container.querySelector<HTMLElement>("[data-slot='sidebar-wrapper']")!;
     const sidebarContainer = container.querySelector<HTMLElement>("[data-slot='sidebar-container']")!;
     const sidebarGap = container.querySelector<HTMLElement>("[data-slot='sidebar-gap']")!;
-    const rail = container.querySelector<HTMLButtonElement>("[data-slot='sidebar-rail']")!;
+    const rail = container.querySelector<HTMLDivElement>("[data-slot='sidebar-rail']")!;
     rail.setPointerCapture = vi.fn();
     rail.hasPointerCapture = vi.fn(() => true);
     rail.releasePointerCapture = vi.fn();
@@ -160,7 +160,7 @@ describe("left sidebar resizing", () => {
     );
     const wrapper = container.querySelector<HTMLElement>("[data-slot='sidebar-wrapper']")!;
     const sidebarContainer = container.querySelector<HTMLElement>("[data-slot='sidebar-container']")!;
-    const rail = container.querySelector<HTMLButtonElement>("[data-slot='sidebar-rail']")!;
+    const rail = container.querySelector<HTMLDivElement>("[data-slot='sidebar-rail']")!;
     vi.spyOn(sidebarContainer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 64, 800));
 
     fireEvent.pointerDown(rail, { button: 0, clientX: 64, isPrimary: true, pointerId: 9 });
@@ -187,7 +187,7 @@ describe("left sidebar resizing", () => {
     const wrapper = container.querySelector<HTMLElement>("[data-slot='sidebar-wrapper']")!;
     const sidebarContainer = container.querySelector<HTMLElement>("[data-slot='sidebar-container']")!;
     const gap = container.querySelector<HTMLElement>("[data-slot='sidebar-gap']")!;
-    const rail = container.querySelector<HTMLButtonElement>("[data-slot='sidebar-rail']")!;
+    const rail = container.querySelector<HTMLDivElement>("[data-slot='sidebar-rail']")!;
     rail.setPointerCapture = vi.fn();
     rail.hasPointerCapture = vi.fn(() => true);
     rail.releasePointerCapture = vi.fn();
@@ -230,7 +230,7 @@ describe("left sidebar resizing", () => {
     const wrapper = container.querySelector<HTMLElement>("[data-slot='sidebar-wrapper']")!;
     const sidebarContainer = container.querySelector<HTMLElement>("[data-slot='sidebar-container']")!;
     const gap = container.querySelector<HTMLElement>("[data-slot='sidebar-gap']")!;
-    const rail = container.querySelector<HTMLButtonElement>("[data-slot='sidebar-rail']")!;
+    const rail = container.querySelector<HTMLDivElement>("[data-slot='sidebar-rail']")!;
     vi.spyOn(sidebarContainer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 256, 800));
 
     fireEvent.pointerDown(rail, { button: 0, clientX: 256, isPrimary: true, pointerId: 11 });

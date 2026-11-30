@@ -120,7 +120,22 @@
     "retry_workspaces": "Retry loading workspaces",
     "no_workspace_selected": "Choose a workspace to access its issues and resources.",
     "more_navigation": "More navigation",
-    "my_work_group": "My work"
+    "my_work_group": "My work",
+    "pin_actions": "Actions for {{name}}",
+    "pin_reorder": "Reorder {{name}}",
+    "pin_move_up": "Move up",
+    "pin_move_down": "Move down",
+    "pin_drag_role": "Reorder handle",
+    "pin_drag_instructions": "Press Space to pick up this pin, use the arrow keys to move it, then press Space to drop or Escape to cancel.",
+    "pin_drag_started": "Pin picked up.",
+    "pin_drag_position": "Position {{position}}.",
+    "pin_drag_finished": "Pin dropped.",
+    "pin_drag_cancelled": "Reordering cancelled.",
+    "pin_unavailable": "Pinned item unavailable",
+    "pin_retry": "Retry loading pinned item",
+    "pin_retrying": "Retrying...",
+    "pin_retry_hint": "Could not load this pinned item. Try again.",
+    "pin_access_unavailable": "This pinned item is no longer available."
   },
   "desktop": {
     "version": {

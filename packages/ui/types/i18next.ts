@@ -19,6 +19,12 @@ declare global {
     ui: {
       attach_file: string;
       toggle_sidebar: string;
+      close_sidebar: string;
+      sidebar_title: string;
+      sidebar_description: string;
+      resize_sidebar: string;
+      sidebar_width: string;
+      sidebar_width_value: string;
       copy_code: string;
       plain_text: string;
     };

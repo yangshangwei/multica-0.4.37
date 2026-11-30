@@ -10,16 +10,7 @@ import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { AppLink, useNavigation, currentPath } from "../navigation";
 import { HelpLauncher } from "./help-launcher";
 import { NavigationGroup, useNavigationGroupDisclosure } from "./sidebar-navigation-group";
-import {
-  DndContext,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  closestCenter,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { SidebarPinList, SortablePinItem, type PinMoveActions } from "./sidebar-pins";
 import { Layers,
   ChevronDown,
   ChevronRight,
@@ -35,7 +26,6 @@ import { Layers,
   RefreshCw,
   MoreHorizontal,
   Undo2,
-  X,
 } from "lucide-react";
 import { WorkspaceAvatar } from "../workspace/workspace-avatar";
 import { ActorAvatar } from "@multica/ui/components/common/actor-avatar";
@@ -279,102 +269,11 @@ function NavRow({
   );
 }
 
-/**
- * Presentational pin row. The `label` and `iconNode` are computed by the
- * parent `PinRow` from cached issue / project detail queries — keeping
- * this component dumb means the dnd-kit / navigation wiring lives in
- * one place and the data flow is explicit.
- */
-function SortablePinItem({
-  pin,
-  href,
-  pathname,
-  onUnpin,
-  label,
-  iconNode,
-  onNavigate,
-  isActiveOverride,
-}: {
-  pin: PinnedItem;
-  href: string;
-  pathname: string;
-  onUnpin: () => void;
-  label: string;
-  iconNode: React.ReactNode;
-  /** Runs on a real click (not a drag-release) before navigation. */
-  onNavigate?: () => void;
-  /** Overrides the plain path comparison (view pins carry extra state). */
-  isActiveOverride?: boolean;
+function PinMenuItem({ href, label, iconNode, isActive, onNavigate, linkRef }: {
+  href: string; label: string; iconNode: React.ReactNode; isActive: boolean; onNavigate?: () => void; linkRef?: React.Ref<HTMLAnchorElement>;
 }) {
-  const { t } = useT("layout");
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: pin.id });
-  const wasDragged = useRef(false);
-
-  useEffect(() => {
-    if (isDragging) wasDragged.current = true;
-  }, [isDragging]);
-
-  const style = { transform: CSS.Transform.toString(transform), transition };
-  const isActive = isActiveOverride ?? pathname === href;
-
-  return (
-    <SidebarMenuItem
-      ref={setNodeRef}
-      style={style}
-      className={cn("group/pin", isDragging && "opacity-30")}
-      {...attributes}
-      {...listeners}
-    >
-      <SidebarMenuButton
-        size="sm"
-        aria-current={isActive ? "page" : undefined}
-        isActive={isActive}
-        render={<AppLink href={href} newTabTitle={label} draggable={false} />}
-        onClick={(event) => {
-          if (wasDragged.current) {
-            wasDragged.current = false;
-            event.preventDefault();
-            return;
-          }
-          onNavigate?.();
-        }}
-        className={cn(
-          "text-muted-foreground hover:not-data-active:bg-sidebar-accent/70 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground",
-          isDragging && "pointer-events-none",
-        )}
-      >
-        {iconNode}
-        <span
-          className="min-w-0 flex-1 overflow-hidden whitespace-nowrap"
-          style={{
-            maskImage: "linear-gradient(to right, black calc(100% - 12px), transparent)",
-            WebkitMaskImage: "linear-gradient(to right, black calc(100% - 12px), transparent)",
-          }}
-        >{label}</span>
-        <Tooltip>
-          <TooltipTrigger
-            render={<span role="button" />}
-            className="hidden size-2.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground group-hover/pin:flex hover:text-foreground"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onUnpin();
-            }}
-          >
-            <X className="size-1" />
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>{t(($) => $.sidebar.unpin_tooltip)}</TooltipContent>
-        </Tooltip>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-}
-
-function PinMenuItem({ href, label, iconNode, isActive, onNavigate }: {
-  href: string; label: string; iconNode: React.ReactNode; isActive: boolean; onNavigate?: () => void;
-}) {
-  return <DropdownMenuItem render={<AppLink href={href} newTabTitle={label} />} aria-current={isActive ? "page" : undefined}
-    className={cn("min-h-8 pointer-coarse:min-h-11", isActive && "bg-accent font-medium text-accent-foreground")} onClick={onNavigate}>
+  return <DropdownMenuItem render={<AppLink ref={linkRef} href={href} newTabTitle={label} />} aria-current={isActive ? "page" : undefined}
+    className={cn("min-h-8 [@media(any-pointer:coarse)]:min-h-11", isActive && "bg-accent font-medium text-accent-foreground")} onClick={onNavigate}>
     {iconNode}<span className="min-w-0 flex-1 truncate">{label}</span>
   </DropdownMenuItem>;
 }
@@ -386,16 +285,17 @@ function PinMenuItem({ href, label, iconNode, isActive, onNavigate }: {
  * regardless of `pin.item_type`.
  *
  * Loading: render a flat skeleton so the sidebar height doesn't jump.
- * Missing (deleted item / 404): render nothing — the row hides itself
- * until the user unpins manually or a server-side cascade catches up.
+ * Transient failures retain cached details; cold/denied reads retain a retry.
+ * Issue/project 404s auto-unpin, while old-backend view 404s remain retryable.
  */
-function PinRow({
+export function PinRow({
   pin,
   href,
   pathname,
   onUnpin,
   wsId,
   inMenu = false,
+  moveActions,
 }: {
   pin: PinnedItem;
   href: string;
@@ -403,9 +303,24 @@ function PinRow({
   onUnpin: () => void;
   wsId: string;
   inMenu?: boolean;
+  moveActions?: PinMoveActions;
 }) {
   const isIssue = pin.item_type === "issue";
   const isView = pin.item_type === "view";
+  const { t } = useT("layout");
+  const client = useQueryClient();
+  const retryElement = useRef<HTMLElement | null>(null);
+  const restoreRetryFocus = useRef(false);
+  const trackRetry = useCallback((element: HTMLElement | null) => {
+    if (!element) restoreRetryFocus.current = retryElement.current === document.activeElement;
+    retryElement.current = element;
+  }, []);
+  const focusRecoveredLink = useCallback((element: HTMLAnchorElement | null) => {
+    if (element && restoreRetryFocus.current) {
+      restoreRetryFocus.current = false;
+      element.focus({ preventScroll: true });
+    }
+  }, []);
   const p = useWorkspacePaths();
   const setActiveView = useActiveIssueViewStore((s) => s.setActive);
   const issueQuery = useQuery({
@@ -421,25 +336,58 @@ function PinRow({
     enabled: isView,
   });
 
+  const query = isView ? viewQuery : isIssue ? issueQuery : projectQuery;
+  const unavailable = query.error instanceof ApiError && !query.error.isStaleAuthResponse &&
+    [401, 403, 404].includes(query.error.status);
+  const queryKey = isView ? issueViewDetailOptions(wsId, pin.item_id).queryKey
+    : isIssue ? issueDetailOptions(wsId, pin.item_id).queryKey : projectDetailOptions(wsId, pin.item_id).queryKey;
+  const deniedEntry = unavailable ? client.getQueryCache().find({ queryKey, exact: true }) : undefined;
+  useEffect(() => {
+    if (!deniedEntry || query.data == null) return;
+    const entry = client.getQueryCache().find({ queryKey: deniedEntry.queryKey, exact: true });
+    // Clear only the denied snapshot, never a newer response or a replacement query.
+    if (entry !== deniedEntry || entry.state.error !== query.error || entry.state.data !== query.data) return;
+    entry.setData(undefined, { manual: true, updatedAt: 0 });
+    entry.setState({ error: query.error, status: "error" });
+  }, [client, deniedEntry, query.data, query.error]);
+
   const triggeredRef = useRef(false);
   useEffect(() => {
     // Views are exempt from 404-auto-unpin: an installed desktop client
     // talking to an older backend without the view endpoints sees 404 for
     // every view pin — auto-unpinning would permanently delete them all.
-    // A deleted view's row simply hides instead.
+    // The row remains unavailable/retryable without deleting the saved pin.
     if (isView) return;
     const err = isIssue ? issueQuery.error : projectQuery.error;
-    if (err instanceof ApiError && err.status === 404 && !triggeredRef.current) {
+    if (err instanceof ApiError && !err.isStaleAuthResponse && err.status === 404 && !triggeredRef.current) {
       triggeredRef.current = true;
       onUnpin();
     }
   }, [isIssue, isView, issueQuery.error, onUnpin, projectQuery.error]);
 
   const activeViewByContainer = useActiveIssueViewStore((s) => s.active);
+  const failed = query.isError || (query.isFetching && query.errorUpdatedAt > query.dataUpdatedAt);
+  if (unavailable || (query.data == null && failed)) {
+    const retry = () => { if (!query.isFetching) void query.refetch({ cancelRefetch: false }); };
+    if (inMenu) return <DropdownMenuItem ref={trackRetry} closeOnClick={false} aria-disabled={query.isFetching || undefined}
+      aria-label={t(($) => $.sidebar.pin_retry)} aria-description={t(($) => unavailable ? $.sidebar.pin_access_unavailable : $.sidebar.pin_retry_hint)}
+      className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11" onClick={retry}>
+      <RefreshCw aria-hidden className={query.isFetching ? "animate-spin motion-reduce:animate-none" : undefined} />
+      {t(($) => query.isFetching ? $.sidebar.pin_retrying : $.sidebar.pin_unavailable)}
+    </DropdownMenuItem>;
+    return <SidebarMenuItem>
+      <SidebarMenuButton ref={trackRetry} aria-label={t(($) => $.sidebar.pin_retry)} aria-disabled={query.isFetching || undefined}
+        aria-description={t(($) => unavailable ? $.sidebar.pin_access_unavailable : $.sidebar.pin_retry_hint)} onClick={retry}
+        className="text-muted-foreground aria-disabled:pointer-events-auto">
+        <RefreshCw aria-hidden className={query.isFetching ? "animate-spin motion-reduce:animate-none" : undefined} />
+        <span className="min-w-0 flex-1 truncate">{t(($) => query.isFetching ? $.sidebar.pin_retrying : $.sidebar.pin_unavailable)}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>;
+  }
+  if (query.data == null) return <PinSkeleton />;
   if (isView) {
-    if (viewQuery.isPending) return <PinSkeleton />;
-    if (viewQuery.isError || !viewQuery.data) return null;
     const view = viewQuery.data;
+    if (!view) return null;
     // One resolved scope drives the path AND the container key so an
     // unrecognised scope_type from a newer backend degrades coherently.
     const scopeType: "workspace" | "my" | "project" =
@@ -458,10 +406,12 @@ function PinRow({
       scope_type: scopeType,
       scope_id: scopeType === "project" ? view.scope_id : null,
     });
-    if (inMenu) return <PinMenuItem href={`${viewPath}?view=${view.id}`} label={view.name} iconNode={<Layers aria-hidden />}
+    if (inMenu) return <PinMenuItem linkRef={focusRecoveredLink} href={`${viewPath}?view=${view.id}`} label={view.name} iconNode={<Layers aria-hidden />}
       isActive={pathname === viewPath && activeViewByContainer[containerKey] === view.id} onNavigate={() => setActiveView(containerKey, view.id)} />;
     return (
       <SortablePinItem
+        linkRef={focusRecoveredLink}
+        {...moveActions!}
         pin={pin}
         // ?view= keeps a web reload on the view for the surfaces that mount
         // the URL-sync hook (/issues, /my-issues). Project pages don't sync
@@ -483,9 +433,8 @@ function PinRow({
   }
 
   if (isIssue) {
-    if (issueQuery.isPending) return <PinSkeleton />;
-    if (issueQuery.isError || !issueQuery.data) return null;
     const issue = issueQuery.data;
+    if (!issue) return null;
     const label = issue.title;
     const iconNode = (
       /* Override parent [&_svg]:size-4 — pinned items need smaller icons to match sm size */
@@ -495,9 +444,11 @@ function PinRow({
         className="!size-3.5 shrink-0"
       />
     );
-    if (inMenu) return <PinMenuItem href={href} label={label} iconNode={iconNode} isActive={pathname === href} />;
+    if (inMenu) return <PinMenuItem linkRef={focusRecoveredLink} href={href} label={label} iconNode={iconNode} isActive={pathname === href} />;
     return (
       <SortablePinItem
+        linkRef={focusRecoveredLink}
+        {...moveActions!}
         pin={pin}
         href={href}
         pathname={pathname}
@@ -508,13 +459,14 @@ function PinRow({
     );
   }
 
-  if (projectQuery.isPending) return <PinSkeleton />;
-  if (projectQuery.isError || !projectQuery.data) return null;
   const project = projectQuery.data;
+  if (!project) return null;
   const iconNode = <ProjectIcon project={project} size="sm" />;
-  if (inMenu) return <PinMenuItem href={href} label={project.title} iconNode={iconNode} isActive={pathname === href} />;
+  if (inMenu) return <PinMenuItem linkRef={focusRecoveredLink} href={href} label={project.title} iconNode={iconNode} isActive={pathname === href} />;
   return (
     <SortablePinItem
+      linkRef={focusRecoveredLink}
+      {...moveActions!}
       pin={pin}
       href={href}
       pathname={pathname}
@@ -598,11 +550,11 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const fade = useScrollFade(scroll, 24);
   const header = (
     <SidebarHeader className={cn("py-3", headerClassName, iconCollapsed && "items-center px-0")} style={headerStyle}>
-      {!hasExternalTrigger && <div className={cn("flex h-8 items-center", !iconCollapsed && "justify-end px-2")}>
+      {!hasExternalTrigger && !isCompact && <div className={cn("flex h-8 items-center", !iconCollapsed && "justify-end px-2")}>
         {iconCollapsed ? <Tooltip>
-          <TooltipTrigger data-slot="sidebar-trigger" render={<SidebarTrigger className="hidden lg:inline-flex pointer-coarse:size-11" />} />
+          <TooltipTrigger data-slot="sidebar-trigger" render={<SidebarTrigger className="hidden lg:inline-flex [@media(any-pointer:coarse)]:size-11" />} />
           <TooltipContent side="right">{ui(($) => $.toggle_sidebar)}</TooltipContent>
-        </Tooltip> : <SidebarTrigger className="hidden lg:inline-flex pointer-coarse:size-11" />}
+        </Tooltip> : <SidebarTrigger className="hidden lg:inline-flex [@media(any-pointer:coarse)]:size-11" />}
       </div>}
       {!iconCollapsed && activeWorkspace && searchSlot && <SidebarMenu><SidebarMenuItem>{searchSlot}</SidebarMenuItem></SidebarMenu>}
     </SidebarHeader>
@@ -647,7 +599,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
-          <HelpLauncher key={iconCollapsed ? "icon" : "full"} versionSlot={versionSlot} tooltip={iconCollapsed} />
+          <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} />
           <SidebarAccountMenu />
         </div>
       </SidebarFooter>
@@ -672,7 +624,7 @@ function SidebarAccountMenu() {
       render={iconCollapsed ? <TooltipTrigger data-slot="dropdown-menu-trigger" /> : undefined}
       aria-label={name}
       title={name}
-      className={cn("ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:h-11 pointer-coarse:min-w-11", iconCollapsed && "ml-0 justify-center px-1")}
+      className={cn("ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11", iconCollapsed && "ml-0 justify-center px-1")}
     >
       <span aria-hidden="true"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="sm" /></span>
       {!iconCollapsed && <><span className="min-w-0 truncate">{name}</span>
@@ -680,7 +632,7 @@ function SidebarAccountMenu() {
     </DropdownMenuTrigger>;
   return <DropdownMenu key={iconCollapsed ? "icon" : "full"}>
     {iconCollapsed ? <Tooltip>{trigger}<TooltipContent side="right">{name}</TooltipContent></Tooltip> : trigger}
-    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 max-w-[calc(100vw-2rem)]">
+    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
       <div className="flex items-center gap-2.5 px-2 py-2"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="lg" />
         <div className="min-w-0"><p className="truncate text-body font-medium">{user?.name}</p><p className="truncate text-caption text-muted-foreground">{user?.email}</p></div>
       </div>
@@ -744,7 +696,7 @@ function SidebarWorkspaceActions({ workspace, workspaceActive, inboxUnread }: {
           aria-description={workspace ? workspace.name : t(($) => $.sidebar.open_workspace_to_create)}
           title={createTooltip}
           tooltip={iconCollapsed ? `${t(($) => $.sidebar.new_issue)} · ${workspaceCaption}` : undefined}
-          className={cn("font-medium pointer-coarse:min-h-11", iconCollapsed ? "relative mx-auto" : "bg-sidebar-accent/70 hover:bg-sidebar-accent")}>
+          className={cn("font-medium [@media(any-pointer:coarse)]:min-h-11", iconCollapsed ? "relative mx-auto" : "bg-sidebar-accent/70 hover:bg-sidebar-accent")}>
           <SquarePen aria-hidden />
           {!iconCollapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.sidebar.new_issue)}</span>}
           {!iconCollapsed && workspaceActive && <span className="absolute right-1 top-1 size-1.5"><DraftDot /></span>}
@@ -839,7 +791,7 @@ function CollaborationNavigation({ workspaceActive, onAccountResume, onStartColl
     {iconCollapsed ? <SidebarGroupContent><SidebarMenu>{notificationLink}</SidebarMenu></SidebarGroupContent> : <Collapsible {...disclosure}>
       <div className="flex min-w-0 items-center gap-1">
       <Tooltip>
-        <SidebarGroupLabel aria-label={disclosure.open ? collaboration(($) => $.page.collapseNavigation) : collaboration(($) => $.page.expandNavigation)} aria-description={collaboration(($) => $.beta.description)} render={<TooltipTrigger render={<CollapsibleTrigger />} />} className="h-auto min-h-8 min-w-0 flex-1 shrink cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 pointer-coarse:min-h-11">
+        <SidebarGroupLabel aria-label={disclosure.open ? collaboration(($) => $.page.collapseNavigation) : collaboration(($) => $.page.expandNavigation)} aria-description={collaboration(($) => $.beta.description)} render={<TooltipTrigger render={<CollapsibleTrigger />} />} className="h-auto min-h-8 min-w-0 flex-1 shrink cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
           <span className="flex min-w-0 flex-1 items-center gap-2"><span className="min-w-0 truncate">{collaboration(($) => $.page.title)}</span><span aria-hidden="true" className="shrink-0 rounded bg-sidebar-accent/50 px-1 py-0.5 text-micro font-normal">{collaboration(($) => $.beta.label)}</span></span>
           {!disclosure.open && unread !== undefined && unread > 0 && <output aria-label={`${t(($) => $.sidebar.collaboration_notifications)} ${collaboration(($) => $.page.unread, { count: unread })}`} className="shrink-0 text-caption text-muted-foreground"><CappedNumberFlow value={unread} animated={false} /></output>}
           <ChevronRight aria-hidden className={cn("size-3 transition-transform duration-150 motion-reduce:transition-none", disclosure.open && "rotate-90")} />
@@ -849,7 +801,7 @@ function CollaborationNavigation({ workspaceActive, onAccountResume, onStartColl
       <Tooltip>
         <TooltipTrigger render={<SidebarMenuButton ref={collaborationTrigger}
           aria-label={t(($) => $.sidebar.start_collaboration)} aria-description={collaboration(($) => $.beta.description)}
-          className="w-8 shrink-0 justify-center p-0 text-muted-foreground max-lg:w-11 pointer-coarse:min-w-11 [@media(any-pointer:coarse)]:min-w-11"
+          className="w-8 shrink-0 justify-center p-0 text-muted-foreground max-lg:w-11 [@media(any-pointer:coarse)]:min-w-11"
           onClick={onStartCollaboration} />}><Plus aria-hidden /></TooltipTrigger>
         <TooltipContent side="right">{t(($) => $.sidebar.start_collaboration)} · {t(($) => $.sidebar.cross_workspace)}</TooltipContent>
       </Tooltip>
@@ -867,7 +819,7 @@ function CollaborationNavigation({ workspaceActive, onAccountResume, onStartColl
       {onAccountResume && <SidebarMenuItem>
         <SidebarMenuButton onClick={() => onAccountResume()} disabled={destination !== null}
           aria-label={collaboration(($) => $.page.resume)}
-          className="text-muted-foreground pointer-coarse:min-h-11">
+          className="text-muted-foreground [@media(any-pointer:coarse)]:min-h-11">
           <Undo2 aria-hidden /><span>{collaboration(($) => $.page.resume)}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>}
@@ -911,7 +863,7 @@ function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled,
         {!workspace && <span className={iconCollapsed ? "sr-only" : "flex-1"}>{t(($) => $.sidebar.switch_workspace)}</span>}
         {(!iconCollapsed || !workspace) && <ChevronDown aria-hidden className="size-4" />}
       </SidebarMenuButton>} />
-        <DropdownMenuContent align="start" side={iconCollapsed ? "right" : "bottom"} className="min-w-56 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuContent align="start" side={iconCollapsed ? "right" : "bottom"} className="min-w-56 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
           <DropdownMenuGroup><DropdownMenuLabel>{t(($) => $.sidebar.workspaces_label)}</DropdownMenuLabel>
             {workspaces.map((entry) => <DropdownMenuItem key={entry.id} onClick={() => selectWorkspace(entry.slug)}>
               <WorkspaceAvatar name={entry.name} avatarUrl={entry.avatar_url} size="sm" /><span className="min-w-0 flex-1 truncate">{entry.name}</span>
@@ -921,8 +873,8 @@ function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled,
           </DropdownMenuGroup>
           {invitations.length > 0 && <><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>{t(($) => $.sidebar.pending_invitations_label)}</DropdownMenuLabel>
             {invitations.map((invitation) => <div key={invitation.id} className="flex min-w-0 items-center gap-2 px-2 py-1.5"><span className="min-w-0 flex-1 truncate text-body">{invitation.workspace_name ?? t(($) => $.sidebar.invitation_workspace_fallback)}</span>
-              <button type="button" disabled={accept.isPending} className="min-h-8 rounded px-2 text-caption hover:bg-accent pointer-coarse:min-h-11" onClick={() => accept.mutate(invitation.id)}>{t(($) => $.sidebar.invitation_join)}</button>
-              <button type="button" disabled={decline.isPending} className="min-h-8 rounded px-2 text-caption text-muted-foreground hover:bg-accent pointer-coarse:min-h-11" onClick={() => decline.mutate(invitation.id)}>{t(($) => $.sidebar.invitation_decline)}</button>
+              <button type="button" disabled={accept.isPending} className="min-h-8 max-lg:min-h-11 rounded px-2 text-caption hover:bg-accent [@media(any-pointer:coarse)]:min-h-11" onClick={() => accept.mutate(invitation.id)}>{t(($) => $.sidebar.invitation_join)}</button>
+              <button type="button" disabled={decline.isPending} className="min-h-8 max-lg:min-h-11 rounded px-2 text-caption text-muted-foreground hover:bg-accent [@media(any-pointer:coarse)]:min-h-11" onClick={() => decline.mutate(invitation.id)}>{t(($) => $.sidebar.invitation_decline)}</button>
             </div>)}
           </DropdownMenuGroup></>}
         </DropdownMenuContent>
@@ -966,7 +918,7 @@ function SidebarMore({ workspace, personalCounts, pinned, iterationEnabled = fal
     const count = item.key === "inbox" ? personalCounts?.inbox : item.key === "triage" ? triageCount : undefined;
     return <DropdownMenuItem key={item.key} render={<AppLink href={href} />}
       aria-current={selected ? navigation.pathname === href ? "page" : "location" : undefined}
-      className={cn("min-h-8 pointer-coarse:min-h-11", selected && "bg-accent font-medium text-accent-foreground")}
+      className={cn("min-h-8 [@media(any-pointer:coarse)]:min-h-11", selected && "bg-accent font-medium text-accent-foreground")}
       onClick={() => useModalStore.getState().cancelWorkspaceIssueCreation()}>
       <Icon aria-hidden /><span className="min-w-0 flex-1 truncate">{t(($) => $.nav[item.labelKey])}</span>
       {count !== undefined && (count > 0 || item.key === "triage") && <CappedNumberFlow value={count} animated={false} className="text-caption" />}
@@ -980,24 +932,24 @@ function SidebarMore({ workspace, personalCounts, pinned, iterationEnabled = fal
     <DropdownMenuContent data-sidebar-more="navigation" side="right" align="start" sideOffset={8}
       finalFocus={collaborationOpen ? false : undefined} className="min-w-56 max-w-[calc(100vw-2rem)]">
       <DropdownMenuGroup><DropdownMenuLabel>{t(($) => $.sidebar.cross_workspace)}</DropdownMenuLabel>
-        <DropdownMenuItem aria-description={collaboration(($) => $.beta.description)} className="min-h-8 pointer-coarse:min-h-11" onClick={onStartCollaboration}>
+        <DropdownMenuItem aria-description={collaboration(($) => $.beta.description)} className="min-h-8 [@media(any-pointer:coarse)]:min-h-11" onClick={onStartCollaboration}>
           <UsersRound aria-hidden /><span className="min-w-0 flex-1">{t(($) => $.sidebar.start_collaboration)}</span><span aria-hidden className="rounded bg-muted px-1 text-micro text-muted-foreground">{collaboration(($) => $.beta.label)}</span>
         </DropdownMenuItem>
         {(["current", "participating"] as const).map((view) => {
           const selected = destination !== null && !destination.administration && destination.view === view;
           const Icon = view === "current" ? Inbox : UsersRound;
           return <DropdownMenuItem key={view} render={<AppLink href={accountPath({ view })} />} aria-current={selected ? destination.issueId ? "location" : "page" : undefined}
-            className={cn("min-h-8 pointer-coarse:min-h-11", selected && "bg-accent font-medium text-accent-foreground")}>
+            className={cn("min-h-8 [@media(any-pointer:coarse)]:min-h-11", selected && "bg-accent font-medium text-accent-foreground")}>
             <Icon aria-hidden />{view === "current" ? collaboration(($) => $.page.current) : collaboration(($) => $.page.participating)}
           </DropdownMenuItem>;
         })}
       </DropdownMenuGroup>
       {workspace && <><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>{workspace.name}</DropdownMenuLabel>
         {groups.filter((group) => group.items.length > 0).map((group) => <DropdownMenuSub key={group.label}>
-          <DropdownMenuSubTrigger className="min-h-8 pointer-coarse:min-h-11">{group.label}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger className="min-h-8 [@media(any-pointer:coarse)]:min-h-11">{group.label}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="min-w-48 max-w-[calc(100vw-2rem)]">{group.items.map(row)}</DropdownMenuSubContent>
         </DropdownMenuSub>)}
-        {pinned && <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-8 pointer-coarse:min-h-11">{t(($) => $.sidebar.pinned_label)}</DropdownMenuSubTrigger>
+        {pinned && <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-8 [@media(any-pointer:coarse)]:min-h-11">{t(($) => $.sidebar.pinned_label)}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="min-w-56 max-w-[calc(100vw-2rem)]">{pinned}</DropdownMenuSubContent>
         </DropdownMenuSub>}
         {bottomNav.filter((item) => item.key === "usage").map(row)}
@@ -1090,7 +1042,6 @@ function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNa
   });
   const deletePin = useDeletePin();
   const reorderPins = useReorderPins();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const getPinHref = useCallback(
     (pin: PinnedItem) =>
       pin.item_type === "issue"
@@ -1103,81 +1054,27 @@ function WorkspaceNavigation({ workspace, pickerProps, overflow, collaborationNa
     [p],
   );
 
-  // Local presentational copy of pinnedItems for drop-animation stability.
-  // Follows TQ at rest; frozen during a drag gesture so a mid-drag cache
-  // write (our own optimistic update, or a WS refetch) cannot reorder the
-  // DOM under dnd-kit while its drop animation is still interpolating.
-  const [localPinned, setLocalPinned] = useState<PinnedItem[]>(pinnedItems);
-  const [localPinnedWsId, setLocalPinnedWsId] = useState<string | null>(wsId ?? null);
-  const isDraggingRef = useRef(false);
-  useEffect(() => {
-    if (!isDraggingRef.current) {
-      setLocalPinned(pinnedItems);
-    }
-  }, [pinnedItems]);
-  useEffect(() => {
-    setLocalPinnedWsId(wsId ?? null);
-  }, [wsId]);
-  const visiblePinned = localPinnedWsId === (wsId ?? null) ? localPinned : EMPTY_PINS;
-  // View pins are absent here (their href resolves async): while a view
-  // pin is active the plain nav row for its surface stays highlighted too.
-  // Accepted — suppressing it would need every view detail lifted up here.
-  const isActivePinnedRoute = visiblePinned.some((pin) => pathname === getPinHref(pin));
-
-  const handleDragStart = useCallback(() => {
-    isDraggingRef.current = true;
-  }, []);
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      isDraggingRef.current = false;
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIndex = localPinned.findIndex((p) => p.id === active.id);
-      const newIndex = localPinned.findIndex((p) => p.id === over.id);
-      if (oldIndex === -1 || newIndex === -1) return;
-      const reordered = arrayMove(localPinned, oldIndex, newIndex);
-      setLocalPinned(reordered);
-      reorderPins.mutate(reordered);
-    },
-    [localPinned, reorderPins],
-  );
-
-
-  const pinned = visiblePinned.length > 0 ? (iconCollapsed ? visiblePinned.map((pin) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
+  // Pin labels/targets are resolved by each row; Query remains the order owner.
+  const isActivePinnedRoute = pinnedItems.some((pin) => pathname === getPinHref(pin));
+  const pinned = pinnedItems.length > 0 ? (iconCollapsed ? pinnedItems.map((pin) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
     onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} inMenu />) : (
-            <Collapsible defaultOpen>
-              <SidebarGroup className="group/pinned">
-                <SidebarGroupLabel
-                  render={<CollapsibleTrigger />}
-                  className="group/trigger cursor-pointer hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
-                >
-                  <span>{t(($) => $.sidebar.pinned_label)}</span>
-                  <ChevronRight className="!size-3 ml-1 stroke-[2.5] transition-transform duration-200 group-data-[panel-open]/trigger:rotate-90" />
-                  <span className="ml-auto text-micro text-muted-foreground opacity-0 transition-opacity group-hover/pinned:opacity-100">{visiblePinned.length}</span>
-                </SidebarGroupLabel>
-                <CollapsibleContent>
-                  <SidebarGroupContent>
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-                      <SortableContext items={visiblePinned.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-                        <SidebarMenu className="gap-0.5">
-                          {visiblePinned.map((pin: PinnedItem) => (
-                            <PinRow
-                              key={pin.id}
-                              pin={pin}
-                              href={getPinHref(pin)}
-                              pathname={pathname}
-                              onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })}
-                              wsId={wsId ?? ""}
-                            />
-                          ))}
-                        </SidebarMenu>
-                      </SortableContext>
-                    </DndContext>
-                  </SidebarGroupContent>
-                </CollapsibleContent>
-              </SidebarGroup>
-            </Collapsible>
-          )) : null;
+    <Collapsible defaultOpen>
+      <SidebarGroup className="group/pinned">
+        <SidebarGroupLabel render={<CollapsibleTrigger />} data-pin-disclosure
+          className="group/trigger cursor-pointer hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
+          <span>{t(($) => $.sidebar.pinned_label)}</span>
+          <ChevronRight aria-hidden className="!size-3 ml-1 stroke-[2.5] transition-transform duration-200 motion-reduce:transition-none group-data-[panel-open]/trigger:rotate-90" />
+          <span className="ml-auto text-micro text-muted-foreground">{pinnedItems.length}</span>
+        </SidebarGroupLabel>
+        <CollapsibleContent><SidebarGroupContent>
+          <SidebarPinList key={`${wsId}:${userId}`} pins={pinnedItems} onReorder={(items) => reorderPins.mutate(items)}>
+            {(pin, moveActions) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
+              onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} moveActions={moveActions} />}
+          </SidebarPinList>
+        </SidebarGroupContent></CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
+  )) : null;
   return <>
     <WorkspacePicker {...pickerProps} otherUnread={otherWorkspaceUnread} unreadIds={unreadWsIds} />
     <SidebarWorkspaceActions workspace={workspace} workspaceActive inboxUnread={unreadCount} />

@@ -1,6 +1,12 @@
 {
   "attach_file": "Attach file",
   "toggle_sidebar": "Toggle left sidebar",
+  "close_sidebar": "Close sidebar",
+  "sidebar_title": "Application navigation",
+  "sidebar_description": "Switch pages and workspaces.",
+  "resize_sidebar": "Resize sidebar",
+  "sidebar_width": "Sidebar width",
+  "sidebar_width_value": "{{width}} pixels",
   "copy_code": "Copy code",
   "plain_text": "plain text"
 }

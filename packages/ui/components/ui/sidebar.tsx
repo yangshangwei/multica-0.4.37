@@ -13,6 +13,7 @@ import { Input } from "@multica/ui/components/ui/input"
 import { Separator } from "@multica/ui/components/ui/separator"
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -24,7 +25,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@multica/ui/components/ui/tooltip"
-import { PanelLeftIcon } from "lucide-react"
+import {
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@multica/ui/components/ui/dropdown-menu"
+import { PanelLeftIcon, XIcon } from "lucide-react"
 
 const SIDEBAR_WIDTH_DEFAULT = 256
 const SIDEBAR_WIDTH_MIN = 200
@@ -60,6 +68,7 @@ function clampSidebarWidth(width: number) {
 }
 
 type SidebarContextProps = {
+  sidebarId: string
   state: "expanded" | "collapsed"
   open: boolean
   setOpen: (open: boolean) => void
@@ -86,12 +95,14 @@ type SidebarContextProps = {
 }
 
 type SidebarResizeContextProps = {
+  width: number
   commitWidth: (width: number) => void
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 // Width previews are written directly to the two layout shells during drag.
-// This context only exposes the one committed state transition on pointer-up.
+// Only width controls observe committed width; ordinary sidebar consumers do
+// not re-render when a drag, keyboard command or preset commits a new width.
 const SidebarResizeContext = React.createContext<SidebarResizeContextProps | null>(null)
 
 function useSidebar() {
@@ -140,6 +151,7 @@ function SidebarProvider({
   hasExternalTrigger?: boolean
 }) {
   const isCompact = useIsCompact()
+  const sidebarId = React.useId()
   const [openMobile, setOpenMobile] = React.useState(false)
 
   const [width, _setWidth] = React.useState(SIDEBAR_WIDTH_DEFAULT)
@@ -226,6 +238,7 @@ function SidebarProvider({
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
+      sidebarId,
       state,
       open,
       setOpen,
@@ -236,6 +249,7 @@ function SidebarProvider({
       hasExternalTrigger,
     }),
     [
+      sidebarId,
       state,
       open,
       setOpen,
@@ -248,9 +262,10 @@ function SidebarProvider({
   )
   const resizeContextValue = React.useMemo<SidebarResizeContextProps>(
     () => ({
+      width,
       commitWidth,
     }),
-    [commitWidth]
+    [width, commitWidth]
   )
 
   return (
@@ -301,11 +316,13 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
   compactInitialFocus?: React.ComponentProps<typeof SheetContent>["initialFocus"]
 }) {
-  const { isCompact, state, openMobile, setOpenMobile } = useSidebar()
+  const { sidebarId, isCompact, state, openMobile, setOpenMobile } = useSidebar()
+  const { t } = useTranslation("ui")
 
   if (collapsible === "none") {
     return (
       <div
+        id={sidebarId}
         data-slot="sidebar"
         className={cn(
           "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
@@ -322,12 +339,14 @@ function Sidebar({
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
+          id={sidebarId}
           initialFocus={compactInitialFocus}
+          showCloseButton={false}
           dir={dir}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className="w-(--sidebar-width) max-w-full gap-0 bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -335,11 +354,14 @@ function Sidebar({
           }
           side={side}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+          <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 px-2 py-1">
+            <SheetTitle className="min-w-0 truncate px-2 text-body">{t(($) => $.sidebar_title)}</SheetTitle>
+            <SheetDescription className="sr-only">{t(($) => $.sidebar_description)}</SheetDescription>
+            <SheetClose render={<Button variant="ghost" size="icon" className="size-11" />} aria-label={t(($) => $.close_sidebar)}>
+              <XIcon aria-hidden />
+            </SheetClose>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
         </SheetContent>
       </Sheet>
     )
@@ -371,6 +393,7 @@ function Sidebar({
         )}
       />
       <div
+        id={sidebarId}
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
@@ -403,7 +426,7 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { sidebarId, toggleSidebar, isCompact, open, openMobile } = useSidebar()
   const { t } = useTranslation("ui")
 
   return (
@@ -412,6 +435,8 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon-sm"
+      aria-expanded={isCompact ? openMobile : open}
+      aria-controls={!isCompact || openMobile ? sidebarId : undefined}
       className={cn(className)}
       onClick={(event) => {
         onClick?.(event)
@@ -425,9 +450,9 @@ function SidebarTrigger({
   )
 }
 
-function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar, state, isCompact } = useSidebar()
-  const { commitWidth } = useSidebarResize()
+function SidebarRail({ className, onKeyDown, ...props }: React.ComponentProps<"div">) {
+  const { sidebarId, toggleSidebar, state, isCompact } = useSidebar()
+  const { width, commitWidth } = useSidebarResize()
   const { t } = useTranslation("ui")
   const toggleLabel = t(($) => $.toggle_sidebar)
   const didDragRef = React.useRef(false)
@@ -449,7 +474,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   }, [state, isCompact])
 
   const onPointerDown = React.useCallback(
-    (e: React.PointerEvent<HTMLButtonElement>) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0 || e.isPrimary === false) return
       if (state !== "expanded" || isCompact) {
         didDragRef.current = false
@@ -560,18 +585,40 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
     if (!didDragRef.current) toggleSidebar()
   }, [toggleSidebar])
 
+  if (isCompact) return null
+
   return (
-    <button
-      type="button"
+    <div
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label={toggleLabel}
-      tabIndex={-1}
+      role={state === "expanded" ? "separator" : "button"}
+      aria-label={state === "expanded" ? t(($) => $.resize_sidebar) : toggleLabel}
+      aria-controls={sidebarId}
+      aria-orientation={state === "expanded" ? "vertical" : undefined}
+      aria-valuemin={state === "expanded" ? SIDEBAR_WIDTH_MIN : undefined}
+      aria-valuemax={state === "expanded" ? SIDEBAR_WIDTH_MAX : undefined}
+      aria-valuenow={state === "expanded" ? width : undefined}
+      aria-valuetext={state === "expanded" ? t(($) => $.sidebar_width_value, { width }) : undefined}
+      tabIndex={state === "expanded" ? 0 : -1}
       onClick={handleClick}
       onPointerDown={onPointerDown}
-      title={toggleLabel}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (event.defaultPrevented || state !== "expanded") return
+        const direction = event.currentTarget.closest<HTMLElement>("[data-slot='sidebar']")?.dataset.side === "right" ? -1 : 1
+        let next: number
+        if (event.key === "Home") next = SIDEBAR_WIDTH_MIN
+        else if (event.key === "End") next = SIDEBAR_WIDTH_MAX
+        else if (event.key === "ArrowLeft") next = width - 10 * direction
+        else if (event.key === "ArrowRight") next = width + 10 * direction
+        else return
+        event.preventDefault()
+        cancelActiveDragRef.current?.()
+        commitWidth(next)
+      }}
+      title={state === "expanded" ? t(($) => $.resize_sidebar) : toggleLabel}
       className={cn(
-        "absolute inset-y-0 z-20 hidden w-4 touch-none cursor-ew-resize transition-[transform,background-color] ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
+        "absolute inset-y-0 z-20 hidden w-4 touch-none cursor-ew-resize outline-none transition-[transform,background-color] ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border focus-visible:after:bg-sidebar-ring focus-visible:after:w-1 sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
         "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
         "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
@@ -580,6 +627,34 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       )}
       {...props}
     />
+  )
+}
+
+function SidebarWidthMenu() {
+  const sidebar = useSidebarSafe()
+  const resize = React.use(SidebarResizeContext)
+  const { t } = useTranslation("ui")
+  if (!sidebar || !resize || sidebar.isCompact) return null
+
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
+        <PanelLeftIcon aria-hidden />
+        {t(($) => $.sidebar_width)}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuRadioGroup value={String(resize.width)}>
+          {[SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_DEFAULT, 300, SIDEBAR_WIDTH_MAX].map((value) => (
+            <DropdownMenuRadioItem key={value} value={String(value)} className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11" onClick={() => {
+              resize.commitWidth(value)
+              sidebar.setOpen(true)
+            }}>
+              {t(($) => $.sidebar_width_value, { width: value })}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 
@@ -1002,6 +1077,7 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  SidebarWidthMenu,
   useSidebar,
   useSidebarSafe,
 }

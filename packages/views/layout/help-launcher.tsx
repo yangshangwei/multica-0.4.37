@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@multica/ui/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@multica/ui/components/ui/tooltip";
+import { SidebarWidthMenu } from "@multica/ui/components/ui/sidebar";
 import { useModalStore } from "@multica/core/modals";
 import { useConfigStore } from "@multica/core/config";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
@@ -31,21 +32,21 @@ export function HelpLauncher({ versionSlot, tooltip = false }: { versionSlot?: R
   // menu from being the thing that throws if it is ever mounted elsewhere.
   const workspaceSlug = useWorkspaceSlug();
   const trigger = <DropdownMenuTrigger
-    render={tooltip ? <TooltipTrigger data-slot="dropdown-menu-trigger" /> : undefined}
+    render={<TooltipTrigger data-slot="dropdown-menu-trigger" />}
     aria-label={t(($) => $.help.trigger)}
     title={t(($) => $.help.trigger)}
-    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-foreground data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11"
+    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-foreground data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:size-11 [@media(any-pointer:coarse)]:size-11"
   >
     <CircleHelp className="size-4" />
   </DropdownMenuTrigger>;
   return (
     <DropdownMenu>
-      {tooltip ? <Tooltip>{trigger}<TooltipContent side="right">{t(($) => $.help.trigger)}</TooltipContent></Tooltip> : trigger}
+      <Tooltip>{trigger}<TooltipContent side="right" hidden={!tooltip}>{t(($) => $.help.trigger)}</TooltipContent></Tooltip>
       <DropdownMenuContent
         align="start"
         side="top"
         sideOffset={8}
-        className="min-w-40 max-w-56"
+        className="min-w-40 max-w-56 max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11"
       >
         {/* Reference pages and feedback are served by this deployment. */}
         {workspaceSlug ? (
@@ -72,6 +73,7 @@ export function HelpLauncher({ versionSlot, tooltip = false }: { versionSlot?: R
           <MessageCircle className="h-3.5 w-3.5" />
           {t(($) => $.help.feedback)}
         </DropdownMenuItem>
+        <SidebarWidthMenu />
         {(versionSlot || serverVersion) && <DropdownMenuSeparator />}
         {/* Platform build info inherits this menu's context. Interactive rows
             use DropdownMenuItem for keyboard navigation and dismissal; only

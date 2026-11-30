@@ -76,6 +76,7 @@ vi.mock("../collaboration/creation-form", () => ({
 vi.mock("@dnd-kit/core", () => ({
   DndContext: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   PointerSensor: vi.fn(),
+  KeyboardSensor: vi.fn(),
   closestCenter: vi.fn(),
   useSensor: vi.fn(),
   useSensors: vi.fn(),
@@ -84,6 +85,12 @@ vi.mock("@dnd-kit/sortable", () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn() }),
   verticalListSortingStrategy: vi.fn(),
+  sortableKeyboardCoordinates: vi.fn(),
+  arrayMove: (items: unknown[], from: number, to: number) => {
+    const next = [...items];
+    next.splice(to, 0, ...next.splice(from, 1));
+    return next;
+  },
 }));
 vi.mock("@dnd-kit/utilities", () => ({ CSS: { Transform: { toString: () => undefined } } }));
 vi.mock("@multica/ui/components/ui/sidebar", async (importOriginal) => {
@@ -296,7 +303,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
     if (queryKey[0] === "chat" && queryKey[2] === "sessions") return { data: chatSessions.current };
     return { data: [] };
   },
-  useQueryClient: () => ({ fetchQuery: vi.fn(), invalidateQueries }),
+  useQueryClient: () => ({ fetchQuery: vi.fn(), invalidateQueries, getQueryCache: () => ({ find: () => undefined }) }),
 }));
 
 beforeEach(() => {
@@ -958,6 +965,42 @@ describe("PinRow", () => {
     render(<AppSidebar />);
     expect(await screen.findByText("Keep this pin")).toBeInTheDocument();
     expect(screen.queryByText("MUL-123 Keep this pin")).not.toBeInTheDocument();
+  });
+
+  it("retains cached pin details after a transient refresh failure", () => {
+    detail.current = { isPending: false, isError: true,
+      data: { identifier: "MUL-123", title: "Keep this pin", status: "todo" },
+      error: new ApiError("unavailable", 503, "Service Unavailable") };
+    renderWithI18n(<AppSidebar />);
+    expect(screen.getByRole("link", { name: "Keep this pin" })).toBeInTheDocument();
+  });
+
+  it("offers a retry for a cold pin error and preserves the retry node while pending", () => {
+    const refetch = vi.fn();
+    detail.current = Object.assign({ isPending: false, isError: true, data: null,
+      error: new ApiError("unavailable", 503, "Service Unavailable") },
+      { refetch, isFetching: false, errorUpdatedAt: 2, dataUpdatedAt: 0 });
+    const view = renderWithI18n(<AppSidebar />);
+    const retry = screen.getByRole("button", { name: "Retry loading pinned item" });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(refetch).toHaveBeenCalledWith({ cancelRefetch: false });
+    detail.current = Object.assign({ ...detail.current, isPending: true, isError: false },
+      { isFetching: true, errorUpdatedAt: 2, dataUpdatedAt: 0 });
+    view.rerender(<AppSidebar />);
+    expect(screen.getByRole("button", { name: "Retry loading pinned item" })).toBe(retry);
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(retry);
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 403, 404])("does not expose cached pin details after access failure %s", (status) => {
+    detail.current = { isPending: false, isError: true,
+      data: { identifier: "MUL-123", title: "Hidden pin", status: "todo" },
+      error: new ApiError("unavailable", status, "Unavailable") };
+    renderWithI18n(<AppSidebar />);
+    expect(screen.queryByText("Hidden pin")).not.toBeInTheDocument();
   });
 
   it("does not also highlight the parent workspace nav for an active pin", async () => {
