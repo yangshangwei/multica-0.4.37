@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "method": "Chromium real mouse drag; synthetic window blur; no OS focus switch",
+  "checks": [
+    "blur cancels active sensor",
+    "Query updates render immediately",
+    "late pointerup does not reorder",
+    "subsequent drag and Escape work"
+  ],
+  "errors": []
+}

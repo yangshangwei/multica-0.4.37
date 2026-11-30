@@ -1,0 +1,44 @@
+Toggle left sidebar
+P
+Product delivery and shared planning workspace
+New Issue
+C
+AI Chat
+Inbox
+My Issues
+Pinned
+4
+Confirm release checklist
+Review the sidebar navigation and keyboard access across every supported layout
+November delivery
+My open reviews
+Pin dropped.
+Work
+Workspace issues
+Projects
+Iterations
+Triage
+AI Team
+Agents
+Squads
+Autopilot
+Collaboration
+Beta
+Current handling
+Participating
+Collaboration notifications
+Resources & connections
+Skills
+MCP
+Runtimes
+Capability market
+Analytics
+Settings
+A
+Alex Yang
+Workspace issues
+Sidebar interaction review
+
+/sidebar-audit/issues
+
+Synthetic local fixture. Sidebar components, styles, keyboard and pointer behavior are the product implementation.

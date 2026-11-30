@@ -1,0 +1,236 @@
+{
+  "method": "Compiled real AppSidebar and providers, synthetic in-memory API; Chromium mouse/keyboard and synthesized touch; no live server/account or Electron Main",
+  "cases": [
+    {
+      "name": "desktop-en-light",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 256,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-en-200-long-labels",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 200,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-pin-actions",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 300,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-pin-retry",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 300,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-en-collapsed",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "collapsed",
+          "mobile": null,
+          "width": 64,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-zh-light",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 256,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "desktop-en-dark",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 256,
+          "height": 960
+        }
+      ]
+    },
+    {
+      "name": "mobile-zh-touch",
+      "width": 390,
+      "scrollWidth": 390,
+      "sidebar": [
+        {
+          "state": null,
+          "mobile": "true",
+          "width": 292.5,
+          "height": 844
+        }
+      ]
+    },
+    {
+      "name": "mobile-en-dark-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "sidebar": [
+        {
+          "state": null,
+          "mobile": "true",
+          "width": 240,
+          "height": 740
+        }
+      ]
+    },
+    {
+      "name": "coarse-en-short-1100",
+      "width": 1100,
+      "scrollWidth": 1100,
+      "sidebar": [
+        {
+          "state": "expanded",
+          "mobile": null,
+          "width": 256,
+          "height": 650
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    "Keyboard resize ArrowRight/Home/End exposes bounded values",
+    "Click width preset persists 300px",
+    "Keyboard opens sibling actions; Move down reorders without navigating",
+    "Keyboard drag cancel adopts query updates and later updates still render",
+    "Cached transient error retains link; cold error retry recovers",
+    "Denied pin detail does not expose stale link",
+    "Collapsed Help keyboard width selection expands sidebar and preserves Help focus",
+    "Synthesized touch opens workspace menu; item is at least 44px",
+    "Localized compact close dismisses and restores opener focus",
+    {
+      "name": "mobile-en-dark-320",
+      "menu": "Switch workspace",
+      "sizes": [
+        {
+          "text": "PProduct delivery and shared planning workspace",
+          "height": 44
+        },
+        {
+          "text": "Create workspace",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "mobile-en-dark-320",
+      "menu": "Help",
+      "sizes": [
+        {
+          "text": "Docs",
+          "height": 44
+        },
+        {
+          "text": "Changelog",
+          "height": 44
+        },
+        {
+          "text": "Feedback",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "mobile-en-dark-320",
+      "menu": "Alex Yang",
+      "sizes": [
+        {
+          "text": "Log out",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "coarse-en-short-1100",
+      "menu": "Switch workspace",
+      "sizes": [
+        {
+          "text": "PProduct delivery and shared planning workspace",
+          "height": 44
+        },
+        {
+          "text": "Create workspace",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "coarse-en-short-1100",
+      "menu": "Help",
+      "sizes": [
+        {
+          "text": "Docs",
+          "height": 44
+        },
+        {
+          "text": "Changelog",
+          "height": 44
+        },
+        {
+          "text": "Feedback",
+          "height": 44
+        },
+        {
+          "text": "Sidebar width",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "coarse-en-short-1100",
+      "menu": "Alex Yang",
+      "sizes": [
+        {
+          "text": "Log out",
+          "height": 44
+        }
+      ]
+    },
+    "Chromium synthesized touch drag cancels/reorders; ordinary link swipe scrolls without starting drag"
+  ],
+  "errors": []
+}

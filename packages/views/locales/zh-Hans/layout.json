@@ -119,7 +119,22 @@
     "retry_workspaces": "重新加载工作空间",
     "no_workspace_selected": "选择工作空间，查看其中的任务与资源。",
     "more_navigation": "更多入口",
-    "my_work_group": "我的工作"
+    "my_work_group": "我的工作",
+    "pin_actions": "管理固定项：{{name}}",
+    "pin_reorder": "调整固定项顺序：{{name}}",
+    "pin_move_up": "上移",
+    "pin_move_down": "下移",
+    "pin_drag_role": "排序手柄",
+    "pin_drag_instructions": "按空格键开始移动，用方向键调整位置，再按空格键放下，或按 Esc 键取消。",
+    "pin_drag_started": "已开始移动固定项。",
+    "pin_drag_position": "第 {{position}} 位。",
+    "pin_drag_finished": "已放下固定项。",
+    "pin_drag_cancelled": "已取消调整顺序。",
+    "pin_unavailable": "固定项暂不可用",
+    "pin_retry": "重新加载固定项",
+    "pin_retrying": "重试中...",
+    "pin_retry_hint": "无法加载这个固定项，请重试。",
+    "pin_access_unavailable": "这个固定项已不可用。"
   },
   "desktop": {
     "version": {

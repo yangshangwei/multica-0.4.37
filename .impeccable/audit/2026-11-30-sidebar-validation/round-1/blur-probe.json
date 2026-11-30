@@ -1,0 +1,37 @@
+{
+  "method": "Chromium real mouse drag activation, synthetic window blur event; query update then pointer release outside control",
+  "afterBlur": {
+    "pressed": "true",
+    "oldProjectCount": 1,
+    "state": {
+      "pins": [
+        "pin-1",
+        "pin-2",
+        "pin-4"
+      ],
+      "calls": [
+        {
+          "method": "read",
+          "data": "issue-1"
+        },
+        {
+          "method": "read",
+          "data": "issue-2"
+        },
+        {
+          "method": "read",
+          "data": "project-1"
+        },
+        {
+          "method": "read",
+          "data": "view-1"
+        }
+      ],
+      "errors": []
+    }
+  },
+  "afterMouseUp": {
+    "pressed": null,
+    "oldProjectCount": 0
+  }
+}

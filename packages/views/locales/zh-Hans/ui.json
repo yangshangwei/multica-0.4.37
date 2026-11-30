@@ -1,6 +1,12 @@
 {
   "attach_file": "添加附件",
   "toggle_sidebar": "切换左侧边栏",
+  "close_sidebar": "关闭左侧边栏",
+  "sidebar_title": "应用导航",
+  "sidebar_description": "切换页面和工作空间。",
+  "resize_sidebar": "调整侧边栏宽度",
+  "sidebar_width": "侧边栏宽度",
+  "sidebar_width_value": "{{width}} 像素",
   "copy_code": "复制代码",
   "plain_text": "纯文本"
 }

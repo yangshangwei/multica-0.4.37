@@ -445,6 +445,53 @@ fixed delay before clicking a visible control.
 
 ## 7. Wrong vs Correct
 
+### Sidebar input and recovery contracts
+
+`SidebarProvider` owns the stable sidebar ID. `SidebarTrigger` exposes the
+desktop open state or compact Sheet state through `aria-expanded`; its controlled
+target must resolve while displayed. The compact Sheet owns a localized header
+and explicit 44px close button. Keep its body `min-h-0 flex-1`, and do not reserve
+an empty desktop-toggle row inside the compact AppSidebar. Close/Escape restore
+the opener, while `compactInitialFocus` still supports collaboration dismissal.
+
+`SidebarRail` is a focusable vertical separator when expanded. Left/Right adjust
+10px, Home/End select the 200/360px limits, and the right-side variant reverses
+arrow direction. Pointer, keyboard and the `SidebarWidthMenu` presets share
+`commitWidth`; explicit preset selection reveals the expanded sidebar even when
+the chosen width already matches storage. Preserve drag-cancel cleanup and the
+two-shell direct preview writes; do not rerender the whole navigation per move.
+
+`SidebarPinList` freezes only a gesture snapshot. Query data owns the order at
+rest. Every terminal path releases the snapshot; a drop reorders the latest pins
+by identity so updates during dragging are not lost. A workspace change remounts
+the gesture owner. While a pointer drag is active, window blur forwards a
+`pointercancel` to the owning document so dnd-kit cancels its actual sensor;
+clearing only the React snapshot leaves listeners and pressed state alive.
+`SortablePinItem` keeps its named drag handle, navigation link
+and action-menu button as siblings. Never spread draggable button semantics onto
+the outer list item or nest removal controls inside its link. Keyboard sensors
+and Move up/down menu actions complement pointer dragging; ordinary label swipes
+remain scroll gestures. Removal restores focus to a surviving control.
+
+Transient detail errors retain cached pin labels and links. Cold failures retain
+a localized, focusable retry control during pending retry. Definitive 401/403/404
+responses must not expose old protected data, including after a subsequent
+transient failure; clear only the exact failing Query snapshot. Preserve view
+404 non-deletion for older servers. Successful retry transfers focus to the
+recovered link only when the removed retry control still owned focus. Main
+navigation, group headings, pin controls
+and sidebar popups support compact and `any-pointer: coarse` input sizing without
+changing unrelated menus globally.
+
+Regression owners: `layout/sidebar-pins.test.tsx` exercises actual Base UI menus
+and dnd-kit sensors; `layout/sidebar-pin-recovery.test.tsx` owns real Query cache
+failure/retry protection and focus recovery; `layout/sidebar-accessibility.test.tsx`
+owns keyboard resizing and drawer semantics; `layout/help-sidebar-width.test.tsx`
+covers Help wiring and stable trigger focus when a preset expands the sidebar.
+Do not use the mocked dnd-kit in `app-sidebar.test.tsx` as proof of real gestures.
+Compiled browser geometry and synthesized touch supplement these tests; they
+do not prove physical Safari or packaged Electron behavior.
+
 Wrong: `nav.push(accountPath())` for the Collaboration disclosure heading and
 `nav.push(paths.workspace(slug).issues())` for its Workspace counterpart.
 
