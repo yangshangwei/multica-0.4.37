@@ -165,7 +165,7 @@ test("diagnostician API creation preserves workspace skill and agent copies", as
   expect(first).toMatchObject({
     name: "诊断工程师 · 工作区定制",
     template_key: "diagnostician",
-    template_version: 1,
+    template_version: 2,
     autonomy_level: "contributor",
     // Built-in templates start at agentconfig.DefaultMaxConcurrentTasks (5701a7695).
     max_concurrent_tasks: 6,
