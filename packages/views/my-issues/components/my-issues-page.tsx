@@ -3,14 +3,48 @@
 import { useStore } from "zustand";
 import { ListTodo } from "lucide-react";
 import { useAuthStore } from "@multica/core/auth";
+import { DOCS_SLUGS } from "@multica/core/docs";
+import { useWorkspacePaths } from "@multica/core/paths";
 import {
   myIssuesRelationFromScope,
   myIssuesViewStore,
+  type MyIssuesScope,
 } from "@multica/core/issues/stores/my-issues-view-store";
 import { PageHeader } from "../../layout/page-header";
 import { IssueSurface } from "../../issues/surface/issue-surface";
+import type { IssueSurfaceController } from "../../issues/surface/use-issue-surface-controller";
+import { useViewBaseline } from "../../issues/surface/view-baseline-context";
 import { useT } from "../../i18n";
 import { MyIssuesHeader } from "./my-issues-header";
+import { MyIssuesWelcome } from "./my-issues-welcome";
+
+function MyIssuesEmpty({ controller, scope, confirmedEmpty = controller.isEmptyReadSuccessful }: {
+  controller: IssueSurfaceController;
+  scope: MyIssuesScope;
+  confirmedEmpty?: boolean;
+}) {
+  const { t } = useT("my-issues");
+  const paths = useWorkspacePaths();
+  const baseline = useViewBaseline();
+
+  if (!baseline && confirmedEmpty) {
+    return (
+      <MyIssuesWelcome
+        scope={scope}
+        docsHref={paths.docsPage(DOCS_SLUGS.issues)}
+        onCreate={() => controller.openCreateIssue()}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-2 text-muted-foreground">
+      <ListTodo className="h-10 w-10 text-faint-foreground" aria-hidden="true" />
+      <p className="text-body">{t(($) => $.page.empty_title)}</p>
+      <p className="text-caption">{t(($) => $.page.empty_description)}</p>
+    </div>
+  );
+}
 
 export function MyIssuesPage() {
   const { t } = useT("my-issues");
@@ -46,13 +80,8 @@ export function MyIssuesPage() {
               onTableFacetChange={controller.setActiveTableFacet}
             />
           )}
-          renderEmpty={() => (
-            <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-2 text-muted-foreground">
-              <ListTodo className="h-10 w-10 text-faint-foreground" />
-              <p className="text-body">{t(($) => $.page.empty_title)}</p>
-              <p className="text-caption">{t(($) => $.page.empty_description)}</p>
-            </div>
-          )}
+          renderEmpty={({ controller }) => <MyIssuesEmpty controller={controller} scope={scope} />}
+          renderTableEmpty={({ controller }) => <MyIssuesEmpty controller={controller} scope={scope} confirmedEmpty />}
         />
       ) : null}
     </div>

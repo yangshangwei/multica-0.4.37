@@ -2,8 +2,42 @@
   "page": {
     "breadcrumb": "My Issues",
     "workspace_fallback": "Workspace",
-    "empty_title": "No issues assigned to you",
-    "empty_description": "Issues you create or are assigned to will appear here."
+    "empty_title": "No issues in this view",
+    "empty_description": "Switch categories or views to find other related issues."
+  },
+  "welcome": {
+    "title": "Your work, all in one place",
+    "description": "Find issues assigned to you, created by you, or involving your agents and squads. Switch categories above to focus on the work you need to follow.",
+    "docs": "Read the issues guide",
+    "empty": {
+      "all": "No issues related to you yet.",
+      "assigned": "No issues assigned to you yet.",
+      "created": "You haven't created any issues yet.",
+      "agents": "No issues involving your agents or squads yet."
+    },
+    "steps": {
+      "assigned": {
+        "title": "Plan your next step",
+        "description": "Use Assigned to see the issues you own and decide what to tackle next."
+      },
+      "created": {
+        "title": "Follow the work you started",
+        "description": "Use Created to follow your issues, even after handing them to someone else."
+      },
+      "agents": {
+        "title": "Keep up with your agents and squads",
+        "description": "Follow issues assigned to your agents or to squads that you or your agents belong to."
+      }
+    },
+    "example_label": "Example issues",
+    "example_title": "Work connected to you",
+    "example_description": "You, your agents, and your squads working together",
+    "examples": {
+      "member": { "title": "Review the new signup flow", "assignee": "You" },
+      "agent": { "title": "Add signup form validation", "assignee": "Development agent" },
+      "squad": { "title": "Verify the signup experience", "assignee": "Testing squad" }
+    },
+    "example_caption": "These are examples only. Open a real issue to check progress, join the discussion, and review the result."
   },
   "header": {
     "scope": {

@@ -1,18 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cloneElement, type ReactElement } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Issue } from "@multica/core/types";
 import { IssueViewSchema, type IssueView } from "@multica/core/api/schemas";
 import { useActiveIssueViewStore } from "@multica/core/issue-views/active-view-store";
 import { useCreateModeStore } from "@multica/core/issues/stores/create-mode-store";
+import { myIssuesViewStore } from "@multica/core/issues/stores/my-issues-view-store";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../../locales/en/common.json";
 import enIssues from "../../locales/en/issues.json";
 import enLayout from "../../locales/en/layout.json";
 import enCollaboration from "../../locales/en/collaboration.json";
+import enMyIssues from "../../locales/en/my-issues.json";
 
-const TEST_RESOURCES = { en: { common: enCommon, issues: enIssues, layout: enLayout, collaboration: enCollaboration } };
+const TEST_RESOURCES = { en: { common: enCommon, issues: enIssues, layout: enLayout, collaboration: enCollaboration, "my-issues": enMyIssues } };
 const mockOpenCreation = vi.hoisted(() => vi.fn());
 vi.mock("../../collaboration/source-bridge", () => ({
   SourceCollaborationCreation: ({ workspaceId, renderTrigger }: {
@@ -310,7 +313,7 @@ vi.mock("@multica/core/issues/config", () => ({
 
 // Mock view store
 const mockViewState = {
-  viewMode: "board" as "board" | "list",
+  viewMode: "board" as "board" | "list" | "table",
   grouping: "status" as "status" | "assignee",
   statusFilters: [] as string[],
   priorityFilters: [] as string[],
@@ -333,6 +336,11 @@ const mockViewState = {
     { key: "due_date", width: 140 },
     { key: "labels", width: 220 },
   ],
+  tableGrouping: "none",
+  tableCollapsedGroups: [] as string[],
+  tableCollapsedParents: [] as string[],
+  tableHierarchy: true,
+  tableCalculation: "none",
   listCollapsedStatuses: [] as string[],
   hiddenStatusCategories: [] as string[],
   setViewMode: vi.fn(),
@@ -356,7 +364,8 @@ const mockViewState = {
   toggleListCollapsed: vi.fn(),
 };
 
-vi.mock("@multica/core/issues/stores/view-store", () => ({
+vi.mock("@multica/core/issues/stores/view-store", async (importOriginal) => ({
+  TABLE_SYSTEM_COLUMNS: (await importOriginal<typeof import("@multica/core/issues/stores/view-store")>()).TABLE_SYSTEM_COLUMNS,
   useClearFiltersOnWorkspaceChange: () => {},
   PROPERTY_VIEW_PREFIX: "property:",
   propertyIdFromViewKey: (key: string) =>
@@ -465,8 +474,10 @@ vi.mock("@dnd-kit/core", () => {
     DndContext: ({ children }: any) => children,
     DragOverlay: () => null,
     PointerSensor: class {},
+    KeyboardSensor: class {},
     useSensor: () => ({}),
     useSensors: () => [],
+    useDndContext: () => ({ active: null }),
     useDroppable: () => ({ setNodeRef: stableSetNodeRef, isOver: false }),
     pointerWithin: vi.fn(),
     closestCenter: vi.fn(),
@@ -478,6 +489,7 @@ vi.mock("@dnd-kit/sortable", () => ({
   verticalListSortingStrategy: {},
   horizontalListSortingStrategy: {},
   arrayMove: vi.fn(),
+  sortableKeyboardCoordinates: vi.fn(),
   useSortable: () => ({
     attributes: {},
     listeners: {},
@@ -648,6 +660,7 @@ function mockAssigneeGroups(issues: Issue[]) {
 // ---------------------------------------------------------------------------
 
 import { IssuesPage } from "./issues-page";
+import { MyIssuesPage } from "../../my-issues/components/my-issues-page";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -674,44 +687,45 @@ function renderWithQuery(ui: React.ReactElement) {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe("IssuesPage (shared)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        private callback: IntersectionObserverCallback;
-        constructor(callback: IntersectionObserverCallback) {
-          this.callback = callback;
-        }
-        observe(target: Element) {
-          this.callback(
-            [{ isIntersecting: true, target } as IntersectionObserverEntry],
-            this as unknown as IntersectionObserver,
-          );
-        }
-        unobserve() {}
-        disconnect() {}
-        takeRecords() {
-          return [];
-        }
-        root = null;
-        rootMargin = "0px";
-        thresholds = [0];
-      },
-    );
-    mockListIssues.mockResolvedValue({ issues: [], total: 0 });
-    mockListGroupedIssues.mockResolvedValue({ groups: [] });
-    mockViewState.viewMode = "board";
-    mockViewState.grouping = "status";
-    mockViewState.statusFilters = [];
-    mockViewState.priorityFilters = [];
-    mockScope = "all";
-    mockListIssueViews.mockResolvedValue([]);
-    useActiveIssueViewStore.setState({ active: {} });
-    useCreateModeStore.getState().setLastMode("agent");
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      private callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback;
+      }
+      observe(target: Element) {
+        this.callback(
+          [{ isIntersecting: true, target } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+      root = null;
+      rootMargin = "0px";
+      thresholds = [0];
+    },
+  );
+  mockListIssues.mockResolvedValue({ issues: [], total: 0 });
+  mockListGroupedIssues.mockResolvedValue({ groups: [] });
+  mockViewState.viewMode = "board";
+  mockViewState.grouping = "status";
+  mockViewState.statusFilters = [];
+  mockViewState.priorityFilters = [];
+  mockScope = "all";
+  mockListIssueViews.mockResolvedValue([]);
+  useActiveIssueViewStore.setState({ active: {} });
+  useCreateModeStore.getState().setLastMode("agent");
+  myIssuesViewStore.setState({ scope: "assigned" });
+});
 
+describe("IssuesPage (shared)", () => {
   it("shows loading skeletons initially", () => {
     renderWithQuery(<IssuesPage />);
     expect(
@@ -936,5 +950,100 @@ describe("IssuesPage (shared)", () => {
     expect(mockListIssues).toHaveBeenCalledWith(
       expect.objectContaining({ assignee_types: ["member"] }),
     );
+  });
+});
+
+// Keep the server/query harness shared: Surface and Table own the complete
+// loading/filter/search matrices; these checks cover the My Issues wiring.
+describe("MyIssuesPage welcome (shared)", () => {
+  const welcomeTitle = "Your work, all in one place";
+
+  it("welcomes the default assigned scope with help, a passive example, and self-assigned creation", async () => {
+    renderWithQuery(<MyIssuesPage />);
+    expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument();
+
+    const welcome = await screen.findByRole("region", { name: welcomeTitle });
+    expect(within(welcome).getByText(enMyIssues.welcome.empty.assigned)).toBeInTheDocument();
+    expect(within(welcome).getByRole("link")).toHaveAttribute("href", "/test/docs/issues");
+    const example = within(welcome).getByRole("figure");
+    expect(within(example).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(example).queryByRole("link")).not.toBeInTheDocument();
+    expect(mockModalState.open).not.toHaveBeenCalled();
+
+    fireEvent.click(within(welcome).getByRole("button", { name: enLayout.sidebar.new_issue }));
+    expect(mockModalState.open).toHaveBeenCalledExactlyOnceWith("create-issue", {
+      assignee_type: "member",
+      assignee_id: "user-1",
+    });
+  });
+
+  it("updates the empty explanation when the user changes the relation category", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<MyIssuesPage />);
+    await screen.findByRole("region", { name: welcomeTitle });
+
+    for (const scope of ["all", "created", "agents"] as const) {
+      const currentScope = myIssuesViewStore.getState().scope;
+      await user.click(screen.getByRole("button", { name: enMyIssues.header.scope[`${currentScope}_label`] }));
+      await user.click(await screen.findByRole("menuitemradio", { name: enMyIssues.header.scope[`${scope}_label`] }));
+      const welcome = await screen.findByRole("region", { name: welcomeTitle });
+      expect(within(welcome).getByText(enMyIssues.welcome.empty[scope])).toBeInTheDocument();
+      expect(myIssuesViewStore.getState().scope).toBe(scope);
+    }
+  });
+
+  it("uses the table's confirmed empty result to offer the same creation action", async () => {
+    mockViewState.viewMode = "table";
+    renderWithQuery(<MyIssuesPage />);
+    const welcome = await screen.findByRole("region", { name: welcomeTitle });
+    expect(mockListIssueTableRows).toHaveBeenCalled();
+    fireEvent.click(within(welcome).getByRole("button", { name: enLayout.sidebar.new_issue }));
+    expect(mockModalState.open).toHaveBeenCalledWith("create-issue", {
+      assignee_type: "member",
+      assignee_id: "user-1",
+    });
+  });
+
+  it("retains the ordinary empty state for a saved personal view", async () => {
+    mockListIssueViews.mockResolvedValue([IssueViewSchema.parse({
+      id: "saved-personal-view", name: "My saved view", scope_type: "my", scope_variant: "created", query: {}, display: {},
+    })]);
+    useActiveIssueViewStore.setState({ active: { "ws-1:my": "saved-personal-view" } });
+    const { queryClient } = renderWithQuery(<MyIssuesPage />);
+    await screen.findByText(enMyIssues.page.empty_title);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument();
+  });
+
+  it("preserves filter recovery instead of welcoming a filtered empty result", async () => {
+    mockViewState.priorityFilters = ["urgent"];
+    renderWithQuery(<MyIssuesPage />);
+    await screen.findByText(enIssues.filtered_empty.title);
+    expect(screen.getByRole("button", { name: enIssues.filtered_empty.clear_button })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument();
+  });
+
+  it("removes the introduction after a failed refresh and restores it only on success", async () => {
+    const { queryClient } = renderWithQuery(<MyIssuesPage />);
+    await screen.findByRole("heading", { name: welcomeTitle });
+    mockListIssues.mockRejectedValue(new Error("Unavailable"));
+    await act(() => queryClient.refetchQueries({ queryKey: ["issues", "ws-1", "table-query", "facets"] }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument());
+
+    mockListIssues.mockResolvedValue({ issues: [], total: 0 });
+    await act(() => queryClient.refetchQueries({ queryKey: ["issues", "ws-1", "table-query", "facets"] }));
+    await screen.findByRole("heading", { name: welcomeTitle });
+  });
+
+  it("shows real assigned work without the introduction when data arrives", async () => {
+    const { queryClient } = renderWithQuery(<MyIssuesPage />);
+    await screen.findByRole("heading", { name: welcomeTitle });
+    mockListIssues.mockImplementation((params: { status?: string }) => {
+      const issues = mockIssues.filter((issue) => issue.id === "issue-1" && issue.status === params.status);
+      return Promise.resolve({ issues, total: issues.length });
+    });
+    await act(() => queryClient.invalidateQueries({ queryKey: ["issues", "ws-1"] }));
+    await screen.findByText("Implement auth");
+    expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument();
   });
 });
