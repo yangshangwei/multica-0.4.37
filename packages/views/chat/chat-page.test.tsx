@@ -4,7 +4,7 @@ import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { Agent } from "@multica/core/types";
+import type { Agent, ChatSession } from "@multica/core/types";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../locales/en/common.json";
 import enChat from "../locales/en/chat.json";
@@ -48,7 +48,11 @@ vi.mock("./components/chat-empty-state", () => ({
   EmptyState: () => <div>chat-empty-state</div>,
 }));
 vi.mock("./components/new-chat-button", () => ({
-  NewChatButton: () => <div>new-chat-button</div>,
+  NewChatButton: ({ agents, onStart, label }: {
+    agents: Agent[];
+    onStart: (agent: Agent | null) => void;
+    label?: string;
+  }) => <button type="button" onClick={() => onStart(agents[0] ?? null)}>{label ?? "new-chat-button"}</button>,
 }));
 vi.mock("./components/offline-banner", () => ({
   OfflineBanner: () => null,
@@ -97,8 +101,9 @@ const storeRef = vi.hoisted(() => ({
 }));
 const storeListeners = vi.hoisted(() => new Set<() => void>());
 const availableAgentsRef = vi.hoisted(() => ({ current: [] as Agent[] }));
+const sessionsRef = vi.hoisted(() => ({ current: [] as ChatSession[] }));
 const agentsSettledRef = vi.hoisted(() => ({ current: true }));
-const recovery = vi.hoisted(() => ({ sessionsError: false, messagesError: false, sessionsLoading: false, refetchSessions: vi.fn(), refetchMessages: vi.fn() }));
+const recovery = vi.hoisted(() => ({ sessionsHaveData: false, sessionsError: false, messagesError: false, sessionsLoading: false, refetchSessions: vi.fn(), refetchMessages: vi.fn() }));
 const mockStartNewChat = vi.hoisted(() => vi.fn());
 const mockToastError = vi.hoisted(() => vi.fn());
 const mockSetActiveSession = vi.hoisted(() =>
@@ -134,7 +139,7 @@ vi.mock("./components/use-chat-controller", async () => {
       agents: availableAgentsRef.current,
       availableAgents: availableAgentsRef.current,
       agentsSettled: agentsSettledRef.current,
-      sessions: [],
+      sessions: sessionsRef.current,
       activeSessionId: useSyncExternalStore(
         subscribeToStore,
         () => storeRef.current,
@@ -241,9 +246,58 @@ beforeEach(() => {
   availableAgentsRef.current = [agent];
   agentsSettledRef.current = true;
   layout.width = DESKTOP;
+  sessionsRef.current = [];
+  recovery.sessionsHaveData = false;
   recovery.sessionsError = false;
   recovery.messagesError = false;
   recovery.sessionsLoading = false;
+});
+
+describe("ChatPage first conversation welcome", () => {
+  it.each([DESKTOP, FOLD_INNER])("shows the welcome after empty history resolves at width %s and opens compose from its action", (width) => {
+    layout.width = width;
+    const { rerender } = renderPage("");
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
+
+    recovery.sessionsHaveData = true;
+    rerender();
+    expect(screen.getByRole("heading", { name: enChat.welcome.title })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: `${enChat.welcome.example.title} ${enChat.welcome.example.label}` })).toBeInTheDocument();
+    expect(screen.queryByText("select-thread")).not.toBeInTheDocument();
+    expect(screen.queryByText(enChat.page.select_prompt)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: enChat.welcome.start }));
+    expect(mockStartNewChat).toHaveBeenCalledWith(agent);
+    expect(screen.getByText("chat-input")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it("keeps existing history in the directory", () => {
+    recovery.sessionsHaveData = true;
+    sessionsRef.current = [{
+      id: "session-9", workspace_id: "ws-1", agent_id: "agent-9", creator_id: "user-1",
+      title: "Existing conversation", status: "active", has_unread: false,
+      created_at: "2026-05-28T00:00:00Z", updated_at: "2026-05-28T00:00:00Z",
+    }];
+    renderPage("");
+    expect(screen.getByText("select-thread")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it("keeps pending agent intents ahead of the welcome", () => {
+    recovery.sessionsHaveData = true;
+    availableAgentsRef.current = [];
+    agentsSettledRef.current = false;
+    renderPage("agent=agent-1");
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it("keeps a linked session open even while its history is empty", () => {
+    recovery.sessionsHaveData = true;
+    renderPage("session=session-1");
+    expect(screen.getByText("chat-input")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
+  });
 });
 
 describe("ChatPage ?agent= deep link", () => {
@@ -393,10 +447,13 @@ describe("ChatPage responsive layout", () => {
 
 // Cold/cached retry and retained drafts use the real QueryClient in chat-window.test.tsx.
 describe("ChatPage recovery wiring", () => {
-  it("shows a retry for failed history instead of the empty list", () => {
+  it.each([false, true])("shows a retry for failed history instead of the empty list (cached: %s)", (hasData) => {
+    recovery.sessionsHaveData = hasData;
     recovery.sessionsError = true;
     renderPage("");
-    expect(screen.getByRole("alert")).toHaveTextContent("Could not load conversations");
+    expect(screen.getByRole("alert")).toHaveTextContent(hasData
+      ? enChat.recovery.sessions_refresh_failed : enChat.recovery.sessions_failed);
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
     expect(screen.queryByText("select-thread")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(recovery.refetchSessions).toHaveBeenCalledOnce();
@@ -404,6 +461,7 @@ describe("ChatPage recovery wiring", () => {
   it("shows loading before history is known", () => {
     recovery.sessionsLoading = true;
     renderPage("");
+    expect(screen.queryByRole("heading", { name: enChat.welcome.title })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading conversations");
     expect(screen.queryByText("select-thread")).not.toBeInTheDocument();
   });

@@ -95,6 +95,7 @@ import { PAGE_GUTTER, PageHeader } from "../../layout/page-header";
 import { CollectionPageState } from "../../layout/collection-page";
 import { useTimeAgo } from "./inbox-list-item";
 import { InboxList } from "./inbox-list";
+import { InboxWelcome } from "./inbox-welcome";
 import { InboxFilterMenu } from "./inbox-filter-menu";
 import { InboxContextMenuProvider } from "./inbox-context-menu";
 import { ARCHIVED_VIEW_PARAM, SNOOZED_VIEW_PARAM, type InboxView } from "./inbox-view";
@@ -1046,6 +1047,22 @@ export function InboxPage() {
 
   if (viewLoadFailed) {
     return <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>;
+  }
+
+  // Empty filtered/sub-views are not first-use states. Wait for all existing
+  // history queries so archived or snoozed notifications keep their directory.
+  const showWelcome = isInboxView && urlView === "inbox" && !hasActiveFilters
+    && !selectedKey && !urlIssue && !snoozeTarget && !pendingRemovalKey
+    && [inboxQuery, archivedQuery, snoozedQuery].every((query) =>
+      query.data !== undefined && !query.isLoading && !query.isError && query.data.length === 0,
+    );
+  if (showWelcome) {
+    return (
+      <div data-inbox-page="" className="flex min-h-0 flex-1 flex-col">
+        {listHeader}
+        <InboxWelcome onOpenIssues={() => push(wsPaths.myIssues())} onOpenSnoozed={openSnoozed} />
+      </div>
+    );
   }
 
   // -- Compact layout: list / detail toggle -----------------------------------

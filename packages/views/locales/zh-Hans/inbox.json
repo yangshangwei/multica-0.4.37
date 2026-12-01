@@ -159,5 +159,30 @@
     "archived_load_failed": "无法加载已归档通知",
     "snoozed_load_failed": "无法加载已延后通知",
     "source_context_retry_autonomy": "重试也会失败：该智能体的自治等级不允许它创建任务。请点击\"在完整表单中编辑\"手动创建任务，并分配给该智能体。"
+  },
+  "welcome": {
+    "title": "与你有关的动态，都在这里",
+    "description": "任务分配、评论提及和智能体执行结果，会集中出现在收件箱。先去推进工作，有新动态时再回来处理。",
+    "open_issues": "查看我的任务",
+    "open_snoozed": "查看已延后",
+    "features": {
+      "progress": "关注任务进展",
+      "progress_description": "查看分配给你的任务，以及你关注的任务的新动态。",
+      "respond": "及时回应协作",
+      "respond_description": "收到评论和提及时，打开通知查看上下文，继续讨论。",
+      "organize": "按自己的节奏处理",
+      "organize_description": "看过的标为已读，处理完的归档，暂时顾不上的延后提醒。"
+    },
+    "example": {
+      "title": "工作中的关键动态",
+      "label": "通知示例",
+      "assigned_title": "完善网站首页",
+      "assigned_body": "这项任务已分配给你，可以开始处理了。",
+      "mentioned_title": "确认首页设计方案",
+      "mentioned_body": "同事在评论中提及了你，想听听你的建议。",
+      "completed_title": "整理用户访谈要点",
+      "completed_body": "智能体已完成工作，结果等待你查看。",
+      "caption": "打开通知了解详情，处理完成后归档，让收件箱保持清晰。"
+    }
   }
 }

@@ -29,6 +29,7 @@ import { ChatThreadList } from "./components/chat-thread-list";
 import { ChatSessionHeader } from "./components/chat-session-header";
 import { ChatQueryFeedback } from "./components/chat-query-feedback";
 import { EmptyState } from "./components/chat-empty-state";
+import { ChatWelcome } from "./components/chat-welcome";
 import { NewChatButton } from "./components/new-chat-button";
 import { useChatController } from "./components/use-chat-controller";
 import { OfflineBanner } from "./components/offline-banner";
@@ -368,6 +369,27 @@ export function ChatPage() {
       />
     </div>
   );
+
+  // Only confirmed empty history gets the welcome. Keep pending deep links,
+  // recovery, and already-open conversations on their existing surfaces.
+  const showWelcome = c.sessionsHaveData && !c.sessionsLoading && !c.sessionsError
+    && c.sessions.length === 0 && !c.activeSessionId && !composingNew
+    && !urlSession && !urlAgent;
+  if (showWelcome) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {listHeader}
+        <ChatWelcome action={
+          <NewChatButton
+            agents={c.availableAgents}
+            userId={c.user?.id}
+            onStart={startNewChat}
+            label={t(($) => $.welcome.start)}
+          />
+        } />
+      </div>
+    );
+  }
 
   // -- Compact: list / conversation toggle -----------------------------------
   if (isCompact) {

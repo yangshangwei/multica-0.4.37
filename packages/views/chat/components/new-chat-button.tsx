@@ -91,39 +91,48 @@ export function NewChatButton({
   userId,
   onStart,
   side = "bottom",
+  label,
 }: {
   agents: Agent[];
   userId: string | undefined;
   onStart: (agent: Agent | null) => void;
   side?: "top" | "bottom";
+  label?: string;
 }) {
   const { t } = useT("chat");
-  const label = t(($) => $.window.new_chat_tooltip);
+  const accessibleLabel = label ?? t(($) => $.window.new_chat_tooltip);
+  const triggerProps = {
+    variant: label ? "default" as const : "ghost" as const,
+    size: label ? "default" as const : "icon-sm" as const,
+    className: label ? "min-h-11 gap-2 px-4" : "rounded-full text-muted-foreground",
+    "aria-label": accessibleLabel,
+  };
+  const content = <><Plus aria-hidden="true" />{label}</>;
 
   if (agents.length <= 1) {
     const only = agents[0] ?? null;
+    const handleStart = () => {
+      if (only && !isAgentRuntimeBound(only)) {
+        toast.error(t(($) => $.input.runtime_required_toast));
+        return;
+      }
+      onStart(only);
+    };
+
+    if (label) {
+      return <Button {...triggerProps} onClick={handleStart}>{content}</Button>;
+    }
+
     return (
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-full text-muted-foreground"
-              aria-label={label}
-              onClick={() => {
-                if (only && !isAgentRuntimeBound(only)) {
-                  toast.error(t(($) => $.input.runtime_required_toast));
-                  return;
-                }
-                onStart(only);
-              }}
-            />
+            <Button {...triggerProps} onClick={handleStart} />
           }
         >
-          <Plus />
+          {content}
         </TooltipTrigger>
-        <TooltipContent side={side === "top" ? "top" : "bottom"}>{label}</TooltipContent>
+        <TooltipContent side={side === "top" ? "top" : "bottom"}>{accessibleLabel}</TooltipContent>
       </Tooltip>
     );
   }
@@ -135,15 +144,8 @@ export function NewChatButton({
       onSelect={(agent) => onStart(agent)}
       side={side}
       align="start"
-      triggerRender={
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="rounded-full text-muted-foreground"
-          aria-label={label}
-        />
-      }
-      trigger={<Plus />}
+      triggerRender={<Button {...triggerProps} />}
+      trigger={content}
     />
   );
 }

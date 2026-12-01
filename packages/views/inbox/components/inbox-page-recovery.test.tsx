@@ -9,12 +9,14 @@ import type { InboxItem } from "@multica/core/types";
 import { renderWithI18n } from "../../test/i18n";
 import { NavigationProvider } from "../../navigation";
 import { InboxPage } from "./inbox-page";
+import enInbox from "../../locales/en/inbox.json";
 
 const mocks = vi.hoisted(() => ({
   listInbox: vi.fn(),
   listArchivedInbox: vi.fn(),
   listSnoozedInbox: vi.fn(),
   replace: vi.fn(),
+  push: vi.fn(),
   compact: false,
 }));
 
@@ -28,6 +30,7 @@ vi.mock("@multica/core/paths", () => ({
     inbox: () => "/acme/inbox",
     issueDetail: (id: string) => `/acme/issues/${id}`,
     triage: () => "/acme/triage",
+    myIssues: () => "/acme/my-issues",
   }),
 }));
 vi.mock("@multica/ui/hooks/use-mobile", () => ({ useIsCompact: () => mocks.compact }));
@@ -69,13 +72,15 @@ const notification: InboxItem = {
   read: true, archived: false, created_at: "2026-10-09T00:00:00Z", details: null,
 };
 
-function renderInbox(archived: boolean, cached = false, selected = false, snoozed = false) {
+function renderInbox(archived: boolean, cached = false, selected = false, snoozed = false, seedOther = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   const queryKey = snoozed ? inboxKeys.snoozed("workspace-1") : archived ? inboxKeys.archived("workspace-1") : inboxKeys.list("workspace-1");
-  client.setQueryData(archived ? inboxKeys.list("workspace-1") : inboxKeys.archived("workspace-1"), []);
-  if (!snoozed) client.setQueryData(inboxKeys.snoozed("workspace-1"), []);
-  if (snoozed) client.setQueryData(inboxKeys.list("workspace-1"), []);
+  if (seedOther) {
+    client.setQueryData(archived ? inboxKeys.list("workspace-1") : inboxKeys.archived("workspace-1"), []);
+    if (!snoozed) client.setQueryData(inboxKeys.snoozed("workspace-1"), []);
+    if (snoozed) client.setQueryData(inboxKeys.list("workspace-1"), []);
+  }
   if (cached) client.setQueryData(queryKey, [{ ...notification, archived, ...(snoozed ? { snoozed_until: "2030-06-16T09:00:00Z", snooze_revision: 1 } : {}) }]);
   const params = new URLSearchParams();
   if (archived) params.set("view", "archived");
@@ -83,7 +88,7 @@ function renderInbox(archived: boolean, cached = false, selected = false, snooze
   if (selected) params.set("issue", notification.issue_id!);
   const view = renderWithI18n(
     <QueryClientProvider client={client}>
-      <NavigationProvider value={{ push: vi.fn(), replace: mocks.replace, back: vi.fn(), pathname: "/acme/inbox", searchParams: params, hash: "", getShareableUrl: (path) => path }}>
+      <NavigationProvider value={{ push: mocks.push, replace: mocks.replace, back: vi.fn(), pathname: "/acme/inbox", searchParams: params, hash: "", getShareableUrl: (path) => path }}>
         <InboxPage />
       </NavigationProvider>
     </QueryClientProvider>,
@@ -96,6 +101,7 @@ beforeEach(() => {
   mocks.listArchivedInbox.mockReset().mockResolvedValue([]);
   mocks.listSnoozedInbox.mockReset().mockResolvedValue([]);
   mocks.replace.mockReset();
+  mocks.push.mockReset();
   mocks.compact = false;
   useInboxFilterStore.setState({ filtersByWorkspace: {} });
 });
@@ -130,6 +136,7 @@ describe("InboxPage query recovery", () => {
     request.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValue([{ ...notification, archived }]);
     renderInbox(archived, false, true);
     expect(await screen.findByRole("alert")).toHaveTextContent(/load.*notifications/i);
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
     expect(screen.queryByText("No notifications")).not.toBeInTheDocument();
     expect(screen.queryByText("No archived notifications")).not.toBeInTheDocument();
     expect(screen.queryByText("Your inbox is empty")).not.toBeInTheDocument();
@@ -176,10 +183,60 @@ describe("InboxPage query recovery", () => {
     expect(editor).toHaveValue("Compact reply");
   });
 
-  it("keeps a successful empty response as the ordinary empty state", async () => {
+  it.each([false, true])("welcomes a confirmed empty inbox and keeps both navigation actions (compact: %s)", async (compact) => {
+    mocks.compact = compact;
+    renderInbox(false);
+    expect(await screen.findByRole("heading", { name: enInbox.welcome.title })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText("Your inbox is empty")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: enInbox.welcome.open_issues }));
+    expect(mocks.push).toHaveBeenCalledWith("/acme/my-issues");
+    await userEvent.setup().click(screen.getByRole("button", { name: enInbox.welcome.open_snoozed }));
+    expect(mocks.replace).toHaveBeenCalledWith("/acme/inbox?view=snoozed");
+    expect(screen.getByText("No snoozed notifications")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it.each(["archived", "snoozed"] as const)("waits for %s history before showing a welcome", async (kind) => {
+    let finish!: (items: InboxItem[]) => void;
+    const request = kind === "archived" ? mocks.listArchivedInbox : mocks.listSnoozedInbox;
+    request.mockImplementation(() => new Promise<InboxItem[]>((resolve) => { finish = resolve; }));
+    const { client } = renderInbox(false, false, false, false, false);
+    await waitFor(() => expect(client.getQueryData(inboxKeys.list("workspace-1"))).toEqual([]));
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
+    await act(async () => finish([]));
+    expect(await screen.findByRole("heading", { name: enInbox.welcome.title })).toBeInTheDocument();
+  });
+
+  it.each(["archived", "snoozed"] as const)("keeps the directory when %s history exists or cannot be read", async (kind) => {
+    const request = kind === "archived" ? mocks.listArchivedInbox : mocks.listSnoozedInbox;
+    request.mockResolvedValue([{ ...notification, archived: kind === "archived" }]);
+    const { client } = renderInbox(false, false, false, false, false);
+    const key = kind === "archived" ? inboxKeys.archived("workspace-1") : inboxKeys.snoozed("workspace-1");
+    await waitFor(() => expect(client.getQueryData(key)).toHaveLength(1));
+    expect(screen.getByText("No notifications")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
+    // An empty retained cache with a failed refresh is not proof of no history.
+    act(() => { client.setQueryData(key, []); });
+    request.mockRejectedValue(new Error("Unavailable"));
+    await act(async () => { await client.refetchQueries({ queryKey: key, exact: true }); });
+    expect(client.getQueryState(key)?.status).toBe("error");
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it("does not present filtered empty results as a first-use inbox", async () => {
+    useInboxFilterStore.getState().toggleUnreadOnly("workspace-1");
     renderInbox(false);
     expect(await screen.findByText("No notifications")).toBeInTheDocument();
-    expect(screen.getByText("Your inbox is empty")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
+  });
+
+  it("shows recovery after an empty inbox refresh fails", async () => {
+    const { client, queryKey } = renderInbox(false);
+    await screen.findByRole("heading", { name: enInbox.welcome.title });
+    mocks.listInbox.mockRejectedValue(new Error("Offline"));
+    await act(async () => { await client.refetchQueries({ queryKey, exact: true }); });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not refresh notifications");
+    expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
   });
 });
