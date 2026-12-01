@@ -28,6 +28,67 @@ const submission = { id: submissionId, issue_id: id, event_seq: "8", lifecycle_e
   author: { ...account, user_id: recipientId, name: "Result author" }, created_at: "2026-11-03T00:00:00Z", result: "Delivered outcome",
   basis: "Verified against the requested checks", attachment_ids: [], source_comment_id: null, evidence_state: "available" as const, decision: null };
 
+it.each(["en", "zh-Hans"] as const)("localizes workflow status choices in %s and submits the custom status key", async (locale) => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const choices = [
+    { key: "backlog", name: "Backlog", category: "backlog" },
+    { key: "blocked", name: "Blocked", category: "blocked" },
+    { key: "in_progress", name: "In Progress", category: "in_progress" },
+    { key: "todo", name: "Todo", category: "todo" },
+    { key: "client_check", name: "客户复核 / Client check", category: "in_progress" },
+  ];
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH"
+    ? { code: "status_changed", status: 200, collaboration_revision: "9007199254740994" }
+    : { action: "change_status", status_options_version: "a".repeat(64), default_status: "todo", options: choices })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const source = { ...issue, creator: { ...account, user_id: recipientId }, capabilities: { ...issue.capabilities, complete: false } };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>, { locale });
+  const user = userEvent.setup();
+  const start = locale === "zh-Hans" ? "开始处理" : "Start work";
+  const statusLabel = locale === "zh-Hans" ? "状态" : "Status";
+  const names = locale === "zh-Hans" ? ["待规划", "已阻塞", "进行中", "待办"] : ["Backlog", "Blocked", "In progress", "Todo"];
+  await user.click(screen.getByRole("button", { name: start }));
+  const form = screen.getByRole("form", { name: start });
+  const picker = within(form).getByRole("combobox", { name: statusLabel });
+  await waitFor(() => expect(picker).toHaveTextContent(names[2]!));
+  await user.click(picker);
+  for (const name of names) expect(await screen.findByRole("option", { name })).toBeVisible();
+  if (locale === "zh-Hans") await user.keyboard("{End}{Enter}");
+  else await user.click(await screen.findByRole("option", { name: choices[4]!.name }));
+  expect(picker).toHaveTextContent(choices[4]!.name);
+  await user.click(within(form).getByRole("button", { name: start }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "client_check", status_options_version: "a".repeat(64) });
+});
+
+it("keeps an unavailable status localized and refuses submission until a valid choice is explicit", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH"
+    ? { code: "status_changed", status: 200, collaboration_revision: "9007199254740994" }
+    : { action: "change_status", status_options_version: "a".repeat(64), default_status: "todo", options: [
+      { key: "todo", name: "Todo", category: "todo" }, { key: "in_progress", name: "In Progress", category: "in_progress" },
+    ] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} initialAction="change_status" initialStatus="blocked" /></QueryClientProvider>, { locale: "zh-Hans" });
+  const form = screen.getByRole("form");
+  const picker = within(form).getByRole("combobox", { name: "状态" });
+  const confirm = within(form).getByRole("button", { name: "确认" });
+  await waitFor(() => expect(picker).toHaveAttribute("aria-invalid", "true"));
+  expect(picker).toHaveTextContent("已阻塞");
+  expect(confirm).toBeDisabled();
+  fireEvent.submit(form);
+  expect(fetcher.mock.calls.every(([, init]) => init?.method !== "PATCH")).toBe(true);
+  const user = userEvent.setup();
+  await user.click(picker);
+  await user.click(await screen.findByRole("option", { name: "进行中" }));
+  expect(picker).not.toHaveAttribute("aria-invalid", "true");
+  await user.click(confirm);
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "in_progress" });
+});
+
 it("opens comment preparation in a named modal without scrolling, preserves focus through refetch, and returns to its opener", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };
@@ -179,6 +240,7 @@ it("retries failed status candidates in the same dialog while preserving the rea
   await user.click(within(form).getByRole("button", { name: "Refresh" }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(within(form).getByText("Loading collaboration...")).toHaveAttribute("role", "status");
+  expect(within(form).getByRole("combobox", { name: "Status after this action" })).toBeDisabled();
   expect(screen.getByRole("dialog", { name: "Return for revision" })).toBe(dialog);
   expect(within(dialog).getByRole("form", { name: "Return for revision" })).toBe(form);
   expect(within(form).getByRole("textbox", { name: "Revision reason" })).toBe(reason);
@@ -190,7 +252,7 @@ it("retries failed status candidates in the same dialog while preserving the rea
   await act(async () => finishRetry(new Response(JSON.stringify({ action: "return_acceptance", status_options_version: "b".repeat(64),
     default_status: "in_progress", options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] }))));
   await waitFor(() => expect(confirm).toBeEnabled());
-  expect(within(form).getByRole("combobox", { name: "Status after this action" })).toHaveValue("in_progress");
+  expect(within(form).getByRole("combobox", { name: "Status after this action" })).toHaveTextContent("In progress");
   expect(within(form).queryByText("Loading collaboration...")).not.toBeInTheDocument();
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   expect(within(form).getByRole("textbox", { name: "Revision reason" })).toBe(reason);
@@ -450,12 +512,12 @@ function askedIssue(request: { note: string; return_status: string; return_statu
     current_information_request: { id: "00000000-0000-4000-8000-000000000009", requester, recipient: account, created_at: "2026-10-29T00:00:00Z", ...request } })!;
 }
 
-async function openReturnForm(issue: ReturnType<typeof askedIssue>) {
+async function openReturnForm(issue: ReturnType<typeof askedIssue>, locale: "en" | "zh-Hans" = "en") {
   setApiInstance(new ApiClient("https://server.example"));
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async () => new Response(JSON.stringify({ action: "return_information", status_options_version: "a".repeat(64), default_status: "in_progress",
     options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] })))));
-  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>);
-  await userEvent.setup().click(screen.getByRole("button", { name: "Submit information" }));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>, { locale });
+  await userEvent.setup().click(screen.getByRole("button", { name: locale === "zh-Hans" ? "提交补充信息" : "Submit information" }));
 }
 
 it("shows the open information request to the person returning it", async () => {
@@ -464,7 +526,7 @@ it("shows the open information request to the person returning it", async () => 
   await openReturnForm(asked);
   expect(await screen.findByText(/Which database version did you test against\?/)).toBeInTheDocument();
   expect(screen.getByText("Requested by Requester")).toBeInTheDocument();
-  expect(screen.getByLabelText("Status after this action")).toHaveValue("in_progress");
+  expect(screen.getByLabelText("Status after this action")).toHaveTextContent("In progress");
   expect(screen.getByLabelText("Note")).toHaveAccessibleDescription(/Which database version did you test against\?/);
   expect(screen.queryByText(/no longer available/)).toBeNull();
 });
@@ -473,6 +535,13 @@ it("says where the issue returns when the request's saved status is gone", async
   await openReturnForm(askedIssue({ note: "", return_status: "in_progress", return_status_fallback: true }));
   expect(await screen.findByText("The status saved with this request is no longer available, so the issue returns to In progress.")).toBeInTheDocument();
   expect(screen.getByText("The request has no note.")).toBeInTheDocument();
+});
+
+it("localizes the information return fallback and selection in Chinese", async () => {
+  await openReturnForm(askedIssue({ note: "", return_status: "in_progress", return_status_fallback: true }), "zh-Hans");
+  expect(await screen.findByText("请求时保存的状态已不可用，返回后任务状态为：进行中。")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "操作后状态" })).toHaveTextContent("进行中");
+  expect(screen.queryByText("In progress")).not.toBeInTheDocument();
 });
 
 
@@ -567,14 +636,15 @@ it("closes acceptance before focusing discussion and retains the original form w
   </QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
   const form = await screen.findByRole("dialog", { name: "Accept and complete" });
-  await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Status after this action" }), "accepted");
+  await userEvent.click(await within(form).findByRole("combobox", { name: "Status after this action" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Accepted by client" }));
   expect(within(form).getByRole("button", { name: "Accept and complete" })).toBeEnabled();
   await userEvent.click(within(form).getByRole("button", { name: "View discussion" }));
   await waitFor(() => expect(view).toHaveBeenCalledOnce());
   expect(screen.getByText("Pending discussion")).toHaveFocus();
   await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
   const reopened = await screen.findByRole("dialog", { name: "Accept and complete" });
-  expect(within(reopened).getByRole("combobox", { name: "Status after this action" })).toHaveValue("accepted");
+  expect(within(reopened).getByRole("combobox", { name: "Status after this action" })).toHaveTextContent("Accepted by client");
   expect(fetch.mock.calls).not.toEqual([]);
 });
 
@@ -600,7 +670,8 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
   </QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
   const form = await screen.findByRole("dialog", { name: "Accept and complete" });
-  await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Status after this action" }), "accepted");
+  await userEvent.click(await within(form).findByRole("combobox", { name: "Status after this action" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Accepted by client" }));
   await userEvent.click(within(form).getByRole("button", { name: "Accept and complete" }));
   await within(form).findByRole("button", { name: "Check original result" });
   const [original] = readCollaborationDrafts({ ...scope, issueId: id });
@@ -611,7 +682,7 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
   await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
   const recovered = await screen.findByRole("dialog", { name: "Accept and complete" });
   expect(recovered).toBe(form);
-  expect(within(recovered).getByRole("combobox", { name: "Status after this action" })).toHaveValue("accepted");
+  expect(within(recovered).getByRole("combobox", { name: "Status after this action" })).toHaveTextContent("Accepted by client");
   await waitFor(() => expect(within(recovered).getByRole("button", { name: "Check original result" })).toBeEnabled());
   expect(readCollaborationDrafts({ ...scope, issueId: id })).toEqual([original]);
   receiptAvailable = true;

@@ -12,7 +12,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@multica/ui/components/ui/input";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Textarea } from "@multica/ui/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@multica/ui/components/ui/select";
 import { useLocale, useT } from "../i18n";
+import { StatusIcon } from "../issues/components/status-icon";
 import { RichContent } from "../rich-content";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
@@ -34,6 +36,7 @@ import { CollaborationInformationBlock, CollaborationInformationFields, Collabor
 type ActionName = CollaborationAction["action"];
 type RepairObservation = Pick<CollaborationInformationRepairContext, "context_version" | "active_request_id"> & { status_options_version: string };
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
+const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
 
 export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, onResultPrepared, onDiscuss, discussion, embedded = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
@@ -203,7 +206,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       <DialogContent ref={dialog} keepMounted={formOpen} hidden={reviewingDiscussion} inert={reviewingDiscussion} showCloseButton={!busy} closeLabel={t(($) => $.creation.close)}
         initialFocus={() => dialog.current?.querySelector<HTMLElement>("[data-workflow-heading]") ?? false}
         finalFocus={() => reviewingDiscussion ? false : trigger.current?.isConnected && !trigger.current.matches(':disabled, [aria-disabled="true"]') ? trigger.current : section.current?.querySelector<HTMLElement>("[data-workflow-recovery]") ?? section.current}
-        className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
+        className={`max-h-[90dvh] overflow-y-auto overscroll-contain ${selected && statusOnlyActions.has(selected) ? "sm:max-w-md" : "sm:max-w-2xl"} pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11`}>
         {form}
         {discardConfirmation}
       </DialogContent>
@@ -330,6 +333,12 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     needsSource && baseline.source_structure?.issue_revision !== issue.source_structure?.issue_revision ||
     action === "change_iteration" && sourceOptions?.iterations.some((item) => item.id === iterationId && item.revision !== iterationRevision) === true;
   const chosenStatus = action === "repair_information" ? status : status || (startWork ? options.data?.options.find((option) => option.category === "in_progress")?.key : options.data?.default_status) || "";
+  const statusLabel = (key: string) => labels.status(key, options.data?.options.find((option) => option.key === key)?.name);
+  const selectedStatus = options.data?.options.find((option) => option.key === chosenStatus);
+  const unavailableStatus = Boolean(chosenStatus && options.data && !selectedStatus);
+  const statusItems = (options.data?.options ?? []).map((option) => ({ value: option.key, label: labels.status(option.key, option.name) }));
+  if (unavailableStatus) statusItems.unshift({ value: chosenStatus, label: t(($) => $.fields.unavailableSelection, { value: statusLabel(chosenStatus) }) });
+  const compactStatusForm = statusOnlyActions.has(action);
   const editReady = action !== "edit" || (title.trim() !== "" && ["none", "low", "medium", "high", "urgent"].includes(priority) && baseline.start_date !== undefined && baseline.due_date !== undefined && !invalidProperties && !invalidLabels);
   const sourceReady = !needsSource || sourceOptions !== undefined && !fields.error && !fields.isFetching && !fields.isPlaceholderData && (sourceSelection.stage === null || Number.isInteger(sourceSelection.stage) && sourceSelection.stage >= 1 && sourceSelection.stage <= 2147483647);
   // The answer goes to the open request the form observed, so show that one.
@@ -418,7 +427,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {informationRequest.note.trim() ? <RichContent resourcePolicy="restricted" content={informationRequest.note} /> : <p className="text-body text-muted-foreground">{t(($) => $.workflow.requestNoNote)}</p>}
         <CollaborationInformationBlock block={informationRequest.block} />
         {informationRequest.return_status_fallback === true && informationRequest.return_status && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.returnStatusFallback,
-          { status: options.data?.options.find((item) => item.key === informationRequest.return_status)?.name ?? informationRequest.return_status })}</p>}
+          { status: statusLabel(informationRequest.return_status) })}</p>}
       </div>}
       {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>{action === "request_information" && informationRequiredMark}
         <CollaborationAccountPicker scope={scope} context={{ kind: "issue", issueId: issue.id }} selected={recipient} label={t(($) => $.workflow.recipient)} disabled={locked}
@@ -450,11 +459,20 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
             ?? { user_id: scope.userId, name: t(($) => $.creation.self), avatar_url: "", external: null });
         }}>{t(($) => $.information.repair.useSelf)}</Button>}
       </>}
-      {useDefaultInformationStatus && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.statusAfter)}: {options.data?.options.find((option) => option.key === chosenStatus)?.name}</p>}
-      {needsStatus && !useDefaultInformationStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body">{["submit_acceptance", "return_acceptance", "request_information", "return_information", "complete"].includes(action) ? t(($) => $.workflow.statusAfter) : t(($) => $.detail.status)}</label><select id={`${fieldId}-status`} value={chosenStatus} onChange={(event) => setStatus(event.target.value)} className="block min-h-11 max-w-full rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {action === "repair_information" && <option value="">{t(($) => $.information.repair.chooseStatus)}</option>}
-        {chosenStatus && options.data && !options.data.options.some((item) => item.key === chosenStatus) && <option value={chosenStatus}>{t(($) => $.fields.unavailableSelection, { value: chosenStatus })}</option>}
-        {(options.data?.options ?? []).map((option) => <option key={option.key} value={option.key}>{option.name}</option>)}</select>
+      {useDefaultInformationStatus && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.statusAfter)}: {statusLabel(chosenStatus)}</p>}
+      {needsStatus && !useDefaultInformationStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body font-medium">{["submit_acceptance", "return_acceptance", "request_information", "return_information", "complete"].includes(action) ? t(($) => $.workflow.statusAfter) : t(($) => $.detail.status)}</label>
+        <Select items={statusItems} value={chosenStatus || null} onValueChange={(value) => { if (value !== null) setStatus(value); }} disabled={locked || options.isFetching || !options.data?.options.length}>
+          <SelectTrigger id={`${fieldId}-status`} className="min-h-11 w-full min-w-0 gap-2 px-3 whitespace-normal data-[size=default]:h-auto" aria-invalid={unavailableStatus || undefined}>
+            <SelectValue className="min-w-0 gap-2" placeholder={action === "repair_information" ? t(($) => $.information.repair.chooseStatus) : t(($) => $.detail.status)}>
+              {chosenStatus ? <><span aria-hidden="true"><StatusIcon status={chosenStatus} category={selectedStatus?.category} /></span><span className="min-w-0 [overflow-wrap:anywhere]">{unavailableStatus ? t(($) => $.fields.unavailableSelection, { value: statusLabel(chosenStatus) }) : statusLabel(chosenStatus)}</span></> : undefined}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false}>
+            {statusItems.map((item) => <SelectItem key={item.value} value={item.value} disabled={unavailableStatus && item.value === chosenStatus} className="min-h-9 py-2 pr-9 pl-3 pointer-coarse:min-h-11 [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal">
+              <span aria-hidden="true"><StatusIcon status={item.value} category={options.data?.options.find((option) => option.key === item.value)?.category} /></span><span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+            </SelectItem>)}
+          </SelectContent>
+        </Select>
         {options.isFetching ? <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
           : options.error && <CollaborationQueryState error={options.error} retry={() => void options.refetch()} />}
       </div>}
@@ -534,7 +552,11 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         if (iterationId) setIterationRevision(sourceOptions?.iterations.find((item) => item.id === iterationId)?.revision);
       }}>{t(($) => $.fields.useCurrentVersion)}</Button></div>}
     {informationMissing.length > 0 && <p id={`${fieldId}-information-missing`} role="status" className="text-caption text-muted-foreground">{t(($) => $.information.metadata.completeFields, { fields: new Intl.ListFormat(locale).format(informationMissing) })}</p>}
-    <div className="flex flex-wrap gap-2"><Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{action === "request_information" ? t(($) => $.workflow.sendInformationRequest) : action === "return_information" ? t(($) => $.workflow.submitInformation) : needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button><Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button></div>
+    <div className={`flex flex-wrap gap-2 ${compactStatusForm ? "justify-end pt-2" : ""}`}>
+      {compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="min-h-9 pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}
+      <Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{action === "request_information" ? t(($) => $.workflow.sendInformationRequest) : action === "return_information" ? t(($) => $.workflow.submitInformation) : needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button>
+      {!compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}
+    </div>
   </form>;
 }
 

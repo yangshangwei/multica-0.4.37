@@ -591,13 +591,23 @@ async function dispatch(message) {
         await selectCollaborationRecipient(page, form, { id: message.recipientId, name: message.recipientName });
       }
       const simpleInformation = message.action === "request_information" && baseline.information_workflow?.managed !== true;
-      const select = form.getByLabel("Status", { exact: true });
+      const select = form.getByRole("combobox", { name: /^Status(?: after this action)?$/ });
       const selectedStatus = options.default_status;
       if (simpleInformation) await expect(select).toHaveCount(0);
       else {
-        await expect(select.locator("option")).toHaveCount(1);
-        assert.equal(await select.locator("option").getAttribute("value"), selectedStatus);
-        await select.selectOption(selectedStatus);
+        // Installed acceptance includes retained packages using the native control.
+        if (await select.evaluate(element => element.tagName === "SELECT")) {
+          await expect(select.locator("option")).toHaveCount(1);
+          assert.equal(await select.locator("option").getAttribute("value"), selectedStatus);
+          await select.selectOption(selectedStatus);
+        } else {
+          await select.click();
+          const option = page.getByRole("option");
+          await expect(option).toHaveCount(1);
+          const label = await option.innerText();
+          await option.click();
+          await expect(select.locator('[data-slot="select-value"]')).toHaveText(label);
+        }
       }
       if (message.action === "submit_acceptance") {
         assert(typeof message.basis === "string" && message.basis.trim(), "Result submission needs an explicit basis");

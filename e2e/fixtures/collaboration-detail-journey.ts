@@ -16,7 +16,7 @@ import {
 } from "@multica/core/collaboration";
 import { accountPath as collaborationAccountPath, parseAccountPath } from "@multica/core/paths";
 import { TestApiClient } from "../fixtures";
-import { gapWorkflowObservations } from "./collaboration-human-workflow";
+import { gapWorkflowObservations, selectWorkflowStatus } from "./collaboration-human-workflow";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
 import { chooseView } from "./collaboration-source-surface";
 import { deepLink, nativeScreenshot, openDesktop, selectDesktopWorkspace, type NativeHarness } from "./collaboration-native";
@@ -496,11 +496,9 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
   expect(options.action).toBe(action);
   const form = session.page.getByRole("form", { name: label, exact: true });
   await expect(form).toBeVisible();
-  const status = form.getByLabel(copy.status, { exact: true });
   const selected = action === "change_status" ? options.options.find((option) => option.category === "in_progress")?.key : options.default_status;
   if (!selected) throw new Error("Journey action has no offered status");
-  await status.selectOption(selected);
-  await expect(status).toHaveValue(selected);
+  await selectWorkflowStatus(session.page, form, selected, options.options, session.locale);
   return { session, baseline, form, action, label, options };
 }
 

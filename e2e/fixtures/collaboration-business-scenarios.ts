@@ -1,3 +1,4 @@
+import { selectWorkflowStatus } from "./collaboration-human-workflow";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
@@ -87,7 +88,7 @@ export async function decideClosureResult(page: Page, issueId: string, target?: 
     await selectCollaborationRecipient(page, form, target);
     await form.getByLabel("Revision reason", { exact: true }).fill(reason);
   }
-  await form.getByLabel("Status", { exact: true }).selectOption(options.default_status);
+  await selectWorkflowStatus(page, form, options.default_status, options.options);
   const path = `${issueRoot(issueId)}/${target ? "acceptance-returns" : "lifecycle"}`;
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === "POST");
   await form.getByRole("button", { name: label, exact: true }).click();

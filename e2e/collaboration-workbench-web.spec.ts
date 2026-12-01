@@ -4,7 +4,7 @@ import { test, expect, type Page, type Request } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
 import { selectHandoffRecipient } from "./fixtures/collaboration-offline-handoff";
 import { revealCollaborationDisclosure, revealCollaborationMentions } from "./fixtures/collaboration-disclosures";
-import { leaveThroughUI } from "./fixtures/collaboration-human-workflow";
+import { leaveThroughUI, selectWorkflowStatus } from "./fixtures/collaboration-human-workflow";
 import type { CollaborationIssue } from "@multica/core/collaboration";
 
 // Public creation remains gated. These disposable database records prove the
@@ -233,9 +233,8 @@ test("Web stale lifecycle conflict immediately reports refusal and preserves inp
     await page.getByRole("button", { name: "Accept and complete", exact: true }).click();
     const form = page.getByRole("form", { name: "Accept and complete", exact: true });
     await expect(form.locator(`[data-submission-id="${submission.id}"]`)).toHaveCount(1);
-    const status = form.getByLabel("Status", { exact: true });
-    await status.selectOption("done");
-    await expect(status).toHaveValue("done");
+    await selectWorkflowStatus(page, form, "done", []);
+    const status = form.getByRole("combobox", { name: "Status after this action", exact: true }).locator('[data-slot="select-value"]');
 
     // Delay only the first real POST. The other account changes the same issue
     // before the original request reaches the server; no receipt is fabricated.
@@ -280,7 +279,7 @@ test("Web stale lifecycle conflict immediately reports refusal and preserves inp
     await expect(page.getByText("The result is not confirmed. Keep this request and check its original outcome.", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Check original result", exact: true })).toHaveCount(0);
     await expect(form).toBeVisible();
-    await expect(status).toHaveValue("done");
+    await expect(status).toHaveText("Done");
     await expect(form.locator(`[data-submission-id="${submission.id}"]`)).toHaveCount(1);
     await expect(form.getByText(resultText, { exact: true })).toBeVisible();
     await expect(form.getByText(basisText, { exact: true })).toBeVisible();
@@ -292,7 +291,7 @@ test("Web stale lifecycle conflict immediately reports refusal and preserves inp
 
     await useCurrent.click();
     await expect(useCurrent).toHaveCount(0);
-    await expect(status).toHaveValue("done");
+    await expect(status).toHaveText("Done");
     await expect(form.locator(`[data-submission-id="${submission.id}"]`)).toHaveCount(1);
     await expect(form.getByText(resultText, { exact: true })).toBeVisible();
     await expect(form.getByText(basisText, { exact: true })).toBeVisible();

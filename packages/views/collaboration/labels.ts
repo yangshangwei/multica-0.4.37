@@ -54,7 +54,7 @@ export function useCollaborationLabels() {
         default: return t(($) => $.page.unavailable);
       }
     },
-    status: (key: string) => {
+    status: (key: string, customName?: string) => {
       switch (key) {
         case "backlog": return t(($) => $.statuses.backlog);
         case "todo": return t(($) => $.statuses.todo);
@@ -63,7 +63,7 @@ export function useCollaborationLabels() {
         case "blocked": return t(($) => $.statuses.blocked);
         case "done": return t(($) => $.statuses.done);
         case "cancelled": return t(($) => $.statuses.cancelled);
-        default: return key;
+        default: return customName ?? key;
       }
     },
     action: (key: string) => {

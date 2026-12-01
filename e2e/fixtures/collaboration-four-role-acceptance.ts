@@ -10,7 +10,7 @@ import { openNewCollaborationIssue } from "./sidebar-navigation";
 import { selectCollaborationRecipient } from "./collaboration-offline-handoff";
 import { refreshDirectedIssue } from "./collaboration-handoff-chain";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
-import { gapWorkflowObservations } from "./collaboration-human-workflow";
+import { gapWorkflowObservations, selectWorkflowStatus } from "./collaboration-human-workflow";
 import type { BizActor } from "./collaboration-business-scenarios";
 
 export const fourRoleTask = ".trellis/tasks/12-01-collaboration-four-role-acceptance";
@@ -227,7 +227,7 @@ export async function resultForm(page: Page, issueId: string, result: string, ba
   const form = page.getByRole("form", { name: label, exact: true });
   await form.getByLabel("Result", { exact: true }).fill(result);
   await form.getByLabel("Basis", { exact: true }).fill(basis);
-  await form.getByLabel("Status", { exact: true }).selectOption(options.default_status);
+  await selectWorkflowStatus(page, form, options.default_status, options.options);
   return { form, issue, label, options, endpoint: `/api/collaboration/issues/${issueId}/${self ? "lifecycle" : "acceptance-submissions"}` };
 }
 

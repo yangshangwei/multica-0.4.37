@@ -120,7 +120,7 @@ test("Web and Electron source list, board, timeline and comments preserve extern
     });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Change status", exact: true })).toBeVisible();
-    await expect(dialog.getByLabel("Status", { exact: true })).toHaveValue("in_progress");
+    await expect(dialog.getByRole("combobox", { name: "Status", exact: true }).locator('[data-slot="select-value"]')).toHaveText("In progress");
     expect(statusWrites.writes).toEqual([]);
     expect(await sourceSnapshot(fixture)).toEqual(statusBefore);
     if (name === "web") {
@@ -140,7 +140,7 @@ test("Web and Electron source list, board, timeline and comments preserve extern
       await current.reload();
       await expect(boardCard(current, fixture.shared.title)).toBeVisible();
       await dragBoard(current, boardCard(current, fixture.shared.title), statusColumn(current, "Todo"));
-      await expect(dialog.getByLabel("Status", { exact: true })).toHaveValue("todo");
+      await expect(dialog.getByRole("combobox", { name: "Status", exact: true }).locator('[data-slot="select-value"]')).toHaveText("Todo");
       const restored = current.waitForResponse((response) => new URL(response.url()).pathname === `/api/collaboration/issues/${fixture.shared.id}` && response.request().method() === "PATCH");
       await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
       expect((await restored).status()).toBe(200);
