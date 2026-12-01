@@ -1,0 +1,40 @@
+{
+  "id": "iteration-welcome",
+  "name": "iteration-welcome",
+  "title": "迭代首次使用欢迎页",
+  "description": "为尚无任何迭代的工作区增加首次使用介绍与创建引导。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-11-21",
+  "completedAt": "2026-12-01",
+  "branch": "codex/cross-workspace-collaboration",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "Implementation and scoped work commit approved; navigation/locale tests pass (133 total). See verification.md. Remains in_progress pending production browser/visual acceptance and full-package verification.\n2026-12-01：用户在知悉验收缺口后明确要求归档本任务，取代此前等待验收再归档的任务处置。保留已实现内容和 133 项导航/语言测试通过记录；生产浏览器、视觉、原生 Desktop 验收及全包验证仍未完成，不因归档改记为通过。",
+  "meta": {
+    "archive_closeout": {
+      "date": "2026-12-01",
+      "user_instruction": "把这两个任务归档吧",
+      "reason": "user_requested_closure",
+      "all_original_acceptance_criteria_claimed_passed": false,
+      "product_tests_run_this_turn": false,
+      "remaining_unverified": [
+        "production browser acceptance",
+        "responsive/visual acceptance",
+        "native Desktop acceptance",
+        "full-package verification"
+      ]
+    }
+  }
+}

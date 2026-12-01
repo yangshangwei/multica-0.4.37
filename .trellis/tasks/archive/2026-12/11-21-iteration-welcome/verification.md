@@ -37,9 +37,18 @@ iteration-detail behavior changes.
   produced. The added E2E scenario still requires a task-owned legacy-auth API
   and production Web environment following the E2E environment specification.
 
-## Task disposition
+## Task disposition before archive
 
 The user approved the scoped work commit. Keep the task `in_progress` until
 the remaining acceptance checks run; do not archive it as fully verified.
 Unrelated working-tree files and existing QA artifacts are excluded from the
 work commit. No remote push is authorized by this handoff.
+
+## User-requested archive — 2026-12-01
+
+The user explicitly requested archiving this task after reviewing its remaining
+acceptance gaps. This decision supersedes the earlier instruction to keep the
+task `in_progress`. The implementation and the recorded 133 passing tests are
+retained; the incomplete checks above remain unverified. Archiving closes task
+tracking and does not assert that all original acceptance criteria passed.
+No product code changed or product tests ran during this archive operation.

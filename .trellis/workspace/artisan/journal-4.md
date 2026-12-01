@@ -942,3 +942,31 @@ v0.8.9 已发布至 fork GitHub Release：冻结源码 b22bec26b，41 份资产�
 ### Next Steps
 
 - D01路由缺陷可单独修复；完整已安装Main/安装器、跨平台与备份恢复演练仍未覆盖。用户可从本地13800登录查看保留样例。
+
+
+## Session 208: 按用户决定归档小队路线图与迭代欢迎页
+<!-- trellis-session: v=2 fp=a7a2030d7917f162 -->
+
+**Date**: 2026-12-01
+**Task**: 按用户决定归档小队路线图与迭代欢迎页
+**Branch**: `main`
+
+### Summary
+
+按用户明确要求归档 11-12-agent-squad-followup-roadmap 与 11-21-iteration-welcome 至 archive/2026-12，保留已交付阶段、停止预算方向的决定及全部未完成/未验证项。归档代表关闭任务登记，不声称全部原始验收通过。
+
+### Main Changes
+
+- 移动两个任务的全部 114 个文件；更新两份 task.json 的归档决定和欢迎页 verification.md 的任务处置。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 归档目录、completed 状态和日期通过核对；114 个文件清单完整，除两份 task.json 和 verification.md 外内容哈希不变；其他任务元数据及原暂存区未变，git diff --check 通过。仅任务管理变更，未运行产品测试。
+
+### Status
+
+[OK] **Completed**
