@@ -5,7 +5,7 @@ import { expect, type Browser, type BrowserContext, type Locator, type Page, typ
 import pg from "pg";
 import { CollaborationIssueSchema, CollaborationOperationSchema, CollaborationStatusOptionsSchema,
   type CollaborationIssue, type CollaborationStatusAction } from "../../packages/core/collaboration";
-import { TestApiClient } from "../fixtures";
+import { PasswordUsernameTakenError, TestApiClient } from "../fixtures";
 import { openNewCollaborationIssue } from "./sidebar-navigation";
 import { selectCollaborationRecipient } from "./collaboration-offline-handoff";
 import { refreshDirectedIssue } from "./collaboration-handoff-chain";
@@ -115,10 +115,20 @@ export async function prepareFourRoleActors(): Promise<FourRoleActors> {
   for (const role of fourRoles) {
     if (saved.accounts[role]) continue;
     const client = new TestApiClient();
-    const username = `qa1201${role}`, password = `FourRole-${randomUUID()}!`;
-    const registered = await client.registerPassword(username, password, names[role]);
-    saved.accounts[role] = { id: registered.id, username, password, name: names[role] };
-    privateWrite(path, saved);
+    const baseUsername = `qa1201${role}`, password = `FourRole-${randomUUID()}!`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const username = attempt === 0 ? baseUsername : `${baseUsername}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+      let registered;
+      try {
+        registered = await client.registerPassword(username, password, names[role]);
+      } catch (error) {
+        if (error instanceof PasswordUsernameTakenError && attempt < 2) continue;
+        throw error;
+      }
+      saved.accounts[role] = { id: registered.id, username, password, name: names[role] };
+      privateWrite(path, saved);
+      break;
+    }
     await client.requestJSON("/api/me/onboarding/complete", { method: "POST", body: {} });
   }
   const actors = await loadFourRoleActors();

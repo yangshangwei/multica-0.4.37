@@ -486,7 +486,12 @@ configuration; do not weaken product assertions to accommodate it.
    require the built renderer/source-root variables used by `openDesktop`.
 3. **Contract:** create exactly four password accounts and immediately persist
    credentials in a private 0600 file; subsequent runs authenticate those same
-   IDs. Password accounts need not have an email, while
+   IDs. For a new role, try `qa1201{role}` first. Only an unredirected registration
+   `409` with `code=username_taken` permits a fresh random suffix, with three
+   total attempts. Keep the same password/display name and immediately persist
+   the successful username; saved credentials bypass registration. Other
+   failures must propagate without a renamed retry.
+   Password accounts need not have an email, while
    `POST /api/workspaces/{id}/members` requires one. To prepare source membership,
    create a one-use member share link and join through authenticated
    `POST /api/share-links/join`; do not invent email values or insert membership
