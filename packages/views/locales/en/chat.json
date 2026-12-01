@@ -257,5 +257,32 @@
     "messages_refresh_failed": "Could not refresh messages. Your current content is preserved.",
     "retry": "Retry",
     "retrying": "Retrying…"
+  },
+  "welcome": {
+    "title": "Start a conversation. Move work forward.",
+    "description": "Choose an agent to think through an idea, organize information, or work out your next step.",
+    "start": "Start a conversation",
+    "start_hint": "Choose an agent, share your goal, and take it from there.",
+    "features": {
+      "ideas": "Turn ideas into a plan",
+      "ideas_description": "Ask questions, compare approaches, and break down what to do next.",
+      "context": "Bring the context along",
+      "context_description": "Choose a project or attach files so your agent has the details it needs.",
+      "continue": "Pick up where you left off",
+      "continue_description": "Your conversations appear here, ready for follow-up questions and new details."
+    },
+    "example": {
+      "title": "From an idea to next steps",
+      "label": "Example",
+      "request": "Help me turn these notes into a plan for our new website.",
+      "attachment": "Website notes.md",
+      "agent": "AI agent",
+      "reply": "Let’s start with three things:",
+      "goal": "The audience and the main goal of the website",
+      "steps": "The pages, content, and work needed to launch",
+      "questions": "Open questions to resolve before building",
+      "follow_up": "Who is the website for, and what should visitors do first?",
+      "caption": "Share a rough idea to start. Add details as you go."
+    }
   }
 }

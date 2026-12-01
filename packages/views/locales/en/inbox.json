@@ -161,5 +161,30 @@
     "archived_load_failed": "Failed to load archived notifications",
     "snoozed_load_failed": "Could not load snoozed notifications",
     "source_context_retry_autonomy": "Retrying will not help: this agent's autonomy level does not allow it to create issues. Use \"Edit as advanced form\" to create the issue yourself and assign it to the agent."
+  },
+  "welcome": {
+    "title": "Updates that matter to you, in one place",
+    "description": "Assignments, mentions, and agent results arrive in your inbox. Keep working, then come back when there is something to follow up on.",
+    "open_issues": "View my issues",
+    "open_snoozed": "View snoozed",
+    "features": {
+      "progress": "Follow your work",
+      "progress_description": "See assignments and updates to the issues you follow.",
+      "respond": "Keep conversations moving",
+      "respond_description": "Open comments and mentions in context so you can pick up the discussion.",
+      "organize": "Handle updates at your pace",
+      "organize_description": "Mark updates as read, archive what is done, or snooze a reminder for later."
+    },
+    "example": {
+      "title": "Updates from your work",
+      "label": "Example notifications",
+      "assigned_title": "Refine the website homepage",
+      "assigned_body": "This issue has been assigned to you and is ready to work on.",
+      "mentioned_title": "Review the homepage design",
+      "mentioned_body": "A teammate mentioned you in a comment to ask for your feedback.",
+      "completed_title": "Summarize user interviews",
+      "completed_body": "Your agent has finished. The results are ready for you to review.",
+      "caption": "Open an update for context, then archive it when you are done."
+    }
   }
 }

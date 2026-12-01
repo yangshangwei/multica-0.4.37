@@ -91,6 +91,24 @@ function renderPicker(onStart = vi.fn(), directory = agents) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("NewChatButton", () => {
+  it("uses the labelled welcome action to select from the existing agent picker", async () => {
+    const onStart = vi.fn();
+    renderChat(<NewChatButton agents={agents} userId="user-1" onStart={onStart} label={enChat.welcome.start} />);
+    fireEvent.click(screen.getByRole("button", { name: enChat.welcome.start }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByText("Beta"));
+    expect(onStart).toHaveBeenCalledWith(agents[2]);
+  });
+
+  it("keeps the labelled action's single-agent runtime guard", () => {
+    const onStart = vi.fn();
+    const unbound = makeAgent({ id: "unbound", name: "Unbound", owner_id: "user-1", runtime_id: undefined });
+    renderChat(<NewChatButton agents={[unbound]} userId="user-1" onStart={onStart} label={enChat.welcome.start} />);
+    fireEvent.click(screen.getByRole("button", { name: enChat.welcome.start }));
+    expect(onStart).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("searches saved responsibilities and exposes the shared discovery categories", async () => {
     const { onStart } = renderPicker();
     const input = await screen.findByPlaceholderText("Search names or responsibilities...");

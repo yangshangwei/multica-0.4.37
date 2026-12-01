@@ -253,5 +253,32 @@
     "messages_refresh_failed": "无法刷新消息，已保留当前内容。",
     "retry": "重试",
     "retrying": "正在重试…"
+  },
+  "welcome": {
+    "title": "从一句话开始，和 AI 一起推进工作",
+    "description": "选择一个智能体，聊聊想法、整理资料，或一起想清楚下一步怎么做。",
+    "start": "开始对话",
+    "start_hint": "选好智能体，说清目标，就可以开始了。",
+    "features": {
+      "ideas": "把想法聊清楚",
+      "ideas_description": "提问、比较方案，把模糊的目标拆成可执行的步骤。",
+      "context": "带上项目和资料",
+      "context_description": "选择项目上下文，或附上文件，让智能体了解具体需求。",
+      "continue": "随时回来接着聊",
+      "continue_description": "对话会保存在这里，方便继续追问、补充信息和查看结果。"
+    },
+    "example": {
+      "title": "从想法到下一步",
+      "label": "对话示例",
+      "request": "帮我把这些想法整理成新网站的开发计划。",
+      "attachment": "网站需求.md",
+      "agent": "AI 智能体",
+      "reply": "可以，我们先梳理三件事：",
+      "goal": "网站面向谁，要解决什么问题",
+      "steps": "上线需要哪些页面、内容和开发工作",
+      "questions": "开始前还有哪些问题需要确认",
+      "follow_up": "你希望访客进入网站后，首先完成什么？",
+      "caption": "不必一开始就想好所有细节，边聊边补充。"
+    }
   }
 }
