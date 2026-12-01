@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition, collaborationKeys, executeCollaborationAction, isCollaborationDenied, parseCollaborationActionDraft, prepareCollaborationAction, useCollaborationPendingDrafts, useCollaborationStatusOptions,
   deriveCollaborationDetailState, collaborationCompletionTarget, useCollaborationDeliveryForm, collaborationCommentWithinByteLimit, collaborationDraftAttachmentsOptions, collaborationAttachmentsOptions,
@@ -6,12 +6,13 @@ import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition,
   type CollaborationInformationRepairBasis, type CollaborationInformationRepairContext,
   type CollaborationAction, type CollaborationActionIntent, type CollaborationAttachment, type CollaborationComment, type CollaborationDraft, type CollaborationIssue, type CollaborationRecipientAccount, type CollaborationScope, type CollaborationStatusAction } from "@multica/core/collaboration";
 import { Button } from "@multica/ui/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@multica/ui/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@multica/ui/components/ui/dropdown-menu";
 import { Input } from "@multica/ui/components/ui/input";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Textarea } from "@multica/ui/components/ui/textarea";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import { RichContent } from "../rich-content";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
@@ -32,16 +33,21 @@ type ActionName = CollaborationAction["action"];
 type RepairObservation = Pick<CollaborationInformationRepairContext, "context_version" | "active_request_id"> & { status_options_version: string };
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, onResultPrepared, onDiscuss, embedded = false, onDismiss, onApplied, onBusyChange }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, onResultPrepared, onDiscuss, embedded = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; onResultPrepared?: () => void; onDiscuss?: () => void;
-  embedded?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void;
+  embedded?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
   const { t } = useT("collaboration");
   const labels = useCollaborationLabels();
   const client = useQueryClient();
   const state = deriveCollaborationDetailState(issue, scope.userId);
-  const [selection, setSelection] = useState<{ action: ActionName } | null>(() => initialAction ? { action: initialAction } : null);
+  const informationOwner = JSON.stringify([scope.server, scope.userId, scope.apiScope, issue.id]);
+  const [informationDirty, setInformationDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const continueEditing = useRef<HTMLButtonElement>(null);
+  const dismissalTrigger = useRef<HTMLElement | null>(null);
+  const [selection, setSelection] = useState<{ action: ActionName; informationOwner?: string } | null>(() => initialAction ? { action: initialAction } : null);
   const selected = selection?.action;
   const [restored, setRestored] = useState<CollaborationAction | null>(null);
   const submitting = useRef(false);
@@ -51,6 +57,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const dialog = useRef<HTMLDivElement>(null);
   const [formBusy, setFormBusy] = useState(false);
   const dismiss = () => {
+    setConfirmDiscard(false); setInformationDirty(false);
     setSelection(null);
     onDismiss?.();
     if (embedded) recoverFocus(() => trigger.current, () => section.current);
@@ -63,7 +70,8 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       if (recovery) {
         const original = parseCollaborationActionDraft(draft);
         if (original.action !== "remove") {
-          setRestored(original); setSelection({ action: original.action });
+          setRestored(original); setInformationDirty(original.action === "request_information");
+          setSelection({ action: original.action, informationOwner });
         }
       }
     } });
@@ -100,8 +108,24 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   }, [resultFromComment, issue.id, locked, state.canSelfComplete, available, resetApply]);
   const actionLabel = (action: ActionName, isPrimary = false) => action === "complete" ? state.canAccept ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
     : action === "change_status" && isPrimary && ["backlog", "todo"].includes(issue.status_category) ? t(($) => $.delivery.start) : labels.action(action);
-  function select(action: ActionName, button: HTMLElement | null) { trigger.current = button; apply.reset(); setRestored(null); setSelection({ action }); }
-  const formOpen = selected !== undefined && issue.write_context != null && (available.includes(selected) || selected === "repair_information" && restored?.action === selected);
+  function select(action: ActionName, button: HTMLElement | null) { trigger.current = button; apply.reset(); setRestored(null); setInformationDirty(false); setConfirmDiscard(false); setSelection({ action, informationOwner }); }
+  const formOpen = selected !== undefined && issue.write_context != null && (available.includes(selected) || selected === "repair_information" && restored?.action === selected) &&
+    (selected !== "request_information" || selection?.informationOwner === informationOwner);
+  // A private unsent request belongs to this exact viewer/issue and live access.
+  // Hide it synchronously above, then forget it so restored access cannot revive it.
+  useEffect(() => {
+    if (selected === "request_information" && !formOpen) {
+      setSelection(null); setRestored(null); setInformationDirty(false); setConfirmDiscard(false);
+    }
+  }, [selected, formOpen]);
+  const requestDismiss = () => {
+    if (busy || confirmDiscard) return;
+    if (formOpen && selected === "request_information" && informationDirty && drafts.actions.length === 0) {
+      dismissalTrigger.current = document.activeElement instanceof HTMLElement && (dialog.current ?? section.current)?.contains(document.activeElement) ? document.activeElement : null;
+      setConfirmDiscard(true);
+    } else dismiss();
+  };
+  useImperativeHandle(dismissRef, () => requestDismiss);
   const feedback = <>
     {drafts.error && <p role="alert" className="text-body">{t(($) => $.workflow.storageError)}</p>}
     {apply.isPending && <p role="status" className="text-body">{t(($) => $.workflow.pending)}</p>}
@@ -111,7 +135,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     {!apply.isPending && drafts.actions.length > 0 && <div className="space-y-3"><p role="status" className="text-body">{t(($) => $.workflow.unknown)}</p>{drafts.actions.map((draft) =>
       <Button key={draft.requestId} data-workflow-recovery type="button" variant="outline" disabled={apply.isPending} className="pointer-coarse:min-h-11" onClick={(event) => { if (!selection) trigger.current = event.currentTarget; apply.mutate({ draft, recovery: true }); }}>{t(($) => $.workflow.recover)}</Button>)}</div>}
   </>;
-  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} feedback={feedback} onBusyChange={setFormBusy} close={dismiss} submit={async (intent, baseline) => {
+  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} feedback={feedback} onBusyChange={setFormBusy} onInput={() => setInformationDirty(true)} close={requestDismiss} submit={async (intent, baseline) => {
       if (submitting.current) return;
       submitting.current = true;
       try {
@@ -120,6 +144,17 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       } catch { /* The original saved intent is the recovery boundary. */ }
       finally { submitting.current = false; }
     }} /> : null;
+  const discardConfirmation = <AlertDialog open={formOpen && selected === "request_information" && confirmDiscard} onOpenChange={setConfirmDiscard}>
+          <AlertDialogContent initialFocus={() => continueEditing.current}
+            finalFocus={() => formOpen ? dismissalTrigger.current?.isConnected ? dismissalTrigger.current : (dialog.current ?? section.current)?.querySelector<HTMLElement>("[data-workflow-heading]") ?? false : false}>
+            <AlertDialogTitle>{t(($) => $.information.discard.title)}</AlertDialogTitle>
+            <AlertDialogDescription>{t(($) => $.information.discard.description)}</AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel ref={continueEditing} className="min-h-11">{t(($) => $.information.discard.continue)}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" className="min-h-11" onClick={dismiss}>{t(($) => $.information.discard.confirm)}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>;
   return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className="space-y-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
     <div className="flex min-w-0 flex-wrap items-start gap-2">
       {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
@@ -139,25 +174,27 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       finally { submitting.current = false; }
     }} />
     {!formOpen && feedback}
-    {embedded ? form : <Dialog open={formOpen} onOpenChange={(open) => { if (!open && !busy) dismiss(); }}>
+    {embedded ? <>{form}{discardConfirmation}</> : <Dialog open={formOpen} onOpenChange={(open) => { if (!open && !confirmDiscard) requestDismiss(); }}>
       <DialogContent ref={dialog} showCloseButton={!busy} closeLabel={t(($) => $.creation.close)}
         initialFocus={() => dialog.current?.querySelector<HTMLElement>("[data-workflow-heading]") ?? false}
         finalFocus={() => trigger.current?.isConnected && !trigger.current.matches(':disabled, [aria-disabled="true"]') ? trigger.current : section.current?.querySelector<HTMLElement>("[data-workflow-recovery]") ?? section.current}
         className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
         {form}
+        {discardConfirmation}
       </DialogContent>
     </Dialog>}
   </section>;
 }
 
-function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, feedback, onBusyChange, submit, close, startWork = false, resultFromComment, onResultPrepared }: {
+function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, onResultPrepared }: {
   scope: CollaborationScope; issue: CollaborationIssue; action: ActionName; initialStatus?: string; restoredAction?: CollaborationAction; locked: boolean;
-  opening: unknown; busy: boolean; modal: boolean; feedback: ReactNode; onBusyChange: (busy: boolean) => void;
+  opening: unknown; busy: boolean; modal: boolean; feedback: ReactNode; onBusyChange: (busy: boolean) => void; onInput: () => void;
   submit: (intent: CollaborationActionIntent, baseline: CollaborationIssue) => Promise<void>; close: () => void;
   startWork?: boolean; resultFromComment?: CollaborationComment | null; onResultPrepared?: () => void;
 }) {
   const { t } = useT("collaboration");
   const labels = useCollaborationLabels();
+  const locale = useLocale();
   const client = useQueryClient();
   const fieldId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -187,6 +224,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const [status, setStatus] = useState(initialStatus ?? (restoredAction && "expectedStatus" in restoredAction && ["request_information", "return_information", "repair_information"].includes(restoredAction.action) ? restoredAction.expectedStatus : ""));
   const [unblockCondition, setUnblockCondition] = useState(restoredAction?.action === "request_information" ? restoredAction.unblockCondition ?? "" : "");
   const [estimatedResolutionAt, setEstimatedResolutionAt] = useState(restoredAction?.action === "request_information" ? restoredAction.estimatedResolutionAt ?? "" : "");
+  const [estimateIncomplete, setEstimateIncomplete] = useState(false);
   const [repairBasis, setRepairBasis] = useState<CollaborationInformationRepairBasis | null>(restoredRepair?.informationRepair.basis ?? null);
   const [repairContext, setRepairContext] = useState<CollaborationInformationRepairContext | null>(null);
   const [repairObservation, setRepairObservation] = useState<RepairObservation | null>(() => restoredRepair ? {
@@ -280,10 +318,10 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     (action === "return_acceptance" ? note.trim() !== "" && !reasonTooLong : baselineState.canAccept);
   const completionReady = action !== "complete" || (deciding ? baselineState.canAccept : baselineState.canSelfComplete);
   const informationReady = action !== "return_information" || informationRequest !== null && informationRequestId === issue.current_information_request?.id;
-  const needsInformationMetadata = action === "request_information" && (baseline.information_workflow?.managed === true || unblockCondition !== "" || estimatedResolutionAt !== "");
+  const needsInformationMetadata = action === "request_information" && (baseline.information_workflow?.managed === true || unblockCondition !== "" || estimatedResolutionAt !== "" || estimateIncomplete);
   const informationReasonRequired = needsInformationMetadata || action === "repair_information";
   const informationReasonInvalid = informationReasonRequired && note !== "" && !collaborationInformationTextValid(note);
-  const metadataReady = !needsInformationMetadata || collaborationInformationTextValid(note) && collaborationInformationTextValid(unblockCondition) && CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success;
+  const metadataReady = !needsInformationMetadata || collaborationInformationTextValid(note) && collaborationInformationTextValid(unblockCondition) && !estimateIncomplete && CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success;
   const pendingRepair = repairContext?.pending_submission;
   const historicalRepair = repairContext?.historical_origin;
   const currentState = deriveCollaborationDetailState(issue, scope.userId);
@@ -294,6 +332,14 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     (currentState.primary === "repair_information" || currentState.secondary.includes("repair_information"));
   const ready = !locked && (!needsRecipient || recipient !== null) && (!needsStatus || (options.isSuccess && !options.isFetching && options.data.options.some((item) => item.key === chosenStatus))) &&
     editReady && sourceReady && iterationReady && resultReady && decisionReady && completionReady && informationReady && metadataReady && repairReady && (!needsResult || !staleBaseline) && (action !== "complete" || !completion.active || completion.binding !== null);
+  const informationMissing = action === "request_information" ? [
+    ...(!recipient ? [t(($) => $.workflow.recipient)] : []),
+    ...(needsStatus && !options.data?.options.some((item) => item.key === chosenStatus) ? [t(($) => $.detail.status)] : []),
+    ...(needsInformationMetadata && !collaborationInformationTextValid(note) ? [t(($) => $.information.metadata.reason)] : []),
+    ...(needsInformationMetadata && !collaborationInformationTextValid(unblockCondition) ? [t(($) => $.information.metadata.condition)] : []),
+    ...(needsInformationMetadata && (estimateIncomplete || !CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success) ? [t(($) => $.information.metadata.estimate)] : []),
+  ] : [];
+  const informationRequiredMark = <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>;
   const formLabel = action === "complete" ? deciding ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
     : startWork ? t(($) => $.delivery.start) : labels.action(action);
   const evidence = () => ({ deliveryDraftId: result.form.draftId, attachmentIds: [...result.form.selectedAttachmentIds],
@@ -320,11 +366,11 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       default: throw new Error("Unsupported collaboration action");
     }
   }
-  return <form aria-label={formLabel} onSubmit={(event) => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (ready) void submit(intent(), baseline); }} className="min-w-0 space-y-4">
+  return <form aria-label={formLabel} onInputCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onChangeCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onSubmit={(event) => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (ready) void submit(intent(), baseline); }} className="min-w-0 space-y-4">
     {modal ? <>
       <DialogTitle ref={heading} tabIndex={-1} data-workflow-heading className="pr-10 outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</DialogTitle>
       <DialogDescription className="[overflow-wrap:anywhere]">{issue.title}</DialogDescription>
-    </> : <h3 ref={heading} tabIndex={-1} className="rounded-sm text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</h3>}
+    </> : <h3 ref={heading} tabIndex={-1} data-workflow-heading className="rounded-sm text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</h3>}
     {feedback}
     <fieldset disabled={locked} className="min-w-0 space-y-4">
       {deciding && (submitted ? <CollaborationSubmissionRecord scope={scope} issueId={issue.id} submission={submitted} /> : <p className="text-body text-muted-foreground">{t(($) => $.delivery.unavailable)}</p>)}
@@ -335,9 +381,9 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {informationRequest.return_status_fallback === true && informationRequest.return_status && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.returnStatusFallback,
           { status: options.data?.options.find((item) => item.key === informationRequest.return_status)?.name ?? informationRequest.return_status })}</p>}
       </div>}
-      {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>
+      {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>{action === "request_information" && informationRequiredMark}
         <CollaborationAccountPicker scope={scope} context={{ kind: "issue", issueId: issue.id }} selected={recipient} label={t(($) => $.workflow.recipient)} disabled={locked}
-          onSelect={(person) => { recipientWasChosen.current = true; setRecipient(person); }} />
+          onSelect={(person) => { if (action === "request_information") onInput(); recipientWasChosen.current = true; setRecipient(person); }} />
         {recipient && <p role="status" className="text-body [overflow-wrap:anywhere]">{t(($) => $.workflow.confirmRecipient, { name: recipient.name })}</p>}
       </div>}
       {action === "repair_information" && <>
@@ -372,13 +418,13 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {options.isFetching ? <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
           : options.error && <CollaborationQueryState error={options.error} retry={() => void options.refetch()} />}
       </div>}
-      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>
+      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && informationRequiredMark}
         <Textarea id={`${fieldId}-note`} required={action === "return_acceptance" || informationReasonRequired} aria-invalid={reasonTooLong || informationReasonInvalid || undefined}
           aria-describedby={[informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} />
         {reasonTooLong && <p id={`${fieldId}-note-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.memory.tooLong, { max: 65_536 })}</p>}
         {informationReasonInvalid && <p id={`${fieldId}-note-invalid`} role="alert" className="text-caption text-destructive">{t(($) => $.information.metadata.invalidText)}</p>}
       </div>}
-      {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={needsInformationMetadata} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} />}
+      {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={needsInformationMetadata} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
       {needsResult && <>
         <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>
         <div className="space-y-2"><label htmlFor={`${fieldId}-result`} className="text-body">{t(($) => $.delivery.result)}</label>
@@ -446,7 +492,8 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         if (action === "return_acceptance" && !recipientWasChosen.current) setRecipient(issue.delivery?.current?.author ?? null);
         if (iterationId) setIterationRevision(sourceOptions?.iterations.find((item) => item.id === iterationId)?.revision);
       }}>{t(($) => $.fields.useCurrentVersion)}</Button></div>}
-    <div className="flex flex-wrap gap-2"><Button disabled={!ready} type="submit" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button><Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button></div>
+    {informationMissing.length > 0 && <p id={`${fieldId}-information-missing`} role="status" className="text-caption text-muted-foreground">{t(($) => $.information.metadata.completeFields, { fields: new Intl.ListFormat(locale).format(informationMissing) })}</p>}
+    <div className="flex flex-wrap gap-2"><Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button><Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button></div>
   </form>;
 }
 
