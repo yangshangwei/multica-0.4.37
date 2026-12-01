@@ -76,6 +76,8 @@ across task/viewer/server changes or authoritative permission loss.
 
 ### Hierarchy and role-specific actions
 
+Workflow status controls and read-only after-action/fallback summaries resolve built-in keys through `useCollaborationLabels().status(key, customName)`. Preserve custom server names and submitted keys. Do not fetch the source workspace status catalog: external collaborators may lack workspace membership. The shared Select receives localized `items` and uses the existing category StatusIcon; it must retain loading, unavailable-selection, keyboard and original-request recovery behavior. Status-only change/cancel/reopen dialogs use a compact width and trailing secondary/primary actions; result, information and editing forms retain their wider layout.
+
 The labelled task status uses the same source status as the workbench. Present
 the derived human stage as next-action guidance instead of giving two different
 values the same "Status" label. Workbench rows do not contain delivery or

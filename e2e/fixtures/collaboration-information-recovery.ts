@@ -1,3 +1,4 @@
+import { selectWorkflowStatus } from "./collaboration-human-workflow";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, type Browser, type Frame, type Locator, type Request, type Response, type TestInfo } from "@playwright/test";
 import { z } from "zod";
@@ -197,9 +198,14 @@ async function openForm(session: RecoverySession, fixture: InformationFixture, a
   expect(response.status()).toBe(200);
   const value = CollaborationStatusOptionsSchema.parse(raw); expect(value.action).toBe(action);
   const form = session.page.getByRole("form", { name, exact: true }); await expect(form).toBeVisible();
-  if (action === "repair_information") await expect(form.getByLabel("Status", { exact: true })).toHaveValue("");
+  if (action === "repair_information") await expect(form.getByRole("combobox", { name: "Status", exact: true })).toHaveText(/Choose a restoration status/);
   else if (action === "request_information" && baseline.information_workflow?.managed !== true) await expect(form.getByLabel("Status", { exact: true })).toHaveCount(0);
-  else await expect(form.getByLabel("Status", { exact: true })).toHaveValue(value.default_status);
+  else {
+    const label = value.options.find((option) => option.key === value.default_status)?.name;
+    const labels = { backlog: "Backlog", todo: "Todo", in_progress: "In progress", in_review: "In review", blocked: "Blocked", done: "Done", cancelled: "Cancelled" };
+    await expect(form.getByRole("combobox", { name: "Status after this action", exact: true }).locator('[data-slot="select-value"]'))
+      .toHaveText(labels[value.default_status as keyof typeof labels] ?? label ?? value.default_status);
+  }
   return { session, baseline, form, action, options: value };
 }
 
@@ -389,7 +395,7 @@ async function repair(fixture: InformationFixture, session: RecoverySession, bas
     if (session.actor.id === target.id) await opened.form.getByRole("button", { name: "Assign the repaired issue to me", exact: true }).click();
     else await selectHandoffRecipient(session.page, opened.form, target);
   }
-  await opened.form.getByLabel("Status", { exact: true }).selectOption(selected);
+  await selectWorkflowStatus(session.page, opened.form, selected, opened.options.options);
   await opened.form.getByLabel("Repair reason", { exact: true }).fill("Restore the actual information block explicitly before any later request.");
   const sent = await submitForm(fixture, opened, "information_repaired", loseReply);
   expect(sent.input).toMatchObject({ purpose: "information_repair", target_user_id: target.id, expected_status: selected,

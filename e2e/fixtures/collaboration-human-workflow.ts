@@ -1,7 +1,19 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Locator } from "@playwright/test";
 import type { CollaborationCommentReceipt, CollaborationIssue, CollaborationOperation } from "@multica/core/collaboration";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
+import { readFileSync } from "node:fs";
+
+export async function selectWorkflowStatus(page: Page, form: Locator, key: string, options: { key: string; name: string }[], locale = "en") {
+  const copy = JSON.parse(readFileSync(new URL(`../../packages/views/locales/${locale}/collaboration.json`, import.meta.url), "utf8"));
+  const label = copy.statuses[key] ?? options.find((option) => option.key === key)?.name ?? key;
+  const status = form.getByRole("combobox", { name: copy.detail.status, exact: true })
+    .or(form.getByRole("combobox", { name: copy.workflow.statusAfter, exact: true }));
+  await status.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+  await expect(status.locator('[data-slot="select-value"]')).toHaveText(label);
+}
+
 const gapIssuePath = (issueId: string) => `/api/collaboration/issues/${issueId}`;
 export function gapWorkflowObservations(issue: CollaborationIssue) {
   if (!issue.write_context) throw new Error("A workflow write requires the actor's current participant observations");
@@ -16,11 +28,11 @@ export async function submitResultThroughUI(page: Page, issueId: string, result:
   await action.click();
   const optionsResponse = await optionsPending;
   expect(optionsResponse.status()).toBe(200);
-  const options: { default_status: string; status_options_version: string } = await optionsResponse.json();
+  const options: { default_status: string; status_options_version: string; options: { key: string; name: string }[] } = await optionsResponse.json();
   const form = page.getByRole("form", { name: "Submit result", exact: true });
   await form.getByLabel("Result", { exact: true }).fill(result);
   await form.getByLabel("Basis", { exact: true }).fill(basis);
-  await form.getByLabel("Status", { exact: true }).selectOption(options.default_status);
+  await selectWorkflowStatus(page, form, options.default_status, options.options);
   const pending = page.waitForResponse((response) => new URL(response.url()).pathname === `${gapIssuePath(issueId)}/acceptance-submissions`
     && response.request().method() === "POST");
   await form.getByRole("button", { name: "Submit result", exact: true }).click();
@@ -47,10 +59,10 @@ export async function lifecycleThroughUI(page: Page, issueId: string, action: "c
   await actionButton.click();
   const optionsResponse = await optionsPending;
   expect(optionsResponse.status()).toBe(200);
-  const options: { default_status: string; status_options_version: string; options: { key: string; category: string }[] } = await optionsResponse.json();
+  const options: { default_status: string; status_options_version: string; options: { key: string; name: string; category: string }[] } = await optionsResponse.json();
   const form = page.locator("form").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
   if (submissionId) await expect(form.locator(`[data-submission-id="${submissionId}"]`)).toHaveCount(1);
-  await form.getByLabel("Status", { exact: true }).selectOption(options.default_status);
+  await selectWorkflowStatus(page, form, options.default_status, options.options);
   const pending = page.waitForResponse((response) => new URL(response.url()).pathname === `${gapIssuePath(issueId)}/lifecycle` && response.request().method() === "POST");
   await form.getByRole("button", { name: action === "complete" ? "Accept and complete" : "Confirm", exact: true }).click();
   const response = await pending;

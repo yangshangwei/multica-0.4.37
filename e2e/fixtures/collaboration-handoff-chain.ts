@@ -1,3 +1,4 @@
+import { selectWorkflowStatus } from "./collaboration-human-workflow";
 import { expect, type Frame, type Page, type Request } from "@playwright/test";
 import type { CollaborationIssue, CollaborationOperation, CollaborationStatusOptions } from "@multica/core/collaboration";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
@@ -56,12 +57,13 @@ export async function directedFormThroughUI(page: Page, issueId: string, action:
     await selectHandoffRecipient(page, form, recipient);
   }
   const simpleInformation = action === "request_information" && baseline.information_workflow?.managed !== true;
-  const select = form.getByLabel("Status", { exact: true });
+  const select = form.getByRole("combobox", { name: "Status after this action", exact: true });
   if (simpleInformation) await expect(select).toHaveCount(0);
   else {
-    await expect(select.locator("option")).toHaveCount(1);
-    await select.selectOption(options.default_status);
-    await expect(select).toHaveValue(options.default_status);
+    await select.click();
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await selectWorkflowStatus(page, form, options.default_status, options.options);
   }
   if (action === "return_information") {
     const request = baseline.current_information_request;

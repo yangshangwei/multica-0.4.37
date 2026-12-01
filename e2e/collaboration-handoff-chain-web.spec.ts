@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext } from "@playwright/test";
 import type { CollaborationIssue, CollaborationOperation, CollaborationStatusOptions } from "@multica/core/collaboration";
 import { assertLists, checkVisibleLists, handoffNotifications, seedOfflineHandoff, uiWorkflow, type HandoffActor, type HandoffSession } from "./fixtures/collaboration-offline-handoff";
 import { directedFormThroughUI } from "./fixtures/collaboration-handoff-chain";
-import { commentThroughUI, gapWorkflowObservations } from "./fixtures/collaboration-human-workflow";
+import { commentThroughUI, gapWorkflowObservations, selectWorkflowStatus } from "./fixtures/collaboration-human-workflow";
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
 
 test.use({ actionTimeout: 15_000, screenshot: "only-on-failure", trace: "retain-on-failure" });
@@ -147,7 +147,7 @@ test("Web directed handoff chain moves current todos with responsibility and onl
     const options: CollaborationStatusOptions = await optionsResponse.json();
     const completion = pSession.page.getByRole("form", { name: "Accept and complete", exact: true });
     await expect(completion.locator(`[data-submission-id="${submission.id}"]`)).toHaveCount(1);
-    await completion.getByLabel("Status", { exact: true }).selectOption(options.default_status);
+    await selectWorkflowStatus(pSession.page, completion, options.default_status, options.options);
     const completionPending = pSession.page.waitForResponse((response) => new URL(response.url()).pathname === `${root}/lifecycle` && response.request().method() === "POST");
     await completion.getByRole("button", { name: "Accept and complete", exact: true }).click();
     const completionResponse = await completionPending;

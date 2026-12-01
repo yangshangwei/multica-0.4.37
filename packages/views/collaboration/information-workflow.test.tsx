@@ -126,12 +126,13 @@ it("requires explicit repair basis, status and recipient before one atomic repai
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
   const form = screen.getByRole("form", { name: "Repair information block" });
   const status = within(form).getByRole("combobox", { name: "Status" });
-  await waitFor(() => expect(status).toHaveValue(""));
+  await waitFor(() => expect(status).toHaveTextContent("Choose a restoration status"));
   fireEvent.change(within(form).getByLabelText("Repair reason"), { target: { value: "Restore an available handler" } });
   await selectRecipient(user, form);
   const confirm = within(form).getByRole("button", { name: "Confirm" });
   expect(confirm).toBeDisabled();
-  await user.selectOptions(status, "todo");
+  await user.click(status);
+  await user.click(await screen.findByRole("option", { name: "Todo" }));
   expect(confirm).toBeDisabled();
   await user.click(within(form).getByRole("radio", { name: "Choose a working status" }));
   await waitFor(() => expect(confirm).toBeEnabled());
@@ -167,7 +168,8 @@ it("wires pending repair with closed generic capabilities to one explicit creato
   const form = screen.getByRole("form", { name: "Repair information block" });
   fireEvent.change(within(form).getByLabelText("Repair reason"), { target: { value: "Restore the exact pending submission" } });
   await user.click(within(form).getByRole("radio", { name: new RegExp("Restore this pending submission") }));
-  await user.selectOptions(within(form).getByRole("combobox", { name: "Status" }), "in_review");
+  await user.click(within(form).getByRole("combobox", { name: "Status" }));
+  await user.click(await screen.findByRole("option", { name: "In review" }));
   const confirm = within(form).getByRole("button", { name: "Confirm" });
   expect(confirm).toBeDisabled();
   await user.click(within(form).getByRole("button", { name: "Use the creator" }));
@@ -208,7 +210,8 @@ it("preserves the original repair after a recovered refusal and requires an expl
   let form = screen.getByRole("form", { name: "Repair information block" });
   fireEvent.change(within(form).getByLabelText("Repair reason"), { target: { value: "Keep the original repair reason" } });
   await selectRecipient(user, form);
-  await user.selectOptions(within(form).getByRole("combobox", { name: "Status" }), "todo");
+  await user.click(within(form).getByRole("combobox", { name: "Status" }));
+  await user.click(await screen.findByRole("option", { name: "Todo" }));
   await user.click(within(form).getByRole("radio", { name: "Choose a working status" }));
   await user.click(within(form).getByRole("button", { name: "Confirm" }));
   await within(form).findByRole("button", { name: "Check original result" });
@@ -219,7 +222,7 @@ it("preserves the original repair after a recovered refusal and requires an expl
   mount(true, { ...current, collaboration_revision: "9007199254740994", information_workflow: { ...current.information_workflow!, context_version: pendingContext.context_version } });
   await user.click(screen.getByRole("button", { name: "Check original result" }));
   form = await screen.findByRole("form", { name: "Repair information block" });
-  await waitFor(() => expect(within(form).getByRole("combobox", { name: "Status" })).toHaveValue("todo"));
+  await waitFor(() => expect(within(form).getByRole("combobox", { name: "Status" })).toHaveTextContent("Todo"));
   expect(within(form).getByLabelText("Repair reason")).toHaveValue("Keep the original repair reason");
   expect(within(form).getByText(context.context_version)).toBeInTheDocument();
   expect(form).toHaveTextContent(recipient);
@@ -227,10 +230,11 @@ it("preserves the original repair after a recovered refusal and requires an expl
   expect(fetch.mock.calls.filter(([url, init]) => new URL(url).pathname.endsWith("/handoffs") && init?.method === "POST")).toHaveLength(1);
   expect(fetch.mock.calls.find(([url]) => new URL(url).pathname.includes("/operations/"))?.[0]).toContain(`/operations/${original!.requestId}`);
   await user.click(within(form).getByRole("button", { name: "Keep input and use current version" }));
-  expect(within(form).getByRole("combobox", { name: "Status" })).toHaveValue("todo");
+  expect(within(form).getByRole("combobox", { name: "Status" })).toHaveTextContent("Todo");
   expect(within(form).getByLabelText("Repair reason")).toHaveValue("Keep the original repair reason");
   await user.click(within(form).getByRole("radio", { name: new RegExp("Restore this pending submission") }));
-  await user.selectOptions(within(form).getByRole("combobox", { name: "Status" }), "in_review");
+  await user.click(within(form).getByRole("combobox", { name: "Status" }));
+  await user.click(await screen.findByRole("option", { name: "In review" }));
   expect(within(form).getByRole("button", { name: "Confirm" })).toBeDisabled();
   await user.click(within(form).getByRole("button", { name: "Use the creator" }));
   await waitFor(() => expect(within(form).getByRole("button", { name: "Confirm" })).toBeEnabled());
@@ -253,6 +257,18 @@ function mockInformationForm() {
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   return fetch;
 }
+
+it("localizes the default information status without offering an unnecessary status choice", async () => {
+  mockInformationForm();
+  setApiInstance(new ApiClient("https://server.example"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(actor)} issue={informationIssue(false, { information_workflow: undefined })} /></QueryClientProvider>, { locale: "zh-Hans" });
+  await userEvent.click(screen.getByRole("button", { name: "请求补充信息" }));
+  const form = screen.getByRole("form", { name: "请求补充信息" });
+  expect(await within(form).findByText("操作后状态: 已阻塞")).toBeVisible();
+  expect(within(form).queryByRole("combobox", { name: "操作后状态" })).not.toBeInTheDocument();
+  expect(within(form).queryByText("Blocked")).not.toBeInTheDocument();
+});
 
 it.each([false, true])("ordinary information sends the note with optional reply time: %s", async timed => {
   const fetch = mockInformationForm();
