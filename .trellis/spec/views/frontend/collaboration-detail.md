@@ -78,9 +78,16 @@ details or consult the display summary when granting edit/execute/accept actions
 The public projection and fallback matrix live in
 [collaboration content](../../server/collaboration-content.md).
 
-Comment tools (mentions and attachments) are explicit compact toggles. The
-attachment picker stays mounted, and retained files/uploads/errors reveal it;
-hiding optional tools must never reset the composer or change send semantics.
+Comment tools retain compact mention and attachment toggles. Typing `@` at the
+caret also opens a bounded list below the textarea, filtered by the typed name.
+Candidates come only from this issue's authorized participants plus `@all` and
+its existing AI targets when policy is not manual. Keep the ordinary comment
+preflight and explicit AI confirmation unchanged. Mouse or arrow-key/Enter selection
+replaces only the active query with canonical mention Markdown and restores the
+caret before the preserved suffix. Escape dismisses the list; email addresses,
+existing mention labels and IME confirmation must not select a candidate.
+The attachment picker stays mounted, and retained files/uploads/errors reveal
+it; hiding optional tools must never reset the composer or change send semantics.
 
 An ordinary Publish click obtains the validated preflight and sends once if the
 captured draft UUID, text, parent, selected files, suppressions and execution

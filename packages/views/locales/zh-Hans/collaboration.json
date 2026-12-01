@@ -613,6 +613,7 @@
     "placeholder": "输入评论...",
     "mentions": "本任务的参与者与 AI 目标",
     "preview": "预览发送",
+    "noMentions": "没有匹配的提及对象。",
     "send": "发送评论",
     "recipients": "{{count}} 位通知接收人",
     "suppressed": "已取消 AI 触发",
