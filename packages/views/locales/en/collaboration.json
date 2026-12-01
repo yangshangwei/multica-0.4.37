@@ -368,7 +368,8 @@
   "composer": {
     "label": "Add comment",
     "placeholder": "Write a comment...",
-    "mentions": "Issue participants and AI targets",
+    "mentions": "Issue participants",
+    "noMentions": "No matching participants.",
     "send": "Send comment",
     "sent": "Comment confirmed.",
     "mention": "Mention",

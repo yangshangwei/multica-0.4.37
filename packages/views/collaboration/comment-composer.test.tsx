@@ -1,6 +1,6 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
@@ -19,6 +19,153 @@ afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); }
 const issue = parseCollaborationIssue({ human_delivery_version: 1, id, title: "Issue", description: "Body", status: "todo", status_category: "todo", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC" }, creator: account, handler: account,
   collaboration_revision: "1", lifecycle_epoch: "1", write_context: { participant_epoch: "2", account_epoch: "3" }, session: { id, queue_state: "paused", control_version: "1" },
   capabilities: { reference: true, read: true, comment: true, control_ai: false, submit_command: false, invite: false, transfer: false, remove_participants: false, leave: false, edit: false, edit_source_structure: false, reorder: false, change_status: false, complete: false, cancel: false, reopen: false, resolve_thread: false, react: false } })!;
+
+function renderMentionComposer(locale: "en" | "zh-Hans" = "en") {
+  setApiInstance(new ApiClient("https://server.example"));
+  const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ protocol_version: 2, issue_id: id,
+    participants: [account, { ...account, user_id: target, name: "张三" }], can_submit_commands: false, targets: [] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentComposer scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>, { locale });
+  return fetcher;
+}
+
+it("opens authorized suggestions on @ and inserts the keyboard choice without sending", async () => {
+  const fetcher = renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "Hello @");
+  expect(await screen.findByRole("listbox", { name: "Issue participants" })).toBeVisible();
+  expect(screen.getAllByRole("option")).toHaveLength(3);
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(input).toHaveValue(`Hello [@Participant](mention://member/${id}) `);
+  expect(input).toHaveFocus();
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.filter(([url]) => !new URL(url).pathname.endsWith("mention-targets"))).toEqual([]);
+});
+
+it("filters Chinese names and replaces only the query before the caret", async () => {
+  renderMentionComposer("zh-Hans");
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "添加评论" });
+  await user.type(input, "请@张，帮忙确认");
+  fireEvent.select(input, { target: { selectionStart: 3, selectionEnd: 3 } });
+  await user.click(await screen.findByRole("option", { name: "张三" }));
+  const prefix = `请[@张三](mention://member/${target}) `;
+  expect(input).toHaveValue(`${prefix}，帮忙确认`);
+  await waitFor(() => expect(input).toHaveFocus());
+  expect((input as HTMLTextAreaElement).selectionStart).toBe(prefix.length);
+  await user.keyboard("已检查");
+  expect(input).toHaveValue(`${prefix}已检查，帮忙确认`);
+});
+
+it("selects @all and dismisses suggestions with Escape or a moved caret", async () => {
+  renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "@all");
+  expect(await screen.findByRole("option", { name: "@all · All participants" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(input).toHaveValue("@all");
+  await user.keyboard("{Backspace}");
+  await screen.findByRole("listbox");
+  await user.keyboard("{Home}");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  await user.keyboard("{End}{Enter}");
+  expect(input).toHaveValue("[@all](mention://all/all) ");
+});
+
+it("does not autocomplete email addresses or canonical mention labels", async () => {
+  renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "person@example.com");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: `[@Participant](mention://member/${id})`, selectionStart: 5, selectionEnd: 5 } });
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it("keeps Escape dismissal through a delayed select until the caret or text changes", async () => {
+  renderMentionComposer();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  input.focus();
+  fireEvent.change(input, { target: { value: "@", selectionStart: 1, selectionEnd: 1 } });
+  await screen.findByRole("listbox");
+  fireEvent.keyDown(input, { key: "Escape" });
+  fireEvent.keyUp(input, { key: "Escape" });
+  // Chromium may deliver selectionchange after Escape's keyup. Reset React's
+  // cached native selection so this event reaches onSelect with the same caret.
+  fireEvent.focus(input);
+  fireEvent.select(input);
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: "@P", selectionStart: 2, selectionEnd: 2 } });
+  expect(await screen.findByRole("option", { name: "Participant" })).toBeVisible();
+});
+
+it("keeps controls stationary through pointer blur and dismisses after the outside click", async () => {
+  renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "@");
+  const list = await screen.findByRole("listbox");
+  const attachments = screen.getByRole("button", { name: "Attachments" });
+  fireEvent.mouseDown(attachments);
+  fireEvent.blur(input, { relatedTarget: attachments });
+  expect(list).toBeVisible();
+  fireEvent.mouseUp(attachments);
+  fireEvent.click(attachments);
+  expect(screen.getByLabelText("Attach files")).toBeVisible();
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it("dismisses suggestions when tabbing out without inserting a mention", async () => {
+  renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "@");
+  await screen.findByRole("listbox");
+  await user.tab();
+  expect(input).toHaveValue("@");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(input).not.toHaveFocus();
+});
+
+it("keeps unmatched text and does not use IME Enter to pick or send", async () => {
+  renderMentionComposer();
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "@nobody");
+  expect(await screen.findByText("No matching participants.")).toBeVisible();
+  expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  await user.clear(input);
+  await user.type(input, "@");
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "@张", selectionStart: 2, selectionEnd: 2 } });
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
+  expect(input).toHaveValue("@张");
+  fireEvent.compositionEnd(input);
+  await screen.findByRole("option", { name: "张三" });
+  await user.keyboard("{Enter}");
+  expect(input).toHaveValue(`[@张三](mention://member/${target}) `);
+});
+
+it("shows loading and recovers a failed target request without losing the draft", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  client.setDefaultOptions({ queries: { retry: false } });
+  let respond!: (value: Response) => void;
+  const fetcher = vi.fn().mockImplementationOnce(() => new Promise<Response>((resolve) => { respond = resolve; }))
+    .mockResolvedValue(new Response(JSON.stringify({ protocol_version: 2, issue_id: id, participants: [account], can_submit_commands: false, targets: [] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentComposer scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  const input = screen.getByRole("textbox", { name: "Add comment" });
+  await user.type(input, "Hi @Par");
+  expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  await act(async () => respond(new Response("Unavailable", { status: 500 })));
+  await user.click(await screen.findByRole("button", { name: "Refresh" }));
+  await user.click(await screen.findByRole("option", { name: "Participant" }));
+  expect(input).toHaveValue(`Hi [@Participant](mention://member/${id}) `);
+});
 
 it.each(["en", "zh-Hans"] as const)("shows and restores the concrete Agent reply identity in %s from the comment alone", async locale => {
   setApiInstance(new ApiClient("https://server.example"));

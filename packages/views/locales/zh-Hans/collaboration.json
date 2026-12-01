@@ -364,7 +364,8 @@
   "composer": {
     "label": "添加评论",
     "placeholder": "输入评论...",
-    "mentions": "本任务的参与者与 AI 目标",
+    "mentions": "本任务的参与者",
+    "noMentions": "没有匹配的参与者。",
     "send": "发送评论",
     "sent": "评论已确认。",
     "mention": "提及",
