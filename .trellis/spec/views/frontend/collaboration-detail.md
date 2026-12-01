@@ -37,19 +37,31 @@ and nonexistent daylight-saving times without silently shifting them; do not
 add a future-only constraint. The native input owns partially typed segments.
 Displaying or focusing a restored request must not rewrite its original offset
 or fractional-second precision. Only an actual edit replaces that retained
-string; restored intents remount the form. Keep the existing optional metadata
-pair and managed-request validation, including clearing the required time.
+string; restored intents remount the form. Managed requests keep full metadata
+validation, including clearing the required time.
 
 Canonical conversion coverage lives in `information-estimate.test.ts`; the
 field and workflow suites cover accessible wiring and original-intent recovery.
 
 ### Information request form feedback and dismissal
 
-Keep the conditional requirement visible: a managed request, or either supplied
-metadata field, requires a reason, unblock condition and estimated resolution
-time together. Label required fields visibly and describe the currently missing
-or invalid fields near the confirmation action. An untouched legacy request may
-still omit the complete metadata group; UI guidance must not change its contract.
+For a new ordinary request, show the recipient and required information-needed
+text. This text states what the recipient must supply; do not ask for a second
+unblock-condition description. Keep expected reply time optional in an expandable
+section, and use the server's valid default status without an ordinary status
+choice. If no valid default exists, expose the status choice instead of guessing.
+When a reply time is supplied, send the exact information-needed text as the
+unblock condition with the estimate; otherwise omit both metadata fields. This
+preserves the existing paired API/storage contract without inventing metadata.
+An invalid or partial native time blocks submission even while collapsed, and
+collapsing must not unmount or clear its input.
+
+Managed projects still expose reason, condition and estimate with their required
+markers. Restored requests with an independently recorded condition expose and
+retain their original fields rather than replacing the condition with the note.
+Keep original-key GET recovery unchanged. Use neutral missing-metadata copy:
+omitting an optional estimate on a new request does not make it an old request.
+Describe missing or invalid fields near confirmation for both form modes.
 
 Closing a request-information form with unsent input requires an explicit choice
 to continue editing or discard and close. Apply the same guard to the footer,

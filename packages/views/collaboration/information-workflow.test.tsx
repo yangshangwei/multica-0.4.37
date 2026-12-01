@@ -79,7 +79,7 @@ it("requires the managed information fields and submits the selected local time 
     unblock_condition: "Verify the original receipt", estimated_resolution_at: new Date(2026, 10, 20, 18, 0).toISOString() });
 });
 
-it("keeps a restored zoned estimate unchanged when resubmitting after a conflict", async () => {
+it.each([false, true])("keeps restored distinct condition and zoned estimate unchanged: managed=%s", async managed => {
   const originalEstimate = "2026-11-20T18:00:30.123456+08:00";
   const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
@@ -90,7 +90,7 @@ it("keeps a restored zoned estimate unchanged when resubmitting after a conflict
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   setApiInstance(new ApiClient("https://server.example"));
-  const issue = informationIssue(false);
+  const issue = informationIssue(false, managed ? {} : { information_workflow: undefined });
   saveCollaborationDraft(prepareCollaborationAction(collaborationScope(actor), issue, "00000000-0000-4000-8000-000000000008", {
     action: "request_information", targetUserId: issue.handler.user_id, expectedStatus: "blocked", statusOptionsVersion: "b".repeat(64),
     note: "Keep the original request", unblockCondition: "Verify the original receipt", estimatedResolutionAt: originalEstimate,
@@ -100,6 +100,8 @@ it("keeps a restored zoned estimate unchanged when resubmitting after a conflict
   await user.click(screen.getByRole("button", { name: "Check original result" }));
   const form = await screen.findByRole("form", { name: "Request information" });
   expect(within(form).getByLabelText("Estimated resolution time")).toHaveAttribute("type", "datetime-local");
+  expect(within(form).getByLabelText("Unblock condition")).toHaveValue("Verify the original receipt");
+  expect(within(form).getByLabelText("Reason")).toHaveValue("Keep the original request");
   const confirm = within(form).getByRole("button", { name: "Confirm" });
   await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
@@ -107,7 +109,7 @@ it("keeps a restored zoned estimate unchanged when resubmitting after a conflict
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   const writes = fetch.mock.calls.filter(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"));
   expect(writes).toHaveLength(1);
-  expect(JSON.parse(String(writes[0]?.[1]?.body)).estimated_resolution_at).toBe(originalEstimate);
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({ note: "Keep the original request", unblock_condition: "Verify the original receipt", estimated_resolution_at: originalEstimate });
 });
 
 it("requires explicit repair basis, status and recipient before one atomic repair", async () => {
@@ -252,42 +254,68 @@ function mockInformationForm() {
   return fetch;
 }
 
-it("keeps optional-pair guidance visible and explains missing requirements as fields change", async () => {
-  mockInformationForm();
+it.each([false, true])("ordinary information sends the note with optional reply time: %s", async timed => {
+  const fetch = mockInformationForm();
   mount(false, informationIssue(false, { information_workflow: undefined }));
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
   await selectRecipient(user, form);
   const confirm = within(form).getByRole("button", { name: "Confirm" });
-  await waitFor(() => expect(confirm).toBeEnabled());
-  expect(within(form).getByText(/If supplied, enter/)).toBeVisible();
-  const partialEstimate = within(form).getByLabelText("Estimated resolution time");
-  Object.defineProperty(partialEstimate, "validity", { configurable: true, value: { badInput: true } });
-  fireEvent.input(partialEstimate, { target: { value: "" } });
   expect(confirm).toBeDisabled();
-  expect(confirm).toHaveAccessibleDescription(/Estimated resolution time/);
-  Object.defineProperty(partialEstimate, "validity", { configurable: true, value: { badInput: false } });
-  fireEvent.input(partialEstimate, { target: { value: "" } });
+  expect(within(form).getByLabelText("Information needed")).toBeRequired();
+  expect(within(form).queryByLabelText("Unblock condition")).not.toBeInTheDocument();
+  expect(within(form).queryByLabelText("Status")).not.toBeInTheDocument();
+  const time = within(form).getByLabelText("Expected reply time");
+  expect(time).not.toBeVisible();
+  const note = "Please provide the original receipt and its verification result.";
+  fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: note } });
   expect(confirm).toBeEnabled();
-  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "Receipt verified" } });
-  expect(within(form).getByText(/Reason, unblock condition and estimated resolution time are required together/)).toBeVisible();
-  expect(within(form).getByLabelText("Reason")).toBeRequired();
-  expect(within(form).getByLabelText("Estimated resolution time")).toBeRequired();
+  if (timed) {
+    await user.click(within(form).getByText("Expected reply time (optional)"));
+    expect(time).toBeVisible();
+    fireEvent.change(time, { target: { value: "2026-12-02T09:00" } });
+    await user.click(within(form).getByText("Expected reply time (optional)"));
+    expect(time).not.toBeVisible();
+    expect(time).toHaveValue("2026-12-02T09:00");
+  }
+  await user.click(confirm);
+  await screen.findByText("Action confirmed.");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  const writes = fetch.mock.calls.filter(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"));
+  expect(writes).toHaveLength(1);
+  const input = JSON.parse(String(writes[0]?.[1]?.body));
+  expect(input).toMatchObject({ note, expected_status: "blocked", target_user_id: recipient });
+  if (timed) expect(input).toMatchObject({ unblock_condition: note, estimated_resolution_at: new Date(2026, 11, 2, 9).toISOString() });
+  else { expect(input).not.toHaveProperty("unblock_condition"); expect(input).not.toHaveProperty("estimated_resolution_at"); }
+});
+
+it("ordinary reply time validates partial input, preserves it when collapsed and allows clearing", async () => {
+  mockInformationForm(); mount(false, informationIssue(false, { information_workflow: undefined })); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  await selectRecipient(user, form);
+  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: " " } });
   expect(confirm).toBeDisabled();
-  expect(confirm).toHaveAccessibleDescription(/Reason.*Estimated resolution time/);
-  fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Need receipt" } });
-  expect(confirm).toHaveAccessibleDescription(/Estimated resolution time/);
-  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "2026-12-02T09:00" } });
+  fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: "Need the receipt" } });
   expect(confirm).toBeEnabled();
-  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: " " } });
+  await user.click(within(form).getByText("Expected reply time (optional)"));
+  const time = within(form).getByLabelText("Expected reply time");
+  Object.defineProperty(time, "validity", { configurable: true, value: { badInput: true } });
+  fireEvent.input(time, { target: { value: "" } });
+  expect(confirm).toBeDisabled(); expect(confirm).toHaveAccessibleDescription(/Expected reply time/);
+  await user.click(within(form).getByText("Expected reply time (optional)"));
   expect(confirm).toBeDisabled();
-  expect(confirm).toHaveAccessibleDescription(/Unblock condition/);
-  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "" } });
-  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "" } });
+  await user.click(within(form).getByText("Expected reply time (optional)"));
+  Object.defineProperty(time, "validity", { configurable: true, value: { badInput: false } });
+  fireEvent.change(time, { target: { value: "2026-12-02T09:00" } });
   expect(confirm).toBeEnabled();
-  expect(within(form).getByLabelText("Note")).not.toBeRequired();
-  expect(within(form).getByText(/If supplied, enter/)).toBeVisible();
+  await user.click(within(form).getByRole("button", { name: "Clear reply time" }));
+  expect(time).toHaveValue(""); expect(confirm).toBeEnabled();
+  fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: "x".repeat(4097) } });
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAccessibleDescription(/Information needed/);
 });
 
 it.each(["Close", "Escape", "X", "backdrop"])("protects edited information when dismissed with %s", async method => {
@@ -400,4 +428,57 @@ it("uses the same discard guard inside an embedded workflow", async () => {
   await user.click(within(form).getByRole("button", { name: "Close" }));
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard and close" }));
   await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
+});
+
+it("keeps ordinary status unavailable until the server options can be retried", async () => {
+  const fetch = mockInformationForm(); let invalid = true;
+  fetch.mockImplementation(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: invalid ? "missing" : "waiting-receipt", options: [{ key: "waiting-receipt", name: "Waiting for receipt", category: "blocked" }] });
+    if (url.pathname.endsWith("recipients/search")) return json(recipientPage());
+    throw new Error(`Unexpected status fallback path ${url.pathname}`);
+  });
+  mount(false, informationIssue(false, { information_workflow: undefined })); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  await selectRecipient(user, form);
+  fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: "Send receipt" } });
+  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  expect(confirm).toBeDisabled();
+  expect(within(form).getByLabelText("Status")).toBeVisible();
+  const retry = await within(form).findByRole("button", { name: "Refresh" });
+  invalid = false; await user.click(retry);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(within(form).queryByLabelText("Status")).not.toBeInTheDocument();
+});
+
+it("does not enrich a restored ordinary empty note until the user supplies it", async () => {
+  const fetch = mockInformationForm();
+  fetch.mockImplementation(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: "blocked", options: [{ key: "blocked", name: "Blocked", category: "blocked" }] });
+    if (url.pathname.includes("/operations/")) return json({ status: 409, code: "information_context_changed", collaboration_revision: "9007199254740994" });
+    if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_requested", collaboration_revision: "9007199254740995" });
+    throw new Error(`Unexpected empty recovery path ${url.pathname}`);
+  });
+  setApiInstance(new ApiClient("https://server.example"));
+  const issue = informationIssue(false, { information_workflow: undefined });
+  const requestId = "00000000-0000-4000-8000-000000000008";
+  saveCollaborationDraft(prepareCollaborationAction(collaborationScope(actor), issue, requestId, {
+    action: "request_information", targetUserId: issue.handler.user_id, expectedStatus: "blocked", statusOptionsVersion: "b".repeat(64), note: "",
+  }));
+  mount(false, issue); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Check original result" }));
+  const form = await screen.findByRole("form", { name: "Request information" });
+  const note = within(form).getByLabelText("Information needed");
+  expect(note).toHaveValue("");
+  expect(within(form).getByRole("button", { name: "Confirm" })).toBeDisabled();
+  expect(fetch.mock.calls.find(([url]) => new URL(url).pathname.includes("/operations/"))?.[0]).toContain(`/operations/${requestId}`);
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  fireEvent.change(note, { target: { value: "Original receipt needed" } });
+  await user.click(within(form).getByRole("button", { name: "Confirm" }));
+  await screen.findByText("Action confirmed.");
+  const body = JSON.parse(String(fetch.mock.calls.find(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"))?.[1]?.body));
+  expect(body.note).toBe("Original receipt needed");
+  expect(body).not.toHaveProperty("unblock_condition"); expect(body).not.toHaveProperty("estimated_resolution_at");
 });
