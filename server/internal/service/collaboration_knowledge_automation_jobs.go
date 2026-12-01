@@ -120,11 +120,11 @@ type knowledgeAutomationBatchResult struct {
 // This hook borrows the existing acceptance transaction, after its exact
 // completed event has been saved. It never locks the target knowledge counter.
 func enqueueAcceptedKnowledgeAutomation(ctx context.Context, t *collaborationWorkflowTx, acceptedSeq int64) error {
-	if t.deliveryDecision == nil || t.deliveryDecision.Kind != "accepted" || !t.access.Issue.ProjectID.Valid || t.session.QueueState != "closed" {
+	if t.deliveryDecision == nil || t.deliveryDecision.Kind != "accepted" || !t.access.Issue.ProjectID.Valid || t.access.StatusCategory != "done" {
 		return nil
 	}
 	state, err := t.q.GetKnowledgeSourceState(ctx, t.access.Issue.ID)
-	if err != nil || state.AiPolicy == "manual" {
+	if err != nil || state.AiPolicy.String == "manual" {
 		return err
 	}
 	policy, err := knowledgeEffectivePolicy(ctx, t.q, t.access.Issue.ProjectID, t.access.Issue.WorkspaceID)
@@ -362,7 +362,7 @@ func (s *CollaborationService) RetryKnowledgeAutomationJob(ctx context.Context, 
 		switch {
 		case state.LifecycleEpoch != job.ValidatedCloseEpoch || issue.ProjectID != job.ProjectID:
 			receipt.Code = "knowledge_source_changed"
-		case state.AiPolicy == "manual" || !policy.IsEnabled:
+		case state.AiPolicy.String == "manual" || !policy.IsEnabled:
 			receipt.Code = "knowledge_automation_disabled"
 		case job.ExecutionRevision == revision && (job.Phase == "review_pending" || job.Phase == "waiting_configuration"):
 			policyRevision, _ := knowledgeRevision(policy.Revision)

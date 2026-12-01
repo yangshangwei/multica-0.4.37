@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -368,37 +366,4 @@ func stageExecutionRouter(t *testing.T, background bool) (*httptest.Server, *han
 	}
 	stop := func() { server.Close(); cancel(); workers.Wait() }
 	return server, h, &stageExecutionController{source: source, svc: svc}, stop
-}
-
-func TestCollaborationStageExecutionHarness(t *testing.T) {
-	if os.Getenv("MULTICA_TEST_STAGE_HARNESS") != "1" {
-		t.Skip("dedicated coordinator-owned stage harness only")
-	}
-	for _, key := range []string{"RESEND_API_KEY", "SMTP_HOST", "GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY"} {
-		if strings.TrimSpace(os.Getenv(key)) != "" {
-			t.Fatal("stage harness requires isolated synthetic integration configuration")
-		}
-	}
-	api, _, controller, stop := stageExecutionRouter(t, true)
-	defer stop()
-	ready, _ := json.Marshal(map[string]any{"version": 1, "api_url": api.URL, "pid": os.Getpid()})
-	fmt.Println("COLLABORATION_STAGE_READY " + string(ready))
-	scanner := bufio.NewScanner(os.Stdin)
-	scanner.Buffer(make([]byte, 4096), 64<<10)
-	for scanner.Scan() {
-		raw := append([]byte(nil), scanner.Bytes()...)
-		reply := controller.handle(context.Background(), raw)
-		body, err := json.Marshal(reply)
-		if err != nil {
-			t.Fatal("stage control response encoding failed")
-		}
-		fmt.Println("COLLABORATION_STAGE_REPLY " + string(body))
-		p, err := decodeStageControl(raw)
-		if err == nil && p.Action == "shutdown" && reply.OK {
-			return
-		}
-	}
-	if scanner.Err() != nil {
-		t.Fatal("stage control input unavailable or oversized")
-	}
 }

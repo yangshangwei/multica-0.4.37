@@ -6,6 +6,9 @@ const creationDefaultMigration = "744_collaboration_creation_default"
 
 const creationDefaultSetup = `
 CREATE TABLE collaboration_execution_gate (LIKE public.collaboration_execution_gate INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+-- Reconstruct migration 744's historical schema inside this test-owned schema.
+-- The live schema keeps migration 890's permanent execution constraint.
+ALTER TABLE collaboration_execution_gate DROP CONSTRAINT collaboration_execution_retired;
 ALTER TABLE collaboration_execution_gate ALTER COLUMN creation_enabled SET DEFAULT false;
 CREATE TABLE admin_operation (kind text, target_kind text, result_code text, state text);
 INSERT INTO collaboration_execution_gate (id) VALUES (1);

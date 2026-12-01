@@ -17,10 +17,9 @@ import (
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
-// Gate actions a super administrator may apply from the console. Closing
-// execution is absent on purpose: E06 requires a durable freeze that stops
-// every active queue before the gate reads closed, and that scan does not exist
-// yet. Opening execution never writes any session or target active.
+// Creation actions remain available to super administrators. The legacy
+// open_execution value is recognized only to return the permanent retirement
+// refusal; no administrator can restore shared execution.
 const (
 	AdminCollaborationGateOpenCreation  = "open_creation"
 	AdminCollaborationGateCloseCreation = "close_creation"
@@ -54,8 +53,8 @@ func adminCollaborationGateAllows(gate db.CollaborationExecutionGate, action str
 	case AdminCollaborationGateCloseCreation:
 		return gate.CreationEnabled
 	case AdminCollaborationGateOpenExecution:
-		// A recorded freeze must finish its scan before execution can reopen.
-		return !gate.Enabled && !gate.FreezeOperationID.Valid
+		// Shared execution is permanently retired.
+		return false
 	}
 	return false
 }
@@ -63,14 +62,14 @@ func adminCollaborationGateAllows(gate db.CollaborationExecutionGate, action str
 func adminCollaborationGateView(scope pgtype.UUID, gate db.CollaborationExecutionGate, role string, now time.Time) AdminCollaborationGateView {
 	actions := []string{}
 	if role == PlatformRoleSuperAdmin {
-		for _, action := range []string{AdminCollaborationGateOpenCreation, AdminCollaborationGateCloseCreation, AdminCollaborationGateOpenExecution} {
+		for _, action := range []string{AdminCollaborationGateOpenCreation, AdminCollaborationGateCloseCreation} {
 			if adminCollaborationGateAllows(gate, action) {
 				actions = append(actions, action)
 			}
 		}
 	}
 	return AdminCollaborationGateView{Scope: util.UUIDToString(scope), AsOf: now.UTC().Format(time.RFC3339Nano),
-		CreationEnabled: gate.CreationEnabled, ExecutionEnabled: gate.Enabled, HostExecutionEnabled: gate.HostExecutionEnabled,
+		CreationEnabled: gate.CreationEnabled, ExecutionEnabled: false, HostExecutionEnabled: false,
 		ExecutionEpoch: strconv.FormatInt(gate.Epoch, 10), AllowedActions: actions}
 }
 
@@ -109,9 +108,8 @@ func (s *AdminCollaborationGateService) Get(ctx context.Context) (AdminCollabora
 type AdminCollaborationGateParams struct {
 	OrganizationID, IdempotencyKey pgtype.UUID
 	Action, Reason, RequestID      string
-	// ExpectedExecutionEpoch is the epoch the administrator saw, required by
-	// open_execution only. Every close raises the epoch, so a late or retried
-	// open cannot reopen execution that was closed after it was prepared.
+	// ExpectedExecutionEpoch preserves the legacy open_execution request shape
+	// before its retirement refusal. Creation actions never carry it.
 	ExpectedExecutionEpoch int64
 }
 
@@ -159,6 +157,9 @@ func (s *AdminCollaborationGateService) Change(ctx context.Context, p AdminColla
 	if err != nil {
 		return result, err
 	}
+	if p.Action == AdminCollaborationGateOpenExecution {
+		return result, platformError(http.StatusGone, collaborationAIRemoved, "Shared collaboration AI has been removed")
+	}
 	hash, err := adminCollaborationGateHash(p)
 	if err != nil {
 		return result, err
@@ -200,7 +201,7 @@ func (s *AdminCollaborationGateService) Change(ctx context.Context, p AdminColla
 		case AdminCollaborationGateOpenCreation, AdminCollaborationGateCloseCreation:
 			gate, err = q.SetCollaborationCreationEnabled(ctx, p.Action == AdminCollaborationGateOpenCreation)
 		case AdminCollaborationGateOpenExecution:
-			gate, err = q.OpenCollaborationExecution(ctx)
+			return result, platformError(http.StatusGone, collaborationAIRemoved, "Shared collaboration AI has been removed")
 		}
 		if err != nil {
 			return result, err

@@ -96,12 +96,10 @@ func TestCollaborationInformationChainReturnsLayerByLayer(t *testing.T) {
 	f.fx.InsertNoID(t, "iteration_participation", testutil.Cols{"workspace_id": f.workspace, "iteration_id": iid, "issue_id": f.issue.Issue.ID, "first_joined_at": time.Now(), "current_joined_at": time.Now()}, "iteration_id=$1 AND issue_id=$2", iid, f.issue.Issue.ID)
 	f.fx.Cleanup(t, `DELETE FROM iteration_event WHERE iteration_id=$1`, iid)
 	f.fx.Exec(t, `UPDATE issue SET current_iteration_id=$2 WHERE id=$1`, f.issue.Issue.ID, iid)
-	run := f.run(t, f.submit(t, f.handler, "running while people talk"), 1)
-	waiting := f.submit(t, f.creator, "queued while people talk")
 	developer, product, specialist := collaborationContext(f.handler), f.ctx, collaborationContext(f.outsider)
 
 	first, err := f.svc.RequestInformation(developer, handoffAsk(t, f, 1, f.creator, "Which locale wins?"))
-	if err != nil || first.Code != "information_requested" || first.CollaborationRevision != 2 || first.QueueState != "active" || first.ControlVersion != 1 {
+	if err != nil || first.Code != "information_requested" || first.CollaborationRevision != 2 || first.QueueState != "paused" || first.ControlVersion != 1 {
 		t.Fatalf("first request: %+v %v", first, err)
 	}
 	r1 := activeInformationRequest(t, f)
@@ -154,11 +152,8 @@ func TestCollaborationInformationChainReturnsLayerByLayer(t *testing.T) {
 	if _, err = f.svc.ReturnInformation(product, handoffReturn(t, f, 5, r1, "todo")); !collaborationErrorCode(err, "information_request_not_active") {
 		t.Fatalf("consumed request returned twice: %v", err)
 	}
-	// R11/AC26: none of these handoffs touched the queue or the running work.
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='waiting'`, waiting.CommandID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND queue_state='active' AND active_group_id=$2 AND control_version=1`, f.targetID, run.GroupID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND forced_disposition IS NULL AND claim_generation=1`, run.ID) != 1 {
-		t.Fatal("information handoffs changed queue or execution")
+	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1`, f.issue.SessionID) != 0 {
+		t.Fatal("human information handoffs created execution commands")
 	}
 	// Every other current participant hears of both returns; no actor notifies itself.
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_notification WHERE issue_id=$1 AND kind='information_returned' AND recipient_user_id=$2`, f.issue.Issue.ID, f.handler) != 2 ||
@@ -287,7 +282,7 @@ func TestCollaborationAcceptanceSubmissionReturnsOpenIssueToCreator(t *testing.T
 		t.Fatalf("creator cannot accept, or acceptance completed the issue: %+v", access)
 	}
 	former := mustAccess(t, f, collaborationContext(f.outsider))
-	if !former.Capabilities.ControlAI || !former.Capabilities.Comment || former.Capabilities.Transfer || former.Capabilities.SubmitAcceptance {
+	if former.Capabilities.ControlAI || !former.Capabilities.Comment || former.Capabilities.Transfer || former.Capabilities.SubmitAcceptance {
 		t.Fatalf("former handler rights: %+v", former.Capabilities)
 	}
 	// The creator handles a pending exact result; another submission cannot

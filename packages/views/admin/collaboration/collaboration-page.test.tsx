@@ -123,7 +123,7 @@ it("requires a reason and an explicit reachable successor, then records the froz
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "New task status" }), "in_progress");
   await userEvent.click(screen.getByRole("button", { name: "Confirm change" }));
   const result = await screen.findByRole("region", { name: "Recorded administration change" });
-  expect(within(result).getByText("Task reopened with execution paused")).toBeVisible();
+  expect(within(result).getByText("Task reopened")).toBeVisible();
   expect(within(result).getByText(en.collaboration.lifecycleNotice)).toBeVisible();
   expect(api.changeAdminCollaborationLifecycle).toHaveBeenCalledExactlyOnceWith(detail.issueId, {
     ...original.body, targetStatus: "in_progress", successorUserId: id(10),

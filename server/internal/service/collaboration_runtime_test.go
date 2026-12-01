@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -21,12 +22,14 @@ import (
 
 type managedCollaborationFixture struct {
 	*collaborationQueueFixture
-	runtime      db.AgentRuntime
-	grant        db.CollaborationGrant
-	binding      db.InstallationDaemonBinding
-	installation db.ManagedInstallation
-	daemonCtx    context.Context
-	gateEpoch    int64
+	runtime          db.AgentRuntime
+	grant            db.CollaborationGrant
+	binding          db.InstallationDaemonBinding
+	installation     db.ManagedInstallation
+	daemonCtx        context.Context
+	gateEpoch        int64
+	containment      string
+	historicalInputs []protocol.CollaborationRunInput
 }
 
 // This fixture establishes real persisted managed/owner-consent prerequisites.
@@ -78,18 +81,12 @@ func newManagedCollaborationFixture(t *testing.T, runtimeModes ...string) *manag
 	t.Setenv("MULTICA_AUTH_MODE", "password")
 	f.ctx = collaborationPasswordContext(util.MustParseUUID(f.creator), 1)
 	f.daemonCtx = auth.WithPasswordSession(context.Background(), auth.PasswordSession{UserID: f.creator, Version: 1, Kind: "daemon_token", WorkspaceID: f.workspace, DaemonID: daemon, BindingID: bindingID, BindingEpoch: 1})
-	registered, err := f.svc.RegisterTarget(f.ctx, CollaborationRegisterTargetParams{CollaborationQueueRequest: f.request(), Kind: collaboration.TargetAgent, ResourceID: util.MustParseUUID(agentID), ExpectedTargetSetVersion: 1,
-		Roster: []collaboration.TargetResource{{Role: "agent", AgentID: agentID, RuntimeID: runtimeID, ExecutionWorkspaceID: f.workspace, OwnerUserID: f.creator}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.targetID = registered.TargetID
-	consented, err := f.svc.ConsentTargetResource(f.ctx, CollaborationConsentParams{CollaborationQueueRequest: f.request(), TargetID: f.targetID, AgentID: util.MustParseUUID(agentID), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1,
-		Identity: CollaborationResourceIdentity{Kind: "managed", InstallationID: util.MustParseUUID(inst), BindingID: util.MustParseUUID(bindingID), BindingEpoch: 1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.grant, err = f.svc.Queries.GetCollaborationGrant(f.ctx, consented.GrantID)
+
+	// Imported historical resource identity; production registration is retired.
+	roster, _ := json.Marshal([]collaboration.TargetResource{{Role: "agent", AgentID: agentID, RuntimeID: runtimeID, ExecutionWorkspaceID: f.workspace, OwnerUserID: f.creator}})
+	f.targetID = util.MustParseUUID(f.fx.Insert(t, "collaboration_target", testutil.Cols{"session_id": issue.SessionID, "kind": "agent", "resource_id": agentID, "roster": roster, "configuration_fingerprint": strings.Repeat("a", 64)}))
+	grantID := f.fx.Insert(t, "collaboration_grant", testutil.Cols{"issue_id": issue.Issue.ID, "target_id": f.targetID, "config_version": 1, "role": "agent", "owner_user_id": f.creator, "owner_auth_epoch": 1, "execution_workspace_id": f.workspace, "agent_id": agentID, "runtime_id": runtimeID, "identity_kind": "managed", "installation_id": inst, "binding_id": bindingID, "binding_epoch": 1, "target_epoch": 1, "owner_participant_epoch": 1, "configuration_fingerprint": strings.Repeat("a", 64)})
+	f.grant, err = f.svc.Queries.GetCollaborationGrant(f.ctx, util.MustParseUUID(grantID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,9 +107,7 @@ func newManagedCollaborationFixture(t *testing.T, runtimeModes ...string) *manag
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.gateEpoch = gate.Epoch + 1
-	f.fx.Exec(t, `UPDATE collaboration_execution_gate SET enabled=true,epoch=$1 WHERE id=1`, f.gateEpoch)
-	f.fx.Cleanup(t, `UPDATE collaboration_execution_gate SET enabled=$1,epoch=$2 WHERE id=1`, gate.Enabled, gate.Epoch)
+	f.gateEpoch = gate.Epoch
 	f.fx.Cleanup(t, `DELETE FROM collaboration_group_input i USING collaboration_channel ch WHERE i.channel_id=ch.id AND ch.session_id=$1`, issue.SessionID)
 	f.fx.Cleanup(t, `DELETE FROM collaboration_group_dependency d USING collaboration_command c WHERE d.command_id=c.id AND c.session_id=$1`, issue.SessionID)
 	f.fx.Cleanup(t, `DELETE FROM collaboration_execution_group WHERE session_id=$1`, issue.SessionID)
@@ -121,186 +116,59 @@ func newManagedCollaborationFixture(t *testing.T, runtimeModes ...string) *manag
 
 func (f *managedCollaborationFixture) submitManaged(t *testing.T, user, body string) CollaborationQueueReceipt {
 	t.Helper()
-	target := queueTarget(t, f.collaborationQueueFixture, f.targetID)
-	r, err := f.svc.SubmitCommand(collaborationPasswordContext(util.MustParseUUID(user), 1), CollaborationSubmitCommandParams{CollaborationQueueRequest: f.request(), TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: target.TargetEpoch, ExpectedConfigVersion: target.ConfigVersion, Content: body})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return f.collaborationQueueFixture.submit(t, user, body)
 }
 
 func (f *managedCollaborationFixture) resumeManaged(t *testing.T) {
 	t.Helper()
-	_, err := f.svc.ResumeQueue(f.ctx, CollaborationResumeQueueParams{CollaborationStopQueueParams: f.issueControl(t), ExpectedExecutionEpoch: f.gateEpoch})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Historical fixture only; no production resume call.
 }
 
 func (f *managedCollaborationFixture) claimManaged(t *testing.T) (pgtype.UUID, protocol.CollaborationRunClaimRequest, protocol.CollaborationRunClaimResponse) {
 	t.Helper()
-	list, err := f.svc.ListRuntimeRuns(f.daemonCtx, f.runtime.ID)
-	if err != nil || len(list.RunIDs) != 1 {
-		t.Fatalf("one admitted runtime candidate: %+v %v", list, err)
-	}
-	id := util.MustParseUUID(list.RunIDs[0])
-	p := protocol.CollaborationRunClaimRequest{ProtocolVersion: protocol.CollaborationRuntimeProtocolVersion, DeploymentID: auth.ManagedDeploymentID(), InstallationID: util.UUIDToString(f.installation.ID), RuntimeID: util.UUIDToString(f.runtime.ID), BindingID: util.UUIDToString(f.binding.ID), BindingEpoch: strconv.FormatInt(f.binding.BindingEpoch, 10), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	claim, err := f.svc.ClaimRuntimeRun(f.daemonCtx, id, p)
+	var command, batch pgtype.UUID
+	f.fx.QueryRow(t, `SELECT id,batch_id FROM collaboration_command WHERE session_id=$1 AND state='waiting' ORDER BY seq LIMIT 1`, f.issue.SessionID).Scan(&command, &batch)
+	run := seedCollaborationGroupRun(t, f.fx, f.issue.SessionID, CollaborationQueueReceipt{CommandID: command, BatchID: batch}, 0)
+	inputs, err := f.svc.Queries.ListCollaborationBatchInputs(f.ctx, batch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return id, p, claim
+	frozen := []protocol.CollaborationRunInput{}
+	for _, input := range inputs {
+		frozen = append(frozen, protocol.CollaborationRunInput{CommandID: util.UUIDToString(input.ID), AuthorUserID: util.UUIDToString(input.AuthorUserID), ParticipantEpoch: strconv.FormatInt(input.ParticipantEpoch, 10), AccountEpoch: strconv.FormatInt(input.AuthorAuthEpoch, 10), LifecycleEpoch: strconv.FormatInt(input.LifecycleEpoch, 10), Body: input.Content, AttachmentIDs: []string{}})
+	}
+	raw, _ := json.Marshal(frozen)
+	f.historicalInputs = frozen
+	if f.containment == protocol.CollaborationContainmentHostProcessSupervision {
+		raw = nil
+	}
+	mode := f.containment
+	if mode == "" {
+		mode = protocol.CollaborationContainmentLinuxPIDNamespace
+	}
+	f.fx.Exec(t, `UPDATE collaboration_run SET containment=$5,resource_owner_user_id=$2,deployment_id=$3,leader_turn=1,progress_state='preparing',prompt_snapshot=$4 WHERE id=$1`, run.ID, f.creator, auth.ManagedDeploymentID(), raw, mode)
+	run, err = f.svc.Queries.GetCollaborationRuntimeRun(f.ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, hash, err := newCollaborationCapability(CollaborationTerminationTokenPrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := collaborationRunIdentity(run, f.issue.Issue.ID)
+	encoded, _ := json.Marshal(identity)
+	f.fx.Insert(t, "collaboration_termination", testutil.Cols{"issue_id": f.issue.Issue.ID, "run_id": run.ID, "fence": run.Fence, "launch_nonce": run.LaunchNonce, "deployment_id": run.DeploymentID, "installation_id": run.InstallationID, "identity_kind": "managed", "public_key": make([]byte, 32), "token_hash": hash, "runtime_identity": encoded})
+	seedControlReservation(t, f.collaborationQueueFixture, run)
+	p := protocol.CollaborationRunClaimRequest{ProtocolVersion: protocol.CollaborationRuntimeProtocolVersion, DeploymentID: auth.ManagedDeploymentID(), InstallationID: util.UUIDToString(f.installation.ID), RuntimeID: util.UUIDToString(f.runtime.ID), BindingID: util.UUIDToString(f.binding.ID), BindingEpoch: "1", Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
+	_, err = f.svc.Queries.CreateCollaborationBusinessEvent(f.ctx, db.CreateCollaborationBusinessEventParams{IssueID: f.issue.Issue.ID, RunID: run.ID, EventID: "resource", Kind: "resource_snapshot", Payload: []byte(`{"provider":"codex","account_source":"runtime_configuration"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return run.ID, p, protocol.CollaborationRunClaimResponse{Identity: identity, Inputs: frozen, AgentID: util.UUIDToString(run.AgentID), ResourceOwnerID: f.creator, ExecutionWorkspaceID: f.workspace, TerminationToken: token}
+
 }
 
 func managedProof(identity protocol.CollaborationRunIdentity, nonce string) protocol.CollaborationRunProof {
 	zero := 0
 	return protocol.CollaborationRunProof{ReceiptID: uuid.NewString(), Identity: identity, LastAuthorizedAttemptSeq: "1", SealedAttemptSeq: "1", AttemptNonce: nonce, State: "exited_proven", Containment: protocol.CollaborationContainmentLinuxPIDNamespace, ExitCode: &zero}
-}
-
-func TestCollaborationManagedRuntimeBatchProofAndExactReplay(t *testing.T) {
-	f := newManagedCollaborationFixture(t)
-	one := f.submitManaged(t, f.creator, "first author")
-	two := f.submitManaged(t, f.handler, "second author")
-	f.resumeManaged(t)
-	runID, request, claim := f.claimManaged(t)
-	if len(claim.Inputs) != 2 || claim.Inputs[0].AuthorUserID == claim.Inputs[1].AuthorUserID || one.BatchID != two.BatchID {
-		t.Fatal("batch authorization lost a human author")
-	}
-	replay, err := f.svc.ClaimRuntimeRun(f.daemonCtx, runID, request)
-	if err != nil || replay.TerminationToken != claim.TerminationToken || replay.Identity != claim.Identity {
-		t.Fatalf("claim replay changed launch/proof capability: %v", err)
-	}
-	p := protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	permitReplay, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, p)
-	if err != nil || permitReplay.BusinessToken != permit.BusinessToken {
-		t.Fatalf("permit replay rotated its capability: %v", err)
-	}
-	replay, err = f.svc.ClaimRuntimeRun(f.daemonCtx, runID, request)
-	if err != nil || replay.TerminationToken != claim.TerminationToken {
-		t.Fatalf("claim replay after permit stranded termination: %v", err)
-	}
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, protocol.CollaborationRunOutcome{Identity: claim.Identity, EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: p.AttemptNonce, Outcome: "success", Body: "private batch result"}); err != nil {
-		t.Fatal(err)
-	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_runtime_reservation WHERE run_id=$1 AND released_at IS NULL`, runID) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND settled_at IS NULL`, runID) != 1 {
-		t.Fatal("business outcome released a live process reservation")
-	}
-	proof := managedProof(claim.Identity, p.AttemptNonce)
-	accepted, err := f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, proof)
-	if err != nil || !accepted.Accepted {
-		t.Fatalf("sealed proof: %+v %v", accepted, err)
-	}
-	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, proof); err != nil {
-		t.Fatal(err)
-	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE batch_id=$1 AND state='succeeded'`, one.BatchID) != 2 || f.fx.Count(t, `SELECT count(*) FROM collaboration_runtime_reservation WHERE run_id=$1 AND released_at IS NOT NULL`, runID) != 1 {
-		t.Fatal("proof did not atomically settle the whole batch and release its reservation")
-	}
-	stored, err := f.svc.Queries.GetCollaborationTermination(f.ctx, runID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(stored.TokenCiphertext) == claim.TerminationToken || json.Valid(stored.TokenCiphertext) {
-		t.Fatal("termination replay material was stored as plaintext")
-	}
-}
-
-func TestCollaborationManagedStopProofPreservesFreshResumeIntent(t *testing.T) {
-	f := newManagedCollaborationFixture(t)
-	f.submitManaged(t, f.creator, "first batch")
-	f.resumeManaged(t)
-	runID, _, claim := f.claimManaged(t)
-	p := protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	if _, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, p); err != nil {
-		t.Fatal(err)
-	}
-	next := f.submitManaged(t, f.handler, "queued followup")
-	run, err := f.svc.Queries.GetCollaborationRuntimeRun(f.ctx, runID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := queueTarget(t, f.collaborationQueueFixture, f.targetID)
-	if _, err = f.svc.StopQueue(f.ctx, f.stopParams(run, target.ControlVersion)); err != nil {
-		t.Fatal(err)
-	}
-	intent, err := f.svc.RuntimeStopIntent(context.Background(), runID, claim.TerminationToken)
-	if err != nil || !intent.StopRequested || intent.Identity != claim.Identity {
-		t.Fatalf("stop intent lost its historical launch identity: %+v %v", intent, err)
-	}
-	resume := CollaborationResumeQueueParams{CollaborationStopQueueParams: CollaborationStopQueueParams{CollaborationQueueRequest: f.request(), Scope: collaboration.ControlTarget, Targets: []CollaborationTargetControl{targetControl(queueTarget(t, f.collaborationQueueFixture, f.targetID))}}, ExpectedExecutionEpoch: f.gateEpoch}
-	if _, err = f.svc.ResumeQueue(f.ctx, resume); !collaborationErrorCode(err, "stop_unconfirmed") {
-		t.Fatalf("resume skipped proof: %v", err)
-	}
-	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, p.AttemptNonce)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.ResumeQueue(f.ctx, resume); !collaborationErrorCode(err, "stop_unconfirmed") {
-		t.Fatalf("old refused request became a deferred resume: %v", err)
-	}
-	resume.RequestID = uuid.NewString()
-	resume.Targets = []CollaborationTargetControl{targetControl(queueTarget(t, f.collaborationQueueFixture, f.targetID))}
-	if _, err = f.svc.ResumeQueue(f.ctx, resume); err != nil {
-		t.Fatal(err)
-	}
-	newID, _, newClaim := f.claimManaged(t)
-	if newID == runID || newClaim.Identity.LaunchNonce == claim.Identity.LaunchNonce || newClaim.Identity.BatchID != util.UUIDToString(next.BatchID) {
-		t.Fatal("explicit resume revived the stopped run instead of starting its waiting batch")
-	}
-}
-
-func TestCollaborationTerminationSurvivesOwnerAndRuntimeRemoval(t *testing.T) {
-	f := newManagedCollaborationFixture(t)
-	f.submitManaged(t, f.creator, "must retain narrow proof authority")
-	f.resumeManaged(t)
-	runID, _, claim := f.claimManaged(t)
-	p := protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.RevokeGrant(f.ctx, CollaborationRevokeGrantParams{CollaborationQueueRequest: f.request(), GrantID: f.grant.ID, ExpectedGrantEpoch: 1}); err != nil {
-		t.Fatal(err)
-	}
-	f.fx.Exec(t, `UPDATE "user" SET disabled_at=now() WHERE id=$1`, f.creator)
-	f.fx.Exec(t, `UPDATE agent SET runtime_id=NULL WHERE runtime_id=$1`, f.runtime.ID)
-	f.fx.Exec(t, `DELETE FROM agent_runtime WHERE id=$1`, f.runtime.ID)
-	f.fx.Exec(t, `DELETE FROM collaboration_grant WHERE id=$1`, f.grant.ID)
-	if _, err = f.svc.PermitRuntimeRun(f.daemonCtx, runID, p); err == nil {
-		t.Fatal("revoked runtime obtained another permit")
-	}
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, protocol.CollaborationRunOutcome{Identity: claim.Identity, EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: p.AttemptNonce, Outcome: "success", Body: "late private output"}); err == nil {
-		t.Fatal("revocation allowed late private output")
-	}
-	intent, err := f.svc.RuntimeStopIntent(context.Background(), runID, claim.TerminationToken)
-	if err != nil || !intent.StopRequested {
-		t.Fatalf("resource cleanup removed narrow stop authority: %v", err)
-	}
-	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, p.AttemptNonce)); err != nil {
-		t.Fatalf("revoked owner/runtime stranded a sealed proof: %v", err)
-	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND forced_disposition='stopped' AND proof_state='exited_proven' AND recording_incomplete AND settled_at IS NOT NULL`, runID) != 1 {
-		t.Fatal("late proof lost forced disposition or pretended missing business output was success")
-	}
-}
-
-func TestCollaborationRemovalOfNonRootBatchAuthorStopsRun(t *testing.T) {
-	f := newManagedCollaborationFixture(t)
-	f.submitManaged(t, f.creator, "root author")
-	f.submitManaged(t, f.handler, "second author")
-	f.resumeManaged(t)
-	runID, _, claim := f.claimManaged(t)
-	if _, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}); err != nil {
-		t.Fatal(err)
-	}
-	_, err := f.svc.RemoveParticipant(f.ctx, CollaborationParticipantParams{CollaborationWorkflowRequest: CollaborationWorkflowRequest{CollaborationQueueRequest: f.request(), ExpectedCollaborationRevision: 1}, TargetUserID: util.MustParseUUID(f.handler)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND forced_disposition='stopped' AND settled_at IS NULL`, runID) != 1 {
-		t.Fatal("removing a non-root batch author left their accepted input executing")
-	}
 }

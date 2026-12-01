@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient } from "../api/client";
@@ -10,7 +11,6 @@ import { collaborationKeys, collaborationScope } from "./access";
 import { deliveryCompletionScope } from "../issues/completion";
 import { collaborationCompletionCandidatesOptions, collaborationCompletionKeys } from "./completion-queries";
 import { eraseCollaborationStageSource } from "./stage-source-cache";
-import { collaborationStageKeys } from "./stage-queries";
 
 vi.mock("../auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -39,7 +39,7 @@ it.each(["off", "observe", "enforce"])("keeps stage-incomplete %s previews non-a
 it("requires actual source candidates and correlates normal/admin preview routes without ordinary endpoint fallback", async () => {
   const value = preview();
   const input = { source_issue_id: value.source_issue_id, approval_id: value.observation.approval_id, target: value.authorization_binding.target };
-  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(value))); vi.stubGlobal("fetch", fetch);
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(value))); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://api.example.test");
   const result = await api.previewCollaborationCompletion(value.issue_id, input);
   expect(result.state).toBe("available");
@@ -52,14 +52,14 @@ it("requires actual source candidates and correlates normal/admin preview routes
 });
 it("treats structured source denial and an absent old route as unavailable rather than empty successful evidence", async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found" }), { status: 404 })).mockResolvedValueOnce(new Response("not found", { status: 404 }));
-  vi.stubGlobal("fetch", fetch); const api = new ApiClient("https://api.example.test"), value = preview();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch)); const api = new ApiClient("https://api.example.test"), value = preview();
   expect((await api.listCollaborationCompletionCandidates(value.issue_id, value.source_issue_id)).state).toBe("denied");
   expect((await api.listCollaborationCompletionCandidates(value.issue_id, value.source_issue_id)).state).toBe("unavailable");
 });
 it("does not log an administrative completion source cursor or private error body", async () => {
   const log = vi.fn(), sourceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const api = new ApiClient("https://api.example.test", { logger: { debug: log, info: log, warn: log, error: log } });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "delivery_completion_denied", error: "PRIVATE_ARTIFACT_ERROR" }), { status: 403 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "delivery_completion_denied", error: "PRIVATE_ARTIFACT_ERROR" }), { status: 403 }))));
   await api.listCollaborationCompletionCandidates(preview().issue_id, sourceId, { cursor: "PRIVATE_CURSOR" }, { admin: true });
   const output = JSON.stringify(log.mock.calls);
   expect(output).not.toContain(sourceId); expect(output).not.toContain("PRIVATE_CURSOR"); expect(output).not.toContain("PRIVATE_ARTIFACT_ERROR");
@@ -97,7 +97,7 @@ it("source denial also erases completion observations while keeping original aut
 });
 
 it.each([404, 405])("keeps an absent completion route (%s) unavailable without declaring source denial", async (status) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("route unavailable", { status })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response("route unavailable", { status }))));
   const api = new ApiClient("https://api.example.test"), value = preview();
   await expect(api.listCollaborationCompletionCandidates(value.issue_id, value.source_issue_id)).resolves.toEqual({ state: "unavailable", code: null });
 });
@@ -110,18 +110,18 @@ it.each(["repeated cursor", "oversized requested page"])("rejects malformed comp
     source_issue_revision: value.source_issue_revision, project_id: value.project_id, checked_at: value.checked_at,
     items: kind === "repeated cursor" ? [] : [item, { ...item, approval_id: "00000000-0000-4000-8000-000000000002" }],
     next_cursor: kind === "repeated cursor" ? "original-cursor" : null, has_more: kind === "repeated cursor" };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(response))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify(response)))));
   const api = new ApiClient("https://api.example.test");
   await expect(api.listCollaborationCompletionCandidates(value.issue_id, value.source_issue_id, { limit: 1, cursor: "original-cursor" }))
     .resolves.toEqual({ state: "unavailable", code: null });
 });
 
 it.each([false, true])("source cache changes only after an explicit completion denial: %s", async (denied) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(denied ? JSON.stringify({ code: "not_found" }) : "route unavailable", { status: 404 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(denied ? JSON.stringify({ code: "not_found" }) : "route unavailable", { status: 404 }))));
   setApiInstance(new ApiClient("https://api.example.test"));
   const client = new QueryClient(), scope = collaborationScope(id);
   const completion = { ...deliveryCompletionScope(id, id, id), adminOrganizationId: "00000000-0000-4000-8000-000000000009" };
-  const key = collaborationStageKeys.codeCandidate(scope, id, "00000000-0000-4000-8000-000000000004", id);
+  const key = [...collaborationKeys.issue(scope, id), "stage", "code-candidate", id, "00000000-0000-4000-8000-000000000004"];
   const prior = { retained: "previously readable source" };
   try {
     client.setQueryData(key, prior);

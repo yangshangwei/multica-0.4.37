@@ -47,15 +47,10 @@ it("keeps result basis/source snapshot separate from the concurrently mounted di
   expect(remounted.result.current.form).toMatchObject({ content: "", basis: "", sourceCommentId: null });
 });
 
-it("adopts a prepared shared comment into an untouched composer and preserves later edits", () => {
+it("shares human comment edits without reviving retired execution fields", () => {
   const composer = renderHook(() => useCollaborationDeliveryForm(scope, "comment"));
-  const preparation = renderHook(() => useCollaborationDeliveryForm(scope, "comment"));
-  const testSubject = { candidate_id: scope.context.issueId, candidate_version: "1", candidate_digest: "a".repeat(64) };
-  act(() => preparation.result.current.update({ testSubject }));
-  expect(composer.result.current.form.testSubject).toEqual(testSubject);
-  expect(composer.result.current.form.draftId).toBe(preparation.result.current.form.draftId);
-  act(() => composer.result.current.update({ content: "Existing input" }));
-  act(() => preparation.result.current.update({ testSubject: undefined }));
-  expect(composer.result.current.form.content).toBe("Existing input");
-  expect(composer.result.current.form.testSubject).toBeUndefined();
+  const second = renderHook(() => useCollaborationDeliveryForm(scope, "comment"));
+  act(() => second.result.current.update({ content: "Existing discussion" }));
+  expect(composer.result.current.form.content).toBe("Existing discussion");
+  expect(composer.result.current.form).not.toHaveProperty("testSubject");
 });

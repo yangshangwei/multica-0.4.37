@@ -4,7 +4,7 @@ import { test, expect, type Page, type Request } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
 import { selectHandoffRecipient } from "./fixtures/collaboration-offline-handoff";
 import { revealCollaborationDisclosure, revealCollaborationMentions } from "./fixtures/collaboration-disclosures";
-import { leaveThroughUI } from "./fixtures/collaboration-control-gaps";
+import { leaveThroughUI } from "./fixtures/collaboration-human-workflow";
 import type { CollaborationIssue } from "@multica/core/collaboration";
 
 // Public creation remains gated. These disposable database records prove the
@@ -24,7 +24,7 @@ async function authenticatePage(page: Page, token: string) {
   }, token);
 }
 
-test("Web workbench keeps account scope through comments, uncertain cancellation, handoff and revocation", async ({ page, browser }, testInfo) => {
+test("Web workbench keeps account scope through comments, handoff and revocation", async ({ page, browser }, testInfo) => {
   test.setTimeout(120_000);
   test.skip(!apiUrl || !databaseUrl || !process.env.NEXT_PUBLIC_API_URL,
     "Requires an explicitly isolated collaboration API/database and production Web build");
@@ -49,7 +49,7 @@ test("Web workbench keeps account scope through comments, uncertain cancellation
   const recipientAccount = await recipient.requestJSON<{ id: string }>("/api/me");
   expect(await recipient.getWorkspaces()).toEqual([]);
   const created: { id: string; title: string } = await source.createIssue(`Browser shared issue ${key}`, { description: "Shared description for the account-only workbench." });
-  const commandId = randomUUID(), targetId = randomUUID(), agentId = randomUUID(), channelId = randomUUID(), batchId = randomUUID(), eventId = randomUUID();
+  const eventId = randomUUID();
   const db = new pg.Client(databaseUrl);
   await db.connect();
   try {
@@ -57,18 +57,9 @@ test("Web workbench keeps account scope through comments, uncertain cancellation
     await db.query("INSERT INTO collaboration_account_fence (user_id) SELECT unnest($1::uuid[]) ON CONFLICT DO NOTHING", [[owner.id, actor.id]]);
     await db.query("UPDATE issue SET assignee_type='member', assignee_id=$2 WHERE id=$1", [created.id, actor.id]);
     await db.query("INSERT INTO issue_collaboration (issue_id) VALUES ($1)", [created.id]);
-    const session = await db.query<{ id: string }>("INSERT INTO collaboration_session (issue_id,event_seq) VALUES ($1,1) RETURNING id", [created.id]);
-    const sessionId = session.rows[0]!.id;
+    await db.query("INSERT INTO collaboration_session (issue_id,event_seq) VALUES ($1,1)", [created.id]);
     await db.query("INSERT INTO issue_participant (issue_id,user_id) SELECT $1,unnest($2::uuid[])", [created.id, [owner.id, actor.id]]);
     await db.query("INSERT INTO collaboration_event (id,issue_id,event_seq,actor_user_id,kind,payload) VALUES ($1,$2,1,$3,'created','{}')", [eventId, created.id, owner.id]);
-    await db.query("INSERT INTO collaboration_channel (id,session_id,root_agent_id,next_batch_seq,next_command_seq,pause_reason) VALUES ($1,$2,$3,2,2,'fixture_paused')", [channelId, sessionId, agentId]);
-    // No agent, runtime, grant or executable exists. R45 cancellation must work
-    // even for an unavailable target. Preserve a valid historical roster so
-    // missing resources are unavailable, rather than corrupting the catalogue.
-    const roster = [{ role: "agent", agent_id: agentId, runtime_id: randomUUID(), execution_workspace_id: workspace.id, owner_user_id: owner.id }];
-    await db.query("INSERT INTO collaboration_target (id,session_id,kind,resource_id,roster,channel_id,pause_reason) VALUES ($1,$2,'agent',$3,$5::jsonb,$4,'fixture_paused')", [targetId, sessionId, agentId, channelId, JSON.stringify(roster)]);
-    await db.query("INSERT INTO collaboration_batch (id,session_id,channel_id,effective_target_id,seq) VALUES ($1,$2,$3,$4,1)", [batchId, sessionId, channelId, targetId]);
-    await db.query("INSERT INTO collaboration_command (id,session_id,target_id,input_event_id,channel_id,batch_id,seq,author_user_id,participant_epoch,author_auth_epoch,lifecycle_epoch,content) VALUES ($1,$2,$3,$4,$5,$6,1,$7,1,1,1,'Test-owned waiting input')", [commandId, sessionId, targetId, eventId, channelId, batchId, actor.id]);
     await db.query("COMMIT");
   } catch (error) { await db.query("ROLLBACK"); throw error; }
   finally { await db.end(); }
@@ -85,7 +76,7 @@ test("Web workbench keeps account scope through comments, uncertain cancellation
     await seed.query("INSERT INTO comment (issue_id,workspace_id,author_type,author_id,content,type,dispatch_eligible) SELECT $1,$2,'member',$3,'History fixture ' || value,'comment',false FROM generate_series(1,101) value", [created.id, workspace.id, owner.id]);
   } finally { await seed.end(); }
   expect(await viewer.requestJSON(`/api/collaboration/issues/${created.id}/activity`)).toMatchObject({ issue_id: created.id });
-  expect(await viewer.requestJSON(`/api/collaboration/issues/${created.id}`)).toMatchObject({ capabilities: { control_ai: true, submit_command: false } });
+  expect(await viewer.requestJSON(`/api/collaboration/issues/${created.id}`)).toMatchObject({ capabilities: { control_ai: false, submit_command: false } });
   expect(await viewer.requestJSON(`/api/collaboration/issues/${created.id}/mention-targets`)).toMatchObject({
     participants: expect.arrayContaining([expect.objectContaining({ user_id: owner.id, name: "Browser source owner" })]), targets: [],
   });
@@ -102,29 +93,9 @@ test("Web workbench keeps account scope through comments, uncertain cancellation
   await expect(page.getByRole("heading", { name: created.title, exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Collaboration | Multica");
 
-  let cancelKey = "", cancelPosts = 0;
-  await page.route(`**/api/collaboration/issues/${created.id}/commands/${commandId}/cancel`, async (route) => {
-    cancelPosts += 1;
-    cancelKey = route.request().headers()["idempotency-key"] ?? "";
-    const response = await route.fetch();
-    expect(response.status()).toBe(200);
-    await route.abort("failed");
-  });
-  await page.getByRole("button", { name: "Cancel waiting input 1" }).click();
-  await expect(page.getByText(/The result is not confirmed/)).toBeVisible();
-  expect(cancelKey).not.toBe("");
-  await page.reload();
-  const recovered = page.waitForResponse((response) => response.url().includes(`/commands/operations/${cancelKey}`) && response.request().method() === "GET");
-  await page.getByRole("button", { name: "Check original result" }).click();
-  expect((await recovered).status()).toBe(200);
-  await expect(page.getByText("Waiting input cancelled.")).toBeVisible();
-  expect(cancelPosts).toBe(1);
-
   await page.getByLabel("Add comment", { exact: true }).fill("Browser comment ");
   await revealCollaborationMentions(page.getByRole("form", { name: "Comments", exact: true }));
   await page.getByRole("button", { name: "Browser source owner", exact: true }).click();
-  await page.getByRole("button", { name: "Preview delivery" }).click();
-  await expect(page.getByText("1 notification recipients")).toBeVisible();
   await page.getByRole("button", { name: "Send comment" }).click();
   await expect(page.getByText("Comment confirmed.")).toBeVisible();
 
@@ -340,7 +311,7 @@ test("Web stale lifecycle conflict immediately reports refusal and preserves inp
     await revealCollaborationDisclosure(page, "More actions");
     await expect(page.getByRole("button", { name: "Reopen issue", exact: true }).or(page.getByRole("menuitem", { name: "Reopen issue", exact: true }))).toBeVisible();
     const final = await creator.requestJSON<CollaborationIssue>(`/api/collaboration/issues/${issue.id}`);
-    expect(final).toMatchObject({ id: issue.id, status: "done", handler: { user_id: creatorAccount.id }, execution: { commands: [], groups: [], runs: [] },
+    expect(final).toMatchObject({ id: issue.id, status: "done", handler: { user_id: creatorAccount.id }, capabilities: { control_ai: false, submit_command: false },
       delivery: { current: null, latest: { id: submission.id, author_user_id: handlerAccount.id,
         decision: { kind: "accepted", submission_id: submission.id, actor_user_id: creatorAccount.id } } } });
     expect(await creator.countIssueDispatches(issue.id)).toBe(0);
@@ -352,7 +323,7 @@ test("Web stale lifecycle conflict immediately reports refusal and preserves inp
       externalWorkspaceId: external.id, originalKey, freshKey, initialRevision: issue.collaboration_revision,
       originalRevision: beforeCompletion.collaboration_revision, currentRevision: latest.collaboration_revision, submissionId: submission.id, concurrentLeaveRequestId: left.requestId,
       refusedStatus: refused.status(), refusedBody, committedStatus: committed.status(), lifecyclePosts: lifecyclePosts.length,
-      operationReads, finalStatus: final.status, unexpectedRuns: final.execution!.runs.length, pageErrors: errors }, null, 2), contentType: "application/json" });
+      operationReads, finalStatus: final.status, ordinaryDispatches: await creator.countIssueDispatches(issue.id), pageErrors: errors }, null, 2), contentType: "application/json" });
   } finally {
     releaseOriginal();
     await handlerContext.close();

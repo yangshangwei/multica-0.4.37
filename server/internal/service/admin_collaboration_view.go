@@ -155,10 +155,10 @@ func (s *AdminCollaborationService) GetIssue(ctx context.Context, organization, 
 		}
 		out.Actions = make([]CollaborationStatusOptions, 0, 2)
 		var actions []string
-		if row.QueueState == "closed" && collaboration.TerminalCategory(row.StatusCategory) {
+		if collaboration.TerminalCategory(row.StatusCategory) {
 			actions = []string{"reopen"}
 			out.SuccessorRequired = out.Handler.Disabled
-		} else if (row.QueueState == "active" || row.QueueState == "paused") && collaboration.NonterminalCategory(row.StatusCategory) {
+		} else if collaboration.NonterminalCategory(row.StatusCategory) {
 			actions = []string{"complete", "cancel"}
 		}
 		catalog, err := q.ListIssueStatusEntries(ctx, db.ListIssueStatusEntriesParams{WorkspaceID: row.SourceWorkspaceID, IncludeArchived: true})
@@ -205,7 +205,7 @@ func (s *AdminCollaborationService) ReopenCandidates(ctx context.Context, organi
 		if !issue.Creator.Disabled {
 			return platformError(409, "creator_not_disabled", "Only a disabled creator permits lifecycle administration")
 		}
-		if row.QueueState != "closed" || !collaboration.TerminalCategory(row.StatusCategory) || !issue.Handler.Disabled {
+		if !collaboration.TerminalCategory(row.StatusCategory) || !issue.Handler.Disabled {
 			return platformError(409, "successor_not_required", "Candidates are available only for a closed collaboration with both accounts disabled")
 		}
 		out.IssueID, out.CollaborationRevision = issueID, row.CollaborationRevision
@@ -264,12 +264,8 @@ func loadAdminCollaborationReceipt(ctx context.Context, q *db.Queries, op db.Adm
 		return out, platformError(503, "admin_operation_unavailable", "The original administration result is unavailable")
 	}
 	out = stored.Result
-	expectedQueue := "closed"
-	if action == "reopen" {
-		expectedQueue = "paused"
-	}
 	if out.IssueID != op.TargetID || out.RequestID != util.UUIDToString(op.IdempotencyKey) || out.Action != action || out.Code != op.ResultCode ||
-		out.CollaborationRevision < 1 || out.ControlVersion < 1 || out.QueueState != expectedQueue || out.UnsettledRuns < 0 ||
+		out.CollaborationRevision < 1 || out.ControlVersion < 1 || (out.QueueState != "closed" && out.QueueState != "paused" && out.QueueState != "active") || out.UnsettledRuns < 0 ||
 		out.PreviousStatus == "" || out.Status == "" || !out.CreatorUserID.Valid || !out.PreviousHandlerUserID.Valid || !out.HandlerUserID.Valid ||
 		(action != "reopen" && out.HandlerUserID != out.PreviousHandlerUserID) {
 		return AdminCollaborationReceipt{}, platformError(503, "admin_operation_unavailable", "The original administration result is unavailable")

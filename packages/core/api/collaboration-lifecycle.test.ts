@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient, ApiError } from "./client";
 import { setSchemaLogger } from "./schema";
@@ -66,7 +67,7 @@ afterEach(() => {
 it.each(writes)("sends $name using the captured versions, status, digest and key", async ({ invoke, method, route, body }) => {
   setCurrentWorkspace("unrelated-workspace", issueId);
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(receipt));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   client.setToken("test-only-token");
   await expect(invoke(client)).resolves.toEqual(receipt);
@@ -85,7 +86,7 @@ it.each(writes)("sends $name using the captured versions, status, digest and key
 
 it("keeps the lifecycle POST method when caller options contain unrelated transport fields", async () => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(receipt));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const options = { signal: new AbortController().signal, method: "PATCH" as const };
   await client.changeCollaborationLifecycle(issueId, { ...input, action: "complete" }, options);
@@ -104,7 +105,7 @@ it.each([
   setCurrentWorkspace("unrelated-workspace", issueId);
   const options = { ...statusOptions, action, options: [{ ...statusOptions.options[0], category }] };
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(options));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   await expect(client.getCollaborationStatusOptions(issueId, action)).resolves.toEqual(options);
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -118,14 +119,14 @@ it.each([
 });
 
 it("does not accept options for a different action", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ...statusOptions, action: "reopen" })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ ...statusOptions, action: "reopen" }))));
   const client = new ApiClient("https://api.example.test");
   await expect(client.getCollaborationStatusOptions(issueId, "change_status")).resolves.toBeNull();
 });
 
 it("keeps status options a GET when caller options contain unrelated transport fields", async () => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(statusOptions));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const options = { signal: new AbortController().signal, method: "POST", body: "PRIVATE_BODY" };
   await client.getCollaborationStatusOptions(issueId, "change_status", options);
@@ -141,7 +142,7 @@ it.each(writes)("preserves the literal stale $name intent after a fresh-options 
   const errorBody = { error: "PRIVATE_ERROR", code: "status_options_changed", collaboration_revision: "9007199254740999", status_options: freshOptions };
   const error = vi.fn();
   const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(errorBody, 409)));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, error } });
   const result = invoke(client);
   await expect(result).rejects.toBeInstanceOf(ApiError);
@@ -161,7 +162,7 @@ it.each(writes)("preserves the literal stale $name intent after a fresh-options 
 
 it("retains current options supplied with an original operation recovery receipt", async () => {
   const original = { code: "status_options_changed", collaboration_revision: "9007199254740993", status_options: statusOptions };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(original)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse(original))));
   const client = new ApiClient("https://api.example.test");
   await expect(client.getCollaborationOperation(issueId, input.requestId)).resolves.toEqual(original);
 });
@@ -173,7 +174,7 @@ it.each(operations)("marks malformed $name responses unavailable without logging
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response("PRIVATE_INVALID_JSON"))
     .mockResolvedValueOnce(jsonResponse({ code: "PRIVATE_CODE", default_status: "PRIVATE_STATUS" }));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   await expect(invoke(client)).resolves.toBeNull();
   await expect(invoke(client)).resolves.toBeNull();
@@ -186,7 +187,7 @@ it.each(operations)("discards $name data after an account change during body par
   const parsing = deferred<void>();
   const response = new Response();
   vi.spyOn(response, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const client = new ApiClient("https://api.example.test");
   client.setToken("first-account");
   const result = expect(invoke(client)).rejects.toMatchObject({ name: "AbortError" });
@@ -201,7 +202,7 @@ it.each(operations)("forwards caller cancellation through $name body parsing", a
   const parsing = deferred<void>();
   const response = new Response();
   vi.spyOn(response, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const client = new ApiClient("https://api.example.test");
   const controller = new AbortController();
   const result = expect(invoke(client, controller.signal)).rejects.toMatchObject({ name: "AbortError" });

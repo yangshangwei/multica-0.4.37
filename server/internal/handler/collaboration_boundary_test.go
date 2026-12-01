@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/testutil"
@@ -56,7 +57,7 @@ func TestSystemStatusWriterSkipsCollaborationIssue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load collaboration issue: %v", err)
 	}
-	if _, _, changed, err := service.WriteIssueStatus(ctx, testHandler.TxStarter, testHandler.Queries, issue, "done", "pull_request_close_aggregate", allow, nil, nil); err != nil || changed {
+	if _, _, changed, err := service.WriteIssueStatus(ctx, testHandler.TxStarter, testHandler.Queries, issue, "done", "pull_request_close_aggregate", allow, nil); err != nil || changed {
 		t.Fatalf("system writer moved a collaboration issue: changed=%v err=%v", changed, err)
 	}
 	var status string
@@ -71,7 +72,7 @@ func TestSystemStatusWriterSkipsCollaborationIssue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load ordinary issue: %v", err)
 	}
-	if _, updated, changed, err := service.WriteIssueStatus(ctx, testHandler.TxStarter, testHandler.Queries, issue, "done", "pull_request_close_aggregate", allow, nil, nil); err != nil || !changed || updated.Status != "done" {
+	if _, updated, changed, err := service.WriteIssueStatus(ctx, testHandler.TxStarter, testHandler.Queries, issue, "done", "pull_request_close_aggregate", allow, nil); err != nil || !changed || updated.Status != "done" {
 		t.Fatalf("ordinary issue not advanced: changed=%v status=%s err=%v", changed, updated.Status, err)
 	}
 }
@@ -165,31 +166,13 @@ func TestWorkspaceWithCollaborationHistoryCannotBeDeleted(t *testing.T) {
 			binding := fx.Insert(t, "collaboration_runtime_enrollment", testutil.Cols{"deployment_id": auth.ManagedDeploymentID(), "owner_user_id": external,
 				"execution_workspace_id": execution, "runtime_id": runtime, "installation_id": installation, "public_key": make([]byte, 32)})
 
-			// Persist actual offer/adoption/owner consent without granting the
-			// source organizer membership in the private execution workspace.
-			offerBody := switchHTTPBody()
-			offerBody["execution_workspace_id"], offerBody["kind"], offerBody["resource_id"] = execution, "agent", agent
-			offerBody["roster"] = []map[string]string{{"role": "agent", "agent_id": agent, "runtime_id": runtime, "owner_user_id": external, "execution_workspace_id": execution}}
-			var offered, adopted, consented service.CollaborationQueueReceipt
-			testutil.Call(t, h.OfferCollaborationResource, collaborationContentRequest(http.MethodPost, issue, "", external, uuid.NewString(), offerBody)).Want(http.StatusCreated).JSON(&offered)
-			if offered.OfferID == nil {
-				t.Fatal("retained resource offer missing its identity")
-			}
-			adoptBody := switchHTTPBody()
-			adoptBody["expected_offer_version"], adoptBody["expected_target_set_version"] = "1", "1"
-			testutil.Call(t, h.AdoptCollaborationResourceOffer, withURLParams(collaborationContentRequest(http.MethodPost, issue, "", testUserID, uuid.NewString(), adoptBody),
-				"offerId", *offered.OfferID)).Want(http.StatusCreated).JSON(&adopted)
-			consentBody := switchHTTPBody()
-			consentBody["agent_id"], consentBody["expected_target_epoch"], consentBody["expected_config_version"] = agent, "1", "1"
-			consentBody["identity"] = map[string]string{"kind": "enrolled", "installation_id": installation, "binding_id": binding, "binding_epoch": "1"}
-			testutil.Call(t, h.ConsentCollaborationTarget, withURLParams(collaborationContentRequest(http.MethodPost, issue, "", external, uuid.NewString(), consentBody),
-				"targetId", uuidToString(adopted.TargetID))).Want(http.StatusCreated).JSON(&consented)
-			if !consented.GrantID.Valid || dbfx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE id=$1 AND issue_id=$2 AND target_id=$3
-				AND owner_user_id=$4 AND execution_workspace_id=$5 AND agent_id=$6 AND runtime_id=$7 AND binding_id=$8 AND revoked_at IS NULL`,
-				consented.GrantID, issue, adopted.TargetID, external, execution, agent, runtime, binding) != 1 {
-				t.Fatal("refusal fixture lacks the actual resource owner's target grant")
-			}
+			// Import historical resource facts without the retired registration API.
+			var session pgtype.UUID
+			dbfx.QueryRow(t, `SELECT id FROM collaboration_session WHERE issue_id=$1`, issue).Scan(&session)
+			targetID := fx.Insert(t, "collaboration_target", testutil.Cols{"session_id": session, "kind": "agent", "resource_id": agent, "roster": []byte(`[]`)})
+			fx.Insert(t, "collaboration_grant", testutil.Cols{"issue_id": issue, "target_id": targetID, "config_version": 1, "role": "agent", "owner_user_id": external, "owner_auth_epoch": 1, "execution_workspace_id": execution, "agent_id": agent, "runtime_id": runtime, "identity_kind": "enrolled", "installation_id": installation, "binding_id": binding, "binding_epoch": 1, "target_epoch": 1, "owner_participant_epoch": 1, "configuration_fingerprint": strings.Repeat("a", 64)})
 
+			fx.Insert(t, "collaboration_resource_offer", testutil.Cols{"issue_id": issue, "offered_by": external, "lifecycle_epoch": 1, "kind": "agent", "resource_id": agent, "execution_workspace_id": execution, "roster": []byte(`[{}]`), "resource_authority": []byte(`[{}]`), "configuration_fingerprint": strings.Repeat("a", 64)})
 			draft, attachment := collaborationUploadedFile(t, h, issue, external)
 			var comment service.CollaborationCommentReceipt
 			testutil.Call(t, h.CreateCollaborationComment, collaborationContentRequest(http.MethodPost, issue, "", external, uuid.NewString(),

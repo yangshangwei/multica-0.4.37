@@ -68,14 +68,8 @@ func TestStageWriterContinuationApprovedMaterializationM1Modes(t *testing.T) {
 			f.revise(t, true)
 			f.configure(t)
 			f.confirmScope(t)
-			proposal := f.propose(t, f.ctx, "Explicitly approved machine child")
-			p := f.decision(t, f.ctx, proposal, "accept", "Synthetic human product approval")
-			receipt, err := f.svc.DecideStageProposal(f.ctx, p)
-			if err != nil || receipt.Code != "stage_proposal_accepted" {
-				t.Fatalf("M1 %s blocked the actual approved materialization: %+v %v", mode, receipt, err)
-			}
-			var child pgtype.UUID
-			f.fx.QueryRow(t, `SELECT child_issue_id FROM collaboration_stage_child WHERE root_issue_id=$1 AND origin='materialized'`, f.issue.Issue.ID).Scan(&child)
+			child := util.MustParseUUID(f.fx.Issue(t, "Retained approved child", testutil.Cols{"parent_issue_id": f.issue.Issue.ID, "project_id": f.project}))
+			f.confirmScope(t, CollaborationStageScopeChild{IssueID: child})
 			if f.children(t) != 1 || f.fx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, child) != 0 {
 				t.Fatal("plain product acceptance created a duplicate child or automatically dispatched")
 			}
@@ -84,7 +78,7 @@ func TestStageWriterContinuationApprovedMaterializationM1Modes(t *testing.T) {
 				t.Fatalf("approved machine child lost its current ordinary execution admission: %v", err)
 			}
 			agent, _ := f.agent(t)
-			_, err = f.svc.Issues.Create(f.machine, IssueCreateParams{WorkspaceID: util.MustParseUUID(f.workspace), Title: "Unapproved decomposition of approved child",
+			_, err := f.svc.Issues.Create(f.machine, IssueCreateParams{WorkspaceID: util.MustParseUUID(f.workspace), Title: "Unapproved decomposition of approved child",
 				Status: "todo", Priority: "none", CreatorType: "agent", CreatorID: agent, ParentIssueID: child, AllowDuplicate: true}, IssueCreateOpts{ActorUserID: util.MustParseUUID(f.creator)})
 			if stageGateCode(err) != "stage_proposal_required" || f.fx.Count(t, `SELECT count(*) FROM issue WHERE parent_issue_id=$1`, child) != 0 {
 				t.Fatalf("approved child was reused as an automatic decomposition permission: %v", err)
@@ -103,7 +97,7 @@ func TestStageWriterContinuationSystemRootRefusalM1Modes(t *testing.T) {
 			for _, source := range []string{"pull_request_close_aggregate", "failed_task_reset"} {
 				policyCalls := 0
 				allow := func(context.Context, *db.Queries, db.Issue) (bool, error) { policyCalls++; return true, nil }
-				_, after, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, f.issue.Issue, "done", source, allow, nil, nil)
+				_, after, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, f.issue.Issue, "done", source, allow, nil)
 				if err != nil || changed || policyCalls != 0 || after.Status != f.issue.Issue.Status || stageExitServiceSnapshot(t, f) != before {
 					t.Fatalf("%s completed a managed root under M1 %s: changed=%v policy_calls=%d status=%s err=%v", source, mode, changed, policyCalls, after.Status, err)
 				}
@@ -123,11 +117,11 @@ func TestStageWriterContinuationOrdinaryChildStatusKeepsCandidate(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, working, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, child, "in_progress", "ordinary_child_status", allow, nil, nil)
+			_, working, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, child, "in_progress", "ordinary_child_status", allow, nil)
 			if err != nil || !changed || working.Status != "in_progress" {
 				t.Fatalf("stage imposed root verification on ordinary child status: %+v %v", working, err)
 			}
-			_, done, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, working, "done", "pull_request_close_aggregate", allow, nil, nil)
+			_, done, changed, err := WriteIssueStatus(f.ctx, f.svc.TxStarter, f.svc.Queries, working, "done", "pull_request_close_aggregate", allow, nil)
 			if mode == "enforce" {
 				if stageGateCode(err) != "delivery_completion_denied" || changed {
 					t.Fatalf("unsigned system completion weakened ordinary child M1: changed=%v err=%v", changed, err)

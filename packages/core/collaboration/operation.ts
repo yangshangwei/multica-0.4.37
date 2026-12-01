@@ -53,10 +53,9 @@ export async function executeCollaborationAction(client: QueryClient, scope: Col
             result.status !== undefined && result.status !== refusalStatus || refusalStatus === 503 && result.status_options != null) throw new CollaborationUnavailableError();
           return { ...result, status: refusalStatus };
         }
-        const formal = action.action === "submit_acceptance" || action.action === "complete" || action.action === "return_acceptance" || action.action === "change_ai_policy" || action.action === "repair_information";
+        const formal = action.action === "submit_acceptance" || action.action === "complete" || action.action === "return_acceptance" || action.action === "repair_information";
         if (result && formal && result.status !== undefined && result.status >= 300) throw new CollaborationUnavailableError();
         if (result && action.action === "return_acceptance" && result.code !== "acceptance_returned") throw new CollaborationUnavailableError();
-        if (result && action.action === "change_ai_policy" && result.code !== "ai_policy_changed" && result.code !== "ai_policy_unchanged") throw new CollaborationUnavailableError();
         if (result && action.action === "repair_information") {
           const confirmation = result.information_repair_confirmation;
           if (result.code !== "information_repaired" || confirmation === undefined || confirmation.status !== action.expectedStatus ||

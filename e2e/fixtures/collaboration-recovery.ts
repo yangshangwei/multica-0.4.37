@@ -86,8 +86,8 @@ export async function seedRecovery(evidence: RecoveryEvidence): Promise<OfflineH
   expect(issue.capabilities.edit).toBe(true);
   expect(issue.capabilities.transfer).toBe(true);
   expect(await fixture.recipient.client.getWorkspaces()).toEqual([]);
-  expect(issue.execution?.runs ?? []).toEqual([]);
-  expect(issue.execution?.commands ?? []).toEqual([]);
+  expect(issue.execution).toBeNull();
+  expect(issue.capabilities).toMatchObject({ control_ai: false, submit_command: false });
   evidence.checkpoint("seeded_current_password_accounts", { seed_keys: { edit: editKey, invite: inviteKey, transfer: transferKey },
     issue, external_source_membership: false });
   return fixture;

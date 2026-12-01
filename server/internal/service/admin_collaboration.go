@@ -22,10 +22,9 @@ import (
 // AdminCollaborationService owns only R38/R40 lifecycle administration. It
 // never grants ordinary collaboration participation or resource authority.
 type AdminCollaborationService struct {
-	StageExecutionSources StageExecutionSources
-	Queries               *db.Queries
-	TxStarter             TxStarter
-	Enabled               bool
+	Queries   *db.Queries
+	TxStarter TxStarter
+	Enabled   bool
 }
 
 func NewAdminCollaborationService(q *db.Queries, tx TxStarter, enabled bool) *AdminCollaborationService {
@@ -203,12 +202,12 @@ func (s *AdminCollaborationService) ChangeLifecycle(ctx context.Context, p Admin
 		return out, platformError(409, "stale_status", "The current status changed; refresh its state")
 	}
 	if p.Action == "reopen" {
-		if !collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState != "closed" {
+		if !collaboration.TerminalCategory(t.access.StatusCategory) {
 			return out, platformError(409, "issue_not_closed", "Only a closed collaboration can be reopened")
 		}
-	} else if collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" {
+	} else if collaboration.TerminalCategory(t.access.StatusCategory) {
 		return out, platformError(409, "issue_closed", "The collaboration is already closed")
-	} else if !collaboration.NonterminalCategory(t.access.StatusCategory) || (t.session.QueueState != "active" && t.session.QueueState != "paused") {
+	} else if !collaboration.NonterminalCategory(t.access.StatusCategory) {
 		return out, platformError(409, "status_unavailable", "The collaboration status is unavailable")
 	}
 	if refusal, err := t.validateStatus(ctx, p.Action, p.TargetStatus, p.StatusOptionsVersion); err != nil {
@@ -251,7 +250,7 @@ func (s *AdminCollaborationService) ChangeLifecycle(ctx context.Context, p Admin
 		// Without an explicit binding the common gate checks the current policy:
 		// enforce refuses, while off/observe retain administrative disposition
 		// without treating legacy delivery history as initiator acceptance.
-		prepared, err = PrepareDeliveryMutationInTx(ctx, tx, DeliveryMutationIntent{Before: t.access.Issue, Candidate: candidate, Completion: p.Completion, Credential: completionRequestCredential(ctx), Collaboration: intent, StageExecutionSources: s.StageExecutionSources, StageOperationID: t.operation.ID, StageAdminOperationID: op.ID, StageAdminOrganizationID: p.OrganizationID})
+		prepared, err = PrepareDeliveryMutationInTx(ctx, tx, DeliveryMutationIntent{Before: t.access.Issue, Candidate: candidate, Completion: p.Completion, Credential: completionRequestCredential(ctx), Collaboration: intent})
 		if err != nil {
 			return out, err
 		}
@@ -287,20 +286,10 @@ func (s *AdminCollaborationService) ChangeLifecycle(ctx context.Context, p Admin
 	if err != nil {
 		return out, err
 	}
-	if prepared.stage != nil {
-		if err = prepared.stage.freezeResult(tx, DeliveryWriterResult{CollaborationOperationID: t.operation.ID, AdminOperationID: op.ID, CollaborationRevision: t.access.Revision}, encoded); err != nil {
-			return out, err
-		}
-	}
 	if _, err = t.q.CompleteCollaborationOperation(ctx, db.CompleteCollaborationOperationParams{
 		ID: t.operation.ID, ResultCode: result.Code, Result: encoded, ResolvedIssueID: p.IssueID,
 	}); err != nil {
 		return out, err
-	}
-	if p.Action == "complete" {
-		if err = FinishStageMutationInTx(ctx, tx, prepared, t.access.Issue, DeliveryWriterResult{CollaborationOperationID: t.operation.ID, AdminOperationID: op.ID, CollaborationRevision: t.access.Revision}); err != nil {
-			return out, err
-		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		// Do not retry even a serialization-looking commit failure. The only
@@ -335,7 +324,7 @@ func (s *AdminCollaborationService) lockLifecycle(ctx context.Context, tx pgx.Tx
 	if err != nil {
 		return nil, err
 	}
-	t := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{q: q, actor: actor.UserID}, tx: tx,
+	t := &collaborationWorkflowTx{q: q, actor: actor.UserID, tx: tx,
 		users: make(map[pgtype.UUID]db.User, len(users))}
 	for _, user := range users {
 		t.users[user.ID] = user
@@ -390,14 +379,6 @@ func (s *AdminCollaborationService) lockLifecycle(ctx context.Context, tx pgx.Tx
 		return nil, err
 	}
 	t.session, err = q.LockCollaborationSession(ctx, p.IssueID)
-	if err != nil {
-		return nil, err
-	}
-	t.channels, err = q.LockCollaborationChannels(ctx, t.session.ID)
-	if err != nil {
-		return nil, err
-	}
-	t.targets, err = q.LockCollaborationTargets(ctx, t.session.ID)
 	if err != nil {
 		return nil, err
 	}

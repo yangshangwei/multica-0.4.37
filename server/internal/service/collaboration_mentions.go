@@ -75,41 +75,13 @@ type CollaborationCommentPreview struct {
 }
 
 func (s *CollaborationService) MentionTargets(ctx context.Context, issueID pgtype.UUID) (CollaborationMentionCatalogue, error) {
-	out := CollaborationMentionCatalogue{ProtocolVersion: CollaborationContentProtocolVersion, IssueID: issueID}
-	if err := validateCollaborationExecutionRead(ctx); err != nil {
-		return out, err
-	}
+	out := CollaborationMentionCatalogue{ProtocolVersion: CollaborationContentProtocolVersion, IssueID: issueID, Targets: []CollaborationMentionTarget{}}
 	if CollaborationExecutionViewVersion(ctx) == 6 {
 		out.ExecutionViewVersion = 6
 	}
 	err := s.readCollaborationContent(ctx, issueID, func(q *db.Queries, access CollaborationIssueAccess) error {
 		var err error
 		out.Participants, err = collaborationMentionParticipants(ctx, q, access)
-		if err != nil {
-			return err
-		}
-		out.Targets, err = s.AuthorizedMentionTargets(ctx, q, access)
-		if err != nil {
-			return err
-		}
-		if CollaborationExecutionViewVersion(ctx) != 6 {
-			all, err := q.ListCollaborationTargets(ctx, access.SessionID)
-			if err != nil {
-				return err
-			}
-			compatible := make([]CollaborationMentionTarget, 0, len(out.Targets))
-			for _, target := range out.Targets {
-				host, err := collaborationScopeUsesHost(ctx, q, access.SessionID, all, map[pgtype.UUID]bool{target.TargetID: true})
-				if err != nil {
-					return err
-				}
-				if !host {
-					compatible = append(compatible, target)
-				}
-			}
-			out.Targets = compatible
-		}
-		out.CanSubmitCommands = access.Capabilities.SubmitCommand
 		return err
 	})
 	return out, err
@@ -159,13 +131,8 @@ func (s *CollaborationService) PreviewComment(ctx context.Context, issueID pgtyp
 		if err := validateCollaborationCommentParent(ctx, q, access, p.ParentID); err != nil {
 			return err
 		}
-		var catalogue []CollaborationMentionTarget
-		if len(parseCollaborationMentions(p.Content).Targets) > 0 {
-			var err error
-			catalogue, err = s.AuthorizedMentionTargets(ctx, q, access)
-			if err != nil {
-				return err
-			}
+		if len(p.SuppressedTargetIDs) != 0 {
+			return collaborationError(http.StatusGone, collaborationAIRemoved)
 		}
 		participants, err := collaborationMentionParticipants(ctx, q, access)
 		if err != nil {
@@ -176,27 +143,8 @@ func (s *CollaborationService) PreviewComment(ctx context.Context, issueID pgtyp
 		if err != nil {
 			return err
 		}
-		targets, err := s.previewCommentGrouping(ctx, q, access, actor, p, catalogue)
-		if err != nil {
-			return err
-		}
-		if CollaborationExecutionViewVersion(ctx) != 6 {
-			results := make([]CollaborationCommentTargetResult, len(targets))
-			for i := range targets {
-				results[i] = targets[i].CollaborationCommentTargetResult
-			}
-			if err := blockLegacyHostCommentTargets(ctx, q, access, 0, results); err != nil {
-				return err
-			}
-			for i := range targets {
-				targets[i].CollaborationCommentTargetResult = results[i]
-				if results[i].Code == "collaboration_client_upgrade_required" {
-					targets[i].Grouping = nil
-				}
-			}
-		}
 		out = CollaborationCommentPreview{ProtocolVersion: CollaborationContentProtocolVersion, IssueID: issueID, LifecycleEpoch: access.LifecycleEpoch,
-			Targets: targets, Recipients: collaborationCommentRecipients(participants, actor, parseCollaborationMentions(p.Content))}
+			Targets: []CollaborationCommentTargetPreview{}, Recipients: collaborationCommentRecipients(participants, actor, parseCollaborationMentions(p.Content))}
 		if CollaborationExecutionViewVersion(ctx) == 6 {
 			out.ExecutionViewVersion = 6
 		}
@@ -206,44 +154,4 @@ func (s *CollaborationService) PreviewComment(ctx context.Context, issueID pgtyp
 		return nil
 	})
 	return out, err
-}
-
-func collaborationCommentTargetPreview(access CollaborationIssueAccess, input CollaborationCommentInput, catalogue []CollaborationMentionTarget) []CollaborationCommentTargetResult {
-	byResource := make(map[collaborationMentionRef]CollaborationMentionTarget, len(catalogue))
-	for _, target := range catalogue {
-		byResource[collaborationMentionRef{Kind: target.Kind, ResourceID: target.ResourceID}] = target
-	}
-	suppressed := make(map[pgtype.UUID]bool, len(input.SuppressedTargetIDs))
-	for _, id := range input.SuppressedTargetIDs {
-		suppressed[id] = true
-	}
-	result := make([]CollaborationCommentTargetResult, 0)
-	for _, ref := range parseCollaborationMentions(input.Content).Targets {
-		item := CollaborationCommentTargetResult{Kind: string(ref.Kind), ResourceID: ref.ResourceID, State: "blocked", Code: "target_unavailable"}
-		target, ok := byResource[ref]
-		if !ok {
-			result = append(result, item)
-			continue
-		}
-		item.TargetID, item.TargetEpoch, item.ConfigVersion = target.TargetID, target.TargetEpoch, target.ConfigVersion
-		item.HoldReason = target.HoldReason
-		holdVersion := target.HoldVersion
-		item.HoldVersion = &holdVersion
-		switch {
-		case suppressed[target.TargetID]:
-			item.State, item.Code = "suppressed", "target_suppressed"
-		case !access.Capabilities.ControlAI:
-			item.Code = "not_participant"
-		case collaboration.TerminalCategory(access.StatusCategory) || access.QueueState == "closed":
-			item.Code = "issue_closed"
-		case collaborationAIPolicyRefusal(access.AIPolicy) != "":
-			item.Code = collaborationAIPolicyRefusal(access.AIPolicy)
-		case !access.Capabilities.SubmitCommand:
-			item.Code = "command_unavailable"
-		default:
-			item.State, item.Code, item.WaitingReason = "waiting", "command_queued", target.WaitingReason
-		}
-		result = append(result, item)
-	}
-	return result
 }

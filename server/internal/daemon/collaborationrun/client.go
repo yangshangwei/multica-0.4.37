@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -52,62 +51,11 @@ func NewClient(baseURL, managedToken string, transport http.RoundTripper) (*Clie
 }
 
 func (c *Client) List(ctx context.Context, runtimeID string) (protocol.CollaborationRunListResponse, error) {
-	var out protocol.CollaborationRunListResponse
-	if c.managedToken == "" {
-		return out, ErrUnsupported
-	}
-	if !validUUID(runtimeID) {
-		return out, ErrProtocol
-	}
-	err := c.request(ctx, http.MethodGet, "/api/collaboration/runtime/runs?runtime_id="+runtimeID, c.managedToken, nil, &out)
-	if err != nil {
-		return out, err
-	}
-	seen := make(map[string]bool)
-	if out.RunIDs == nil || len(out.RunIDs) > 1000 {
-		return out, ErrProtocol
-	}
-	for _, id := range out.RunIDs {
-		if !validUUID(id) || seen[id] {
-			return out, ErrProtocol
-		}
-		seen[id] = true
-	}
-	return out, nil
+	return protocol.CollaborationRunListResponse{}, ErrUnsupported
 }
 
 func (c *Client) Claim(ctx context.Context, runID string, in protocol.CollaborationRunClaimRequest) (protocol.CollaborationRunClaimResponse, error) {
-	var out protocol.CollaborationRunClaimResponse
-	if c.managedToken == "" {
-		return out, ErrUnsupported
-	}
-	if !validUUID(runID) || !validUUID(in.DeploymentID) || !validUUID(in.InstallationID) || !validUUID(in.RuntimeID) || !validUUID(in.BindingID) || !positiveDecimal(in.BindingEpoch) || !protocol.CollaborationRuntimeModeVersion(in.ProtocolVersion, in.Containment) {
-		return out, ErrProtocol
-	}
-	host := in.ProtocolVersion == protocol.CollaborationHostRuntimeProtocolVersion
-	if host {
-		if in.PreparationVersion != protocol.CollaborationHostPreparationVersion || !validDigest(in.CapabilityDigest) || in.BundleDigest != "" ||
-			in.MemoryVersion != 0 && in.MemoryVersion != protocol.CollaborationMemoryVersion {
-			return out, ErrProtocol
-		}
-	} else if in.MemoryVersion != 0 || in.CapabilityDigest != "" || in.PreparationVersion != 0 && in.PreparationVersion != protocol.CollaborationPreparationVersion ||
-		in.PreparationVersion == 0 && in.BundleDigest != "" || in.PreparationVersion != 0 && !validDigest(in.BundleDigest) {
-		return out, ErrProtocol
-	}
-	path := runPath(runID, "claim")
-	if host {
-		path += "?handoff_version=1&recording_version=1"
-		if in.KnowledgeVersion != 0 {
-			if !protocol.IsKnowledgeProtocolVersion(in.KnowledgeVersion) {
-				return out, ErrProtocol
-			}
-			path += fmt.Sprintf("&knowledge_version=%d", in.KnowledgeVersion)
-		}
-	}
-	if err := c.request(ctx, http.MethodPost, path, c.managedToken, in, &out); err != nil {
-		return out, err
-	}
-	return out, validateClaimResponse(out, runID, in)
+	return protocol.CollaborationRunClaimResponse{}, ErrUnsupported
 }
 
 // Retained claims pass the same validation before they can resume waiting for
@@ -160,27 +108,7 @@ func validateClaimResponse(out protocol.CollaborationRunClaimResponse, runID str
 }
 
 func (c *Client) Permit(ctx context.Context, in protocol.CollaborationRunPermitRequest) (protocol.CollaborationRunPermitResponse, error) {
-	var out protocol.CollaborationRunPermitResponse
-	if c.managedToken == "" {
-		return out, ErrUnsupported
-	}
-	if validateIdentity(in.Identity) != nil || !validUUID(in.AttemptNonce) {
-		return out, ErrProtocol
-	}
-	if in.ProtocolVersion == protocol.CollaborationHostRuntimeProtocolVersion {
-		if in.Containment != protocol.CollaborationContainmentHostProcessSupervision || !validHostAttempt(in.AttemptSeq) || in.LaunchDescriptor == nil || protocol.ValidateCollaborationLaunchDescriptor(*in.LaunchDescriptor) != nil {
-			return out, ErrProtocol
-		}
-	} else if in.ProtocolVersion != 0 || in.AttemptSeq != "1" || in.Containment != protocol.CollaborationContainmentLinuxPIDNamespace || in.LaunchDescriptor != nil {
-		return out, ErrProtocol
-	}
-	if err := c.request(ctx, http.MethodPost, runPath(in.Identity.RunID, "permit"), c.managedToken, in, &out); err != nil {
-		return out, err
-	}
-	if out.ProtocolVersion != in.ProtocolVersion || out.Identity != in.Identity || out.AttemptSeq != in.AttemptSeq || out.AttemptNonce != in.AttemptNonce || out.BusinessToken == "" {
-		return out, ErrProtocol
-	}
-	return out, nil
+	return protocol.CollaborationRunPermitResponse{}, ErrUnsupported
 }
 
 func (c *Client) StopIntent(ctx context.Context, id protocol.CollaborationRunIdentity, token string) (protocol.CollaborationRunStopIntent, error) {
@@ -256,18 +184,7 @@ const collaborationMemoryResponseLimit = 6*512<<10 + 64<<10
 // calls for the same run, including a fresh-session retry, return the same
 // version unless that version was purged.
 func (c *Client) MemoryBase(ctx context.Context, id protocol.CollaborationRunIdentity, token string) (protocol.CollaborationRunMemory, error) {
-	var out protocol.CollaborationRunMemory
-	if validateIdentity(id) != nil {
-		return out, ErrProtocol
-	}
-	if err := c.requestLimit(ctx, http.MethodPost, runPath(id.RunID, "memory/base"), token, struct{}{}, &out, collaborationMemoryResponseLimit); err != nil {
-		return out, err
-	}
-	if out.IssueID != id.IssueID || out.RunID != id.RunID || out.Version != "0" && !positiveDecimal(out.Version) ||
-		out.Version == "0" && out.Content != "" || out.Bytes != len(out.Content) || !utf8.ValidString(out.Content) || strings.ContainsRune(out.Content, 0) {
-		return out, ErrProtocol
-	}
-	return out, nil
+	return protocol.CollaborationRunMemory{}, ErrUnsupported
 }
 
 func runPath(id, action string) string { return "/api/collaboration/runtime/runs/" + id + "/" + action }

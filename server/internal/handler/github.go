@@ -1950,7 +1950,7 @@ func (h *Handler) advanceIssueToDone(ctx context.Context, issue db.Issue, worksp
 			return false, err
 		}
 		return counts.OpenCount == 0 && counts.MergedWithCloseIntentCount > 0, nil
-	}, proof, h.StageExecutionSources)
+	}, proof)
 	if err != nil {
 		slog.Warn("github: advance issue to done failed", "err", err)
 		return

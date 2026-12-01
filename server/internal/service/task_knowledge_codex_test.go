@@ -1,12 +1,12 @@
 package service
 
 import (
+	"testing"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
-	"testing"
 )
 
 func TestCodexKnowledgeInvocationRequiresBuiltinMatchingLocalRuntime(t *testing.T) {
@@ -98,36 +98,5 @@ func TestCodexKnowledgeExposedHistoryRefusesLegacyAndChangedConfiguration(t *tes
 	}
 	if prior != "" || d.Session.NativeSessionID != "" {
 		t.Fatal("changed configuration reused the old native thread")
-	}
-}
-
-func TestCodexCollaborationKnowledgeAuthorizesExactProviderAndRevokes(t *testing.T) {
-	f := newProviderRuntimeKnowledgeFixture(t, "codex", true, true)
-	if f.claim.KnowledgeContext == nil || f.claim.Preparation.Provider.Provider != "codex" {
-		t.Fatal("Codex host did not negotiate knowledge")
-	}
-	bundle, err := f.svc.PrepareRuntimeKnowledge(f.daemonCtx, f.run, f.hash, f.prepare)
-	if err != nil || len(bundle.Contributions) != 1 {
-		t.Fatalf("prepare: %v contributions=%d", err, len(bundle.Contributions))
-	}
-	if _, err = f.authorize(t, bundle); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.WithdrawKnowledge(f.ctx, util.MustParseUUID(f.proposal.CandidateID), protocol.CollaborationKnowledgeDecisionRequest{ProtocolVersion: 1, RequestID: uuid.NewString(), ExpectedStateRevision: "2", Reason: "revoke Codex contribution"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.svc.PrepareRuntimeKnowledge(f.daemonCtx, f.run, f.hash, f.prepare); !collaborationErrorCode(err, "knowledge_context_changed") {
-		t.Fatalf("withdrawn Codex receipt disclosed: %v", err)
-	}
-}
-
-func TestCodexCollaborationKnowledgeRefusesProviderChange(t *testing.T) {
-	f := newProviderRuntimeKnowledgeFixture(t, "codex", true, true)
-	if f.claim.KnowledgeContext == nil {
-		t.Fatal("Codex knowledge not negotiated")
-	}
-	f.fx.Exec(t, `UPDATE agent_runtime SET provider='claude' WHERE id=$1`, f.runtime.ID)
-	if _, err := f.svc.PrepareRuntimeKnowledge(f.daemonCtx, f.run, f.hash, f.prepare); err == nil {
-		t.Fatal("changed provider reused Codex preparation")
 	}
 }

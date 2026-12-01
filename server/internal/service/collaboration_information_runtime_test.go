@@ -15,7 +15,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
-func TestCollaborationInformationRuntimeV1SourcesAndRepairPreserveExecution(t *testing.T) {
+func TestCollaborationInformationRepairPreservesHistoricalV1Sources(t *testing.T) {
 	f := newManagedCollaborationFixture(t)
 	f.ctx = auth.WithAuthenticatedPrincipal(f.ctx, stageCredential(f.creator).Principal)
 	handlerCtx := auth.WithAuthenticatedPrincipal(collaborationPasswordContext(util.MustParseUUID(f.handler), 1), stageCredential(f.handler).Principal)
@@ -28,18 +28,18 @@ func TestCollaborationInformationRuntimeV1SourcesAndRepairPreserveExecution(t *t
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
 	nonce := uuid.NewString()
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity,
+	permit := seedHistoricalPermit(t, f, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity,
 		AttemptSeq: "1", AttemptNonce: nonce, Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
-	if err != nil {
-		t.Fatal(err)
-	}
 	f.submitManaged(t, f.creator, "Waiting original input remains unchanged")
 	ask := informationTestAsk(t, f.svc, f.issue.Issue.ID, handlerCtx, f.creator)
 	ask.Note, ask.UnblockCondition, ask.EstimatedResolutionAt = "Original v1 handoff source bytes", nil, nil
-	if _, err = f.svc.RequestInformation(handlerCtx, ask); err != nil {
+	if _, err := f.svc.RequestInformation(handlerCtx, ask); err != nil {
 		t.Fatal(err)
 	}
-	live, err := f.svc.RuntimeHandoff(context.Background(), runID, permit.BusinessToken, CollaborationHandoffQuery{})
+	if _, err := f.svc.RuntimeHandoff(context.Background(), runID, permit.BusinessToken, CollaborationHandoffQuery{}); !collaborationErrorCode(err, "collaboration_ai_removed") {
+		t.Fatalf("retained credential could read new business context: %v", err)
+	}
+	live, err := f.svc.RunHandoff(f.ctx, f.issue.Issue.ID, runID, CollaborationHandoffQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,10 +106,10 @@ func TestCollaborationInformationRuntimeV1SourcesAndRepairPreserveExecution(t *t
 	if replay, err := f.svc.RepairInformation(f.ctx, repair); err != nil || !reflect.DeepEqual(replay, result) || beforeAI != sourceRoleExecutionSnapshot(t, f.collaborationQueueFixture) {
 		t.Fatalf("repair replay created execution effects: %+v %v", replay, err)
 	}
-	restored, err := f.svc.RuntimeHandoffSnapshot(context.Background(), runID, permit.BusinessToken,
+	_, err = f.svc.RuntimeHandoffSnapshot(context.Background(), runID, permit.BusinessToken,
 		protocol.CollaborationHandoffSnapshotRequest{RequestID: legacy.SnapshotID})
-	if err != nil || !reflect.DeepEqual(restored, legacy) {
-		t.Fatalf("old v1 snapshot was decorated or changed: %+v %v", restored, err)
+	if !collaborationErrorCode(err, "collaboration_ai_removed") {
+		t.Fatalf("retained business snapshot credential became usable: %v", err)
 	}
 	event, err := f.svc.Queries.GetCollaborationRuntimeEvent(f.ctx, db.GetCollaborationRuntimeEventParams{RunID: runID, ProducerEventID: "handoff:" + legacy.SnapshotID})
 	if err != nil || event.ID != originalEvent.ID || event.Seq != originalEvent.Seq || event.RunID != runID ||

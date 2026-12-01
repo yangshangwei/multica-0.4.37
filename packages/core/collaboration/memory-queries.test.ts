@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -20,7 +21,7 @@ function setup() {
 }
 
 it("refreshes an active shared-context read through the existing issue invalidation prefix", async () => {
-  const fetch = vi.fn().mockImplementation(async () => json(empty)); vi.stubGlobal("fetch", fetch);
+  const fetch = vi.fn().mockImplementation(async () => json(empty)); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const { client, scope } = setup();
   const options = collaborationMemoryOptions(client, scope, issueId);
   const observer = new QueryObserver(client, options);
@@ -36,7 +37,7 @@ it("refreshes an active shared-context read through the existing issue invalidat
 
 it("treats an absent route and absent historical version as unavailable without denying the issue", async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response("Not found", { status: 404 }))
-    .mockResolvedValueOnce(json({ code: "memory_version_not_found" }, 404)); vi.stubGlobal("fetch", fetch);
+    .mockResolvedValueOnce(json({ code: "memory_version_not_found" }, 404)); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const { client, scope } = setup();
   client.setQueryData(collaborationKeys.issue(scope, issueId), { title: "Authorized issue" });
   await expect(client.fetchQuery(collaborationMemoryOptions(client, scope, issueId))).rejects.toThrow(CollaborationUnavailableError);
@@ -46,7 +47,7 @@ it("treats an absent route and absent historical version as unavailable without 
 });
 
 it("clears all issue-scoped content when the memory read establishes actual access loss", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "not_found" }, 404)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ code: "not_found" }, 404))));
   const { client, scope } = setup();
   const issueKey = collaborationKeys.issue(scope, issueId);
   client.setQueryData<{ title: string }>(issueKey, { title: "Private issue" });

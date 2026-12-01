@@ -35,7 +35,7 @@ func TestCollaborationCommentEditDeleteBothCommitOrdersRetainHistory(t *testing.
 			target, _ := seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
 			input := f.input("[@A](mention://agent/"+util.UUIDToString(target.ResourceID)+") immutable original input", target.ID)
 			input.DraftID, input.AttachmentIDs = &upload.DraftID, []pgtype.UUID{attachment.ID}
-			created, err := f.svc.CreateComment(f.ctx, input)
+			created, err := f.historicalComment(t, f.ctx, input)
 			if err != nil || len(created.Targets) != 1 || !created.Targets[0].CommandID.Valid {
 				t.Fatalf("attached immutable input fixture: %+v %v", created, err)
 			}

@@ -13,7 +13,7 @@ foreach ($name in @('Assert-X64Binary', 'Get-InstallerEvidence', 'Assert-Disposa
     . ([scriptblock]::Create($definition.Extent.Text))
 }
 
-$servicePath = Join-Path $PSScriptRoot 'windows-collaboration-server.ps1'
+$servicePath = Join-Path $PSScriptRoot 'windows-service-ownership.ps1'
 $serviceAst = [Management.Automation.Language.Parser]::ParseFile($servicePath, [ref]$tokens, [ref]$errors)
 if ($errors.Count -gt 0) { throw ($errors | Out-String) }
 $resolver = $serviceAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-NodeApplication' }, $false)

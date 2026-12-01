@@ -49,9 +49,9 @@ describe("formal delivery contract", () => {
     expect(CollaborationActionSchema.safeParse({ ...action, basis: "界".repeat(21846) }).success).toBe(false);
   });
 
-  it("accepts exact revision and policy intents", () => {
+  it("accepts exact revision and refuses retired policy intents", () => {
     expect(CollaborationActionSchema.safeParse({ ...base, ...directed, action: "return_acceptance", submissionId: id(2), targetUserId: id(3), note: "Please amend" }).success).toBe(true);
-    expect(CollaborationActionSchema.safeParse({ ...base, action: "change_ai_policy", aiPolicy: "manual" }).success).toBe(true);
+    expect(CollaborationActionSchema.safeParse({ ...base, action: "change_ai_policy", aiPolicy: "manual" }).success).toBe(false);
   });
 
   it("retains exact content-free delivery confirmation and rejects duplicate files", () => {
@@ -88,11 +88,11 @@ describe("formal delivery contract", () => {
     expect(parseCollaborationStatusOptions({ ...catalog, action: "return_acceptance", options: [{ ...catalog.options[0], category: "in_progress" }] })).not.toBeNull();
   });
 
-  it("stores a distinct result form and persists creation policy", () => {
+  it("stores a distinct result form and preserves historical knowledge exclusion", () => {
     const context = { kind: "issue" as const, issueId: id(1), sourceWorkspaceId: id(9) };
     const scope = { server: "https://example.test", userId: id(3), context };
     expect(() => newCollaborationDeliveryForm(scope, "result")).not.toThrow();
     const creation = newCollaborationDeliveryForm({ ...scope, context: { kind: "creation", sourceWorkspaceId: id(9) } }, "creation");
-    expect(prepareCollaborationCreation({ ...creation, title: "Work", aiPolicy: "manual" }, id(4)).input).toMatchObject({ ai_policy: "manual" });
+    expect(prepareCollaborationCreation({ ...creation, title: "Work", legacyKnowledgeExcluded: true }, id(4)).input).toMatchObject({ ai_policy: "manual" });
   });
 });

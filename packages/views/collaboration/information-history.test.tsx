@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -50,7 +51,7 @@ it("loads real history pages and retains legacy or unavailable affected IDs unti
       items: url.searchParams.has("cursor") ? [older] : [repair, request], next_cursor: url.searchParams.has("cursor") ? null : "history-page-2" });
     if (url.pathname.endsWith(`/handoffs/${requestId}`)) return json({ protocol_version: 1, issue_id: id, item: request });
     throw new Error(`Unexpected history test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationActivity scope={collaborationScope(id)} destination={{ view: "participating", issueId: id, commentId: null }} /></QueryClientProvider>);
   await screen.findByText("No activity yet.");
   expect(fetch.mock.calls.some(([url]) => new URL(url).pathname.endsWith("/handoffs"))).toBe(false);

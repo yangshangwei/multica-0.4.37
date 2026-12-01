@@ -4079,7 +4079,7 @@ func (h *Handler) updateIssueAtomicallyOnce(ctx context.Context, workspaceID pgt
 			value := params.Position.Float64
 			position = &value
 		}
-		prepared, err = service.PrepareDeliveryMutationInTx(ctx, tx, service.DeliveryMutationIntent{Before: current, Candidate: candidate, Completion: completion, Credential: credential, RequestedPosition: position, AuxiliaryChanges: auxiliaryChanges, Metrics: h.Metrics, StageExecutionSources: h.StageExecutionSources})
+		prepared, err = service.PrepareDeliveryMutationInTx(ctx, tx, service.DeliveryMutationIntent{Before: current, Candidate: candidate, Completion: completion, Credential: credential, RequestedPosition: position, AuxiliaryChanges: auxiliaryChanges, Metrics: h.Metrics})
 		if err != nil {
 			return db.Issue{}, current, issueUpdateOutcome{}, err
 		}
@@ -4165,9 +4165,7 @@ func (h *Handler) updateIssueAtomicallyOnce(ctx context.Context, workspaceID pgt
 		}
 		outcome.CompletionReceipt = &receipt
 	}
-	if err := service.FinishStageMutationInTx(ctx, tx, prepared, issue, service.DeliveryWriterResult{}); err != nil {
-		return db.Issue{}, current, issueUpdateOutcome{}, err
-	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return db.Issue{}, current, issueUpdateOutcome{}, &issueUpdateCommitUnknown{cause: err}
 	}

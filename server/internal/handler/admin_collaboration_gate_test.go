@@ -53,13 +53,13 @@ func gateEpoch(t *testing.T) string {
 	return epoch
 }
 
-func TestAdminCollaborationGateOpensCreationAndExecutionWithReceipts(t *testing.T) {
+func TestAdminCollaborationGateKeepsCreationAndRetiresExecution(t *testing.T) {
 	login := adminHandlerSetup(t)
 	closedCollaborationGate(t)
 	router := adminGateRouter()
 	var gate adminGateResponse
 	alertHTTPCall(t, router, login.Token, "GET", "/api/admin/collaboration/gate", nil, "").Want(200).JSON(&gate)
-	if gate.CreationEnabled || gate.ExecutionEnabled || strings.Join(gate.AllowedActions, ",") != "open_creation,open_execution" {
+	if gate.CreationEnabled || gate.ExecutionEnabled || strings.Join(gate.AllowedActions, ",") != "open_creation" {
 		t.Fatalf("closed gate view: %+v", gate)
 	}
 
@@ -104,40 +104,20 @@ func TestAdminCollaborationGateOpensCreationAndExecutionWithReceipts(t *testing.
 	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "No epoch"}, uuid.NewString()).Want(400)
 	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "close_creation", "reason": "Epoch is unrelated", "expected_execution_epoch": epoch}, uuid.NewString()).Want(400)
 	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "Bad epoch", "expected_execution_epoch": "07"}, uuid.NewString()).Want(400)
-	// A close made after the request was prepared raises the epoch, so the old
-	// open is refused with a receipt instead of reopening execution.
-	dbfx.Exec(t, `UPDATE collaboration_execution_gate SET epoch=epoch+1 WHERE id=1`)
-	staleKey := uuid.NewString()
-	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "Prepared before a close", "expected_execution_epoch": epoch}, staleKey).Want(409)
-	alertHTTPCall(t, router, login.Token, "GET", "/api/admin/operations?idempotency_key="+staleKey, nil, "").Want(200).JSON(&found)
-	if len(found.Items) != 1 || found.Items[0]["result_code"] != "collaboration_gate_conflict" || dbfx.Count(t, `SELECT count(*) FROM collaboration_execution_gate WHERE enabled`) != 0 {
-		t.Fatalf("stale open reopened execution or left no receipt: %+v", found.Items)
+	// A current or stale epoch cannot reopen shared execution.
+	for _, observed := range []string{epoch, "1"} {
+		out := alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "Legacy reopen attempt", "expected_execution_epoch": observed}, uuid.NewString()).Want(http.StatusGone).Map()
+		if out["code"] != "collaboration_ai_removed" {
+			t.Fatalf("retired execution response: %v", out)
+		}
 	}
-	epoch = gateEpoch(t)
-	paused := collaborationBoundaryIssue(t, testWorkspaceID)
-	queues := func() string {
-		var states string
-		dbfx.QueryRow(t, `SELECT string_agg(queue_state, ',' ORDER BY queue_state) FROM collaboration_session WHERE issue_id=$1`, paused).Scan(&states)
-		return states
+	if dbfx.Count(t, `SELECT count(*) FROM collaboration_execution_gate WHERE enabled`) != 0 {
+		t.Fatal("legacy request reopened execution")
 	}
-	before := queues()
-	var execution adminGateChange
-	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "Pilot agents", "expected_execution_epoch": epoch}, uuid.NewString()).Want(200).JSON(&execution)
-	if after := queues(); after != before || after == "active" {
-		t.Fatalf("opening execution changed a queue: %s -> %s", before, after)
-	}
-	if !execution.Target.ExecutionEnabled || !execution.Target.CreationEnabled || execution.Target.ExecutionEpoch == epoch || gateEpoch(t) != execution.Target.ExecutionEpoch {
-		t.Fatalf("opening execution must raise the epoch: before %s, %+v", epoch, execution.Target)
-	}
-	if strings.Join(execution.Target.AllowedActions, ",") != "close_creation" {
-		t.Fatalf("closing execution must not be offered: %+v", execution.Target.AllowedActions)
-	}
-	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "Again", "expected_execution_epoch": execution.Target.ExecutionEpoch}, uuid.NewString()).Want(409)
-
 	epoch = gateEpoch(t)
 	var closed adminGateChange
 	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "close_creation", "reason": "Pilot finished"}, uuid.NewString()).Want(200).JSON(&closed)
-	if closed.Target.CreationEnabled || !closed.Target.ExecutionEnabled || gateEpoch(t) != epoch {
+	if closed.Target.CreationEnabled || closed.Target.ExecutionEnabled || gateEpoch(t) != epoch {
 		t.Fatalf("closing creation must leave execution and its epoch alone: %+v", closed.Target)
 	}
 
@@ -148,7 +128,7 @@ func TestAdminCollaborationGateOpensCreationAndExecutionWithReceipts(t *testing.
 		Items []map[string]any `json:"items"`
 	}
 	alertHTTPCall(t, router, login.Token, "GET", "/api/admin/audit?target_kind=collaboration_gate&phase=succeeded&actor_user_id="+login.User.ID, nil, "").Want(200).JSON(&audit)
-	if len(audit.Items) != 3 {
+	if len(audit.Items) != 2 {
 		t.Fatalf("succeeded gate events=%d", len(audit.Items))
 	}
 	for _, item := range audit.Items {
@@ -188,7 +168,7 @@ func TestAdminCollaborationGateObserverAndFreezeBoundaries(t *testing.T) {
 	if strings.Join(gate.AllowedActions, ",") != "open_creation" {
 		t.Fatalf("frozen gate offered execution: %+v", gate.AllowedActions)
 	}
-	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "During freeze", "expected_execution_epoch": gate.ExecutionEpoch}, uuid.NewString()).Want(409)
+	alertHTTPCall(t, router, login.Token, "POST", "/api/admin/collaboration/gate", map[string]any{"action": "open_execution", "reason": "During freeze", "expected_execution_epoch": gate.ExecutionEpoch}, uuid.NewString()).Want(410)
 	if dbfx.Count(t, `SELECT count(*) FROM collaboration_execution_gate WHERE enabled`) != 0 {
 		t.Fatal("execution opened during a freeze")
 	}

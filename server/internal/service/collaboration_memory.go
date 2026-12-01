@@ -278,7 +278,7 @@ func (t *collaborationMemoryTx) fromResult(r collaborationMemoryWriteResult) Col
 // with the current version it was decided against.
 func (t *collaborationMemoryTx) closed(ctx context.Context) (CollaborationMemoryReceipt, bool, error) {
 	code := ""
-	if collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" {
+	if collaboration.TerminalCategory(t.access.StatusCategory) {
 		code = "issue_closed"
 	} else if !collaboration.NonterminalCategory(t.access.StatusCategory) {
 		code = "status_unavailable"
@@ -293,11 +293,11 @@ func (t *collaborationMemoryTx) closed(ctx context.Context) (CollaborationMemory
 }
 
 func collaborationMemoryInitiator(access CollaborationIssueAccess, viewer pgtype.UUID) bool {
-	return access.Capabilities.ControlAI && access.Issue.CreatorType == "member" && access.Issue.CreatorID == viewer
+	return (access.Capabilities.Read && access.Participant) && access.Issue.CreatorType == "member" && access.Issue.CreatorID == viewer
 }
 
 func collaborationMemoryEditable(access CollaborationIssueAccess) bool {
-	return access.Capabilities.ControlAI && collaboration.NonterminalCategory(access.StatusCategory) && access.QueueState != "closed"
+	return (access.Capabilities.Read && access.Participant) && collaboration.NonterminalCategory(access.StatusCategory)
 }
 
 func (s *CollaborationService) UpdateMemory(ctx context.Context, p CollaborationMemoryUpdateParams) (CollaborationMemoryReceipt, error) {

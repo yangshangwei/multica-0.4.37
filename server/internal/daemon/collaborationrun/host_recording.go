@@ -1,11 +1,8 @@
 package collaborationrun
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"math"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,14 +23,6 @@ type hostRecording struct {
 	bytes        int
 	partial      bool
 	privatePaths []string
-}
-
-func newHostRecording(prepared *hostPreparedRun, executable string) *hostRecording {
-	paths := []string{prepared.Temp, prepared.Work, prepared.Root, executable}
-	if home, err := os.UserHomeDir(); err == nil {
-		paths = append(paths, home)
-	}
-	return &hostRecording{messages: []protocol.CollaborationRecordedMessage{}, privatePaths: paths}
 }
 
 func (r *hostRecording) text(value string, limit int) string {
@@ -100,88 +89,6 @@ func (r *hostRecording) message(message agent.Message, activity *HostActivity) {
 		isError := message.Status == "error"
 		r.add(protocol.CollaborationRecordedMessage{Kind: "tool_result", CallID: message.CallID, IsError: &isError, Body: message.Output})
 	}
-}
-
-func (h *HostExecutor) execute(ctx context.Context, cancel context.CancelFunc, backend agent.Backend, prompt string, opts agent.ExecOptions, record *hostRecording) (agent.Result, bool, error) {
-	executionCtx, executionCancel := context.WithCancel(ctx)
-	defer executionCancel()
-	session, err := backend.Execute(executionCtx, prompt, opts)
-	if err != nil {
-		return agent.Result{}, false, err
-	}
-	if session == nil || session.Result == nil {
-		return agent.Result{}, false, ErrProtocol
-	}
-	activity := &HostActivity{}
-	activity.LastActivity.Store(time.Now().UnixNano())
-	if h.Watchdog != nil {
-		go h.Watchdog(executionCtx, activity, cancel, session.Messages)
-	}
-	messages, results := session.Messages, session.Result
-	var result agent.Result
-	gotResult := false
-	cancelled := ctx.Done()
-	var deadline <-chan time.Time
-	var timer *time.Timer
-	defer func() {
-		if timer != nil {
-			timer.Stop()
-		}
-	}()
-	for messages != nil || results != nil {
-		select {
-		case message, ok := <-messages:
-			if !ok {
-				messages = nil
-				continue
-			}
-			record.message(message, activity)
-		case value, ok := <-results:
-			results = nil
-			if ok {
-				result, gotResult = value, true
-			}
-			if messages != nil && timer == nil {
-				timer = time.NewTimer(time.Second)
-				deadline = timer.C
-			}
-		case <-cancelled:
-			cancelled = nil
-			opts.Lifecycle.Stop()
-			if timer == nil {
-				timer = time.NewTimer(hostStopGrace)
-				deadline = timer.C
-			}
-		case <-deadline:
-			record.partial = true
-			return result, gotResult, errors.New("collaboration provider recording incomplete")
-		}
-	}
-	if gotResult && activity.WatchdogFired.Load() {
-		result.Status = "timeout"
-		result.Error = "Execution stopped after the ordinary agent inactivity limit."
-	}
-	return result, gotResult, nil
-}
-
-func mergeHostUsage(first, second map[string]agent.TokenUsage) map[string]agent.TokenUsage {
-	if len(first) == 0 {
-		return second
-	}
-	merged := make(map[string]agent.TokenUsage, len(first)+len(second))
-	for model, usage := range first {
-		merged[model] = usage
-	}
-	for model, usage := range second {
-		prior := merged[model]
-		prior.InputTokens += usage.InputTokens
-		prior.OutputTokens += usage.OutputTokens
-		prior.CacheReadTokens += usage.CacheReadTokens
-		prior.CacheWriteTokens += usage.CacheWriteTokens
-		prior.CostUSDTicks += usage.CostUSDTicks
-		merged[model] = prior
-	}
-	return merged
 }
 
 func hostUsage(usage map[string]agent.TokenUsage) (*protocol.CollaborationRunUsage, bool) {

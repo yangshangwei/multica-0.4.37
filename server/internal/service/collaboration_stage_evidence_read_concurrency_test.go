@@ -106,9 +106,7 @@ func stageArtifactConcurrentReadFixture(t *testing.T) (*stageReviewFixture, Coll
 	f := newStageReviewFixture(t)
 	stageArtifactReadFixture(t, f)
 	candidate := f.code(t, nil)
-	if _, err := f.svc.AdvanceStage(f.ctx, f.advanceParams(t, candidate, "code_review")); err != nil {
-		t.Fatal(err)
-	}
+	f.fx.Exec(t, `UPDATE collaboration_stage_task SET stage='code_review',stage_revision=stage_revision+1 WHERE issue_id=$1`, f.issue.Issue.ID)
 	return f, candidate
 }
 

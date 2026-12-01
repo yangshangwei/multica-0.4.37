@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/testutil"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -608,9 +609,11 @@ func TestKnowledgeApprovalMatrixRecoveryRejectsOtherCandidateAndKinds(t *testing
 	}
 	commandRequest := f.request()
 	commandRequest.RequestID = uuid.NewString()
-	if _, err := f.svc.SubmitCommand(ctx, CollaborationSubmitCommandParams{CollaborationQueueRequest: commandRequest, TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "actual command-key namespace fixture"}); err != nil {
-		t.Fatal(err)
-	}
+	// Import an original retired command receipt; recovery must not reinterpret it
+	// as a knowledge operation or reissue its input.
+	f.fx.Insert(t, "collaboration_operation", testutil.Cols{"scope_kind": "issue", "scope_id": f.issue.Issue.ID, "actor_user_id": f.creator,
+		"request_id": commandRequest.RequestID, "kind": "submit_command", "payload_hash": strings.Repeat("a", 64), "result_code": "command_queued",
+		"result": []byte(`{"status":200,"code":"command_queued"}`), "resolved_issue_id": f.issue.Issue.ID, "completed_at": time.Now()})
 	snapshot := func() string {
 		var state string
 		f.fx.QueryRow(t, `SELECT jsonb_build_object('candidates',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM collaboration_knowledge_candidate c WHERE source_issue_id=$1),'operations',(SELECT jsonb_agg(to_jsonb(o) ORDER BY id) FROM collaboration_operation o WHERE scope_kind='issue' AND scope_id=$1),'hints',(SELECT jsonb_agg(to_jsonb(h) ORDER BY id) FROM collaboration_knowledge_invalidation h WHERE target_workspace_id=$2))::text`, f.issue.Issue.ID, f.workspace).Scan(&state)

@@ -1,9 +1,10 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
 import { collaborationIssueAccessDenied, collaborationScope } from "./access";
-import { parseCollaborationComment, parseCollaborationTriggerPreview } from "./content-schema";
+import { parseCollaborationComment } from "./content-schema";
 import { parseCollaborationIssue } from "./schema";
 import { collaborationIssueFixture } from "./test-fixtures";
 import { readCollaborationDrafts, saveCollaborationDraft } from "./draft";
@@ -25,8 +26,7 @@ afterEach(() => { client.clear(); values.clear(); vi.unstubAllGlobals(); });
 
 it("uses a stable reply parent without turning that parent into an AI target", () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "1", recipients: [], targets: [] })!;
-  const draft = prepareCollaborationComment(collaborationScope(actor), actor, requestId, "A reply", [], preview, undefined, commentId);
+  const draft = prepareCollaborationComment(collaborationScope(actor), { ...issue, write_context: { participant_epoch: "1", account_epoch: "1" } }, requestId, "A reply", undefined, commentId);
   expect(draft.payload).toMatchObject({ input: { parent_id: commentId, target_versions: [] } });
 });
 
@@ -48,7 +48,7 @@ it("preserves an edit and its exact version through ambiguous transport and a co
     comment_id: commentId, comment_revision: "9007199254740994", event_id: null, targets: [] };
   const fetch = vi.fn().mockImplementationOnce(async () => { expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]); throw new TypeError("offline"); })
     .mockResolvedValueOnce(new Response(JSON.stringify(refusal)));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationCommentChange(client, scope, draft, false, storage)).rejects.toThrow();
   await expect(executeCollaborationCommentChange(client, scope, draft, true, storage)).resolves.toMatchObject(refusal);
   expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({ content: "My unsent edit", attachment_ids: [], expected_comment_revision: "9007199254740993" });
@@ -63,8 +63,8 @@ it("does not mistake a foreign comment receipt for the pending delete", async ()
   setApiInstance(new ApiClient("https://comments.example"));
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationCommentChange(scope, issue, comment, requestId, { action: "delete" });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 200, code: "comment_deleted", protocol_version: 2, issue_id: actor,
-    comment_id: requestId, comment_revision: "2", event_id: requestId, event_seq: "1", targets: [] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 200, code: "comment_deleted", protocol_version: 2, issue_id: actor,
+    comment_id: requestId, comment_revision: "2", event_id: requestId, event_seq: "1", targets: [] })))));
   await expect(executeCollaborationCommentChange(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
 });
@@ -73,8 +73,8 @@ it.each([{ request_id: undefined }, { request_id: commentId }, { action: "edit_c
   setApiInstance(new ApiClient("https://comments.example"));
   const scope = collaborationScope(actor);
   const draft = prepareCollaborationCommentChange(scope, issue, comment, requestId, { action: "delete" });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 200, code: "comment_deleted", protocol_version: 2, issue_id: actor,
-    comment_id: commentId, request_id: requestId, action: "delete_comment", comment_revision: "9007199254740994", event_id: requestId, event_seq: "1", targets: [], ...change }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 200, code: "comment_deleted", protocol_version: 2, issue_id: actor,
+    comment_id: commentId, request_id: requestId, action: "delete_comment", comment_revision: "9007199254740994", event_id: requestId, event_seq: "1", targets: [], ...change })))));
   await expect(executeCollaborationCommentChange(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
 });
@@ -99,7 +99,7 @@ it.each([false, true])("never persists or transports a newly constructed oversiz
   const scope = collaborationScope(actor);
   const draft = oversizedOriginal(scope);
   const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationCommentChange(client, scope, draft, recovery, storage)).rejects.toThrow();
   expect(fetch).not.toHaveBeenCalled();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
@@ -112,7 +112,7 @@ it("uses only the saved oversized request to obtain a durable refusal before unl
   saveCollaborationDraft(draft, storage);
   const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(oversizedRefusal), { status: 400 }))
     .mockResolvedValueOnce(new Response(JSON.stringify(oversizedRefusal)));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationCommentChange(client, scope, draft, false, storage)).resolves.toMatchObject(oversizedRefusal);
   expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toMatchObject({ content: "界".repeat(30000), expected_comment_revision: comment.comment_revision });
   expect(fetch.mock.calls[0]?.[1].headers["Idempotency-Key"]).toBe(requestId);
@@ -126,8 +126,8 @@ it.each([202, 404])("does not retire an oversized original when the result GET h
   const scope = collaborationScope(actor);
   const draft = oversizedOriginal(scope);
   saveCollaborationDraft(draft, storage);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(oversizedRefusal), { status: 400 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify(status === 404 ? { code: "not_found" } : oversizedRefusal), { status })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(oversizedRefusal), { status: 400 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(status === 404 ? { code: "not_found" } : oversizedRefusal), { status }))));
   await expect(executeCollaborationCommentChange(client, scope, draft, false, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   expect(collaborationIssueAccessDenied(client, scope, actor)).toBe(false);

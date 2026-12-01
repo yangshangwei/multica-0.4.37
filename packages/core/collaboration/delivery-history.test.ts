@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient, setApiInstance } from "../api";
@@ -20,7 +21,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("reads bounded delivery history with account-only headers and caller cancellation", async () => {
   const api = new ApiClient("https://example.test");
   const fetch = vi.fn().mockResolvedValue(json(page));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const controller = new AbortController();
   const signal = controller.signal;
   expect(await api.getCollaborationDeliveryHistory(issueId, { limit: 1 }, { signal })).toEqual(page);
@@ -38,7 +39,7 @@ it("keeps an older server's missing history route unavailable without erasing au
   client.setQueryData(key, collaborationIssueFixture);
   const fetch = vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
     .mockResolvedValueOnce(json(collaborationIssueFixture));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   try {
     await expect(client.fetchInfiniteQuery(collaborationDeliveryHistoryOptions(client, scope, issueId))).rejects.toBeInstanceOf(CollaborationUnavailableError);
     expect(collaborationIssueAccessDenied(client, scope, issueId)).toBe(false);
@@ -54,7 +55,7 @@ it("still erases protected issue data when history returns a structured object d
   const scope = collaborationScope(auth.user.id);
   const key = collaborationKeys.issue(scope, issueId);
   client.setQueryData(key, collaborationIssueFixture);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "not_found" }), { status: 404 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "not_found" }), { status: 404 }))));
   try {
     await expect(client.fetchInfiniteQuery(collaborationDeliveryHistoryOptions(client, scope, issueId))).rejects.toThrow();
     expect(collaborationIssueAccessDenied(client, scope, issueId)).toBe(true);
@@ -69,7 +70,7 @@ it.each([
   { ...page, next_cursor: "original" },
 ])("rejects cross-issue, malformed, oversized or nonprogressing response pages", async (body) => {
   const api = new ApiClient("https://example.test");
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(body)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json(body))));
   expect(await api.getCollaborationDeliveryHistory(issueId, { limit: 1, cursor: "original" })).toBeNull();
 });
 

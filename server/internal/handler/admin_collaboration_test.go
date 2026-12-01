@@ -125,7 +125,7 @@ func TestAdminCollaborationHTTPMinimalReadsLifecycleAndOriginalRecovery(t *testi
 	}
 	posted := f.call(t, "POST", path+"/lifecycle", body, key).Want(200).JSON(&result)
 	if result.Operation["actor_id"] != f.admin.User.ID || result.Operation["target_kind"] != "collaboration_issue" || result.Result.Code != "completed" ||
-		result.Result.CreatorUserID != parseUUID(f.creator.User.ID) || result.Result.HandlerUserID != parseUUID(f.handler.User.ID) || result.Result.QueueState != "closed" || result.Result.RequestID != key {
+		result.Result.CreatorUserID != parseUUID(f.creator.User.ID) || result.Result.HandlerUserID != parseUUID(f.handler.User.ID) || result.Result.QueueState != "paused" || result.Result.RequestID != key {
 		t.Fatalf("administrative completion response = %+v", result)
 	}
 	var recovered struct {

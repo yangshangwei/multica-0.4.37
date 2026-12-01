@@ -3,13 +3,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
-import type { CollaborationIssue, CollaborationKnowledgeDetail, CollaborationKnowledgeProposal } from "@multica/core/collaboration";
+import type { CollaborationIssue, CollaborationKnowledgeDetail, CollaborationKnowledgeProposal, CollaborationKnowledgeReceipt } from "@multica/core/collaboration";
+import { CollaborationRunRecordsSchema } from "../packages/core/collaboration/run-records-schema";
 import { setCollaborationGate, legacyLaneMissing } from "./fixtures/lane-guards";
 import { deepLink, openDesktop, type NativeHarness } from "./fixtures/collaboration-native";
 import { seedCollaborationRecordJourney } from "./fixtures/collaboration-records";
 import { memoryAuthority } from "./fixtures/collaboration-memory";
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
-import { apiApprove, apiProposal, approveKnowledge, captureKnowledge, chooseCandidate, fillKnowledge, openKnowledge,
+import { apiApprove, apiProposal, approveKnowledge, captureKnowledge, chooseCandidate, digest, fillKnowledge, openKnowledge,
   observeKnowledgeHints, openTarget, reviewPanel, seedKnowledge, selectKnowledgeOption, sourcePanel, submitKnowledge, targetItems, targetPanel,
   type KnowledgeFixture } from "./fixtures/collaboration-knowledge";
 
@@ -211,22 +212,45 @@ test("Web definitive unapplied refusal unlocks the draft for a new request", asy
   await info.attach("definitive-refusal", { contentType: "application/json", body: JSON.stringify({ old_request_id: rejected?.request_id, new_request_id: created.sent.request_id, pre_application_fault: true }) });
 });
 
-test("Web recorded-run source is selected through the authorized reader", async ({ page }, info) => {
+test("Web recorded-run source retains authorized provenance and human withdrawal", async ({ page }, info) => {
   test.setTimeout(120_000);
   const f = await seedCollaborationRecordJourney();
+  const records = CollaborationRunRecordsSchema.parse(await f.viewer.requestJSON(`/api/collaboration/issues/${f.issue.id}/runs/${f.runId}/records?limit=100&execution_view_version=6`));
+  const record = records.items.find((item) => item.kind === "input");
+  if (!record) throw new Error("Retained source fixture requires its exact recorded input");
+  expect(record.body).toBe(f.input);
+  // Compatibility setup creates only human knowledge about existing history.
+  // No new execution or replacement run selector is involved.
+  const body: CollaborationKnowledgeProposal = { protocol_version: 1, candidate_id: randomUUID(), request_id: randomUUID(),
+    summary: "Retained run finding", content: "The retained source identifies a review step; publication does not verify the claim.",
+    target: { kind: "workspace", workspace_id: f.workspace.id },
+    sources: [{ kind: "run_record", run_id: f.runId, issue_id: f.issue.id, record_id: record.id, sha256: digest(record.body) }],
+    evidence: [], applicability: { surfaces: ["collaboration"] }, expires_at: null, supersedes_candidate_id: null, derived_from_candidate_id: null };
+  const proposed = await f.viewer.requestJSON<CollaborationKnowledgeReceipt>(`/api/collaboration/issues/${f.issue.id}/knowledge-candidates`, { method: "POST", body });
+  expect(proposed).toMatchObject({ code: "knowledge_proposed", candidate_id: body.candidate_id, request_id: body.request_id });
   await openKnowledge(page, f.viewer, `/account?view=participating&issue=${f.issue.id}`);
-  await sourcePanel(page).getByRole("button", { name: "Propose knowledge", exact: true }).click();
-  const form = page.getByRole("form", { name: "Propose knowledge", exact: true });
-  await expect(form.getByLabel("Summary", { exact: true })).toBeFocused();
-  await form.getByLabel("Summary", { exact: true }).fill("Retained run finding");
-  await form.getByLabel("Conclusion (Markdown)", { exact: true }).fill("The recorded run identifies a review step; publication does not verify the claim.");
-  await selectKnowledgeOption(page, form, "Sources", "Run record");
-  await selectKnowledgeOption(page, form, "Choose a recorded run", new RegExp(f.runId.slice(-8)));
-  await form.getByRole("checkbox", { name: /^Run record ·/ }).first().check();
-  const proposed = await submitKnowledge(page);
-  expect(proposed.sent.sources[0]).toMatchObject({ kind: "run_record", run_id: f.runId, issue_id: f.issue.id });
-  await info.attach("recorded-source-evidence", { contentType: "application/json", body: JSON.stringify({ sources: proposed.sent.sources,
-    origin: "TestApiClient human/resource setup with existing retained-history SQL fixture", runtime_ingestion_tested: false, provider_account_access: false }, null, 2) });
+  await chooseCandidate(page, body.summary);
+  await expect(reviewPanel(page).getByText(body.content, { exact: true })).toBeVisible();
+  const source = reviewPanel(page).getByRole("link", { name: `Run record · ${record.id}`, exact: true });
+  await expect(source).toHaveAttribute("href", `/account?view=participating&issue=${f.issue.id}#run-${f.runId}`);
+  await source.click();
+  await expect(page.locator("#description")).toBeFocused();
+  await expect(page.getByRole("heading", { name: f.issue.title, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Run records", exact: true })).toHaveCount(0);
+  await revealCollaborationDisclosure(page, "Knowledge candidates");
+  await chooseCandidate(page, body.summary);
+  await reviewPanel(page).getByLabel("Decision reason", { exact: true }).fill("Withdraw the retained-source contribution after human review.");
+  const withdrawal = page.waitForResponse(response => response.request().method() === "POST"
+    && new URL(response.url()).pathname === `/api/collaboration/knowledge-candidates/${body.candidate_id}/withdraw`);
+  await reviewPanel(page).getByRole("button", { name: "Withdraw contribution", exact: true }).click();
+  expect((await withdrawal).status()).toBe(200);
+  await expect(reviewPanel(page).getByText("Withdrawn", { exact: true })).toBeVisible();
+  const retained = (await f.viewer.requestJSON<CollaborationKnowledgeDetail>(`/api/collaboration/knowledge-candidates/${body.candidate_id}`)).candidate;
+  expect(retained).toMatchObject({ state: "withdrawn", availability: "available", sources: body.sources, capabilities: { can_withdraw: false } });
+  expect(await f.viewer.countIssueDispatches(f.issue.id)).toBe(0);
+  await info.attach("recorded-source-evidence", { contentType: "application/json", body: JSON.stringify({ sources: body.sources,
+    state: retained.state, source_link: `#run-${f.runId}`, resolved_focus: "#description", origin: "Retained-run SQL fixture and compatible human knowledge proposal API; current UI review and withdrawal",
+    runtime_ingestion_tested: false, provider_account_access: false }, null, 2) });
 });
 
 test("Web target-only administrator loses source material but can withdraw", async ({ page }, info) => {

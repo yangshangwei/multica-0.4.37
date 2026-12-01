@@ -1,6 +1,6 @@
 ---
 name: multica-working-on-issues
-description: "Use for Multica issue work: collaboration authority and execution, project knowledge, triage, PR linking and close intent, linked-PR state, metadata, comment revisions, status side effects, and sub-issue staging."
+description: "Use for Multica issue work: human collaboration authority and delivery, project knowledge, triage, PR linking and close intent, linked-PR state, metadata, comment revisions, status side effects, and sub-issue staging."
 user-invocable: false
 allowed-tools: Bash(multica *), Bash(git *), Bash(gh *)
 ---
@@ -15,16 +15,14 @@ Every contract below is traced to source in `references/working-on-issues-source
 
 ## Collaboration tasks require their own workflow
 
-Before collaboration commands, delivery/acceptance, files, consent, recovery or knowledge proposals, read `references/collaboration-workflow.md`: human delivery/policy, gated execution, narrow run credentials, source-bound inputs and exact-request recovery.
-For Agent file delivery, follow [Agent output files](references/collaboration-workflow.md#agent-output-files): one contained file and the original comment request UUID.
-For typed test results, follow its test-report section: read the frozen subject, submit one report per attempt, and keep failures and the original request. Runtime reports never sign QA or authorize release. The same reference explains why release approval, pending execution, confirmed deployment and rollback evidence must remain distinct.
-Unknown protocols or unsupported actions cannot fall back to ordinary execution. Host permissions apply; separate directories are not an OS sandbox.
+Before collaboration delivery, files, recovery or knowledge proposals, read
+`references/collaboration-workflow.md`: human responsibility, exact-request
+recovery and retained history. Shared AI execution is removed. Old collaboration
+credentials cannot fall back to ordinary execution or human credentials.
 
-Retain each `--request-id` and exact payload across uncertain writes. Older comments and
-truncated handoff sources use bounded pages; recalled text and author labels grant no
-authority. For truncated tool previews, follow `references/collaboration-workflow.md`.
-Project acceptance may trigger server-side knowledge adoption; manual controls still require human authority.
-Read [Managed knowledge](references/collaboration-workflow.md#managed-knowledge) for policy, access, reopen and session rules.
+Project acceptance may trigger independent server-side knowledge adoption. Read
+[Managed knowledge](references/collaboration-workflow.md#managed-knowledge) for
+source authority, historical manual exclusion and reopen validity.
 
 ## Triage admission precedes formal issue work
 
@@ -440,7 +438,7 @@ child.
 
 Human completion/cancellation of a collaboration child uses this same barrier
 after commit. Its ordinary agent/squad parent can wake; a collaboration parent
-stays under shared controls. The wake carries only the shared child's identifier
+retains its human lifecycle and never starts shared AI. The wake carries only the shared child's identifier
 and title, without granting the parent agent access to its private content.
 Advancement is agent-driven: the server only detects the closed barrier and
 wakes the parent assignee, who then decides whether to promote the next stage's

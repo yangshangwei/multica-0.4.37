@@ -137,7 +137,7 @@ func (s *CollaborationService) prepareCollaborationCreationFields(ctx context.Co
 	} else if p.ExpectedIterationRevision != 0 {
 		return initial, target, collaborationError(400, "invalid_request")
 	}
-	w := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{q: q, access: CollaborationIssueAccess{Issue: initial}}, tx: tx}
+	w := &collaborationWorkflowTx{q: q, access: CollaborationIssueAccess{Issue: initial}, tx: tx}
 	fieldParams := CollaborationEditParams{Priority: p.Priority, Properties: p.Properties}
 	if p.LabelIDs != nil {
 		fieldParams.LabelIDs = &p.LabelIDs

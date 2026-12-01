@@ -254,7 +254,7 @@ func TestCollaborationAttachmentCommandSnapshotOutlivesCommentDeletion(t *testin
 	}
 	p := content.input("[@A](mention://agent/"+util.UUIDToString(target.ResourceID)+") use the attached file", target.ID)
 	p.DraftID, p.AttachmentIDs = &upload.DraftID, []pgtype.UUID{attachment.ID}
-	comment, err := f.svc.CreateComment(f.ctx, p)
+	comment, err := content.historicalComment(t, f.ctx, p)
 	if err != nil || len(comment.Targets) != 1 || !comment.Targets[0].CommandID.Valid {
 		t.Fatalf("attachment comment did not create an immutable input: %+v %v", comment, err)
 	}
@@ -285,7 +285,7 @@ func TestCollaborationAttachmentCommandSnapshotOutlivesCommentDeletion(t *testin
 	conflict := CollaborationSubmitCommandParams{CollaborationQueueRequest: p.CollaborationQueueRequest, TargetID: target.ID, InputEventID: comment.EventID,
 		ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: p.Content}
 	conflict.RequestID = uuid.NewString()
-	if _, err = f.svc.SubmitCommand(f.ctx, conflict); !collaborationErrorCode(err, "input_event_conflict") {
+	if _, err = f.svc.SubmitCommand(f.ctx, conflict); !collaborationErrorCode(err, collaborationAIRemoved) {
 		t.Fatalf("same input event discarded its immutable attachments: %v", err)
 	}
 }

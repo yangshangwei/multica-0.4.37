@@ -1,3 +1,5 @@
+import { withHumanDeliveryContract } from "../collaboration/test-server";
+import { parseCollaborationIssue } from "../collaboration/schema";
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
@@ -6,7 +8,6 @@ import { collaborationAccessEpoch, collaborationIssueAccessDenied, collaboration
 import { collaborationIssueOptions } from "../collaboration/queries";
 import { collaborationIssueFixture } from "../collaboration/test-fixtures";
 import { executeCollaborationComment, prepareCollaborationComment } from "../collaboration/comment";
-import { parseCollaborationTriggerPreview } from "../collaboration/content-schema";
 import { readCollaborationDrafts, saveCollaborationDraft } from "../collaboration/draft";
 import { defaultStorage } from "../platform/storage";
 import type { WSEventType } from "../types/events";
@@ -35,7 +36,7 @@ function setup() {
   cleanups.push(() => client.clear());
   const scope = collaborationScope(actor);
   const key = collaborationKeys.issue(scope, issueId);
-  const issue = { ...collaborationIssueFixture, id: issueId, realtime: { event_seq: "1", authority_epoch: "1" } };
+  const issue = { ...collaborationIssueFixture, id: issueId, write_context: { participant_epoch: "1", account_epoch: "1" }, realtime: { event_seq: "1", authority_epoch: "1" } };
   client.setQueryData(key, issue);
   const handlers = new Map<WSEventType, (payload: unknown) => void>();
   let authenticated = () => {};
@@ -48,8 +49,7 @@ function setup() {
   const bind = () => bindCollaborationRealtime(client, scope, issueId, transport);
   let dispose = bind();
   cleanups.push(() => dispose());
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: issueId, lifecycle_epoch: "1", write_context: { participant_epoch: "1", account_epoch: "1" }, targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, issueId, requestId, "Private draft", [], preview);
+  const draft = prepareCollaborationComment(scope, parseCollaborationIssue(issue)!, requestId, "Private draft");
   return { client, scope, key, issue, draft, subscribeScope, revalidateScope, rebind: () => { dispose(); dispose = bind(); },
     emit: (event: WSEventType, payload: unknown) => handlers.get(event)?.(payload), reconnect: () => authenticated() };
 }
@@ -59,8 +59,9 @@ it("subscribes once and preserves an original comment POST through ordinary upda
   const sourceKey = issueKeys.detail(f.issue.source_workspace.id, issueId);
   f.client.setQueryData(sourceKey, { id: issueId, title: "Source snapshot" });
   let finish!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }))));
   const pending = executeCollaborationComment(f.client, f.scope, f.draft);
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(readCollaborationDrafts(f.draft.scope)).toEqual([f.draft]);
   f.emit("collaboration:changed", change("2"));
   expect(collaborationAccessEpoch(f.client, f.scope, issueId)).toBe(0);
@@ -129,8 +130,9 @@ it("fences a pending POST and old GET before clearing revoked content and drafts
   const f = setup();
   let finish!: (response: Response) => void;
   let oldGet!: (value: string) => void;
-  vi.stubGlobal("fetch", vi.fn((_url, init) => init.method === "POST" ? new Promise<Response>((resolve) => { finish = resolve; }) : Promise.resolve(json({ code: "not_found" }, 404))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn((_url, init) => init.method === "POST" ? new Promise<Response>((resolve) => { finish = resolve; }) : Promise.resolve(json({ code: "not_found" }, 404)))));
   const pending = executeCollaborationComment(f.client, f.scope, f.draft);
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   const oldRead = protectCollaborationRead(f.client, f.scope, issueId, () => new Promise<string>((resolve) => { oldGet = resolve; }));
   const cancelledEpochs: number[] = [];
   const cancel = f.client.cancelQueries.bind(f.client);
@@ -151,7 +153,7 @@ it("rebuilds source-member-only access after participant removal", async () => {
     ...f.issue.capabilities, control_ai: false, submit_command: false, invite: false, transfer: false, remove_participants: false,
     edit: false, change_status: false, complete: false, cancel: false, reopen: false,
   } };
-  vi.stubGlobal("fetch", vi.fn(async () => json(sourceOnly)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => json(sourceOnly))));
   f.emit("collaboration:access_changed", change("2"));
   expect(f.client.getQueryData(f.key)).toBeUndefined();
   await vi.waitFor(() => expect(f.client.getQueryData(f.key)).toMatchObject({ write_context: null, capabilities: { read: true, control_ai: false } }));
@@ -162,7 +164,7 @@ it("preserves independent participation and pending intent when source membershi
   const f = setup();
   saveCollaborationDraft(f.draft, defaultStorage);
   const current = { ...f.issue, capabilities: { ...f.issue.capabilities, edit_source_structure: false, reorder: false } };
-  vi.stubGlobal("fetch", vi.fn(async () => json(current)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => json(current))));
   f.client.setQueryData([...f.key, "source-options"], { private: "source directory" });
   f.emit("collaboration:source_access_changed", { workspace_id: f.issue.source_workspace.id });
   expect(f.client.getQueryData([...f.key, "source-options"])).toBeUndefined();
@@ -175,7 +177,7 @@ it("preserves independent participation and pending intent when source membershi
 it("revalidates on reconnect with GETs only and clears a missed revocation", async () => {
   const f = setup();
   const fetch = vi.fn(async () => json({ code: "not_found" }, 404));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const observer = new QueryObserver(f.client, { ...collaborationIssueOptions(f.client, f.scope, issueId), staleTime: Infinity });
   cleanups.push(observer.subscribe(() => {}));
   f.reconnect();
@@ -207,7 +209,7 @@ it("does not apply old-session callbacks after replacing the API instance", () =
 
 it("rechecks a denied issue subscription when account membership changes again", async () => {
   const f = setup();
-  vi.stubGlobal("fetch", vi.fn(async () => json({ code: "not_found" }, 404)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => json({ code: "not_found" }, 404))));
   f.emit("subscribe_error", { scope: "issue", id: issueId, error: "forbidden" });
   f.emit("collaboration:workbench_changed", {});
   expect(f.revalidateScope).toHaveBeenCalledExactlyOnceWith("issue", issueId);
@@ -220,7 +222,7 @@ it("rechecks a denied issue subscription when account membership changes again",
 it("does not clear refreshed account lists again when a denied issue subscription remounts", async () => {
   const f = setup();
   const fetch = vi.fn(async () => json({ code: "not_found" }, 404));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const listKey = [...collaborationKeys.notifications(f.scope), { view: "all" }];
   f.client.setQueryData(listKey, { items: [{ issue_title: "Private title" }] });
   saveCollaborationDraft(f.draft);

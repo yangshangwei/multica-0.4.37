@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -38,7 +39,7 @@ it("persists source-scoped intent before POST and recovers a lost creation with 
     expect(readCollaborationDeliveryRecords(form.scope, storage)).toContainEqual(draft);
     throw new TypeError("connection lost after commit");
   }).mockResolvedValueOnce(json(created));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toThrow();
   expect(draft.scope.context).toEqual({ kind: "creation", sourceWorkspaceId: source });
   expect(draft).not.toHaveProperty("scope.issueId");
@@ -53,8 +54,8 @@ it("persists source-scoped intent before POST and recovers a lost creation with 
 it("does not replace unknown creation after missing or malformed recovery", async () => {
   const { scope, form } = setup();
   const draft = prepareCollaborationCreation(form, requestId);
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("offline"))
-    .mockResolvedValueOnce(json({ code: "not_found" }, 404)).mockResolvedValueOnce(json({ ...created, id: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(json({ code: "not_found" }, 404)).mockResolvedValueOnce(json({ ...created, id: null }))));
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toThrow();
   await expect(executeCollaborationCreation(client, scope, draft, true, storage)).rejects.toThrow();
   await expect(executeCollaborationCreation(client, scope, draft, true, storage)).rejects.toThrow();
@@ -70,7 +71,7 @@ it("clears private source drafts but retains content-free creation recovery afte
   const records = readCollaborationDeliveryRecords(scope, storage);
   expect(records).toEqual([{ ...draft, input: null }]);
   const redacted = { ...draft, input: null };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(created)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json(created))));
   await expect(executeCollaborationCreation(client, scope, redacted, false, storage)).rejects.toThrow();
   await expect(executeCollaborationCreation(client, scope, redacted, true, storage)).resolves.toMatchObject({ id: actor });
 });
@@ -83,8 +84,8 @@ it("retains the original creation and file selection when only the recipient bec
   const sourceChoice = { id: source, name: "Source", slug: "source" };
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403))
     .mockResolvedValueOnce(json({ code: "operation_not_found" }, 404))
-    .mockResolvedValueOnce(json({ creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }));
-  vi.stubGlobal("fetch", fetch);
+    .mockResolvedValueOnce(json({ human_delivery_version: 1, creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
 
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toThrow();
 
@@ -100,7 +101,7 @@ it("clears private creation inputs when the recipient failure recheck also denie
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403))
     .mockResolvedValueOnce(json({ code: "operation_not_found" }, 404))
     .mockResolvedValueOnce(json({ code: "forbidden" }, 403));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
 
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toThrow();
 
@@ -112,8 +113,9 @@ it("clears private creation inputs when the recipient failure recheck also denie
 it("fences a delayed creation response after source access or account changes", async () => {
   const { scope, form } = setup();
   let resolve!: (value: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise<Response>((done) => { resolve = done; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(() => new Promise<Response>((done) => { resolve = done; }))));
   const pending = executeCollaborationCreation(client, scope, prepareCollaborationCreation(form, requestId), false, storage);
+  await vi.waitFor(() => expect(resolve).toBeTypeOf("function"));
   clearCollaborationSourceAccess(client, scope, source, storage);
   resolve(json(created));
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
@@ -129,7 +131,7 @@ it("recovers an uploaded file by its original key and retains the selected file 
   const metadata = { id: fileId, draft_id: form.draftId, issue_id: null, intended_issue_id: null, source_workspace_id: source, uploader_user_id: actor,
     name: file.name, content_type: file.type, size_bytes: 5, version: "1", created_at: "2026-10-18T00:00:00Z", delivered_at: null };
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("response lost")).mockResolvedValueOnce(json(metadata));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationUpload(client, scope, upload, file, storage)).rejects.toThrow();
   expect(readCollaborationDeliveryRecords(scope, storage)).toContainEqual(upload);
   await expect(executeCollaborationUpload(client, scope, upload, new File(["other"], file.name, { type: file.type }), storage)).rejects.toMatchObject({ code: "attachment_file_changed" });
@@ -145,7 +147,7 @@ it("rejects wrong uploader/source upload responses and cannot send without recov
   const upload = await prepareCollaborationUpload(form, requestId, file);
   const api = vi.fn().mockResolvedValue(json({ id: fileId, draft_id: form.draftId, issue_id: null, intended_issue_id: null, source_workspace_id: source, uploader_user_id: source,
     name: file.name, content_type: "text/plain", size_bytes: 5, version: "1", created_at: "2026-10-18T00:00:00Z", delivered_at: null }));
-  vi.stubGlobal("fetch", api);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(api));
   await expect(executeCollaborationUpload(client, scope, upload, file, { ...storage, keys: undefined })).rejects.toThrow();
   expect(api).not.toHaveBeenCalled();
   await expect(executeCollaborationUpload(client, scope, upload, file, storage)).rejects.toThrow();
@@ -171,7 +173,7 @@ it("cancels the upload transport while preserving its original key for recovery"
     name: file.name, content_type: file.type, size_bytes: 5, version: "1", created_at: "2026-10-18T00:00:00Z", delivered_at: null };
   let finish!: (response: Response) => void;
   const fetch = vi.fn().mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; })).mockResolvedValueOnce(json(metadata));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const controller = new AbortController();
   const pending = executeCollaborationUpload(client, scope, draft, file, storage, controller.signal);
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
@@ -204,7 +206,7 @@ it("keeps upload intent when an older server has no private upload route", async
   const { scope, form } = setup();
   const file = new File(["hello"], "notes.txt");
   const draft = await prepareCollaborationUpload(form, requestId, file);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Not Found", { status: 404 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response("Not Found", { status: 404 }))));
 
   await expect(executeCollaborationUpload(client, scope, draft, file, storage)).rejects.toThrow();
 
@@ -220,7 +222,7 @@ it.each([false, true])("rechecks issue authority after an ambiguous file denial 
     name: "notes.txt", content_type: "text/plain", size_bytes: 5, version: "1", created_at: "2026-10-18T00:00:00Z", delivered_at: "2026-10-18T00:00:00Z" };
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "not_found" }, 404))
     .mockResolvedValueOnce(denied ? json({ code: "not_found" }, 404) : json(created));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
 
   await expect(loadCollaborationAttachmentPreview(client, scope, file)).rejects.toThrow();
 
@@ -236,9 +238,9 @@ it("retires a proven creation rejection and allows explicit same-input resubmiss
   const sourceChoice = { id: source, name: "Source", slug: "source" };
   const rejection = { request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "account_unavailable" };
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403)).mockResolvedValueOnce(json(rejection))
-    .mockResolvedValueOnce(json({ creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }))
+    .mockResolvedValueOnce(json({ human_delivery_version: 1, creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }))
     .mockResolvedValueOnce(json({ ...created, handler: selected.recipient }, 201));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
 
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toMatchObject({ name: "CollaborationCreationRejectedError", code: "account_unavailable" });
 
@@ -262,8 +264,8 @@ it("recovers a lost rejection through the original key without another POST", as
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("reply lost"))
     .mockResolvedValueOnce(json({ code: "not_found" }, 404))
     .mockResolvedValueOnce(json({ request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "collaboration_unavailable" }))
-    .mockResolvedValueOnce(json({ creation_enabled: false, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }));
-  vi.stubGlobal("fetch", fetch);
+    .mockResolvedValueOnce(json({ human_delivery_version: 1, creation_enabled: false, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toThrow();
 
   await expect(executeCollaborationCreation(client, scope, draft, true, storage)).rejects.toMatchObject({ name: "CollaborationCreationRejectedError", code: "collaboration_unavailable" });
@@ -282,8 +284,8 @@ it.each(["missing", "wrong actor", "malformed", "created", "incomplete", "unknow
     : failure === "incomplete" ? json({ code: "operation_incomplete" }, 409)
     : failure === "unknown commit" ? json({ code: "collaboration_unavailable" }, 503)
     : json(failure === "wrong actor" ? result : failure === "created" ? { ...result, actor_user_id: actor, outcome: "created", code: "created" } : { ...result, outcome: undefined });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403)).mockResolvedValueOnce(unproven)
-    .mockResolvedValueOnce(json({ creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403)).mockResolvedValueOnce(unproven)
+    .mockResolvedValueOnce(json({ human_delivery_version: 1, creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600 }))));
 
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.not.toMatchObject({ name: "CollaborationCreationRejectedError" });
 
@@ -294,9 +296,9 @@ it.each(["missing", "wrong actor", "malformed", "created", "incomplete", "unknow
 it("clears private inputs after source loss even when a rejected creation is already proven", async () => {
   const { scope, form } = setup();
   const draft = prepareCollaborationCreation(form, requestId);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403))
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ code: "account_unavailable" }, 403))
     .mockResolvedValueOnce(json({ request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "account_unavailable" }))
-    .mockResolvedValueOnce(json({ code: "forbidden" }, 403)));
+    .mockResolvedValueOnce(json({ code: "forbidden" }, 403))));
 
   await expect(executeCollaborationCreation(client, scope, draft, false, storage)).rejects.toMatchObject({ status: 403 });
 

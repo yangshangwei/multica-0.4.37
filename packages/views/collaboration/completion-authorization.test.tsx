@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -78,7 +79,7 @@ function mount(behavior: "success" | "lost" | "stage_blocked" = "success", self 
     if (path === base) return json(shownIssue);
     throw new Error(`Unexpected completion test request ${path}`);
   });
-  vi.stubGlobal("fetch", fetch); setApiInstance(new ApiClient("https://server.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch)); setApiInstance(new ApiClient("https://server.example"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id(1))} issue={shownIssue} /></QueryClientProvider>);
   return { writes, fetch };

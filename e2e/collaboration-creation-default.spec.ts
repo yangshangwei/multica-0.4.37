@@ -44,12 +44,15 @@ test.describe("collaboration creation default", () => {
       await expect(dialog.getByText(DISABLED, { exact: true })).toHaveCount(0);
       await expect(dialog.getByText("Assigned to you", { exact: true }).and(dialog.getByRole("status"))).toBeVisible();
 
+      await expect(dialog.getByRole("combobox", { name: /AI/ })).toHaveCount(0);
       await title.fill(`Default-open collaboration ${randomUUID().slice(0, 8)}`);
       const created = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/collaboration/issues" && response.request().method() === "POST");
       await dialog.getByRole("button", { name: "Create collaboration issue", exact: true }).click();
       const response = await created;
       expect(response.status(), await response.text()).toBe(201);
-      const issue = await response.json() as { id: string };
+      expect(response.request().postDataJSON()).not.toHaveProperty("ai_policy");
+      const issue = await response.json() as { id: string; human_delivery_version: number };
+      expect(issue.human_delivery_version).toBe(1);
       await expect(page).toHaveURL((url) => url.pathname === "/account" && url.searchParams.get("view") === "participating"
         && url.searchParams.get("issue") === issue.id.toLowerCase());
       // Creation opened alone: the switches this spec set are untouched.

@@ -1,5 +1,13 @@
 # Collaboration knowledge runtime operations
 
+Shared collaboration AI execution has been permanently retired. Collaboration
+tasks retain human delivery and independent project knowledge extraction. The
+ordinary Agent/Chat knowledge consumer remains available. Historical shared-run
+records and original termination receipts remain readable under their original
+access rules; no claim, preparation, authorization or resume can start another
+shared run. See [the upgrade procedure](offline-upgrade.zh-CN.md) and
+[human delivery contract](../.trellis/spec/server/collaboration-human-delivery.md).
+
 Guarded knowledge use is **on by default** when its startup setting is unset or
 empty. Explicit disables remain effective. Formal project collaboration
 acceptance can generate and adopt source-bound knowledge through the configured
@@ -18,8 +26,8 @@ MULTICA_KNOWLEDGE_CONTEXT_ENABLED=true
 
 Unset and empty values enable use. For a nonempty value, only the exact string
 `true` enables it; `false`, `1`, `TRUE` and whitespace variants remain off. The router reads it once at construction, passes it through
-`handler.Config` to its `TaskService`, and collaboration runtime helpers use that
-same instance gate. Change the configured value and restart/recreate every API
+`handler.Config` to its `TaskService`. It does not enable retired collaboration
+execution. Change the configured value and restart/recreate every API
 process to apply it; changing a shell after startup or a database flag does not
 update an existing instance. Mixed settings across replicas cause inconsistent
 admission and must not be used as a rollout method.
@@ -27,8 +35,8 @@ admission and must not be used as a rollout method.
 [`docker-compose.selfhost.yml`](../docker-compose.selfhost.yml) forwards the value
 with a true default; [`.env.example`](../.env.example) documents it.
 [`scripts/check.sh`](../scripts/check.sh) forces its generated check environment
-to false even when inherited configuration enables it. Existing collaboration
-creation, host execution and owner-consent gates still apply independently.
+to false even when inherited configuration enables it. Collaboration creation
+control remains independent; shared execution and owner consent cannot reopen.
 
 ## Upgrade order
 
@@ -51,20 +59,16 @@ creation, host execution and owner-consent gates still apply independently.
    and integrated evidence in the
    [knowledge task](../.trellis/tasks/archive/2026-11/10-30-collaboration-knowledge-promotion/implement.md).
    Required coverage includes ordinary HTTP/batch/live WS and managed claims,
-   all ordinary prompt branches, real server/DB/daemon composition, collaboration
-   HostExecutor composition, role/purge/expiry races, native history, private logs
+   all ordinary prompt branches, real server/DB/daemon composition,
+   role/purge/expiry races, native history, private logs
    and source/target UI invalidation. A test name or compile-only run is not a pass.
-4. Verify the intended built-in local provider version accepts its admitted
-   invocation and session policy. For Claude, verify the safe print options. Collaboration private runs require official print-mode
-   `--no-session-persistence`; an unsupported version is refused without retrying
-   after removing the flag. An arbitrary Claude-compatible wrapper/profile is
-   not supported. Ordinary resumable knowledge uses a different history policy
-   and refuses that flag. Codex accepts no default/custom CLI arguments for
-   managed knowledge; choose model/thinking/service tier through the structured
-   settings. Ordinary Codex knowledge uses an acknowledged persisted thread.
-   Collaboration requires an explicitly ephemeral thread and rejects missing or
-   ignored persistence policy before sending knowledge input. A failed managed
-   resume is terminal and is never automatically replayed in a fresh thread.
+4. Verify the intended built-in local provider version accepts the ordinary
+   consumer's admitted invocation and session policy. Ordinary resumable Claude
+   knowledge refuses `--no-session-persistence`; arbitrary compatible wrappers
+   are not supported. Codex accepts no default/custom CLI arguments for managed
+   knowledge; choose model/thinking/service tier through structured settings.
+   Ordinary Codex knowledge uses an acknowledged persisted thread. Historical
+   shared-run acceptance reports do not authorize new shared execution.
 5. Keep the invalidation worker, relay and current credential checks running.
    Ensure operators can observe the content-free backlog diagnostics below.
 

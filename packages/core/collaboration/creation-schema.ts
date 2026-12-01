@@ -13,6 +13,7 @@ export const CollaborationStagePolicyObservationSchema = z.discriminatedUnion("s
     project_id: uuid, policy_revision: nonnegativeVersion, managed: z.boolean() }),
 ]);
 export const CollaborationCreationOptionsSchema = z.object({
+  human_delivery_version: z.literal(1).optional().catch(undefined),
   creation_enabled: z.boolean(), sources: z.array(source), source: source.nullable(),
   max_attachment_bytes: z.number().int().positive().max(104857600),
   stage_policy_observation: CollaborationStagePolicyObservationSchema.optional(),
@@ -23,8 +24,7 @@ export const CollaborationCreationOptionsSchema = z.object({
 }).refine((value) => new Set(value.sources.map((item) => item.id)).size === value.sources.length &&
   (value.source === null ? value.fields === undefined : value.sources.some((item) => item.id === value.source?.id && item.slug === value.source.slug)))
   .refine((value) => value.stage_policy_observation === undefined || value.stage_policy_observation.source_workspace_id === (value.source?.id ?? null))
-  .refine((value) => value.stage_policy_observation?.state !== "known" || value.stage_policy_observation.managed !== true ||
-    value.fields?.statuses.every((item) => item.category !== "blocked") !== false);
+  .transform((value) => ({ ...value, creation_enabled: value.human_delivery_version === 1 && value.creation_enabled }));
 
 export const CollaborationCreationFieldsSchema = z.strictObject({
   status: z.string().min(1).optional(), priority: z.enum(["none", "low", "medium", "high", "urgent"]).optional(),

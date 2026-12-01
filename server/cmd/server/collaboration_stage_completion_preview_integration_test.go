@@ -218,7 +218,7 @@ func TestCollaborationStageCompletionPreviewRouterCurrentConsumerObservations(te
 	}
 }
 
-func TestCollaborationStageCompletionPreviewRouterStageIncomplete(test *testing.T) {
+func TestCollaborationStageCompletionPreviewIgnoresRetiredStage(test *testing.T) {
 	for _, kind := range []string{"self", "submission", "admin"} {
 		test.Run(kind, func(test *testing.T) {
 			fixture, reader := collaborationCompletionReadFixture(test, kind)
@@ -234,9 +234,17 @@ func TestCollaborationStageCompletionPreviewRouterStageIncomplete(test *testing.
 					before, archive := collaborationCompletionReadRows(test, fixture), fixture.archive(test)
 					var preview service.CollaborationCompletionPreview
 					response := fixture.call(test, reader, "POST", collaborationCompletionReadPath(fixture, kind, "completion-preview"), service.CollaborationCompletionPreviewRequest{SourceIssueID: fixture.request.ResourceID, ApprovalID: fixture.approval.Approval.ID, Target: request.Target}).Want(200).JSON(&preview)
-					if response.Header().Get("Cache-Control") != "no-store" || preview.Reason != "stage_incomplete" || preview.PolicyMode != mode || preview.AuthorizationBinding != nil || preview.MaxExpiresAt != nil || preview.Enforced || preview.UsableForCompletion || preview.SkipSupported || len(preview.StageBlockers) != 1 || preview.StageBlockers[0].Code != "stage_roles_unconfigured" || preview.StageBlockersTruncated {
-						test.Fatal("incomplete stage became a passing or authorizing preview under this M1 mode")
+					if response.Header().Get("Cache-Control") != "no-store" || preview.PolicyMode != mode || len(preview.StageBlockers) != 0 || preview.StageBlockersTruncated || preview.Enforced || preview.UsableForCompletion || preview.SkipSupported {
+						test.Fatal("retired stage imposed completion requirements")
 					}
+					if mode != "enforce" {
+						if preview.Reason != "policy_"+mode || preview.AuthorizationBinding != nil {
+							test.Fatal("ordinary policy off changed")
+						}
+					} else if preview.Reason != "authorization_available" || preview.AuthorizationBinding == nil {
+						test.Fatal("ordinary artifact authorization unavailable")
+					}
+
 					if collaborationCompletionReadRows(test, fixture) != before || !bytes.Equal(archive, fixture.archive(test)) {
 						test.Fatal("incomplete-stage preview changed task/role rows, evidence, grants or history")
 					}

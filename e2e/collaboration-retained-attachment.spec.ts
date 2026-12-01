@@ -11,7 +11,7 @@ import { exerciseRetainedAttachments, exerciseTypedCreation, retainedAttachmentE
 test.use({ actionTimeout: 15_000, trace: "off", screenshot: "off" });
 
 const sourcePaths = ["e2e/collaboration-retained-attachment.spec.ts", "e2e/fixtures/collaboration-retained-attachments.ts",
-  "e2e/fixtures/collaboration-control-journey.ts", "e2e/fixtures/collaboration-native.ts", "e2e/fixtures/collaboration-account-electron.mjs"];
+  "e2e/fixtures/collaboration-offline-handoff.ts", "e2e/fixtures/collaboration-native.ts", "e2e/fixtures/collaboration-account-electron.mjs"];
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 function retainedClients(browser: Browser, info: TestInfo) {
@@ -138,7 +138,7 @@ function retainedClients(browser: Browser, info: TestInfo) {
 }
 
 for (const platform of ["Web", "Electron"] as const) {
-  test(`${platform} typed human and owned AI creation stays atomic and idle from its first private upload through restart`, async ({ browser }, info) => {
+  test(`${platform} human creation and file delivery stay atomic from its first private upload through restart`, async ({ browser }, info) => {
     test.setTimeout(180_000);
     test.skip(process.env.E2E_PASSWORD_AUTH !== "1", "Requires task-owned password production services");
     const clients = retainedClients(browser, info);
@@ -153,7 +153,7 @@ for (const platform of ["Web", "Electron"] as const) {
   });
 }
 
-test("Web and Electron retain exact comment file bytes and immutable AI input after display removal, deletion, refresh and cross-client restart", async ({ browser }, info) => {
+test("Web and Electron retain exact comment file bytes and original history after display removal, deletion, refresh and cross-client restart", async ({ browser }, info) => {
   test.setTimeout(240_000);
   test.skip(process.env.E2E_PASSWORD_AUTH !== "1", "Requires task-owned password production services");
   const clients = retainedClients(browser, info);

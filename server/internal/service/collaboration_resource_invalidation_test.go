@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/installation"
-	"github.com/multica-ai/multica/server/internal/testutil"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
@@ -28,9 +27,7 @@ func startResourceCollaboration(t *testing.T, f *managedCollaborationFixture) (p
 	f.resumeManaged(t)
 	run, _, claim := f.claimManaged(t)
 	permit := protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace}
-	if _, err := f.svc.PermitRuntimeRun(f.daemonCtx, run, permit); err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalPermit(t, f, run, permit)
 	return run, claim, permit
 }
 
@@ -59,20 +56,7 @@ func resourceChannelState(t *testing.T, f *managedCollaborationFixture) string {
 
 func unrelatedResourceTarget(t *testing.T, f *managedCollaborationFixture) (db.CollaborationTarget, db.CollaborationGrant) {
 	t.Helper()
-	other := *f
-	daemon := uuid.NewString()
-	runtime := f.fx.Runtime(t, "Unrelated runtime", testutil.Cols{"owner_id": f.creator, "daemon_id": daemon, "provider": "codex", "status": "online"})
-	binding := f.fx.Insert(t, "installation_daemon_binding", testutil.Cols{"installation_id": f.installation.ID, "workspace_id": f.workspace, "daemon_id": daemon, "principal_user_id": f.creator, "auth_version": 1, "binding_epoch": 7})
-	var err error
-	other.runtime, err = f.svc.Queries.GetAgentRuntime(f.ctx, util.MustParseUUID(runtime))
-	if err != nil {
-		t.Fatal(err)
-	}
-	other.binding, err = f.svc.Queries.GetInstallationBinding(f.ctx, util.MustParseUUID(binding))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return registerManagedControlTarget(t, &other, false)
+	return seedCollaborationTarget(t, f.fx, f.issue.Issue.ID, f.issue.SessionID, util.MustParseUUID(f.creator), 1)
 }
 
 func TestCollaborationRuntimeTeardownStopsAndRetainsProof(t *testing.T) {
@@ -269,12 +253,11 @@ func TestCollaborationManagedBindingReplacementStopsOnlyOldAuthority(t *testing.
 		t.Fatal(err)
 	}
 	f.ctx = collaborationPasswordContext(util.MustParseUUID(f.creator), 2)
-	fresh := consentManagedControlTarget(t, f, queueTarget(t, f.collaborationQueueFixture, f.targetID), f.grant.AgentID)
 	before := controlStateSnapshot(t, f.collaborationQueueFixture)
 	replay, err := management.Bind(caller, proof)
 	if err != nil || !reflect.DeepEqual(replay, rebound) || before != controlStateSnapshot(t, f.collaborationQueueFixture) ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE id=$1 AND revoked_at IS NULL`, fresh.ID) != 1 {
-		t.Fatalf("original rebind replay invalidated freshly consented authority: %v", err)
+		f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE id=$1 AND revoked_at IS NULL`, unrelatedGrant.ID) != 1 {
+		t.Fatalf("original rebind replay changed retained authority: %v", err)
 	}
 }
 

@@ -2,9 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"reflect"
+	"net/http"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -12,7 +11,6 @@ import (
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/protocol"
-	"github.com/multica-ai/multica/server/pkg/redact"
 )
 
 type collaborationStoredTestReport struct {
@@ -140,22 +138,8 @@ func (s *CollaborationService) RuntimeTestReportReceipt(ctx context.Context, run
 
 func (s *CollaborationService) RuntimeTestSubject(ctx context.Context, run pgtype.UUID, token string) (protocol.CollaborationTestSubjectResponse, error) {
 	return collaborationRuntimeMutation(ctx, s, func(tx pgx.Tx) (protocol.CollaborationTestSubjectResponse, error) {
-		var out protocol.CollaborationTestSubjectResponse
-		if _, err := issuedTestReportCapability(ctx, s.Queries.WithTx(tx), run, token); err != nil {
-			return out, err
-		}
-		r, err := s.lockRuntimeBusiness(ctx, tx, run, token)
-		if err != nil {
-			return out, err
-		}
-		f, err := loadFrozenTestSubject(ctx, r.q, run, r.access.Issue.ID, collaborationRunIdentity(r.run, r.access.Issue.ID))
-		if err != nil {
-			return out, err
-		}
-		if err = checkRuntimeTestSource(ctx, r, f); err != nil {
-			return out, err
-		}
-		return protocol.CollaborationTestSubjectResponse{Version: 1, IssueID: util.UUIDToString(r.access.Issue.ID), RunID: util.UUIDToString(run), Subject: f.Subject}, nil
+		_, err := s.lockRuntimeBusiness(ctx, tx, run, token)
+		return protocol.CollaborationTestSubjectResponse{}, err
 	})
 }
 
@@ -177,86 +161,7 @@ func (s *CollaborationService) RecordRuntimeTestReport(ctx context.Context, run 
 		if ack, found, err := recoverRuntimeTestReport(ctx, q, run, capability, p.RequestID, requestDigest, &p.Identity); found || err != nil {
 			return ack, err
 		}
-		r, err := s.lockCollaborationRuntimeRun(ctx, tx, run, true, false)
-		if err != nil {
-			return out, err
-		}
-		// Concurrent submissions serialize on the original runtime locks.
-		if ack, found, err := recoverRuntimeTestReport(ctx, q, run, capability, p.RequestID, requestDigest, &p.Identity); found || err != nil {
-			return ack, err
-		}
-		capability, err = issuedTestReportCapability(ctx, q, run, token)
-		if err != nil {
-			return out, err
-		}
-		if capability.RevokedAt.Valid || capability.AttemptSeq != r.run.AuthorizedAttemptSeq {
-			return out, collaborationError(403, "forbidden")
-		}
-		if err = r.currentAdmission(ctx); err != nil {
-			return out, err
-		}
-		if err = r.requireReservation(ctx); err != nil {
-			return out, err
-		}
-		attempt, identity, err := testReportAttemptIdentity(ctx, q, run, capability.AttemptSeq)
-		if err != nil {
-			return out, err
-		}
-		if p.Identity != identity || identity != collaborationRunIdentity(r.run, r.access.Issue.ID) {
-			return out, collaborationError(409, "test_subject_mismatch")
-		}
-		f, err := loadFrozenTestSubject(ctx, q, run, r.access.Issue.ID, identity)
-		if err != nil {
-			return out, err
-		}
-		if !reflect.DeepEqual(f.Subject, p.Report.Subject) {
-			return out, collaborationError(409, "test_subject_mismatch")
-		}
-		if err = checkRuntimeTestSource(ctx, r, f); err != nil {
-			return out, err
-		}
-		// Copy through JSON before redaction; callers may retain the same report
-		// value as their immutable retry intent.
-		raw, err := json.Marshal(p.Report)
-		if err != nil {
-			return out, err
-		}
-		var report protocol.CollaborationTestReport
-		if err = json.Unmarshal(raw, &report); err != nil {
-			return out, err
-		}
-		report.SuiteID = redact.Text(report.SuiteID)
-		for i := range report.Cases {
-			report.Cases[i].ID = redact.Text(report.Cases[i].ID)
-		}
-		for i := range report.Logs {
-			if report.Logs[i].Kind == "inline" {
-				report.Logs[i].Body = redact.Text(report.Logs[i].Body)
-			} else if _, err = resolveTestReportLog(ctx, q, run, identity, attempt, report.Logs[i]); err != nil {
-				return out, err
-			}
-		}
-		if protocol.ValidateCollaborationTestReport(report) != nil {
-			return out, collaborationError(400, "invalid_test_report")
-		}
-		_, digest, err := stageJSONDigest(report)
-		if err != nil {
-			return out, err
-		}
-		stored := collaborationStoredTestReport{Version: 1, Identity: identity, RequestID: p.RequestID, RequestDigest: requestDigest, ReportDigest: digest, AgentID: util.UUIDToString(r.run.AgentID),
-			AttemptSeq: stageVersion(attempt.AttemptSeq), AttemptNonce: attempt.AttemptNonce, ClaimGeneration: stageVersion(attempt.ClaimGeneration), Containment: attempt.Containment, SourceKind: "runtime_reported", Report: report}
-		raw, err = json.Marshal(stored)
-		if err != nil {
-			return out, err
-		}
-		e, err := q.CreateCollaborationBusinessEvent(ctx, db.CreateCollaborationBusinessEventParams{IssueID: r.access.Issue.ID, RunID: run, EventID: testReportProducerKey(attempt.AttemptSeq), Kind: "test_report", Payload: raw})
-		if err != nil {
-			return out, err
-		}
-		if err = recordCollaborationExecutionChange(ctx, q, r.access.Issue.ID, r.group.ID, run, "test_report_recorded"); err != nil {
-			return out, err
-		}
-		return testReportACK(e, stored), nil
+		return out, collaborationError(http.StatusGone, collaborationAIRemoved)
 	})
 }
 

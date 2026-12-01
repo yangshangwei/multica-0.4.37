@@ -102,35 +102,62 @@ async function seed(platform: RecoveryPlatform, evidence: RecoveryEvidence): Pro
 }
 
 interface WriteFact { at: string; path: string; method: string; request_id: string | null; body: unknown }
+interface TrafficError { path: string; stage: string; name: string; message: string; request_failure: string | null }
+const trafficErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+  .replace(/https?:\/\/[^\s"'<>]+/g, (value) => {
+    try { return new URL(value).pathname; } catch { return "[redacted URL]"; }
+  })
+  .replace(/(?:Bearer\s+|(?:authorization|cookie|password|token|secret)\s*[:=]\s*)[^\s,;]+/gi, "[redacted credential]");
 class Traffic {
   readonly details: { at: string; body_sha256: string; issue: CollaborationIssue }[] = [];
   readonly options: z.infer<typeof CollaborationCreationOptionsSchema>[] = [];
   readonly writes: WriteFact[] = [];
-  readonly errors: string[] = [];
+  readonly errors: TrafficError[] = [];
+  readonly cancelledReads: TrafficError[] = [];
   constructor(readonly session: RecoverySession) { session.page.on("request", this.request); session.page.on("response", this.response); }
-  private track(promise: Promise<void>) {
-    const pending = promise.catch((error) => { this.errors.push(error instanceof Error ? error.name : "traffic_error"); });
+  private track(promise: Promise<void>, context: { path: string; stage: string; request: Request }) {
+    const pending = promise.catch(async (error) => {
+      const catalogBody = context.path === "/api/collaboration/creation-options" && context.stage === "response_body"
+        && context.request.method() === "GET";
+      if (catalogBody && !context.request.failure()) {
+        try {
+          await this.session.page.waitForEvent("requestfailed", { predicate: (request) => request === context.request, timeout: 1_000 });
+        } catch {
+          // An unconfirmed abort remains an observer failure below.
+        }
+      }
+      const requestFailure = context.request.failure();
+      const fact = { path: context.path, stage: context.stage,
+        name: error instanceof Error ? error.name : "traffic_error", message: trafficErrorMessage(error),
+        request_failure: requestFailure ? trafficErrorMessage(requestFailure.errorText) : null };
+      if (catalogBody && requestFailure?.errorText === "net::ERR_ABORTED") this.cancelledReads.push(fact);
+      else this.errors.push(fact);
+    });
     this.session.pendingReads.add(pending); void pending.finally(() => this.session.pendingReads.delete(pending));
   }
   private request = (request: Request) => {
     const path = new URL(request.url()).pathname;
     if (!["POST", "PATCH", "PUT", "DELETE"].includes(request.method()) || !path.startsWith("/api/collaboration/")) return;
+    const context = { path, stage: "request_headers", request };
     this.track((async () => {
       const headers = await request.allHeaders();
+      context.stage = "request_body";
       this.writes.push({ at: now(), path, method: request.method(), request_id: headers["idempotency-key"] ?? null,
         body: request.postData() === null ? null : request.postDataJSON() });
-    })());
+    })(), context);
   };
   private response = (response: Response) => {
     const path = new URL(response.url()).pathname;
     if (response.request().method() !== "GET" || response.status() !== 200) return;
     const detail = this.session.fixture.issueId !== "" && path === issuePath(this.session.fixture.issueId);
     if (!detail && path !== "/api/collaboration/creation-options") return;
+    const context = { path, stage: "response_body", request: response.request() };
     this.track((async () => {
       const bytes = await response.body();
+      context.stage = detail ? "detail_schema" : "creation_options_schema";
       if (detail) this.details.push({ at: now(), body_sha256: sha(bytes), issue: CollaborationIssueSchema.parse(JSON.parse(bytes.toString())) });
       else this.options.push(CollaborationCreationOptionsSchema.parse(JSON.parse(bytes.toString())));
-    })());
+    })(), context);
   };
   async settle() { await Promise.allSettled([...this.session.pendingReads]); expect(this.errors).toEqual([]); }
   close() { this.session.page.off("request", this.request); this.session.page.off("response", this.response); }
@@ -187,14 +214,14 @@ async function sessionRequest(session: RecoverySession, path: string, method = "
 }
 
 function assertIssue(issue: CollaborationIssue, fixture: Fixture) {
-  expect(issue).toMatchObject({ title: fixture.title, description: fixture.description, ai_policy: "manual", priority: "high",
+  expect(issue).toMatchObject({ title: fixture.title, description: fixture.description, human_delivery_version: 1,
+    ai_policy: "manual", legacy_knowledge_excluded: false, priority: "high",
     status: "todo", status_category: "todo", start_date: fixture.start, due_date: fixture.due,
     source_workspace: { id: fixture.workspace.id, name: fixture.workspace.name },
     source_structure: { project: { id: fixture.project.id, name: fixture.project.title } },
     creator: { user_id: fixture.actors.product.id, name: fixture.actors.product.name },
     handler: { user_id: fixture.actors.developer.id, name: fixture.actors.developer.name }, session: { queue_state: "paused" } });
-  expect(issue.execution?.commands ?? []).toEqual([]); expect(issue.execution?.runs ?? []).toEqual([]);
-  expect(issue.execution?.targets ?? []).toEqual([]);
+  expect(issue.execution).toBeNull();
 }
 
 async function field(container: Locator, label: string, value: string) {
@@ -249,7 +276,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       await title.fill(fixture.title); await dialog.getByLabel("Description", { exact: true }).fill(fixture.description);
       await selectCollaborationRecipient(product.page, dialog, fixture.actors.developer);
       await expect(dialog.getByRole("status").filter({ hasText: `Assigned to ${fixture.actors.developer.name}` })).toBeVisible();
-      await dialog.getByLabel("AI participation", { exact: true }).selectOption("manual");
+      await expect(dialog.getByLabel("AI participation", { exact: true })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Initial fields", exact: true }).click();
       await dialog.getByLabel("Status", { exact: true }).selectOption("todo");
       await dialog.getByLabel("Priority", { exact: true }).selectOption("high");
@@ -258,6 +285,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       await productTraffic.settle();
       const catalog = productTraffic.options.findLast((options) => options.source?.id === fixture.workspace.id &&
         options.stage_policy_observation?.state === "known" && options.stage_policy_observation.project_id === fixture.project.id);
+      expect(catalog).toMatchObject({ human_delivery_version: 1, creation_enabled: true });
       expect(catalog?.stage_policy_observation).toMatchObject({ state: "known", managed: false });
       expect(catalog?.fields?.statuses.find((status) => status.key === "todo")).toMatchObject({ key: "todo", category: "todo" });
       evidence.checkpoint("actual_creation_catalog_and_complete_form", { catalog, status_value: await dialog.getByLabel("Status", { exact: true }).inputValue(),
@@ -272,13 +300,15 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       expect(response.status()).toBe(201); const issue = CollaborationIssueSchema.parse(raw); assertIssue(issue, fixture);
       expect(body).toMatchObject({ title: fixture.title, description: fixture.description, source_workspace_id: fixture.workspace.id,
         handler_user_id: fixture.actors.developer.id, status: "todo", priority: "high", project_id: fixture.project.id,
-        start_date: fixture.start, due_date: fixture.due, ai_policy: "manual" });
+        start_date: fixture.start, due_date: fixture.due });
+      expect(body).not.toHaveProperty("ai_policy");
       expect(issue.collaboration_revision).toBe("1"); expect(issue.realtime?.event_seq).toBe("1");
       fixture.surface.issueId = issue.id; fixture.surface.title = issue.title; fixture.surface.accountPath = `/account?view=participating&issue=${issue.id}`;
       await expect(dialog).toBeHidden(); await expect(product.page.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
       await productTraffic.settle(); expect(productTraffic.writes.filter((write) => write.path === "/api/collaboration/issues")).toHaveLength(1);
       const created = await audit(fixture, evidence, "after_exactly_one_actual_UI_creation");
       expect(created.rows.issues).toHaveLength(1); expect(created.rows.collaboration).toHaveLength(1);
+      expect(created.rows.collaboration![0]).toMatchObject({ row: { issue_id: issue.id, ai_policy: null } });
       expect(created.rows.sessions).toHaveLength(1); expect(created.rows.events).toHaveLength(1); expect(created.rows.operations).toHaveLength(1);
       const stored = object.parse(created.rows.issues![0]), event = object.parse(created.rows.events![0]), operation = object.parse(created.rows.operations![0]);
       expect(stored).toMatchObject({ id: issue.id, creator_type: "member", creator_id: fixture.actors.product.id, assignee_type: "member",
@@ -301,8 +331,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       evidence.set({ issue_id: issue.id, generated_identifier: identifier, original_request_id: key, original_creation_operation: operation,
         created_event: event, issue_created_at_UTC: issueTime, created_event_at_UTC: eventTime, issue_DTO_has_created_at: false });
       const query = `source_workspace_id=${fixture.workspace.id}`;
-      // Creation POST uses the server's default execution projection. Recover
-      // that same protocol to compare full DTOs, not unlike v5/v6 envelopes.
+      // Recover the same human delivery protocol and compare its complete DTO.
       const recovery = await sessionRequest(product, `/api/collaboration/creations/${key}?${query}`);
       expect(recovery.status).toBe(200); expect(CollaborationIssueSchema.parse(recovery.body)).toEqual(issue);
       const outcome = await sessionRequest(product, `/api/collaboration/creations/${key}/result?${query}`);
@@ -367,7 +396,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       for (const observed of traffic) {
         await Promise.allSettled([...observed.session.pendingReads]);
         evidence.checkpoint("retained_session_traffic_before_cleanup", { actor_id: observed.session.actor.id, writes: observed.writes,
-          detail_responses: observed.details, creation_options: observed.options, errors: observed.errors });
+          detail_responses: observed.details, creation_options: observed.options, cancelled_reads: observed.cancelledReads, errors: observed.errors });
         observed.close();
       }
     }

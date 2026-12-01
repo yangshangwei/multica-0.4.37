@@ -137,7 +137,6 @@ test("Web creates one private issue after lost upload/create responses and revok
     await comment.getByLabel("Add comment", { exact: true }).fill("A comment with a separately delivered private file.");
     await comment.getByLabel("Attach files", { exact: true }).setInputFiles({ name: "comment-preview.png", mimeType: "image/png", buffer: pixel });
     await expect(comment.getByRole("checkbox", { name: "Include comment-preview.png", exact: true })).toBeChecked();
-    await comment.getByRole("button", { name: "Preview delivery", exact: true }).click();
     await expect(comment.getByRole("button", { name: "Send comment", exact: true })).toBeEnabled();
     const commentResponse = page.waitForResponse((response) => response.url().endsWith(`/issues/${createdId}/comments`) && response.request().method() === "POST");
     await comment.getByRole("button", { name: "Send comment", exact: true }).click();

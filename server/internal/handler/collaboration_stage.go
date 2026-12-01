@@ -165,37 +165,7 @@ func (h *Handler) stageService() *service.CollaborationService {
 }
 
 func (h *Handler) ConfigureCollaborationStageRoles(w http.ResponseWriter, r *http.Request) {
-	prepareCollaborationContentRequest(w, r)
-	var body collaborationStageRolesBody
-	if !decodeCollaborationWorkflowBody(w, r, &body) {
-		return
-	}
-	request, ok := collaborationWorkflowRequest(w, r, body.collaborationWorkflowBody)
-	if !ok {
-		return
-	}
-	policy, validPolicy := stageVersionField(body.ExpectedPolicyRevision, false)
-	role, validRole := stageVersionField(body.ExpectedRoleRevision, true)
-	if !validPolicy || !validRole || body.Roles == nil {
-		writeStageInvalid(w)
-		return
-	}
-	var set service.CollaborationStageRoleSet
-	for _, field := range []struct {
-		raw string
-		out *pgtype.UUID
-	}{{body.Roles.BusinessOwner, &set.BusinessOwner}, {body.Roles.Implementer, &set.Implementer}, {body.Roles.ProductApprover, &set.ProductApprover},
-		{body.Roles.CodeReviewer, &set.CodeReviewer}, {body.Roles.QAApprover, &set.QAApprover}, {body.Roles.ReleaseApprover, &set.ReleaseApprover}} {
-		id, valid := stageUUIDField(field.raw)
-		if !valid {
-			writeStageInvalid(w)
-			return
-		}
-		*field.out = id
-	}
-	receipt, err := h.stageService().ConfigureStageRoles(r.Context(), service.CollaborationStageRolesParams{CollaborationWorkflowRequest: request,
-		ExpectedPolicyRevision: policy, ExpectedRoleRevision: role, Roles: set})
-	writeCollaborationWorkflowResponse(w, receipt, err)
+	h.retiredCollaborationAI(w, r)
 }
 
 func stageProposalFields(body collaborationStageProposalBody) (collaboration.StageProposalContent, service.CollaborationStageProposalSource, bool) {
@@ -243,101 +213,23 @@ func stageProposalFields(body collaborationStageProposalBody) (collaboration.Sta
 }
 
 func (h *Handler) CreateCollaborationStageProposal(w http.ResponseWriter, r *http.Request) {
-	h.writeCollaborationStageProposal(w, r, false)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) ReviseCollaborationStageProposal(w http.ResponseWriter, r *http.Request) {
-	h.writeCollaborationStageProposal(w, r, true)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) writeCollaborationStageProposal(w http.ResponseWriter, r *http.Request, revise bool) {
-	prepareCollaborationContentRequest(w, r)
-	var body collaborationStageProposalBody
-	// A legal 512 KiB proposal must still fit when its text is JSON-escaped.
-	if !decodeCollaborationWorkflowBodyLimit(w, r, &body, 2<<20) {
-		return
-	}
-	request, ok := collaborationWorkflowRequest(w, r, body.collaborationWorkflowBody)
-	if !ok {
-		return
-	}
-	policy, validPolicy := stageVersionField(body.ExpectedPolicyRevision, false)
-	content, source, validContent := stageProposalFields(body)
-	if !validPolicy || !validContent || (body.ExpectedCandidate != nil) != revise {
-		writeStageInvalid(w)
-		return
-	}
-	params := service.CollaborationStageProposalParams{CollaborationWorkflowRequest: request, ExpectedPolicyRevision: policy, Content: content, Source: source}
-	var receipt service.CollaborationWorkflowReceipt
-	var err error
-	if revise {
-		proposal, validProposal := stageUUIDField(chi.URLParam(r, "proposalId"))
-		expected, validExpected := stageCandidateField(body.ExpectedCandidate)
-		if !validProposal || !validExpected {
-			writeStageInvalid(w)
-			return
-		}
-		params.ProposalID, params.ExpectedCandidate = proposal, &expected
-		receipt, err = h.stageService().ReviseStageProposal(r.Context(), params)
-	} else {
-		receipt, err = h.stageService().CreateStageProposal(r.Context(), params)
-	}
-	writeCollaborationWorkflowResponse(w, receipt, err)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) DecideCollaborationStageProposal(w http.ResponseWriter, r *http.Request) {
-	prepareCollaborationContentRequest(w, r)
-	var body collaborationStageDecisionBody
-	if !decodeCollaborationWorkflowBody(w, r, &body) {
-		return
-	}
-	request, ok := collaborationWorkflowRequest(w, r, body.collaborationWorkflowBody)
-	if !ok {
-		return
-	}
-	policy, validPolicy := stageVersionField(body.ExpectedPolicyRevision, false)
-	role, validRole := stageVersionField(body.ExpectedRoleRevision, true)
-	proposal, validProposal := stageUUIDField(chi.URLParam(r, "proposalId"))
-	candidate, validCandidate := stageCandidateField(body.Candidate)
-	if !validPolicy || !validRole || !validProposal || !validCandidate || body.Reason == nil {
-		writeStageInvalid(w)
-		return
-	}
-	receipt, err := h.stageService().DecideStageProposal(r.Context(), service.CollaborationStageDecisionParams{CollaborationWorkflowRequest: request,
-		ExpectedPolicyRevision: policy, ExpectedRoleRevision: role, ProposalID: proposal, Candidate: candidate, Decision: body.Decision, Reason: *body.Reason})
-	writeCollaborationWorkflowResponse(w, receipt, err)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) ConfirmCollaborationStageScope(w http.ResponseWriter, r *http.Request) {
-	prepareCollaborationContentRequest(w, r)
-	var body collaborationStageScopeBody
-	if !decodeCollaborationWorkflowBody(w, r, &body) {
-		return
-	}
-	request, ok := collaborationWorkflowRequest(w, r, body.collaborationWorkflowBody)
-	if !ok {
-		return
-	}
-	policy, validPolicy := stageVersionField(body.ExpectedPolicyRevision, false)
-	role, validRole := stageVersionField(body.ExpectedRoleRevision, true)
-	scope, validScope := stageVersionField(body.ExpectedScopeRevision, true)
-	if !validPolicy || !validRole || !validScope || body.Children == nil || body.Reason == nil {
-		writeStageInvalid(w)
-		return
-	}
-	children := make([]service.CollaborationStageScopeChild, 0, len(*body.Children))
-	for _, child := range *body.Children {
-		id, valid := stageUUIDField(child.IssueID)
-		code, validCode := stageCodeField(child.Code)
-		if !valid || !validCode {
-			writeStageInvalid(w)
-			return
-		}
-		children = append(children, service.CollaborationStageScopeChild{IssueID: id, ContentDigest: child.ContentDigest, Code: code})
-	}
-	receipt, err := h.stageService().ConfirmStageScope(r.Context(), service.CollaborationStageScopeParams{CollaborationWorkflowRequest: request,
-		ExpectedPolicyRevision: policy, ExpectedRoleRevision: role, ExpectedScopeRevision: scope, Children: children, Reason: *body.Reason})
-	writeCollaborationWorkflowResponse(w, receipt, err)
+	h.retiredCollaborationAI(w, r)
 }
 
 func (h *Handler) GetCollaborationStage(w http.ResponseWriter, r *http.Request) {

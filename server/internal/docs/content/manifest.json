@@ -147,7 +147,7 @@
         {
           "slug": "collaboration",
           "title": "协作空间",
-          "description": "在同一服务器的不同工作空间之间共享任务，转交处理、验收结果，并按授权使用 AI 资源。"
+          "description": "在同一服务器的不同工作空间之间把工作交给人，讨论、补充信息、交付并验收结果。"
         },
         {
           "slug": "collaboration-knowledge",

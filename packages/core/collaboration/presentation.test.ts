@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { deriveCollaborationDetailState, collaborationHasAIActivity } from "./presentation";
+import { deriveCollaborationDetailState } from "./presentation";
 import { parseCollaborationIssue, type CollaborationIssue } from "./schema";
-import { collaborationExecutionFixture, collaborationIssueFixture } from "./test-fixtures";
+import { collaborationIssueFixture } from "./test-fixtures";
 
 const creator = collaborationIssueFixture.creator.user_id;
 const other = "00000000-0000-4000-8000-000000000002";
@@ -120,20 +120,5 @@ describe("human detail stage and next action", () => {
     const state = deriveCollaborationDetailState(blocked, other);
     expect(state).toMatchObject({ stage: "waiting_information", primary: "discuss" });
     for (const action of ["return_information", "repair_information", "request_information", "transfer", "change_status"]) expect(state.secondary).not.toContain(action);
-  });
-});
-
-describe("AI console presence", () => {
-  const empty = () => issue({ ai_policy: "manual", execution: { ...collaborationExecutionFixture, channels: [], targets: [], commands: [], groups: [], runs: [] } });
-  it("omits only the supported empty console while retaining unknown/history/recovery", () => {
-    expect(collaborationHasAIActivity(empty())).toBe(false);
-    expect(collaborationHasAIActivity(issue())).toBe(true);
-    expect(collaborationHasAIActivity(empty(), { pending: [{}] })).toBe(true);
-    expect(collaborationHasAIActivity(empty(), { selectedRunId: submission.id })).toBe(true);
-    expect(collaborationHasAIActivity(empty(), { error: new Error("Unavailable") })).toBe(true);
-    expect(collaborationHasAIActivity(empty(), { history: "unknown" })).toBe(true);
-  });
-  it("preserves actual AI facts even under manual policy and closed deployment", () => {
-    expect(collaborationHasAIActivity(issue({ ai_policy: "manual", execution: { ...collaborationExecutionFixture, execution_gate: { enabled: false, epoch: "1" } } }))).toBe(true);
   });
 });

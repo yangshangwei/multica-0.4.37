@@ -78,9 +78,9 @@ describe("knowledge policy and job protocol", () => {
   it("selects only the exact acceptance and current project, retaining reopen status", () => {
     const parsed = parseKnowledgeAutomationJobs(jobs)!;
     const selection = { issueId: knowledgeIds.issue, projectId: knowledgeIds.project, submissionId: knowledgeIds.candidate,
-      acceptedEventSeq: job.accepted_event_seq, aiPolicy: "assisted" };
+      acceptedEventSeq: job.accepted_event_seq, legacyKnowledgeExcluded: false };
     expect(selectKnowledgeAutomationJob(parsed, selection)?.id).toBe(job.id);
-    for (const change of [{ projectId: null }, { aiPolicy: "manual" }, { submissionId: knowledgeIds.actor },
+    for (const change of [{ projectId: null }, { legacyKnowledgeExcluded: true }, { submissionId: knowledgeIds.actor },
       { acceptedEventSeq: "9007199254740994" }]) expect(selectKnowledgeAutomationJob(parsed, { ...selection, ...change })).toBeNull();
     const reopened = parseKnowledgeAutomationJobs({ ...jobs, items: [{ ...job, source_current: false }] })!;
     expect(selectKnowledgeAutomationJob(reopened, selection)?.source_current).toBe(false);

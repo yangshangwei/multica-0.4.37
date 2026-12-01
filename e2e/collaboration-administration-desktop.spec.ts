@@ -8,7 +8,7 @@ import { captureNativeSection, deepLink, nativeScreenshot, openDesktop, response
 
 test.use({ actionTimeout: 15_000, trace: "off", screenshot: "off" });
 
-test("Desktop administers disabled-creator collaborations in the account shell and recovers the retained receipt", async ({ browserName: _browserName }, testInfo) => {
+test("Desktop administers human collaboration in the account shell without changing execution state and recovers the receipt", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(240_000);
   test.skip(process.env.E2E_PLATFORM_ADMIN !== "1" || process.env.E2E_PASSWORD_AUTH !== "1" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,
     "Requires the independent password/admin API and rebuilt production Electron renderer/preload");

@@ -156,12 +156,8 @@ func TestStageApprovedChildCannotAuthorizeMachineDecomposition(t *testing.T) {
 	f.revise(t, true)
 	f.configure(t)
 	f.confirmScope(t)
-	proposal := f.propose(t, f.handlerCtx, "Approved child")
-	if _, err := f.svc.DecideStageProposal(f.ctx, f.decision(t, f.ctx, proposal, "accept", "")); err != nil {
-		t.Fatal(err)
-	}
-	var child pgtype.UUID
-	f.fx.QueryRow(t, `SELECT child_issue_id FROM collaboration_stage_child WHERE root_issue_id=$1 AND proposal_id=$2`, f.issue.Issue.ID, proposal.ProposalID).Scan(&child)
+	child := util.MustParseUUID(f.fx.Issue(t, "Retained approved child", testutil.Cols{"parent_issue_id": f.issue.Issue.ID, "project_id": f.project}))
+	f.confirmScope(t, CollaborationStageScopeChild{IssueID: child})
 	agent, _ := f.agent(t)
 	params := IssueCreateParams{WorkspaceID: util.MustParseUUID(f.workspace), ParentIssueID: child, Title: "Machine decomposition of approved work",
 		Status: "todo", Priority: "none", CreatorType: "agent", CreatorID: agent, AllowDuplicate: true}
@@ -171,6 +167,7 @@ func TestStageApprovedChildCannotAuthorizeMachineDecomposition(t *testing.T) {
 	if f.fx.Count(t, `SELECT count(*) FROM issue WHERE parent_issue_id=$1`, child) != 0 {
 		t.Fatal("refused decomposition left a child")
 	}
+	f.syncCounter(t)
 	params.CreatorType, params.CreatorID = "member", util.MustParseUUID(f.creator)
 	if _, err := f.svc.Issues.Create(f.ctx, params, IssueCreateOpts{ActorUserID: params.CreatorID}); err != nil {
 		t.Fatalf("an approved child lost manual human decomposition: %v", err)

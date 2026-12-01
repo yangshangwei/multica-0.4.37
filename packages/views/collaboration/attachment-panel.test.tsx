@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,7 +62,7 @@ it("hides stale referenced metadata and closes its preview when a refresh fails"
   const getFiles = vi.spyOn(api, "getCollaborationAttachments").mockResolvedValue({ issue_id: actor, attachments: [metadata] });
   const create = vi.fn(() => "blob:referenced-preview"), revoke = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } }))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentAttachments scope={scope} issueId={actor} attachmentIds={[fileId]} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole("button", { name: "Preview private.png" }));
   expect(await screen.findByRole("img", { name: "private.png" })).toHaveAttribute("src", "blob:referenced-preview");
@@ -80,7 +81,7 @@ it("closes a preview when that reference becomes unavailable while another file 
   const getFiles = vi.spyOn(api, "getCollaborationAttachments").mockResolvedValue({ issue_id: actor, attachments: [metadata, remaining] });
   const create = vi.fn(() => "blob:referenced-preview"), revoke = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } }))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentAttachments scope={scope} issueId={actor} attachmentIds={[fileId, remaining.id]} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole("button", { name: "Preview private.png" }));
   expect(await screen.findByRole("img", { name: "private.png" })).toBeVisible();
@@ -99,7 +100,7 @@ it("removes referenced private files and their preview after an authoritative de
   vi.spyOn(api, "getCollaborationAttachments").mockResolvedValue({ issue_id: actor, attachments: [metadata] });
   const create = vi.fn(() => "blob:referenced-preview"), revoke = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response("bytes", { headers: { "content-type": "image/png" } }))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentAttachments scope={scope} issueId={actor} attachmentIds={[fileId]} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole("button", { name: "Preview private.png" }));
   expect(await screen.findByRole("img", { name: "private.png" })).toHaveAttribute("src", "blob:referenced-preview");
@@ -115,8 +116,8 @@ it("closes a private preview and revokes its object URL when issue access is cle
   const scope = collaborationScope(actor);
   const create = vi.fn(() => "blob:private-preview"), revoke = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/content") ? new Response("bytes", { headers: { "content-type": "image/png" } })
-    : new Response(JSON.stringify({ issue_id: actor, attachments: [metadata] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => url.endsWith("/content") ? new Response("bytes", { headers: { "content-type": "image/png" } })
+    : new Response(JSON.stringify({ issue_id: actor, attachments: [metadata] })))));
   const issue = parseCollaborationIssue({ ...collaborationIssueFixture, capabilities: { ...collaborationIssueFixture.capabilities, comment: false } })!;
   renderWithI18n(<QueryClientProvider client={client}><CollaborationAttachmentPanel scope={scope} issue={issue} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole("button", { name: "Preview private.png" }));
@@ -132,8 +133,8 @@ it("closes a nested preview when its containing drawer becomes inactive without 
   const scope = collaborationScope(actor);
   const create = vi.fn(() => "blob:drawer-preview"), revoke = vi.fn();
   vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/content") ? new Response("bytes", { headers: { "content-type": "image/png" } })
-    : new Response(JSON.stringify({ issue_id: actor, attachments: [metadata] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => url.endsWith("/content") ? new Response("bytes", { headers: { "content-type": "image/png" } })
+    : new Response(JSON.stringify({ issue_id: actor, attachments: [metadata] })))));
   const issue = parseCollaborationIssue({ ...collaborationIssueFixture, capabilities: { ...collaborationIssueFixture.capabilities, comment: false } })!;
   const view = (active: boolean) => <QueryClientProvider client={client}><h2 tabIndex={-1}>Main destination</h2><div hidden={!active} inert={!active}>
     <CollaborationAttachmentPanel scope={scope} issue={issue} active={active} />
@@ -155,7 +156,7 @@ it("closes a nested preview when its containing drawer becomes inactive without 
 it("offers PDFs for download only", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [{ ...metadata, name: "brief.pdf", content_type: "application/pdf" }] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [{ ...metadata, name: "brief.pdf", content_type: "application/pdf" }] })))));
   const issue = parseCollaborationIssue({ ...collaborationIssueFixture, capabilities: { ...collaborationIssueFixture.capabilities, comment: false } })!;
   renderWithI18n(<QueryClientProvider client={client}><CollaborationAttachmentPanel scope={scope} issue={issue} /></QueryClientProvider>);
   expect(await screen.findByRole("button", { name: "Download brief.pdf" })).toBeInTheDocument();
@@ -179,7 +180,7 @@ it.each(["upload", "delivery"] as const)("opens the enclosing auxiliary disclosu
     if (path.endsWith(`/drafts/${form.draftId}`)) return new Response(JSON.stringify({ draft_id: form.draftId, attachments: [] }));
     throw new Error(`Unexpected attachment recovery request: ${path}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const issue = parseCollaborationIssue(collaborationIssueFixture)!;
   const status = vi.fn();
   renderWithI18n(<QueryClientProvider client={client}><details><summary>Attachments</summary>

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "../api";
 import { collaborationIssueFixture } from "./test-fixtures";
@@ -14,10 +15,10 @@ const metadata = { id: fileId, draft_id: draft, issue_id: null, intended_issue_i
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it("uses an account-scoped source picker and rejects malformed or wrong-source options", async () => {
-  const options = { creation_enabled: false, sources: [{ id: source, name: "Source", slug: "source" }], source: null, max_attachment_bytes: 104857600 };
+  const options = { human_delivery_version: 1, creation_enabled: false, sources: [{ id: source, name: "Source", slug: "source" }], source: null, max_attachment_bytes: 104857600 };
   const fetch = vi.fn().mockResolvedValueOnce(json(options)).mockResolvedValueOnce(json({ ...options, creation_enabled: "true" }))
     .mockResolvedValueOnce(json({ ...options, source: options.sources[0] }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationCreationOptions()).resolves.toEqual(options);
   await expect(api.getCollaborationCreationOptions()).resolves.toBeNull();
@@ -27,7 +28,7 @@ it("uses an account-scoped source picker and rejects malformed or wrong-source o
 
 it("uploads a private multipart draft and keeps the original key without a JSON content type", async () => {
   const fetch = vi.fn().mockResolvedValue(json(metadata));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   await expect(api.uploadCollaborationAttachment({ draft_id: draft, source_workspace_id: source }, requestId,
     new File(["hello"], "notes.txt", { type: "text/plain" }))).resolves.toEqual(metadata);
@@ -42,7 +43,7 @@ it("uploads a private multipart draft and keeps the original key without a JSON 
 
 it("requires explicit pre-issue intention and binds existing-issue upload responses to that exact issue", async () => {
   const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   const file = new File(["hello"], "notes.txt", { type: "text/plain" });
   for (const intended_issue_id of [undefined, "invalid-uuid", actor]) {
@@ -62,7 +63,7 @@ it("requires explicit pre-issue intention and binds existing-issue upload respon
 it("creates the original source issue and refuses a wrong-source response", async () => {
   const issue = { ...collaborationIssueFixture, source_workspace: { ...collaborationIssueFixture.source_workspace, id: source } };
   const fetch = vi.fn().mockResolvedValueOnce(json(issue, 201)).mockResolvedValueOnce(json(collaborationIssueFixture, 201));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   const input = { source_workspace_id: source, title: "Original title", description: "Original body", handler_user_id: actor,
     draft_id: draft, attachment_ids: [fileId] };
@@ -75,7 +76,7 @@ it("creates the original source issue and refuses a wrong-source response", asyn
 it("accepts only a complete creation result correlated to the requested source and key", async () => {
   const result = { request_id: requestId, source_workspace_id: source, actor_user_id: actor, outcome: "rejected", code: "account_unavailable" };
   const fetch = vi.fn().mockResolvedValueOnce(json(result));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationCreationResult(source, requestId)).resolves.toEqual(result);
   expect(fetch.mock.calls[0]?.[0]).toBe(`https://server.example/api/collaboration/creations/${requestId}/result?source_workspace_id=${source}`);
@@ -101,7 +102,7 @@ it("accepts only same-origin exact-file native capabilities and never an ordinar
   const path = `/api/collaboration/issues/${actor}/attachments/${fileId}/capability?cap=opaque-token`;
   const capability = { issue_id: actor, attachment_id: fileId, version: "1", url: path, expires_at: new Date(Date.now() + 30_000).toISOString() };
   const fetch = vi.fn().mockResolvedValueOnce(json(capability));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   expect(await api.getCollaborationAttachmentCapability(actor, fileId, "1", "download")).toMatchObject({ url: `https://server.example${path}` });
   for (const url of [`https://outside.example${path}`, `/uploads/${fileId}`, `/api/attachments/${fileId}/signed-download?cap=x`,

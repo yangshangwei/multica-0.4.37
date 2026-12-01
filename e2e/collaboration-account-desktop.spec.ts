@@ -7,14 +7,11 @@ import pg from "pg";
 import { test, expect, type ElectronApplication, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
 import { openDesktop, deepLink, selectDesktopWorkspace, nativeScreenshot, captureNativeSection, responseEvidence, type NativeHarness } from "./fixtures/collaboration-native";
-import { seedCollaborationResourceJourney, type CollaborationResourceSnapshot } from "./fixtures/collaboration-resources";
 import { openNewCollaborationIssue } from "./fixtures/sidebar-navigation";
 import { createCollaborationWithInitialFields, exerciseCollaborationDiscussion, exerciseCollaborationFields,
   revealCollaborationEditingAction, seedCollaborationEditing } from "./fixtures/collaboration-editing";
-import { attachRecordedChild, detachRecordedChild, exerciseRecordedPages, recordedAccountPath,
-  removeRecordViewer, seedCollaborationRecordJourney, showRecordedUsage } from "./fixtures/collaboration-records";
-import { exerciseCollaborationResourceOffers, resourceOfferAccountPath, seedCollaborationResourceOfferJourney } from "./fixtures/collaboration-resource-offers";
-import { exerciseCollaborationCommandHistory } from "./fixtures/collaboration-command-history";
+import { attachRecordedChild, detachRecordedChild,  recordedAccountPath,
+  removeRecordViewer, seedCollaborationRecordJourney } from "./fixtures/collaboration-records";
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
 import { openCollaborationNotifications, notificationList, notificationPath, notificationViews } from "./fixtures/collaboration-notifications";
 
@@ -295,59 +292,7 @@ async function attachFailure(app: ElectronApplication | undefined, testInfo: Tes
   await testInfo.attach("desktop-account-failure-text", { body: await page.locator("body").innerText(), contentType: "text/plain" });
 }
 
-test("Desktop offers private resources, sends all plus AI mentions and preserves cancelled command history", async ({ browserName: _browserName }, testInfo) => {
-  test.setTimeout(300_000);
-  test.skip(!process.env.MULTICA_DEPLOYMENT_ID, "Requires the task-owned deployment with collaboration creation enabled");
-  const journey = await seedCollaborationResourceOfferJourney();
-  const ownerProfile = mkdtempSync(join(tmpdir(), "multica-offer-owner-"));
-  const handlerProfile = mkdtempSync(join(tmpdir(), "multica-offer-handler-"));
-  const applications: ElectronApplication[] = [];
-  const captures: Record<string, unknown>[] = [];
-  try {
-    const owner = await openDesktop(ownerProfile, { token: journey.owner.getToken() ?? undefined,
-      deepLink: `multica://account${resourceOfferAccountPath(journey).slice("/account".length)}` });
-    applications.push(owner.app);
-    const handler = await openDesktop(handlerProfile, { token: journey.handler.getToken() ?? undefined,
-      deepLink: `multica://account${resourceOfferAccountPath(journey).slice("/account".length)}` });
-    applications.push(handler.app);
-    await owner.start();
-    await handler.start();
-    const appFor = (page: Page) => page === owner.page ? owner.app : handler.app;
-    const navigate = (page: Page, path: string) => deepLink(appFor(page), path);
-    const capture = async (stage: string, page: Page, focus: Locator) => {
-      captures.push(...await captureNativeSection(appFor(page), page, focus, stage, (name) => testInfo.outputPath(name)));
-    };
-    const resources = await exerciseCollaborationResourceOffers(owner.page, handler.page, journey, { navigate, capture });
-    await testInfo.attach("desktop-resource-offer-identities", { contentType: "application/json", body: JSON.stringify(resources, null, 2) });
-    const inspectDeletion = async (stage: string, page: Page, comment: Locator) => {
-      if (stage !== "failed") return;
-      const state = await comment.evaluate((element) => ({
-        text: element.textContent,
-        focusedElement: document.activeElement?.outerHTML.slice(0, 1000),
-        buttons: [...element.querySelectorAll("button")].map((button) => ({ text: button.textContent, disabled: button.disabled })),
-        forms: [...element.querySelectorAll("form")].map((form) => ({ name: form.getAttribute("aria-label"), text: form.textContent })),
-      }));
-      await testInfo.attach(`author-delete-${stage}`, { contentType: "application/json", body: JSON.stringify(state, null, 2) });
-      if (stage === "failed") await page.screenshot({ path: testInfo.outputPath(`author-delete-${stage}.png`) });
-    };
-    const history = await exerciseCollaborationCommandHistory(handler.page, owner.page, journey, resources, { navigate, capture, inspectDeletion });
-    await testInfo.attach("desktop-command-history-identities", { contentType: "application/json", body: JSON.stringify(history, null, 2) });
-    await testInfo.attach("desktop-native-capture-geometry", { contentType: "application/json", body: JSON.stringify(captures, null, 2) });
-    for (const native of [owner, handler]) {
-      expect(native.errors).toEqual([]);
-      expect(native.accountHeaders.length).toBeGreaterThan(10);
-      expect(native.accountHeaders.every((headers) => !headers["x-workspace-id"] && !headers["x-workspace-slug"])).toBe(true);
-      expect(await native.app.evaluate(() => (globalThis as unknown as { desktopAccountAcceptance: NativeHarness }).desktopAccountAcceptance.evidence.daemonStarts)).toBe(0);
-    }
-  } catch (error) {
-    for (const app of applications) await attachFailure(app, testInfo);
-    throw error;
-  } finally {
-    for (const app of applications.reverse()) await app.close().catch(() => undefined);
-    rmSync(ownerProfile, { recursive: true, force: true });
-    rmSync(handlerProfile, { recursive: true, force: true });
-  }
-});
+
 
 test("Desktop creates a private collaboration issue, downloads through native IPC and restores the same issue", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(120_000);
@@ -467,19 +412,19 @@ test("Desktop child links, recorded pages and result notifications survive popou
       return api.openIssueWindow({ path, title: "Source run records" });
     }, `/${records.workspace.slug}/issues/${records.issue.id}#run-${records.runId}`);
     const sourcePopup = await sourcePopupReady;
-    const sourceRun = sourcePopup.locator(`[id="run-${records.runId}"]`);
-    await expect(sourceRun.getByText(records.input, { exact: true })).toBeVisible();
+    const sourceRun = sourcePopup.locator("#description");
+    await expect(sourceRun).toBeVisible();
     await expect(sourceRun).toBeFocused();
     const accountRunLink = sourcePopup.getByRole("link", { name: "Open in collaboration", exact: true });
     const sourceAccountUrl = new URL((await accountRunLink.getAttribute("href"))!);
     expect(sourceAccountUrl.pathname + sourceAccountUrl.search + sourceAccountUrl.hash).toBe(recordedAccountPath(records, true));
-    const copiedRun = new URL(await copyNativeAccountLink(app, sourcePopup, recordedAccountPath(records, true), testInfo, "source-run"));
-    expect(copiedRun.pathname + copiedRun.search + copiedRun.hash).toBe(recordedAccountPath(records, true));
+    const copiedRun = new URL(await copyNativeAccountLink(app, sourcePopup, `${recordedAccountPath(records)}#description`, testInfo, "source-run"));
+    expect(copiedRun.pathname + copiedRun.search + copiedRun.hash).toBe(`${recordedAccountPath(records)}#description`);
     await revealCollaborationDisclosure(sourcePopup, "Sub-issues");
     await expect(sourcePopup.getByRole("region", { name: "Sub-issues", exact: true }).getByRole("link", { name: `${records.child.identifier} ${records.child.title}`, exact: true })).toBeVisible();
     await sourcePopup.keyboard.press("Escape");
     await expect(sourcePopup.getByRole("dialog", { name: "Sub-issues", exact: true })).toBeHidden();
-    await showRecordedUsage(sourcePopup, records.runId);
+
     await nativeScreenshot(app, sourcePopup, testInfo.outputPath("desktop-record-source-popout.png"));
     await revealCollaborationDisclosure(sourcePopup, "Sub-issues");
     await sourcePopup.getByRole("region", { name: "Sub-issues", exact: true }).getByRole("link", { name: `${records.child.identifier} ${records.child.title}`, exact: true }).click();
@@ -512,39 +457,11 @@ test("Desktop child links, recorded pages and result notifications survive popou
     await notificationLink.click();
     await expect.poll(async () => (await snapshot(viewer.page)).accountGroup!.tabs[0].url).toBe(selectedNotificationPath);
     await expect(notification).toHaveAttribute("data-selected", "true");
-    const selectedRun = viewer.page.locator(`[id="run-${records.runId}"]`);
+    const selectedRun = viewer.page.locator("#description");
     await expect(selectedRun).toBeFocused();
-    await exerciseRecordedPages(viewer.page, records);
-    await selectedRun.getByRole("button", { name: `Hide records for ${records.runId}`, exact: true }).click();
-    await expect.poll(async () => (await snapshot(viewer.page)).accountGroup!.tabs[0].url).toBe(notificationUrl.pathname + notificationUrl.search);
-    await expect(notificationViews(viewer.page).getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
-    await notificationLink.click();
-    await expect(selectedRun.getByText(records.input, { exact: true })).toBeVisible();
-    await expect(selectedRun).toBeFocused();
-    await expect.poll(async () => (await snapshot(viewer.page)).accountGroup!.tabs[0].url).toBe(selectedNotificationPath);
+    await expect(viewer.page.getByRole("region", { name: "Run records", exact: true })).toHaveCount(0);
     await expect(notificationsList).toBeVisible();
-    await expect(viewer.page.locator('[data-slot="popover-content"]').filter({ has: viewer.page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
-    await scrollForNativeRecordCapture(viewer.page, selectedRun.getByRole("button", { name: `Hide records for ${records.runId}`, exact: true }));
-    await nativeScreenshot(app, viewer.page, testInfo.outputPath("desktop-records-wide.png"));
-    const window = await app.browserWindow(viewer.page);
-    await window.evaluate((target) => { target.setContentSize(1100, 1000); target.webContents.setZoomFactor(2); });
-    await expect.poll(() => viewer.page.evaluate(() => innerWidth)).toBe(550);
-    await expect(notificationList(viewer.page)).toBeHidden();
-    await expect(viewer.page.getByRole("link", { name: "Back to notifications", exact: true })).toBeVisible();
-    const usageGeometry = await scrollForNativeRecordCapture(viewer.page, selectedRun.getByRole("region", { name: "Recorded usage", exact: true }));
-    expect(await viewer.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const usageCapture = testInfo.outputPath("desktop-records-zoom200.png");
-    await nativeScreenshot(app, viewer.page, usageCapture);
-    const bodyGeometry = await scrollForNativeRecordCapture(viewer.page, selectedRun.getByText(/^Recorded step 2\./));
-    expect(await viewer.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const bodyCapture = testInfo.outputPath("desktop-records-body-zoom200.png");
-    await nativeScreenshot(app, viewer.page, bodyCapture);
-    const usageDigest = createHash("sha256").update(readFileSync(usageCapture)).digest("hex");
-    const bodyDigest = createHash("sha256").update(readFileSync(bodyCapture)).digest("hex");
-    expect(bodyDigest).not.toBe(usageDigest);
-    await testInfo.attach("native-record-capture-readiness", { contentType: "application/json", body: JSON.stringify({ usageGeometry, bodyGeometry, usageDigest, bodyDigest }, null, 2) });
-    await window.evaluate((target) => { target.webContents.setZoomFactor(1); target.setContentSize(1380, 960); });
-    await window.dispose();
+    await nativeScreenshot(app, viewer.page, testInfo.outputPath("desktop-history-task.png"));
     const beforeRestart = await snapshot(viewer.page);
     expect(await viewer.page.evaluate((input) => Object.values(localStorage).some((value) => value.includes(input)), records.input)).toBe(false);
     expect(viewer.errors).toEqual([]);
@@ -555,7 +472,7 @@ test("Desktop child links, recorded pages and result notifications survive popou
     const restarted = await openDesktop(viewerProfile, { token: records.viewer.getToken()! });
     app = restarted.app;
     await restarted.start();
-    await expect(restarted.page.getByText(records.input, { exact: true })).toBeVisible();
+    await expect(restarted.page.locator("#description")).toBeVisible();
     await expect(restarted.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
     await expect(notificationViews(restarted.page).getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
     const restoredAccount = (await snapshot(restarted.page)).accountGroup!.tabs[0];
@@ -563,22 +480,22 @@ test("Desktop child links, recorded pages and result notifications survive popou
     expect(restoredAccount.url).toBe(selectedNotificationPath);
     expect(restoredAccount.history).toEqual(beforeRestart.accountGroup!.tabs[0].history);
     // Copy link opens canonical content explicitly; notification lists stay in the main tab.
-    const participatingRun = new URL(await copyNativeAccountLink(app, restarted.page, recordedAccountPath(records, true), testInfo, "outside-notification-run"));
+    const participatingRun = new URL(await copyNativeAccountLink(app, restarted.page, `${recordedAccountPath(records)}#description`, testInfo, "outside-notification-run"));
     await deepLink(app, participatingRun.pathname + participatingRun.search + participatingRun.hash);
-    await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(recordedAccountPath(records, true));
-    await expect(restarted.page.getByText(records.input, { exact: true })).toBeVisible();
+    await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(`${recordedAccountPath(records)}#description`);
+    await expect(restarted.page.locator("#description")).toBeVisible();
     await restarted.page.getByRole("button", { name: "Go back", exact: true }).click();
     await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(selectedNotificationPath);
     await expect(restarted.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
-    await expect(restarted.page.getByText(records.input, { exact: true })).toBeVisible();
+    await expect(restarted.page.locator("#description")).toBeVisible();
     await restarted.page.getByRole("button", { name: "Go forward", exact: true }).click();
-    await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(recordedAccountPath(records, true));
+    await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(`${recordedAccountPath(records)}#description`);
     const accountTabId = (await snapshot(restarted.page)).accountGroup!.tabs[0].id;
     await restarted.page.locator(`[data-tab-id="${accountTabId}"]`).click({ button: "right" });
     const popupReady = app.waitForEvent("window");
     await restarted.page.getByText("Open as new window", { exact: true }).click();
     const popup = await popupReady;
-    await expect(popup.getByText(records.input, { exact: true })).toBeVisible();
+    await expect(popup.locator("#description")).toBeVisible();
     await revealCollaborationDisclosure(popup, "Sub-issues");
     await expect(popup.getByRole("region", { name: "Sub-issues", exact: true }).getByText(records.child.title, { exact: true })).toBeVisible();
     await expect(popup.getByRole("region", { name: "Sub-issues", exact: true }).getByRole("link")).toHaveCount(0);
@@ -647,72 +564,7 @@ test("Desktop authors initial fields and preserves discussion through shared edi
 
 // The Web suite owns the authority/recovery matrix; this exercises the shared
 // resource forms in a real native account window with no executable runtime.
-test("Desktop resource owners authorize, withdraw and commit a held configuration switch", async ({ browserName: _browserName }, testInfo) => {
-  test.setTimeout(120_000);
-  test.skip(!process.env.MULTICA_DEPLOYMENT_ID, "Requires a matching task-only runtime enrollment deployment");
-  const resource = await seedCollaborationResourceJourney();
-  const profile = mkdtempSync(join(tmpdir(), "multica-collaboration-resources-"));
-  let app: ElectronApplication | undefined;
-  try {
-    const native = await openDesktop(profile, { token: resource.creator.getToken()!,
-      deepLink: `multica://account?view=participating&issue=${resource.issueId}` });
-    app = native.app;
-    const page = native.page;
-    await native.start();
-    await expect(page.getByRole("heading", { name: resource.title, exact: true })).toBeVisible();
-    await revealCollaborationDisclosure(page, "AI execution");
-    await page.getByRole("button", { name: "Manage AI resources", exact: true }).click();
-    await page.getByRole("button", { name: "Add AI target", exact: true }).click();
-    await page.getByLabel("Resource workspace", { exact: true }).selectOption(resource.workspace.id);
-    await page.getByLabel("AI target", { exact: true }).selectOption(`agent:${resource.agentId}`);
-    await page.getByRole("button", { name: "Register target", exact: true }).click();
-    await expect(page.getByText("Target registered. Each owner must authorize their resources.")).toBeVisible();
-    await page.getByRole("button", { name: `Authorize ${resource.agentName}`, exact: true }).click();
-    await page.getByRole("button", { name: "Confirm authorization", exact: true }).click();
-    await expect(page.getByText("Resource authorized. Explicit resume is still required.")).toBeVisible();
-    await page.getByRole("button", { name: `Withdraw authorization for ${resource.agentName}`, exact: true }).click();
-    await page.getByRole("button", { name: "Withdraw authorization", exact: true }).click();
-    await expect(page.getByText("Authorization withdrawn. This does not confirm that running work has ended.")).toBeVisible();
 
-    const toggle = page.getByRole("button", { name: "Switch proposals", exact: true });
-    await toggle.click();
-    const panelId = await toggle.getAttribute("aria-controls");
-    expect(panelId).not.toBeNull();
-    const panel = page.locator(`[id="${panelId}"]`);
-    await panel.getByRole("button", { name: "Propose configuration switch", exact: true }).click();
-    await panel.getByLabel("Resource workspace", { exact: true }).selectOption(resource.workspace.id);
-    await panel.getByLabel("AI target", { exact: true }).selectOption(`agent:${resource.agentId}`);
-    await panel.getByRole("button", { name: "Create Switch proposal", exact: true }).click();
-    await expect(page.getByText("Switch proposal created. Collect each owner's consent before applying it.")).toBeVisible();
-    await panel.getByRole("button", { name: `Authorize ${resource.agentName}`, exact: true }).click();
-    await panel.getByRole("button", { name: "Confirm authorization", exact: true }).click();
-    await expect(page.getByText("Proposal consent recorded. The live configuration has not changed.")).toBeVisible();
-    await panel.getByRole("button", { name: "Commit Switch", exact: true }).click();
-    await panel.getByRole("button", { name: "Apply configuration", exact: true }).click();
-    await expect(page.getByText("Configuration switched. Explicit resume is still required.")).toBeVisible();
-
-    const current = await resource.creator.requestJSON<CollaborationResourceSnapshot>(`/api/collaboration/issues/${resource.issueId}`);
-    expect(current.id).toBe(resource.issueId);
-    expect(current.execution.targets.find((target) => target.resource_id === resource.agentId)?.hold_reason).toBe("switch_hold");
-    expect(current.execution.runs).toEqual([]);
-    expect((await snapshot(page)).accountGroup!.tabs[0].url).toContain(`issue=${resource.issueId}`);
-    expect(native.accountHeaders.length).toBeGreaterThan(8);
-    expect(native.accountHeaders.every((headers) => !headers["x-workspace-id"] && !headers["x-workspace-slug"])).toBe(true);
-    await nativeScreenshot(app, page, testInfo.outputPath("desktop-collaboration-resources.png"));
-    const nativeWindow = await app.browserWindow(page);
-    await nativeWindow.evaluate((target) => target.webContents.setZoomFactor(2));
-    await nativeWindow.dispose();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await nativeScreenshot(app, page, testInfo.outputPath("desktop-collaboration-resources-200-percent.png"));
-    expect(native.errors).toEqual([]);
-  } catch (error) {
-    await attachFailure(app, testInfo);
-    throw error;
-  } finally {
-    await app?.close().catch(() => undefined);
-    rmSync(profile, { recursive: true, force: true });
-  }
-});
 
 test("Desktop account links retain one tab across workspaces, popouts and restart", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(120_000);

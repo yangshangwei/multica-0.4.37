@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, type ElectronApplication, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { CollaborationIssue, CollaborationKnowledgeDetail, CollaborationKnowledgeProposal, CollaborationKnowledgeReceipt,
   CollaborationKnowledgeTargetList } from "@multica/core/collaboration";
+import { CollaborationKnowledgeProposalSchema } from "@multica/core/collaboration";
 import { TestApiClient } from "../fixtures";
 import { authenticateCollaborationEditor } from "./collaboration-editing";
 import { memoryAuthority, memoryEnvironment } from "./collaboration-memory";
@@ -163,11 +164,11 @@ export async function approveKnowledge(page: Page, actor: TestApiClient, candida
 }
 
 export async function apiProposal(f: KnowledgeFixture, options: Partial<CollaborationKnowledgeProposal> = {}, actor = f.handler) {
-  const body: CollaborationKnowledgeProposal = { protocol_version: 1, candidate_id: randomUUID(), request_id: randomUUID(),
+  const body = CollaborationKnowledgeProposalSchema.parse({ protocol_version: 1, candidate_id: randomUUID(), request_id: randomUUID(),
     summary: "Traceable shared decision", content: "Approved material follows current source authority.",
     target: { kind: "workspace", workspace_id: f.workspace.id }, sources: [{ kind: "memory", issue_id: f.issue.id, version: "1", sha256: digest(f.memory) }],
     evidence: [], applicability: { surfaces: ["issue", "collaboration"] }, expires_at: null, supersedes_candidate_id: null,
-    derived_from_candidate_id: null, ...options };
+    derived_from_candidate_id: null, ...options });
   const receipt = await actor.requestJSON<CollaborationKnowledgeReceipt>(`${f.root}/knowledge-candidates`, { method: "POST", body });
   expect(receipt.code).toBe("knowledge_proposed");
   return { body, receipt };

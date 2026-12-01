@@ -1,10 +1,11 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CollaborationInformationEstimateSchema, collaborationInformationTextValid,
   type CollaborationInformationBlock as InformationBlock, type CollaborationInformationRepairBasis as InformationRepairBasis, type CollaborationInformationRepairContext } from "@multica/core/collaboration";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { useLocale, useT } from "../i18n";
 import { useCollaborationLabels } from "./labels";
+import { informationEstimateFromLocal, informationEstimateLocalValue } from "./information-estimate";
 
 export function CollaborationInformationBlock({ block }: { block?: InformationBlock }) {
   const { t } = useT("collaboration"); const locale = useLocale();
@@ -16,24 +17,34 @@ export function CollaborationInformationBlock({ block }: { block?: InformationBl
   </dl>;
 }
 
-export function CollaborationInformationFields({ condition, estimate, required, onCondition, onEstimate }: {
-  condition: string; estimate: string; required: boolean; onCondition: (value: string) => void; onEstimate: (value: string) => void;
+export function CollaborationInformationFields({ condition, estimate, required, onCondition, onEstimate, onIncomplete }: {
+  condition: string; estimate: string; required: boolean; onCondition: (value: string) => void; onEstimate: (value: string) => void; onIncomplete?: (value: boolean) => void;
 }) {
   const { t } = useT("collaboration"); const id = useId();
+  const [incompleteEstimate, setIncompleteEstimate] = useState(false);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const badCondition = condition !== "" && !collaborationInformationTextValid(condition);
-  const badEstimate = estimate !== "" && !CollaborationInformationEstimateSchema.safeParse(estimate).success;
+  const badEstimate = incompleteEstimate || estimate !== "" && !CollaborationInformationEstimateSchema.safeParse(estimate).success;
   return <>
-    {!required && <p className="text-caption text-muted-foreground">{t(($) => $.information.metadata.optionalPair)}</p>}
-    <div className="space-y-2"><label htmlFor={`${id}-condition`} className="text-body">{t(($) => $.information.metadata.condition)}</label>
+    <p className="text-caption text-muted-foreground">{required ? t(($) => $.information.metadata.requiredPair) : t(($) => $.information.metadata.optionalPair)}</p>
+    <div className="space-y-2"><label htmlFor={`${id}-condition`} className="text-body">{t(($) => $.information.metadata.condition)}</label>{required && <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>}
       <Textarea id={`${id}-condition`} value={condition} required={required} aria-invalid={badCondition || undefined}
         aria-describedby={badCondition ? `${id}-condition-error` : undefined} onChange={(event) => onCondition(event.target.value)} />
       {badCondition && <p id={`${id}-condition-error`} role="alert" className="text-caption text-destructive">{t(($) => $.information.metadata.invalidText)}</p>}
     </div>
-    <div className="space-y-2"><label htmlFor={`${id}-estimate`} className="text-body">{t(($) => $.information.metadata.estimate)}</label>
-      <Input id={`${id}-estimate`} type="text" value={estimate} required={required} aria-invalid={badEstimate || undefined}
-        aria-describedby={`${id}-estimate-hint${badEstimate ? ` ${id}-estimate-error` : ""}`} onChange={(event) => onEstimate(event.target.value)}
-        placeholder={t(($) => $.information.metadata.estimateExample)} className="min-h-11" />
-      <p id={`${id}-estimate-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.metadata.estimateHint)}</p>
+    <div className="space-y-2"><label htmlFor={`${id}-estimate`} className="text-body">{t(($) => $.information.metadata.estimate)}</label>{required && <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>}
+      {/* Keep partially entered native date segments in the input. WorkflowForm
+          remounts on a restored intent; only an actual edit replaces its instant. */}
+      <Input id={`${id}-estimate`} type="datetime-local" step="any" defaultValue={informationEstimateLocalValue(estimate)} required={required} aria-invalid={badEstimate || undefined}
+        aria-describedby={`${id}-estimate-hint${badEstimate ? ` ${id}-estimate-error` : ""}`} onInput={(event) => {
+          setIncompleteEstimate(event.currentTarget.validity.badInput);
+          onIncomplete?.(event.currentTarget.validity.badInput);
+        }} onChange={(event) => {
+          setIncompleteEstimate(event.target.validity.badInput);
+          onIncomplete?.(event.target.validity.badInput);
+          onEstimate(informationEstimateFromLocal(event.target.value) ?? event.target.value);
+        }} className="min-h-11 min-w-0 [color-scheme:light] dark:[color-scheme:dark]" />
+      <p id={`${id}-estimate-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.metadata.estimateHint, { zone })}</p>
       {badEstimate && <p id={`${id}-estimate-error`} role="alert" className="text-caption text-destructive">{t(($) => $.information.metadata.invalidEstimate)}</p>}
     </div>
   </>;

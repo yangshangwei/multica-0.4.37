@@ -6,9 +6,9 @@ export * from "./knowledge-automation-actions";
 export { collaborationDeliveryHistoryOptions } from "./delivery-queries";
 export * from "./information-schema";
 export * from "./information-queries";
-export { deriveCollaborationDetailState, collaborationHasAIActivity } from "./presentation";
+export { deriveCollaborationDetailState } from "./presentation";
 export type { CollaborationDetailAction, CollaborationDetailStage } from "./presentation";
-export type { CollaborationResultInput, CollaborationAcceptanceReturnInput, CollaborationAIPolicyInput } from "./schema";
+export type { CollaborationResultInput, CollaborationAcceptanceReturnInput } from "./schema";
 export type { CollaborationIssue, CollaborationWorkbench, CollaborationOperation, CollaborationWriteInput, CollaborationParticipantInput, CollaborationHandoffInput, CollaborationHandoffPurpose, CollaborationDirectedStatusInput, CollaborationInformationReturnInput, CollaborationAcceptanceInput, CollaborationEditInput, CollaborationStatusAction, CollaborationLifecycleAction, CollaborationStatusOptions, CollaborationStatusInput, CollaborationLifecycleInput } from "./schema";
 export { CollaborationRecipientSchema, parseCollaborationRecipient } from "./schema";
 export type { CollaborationRecipient, CollaborationRecipientInput } from "./schema";
@@ -27,28 +27,6 @@ export { collaborationPropertyValueMatchesDefinition } from "./schema";
 export { collaborationFieldOptions } from "./field-queries";
 export { CollaborationCreationFieldsSchema } from "./creation-schema";
 export type { CollaborationCreationFields } from "./creation-schema";
-export { CollaborationExecutionSchema, CollaborationTargetHoldReasonSchema, collaborationExecutionViewInput } from "./execution-schema";
-export type { CollaborationExecution, CollaborationExecutionChannel, CollaborationTargetHoldReason, CollaborationExecutionTarget, CollaborationExecutionCommand, CollaborationExecutionGroup, CollaborationExecutionRun } from "./execution-schema";
-export { CollaborationControlInputSchema, CollaborationControlReceiptSchema, parseCollaborationControlReceipt, matchesCollaborationControlReceipt } from "./control-schema";
-export type { CollaborationControlInput, CollaborationControlReceipt, CollaborationChannelControlResult, CollaborationTargetHoldResult } from "./control-schema";
-export { prepareCollaborationControl, parseCollaborationControlDraft, sendCollaborationControl, recoverCollaborationControl } from "./control";
-export { CollaborationSwitchInputSchema, CollaborationSwitchProposalSchema, CollaborationSwitchReceiptSchema,
-  parseCollaborationSwitchProposal, parseCollaborationSwitchProposals, parseCollaborationSwitchReceipt, matchesCollaborationSwitchReceipt } from "./switch-schema";
-export type { CollaborationSwitchInput, CollaborationSwitchProposal, CollaborationSwitchReceipt } from "./switch-schema";
-export { prepareCollaborationSwitch, parseCollaborationSwitchDraft, sendCollaborationSwitch, recoverCollaborationSwitch,
-  collaborationSwitchProposalsOptions, collaborationSwitchProposalOptions } from "./switch";
-export type { CollaborationSwitchSelection } from "./switch";
-export * from "./resource-schema";
-export { CollaborationResourceOfferSchema, CollaborationResourceOffersPageSchema, parseCollaborationResourceOffer, parseCollaborationResourceOffersPage } from "./resource-offer-schema";
-export type { CollaborationResourceOffer, CollaborationResourceOffersPage } from "./resource-offer-schema";
-export { CollaborationCommandHistoryTargetSchema, CollaborationCommandCancellationSchema, CollaborationCommandHistoryEntrySchema,
-  CollaborationCommandHistorySchema, parseCollaborationCommandHistory } from "./command-history-schema";
-export type { CollaborationCommandHistoryEntry, CollaborationCommandHistory } from "./command-history-schema";
-export { collaborationCommandHistoryOptions } from "./command-history-queries";
-export { canOrganizeCollaborationResources, canOfferCollaborationResources, collaborationResourceRoster, prepareCollaborationResource, parseCollaborationResourceDraft, executeCollaborationResource,
-  collaborationResourcesOptions, collaborationResourceOptionsOptions, collaborationResourceIdentityOptions, collaborationResourceWorkspacesOptions,
-  collaborationResourceOffersOptions, collaborationResourceOfferOptions, collaborationResourceOfferCandidatesOptions } from "./resource";
-export type { CollaborationResourceSelection } from "./resource";
 export { prepareCollaborationParticipantRemoval, collaborationParticipantsOptions } from "./participant";
 export { CollaborationParticipantsSchema, parseCollaborationParticipants } from "./participant-schema";
 export type { CollaborationParticipants } from "./participant-schema";
@@ -63,9 +41,6 @@ export type { CollaborationAction } from "./action";
 export { prepareCollaborationAction, executeCollaborationAction } from "./operation";
 export type { CollaborationActionIntent } from "./operation";
 export * from "./content-schema";
-export { CollaborationRunHandoffSchema, parseCollaborationRunHandoff } from "./run-handoff-schema";
-export type { CollaborationRunHandoff } from "./run-handoff-schema";
-export { collaborationRunHandoffOptions } from "./run-handoff-queries";
 export * from "./creation-schema";
 export * from "./attachment-schema";
 export { collaborationCreationOptions, collaborationCreationRecipientOptions, prepareCollaborationCreation, executeCollaborationCreation, CollaborationCreationRejectedError } from "./creation";
@@ -94,9 +69,6 @@ export { prepareCollaborationMemoryChange, parseCollaborationMemoryDraft, execut
 export type { CollaborationMemoryChange, CollaborationMemoryDraftPayload } from "./memory-actions";
 export { collaborationTextByteLength } from "./text-limits";
 export { readCollaborationPendingDrafts, useCollaborationPendingDrafts } from "./pending";
-export { CollaborationCommandCancelInputSchema, CollaborationCommandCancelReceiptSchema, parseCollaborationCommandCancelReceipt, matchesCollaborationCommandCancelReceipt } from "./command-schema";
-export type { CollaborationCommandCancelInput, CollaborationCommandCancelReceipt } from "./command-schema";
-export { parseCollaborationCommandCancelDraft, prepareCollaborationCommandCancel, executeCollaborationCommandCancel } from "./command";
 export { parseCollaborationCommentDraft, prepareCollaborationComment, executeCollaborationComment, collaborationMentionMarkdown } from "./comment";
 export { prepareCollaborationCommentChange, parseCollaborationCommentChangeDraft, executeCollaborationCommentChange } from "./comment-actions";
 export type { CollaborationCommentChange } from "./comment-actions";
@@ -104,22 +76,12 @@ export { collaborationCommentWithinByteLimit } from "./text-limits";
 export * from "./discussion-schema";
 export { parseCollaborationDiscussionDraft, prepareCollaborationDiscussion, executeCollaborationDiscussion } from "./discussion";
 export { collaborationIssueReactionsOptions } from "./content-queries";
-export { collaborationCommentsOptions, collaborationCommentOptions, collaborationCommentHistoryOptions, collaborationMentionTargetsOptions, collaborationNotificationsOptions, collaborationActivityOptions, useCollaborationCommentPreview, useUpdateCollaborationNotification } from "./content-queries";
+export { collaborationCommentsOptions, collaborationCommentOptions, collaborationCommentHistoryOptions, collaborationMentionTargetsOptions, collaborationNotificationsOptions, collaborationActivityOptions, useUpdateCollaborationNotification } from "./content-queries";
 export { COLLABORATION_NOTIFICATION_VIEWS, isCollaborationNotificationView } from "./notification-view";
 export type { CollaborationNotificationView } from "./notification-view";
-// PAY-241 S2 stage gates (contract `collaboration-stage-v1`).
+// Historical stage refusals and ordinary completion authorization.
 export * from "./stage-schema";
-export * from "./stage-presentation";
-export * from "./stage-queries";
-export * from "./stage-actions";
-export { CollaborationStageIntentStorageError, isCollaborationStageSendable, readCollaborationStageIntents, useCollaborationStageIntents } from "./stage-intent";
-export type { CollaborationStageIntent, CollaborationStageStoredIntent, CollaborationStageIntentScope, CollaborationStageIntentTarget } from "./stage-intent";
-export * from "./stage-code-presentation";
-export * from "./stage-execution";
 export * from "./completion-schema";
 export * from "./completion-queries";
 export * from "./stage-test-subject-schema";
-export * from "./stage-test-report-schema";
-export * from "./stage-test-report-queries";
-export * from "./stage-test-presentation";
 export * from "./comment-threads";

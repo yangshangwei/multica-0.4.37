@@ -250,22 +250,11 @@ func TestCollaborationOutboundManagedResultStaysOffOrdinaryChatEvents(t *testing
 	f.submitManaged(t, f.creator, outboundPrivateBody)
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{
-		Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.CreateRuntimeComment(context.Background(), runID, permit.BusinessToken, CollaborationRuntimeCommentParams{
-		CommentID: util.MustParseUUID(uuid.NewString()), Content: outboundPrivateComment,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
+	seedHistoricalRuntimeComment(t, f, runID, CollaborationRuntimeCommentParams{CommentID: util.MustParseUUID(uuid.NewString()), Content: outboundPrivateComment})
 	outcome := recordedOutcome(claim, permit, 1)
 	outcome.Body, outcome.Record.Messages[0].Body = outboundPrivateRecord, outboundPrivateRecord
-	if err := f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, outcome); err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalOutcome(t, f, runID, outcome)
 	if _, err := f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, permit.AttemptNonce)); err != nil {
 		t.Fatal(err)
 	}

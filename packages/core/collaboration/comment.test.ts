@@ -1,13 +1,16 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
 import { collaborationIssueAccessDenied, collaborationKeys, collaborationScope } from "./access";
-import { parseCollaborationMentionTargets, parseCollaborationTriggerPreview } from "./content-schema";
-import { readCollaborationDrafts } from "./draft";
+import { parseCollaborationMentionTargets } from "./content-schema";
+import { readCollaborationDrafts, saveCollaborationDraft } from "./draft";
 import { collaborationMentionMarkdown, executeCollaborationComment, parseCollaborationCommentDraft, prepareCollaborationComment } from "./comment";
 import { newCollaborationDeliveryForm, readCollaborationDeliveryRecords, saveCollaborationDeliveryRecord } from "./delivery-draft";
-import { stageTestSubjectFixture } from "./stage-test-report-fixtures";
+import { collaborationIssueFixture } from "./test-fixtures";
+import { parseCollaborationIssue } from "./schema";
+const humanIssue = parseCollaborationIssue({ ...collaborationIssueFixture, write_context: { participant_epoch: "2", account_epoch: "3" } })!;
 
 const actor = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
@@ -20,23 +23,36 @@ afterEach(() => { client.clear(); values.clear(); vi.unstubAllGlobals(); });
 const json = (data: unknown) => new Response(JSON.stringify(data));
 const receipt = { status: 201, code: "comment_created", protocol_version: 2, issue_id: actor, comment_id: other, comment_revision: "1", event_id: key, event_seq: "1", targets: [] };
 
-it("retains the preview's negotiated execution semantics in the original comment", () => {
+it("freezes human authority without execution intent", () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const draft = prepareCollaborationComment(collaborationScope(actor), humanIssue, key, "Original comment");
+  expect(parseCollaborationCommentDraft(draft)).not.toHaveProperty("execution_view_version");
+  expect(parseCollaborationCommentDraft(draft).target_versions).toEqual([]);
+});
+
+it("sends an authorized source member's human comment without inventing participant epochs", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  const raw = { protocol_version: 2, execution_view_version: 6, issue_id: actor, lifecycle_epoch: "1", targets: [], recipients: [] };
-  const preview = parseCollaborationTriggerPreview(raw)!;
-  const draft = prepareCollaborationComment(scope, actor, key, "Original comment", [], preview);
-  expect(parseCollaborationCommentDraft(draft)).toHaveProperty("execution_view_version", 6);
-  const old = parseCollaborationTriggerPreview({ ...raw, execution_view_version: undefined })!;
-  expect(parseCollaborationCommentDraft(prepareCollaborationComment(scope, actor, key, "Old comment", [], old))).not.toHaveProperty("execution_view_version");
-  expect(parseCollaborationTriggerPreview({ ...raw, execution_view_version: 7 })).toBeNull();
+  const sourceIssue = { ...humanIssue, write_context: null };
+  const draft = prepareCollaborationComment(scope, sourceIssue, key, "Source member discussion");
+  const fetcher = vi.fn().mockResolvedValue(json(receipt));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+
+  await expect(executeCollaborationComment(client, scope, draft, false, storage)).resolves.toEqual(receipt);
+
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toMatchObject({
+    content: "Source member discussion", expected_lifecycle_epoch: sourceIssue.lifecycle_epoch,
+    expected_participant_epoch: null, expected_account_epoch: null, target_versions: [], suppressed_target_ids: [],
+  });
+  expect(() => prepareCollaborationComment(scope, { ...sourceIssue, capabilities: { ...sourceIssue.capabilities, comment: false } }, key, "Denied")).toThrow();
+  expect(() => prepareCollaborationComment(scope, { ...sourceIssue, human_delivery_version: undefined }, key, "Old server")).toThrow();
 });
 
 it("restricts mention insertion to the issue projection and escapes authored labels", () => {
   const source = parseCollaborationMentionTargets({ protocol_version: 2, issue_id: actor, participants: [{ user_id: actor, name: "Name", avatar_url: "", external: true }], can_submit_commands: false, targets: [] })!;
   expect(collaborationMentionMarkdown("member", actor, "Name](bad)", source)).toBe(`[@Name (bad)](mention://member/${actor})`);
   expect(() => collaborationMentionMarkdown("member", other, "Outside", source)).toThrow();
-  expect(() => collaborationMentionMarkdown("agent", actor, "Outside", source)).toThrow();
 });
 
 it.each(["All participants", "本任务全体人员"])("inserts canonical @all from the issue projection regardless of the label (%s) or AI authority", (name) => {
@@ -49,20 +65,20 @@ it.each(["", "ALL", actor, "all/all"])("rejects a noncanonical @all identity (%s
   expect(() => collaborationMentionMarkdown("all", id, "All participants", source)).toThrow();
 });
 
-it.each(["member", "agent", "squad"] as const)("does not treat all as a %s identity", (kind) => {
+it.each(["member"] as const)("does not treat all as a %s identity", (kind) => {
   const source = parseCollaborationMentionTargets({ protocol_version: 2, issue_id: actor, participants: [{ user_id: actor, name: "Name", avatar_url: "", external: true }], can_submit_commands: false, targets: [] })!;
   expect(() => collaborationMentionMarkdown(kind, "all", "All participants", source)).toThrow();
 });
 
-it("saves immutable preview authority before comment send and recovers by GET without reposting", async () => {
+it("saves immutable human authority before comment send and recovers by GET without reposting", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "9007199254740993", write_context: { participant_epoch: "2", account_epoch: "3" }, targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, actor, key, "Original comment", [], preview);
+  const observedIssue = { ...humanIssue, lifecycle_epoch: "9007199254740993" };
+  const draft = prepareCollaborationComment(scope, observedIssue, key, "Original comment");
   const fetch = vi.fn().mockImplementationOnce(async () => { expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]); throw new TypeError("offline"); }).mockResolvedValueOnce(json(receipt));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
-  preview.lifecycle_epoch = "1";
+  observedIssue.lifecycle_epoch = "1";
   await expect(executeCollaborationComment(client, scope, draft, true, storage)).resolves.toEqual(receipt);
   expect(fetch.mock.calls[0]?.[1].method).toBe("POST");
   expect(fetch.mock.calls[1]?.[0]).toContain(`/comments/operations/${key}`);
@@ -71,26 +87,8 @@ it("saves immutable preview authority before comment send and recovers by GET wi
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
 });
 
-it("keeps a lost test-input subject and original request unchanged during comment recovery", async () => {
-  const api = new ApiClient("https://server.example"); setApiInstance(api);
-  const scope = collaborationScope(actor);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, execution_view_version: 6, issue_id: actor, lifecycle_epoch: "1",
-    write_context: { participant_epoch: "2", account_epoch: "3" }, recipients: [], targets: [{ target_id: key, kind: "agent", resource_id: other,
-      target_epoch: "4", config_version: "5", hold_reason: null, hold_version: "1", state: "waiting", code: "waiting", command_id: null }] })!;
-  const source = { ...stageTestSubjectFixture };
-  const draft = prepareCollaborationComment(scope, actor, key, `[@Runner](mention://agent/${other}) test this`, [], preview, undefined, null, source);
-  const fetch = vi.fn().mockRejectedValueOnce(new TypeError("lost response")).mockResolvedValueOnce(json(receipt)); vi.stubGlobal("fetch", fetch);
-  await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
-  source.candidate_version = "2";
-  expect(parseCollaborationCommentDraft(readCollaborationDrafts(draft.scope, storage)[0]!).test_subject).toEqual(stageTestSubjectFixture);
-  await executeCollaborationComment(client, scope, draft, true, storage);
-  expect(fetch.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["POST", "GET"]);
-  expect(JSON.parse(fetch.mock.calls[0]![1].body).test_subject).toEqual(stageTestSubjectFixture);
-  expect(fetch.mock.calls[1]![0]).toContain(`/comments/operations/${key}`);
-});
-
 it("makes malformed or wrong-issue comment recovery unavailable", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ ...receipt, issue_id: other })).mockResolvedValueOnce(json({ ...receipt, comment_revision: 1 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ ...receipt, issue_id: other })).mockResolvedValueOnce(json({ ...receipt, comment_revision: 1 }))));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationCommentOperation(actor, key)).resolves.toBeNull();
   await expect(api.getCollaborationCommentOperation(actor, key)).resolves.toBeNull();
@@ -99,10 +97,9 @@ it("makes malformed or wrong-issue comment recovery unavailable", async () => {
 it("keeps an attachment comment pending until its receipt confirms the original file selection", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "1", targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, actor, key, "Deliver this file", [], preview, { draftId: other, attachmentIds: [other] });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(receipt)).mockResolvedValueOnce(json({ ...receipt, attachment_ids: [key] }))
-    .mockResolvedValueOnce(json({ ...receipt, attachment_ids: [other] })));
+  const draft = prepareCollaborationComment(scope, humanIssue, key, "Deliver this file", { draftId: other, attachmentIds: [other] });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(receipt)).mockResolvedValueOnce(json({ ...receipt, attachment_ids: [key] }))
+    .mockResolvedValueOnce(json({ ...receipt, attachment_ids: [other] }))));
   await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
   await expect(executeCollaborationComment(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
@@ -113,11 +110,10 @@ it("keeps an attachment comment pending until its receipt confirms the original 
 it("keeps the original comment after a missing operation without revoking issue access", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "1", targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, actor, key, "Not yet confirmed", [], preview);
+  const draft = prepareCollaborationComment(scope, humanIssue, key, "Not yet confirmed");
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found" }), { status: 404 }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
   await expect(executeCollaborationComment(client, scope, draft, true, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
@@ -133,9 +129,8 @@ it.each([{ attachmentIds: [] }, { attachmentIds: [other] }])("retires only the s
   const otherForm = newCollaborationDeliveryForm(deliveryScope, "attachment");
   saveCollaborationDeliveryRecord(form, storage);
   saveCollaborationDeliveryRecord(otherForm, storage);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "1", targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, actor, key, form.content, [], preview, { draftId: form.draftId, attachmentIds });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...receipt, attachment_ids: attachmentIds })));
+  const draft = prepareCollaborationComment(scope, humanIssue, key, form.content, { draftId: form.draftId, attachmentIds });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json({ ...receipt, attachment_ids: attachmentIds }))));
 
   await executeCollaborationComment(client, scope, draft, false, storage);
 
@@ -146,15 +141,44 @@ it.each([{ attachmentIds: [] }, { attachmentIds: [other] }])("retires only the s
 it("clears the protected issue when comment recovery receives a fresh denial", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(actor);
-  const preview = parseCollaborationTriggerPreview({ protocol_version: 2, issue_id: actor, lifecycle_epoch: "1", targets: [], recipients: [] })!;
-  const draft = prepareCollaborationComment(scope, actor, key, "Private pending comment", [], preview);
+  const draft = prepareCollaborationComment(scope, humanIssue, key, "Private pending comment");
   const queryKey = collaborationKeys.issue(scope, actor);
   client.setQueryData(queryKey, { description: "Private cached content" });
   const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: "forbidden" }), { status: 403 }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationComment(client, scope, draft, true, storage)).rejects.toMatchObject({ status: 403 });
   expect(client.getQueryData(queryKey)).toBeUndefined();
   expect(collaborationIssueAccessDenied(client, scope, actor)).toBe(true);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
   expect(fetch.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET"]);
+});
+
+
+it("keeps unknown legacy mixed comments until an explicit unchanged retry is durably refused, preserving body and files", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(actor);
+  const form = { ...newCollaborationDeliveryForm({ ...scope, context: { kind: "issue" as const, issueId: actor, sourceWorkspaceId: other } }, "comment"),
+    content: "Original human content", selectedAttachmentIds: [other] };
+  saveCollaborationDeliveryRecord(form, storage);
+  const prepared = prepareCollaborationComment(scope, humanIssue, key, form.content, { draftId: form.draftId, attachmentIds: [other] });
+  const legacy = { ...prepared, payload: { ...prepared.payload as object, input: { ...parseCollaborationCommentDraft(prepared),
+    execution_view_version: 6, target_versions: [{ target_id: other, expected_target_epoch: "1", expected_config_version: "2" }],
+    test_subject: { candidate_id: other, candidate_version: "1", candidate_digest: "a".repeat(64) } } } };
+  saveCollaborationDraft(legacy, storage);
+  const originalBytes = [...values.values()].find((raw) => raw.includes('"create_comment"'));
+  const refusal = { protocol_version: 2, issue_id: actor, status: 410, code: "collaboration_ai_removed", targets: [], comment_id: null, event_id: null };
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: "operation_not_found" }), { status: 404 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: "collaboration_ai_removed" }), { status: 410 }))
+    .mockResolvedValueOnce(json(refusal));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  await expect(executeCollaborationComment(client, scope, legacy, true, storage)).rejects.toThrow();
+  expect(fetcher.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET"]);
+  expect([...values.values()]).toContain(originalBytes);
+  expect(readCollaborationDrafts(legacy.scope, storage)).toEqual([legacy]);
+  await expect(executeCollaborationComment(client, scope, legacy, false, storage)).resolves.toEqual(refusal);
+  expect(fetcher.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET", "POST", "GET"]);
+  expect(JSON.parse(fetcher.mock.calls[1]?.[1].body)).toEqual(legacy.payload.input);
+  expect(fetcher.mock.calls[1]?.[1].headers["Idempotency-Key"]).toBe(key);
+  expect(readCollaborationDrafts(legacy.scope, storage)).toEqual([]);
+  expect(readCollaborationDeliveryRecords(scope, storage)).toEqual([form]);
 });

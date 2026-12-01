@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InfiniteQueryObserver, QueryClient } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
@@ -43,7 +44,7 @@ describe("protected recorded-run paging", () => {
     const first = { ...fixture, items: fixture.items.slice(0, 2), next_cursor: "next-page" };
     const second = { ...fixture, items: fixture.items.slice(2) };
     const fetch = vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const result = await f.client.fetchInfiniteQuery({ ...f.options, pages: 2 });
     expect(result.pages.flatMap((page) => page.items)).toEqual(fixture.items);
     expect(result.pageParams).toEqual([undefined, "next-page"]);
@@ -56,7 +57,7 @@ describe("protected recorded-run paging", () => {
     const fetch = vi.fn().mockResolvedValueOnce(condition === "missing-route" ? new Response("404 page not found", { status: 404 })
       : condition === "run-not-found" ? json({ code: "run_not_found" }, 404) : json({ protocol_version: 99 }))
       .mockResolvedValueOnce(json(collaborationIssueFixture));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(f.client.fetchInfiniteQuery(f.options)).rejects.toMatchObject({ name: "CollaborationUnavailableError" });
     expect(fetch.mock.calls.map((call) => call[0])).toEqual([
       `https://server.example/api/collaboration/issues/${issueId}/runs/${runId}/records?limit=50&execution_view_version=6`,
@@ -70,8 +71,8 @@ describe("protected recorded-run paging", () => {
   it("clears protected data when the current parent recheck denies an ambiguous missing records route", async () => {
     const f = setup();
     f.client.setQueryData(f.options.queryKey, { pages: [collaboration.parseCollaborationRunRecords(fixture)!], pageParams: [undefined] });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
-      .mockResolvedValueOnce(json({ code: "not_found" }, 404)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
+      .mockResolvedValueOnce(json({ code: "not_found" }, 404))));
     await expect(f.client.fetchInfiniteQuery(f.options)).rejects.toThrow();
     expect(f.client.getQueryData(f.issueKey)).toBeUndefined();
     expect(f.client.getQueryData(f.options.queryKey)).toBeUndefined();
@@ -81,8 +82,8 @@ describe("protected recorded-run paging", () => {
   it("keeps previous lawful records when an optional-route authority recheck has a transient failure", async () => {
     const f = setup();
     f.client.setQueryData(f.options.queryKey, { pages: [collaboration.parseCollaborationRunRecords(fixture)!], pageParams: [undefined] });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
-      .mockResolvedValueOnce(json({ code: "unavailable" }, 503)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
+      .mockResolvedValueOnce(json({ code: "unavailable" }, 503))));
     await expect(f.client.fetchInfiniteQuery(f.options)).rejects.toThrow();
     expect(f.client.getQueryData(f.issueKey)).toEqual(collaborationIssueFixture);
     expect(f.client.getQueryData(f.options.queryKey)).toEqual({ pages: [fixture], pageParams: [undefined] });
@@ -95,7 +96,7 @@ describe("protected recorded-run paging", () => {
     const fetch = vi.fn().mockResolvedValueOnce(json(first))
       .mockResolvedValueOnce(json({ ...fixture, run: { ...fixture.run, id: otherId } }))
       .mockResolvedValueOnce(json(collaborationIssueFixture));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -113,7 +114,7 @@ describe("protected recorded-run paging", () => {
     const third = { ...fixture, items: fixture.items.slice(4), next_cursor: "page-two" };
     const fetch = vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))
       .mockResolvedValueOnce(json(third));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await expect(f.client.fetchInfiniteQuery({ ...f.options, pages: 10 }))
       .rejects.toMatchObject({ name: "CollaborationUnavailableError" });
     expect(fetch).toHaveBeenCalledTimes(3);
@@ -129,8 +130,8 @@ describe("protected recorded-run paging", () => {
     vi.spyOn(console, "warn").mockImplementation(logged);
     const first = { ...fixture, items: fixture.items.slice(0, 2), next_cursor: "page-two" };
     const changed = { ...fixture.items[1], body: "CONFLICTING_RECORD_BODY" };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first))
-      .mockResolvedValueOnce(json({ ...fixture, items: [changed] })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first))
+      .mockResolvedValueOnce(json({ ...fixture, items: [changed] }))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -154,7 +155,7 @@ describe("protected recorded-run paging", () => {
     const final = { ...fixture, items: fixture.items.slice(3) };
     const fetch = vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(overlapping))
       .mockResolvedValueOnce(json(refreshed)).mockResolvedValueOnce(json(final));
-    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -172,7 +173,7 @@ describe("protected recorded-run paging", () => {
     const first = { ...fixture, preparation: condition === "introduced-summary" ? null : preparation, items: fixture.items.slice(0, 2), next_cursor: "page-two" };
     const second = { ...fixture, preparation: condition === "missing-summary" ? null
       : { ...preparation, stages: [{ seq: "4", stage: "workspace", state: "failed", code: "preparation_unavailable" }] }, items: fixture.items.slice(2) };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -190,8 +191,8 @@ describe("protected recorded-run paging", () => {
     const changed = { ...preparation, stages: [{ seq: "5", stage: "workspace", state: "failed", code: "cancelled" }] };
     const refreshed = { ...first, preparation: changed, next_cursor: "new-two" };
     const final = { ...second, preparation: changed };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))
-      .mockResolvedValueOnce(json(refreshed)).mockResolvedValueOnce(json(final)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))
+      .mockResolvedValueOnce(json(refreshed)).mockResolvedValueOnce(json(final))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -224,7 +225,7 @@ describe("protected recorded-run paging", () => {
     // chain can reject their contradictory fixed-watermark recording facts.
     expect(collaboration.parseCollaborationRunRecords(first)).not.toBeNull();
     expect(collaboration.parseCollaborationRunRecords(second)).not.toBeNull();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -246,8 +247,8 @@ describe("protected recorded-run paging", () => {
     const advanced = { ...retention, retained_through: 2, observed_through: 3, sealed: true, reason: "recording_limit" };
     const refreshed = { ...first, recording: { ...first.recording, retention: advanced }, items: [...first.items, message], next_cursor: "new-two" };
     const final = { ...refreshed, items: [{ ...message, id: `record:${retention.stream_id}:1`, body: "Next retained message" }], next_cursor: null };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))
-      .mockResolvedValueOnce(json(refreshed)).mockResolvedValueOnce(json(final)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json(second))
+      .mockResolvedValueOnce(json(refreshed)).mockResolvedValueOnce(json(final))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -264,7 +265,7 @@ describe("protected recorded-run paging", () => {
   it("revokes every loaded record page when access is lost during fetch-next-page", async () => {
     const f = setup();
     const first = { ...fixture, next_cursor: "second-page" };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json({ code: "not_found" }, 404)));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json({ code: "not_found" }, 404))));
     await f.client.fetchInfiniteQuery(f.options);
     const observer = new InfiniteQueryObserver(f.client, { ...f.options, enabled: false });
     cleanups.push(observer.subscribe(() => {}));
@@ -277,7 +278,7 @@ describe("protected recorded-run paging", () => {
   it.each(["success", "denial"])("fences a delayed %s after access was revoked and recovered in the same session", async (outcome) => {
     const f = setup();
     let finish!: (value: Response) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }))));
     const queryFn = f.options.queryFn;
     if (typeof queryFn !== "function") throw new Error("Missing record query");
     const pending = Promise.resolve(queryFn({ client: f.client, queryKey: f.options.queryKey, signal: new AbortController().signal,
@@ -295,7 +296,7 @@ describe("protected recorded-run paging", () => {
   it.each(["server", "viewer"])("ignores old-record denials after the %s identity changes", async (identity) => {
     const f = setup();
     let finish!: (value: Response) => void;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }))));
     const pending = f.client.fetchInfiniteQuery(f.options);
     const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
     if (identity === "server") setApiInstance(new ApiClient("https://other-server.example"));

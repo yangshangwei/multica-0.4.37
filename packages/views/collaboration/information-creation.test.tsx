@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,7 +22,7 @@ afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); v
 const json = (data: unknown) => new Response(JSON.stringify(data));
 function options(projectId?: string) {
   const managed = projectId === managedProject;
-  return { creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600,
+  return { human_delivery_version: 1, creation_enabled: true, sources: [sourceChoice], source: sourceChoice, max_attachment_bytes: 104857600,
     stage_policy_observation: { protocol_version: 1, state: projectId ? "known" : "not_selected", source_workspace_id: source,
       project_id: projectId ?? null, policy_revision: projectId ? managed ? "2" : "0" : null, managed: projectId ? managed : null },
     fields: { labels: [], properties: [], default_status: "todo", statuses: [{ key: "todo", name: "To do", category: "todo" },
@@ -45,7 +46,7 @@ it("reads the persisted project and preserves the form while the next project's 
     }
     if (url.pathname === "/api/collaboration/issues" && init?.method === "POST") return json({ ...collaborationIssueFixture, source_workspace: { ...collaborationIssueFixture.source_workspace, id: source } });
     throw new Error(`Unexpected project test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const onCreated = vi.fn();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} sourceWorkspaceId={source} onCreated={onCreated} /></QueryClientProvider>);
   const title = await screen.findByLabelText("Title");
@@ -61,7 +62,7 @@ it("reads the persisted project and preserves the form while the next project's 
   await waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(screen.getByLabelText("Title")).toBe(title);
   expect(title).toHaveValue("Keep this project draft");
-  expect(screen.getByText("Checking the selected project's information policy...")).toBeInTheDocument();
+  expect(screen.queryByText("Checking the selected project's information policy...")).not.toBeInTheDocument();
   expect(screen.queryByText("This project requires complete information requests. Initial blocked status is unavailable.")).toBeNull();
   expect(submit).toBeDisabled();
   fireEvent.submit(title.closest("form")!);

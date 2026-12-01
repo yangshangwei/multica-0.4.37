@@ -233,7 +233,6 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
         <DropdownMenuGroup><DropdownMenuLabel className="max-w-80 space-y-1 whitespace-normal font-normal">
           <span className="block font-medium">{t(($) => $.participants.permissionContext)}</span>
           <span className="block">{labels.commentAuthorRole(comment.author_authority.role)}</span>
-          <span className="block">{comment.author_authority.can_submit_command === true ? t(($) => $.recall.authorCanSubmit) : t(($) => $.recall.authorCannotSubmit)}</span>
         </DropdownMenuLabel></DropdownMenuGroup></>}
     </DropdownMenuContent>
   </DropdownMenu>;

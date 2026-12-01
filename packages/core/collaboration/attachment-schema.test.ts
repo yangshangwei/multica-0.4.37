@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../api";
 import { setSchemaLogger } from "../api/schema";
@@ -127,14 +128,14 @@ it("does not accept an incomplete or duplicate-file delivery receipt", () => {
 });
 
 it("refuses a same-source upload response intended for another issue", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...metadata, intended_issue_id: other }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...metadata, intended_issue_id: other })))));
   const api = new ApiClient("https://server.example");
   await expect(api.uploadCollaborationAttachment({ issue_id: issue, draft_id: draft }, actor, new File(["0123456789"], "private.txt"))).resolves.toBeNull();
 });
 
 it("keeps human draft upload recovery limited to human uploads", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(agentMetadata)))
-    .mockResolvedValueOnce(new Response(JSON.stringify(metadata))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(agentMetadata)))
+    .mockResolvedValueOnce(new Response(JSON.stringify(metadata)))));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationAttachmentUpload(draft, actor)).resolves.toBeNull();
   await expect(api.getCollaborationAttachmentUpload(draft, actor)).resolves.toEqual(metadata);
@@ -144,7 +145,7 @@ it("rejects a multipart response that finishes parsing after credentials change"
   let complete!: (value: unknown) => void;
   const response = new Response("{}");
   response.json = () => new Promise((resolve) => { complete = resolve; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const api = new ApiClient("https://server.example");
   api.setToken("first-test-credential");
   const pending = api.uploadCollaborationAttachment({ issue_id: issue, draft_id: draft }, actor, new File(["0123456789"], "private.txt"));

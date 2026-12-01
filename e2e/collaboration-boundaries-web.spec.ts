@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { CollaborationIssue } from "@multica/core/collaboration";
 import { TestApiClient } from "./fixtures";
@@ -23,8 +23,8 @@ type Account = { api: TestApiClient; id: string; email: string; name: string };
 type Response = { status: number; body: Record<string, unknown> };
 type Workspace = { id: string; slug: string; name: string };
 
-function requireLane(needsDeployment = false) {
-  test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL || (needsDeployment && !process.env.MULTICA_DEPLOYMENT_ID),
+function requireLane() {
+  test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,
     "Requires the isolated collaboration API/database and a same-origin production Web build with creation enabled");
   for (const value of [apiUrl!, process.env.DATABASE_URL!, process.env.NEXT_PUBLIC_API_URL!]) expect(["127.0.0.1", "localhost"]).toContain(new URL(value).hostname);
   expect(new URL(process.env.NEXT_PUBLIC_API_URL!).origin).toBe(new URL(apiUrl!).origin);
@@ -69,8 +69,7 @@ async function businessState(creator: Account, issueId: string) {
   const participants = await sql<{ user_id: string; active: boolean }>(
     "SELECT user_id::text, revoked_at IS NULL AS active FROM issue_participant WHERE issue_id = $1 ORDER BY user_id", [issueId]);
   return { revision: issue.collaboration_revision, lifecycle: issue.lifecycle_epoch, status: issue.status, handler: issue.handler.user_id,
-    title: issue.title, start: issue.start_date ?? null, due: issue.due_date ?? null, queue: issue.session.queue_state,
-    commands: issue.execution?.commands.length ?? 0, participants };
+    title: issue.title, start: issue.start_date ?? null, due: issue.due_date ?? null, participants };
 }
 
 async function uploadDraft(creator: Account, workspaceId: string, name: string, bytes: Buffer) {
@@ -201,7 +200,7 @@ test("Gap 5: a source workspace holding a collaboration issue cannot be deleted,
   expect(completed.body).toMatchObject({ code: "completed", delivery_confirmation: { submission_id: submission.id, attachment_ids: [] } });
   const left = await write(peer, `${root(issueId)}/leave`, observed(await readIssue(peer, issueId)));
   expect(left.body).toMatchObject({ code: "participant_left" });
-  expect(await readIssue(creator, issueId)).toMatchObject({ status_category: "done", session: { queue_state: "closed" } });
+  expect(await readIssue(creator, issueId)).toMatchObject({ status_category: "done" });
   const settled = await workspaceInventory(workspace.id, issueId);
   const { events: eventsBefore, active_participants: _activeBefore, ...stableBefore } = before;
   const { events: eventsSettled, active_participants: activeSettled, ...stableSettled } = settled;
@@ -256,51 +255,17 @@ const renderedActions = async (page: Page) => [
   ...await page.getByRole("menuitem").allTextContents(),
 ].map((text) => text.trim()).filter((text) => text !== "More actions");
 
-/**
- * P registers and authorizes its own agent A as an AI target, so A is in every
- * reader's mention catalogue. Only the machine identity is synthetic: lane L has
- * managed installations off, and consent requires an "enrolled" runtime
- * (collaborationIdentityCurrent, server/internal/service/collaboration_authority.go:212-252),
- * which no product route issues. This mirrors e2e/fixtures/collaboration-resources.ts.
- */
-async function authorizeOwnAgent(page: Page, fixture: Boundary) {
-  const runtime = await fixture.creator.api.seedProjectRuntime();
-  const agentName = `Boundary agent ${fixture.key}`;
-  const agent = await fixture.creator.api.requestJSON<{ id: string }>("/api/agents", { method: "POST", body: { name: agentName, runtime_id: runtime.id } });
-  await sql("UPDATE agent_runtime SET status = 'offline' WHERE id = $1 AND owner_id = $2", [runtime.id, fixture.creator.id]);
-  await sql(`INSERT INTO collaboration_runtime_enrollment (deployment_id, owner_user_id, execution_workspace_id, runtime_id, installation_id, public_key)
-    VALUES ($1, $2, $3, $4, $5, $6)`, [process.env.MULTICA_DEPLOYMENT_ID, fixture.creator.id, fixture.workspace.id, runtime.id, randomUUID(), randomBytes(32)]);
-  await page.goto(`/account?view=participating&issue=${fixture.issueId}`);
-  await expect(page.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible({ timeout: 30_000 });
-  await revealCollaborationDisclosure(page, "AI execution");
-  await page.getByRole("button", { name: "Manage AI resources", exact: true }).click();
-  await page.getByRole("button", { name: "Add AI target", exact: true }).click();
-  await page.getByLabel("Resource workspace", { exact: true }).selectOption(fixture.workspace.id);
-  await page.getByLabel("AI target", { exact: true }).selectOption(`agent:${agent.id}`);
-  await page.getByRole("button", { name: "Register target", exact: true }).click();
-  await expect(page.getByText("Target registered. Each owner must authorize their resources.")).toBeVisible();
-  await page.getByRole("button", { name: `Authorize ${agentName}`, exact: true }).click();
-  await page.getByRole("button", { name: "Confirm authorization", exact: true }).click();
-  await expect(page.getByText("Resource authorized. Explicit resume is still required.")).toBeVisible();
-  const resources = await fixture.creator.api.requestJSON<{ targets: { target_id: string; resource_id: string; authorized: boolean }[] }>(`${root(fixture.issueId)}/resources`);
-  const target = resources.targets.find((item) => item.resource_id === agent.id);
-  expect(target).toMatchObject({ authorized: true });
-  return { agentId: agent.id, agentName, targetId: target!.target_id };
-}
-
 type MentionCatalogue = { targets: { target_id: string; resource_id: string; target_epoch: string; config_version: string; waiting_reason: string }[]; can_submit_commands: boolean };
 type CommentReceipt = { status: number; code: string; comment_id: string; targets: { target_id: string | null; state: string; code: string; command_id?: string | null }[] };
 
-test("Gap 7: hidden manager actions POSTed by the wrong role are refused and change nothing; a non-participant's @agent never queues", async ({ browser }) => {
+test("Gap 7: hidden manager actions POSTed by the wrong role are refused and change nothing; source members discuss without execution authority", async ({ browser }) => {
   test.setTimeout(240_000);
-  requireLane(true);
+  requireLane();
   const fixture = await seedBoundary();
   const { creator, handler, peer, former, member, outsider, issueId } = fixture;
 
   // Server-side capabilities per role (CapabilitiesFor, server/internal/collaboration/access.go:79-110).
-  // The issue projection always reports submit_command=false ("Submission remains
-  // gated", server/internal/handler/collaboration.go:183-185); the per-role
-  // submission decision is the mention catalogue's can_submit_commands, checked below.
+  // Shared AI capability stays false for every human role.
   const caps = async (actor: Account) => {
     const c = (await readIssue(actor, issueId)).capabilities;
     expect(c.submit_command).toBe(false);
@@ -310,38 +275,30 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
   const none = { invite: false, transfer: false, remove: false, complete: false, cancel: false, edit: false };
   const commandRows = () => sql<{ author_user_id: string; state: string }>(
     "SELECT c.author_user_id::text, c.state FROM collaboration_command c JOIN collaboration_session s ON s.id = c.session_id WHERE s.issue_id = $1 ORDER BY c.seq", [issueId]);
-  expect(await caps(creator)).toEqual({ invite: true, transfer: true, remove: true, complete: true, cancel: true, edit: true, leave: false, control_ai: true, comment: true, resolve: true, react: true });
-  expect(await caps(handler)).toEqual({ invite: true, transfer: true, remove: false, complete: false, cancel: false, edit: true, leave: false, control_ai: true, comment: true, resolve: true, react: true });
-  for (const actor of [peer, former]) expect(await caps(actor)).toEqual({ ...none, leave: true, control_ai: true, comment: true, resolve: true, react: true });
+  expect(await caps(creator)).toEqual({ invite: true, transfer: true, remove: true, complete: true, cancel: true, edit: true, leave: false, control_ai: false, comment: true, resolve: true, react: true });
+  expect(await caps(handler)).toEqual({ invite: true, transfer: true, remove: false, complete: false, cancel: false, edit: true, leave: false, control_ai: false, comment: true, resolve: true, react: true });
+  for (const actor of [peer, former]) expect(await caps(actor)).toEqual({ ...none, leave: true, control_ai: false, comment: true, resolve: true, react: true });
   expect(await caps(member)).toEqual({ ...none, leave: false, control_ai: false, comment: true, resolve: true, react: true });
   expect((await readIssue(member, issueId)).write_context ?? null).toBeNull();
 
-  // A is authorized before any reader page loads, so every catalogue lists it.
+  // Every role reads the same human-only mention catalogue.
   const pages: Record<string, { context: BrowserContext; page: Page }> = {};
   try {
-    for (const [name, actor] of Object.entries({ creator, handler, peer, former, member })) pages[name] = await openPage(browser, actor);
-    const agent = await authorizeOwnAgent(pages.creator!.page, fixture);
+    for (const [name, actor] of Object.entries({ creator, handler, peer, former, member })) {
+      pages[name] = await openPage(browser, actor);
+      pages[name]!.page.setDefaultTimeout(15_000);
+    }
     const catalogue = (actor: Account) => actor.api.requestJSON<MentionCatalogue>(`${root(issueId)}/mention-targets`);
-    const creatorView = await catalogue(creator);
-    const memberView = await catalogue(member);
-    expect(creatorView.targets.map((item) => item.target_id)).toEqual([agent.targetId]);
-    expect(memberView.targets.map((item) => item.target_id)).toEqual([agent.targetId]);
-    const submitters = await Promise.all([creator, handler, peer, former, member].map(async (actor) => (await catalogue(actor)).can_submit_commands));
-    expect(submitters).toEqual([true, true, true, true, false]);
-    expect(memberView.targets[0]!.waiting_reason).toBe("command_unavailable");
-    const versions = creatorView.targets.map((item) => ({ target_id: item.target_id, expected_target_epoch: item.target_epoch, expected_config_version: item.config_version }));
-    const mention = `[@${agent.agentName}](mention://agent/${agent.agentId})`;
-    // Control: the same mention and versions from a participant do queue.
-    const control = await postComment(creator, issueId, `${mention} please look at this`, versions);
-    expect(control.status, JSON.stringify(control.body)).toBe(201);
-    expect((control.body as unknown as CommentReceipt).targets).toEqual([expect.objectContaining({ target_id: agent.targetId, state: "waiting" })]);
-    expect(await commandRows()).toEqual([{ author_user_id: creator.id, state: "waiting" }]);
+    for (const actor of [creator, handler, peer, former, member]) {
+      expect(await catalogue(actor)).toMatchObject({ targets: [], can_submit_commands: false });
+    }
+    expect(await commandRows()).toEqual([]);
 
     // Current actions combine the role with the exact delivery state. No result
     // exists yet, so the external creator cannot accept or self-complete it.
     await openIssuePage(pages.creator!.page, fixture, "source");
     await revealCollaborationDisclosure(pages.creator!.page, "More actions");
-    const creatorActions = ["Comments", "Transfer", "Change status", "Add participant", "Change AI policy", "Cancel issue", "Edit issue"];
+    const creatorActions = ["Comments", "Transfer", "Change status", "Add participant", "Cancel issue", "Edit issue"];
     if ((await readIssue(creator, issueId)).source_structure !== undefined) creatorActions.push("Edit source fields", "Change iteration");
     await expect.poll(() => renderedActions(pages.creator!.page)).toEqual(creatorActions);
     await openIssuePage(pages.handler!.page, fixture, "account");
@@ -363,28 +320,20 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     await expect(pages.creator!.page.getByRole("button", { name: `Remove ${peer.name}`, exact: true })).toBeVisible();
     await expect(pages.handler!.page.getByRole("button", { name: /^Remove /, includeHidden: true })).toHaveCount(0);
 
-    // M, a source member outside the issue, comments through the real composer
-    // and mentions A: the comment lands, A is refused for M's role and nothing
-    // queues (collaborationCommentTargetPreview, collaboration_mentions.go:181-182).
+    // Source members keep discussion access without joining the human workflow.
     const memberPage = pages.member!.page;
     const composer = memberPage.getByRole("form", { name: "Comments", exact: true });
     await composer.getByLabel("Add comment", { exact: true }).fill(`Source member note ${fixture.key}`);
     await revealCollaborationMentions(composer);
-    await composer.getByRole("group", { name: "AI targets", exact: true }).getByRole("button", { name: agent.agentName, exact: true }).click();
-    await composer.getByRole("button", { name: "Preview delivery", exact: true }).click();
-    await expect(composer.getByText("Only an active participant can submit AI input", { exact: true })).toBeVisible();
+    await expect(composer.getByRole("group", { name: "AI targets", exact: true })).toHaveCount(0);
     const sent = memberPage.waitForResponse((r) => new URL(r.url()).pathname === `${root(issueId)}/comments` && r.request().method() === "POST");
     await composer.getByRole("button", { name: "Send comment", exact: true }).click();
     const memberComment = await sent;
     expect(memberComment.status()).toBe(201);
     const receipt = await memberComment.json() as CommentReceipt;
-    expect(memberComment.request().postDataJSON().content).toContain(`mention://agent/${agent.agentId}`);
-    expect(receipt).toMatchObject({ code: "comment_created", targets: [{ target_id: agent.targetId, state: "blocked", code: "not_participant" }] });
-    expect(receipt.targets[0]!.command_id ?? null).toBeNull();
+    expect(receipt).toMatchObject({ code: "comment_created", targets: [] });
     await expect(memberPage.locator(`[id="comment-${receipt.comment_id}"]`)).toContainText(`Source member note ${fixture.key}`);
-    await expect(composer.getByText(`${agent.agentName} · Only an active participant can submit AI input`, { exact: true })).toBeVisible();
-    expect(await commandRows()).toEqual([{ author_user_id: creator.id, state: "waiting" }]);
-    expect((await readIssue(creator, issueId)).execution?.commands.map((command) => command.state)).toEqual(["waiting"]);
+    expect(await commandRows()).toEqual([]);
 
     // Every hidden manager action, POSTed directly with the actor's own fresh
     // observations, gets the committed 403 "forbidden" receipt
@@ -425,9 +374,9 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     const restored = await write(creator, `${root(issueId)}/participants/${outsider.id}/remove`, observed(await readIssue(creator, issueId)));
     expect(restored.body).toMatchObject({ code: "participant_removed" });
     expect((await readIssue(creator, issueId)).title).toBe(fixture.title);
-    await pages.member!.page.screenshot({ path: test.info().outputPath("source-member-agent-refused.png"), animations: "disabled" });
+    await pages.member!.page.screenshot({ path: test.info().outputPath("source-member-discussion.png"), animations: "disabled" });
   } finally {
-    for (const side of Object.values(pages)) await side.context.close();
+    await Promise.allSettled(Object.values(pages).map((side) => side.context.close()));
   }
 });
 
@@ -580,7 +529,7 @@ test("Smaller gaps: title/date edits leave attributed records, the exact recipie
     const commentBefore = await comment();
     expect(commentBefore.resolved_by).toBeNull();
     const creatorUnread = (await creator.api.requestJSON<{ unread_count: number }>("/api/me/collaboration-notifications?limit=100")).unread_count;
-    const commandsBefore = (await readIssue(creator, issueId)).execution?.commands.length ?? 0;
+    const dispatchesBefore = await creator.api.countIssueDispatches(issueId);
 
     await memberSide.page.goto(`/${fixture.workspace.slug}/issues/${issueId}`);
     await expect(memberSide.page.getByRole("heading", { name: newTitle, exact: true })).toBeVisible({ timeout: 30_000 });
@@ -605,7 +554,7 @@ test("Smaller gaps: title/date edits leave attributed records, the exact recipie
       resolved_by: expect.objectContaining({ user_id: member.id }), reactions: [expect.objectContaining({ emoji: "👍", count: 1 })] });
     expect(await quiet()).toEqual(settledQuiet);
     expect((await creator.api.requestJSON<{ unread_count: number }>("/api/me/collaboration-notifications?limit=100")).unread_count).toBe(creatorUnread);
-    expect((await readIssue(creator, issueId)).execution?.commands.length ?? 0).toBe(commandsBefore);
+    expect(await creator.api.countIssueDispatches(issueId)).toBe(dispatchesBefore);
   } finally {
     for (const side of [handlerSide, creatorSide, peerSide, memberSide]) await side.context.close();
   }
