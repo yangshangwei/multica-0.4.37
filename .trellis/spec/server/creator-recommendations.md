@@ -18,7 +18,7 @@ Reject task-token/agent principals before catalog/provider access, require a hum
 
 Load invocation targets in one batch; never perform550 individual permission lookups. Scan all eligible saved descriptions. At most40 described actors may be sent: small catalogs all participate, larger catalogs require positive English-word/CJK-bigram evidence with stable type/ID ties. Select a relevant continuous excerpt of at most600 runes, including matches late in long squad descriptions. Agents currently have a255-character database description limit; the larger excerpt budget also supports squads.
 
-Text≤20000 runes, inbound body≤128KiB and serialized user-data JSON≤128KiB. Bound output to2000 tokens/32KiB, use a30-second context deadline and the existing bounded description-assist admission pool. Provider transport retries follow existing LLM configuration within that deadline; clients do not automatically retry.
+Text≤20000 runes, inbound body≤128KiB and serialized user-data JSON≤128KiB. Bound output to2000 tokens/32KiB, use a120-second context deadline and the existing bounded description-assist admission pool. Provider transport retries follow existing LLM configuration within that deadline; clients do not automatically retry.
 
 Only task text, excerpts, actor types and temporary refs go upstream. No actor name/ID fields, instructions, runtime credentials, template claims or attachment file contents. Outbound consumer inventory, .env.example and both environment-variable docs must stay synchronized.
 

@@ -23,7 +23,7 @@ import (
 const (
 	descriptionAssistBodyLimit = 128 * 1024
 	descriptionAssistTextLimit = 20000
-	descriptionAssistTimeout   = 45 * time.Second
+	descriptionAssistTimeout   = 120 * time.Second
 )
 
 // Admission is process-wide and released when the request finishes or cancels.
