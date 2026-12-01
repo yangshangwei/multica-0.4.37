@@ -117,10 +117,13 @@ function WorkbenchBody({ scope, destination }: { scope: ReturnType<typeof useCol
         {list.isSuccess && rows.length > 0 && visible.length === 0 && <p className="px-2 py-6 text-body text-muted-foreground">{t(($) => $.page.noMatches)}</p>}
         <ul className="space-y-1">{visible.map((item) => <li key={item.id}>
           <AppLink href={accountPath({ view: destination.view, issueId: item.id })} aria-current={item.id === destination.issueId ? "true" : undefined}
-            className="block min-w-0 space-y-2 rounded-md px-3 py-3 hover:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="block min-w-0 space-y-1 rounded-md px-3 py-2 hover:bg-accent aria-[current=true]:bg-accent aria-[current=true]:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="block text-body [overflow-wrap:anywhere]">{item.title}</span>
-            <span className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground"><span>{item.source_workspace.name}</span><span>{labels.status(item.status)}</span></span>
-            <span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">{item.handler.name}{item.handler.external === true && <span> · {t(($) => $.detail.external)}</span>}</span>
+            <span className="flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+              <span>{item.source_workspace.name}</span>
+              <span>{labels.status(item.status)}</span>
+              <span>{item.handler.name}{item.handler.external === true && <span> · {t(($) => $.detail.external)}</span>}</span>
+            </span>
           </AppLink>
         </li>)}</ul>
         {list.hasNextPage && <Button variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? t(($) => $.page.loading) : t(($) => $.page.more)}</Button>}
