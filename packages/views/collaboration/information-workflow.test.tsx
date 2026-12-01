@@ -56,7 +56,7 @@ it("requires the managed information fields and submits the selected local time 
   mount(false); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
-  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  const confirm = within(form).getByRole("button", { name: "Send information request" });
   fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Need the original receipt" } });
   await selectRecipient(user, form);
   expect(confirm).toBeDisabled();
@@ -102,7 +102,7 @@ it.each([false, true])("keeps restored distinct condition and zoned estimate unc
   expect(within(form).getByLabelText("Estimated resolution time")).toHaveAttribute("type", "datetime-local");
   expect(within(form).getByLabelText("Unblock condition")).toHaveValue("Verify the original receipt");
   expect(within(form).getByLabelText("Reason")).toHaveValue("Keep the original request");
-  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  const confirm = within(form).getByRole("button", { name: "Send information request" });
   await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
   await screen.findByText("Action confirmed.");
@@ -261,11 +261,11 @@ it.each([false, true])("ordinary information sends the note with optional reply 
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
   await selectRecipient(user, form);
-  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  const confirm = within(form).getByRole("button", { name: "Send information request" });
   expect(confirm).toBeDisabled();
   expect(within(form).getByLabelText("Information needed")).toBeRequired();
   expect(within(form).queryByLabelText("Unblock condition")).not.toBeInTheDocument();
-  expect(within(form).queryByLabelText("Status")).not.toBeInTheDocument();
+  expect(within(form).queryByLabelText("Status after this action")).not.toBeInTheDocument();
   const time = within(form).getByLabelText("Expected reply time");
   expect(time).not.toBeVisible();
   const note = "Please provide the original receipt and its verification result.";
@@ -295,7 +295,7 @@ it("ordinary reply time validates partial input, preserves it when collapsed and
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
   await selectRecipient(user, form);
-  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  const confirm = within(form).getByRole("button", { name: "Send information request" });
   fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: " " } });
   expect(confirm).toBeDisabled();
   fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: "Need the receipt" } });
@@ -404,7 +404,7 @@ it("closes an unknown submitted request without claiming its retained operation 
   fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Need receipt" } });
   fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "Receipt verified" } });
   fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "2026-12-02T09:00" } });
-  await user.click(within(form).getByRole("button", { name: "Confirm" }));
+  await user.click(within(form).getByRole("button", { name: "Send information request" }));
   await within(form).findByRole("button", { name: "Check original result" });
   const scope = { ...collaborationScope(actor), issueId: collaborationIssueFixture.id };
   const original = readCollaborationDrafts(scope);
@@ -443,13 +443,13 @@ it("keeps ordinary status unavailable until the server options can be retried", 
   const form = screen.getByRole("form", { name: "Request information" });
   await selectRecipient(user, form);
   fireEvent.change(within(form).getByLabelText("Information needed"), { target: { value: "Send receipt" } });
-  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  const confirm = within(form).getByRole("button", { name: "Send information request" });
   expect(confirm).toBeDisabled();
-  expect(within(form).getByLabelText("Status")).toBeVisible();
+  expect(within(form).getByLabelText("Status after this action")).toBeVisible();
   const retry = await within(form).findByRole("button", { name: "Refresh" });
   invalid = false; await user.click(retry);
   await waitFor(() => expect(confirm).toBeEnabled());
-  expect(within(form).queryByLabelText("Status")).not.toBeInTheDocument();
+  expect(within(form).queryByLabelText("Status after this action")).not.toBeInTheDocument();
 });
 
 it("does not enrich a restored ordinary empty note until the user supplies it", async () => {
@@ -472,11 +472,11 @@ it("does not enrich a restored ordinary empty note until the user supplies it", 
   const form = await screen.findByRole("form", { name: "Request information" });
   const note = within(form).getByLabelText("Information needed");
   expect(note).toHaveValue("");
-  expect(within(form).getByRole("button", { name: "Confirm" })).toBeDisabled();
+  expect(within(form).getByRole("button", { name: "Send information request" })).toBeDisabled();
   expect(fetch.mock.calls.find(([url]) => new URL(url).pathname.includes("/operations/"))?.[0]).toContain(`/operations/${requestId}`);
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   fireEvent.change(note, { target: { value: "Original receipt needed" } });
-  await user.click(within(form).getByRole("button", { name: "Confirm" }));
+  await user.click(within(form).getByRole("button", { name: "Send information request" }));
   await screen.findByText("Action confirmed.");
   const body = JSON.parse(String(fetch.mock.calls.find(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"))?.[1]?.body));
   expect(body.note).toBe("Original receipt needed");

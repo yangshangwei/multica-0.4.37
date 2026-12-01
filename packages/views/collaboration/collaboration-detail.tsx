@@ -110,7 +110,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   </>;
   const issue = query.data;
   const state = deriveCollaborationDetailState(issue, scope.userId);
-  const stage = state.stage;
   const canPrepareResult = state.canSelfComplete || state.primary === "submit_acceptance" || state.secondary.includes("submit_acceptance");
   const total = pages?.[0]?.total;
   // Without every page, an older comment may still carry a thread's resolution.
@@ -138,12 +137,19 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         }}><Link2 className="size-4" />{tIssues(($) => $.actions.copy_link)}</Button>
       </div>
       <dl className="flex flex-wrap gap-x-8 gap-y-3 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:text-body [&_dd]:[overflow-wrap:anywhere]">
-        <div><dt>{t(($) => $.detail.status)}</dt><dd>{stage === "working" ? labels.status(issue.status) : t(($) => $.delivery.stages[stage])}</dd></div>
+        <div><dt>{t(($) => $.detail.status)}</dt><dd>{labels.status(issue.status)}</dd></div>
         <div><dt>{t(($) => $.detail.handler)}</dt><dd>{issue.handler.name}{issue.handler.external === true && <span className="ml-2 text-caption text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd></div>
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
     <CollaborationWorkflow key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+        discussion={{ count: pendingThreads.length, coverage: comments.isSuccess ? allLoaded ? "complete" : "partial" : "unavailable", onView: () => {
+          if (firstPending) focusFirstPending();
+          else {
+            const discussion = root.current?.querySelector<HTMLElement>("#discussion");
+            discussion?.scrollIntoView?.({ block: "nearest" }); discussion?.focus({ preventScroll: true });
+          }
+        } }}
         onResultPrepared={() => setResultComment(null)} onDiscuss={() => {
           const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
