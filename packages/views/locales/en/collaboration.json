@@ -4,14 +4,16 @@
       "reason": "Reason",
       "condition": "Unblock condition",
       "estimate": "Estimated resolution time",
-      "estimateHint": "Include the time zone, such as +08:00 or Z.",
-      "estimateExample": "2026-11-20T18:00:00+08:00",
-      "optionalPair": "Optional. If supplied, enter both the condition and a resolution time with a time zone.",
+      "estimateHint": "Uses your local time zone ({{zone}}). The time zone is saved automatically.",
+      "optionalPair": "Unblock details are optional. If supplied, enter the reason, unblock condition and estimated resolution time together.",
       "invalidText": "Enter nonempty text within 4096 UTF-8 bytes, without null characters.",
-      "invalidEstimate": "Enter a valid date and time with a time zone and at most six fractional digits.",
+      "invalidEstimate": "Choose a complete, valid date and time in your local time zone.",
       "legacy": "This older request has no complete unblock condition or estimated resolution time.",
       "unavailable": "The unblock condition and estimated resolution time are unavailable.",
-      "unknown": "This server has not supplied structured unblock details."
+      "unknown": "This server has not supplied structured unblock details.",
+      "required": "(required)",
+      "requiredPair": "Reason, unblock condition and estimated resolution time are required together.",
+      "completeFields": "Complete or correct: {{fields}}."
     },
     "repair": {
       "title": "Repair information block",
@@ -90,6 +92,12 @@
       "managed": "This project requires complete information requests. Initial blocked status is unavailable.",
       "pending": "Checking the selected project's information policy...",
       "unknown": "The project's information policy is not available from this server."
+    },
+    "discard": {
+      "title": "Discard this information request?",
+      "description": "The recipient, note and unblock details you have entered will be cleared.",
+      "continue": "Continue editing",
+      "confirm": "Discard and close"
     }
   },
   "auxiliary": {

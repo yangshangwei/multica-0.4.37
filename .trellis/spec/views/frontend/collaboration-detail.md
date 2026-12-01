@@ -28,6 +28,40 @@ or a second workflow model.
 
 ## 3. Contracts
 
+### Information request resolution time
+
+Use the shared Input with `type="datetime-local"` for the estimated resolution
+time and explain the device time zone beside it. Convert a complete local edit
+to an ISO instant before preparing the action. Reject invalid calendar dates
+and nonexistent daylight-saving times without silently shifting them; do not
+add a future-only constraint. The native input owns partially typed segments.
+Displaying or focusing a restored request must not rewrite its original offset
+or fractional-second precision. Only an actual edit replaces that retained
+string; restored intents remount the form. Keep the existing optional metadata
+pair and managed-request validation, including clearing the required time.
+
+Canonical conversion coverage lives in `information-estimate.test.ts`; the
+field and workflow suites cover accessible wiring and original-intent recovery.
+
+### Information request form feedback and dismissal
+
+Keep the conditional requirement visible: a managed request, or either supplied
+metadata field, requires a reason, unblock condition and estimated resolution
+time together. Label required fields visibly and describe the currently missing
+or invalid fields near the confirmation action. An untouched legacy request may
+still omit the complete metadata group; UI guidance must not change its contract.
+
+Closing a request-information form with unsent input requires an explicit choice
+to continue editing or discard and close. Apply the same guard to the footer,
+close icon, Escape and backdrop. Keep the original form mounted while the
+confirmation is open, including partial native date segments, and default focus
+to continue editing. Successful submission and pristine dismissal do not ask to
+discard. Source action containers delegate outer dismissal to the same workflow
+guard. An already submitted request with an unknown result keeps its original-key
+recovery and may close without claiming that it is an unsent discarded request.
+Limit this protection to this workflow; never retain private form state
+across task/viewer/server changes or authoritative permission loss.
+
 ### Hierarchy and role-specific actions
 
 Use the title, labelled status/current handler/due date and one primary action

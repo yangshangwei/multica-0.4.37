@@ -253,7 +253,13 @@ function estimate() {
 
 async function requestInformation(fixture: InformationFixture, session: RecoverySession, target: RecoveryActor,
   label: string, settings: { legacy?: boolean; requiredFieldsControl?: boolean } = {}) {
-  const opened = await openForm(session, fixture, "request_information"), time = estimate();
+  const opened = await openForm(session, fixture, "request_information");
+  const time = await session.page.evaluate(() => {
+    const date = new Date(Date.now() + 86_400_000); date.setSeconds(0, 0);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const input = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return { input, instant: date.toISOString(), stored: date.toISOString().replace(".000Z", ".000000Z") };
+  });
   const reason = `Information ${label}: verify the recorded recovery decision.`, condition = `Provide the signed answer for ${label}.`;
   const confirm = opened.form.getByRole("button", { name: "Confirm", exact: true });
   await Promise.allSettled([...session.pendingReads]); const priorWrites = session.writes.length;
@@ -266,13 +272,17 @@ async function requestInformation(fixture: InformationFixture, session: Recovery
     await opened.form.getByLabel("Unblock condition", { exact: true }).fill(condition);
     if (settings.requiredFieldsControl) {
       await expect(confirm).toBeDisabled();
-      await opened.form.getByLabel("Estimated resolution time", { exact: true }).fill("2026-11-20T18:00:00");
-      await expect(opened.form.getByLabel("Estimated resolution time", { exact: true })).toHaveAttribute("aria-invalid", "true");
+      const estimateInput = opened.form.getByLabel("Estimated resolution time", { exact: true });
+      await expect(estimateInput).toHaveAttribute("type", "datetime-local");
+      await estimateInput.fill(time.input);
+      await expect(confirm).toBeEnabled();
+      await estimateInput.fill("");
+      await expect(estimateInput).toHaveAttribute("required", "");
       await expect(confirm).toBeDisabled(); await Promise.allSettled([...session.pendingReads]);
       const observedRequests = session.writes.slice(priorWrites);
       const unexpectedWrites = observedRequests.filter((fact) => fact.method !== "POST" || fact.request_id !== null ||
         (fact.path !== "/api/collaboration/recipients/search" && fact.path !== "/api/collaboration/recipients/resolve"));
-      fixture.evidence.checkpoint("mandatory_four_fields_ui_negative", { reason, condition, invalid_estimate: "timezone_absent",
+      fixture.evidence.checkpoint("mandatory_four_fields_ui_negative", { reason, condition, invalid_estimate: "cleared_required_datetime",
         observed_requests: observedRequests, no_business_write: unexpectedWrites.length === 0, actor_id: session.actor.id });
       expect(unexpectedWrites).toEqual([]);
     }
@@ -297,7 +307,7 @@ async function requestInformation(fixture: InformationFixture, session: Recovery
     expect(sent.input).not.toHaveProperty("unblock_condition"); expect(sent.input).not.toHaveProperty("estimated_resolution_at");
   } else {
     expect(sent.input).toMatchObject({ purpose: "information", target_user_id: target.id, note: reason,
-      unblock_condition: condition, estimated_resolution_at: time.input });
+      unblock_condition: condition, estimated_resolution_at: time.instant });
     expect(request.block).toEqual({ protocol_version: 1, state: "complete", unblock_condition: condition, estimated_resolution_at: time.stored });
   }
   fixture.evidence.checkpoint("recorded_information_request", { label, request, recorded, source_status: sent.before.status,
