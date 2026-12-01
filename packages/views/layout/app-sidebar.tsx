@@ -549,7 +549,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const scroll = useRef<HTMLDivElement>(null);
   const fade = useScrollFade(scroll, 24);
   const header = (
-    <SidebarHeader className={cn("px-0 py-3", headerClassName, iconCollapsed && "items-center")} style={headerStyle}>
+    <SidebarHeader className={cn("px-0 pt-3 pb-0", headerClassName, iconCollapsed && "items-center")} style={headerStyle}>
       {!hasExternalTrigger && !isCompact && <div className={cn("flex h-8 items-center", !iconCollapsed && "justify-end px-2")}>
         {iconCollapsed ? <Tooltip>
           <TooltipTrigger data-slot="sidebar-trigger" render={<SidebarTrigger className="hidden lg:inline-flex [@media(any-pointer:coarse)]:size-11" />} />
