@@ -87,7 +87,7 @@ func (h *Handler) RecommendIssueCreators(w http.ResponseWriter, r *http.Request)
 		writeErrorCode(w, 429, "ai_busy", "AI assistance is busy; try again shortly")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 	defer cancel()
 	fail := func(err error) {
 		if errors.Is(ctx.Err(), context.Canceled) {
