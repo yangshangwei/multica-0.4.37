@@ -76,6 +76,42 @@ across task/viewer/server changes or authoritative permission loss.
 
 ### Hierarchy and role-specific actions
 
+The labelled task status uses the same source status as the workbench. Present
+the derived human stage as next-action guidance instead of giving two different
+values the same "Status" label. Workbench rows do not contain delivery or
+information-request facts: never infer a pending submission from `in_review`,
+or an information request from `blocked`. Mark the compact participant summary
+as the viewer's role. Guidance must use current capabilities and the existing
+`deriveCollaborationDetailState`; a role alone does not grant an action.
+
+Unresolved discussions are advisory, never a completion requirement. Reuse the
+detail's loaded thread aggregation near the workflow and in acceptance review;
+retain the partial-coverage wording until all comments are loaded. Unknown or
+failed reads must not claim zero outstanding discussions. Opening a discussion
+from an acceptance dialog closes the modal before moving focus to the thread,
+without adding any condition to action availability or form readiness.
+If a pending original receipt locks the action after visiting discussion, the
+original-result recovery control must reveal the retained form and query the
+same request key. Do not strand it behind the discussion-view flag or send a
+second completion request.
+
+Explain formal handoffs where users choose them. A result submission goes to
+the initiator for acceptance; an ordinary comment is not formal delivery.
+Returning a result records a revision decision and assigns the selected person
+to revise and submit again. An information request temporarily assigns its
+recipient; returning information hands back to that request's requester and
+restores the server-selected status. Nested requests return one level at a
+time, not always to the initiator. Existing delivery evidence is preserved.
+
+Project completion authorization remains a mounted advanced disclosure. The
+issue projection has no authoritative policy-required flag; neither `complete`
+capability nor child count can determine whether authorization is required.
+Keep active authorization and retained recovery visible. A confirmed
+`delivery_completion_authorization_required` refusal must reveal the relevant
+guidance and authorization controls. Disclosure never resets a binding or
+weakens server enforcement. Cover advisory acceptance, dialog-to-discussion
+focus, role/capability guidance, and authorization recovery in shared Views tests.
+
 Use the title, labelled status/current handler/due date and one primary action
 before the main content. Keep up to two secondary actions; the remaining current
 actions live in the portaled More menu. Participants shows a compact role summary;

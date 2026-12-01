@@ -6,6 +6,7 @@ import { authorizeCollaborationCompletion, collaborationCompletionCandidatesOpti
 import { assertCompletionScope, completionDraftRevision, completionReason, completionUUID, readCompletionDrafts, recoverIssueCompletion, retireCompletionDraft,
   revokeIssueCompletion, subscribeCompletionDrafts, type CollaborationCompletionTarget, type CompletionDraft, type CompletionResult } from "@multica/core/issues";
 import type { DeliveryCompletionBinding } from "@multica/core/types";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
@@ -14,14 +15,15 @@ import { StageBlockers } from "./stage-blockers";
 
 
 export interface CompletionAuthorizationSelection { active: boolean; binding: DeliveryCompletionBinding | null }
-export function CollaborationCompletionAuthorization({ scope, sourceChildren, makeTarget, targetStatus, disabled, onChange, onBusyChange }: {
-  targetStatus: string;
+export function CollaborationCompletionAuthorization({ scope, sourceChildren, makeTarget, targetStatus, disabled, onChange, onBusyChange, required = false, collapsible = false }: {
+  targetStatus: string; required?: boolean; collapsible?: boolean;
   scope: CollaborationCompletionScope; sourceChildren?: { id: string; title: string; can_open: boolean }[];
   makeTarget(revision: number, context?: CollaborationCompletionCandidates["target_context"]): CollaborationCompletionTarget | null;
   disabled: boolean; onChange(value: CompletionAuthorizationSelection): void; onBusyChange?(busy: boolean): void;
 }) {
   const { t } = useT("collaboration");
   const id = useId(), client = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const [active, setActive] = useState(false), [sourceId, setSource] = useState(""), [approvalId, setApproval] = useState("");
@@ -69,9 +71,15 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
   const canAuthorize = !disabled && !draft && !storageFailed && !mutation.isPending && !preview.isFetching && current?.authorization_binding !== null && current?.authorization_binding !== undefined &&
     current.max_expires_at !== null && completionReason.safeParse(reason).success && Number.isFinite(Date.parse(expires)) && Date.parse(expires) > now && Date.parse(expires) <= Date.parse(current.max_expires_at);
   const canRetire = result && (result.outcome === "consumed" || result.outcome === "revoked" || result.outcome === "refused" && result.draft.authorizationId === null);
+  const mustShow = effectiveActive || required || storageFailed || mutation.isPending || mutation.isError || result !== undefined;
+  const open = !collapsible || expanded || mustShow;
   return <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3 rounded-md border border-input p-3">
-    <p id={`${id}-title`} className="text-body font-medium">{t(($) => $.completion.title)}</p>
+    {collapsible ? <Button id={`${id}-title`} type="button" variant="ghost" aria-expanded={open} aria-controls={`${id}-content`} aria-disabled={mustShow}
+      className="h-auto min-h-8 max-w-full whitespace-normal px-0 py-1 text-body font-medium pointer-coarse:min-h-11" onClick={() => { if (!mustShow) setExpanded(!expanded); }}>{open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}{t(($) => $.completion.title)}</Button> : <p id={`${id}-title`} className="text-body font-medium">{t(($) => $.completion.title)}</p>}
     <p className="text-caption text-muted-foreground">{t(($) => $.completion.hint)}</p>
+    <div id={`${id}-content`} hidden={!open} inert={!open} className="min-w-0 space-y-3">
+    {required && <p role="status" className="text-body">{t(($) => $.completion.required)}</p>}
+    {storageFailed && <p role="alert">{t(($) => $.workflow.storageError)}</p>}
     <label className="flex items-center gap-2 text-body"><input type="checkbox" checked={effectiveActive} disabled={disabled || mutation.isPending || !!draft} onChange={(event) => setActive(event.target.checked)} />{t(($) => $.completion.enable)}</label>
     {(active || draft) && <div className="min-w-0 space-y-3">
       <label htmlFor={`${id}-mode`} className="block text-caption">{t(($) => $.completion.method)}</label>
@@ -105,7 +113,6 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
           {current?.max_expires_at && <Button type="button" variant="outline" disabled={disabled || mutation.isPending} onClick={() => setExpires(current.max_expires_at!)}>{t(($) => $.completion.useExpiry)}</Button>}
           <Button type="button" disabled={!canAuthorize} onClick={() => mutation.mutate("authorize")}>{t(($) => $.completion.authorize)}</Button></>}
       </>}
-      {storageFailed && <p role="alert">{t(($) => $.workflow.storageError)}</p>}
       {(candidates.error || preview.error || imported.error || mutation.error || candidates.data?.state === "denied" || candidates.data?.state === "unavailable" || preview.data?.state === "denied" || preview.data?.state === "unavailable") && <p role="status" className="text-caption">{t(($) => $.completion.unavailable)}</p>}
       {result && <p role="status" className="text-caption">{result.outcome === "authorized" ? t(($) => $.completion.authorized) : result.outcome === "consumed" ? t(($) => $.completion.consumed) : result.outcome === "revoked" ? t(($) => $.completion.revoked) : t(($) => $.completion.unknown)}</p>}
       {usable && <p role="status" className="text-caption">{t(($) => $.completion.ready)}</p>}
@@ -118,5 +125,6 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
         {canRetire && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { if (result) retireCompletionDraft(scope, result); mutation.reset(); setOperationId(crypto.randomUUID()); setActive(false); }}>{t(($) => $.completion.newReview)}</Button>}
       </>}
     </div>}
+    </div>
   </section>;
 }

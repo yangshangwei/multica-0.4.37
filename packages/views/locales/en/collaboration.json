@@ -259,7 +259,7 @@
     "comments": "Comments",
     "deleted": "Comment deleted",
     "resolved": "Resolved",
-    "noComments": "No comments yet.",
+    "noComments": "No comments yet. Use comments to discuss; submit a result for formal delivery.",
     "unknownAuthor": "Unavailable author",
     "contentRestricted": "Files and linked workspace resources require a controlled viewer.",
     "commentHistory": "Comment history",
@@ -272,14 +272,15 @@
     "threadComments_one": "{{count}} comment",
     "threadComments_other": "{{count}} comments",
     "expandThread": "Show thread",
-    "collapseThread": "Hide thread"
+    "collapseThread": "Hide thread",
+    "sourceStatus": "Source workspace status"
   },
   "workflow": {
     "title": "Issue actions",
     "invite": "Add participant",
     "transfer": "Transfer",
     "requestInformation": "Request information",
-    "returnInformation": "Return information",
+    "returnInformation": "Submit information",
     "acceptance": "Submit for acceptance",
     "changeStatus": "Change status",
     "complete": "Complete issue",
@@ -308,7 +309,15 @@
     "dueDate": "Due date",
     "priority": "Priority",
     "pendingTitle": "Unconfirmed requests",
-    "recipientNotFound": "No matching account. Check the full username, email or account ID."
+    "recipientNotFound": "No matching account. Check the full username, email or account ID.",
+    "submitPurpose": "Submitting sends the result to the initiator, {{name}}, for acceptance.",
+    "returnPurpose": "The selected recipient must revise the work and submit a new formal result.",
+    "informationPurpose": "Ask the recipient for missing information first. Submitting the response returns handling to this requester; existing results are preserved.",
+    "informationRecipient": "{{name}} will handle the information request after it is sent.",
+    "returnInformationPurpose": "Submitting returns handling to {{name}} and restores the status before this request, or the fallback shown below.",
+    "sendInformationRequest": "Send information request",
+    "submitInformation": "Submit information",
+    "statusAfter": "Status after this action"
   },
   "participants": {
     "title": "Participants",
@@ -326,7 +335,8 @@
     "participant": "Participant",
     "reader": "Reader",
     "view": "Read",
-    "discuss": "Discuss"
+    "discuss": "Discuss",
+    "roleSummary": "Your role: {{roles}}"
   },
   "execution": {
     "agent": "Agent",
@@ -1018,15 +1028,15 @@
     }
   },
   "completion": {
-    "title": "Completion authorization",
-    "hint": "If the project requires delivery acceptance, review a sub-issue artifact and authorize this exact completion. The server checks stage evidence separately.",
+    "title": "Project acceptance requirements",
+    "hint": "When the project requires additional acceptance, review delivery evidence or use an existing authorization here. The project determines whether authorization is required.",
     "enable": "Use completion authorization",
     "method": "Authorization method",
     "review": "Review and authorize",
     "existing": "Use an existing authorization",
     "authorizationId": "Authorization ID",
     "lookup": "Read authorization",
-    "referenceHint": "An existing reference grants no new permission. The server verifies this exact result, status and current authority when you complete.",
+    "referenceHint": "An existing authorization applies only to its result and status. Current permissions are still checked on completion.",
     "source": "Source sub-issue",
     "chooseSource": "Choose a source sub-issue",
     "artifact": "Artifact evidence",
@@ -1054,6 +1064,28 @@
     "recover": "Query original authorization",
     "revocationReason": "Authorization revocation reason",
     "revoke": "Revoke completion authorization",
-    "newReview": "Start a new authorization review"
+    "newReview": "Start a new authorization review",
+    "required": "This project requires completion authorization. Review the delivery evidence or use an existing authorization before completing."
+  },
+  "nextStep": {
+    "title": "Next step",
+    "working": "Read the requirements, then submit a formal result and basis for {{name}} to accept.",
+    "self": "Read the requirements, then record your result and basis before completing.",
+    "waitingHandler": "{{name}} is handling this issue and preparing the result.",
+    "accept": "Your acceptance is needed. Check the formal result and basis, then accept or return for revision.",
+    "waitingAcceptance": "The result is submitted and awaiting acceptance by {{name}}.",
+    "information": "{{recipient}} is supplying information to {{requester}}. Submitting it returns handling to the requester.",
+    "returnInformation": "Supply information to {{name}}, then use Submit information to return it. A comment does not submit the response.",
+    "repair": "The information handoff needs repair. Check the available actions.",
+    "legacy": "The acceptance record is incomplete. Check the result record and available actions.",
+    "completed": "This issue is complete.",
+    "cancelled": "This issue is cancelled.",
+    "unavailable": "Submitting or accepting a result is currently unavailable. Check the requirements and available actions.",
+    "readonly": "You can view this issue; submission and acceptance depend on the available actions."
+  },
+  "discussionNotice": {
+    "view": "View discussion",
+    "hint": "For review only; this does not block submission or acceptance.",
+    "unavailable": "Discussion is not fully available; the unresolved count is unknown."
   }
 }

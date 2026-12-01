@@ -258,7 +258,7 @@
     "comments": "评论",
     "deleted": "评论已删除",
     "resolved": "已解决",
-    "noComments": "暂无评论。",
+    "noComments": "暂无评论。评论用于沟通，正式交付请提交结果。",
     "unknownAuthor": "作者不可用",
     "contentRestricted": "文件及链接的工作空间资源需要通过受控查看器访问。",
     "commentHistory": "评论历史",
@@ -268,14 +268,15 @@
     "pendingThreadsLoaded_other": "已加载评论中有 {{count}} 个未解决讨论",
     "threadComments_other": "{{count}} 条评论",
     "expandThread": "展开讨论",
-    "collapseThread": "收起讨论"
+    "collapseThread": "收起讨论",
+    "sourceStatus": "来源工作空间状态"
   },
   "workflow": {
     "title": "任务操作",
     "invite": "添加参与者",
     "transfer": "转交",
     "requestInformation": "请求补充信息",
-    "returnInformation": "返回信息",
+    "returnInformation": "提交补充信息",
     "acceptance": "提交验收",
     "changeStatus": "修改状态",
     "complete": "完成任务",
@@ -304,7 +305,15 @@
     "dueDate": "截止日期",
     "priority": "优先级",
     "pendingTitle": "待确认请求",
-    "recipientNotFound": "没有匹配的账号，请核对完整用户名、邮箱或账号 ID。"
+    "recipientNotFound": "没有匹配的账号，请核对完整用户名、邮箱或账号 ID。",
+    "submitPurpose": "提交后交给发起人 {{name}} 验收。",
+    "returnPurpose": "所选接收人需按退回原因修改，并重新提交正式结果。",
+    "informationPurpose": "先请接收人补充信息；提交补充后交回本次请求人继续处理，已有交付结果会保留。",
+    "informationRecipient": "发送后由 {{name}} 补充信息。",
+    "returnInformationPurpose": "提交后交回 {{name}}，恢复这次请求前的状态；如原状态不可用，则使用下方状态。",
+    "sendInformationRequest": "发送补充请求",
+    "submitInformation": "提交补充信息",
+    "statusAfter": "操作后状态"
   },
   "participants": {
     "title": "参与者",
@@ -322,7 +331,8 @@
     "participant": "参与者",
     "reader": "查看者",
     "view": "查看",
-    "discuss": "参与讨论"
+    "discuss": "参与讨论",
+    "roleSummary": "你的角色：{{roles}}"
   },
   "execution": {
     "agent": "智能体",
@@ -1014,15 +1024,15 @@
     }
   },
   "completion": {
-    "title": "完成授权",
-    "hint": "项目要求交付验收时，请审阅子任务制品并授权本次完成。服务器会另行检查阶段证据。",
+    "title": "项目验收要求",
+    "hint": "项目要求额外验收时，在此核对交付依据或使用已有授权。是否需要授权由项目要求决定。",
     "enable": "使用完成授权",
     "method": "授权方式",
     "review": "审阅并授权",
     "existing": "使用已有授权",
     "authorizationId": "授权 ID",
     "lookup": "读取授权",
-    "referenceHint": "已有授权引用不会授予新权限。完成时，服务器会核对本次结果、状态和当前权限。",
+    "referenceHint": "已有授权仅用于对应的结果和状态；完成时仍会核对当前权限。",
     "source": "来源子任务",
     "chooseSource": "选择来源子任务",
     "artifact": "制品证据",
@@ -1050,6 +1060,28 @@
     "recover": "查询原授权",
     "revocationReason": "撤销完成授权的理由",
     "revoke": "撤销完成授权",
-    "newReview": "重新审阅完成授权"
+    "newReview": "重新审阅完成授权",
+    "required": "此项目要求完成授权。请先核对交付依据或使用已有授权，再确认完成。"
+  },
+  "nextStep": {
+    "title": "当前待办",
+    "working": "先查看任务要求，完成后提交正式结果及依据，交给 {{name}} 验收。",
+    "self": "查看任务要求，完成后记录结果及依据并确认完成。",
+    "waitingHandler": "由 {{name}} 处理并提交结果。",
+    "accept": "待你验收：核对正式结果及依据，再决定通过或退回修改。",
+    "waitingAcceptance": "结果已提交，等待 {{name}} 验收。",
+    "information": "由 {{recipient}} 向 {{requester}} 补充信息，提交后交回请求人继续处理。",
+    "returnInformation": "待你向 {{name}} 补充信息。请使用\"提交补充信息\"正式交回，评论不会代替提交。",
+    "repair": "补充信息的流转需要修复，请查看当前可用操作。",
+    "legacy": "当前验收记录不完整，请查看结果记录及当前可用操作。",
+    "completed": "任务已完成。",
+    "cancelled": "任务已取消。",
+    "unavailable": "当前无法提交或验收结果，请查看任务要求及可用操作。",
+    "readonly": "当前可查看任务；提交和验收以可用操作为准。"
+  },
+  "discussionNotice": {
+    "view": "查看讨论",
+    "hint": "仅供验收参考，不阻止提交或验收。",
+    "unavailable": "讨论尚未加载完整，无法确认未解决数量。"
   }
 }

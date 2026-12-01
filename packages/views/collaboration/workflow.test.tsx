@@ -92,7 +92,8 @@ it("requires a result and basis for text-only delivery and preserves the input a
     ? { action: "submit_acceptance", status_options_version: "a".repeat(64), default_status: "in_review", options: [{ key: "in_review", name: "In review", category: "in_review" }] }
     : { code: "acceptance_submitted", status: 200, collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } })));
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
-  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} discussion={{ count: 2, coverage: "partial", onView: vi.fn() }} /></QueryClientProvider>);
+  expect(screen.getByText("2 unresolved threads in loaded comments")).toBeVisible();
   const user = userEvent.setup();
   const opener = screen.getByRole("button", { name: /Submit (result|for acceptance)/ });
   await user.click(opener);
@@ -189,7 +190,7 @@ it("retries failed status candidates in the same dialog while preserving the rea
   await act(async () => finishRetry(new Response(JSON.stringify({ action: "return_acceptance", status_options_version: "b".repeat(64),
     default_status: "in_progress", options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] }))));
   await waitFor(() => expect(confirm).toBeEnabled());
-  expect(within(form).getByRole("combobox", { name: "Status" })).toHaveValue("in_progress");
+  expect(within(form).getByRole("combobox", { name: "Status after this action" })).toHaveValue("in_progress");
   expect(within(form).queryByText("Loading collaboration...")).not.toBeInTheDocument();
   expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
   expect(within(form).getByRole("textbox", { name: "Revision reason" })).toBe(reason);
@@ -454,7 +455,7 @@ async function openReturnForm(issue: ReturnType<typeof askedIssue>) {
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async () => new Response(JSON.stringify({ action: "return_information", status_options_version: "a".repeat(64), default_status: "in_progress",
     options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] })))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>);
-  await userEvent.setup().click(screen.getByRole("button", { name: "Return information" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Submit information" }));
 }
 
 it("shows the open information request to the person returning it", async () => {
@@ -463,7 +464,7 @@ it("shows the open information request to the person returning it", async () => 
   await openReturnForm(asked);
   expect(await screen.findByText(/Which database version did you test against\?/)).toBeInTheDocument();
   expect(screen.getByText("Requested by Requester")).toBeInTheDocument();
-  expect(screen.getByLabelText("Status")).toHaveValue("in_progress");
+  expect(screen.getByLabelText("Status after this action")).toHaveValue("in_progress");
   expect(screen.getByLabelText("Note")).toHaveAccessibleDescription(/Which database version did you test against\?/);
   expect(screen.queryByText(/no longer available/)).toBeNull();
 });
@@ -547,4 +548,81 @@ it("S2 shows stored stage blockers while keeping completion result and basis edi
   expect(within(form).getByLabelText("Result")).toHaveValue("Keep my result");expect(within(form).getByLabelText("Basis")).toHaveValue("Keep my basis");
   expect(screen.queryByText("Action confirmed.")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it("closes acceptance before focusing discussion and retains the original form when reopened", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const source = { ...issue, status: "in_review", status_category: "in_review" as const,
+    delivery: { current: submission, latest: submission, has_history: true } };
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done",
+    options: [{ key: "done", name: "Done", category: "done" }, { key: "accepted", name: "Accepted by client", category: "done" }] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = vi.fn(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    document.getElementById("pending-discussion")?.focus();
+  });
+  renderWithI18n(<QueryClientProvider client={client}>
+    <CollaborationWorkflow scope={collaborationScope(id)} issue={source} discussion={{ count: 1, coverage: "complete", onView: view }} />
+    <section id="pending-discussion" tabIndex={-1}>Pending discussion</section>
+  </QueryClientProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
+  const form = await screen.findByRole("dialog", { name: "Accept and complete" });
+  await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Status after this action" }), "accepted");
+  expect(within(form).getByRole("button", { name: "Accept and complete" })).toBeEnabled();
+  await userEvent.click(within(form).getByRole("button", { name: "View discussion" }));
+  await waitFor(() => expect(view).toHaveBeenCalledOnce());
+  expect(screen.getByText("Pending discussion")).toHaveFocus();
+  await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
+  const reopened = await screen.findByRole("dialog", { name: "Accept and complete" });
+  expect(within(reopened).getByRole("combobox", { name: "Status after this action" })).toHaveValue("accepted");
+  expect(fetch.mock.calls).not.toEqual([]);
+});
+
+it("reopens unknown acceptance recovery after viewing discussion without replacing the original request", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(id);
+  const source = { ...issue, status: "in_review", status_category: "in_review" as const,
+    delivery: { current: submission, latest: submission, has_history: true } };
+  let receiptAvailable = false;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("status-options")) return new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done",
+      options: [{ key: "done", name: "Done", category: "done" }, { key: "accepted", name: "Accepted by client", category: "done" }] }));
+    if (path.includes("/operations/") && receiptAvailable) return new Response(JSON.stringify({ code: "completed", status: 200,
+      collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } }));
+    if (path.endsWith("/lifecycle") && init?.method === "POST" || path.includes("/operations/")) throw new TypeError("Response lost");
+    throw new Error(`Unexpected request ${path}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = vi.fn();
+  renderWithI18n(<QueryClientProvider client={client}>
+    <CollaborationWorkflow scope={scope} issue={source} discussion={{ count: 1, coverage: "complete", onView: view }} />
+  </QueryClientProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
+  const form = await screen.findByRole("dialog", { name: "Accept and complete" });
+  await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Status after this action" }), "accepted");
+  await userEvent.click(within(form).getByRole("button", { name: "Accept and complete" }));
+  await within(form).findByRole("button", { name: "Check original result" });
+  const [original] = readCollaborationDrafts({ ...scope, issueId: id });
+  expect(original?.payload).toMatchObject({ status: "accepted", submissionId });
+  await userEvent.click(within(form).getByRole("button", { name: "View discussion" }));
+  await waitFor(() => expect(view).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "Accept and complete" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
+  const recovered = await screen.findByRole("dialog", { name: "Accept and complete" });
+  expect(recovered).toBe(form);
+  expect(within(recovered).getByRole("combobox", { name: "Status after this action" })).toHaveValue("accepted");
+  await waitFor(() => expect(within(recovered).getByRole("button", { name: "Check original result" })).toBeEnabled());
+  expect(readCollaborationDrafts({ ...scope, issueId: id })).toEqual([original]);
+  receiptAvailable = true;
+  await userEvent.click(within(recovered).getByRole("button", { name: "Check original result" }));
+  await screen.findByText("Action confirmed.");
+  expect(readCollaborationDrafts({ ...scope, issueId: id })).toEqual([]);
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  const reads = fetch.mock.calls.filter(([url]) => url.includes("/operations/"));
+  expect(reads).toHaveLength(2);
+  for (const [url, init] of reads) {
+    expect(url).toContain(`/operations/${original!.requestId}`);
+    expect(init?.method ?? "GET").toBe("GET");
+  }
 });

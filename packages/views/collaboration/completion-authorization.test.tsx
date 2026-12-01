@@ -25,7 +25,7 @@ const candidate = { approval_id: id(4), execution_id: id(6), source_revision: "a
 const clients: QueryClient[] = [];
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function mount(behavior: "success" | "lost" | "stage_blocked" = "success", self = false, reference?: "available" | "denied") {
+function mount(behavior: "success" | "lost" | "stage_blocked" | "required" = "success", self = false, reference?: "available" | "denied") {
   const currentIssue = self ? { ...issue, status: "todo", status_category: "todo" as const, delivery: { current: null, latest: null, has_history: false } } : issue;
   const shownIssue = reference ? { ...currentIssue, ordinary_children: { ...currentIssue.ordinary_children!, items: [] } } : currentIssue;
   vi.spyOn(Date, "now").mockReturnValue(Date.parse(checked));
@@ -66,6 +66,7 @@ function mount(behavior: "success" | "lost" | "stage_blocked" = "success", self 
         grant = { ...grant, state: "revoked", applicability: "revoked" }; return json(grant);
       }
       if (path === `${base}/lifecycle`) {
+        if (behavior === "required") return json({ code: "delivery_completion_authorization_required", collaboration_revision: "5" }, 428);
         if (behavior === "lost") throw new TypeError("Lost completion response");
         completed = true;
         return json({ code: "completed", collaboration_revision: "6", delivery_confirmation: { submission_id: submission.id, attachment_ids: [] } });
@@ -89,6 +90,7 @@ async function review(self = false) {
   await userEvent.click(await screen.findByRole("button", { name: title }));
   const form = await screen.findByRole("dialog", { name: title });
   if (self) { await userEvent.type(within(form).getByRole("textbox", { name: "Result" }), "Original self result"); await userEvent.type(within(form).getByRole("textbox", { name: "Basis" }), "Original self checks"); }
+  await userEvent.click(within(form).getByRole("button", { name: "Project acceptance requirements" }));
   await userEvent.click(within(form).getByRole("checkbox", { name: "Use completion authorization" }));
   await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Source sub-issue" }), id(3));
   await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Artifact evidence" }), id(4));
@@ -156,6 +158,7 @@ it.each(["available", "denied"] as const)("reads an externally issued authorizat
   const { writes, fetch } = mount("success", false, reference);
   await userEvent.click(await screen.findByRole("button", { name: "Accept and complete" }));
   const form = await screen.findByRole("dialog", { name: "Accept and complete" });
+  await userEvent.click(within(form).getByRole("button", { name: "Project acceptance requirements" }));
   await userEvent.click(within(form).getByRole("checkbox", { name: "Use completion authorization" }));
   await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Authorization method" }), "existing");
   await userEvent.type(within(form).getByRole("textbox", { name: "Authorization ID" }), id(8));
@@ -173,4 +176,27 @@ it.each(["available", "denied"] as const)("reads an externally issued authorizat
     expect(writes).toEqual([]);
   }
   expect(fetch.mock.calls.some(([url]) => new URL(url).pathname.includes("/delivery-evidence/"))).toBe(false);
+});
+
+it("reveals project requirements after a required-authorization refusal without inferring policy from zero children", async () => {
+  const { writes } = mount("required", false, "available");
+  await userEvent.click(await screen.findByRole("button", { name: "Accept and complete" }));
+  const form = await screen.findByRole("dialog", { name: "Accept and complete" });
+  const disclosure = within(form).getByRole("button", { name: "Project acceptance requirements" });
+  expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  expect(within(form).queryByRole("checkbox", { name: "Use completion authorization" })).not.toBeInTheDocument();
+  await userEvent.click(within(form).getByRole("button", { name: "Accept and complete" }));
+  expect(await within(form).findByText(/This project requires completion authorization/)).toBeVisible();
+  expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  expect(disclosure).toHaveAttribute("aria-disabled", "true");
+  expect(writes).toHaveLength(1);
+});
+it("restores authorization recovery visibly when the completion dialog is reopened", async () => {
+  mount(); const form = await authorize();
+  expect(within(form).getByRole("button", { name: "Project acceptance requirements" })).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(within(within(form).getByRole("form")).getByRole("button", { name: "Close" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Accept and complete" }));
+  const reopened = await screen.findByRole("dialog", { name: "Accept and complete" });
+  expect(within(reopened).getByRole("button", { name: "Project acceptance requirements" })).toHaveAttribute("aria-expanded", "true");
+  expect(within(reopened).getByRole("button", { name: "Query original authorization" })).toBeVisible();
 });
