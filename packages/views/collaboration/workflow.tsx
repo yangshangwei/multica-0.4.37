@@ -318,10 +318,16 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     (action === "return_acceptance" ? note.trim() !== "" && !reasonTooLong : baselineState.canAccept);
   const completionReady = action !== "complete" || (deciding ? baselineState.canAccept : baselineState.canSelfComplete);
   const informationReady = action !== "return_information" || informationRequest !== null && informationRequestId === issue.current_information_request?.id;
-  const needsInformationMetadata = action === "request_information" && (baseline.information_workflow?.managed === true || unblockCondition !== "" || estimatedResolutionAt !== "" || estimateIncomplete);
-  const informationReasonRequired = needsInformationMetadata || action === "repair_information";
+  const fullInformationFields = action === "request_information" && (baseline.information_workflow?.managed === true ||
+    restoredAction?.action === "request_information" && (restoredAction.unblockCondition !== undefined || restoredAction.estimatedResolutionAt !== undefined));
+  const simpleInformation = action === "request_information" && !fullInformationFields;
+  const needsInformationMetadata = action === "request_information" && (fullInformationFields || estimatedResolutionAt !== "" || estimateIncomplete);
+  const informationReasonRequired = action === "request_information" || action === "repair_information";
   const informationReasonInvalid = informationReasonRequired && note !== "" && !collaborationInformationTextValid(note);
-  const metadataReady = !needsInformationMetadata || collaborationInformationTextValid(note) && collaborationInformationTextValid(unblockCondition) && !estimateIncomplete && CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success;
+  const metadataReady = action !== "request_information" || collaborationInformationTextValid(note) && (!needsInformationMetadata ||
+    (!fullInformationFields || collaborationInformationTextValid(unblockCondition)) && !estimateIncomplete && CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success);
+  const useDefaultInformationStatus = simpleInformation && restoredAction === undefined && options.isSuccess && !options.isFetching && !options.error &&
+    chosenStatus === options.data.default_status && options.data.options.some((option) => option.key === options.data.default_status);
   const pendingRepair = repairContext?.pending_submission;
   const historicalRepair = repairContext?.historical_origin;
   const currentState = deriveCollaborationDetailState(issue, scope.userId);
@@ -335,9 +341,9 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const informationMissing = action === "request_information" ? [
     ...(!recipient ? [t(($) => $.workflow.recipient)] : []),
     ...(needsStatus && !options.data?.options.some((item) => item.key === chosenStatus) ? [t(($) => $.detail.status)] : []),
-    ...(needsInformationMetadata && !collaborationInformationTextValid(note) ? [t(($) => $.information.metadata.reason)] : []),
-    ...(needsInformationMetadata && !collaborationInformationTextValid(unblockCondition) ? [t(($) => $.information.metadata.condition)] : []),
-    ...(needsInformationMetadata && (estimateIncomplete || !CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success) ? [t(($) => $.information.metadata.estimate)] : []),
+    ...(!collaborationInformationTextValid(note) ? [simpleInformation ? t(($) => $.information.metadata.requestNote) : t(($) => $.information.metadata.reason)] : []),
+    ...(fullInformationFields && !collaborationInformationTextValid(unblockCondition) ? [t(($) => $.information.metadata.condition)] : []),
+    ...(needsInformationMetadata && (estimateIncomplete || !CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success) ? [simpleInformation ? t(($) => $.information.metadata.replyTime) : t(($) => $.information.metadata.estimate)] : []),
   ] : [];
   const informationRequiredMark = <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>;
   const formLabel = action === "complete" ? deciding ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
@@ -349,8 +355,10 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     switch (action) {
       case "invite": return { action, targetUserId: recipient!.user_id };
       case "transfer": return { action, targetUserId: recipient!.user_id, note };
+      // Ordinary timed requests use the exact user-authored information request
+      // as the condition; managed and restored metadata retain their own field.
       case "request_information": return { action, targetUserId: recipient!.user_id, note, expectedStatus: chosenStatus, statusOptionsVersion: options.data!.status_options_version,
-        ...(needsInformationMetadata ? { unblockCondition, estimatedResolutionAt } : {}) };
+        ...(needsInformationMetadata ? { unblockCondition: simpleInformation ? note : unblockCondition, estimatedResolutionAt } : {}) };
       case "repair_information": return { action, targetUserId: recipient!.user_id, note, expectedStatus: chosenStatus, statusOptionsVersion: repairObservation!.status_options_version,
         informationRepair: { context_version: repairObservation!.context_version, active_request_id: repairObservation!.active_request_id, basis: repairBasis! } };
       case "return_information": return { action, informationRequestId: informationRequestId!, note, expectedStatus: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
@@ -411,20 +419,21 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
             ?? { user_id: scope.userId, name: t(($) => $.creation.self), avatar_url: "", external: null });
         }}>{t(($) => $.information.repair.useSelf)}</Button>}
       </>}
-      {needsStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body">{t(($) => $.detail.status)}</label><select id={`${fieldId}-status`} value={chosenStatus} onChange={(event) => setStatus(event.target.value)} className="block min-h-11 max-w-full rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {needsStatus && !useDefaultInformationStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body">{t(($) => $.detail.status)}</label><select id={`${fieldId}-status`} value={chosenStatus} onChange={(event) => setStatus(event.target.value)} className="block min-h-11 max-w-full rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {action === "repair_information" && <option value="">{t(($) => $.information.repair.chooseStatus)}</option>}
         {chosenStatus && options.data && !options.data.options.some((item) => item.key === chosenStatus) && <option value={chosenStatus}>{t(($) => $.fields.unavailableSelection, { value: chosenStatus })}</option>}
         {(options.data?.options ?? []).map((option) => <option key={option.key} value={option.key}>{option.name}</option>)}</select>
         {options.isFetching ? <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
           : options.error && <CollaborationQueryState error={options.error} retry={() => void options.refetch()} />}
       </div>}
-      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && informationRequiredMark}
+      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : simpleInformation ? t(($) => $.information.metadata.requestNote) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && informationRequiredMark}
         <Textarea id={`${fieldId}-note`} required={action === "return_acceptance" || informationReasonRequired} aria-invalid={reasonTooLong || informationReasonInvalid || undefined}
-          aria-describedby={[informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} />
+          aria-describedby={[simpleInformation ? `${fieldId}-information-note-hint` : "", informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} />
+        {simpleInformation && <p id={`${fieldId}-information-note-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.metadata.requestNoteHint)}</p>}
         {reasonTooLong && <p id={`${fieldId}-note-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.memory.tooLong, { max: 65_536 })}</p>}
         {informationReasonInvalid && <p id={`${fieldId}-note-invalid`} role="alert" className="text-caption text-destructive">{t(($) => $.information.metadata.invalidText)}</p>}
       </div>}
-      {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={needsInformationMetadata} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
+      {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={fullInformationFields} replyTimeOnly={simpleInformation} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
       {needsResult && <>
         <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>
         <div className="space-y-2"><label htmlFor={`${fieldId}-result`} className="text-body">{t(($) => $.delivery.result)}</label>

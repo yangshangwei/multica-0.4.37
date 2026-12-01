@@ -55,10 +55,14 @@ export async function directedFormThroughUI(page: Page, issueId: string, action:
     if (!recipient) throw new Error("Request information needs the exact participant recipient");
     await selectHandoffRecipient(page, form, recipient);
   }
+  const simpleInformation = action === "request_information" && baseline.information_workflow?.managed !== true;
   const select = form.getByLabel("Status", { exact: true });
-  await expect(select.locator("option")).toHaveCount(1);
-  await select.selectOption(options.default_status);
-  await expect(select).toHaveValue(options.default_status);
+  if (simpleInformation) await expect(select).toHaveCount(0);
+  else {
+    await expect(select.locator("option")).toHaveCount(1);
+    await select.selectOption(options.default_status);
+    await expect(select).toHaveValue(options.default_status);
+  }
   if (action === "return_information") {
     const request = baseline.current_information_request;
     if (!request) throw new Error("Return information needs the current open request");
@@ -70,7 +74,7 @@ export async function directedFormThroughUI(page: Page, issueId: string, action:
     await form.getByLabel("Result", { exact: true }).fill(note);
     await form.getByLabel("Basis", { exact: true }).fill(basis);
   } else {
-    await form.getByLabel("Note", { exact: true }).fill(note);
+    await form.getByLabel(simpleInformation ? "Information needed" : "Note", { exact: true }).fill(note);
   }
   const endpoint = `/api/collaboration/issues/${issueId}/${action === "request_information" ? "handoffs" : action === "return_information" ? "information-returns" : "acceptance-submissions"}`;
   const pending = page.waitForResponse((response) => new URL(response.url()).pathname === endpoint && response.request().method() === "POST");

@@ -590,18 +590,21 @@ async function dispatch(message) {
       if (message.action === "request_information") {
         await selectCollaborationRecipient(page, form, { id: message.recipientId, name: message.recipientName });
       }
+      const simpleInformation = message.action === "request_information" && baseline.information_workflow?.managed !== true;
       const select = form.getByLabel("Status", { exact: true });
-      await expect(select.locator("option")).toHaveCount(1);
-      const selectedStatus = await select.locator("option").getAttribute("value");
-      assert(selectedStatus, "The directed workflow must expose its prescribed status");
-      assert.equal(selectedStatus, options.default_status);
-      await select.selectOption(selectedStatus);
+      const selectedStatus = options.default_status;
+      if (simpleInformation) await expect(select).toHaveCount(0);
+      else {
+        await expect(select.locator("option")).toHaveCount(1);
+        assert.equal(await select.locator("option").getAttribute("value"), selectedStatus);
+        await select.selectOption(selectedStatus);
+      }
       if (message.action === "submit_acceptance") {
         assert(typeof message.basis === "string" && message.basis.trim(), "Result submission needs an explicit basis");
         await form.getByLabel("Result", { exact: true }).fill(message.note);
         await form.getByLabel("Basis", { exact: true }).fill(message.basis);
       } else {
-        await form.getByLabel("Note", { exact: true }).fill(message.note);
+        await form.getByLabel(simpleInformation ? "Information needed" : "Note", { exact: true }).fill(message.note);
       }
       const requestPath = `/api/collaboration/issues/${message.issueId}/${message.action === "request_information" ? "handoffs"
         : message.action === "return_information" ? "information-returns" : "acceptance-submissions"}`;

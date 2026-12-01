@@ -8,12 +8,17 @@
       "optionalPair": "解除信息可选；如填写，请同时提供阻塞原因、解除条件和预计解除时间。",
       "invalidText": "请填写非空文本，不超过 4096 个 UTF-8 字节，且不含空字符。",
       "invalidEstimate": "请选择本地时区内完整、有效的日期和时间。",
-      "legacy": "这条旧请求没有完整的解除条件或预计解除时间。",
+      "legacy": "未设置预计回复时间。",
       "unavailable": "解除条件和预计解除时间暂不可用。",
       "unknown": "此服务器未提供结构化的解除信息。",
       "required": "（必填）",
       "requiredPair": "阻塞原因、解除条件和预计解除时间需一起填写。",
-      "completeFields": "请补全或修正：{{fields}}。"
+      "completeFields": "请补全或修正：{{fields}}。",
+      "requestNote": "需要补充的信息",
+      "requestNoteHint": "说明对方需要提供什么，收到后即可继续。",
+      "replyTime": "预计回复时间",
+      "optionalReplyTime": "预计回复时间（可选）",
+      "clearReplyTime": "清除回复时间"
     },
     "repair": {
       "title": "修复信息阻塞",

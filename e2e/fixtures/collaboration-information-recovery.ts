@@ -198,6 +198,7 @@ async function openForm(session: RecoverySession, fixture: InformationFixture, a
   const value = CollaborationStatusOptionsSchema.parse(raw); expect(value.action).toBe(action);
   const form = session.page.getByRole("form", { name, exact: true }); await expect(form).toBeVisible();
   if (action === "repair_information") await expect(form.getByLabel("Status", { exact: true })).toHaveValue("");
+  else if (action === "request_information" && baseline.information_workflow?.managed !== true) await expect(form.getByLabel("Status", { exact: true })).toHaveCount(0);
   else await expect(form.getByLabel("Status", { exact: true })).toHaveValue(value.default_status);
   return { session, baseline, form, action, options: value };
 }
@@ -266,7 +267,7 @@ async function requestInformation(fixture: InformationFixture, session: Recovery
   if (settings.requiredFieldsControl) await expect(confirm).toBeDisabled();
   await selectHandoffRecipient(session.page, opened.form, target);
   if (settings.requiredFieldsControl) await expect(confirm).toBeDisabled();
-  await opened.form.getByLabel(settings.legacy ? "Note" : "Reason", { exact: true }).fill(reason);
+  await opened.form.getByLabel(settings.legacy ? "Information needed" : "Reason", { exact: true }).fill(reason);
   if (!settings.legacy) {
     if (settings.requiredFieldsControl) await expect(confirm).toBeDisabled();
     await opened.form.getByLabel("Unblock condition", { exact: true }).fill(condition);

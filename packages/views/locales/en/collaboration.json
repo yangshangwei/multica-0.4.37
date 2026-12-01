@@ -8,12 +8,17 @@
       "optionalPair": "Unblock details are optional. If supplied, enter the reason, unblock condition and estimated resolution time together.",
       "invalidText": "Enter nonempty text within 4096 UTF-8 bytes, without null characters.",
       "invalidEstimate": "Choose a complete, valid date and time in your local time zone.",
-      "legacy": "This older request has no complete unblock condition or estimated resolution time.",
+      "legacy": "No expected reply time was set.",
       "unavailable": "The unblock condition and estimated resolution time are unavailable.",
       "unknown": "This server has not supplied structured unblock details.",
       "required": "(required)",
       "requiredPair": "Reason, unblock condition and estimated resolution time are required together.",
-      "completeFields": "Complete or correct: {{fields}}."
+      "completeFields": "Complete or correct: {{fields}}.",
+      "requestNote": "Information needed",
+      "requestNoteHint": "Describe what the recipient should provide so work can continue.",
+      "replyTime": "Expected reply time",
+      "optionalReplyTime": "Expected reply time (optional)",
+      "clearReplyTime": "Clear reply time"
     },
     "repair": {
       "title": "Repair information block",
