@@ -167,21 +167,24 @@ function NotificationRow({ scope, item, query, destination, onActionSettled }: {
     onActionSettled(rowStaysInView ? root.current : null);
   }
   return <li ref={root} {...rowLink(href)} data-notification-id={item.id} data-unread={unread || undefined} data-selected={selected || undefined}
-    className={`${selected ? "bg-accent" : "hover:bg-accent"} group/notification min-w-0 cursor-pointer rounded-md px-3 py-3 [overflow-wrap:anywhere]`}>
+    className={`${selected ? "bg-accent" : "hover:bg-accent"} group/notification min-w-0 cursor-pointer rounded-md px-3 py-2 [overflow-wrap:anywhere]`}>
     <div className="flex min-w-0 items-start gap-2">
-      {unread && <><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand" /><span className="sr-only">{t(($) => $.notifications.unread)}</span></>}
+      <span aria-hidden="true" className={`${unread ? "bg-brand" : ""} mt-1.5 size-1.5 shrink-0 rounded-full`} />
+      {unread && <span className="sr-only">{t(($) => $.notifications.unread)}</span>}
       <AppLink href={href} {...rowLinkInteractiveProps} aria-current={selected ? "true" : undefined} aria-describedby={metadataId}
         className={`${selected ? "font-semibold text-foreground" : unread ? "font-medium text-foreground" : "text-muted-foreground"} min-w-0 flex-1 rounded-sm text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11`}>
         {canOpen ? item.issue_title : t(($) => $.page.notificationUnavailable)}
       </AppLink>
     </div>
-    <p id={metadataId} className="mt-1 text-caption text-muted-foreground">{item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind)}</p>
-    <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <time dateTime={item.created_at} title={date.toLocaleString(locale)} className="text-caption tabular-nums text-muted-foreground">{Date.now() - date.getTime() < 7 * 86400_000 ? timeAgo(item.created_at) : date.toLocaleDateString(locale)}</time>
-      <div {...rowLinkInteractiveProps} className="flex min-w-0 flex-wrap gap-1 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/notification:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/notification:opacity-100">
-        {unread && <Button type="button" variant="ghost" size="icon" aria-label={t(($) => $.page.read)} title={t(($) => $.page.read)}
+    <div className="mt-1 flex min-w-0 items-center gap-2 pl-3.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
+        <p id={metadataId}>{item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind)}</p>
+        <time dateTime={item.created_at} title={date.toLocaleString(locale)} className="whitespace-nowrap tabular-nums">{Date.now() - date.getTime() < 7 * 86400_000 ? timeAgo(item.created_at) : date.toLocaleDateString(locale)}</time>
+      </div>
+      <div {...rowLinkInteractiveProps} className="flex shrink-0 gap-1 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/notification:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/notification:opacity-100">
+        {unread && <Button type="button" variant="ghost" size="icon-sm" aria-label={t(($) => $.page.read)} title={t(($) => $.page.read)}
           className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={update.isPending} onClick={() => void change("read")}><Check aria-hidden="true" className="size-4" /></Button>}
-        {!archived && <Button type="button" variant="ghost" size="icon" aria-label={t(($) => $.page.archive)} title={t(($) => $.page.archive)}
+        {!archived && <Button type="button" variant="ghost" size="icon-sm" aria-label={t(($) => $.page.archive)} title={t(($) => $.page.archive)}
           className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={update.isPending} onClick={() => void change("archive")}><Archive aria-hidden="true" className="size-4" /></Button>}
       </div>
     </div>
