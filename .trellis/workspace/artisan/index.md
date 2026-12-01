@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 206
+- **Total Sessions**: 207
 - **Last Active**: 2026-12-01
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~910 | Active |
+| `journal-4.md` | ~944 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 207 | 2026-12-01 | 四角色协作验收与数据保留 | `44e5e5b68` | `test/collaboration-four-role-acceptance` |
 | 206 | 2026-12-01 | 协作任务回归人的交付：共享执行退役及最终验收 | `0561f589f`, `fd6e4a5e5` | `main` |
 | 205 | 2026-11-30 | 完成 v0.8.9 离线服务端与 Windows 发布验收 | `ebb42e4f6` | `main` |
 | 196 | 2026-11-26 | Complete V0.8.8 verified offline and Windows delivery | `d2c9240eaf9f768446faba93cac625bd63e9cf53` | `main` |

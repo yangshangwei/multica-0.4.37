@@ -908,3 +908,37 @@ v0.8.9 已发布至 fork GitHub Release：冻结源码 b22bec26b，41 份资产�
 ### Next Steps
 
 - 发布前按升级文档停旧writer并盘点真实在途运行；本次未push、发布或清理历史。
+
+
+## Session 207: 四角色协作验收与数据保留
+<!-- trellis-session: v=2 fp=9106e222ffecc334 -->
+
+**Date**: 2026-12-01
+**Task**: 四角色协作验收与数据保留
+**Branch**: `test/collaboration-four-role-acceptance`
+
+### Summary
+
+按用户批准计划创建产品、研发、项目、测试四个真实账号，完成Web主线/状态/恢复与真实Electron验收。29任务、11附件和11推荐样例保留，账号私有保存，数据库与上传已备份，无TTL，API/Web继续运行。独立复核通过，D01同文档#memory导航P2缺陷明确保留，未修改产品代码。
+
+### Main Changes
+
+- 新增四角色Web与Electron验收脚本及共享fixture，归档关联任务并记录保留环境规范；复用现有API/UI助手，无新依赖。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `44e5e5b68` | test(collaboration): make four-role human delivery acceptance reproducible |
+
+### Testing
+
+- [OK] 四个独立E2E各有最终PASS：web-04主线、web-05恢复、web-06-states状态、desktop-02原生；保留初次失败。标准与目标lint/typecheck通过；最终四账号登录、权限读取、附件摘要和零共享执行复核通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- D01路由缺陷可单独修复；完整已安装Main/安装器、跨平台与备份恢复演练仍未覆盖。用户可从本地13800登录查看保留样例。
