@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { expect, it, vi } from "vitest";
 import { useState } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -19,7 +20,7 @@ const client = new QueryClient();
 afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const account = { user_id: id, name: "Creator", avatar_url: "", external: true };
 const caps = { reference: true, read: true, comment: true, control_ai: true, submit_command: true, invite: true, transfer: true, remove_participants: true, leave: false, edit: true, edit_source_structure: false, reorder: false, change_status: true, complete: true, cancel: true, reopen: false, resolve_thread: true, react: true };
-const issue = parseCollaborationIssue({ id, title: "Transfer me", description: "Body", status: "todo", status_category: "todo", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: account, handler: account,
+const issue = parseCollaborationIssue({ human_delivery_version: 1, id, title: "Transfer me", description: "Body", status: "todo", status_category: "todo", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: account, handler: account,
   collaboration_revision: "9007199254740993", lifecycle_epoch: "1", write_context: { participant_epoch: "2", account_epoch: "3" }, session: { id, queue_state: "paused", control_version: "1" }, capabilities: caps })!;
 
 const submissionId = "00000000-0000-4000-8000-000000000009";
@@ -34,7 +35,7 @@ it("opens comment preparation in a named modal without scrolling, preserves focu
     comment_revision: "1", attachment_ids: [], created_at: "2026-11-03T00:00:00Z", updated_at: "2026-11-03T00:00:00Z", deleted_at: null, resolved_at: null, resolved_by: null,
     can_edit: true, can_resolve: true, reactions: [] })!;
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   function Journey({ revision }: { revision: string }) {
     const [prepared, setPrepared] = useState<CollaborationComment | null>(null);
@@ -90,7 +91,7 @@ it("requires a result and basis for text-only delivery and preserves the input a
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>().mockImplementation(async (url) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
     ? { action: "submit_acceptance", status_options_version: "a".repeat(64), default_status: "in_review", options: [{ key: "in_review", name: "In review", category: "in_review" }] }
     : { code: "acceptance_submitted", status: 200, collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   const user = userEvent.setup();
   const opener = screen.getByRole("button", { name: /Submit (result|for acceptance)/ });
@@ -118,7 +119,7 @@ it("accepts the exact observed submission and shows its author before completion
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>().mockImplementation(async (url) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
     ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }
     : { code: "completed", status: 200, collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Accept and complete|^Complete$/ }));
@@ -139,7 +140,7 @@ it("returns the exact result with a reason and defaults to its actual author", a
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>().mockImplementation(async (url) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
     ? { action: "return_acceptance", status_options_version: "a".repeat(64), default_status: "in_progress", options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] }
     : { code: "acceptance_returned", status: 200, collaboration_revision: "9007199254740994" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Return for revision" }));
@@ -161,7 +162,7 @@ it("retries failed status candidates in the same dialog while preserving the rea
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
     .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Temporarily unavailable" }), { status: 503 }))
     .mockImplementationOnce(() => new Promise<Response>((resolve) => { finishRetry = resolve; }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Return for revision" }));
@@ -202,7 +203,7 @@ it("explains an oversized revision reason, preserves it, and clears the error af
   const source = { ...issue, status: "in_review", status_category: "in_review" as const, ai_policy: "manual" as const,
     delivery: { current: submission, latest: submission, has_history: true }, capabilities: { ...issue.capabilities, return_acceptance: true } };
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ action: "return_acceptance", status_options_version: "a".repeat(64), default_status: "in_progress", options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Return for revision" }));
   const form = screen.getByRole("form", { name: "Return for revision" });
@@ -227,7 +228,7 @@ it("associates result byte errors only with the overflowing field and preserves 
   setApiInstance(new ApiClient("https://server.example"));
   const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Record result and complete" }));
   const form = screen.getByRole("form", { name: "Record result and complete" });
@@ -263,7 +264,7 @@ it("records a self-handled result and completes without a transfer form", async 
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>().mockImplementation(async (url) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
     ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }
     : { code: "completed", status: 200, collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Record result and complete" }));
@@ -289,7 +290,7 @@ it("shows the current-viewer context beside Participants and opens the scoped li
     }));
     throw new Error("Unexpected participant context request");
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>, { locale: "zh-Hans" });
   expect(screen.queryByLabelText("当前权限")).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
@@ -329,7 +330,7 @@ it("resolves one exact recipient, preserves an unknown transfer, and recovers it
     if (input.includes("/operations/")) return new Response(JSON.stringify({ code: "transferred", collaboration_revision: "9007199254740994", status: 200 }));
     throw new Error(`Unexpected request ${input}`);
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Transfer" }));
@@ -355,9 +356,9 @@ it("discards an in-flight exact lookup after the recipient text changes", async 
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(id);
   let finish!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockImplementation((input: string) => input.includes("/recipients/search")
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation((input: string) => input.includes("/recipients/search")
     ? Promise.resolve(new Response(JSON.stringify({ issue_id: id, source_workspace_id: id, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null })))
-    : new Promise<Response>((resolve) => { finish = resolve; })));
+    : new Promise<Response>((resolve) => { finish = resolve; }))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Transfer" }));
@@ -382,7 +383,7 @@ it("shows a real stale-revision refusal immediately and keeps input for an expli
   const fetch = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ error: "stale_revision", code: "stale_revision", collaboration_revision: "9007199254740994" }), { status: 409 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: "issue_edited", collaboration_revision: "9007199254740995" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const ui = (value: typeof editable) => <QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={value} /></QueryClientProvider>;
   const { rerender } = renderWithI18n(ui(editable));
   const user = userEvent.setup();
@@ -418,7 +419,7 @@ it("removes the selected participant only after confirmation with the captured r
   const fetch = vi.fn().mockImplementation(async (url: string) => url.endsWith("/participants")
     ? new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [{ ...account, account_active: true }, participant] }))
     : new Response(JSON.stringify({ status: 409, code: "stale_revision", collaboration_revision: "9007199254740994" }), { status: 409 }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const original = { ...issue, handler: participant };
   const ui = (value: typeof original) => <QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={value} /></QueryClientProvider>;
   const { rerender } = renderWithI18n(ui(original));
@@ -442,7 +443,7 @@ it("removes the selected participant only after confirmation with the captured r
 // is gone and the issue falls back to another one.
 function askedIssue(request: { note: string; return_status: string; return_status_fallback: boolean }) {
   const requester = { ...account, user_id: recipientId, name: "Requester" };
-  return parseCollaborationIssue({ id, title: "Needs input", description: "Body", status: "blocked", status_category: "blocked", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: requester, handler: account,
+  return parseCollaborationIssue({ human_delivery_version: 1, id, title: "Needs input", description: "Body", status: "blocked", status_category: "blocked", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: requester, handler: account,
     collaboration_revision: "9007199254740993", lifecycle_epoch: "1", write_context: { participant_epoch: "2", account_epoch: "3" }, session: { id, queue_state: "paused", control_version: "1" },
     capabilities: { ...caps, return_information: true },
     current_information_request: { id: "00000000-0000-4000-8000-000000000009", requester, recipient: account, created_at: "2026-10-29T00:00:00Z", ...request } })!;
@@ -450,8 +451,8 @@ function askedIssue(request: { note: string; return_status: string; return_statu
 
 async function openReturnForm(issue: ReturnType<typeof askedIssue>) {
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ action: "return_information", status_options_version: "a".repeat(64), default_status: "in_progress",
-    options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async () => new Response(JSON.stringify({ action: "return_information", status_options_version: "a".repeat(64), default_status: "in_progress",
+    options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] })))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>);
   await userEvent.setup().click(screen.getByRole("button", { name: "Return information" }));
 }
@@ -476,7 +477,7 @@ it("says where the issue returns when the request's saved status is gone", async
 
 it("opens a menu action in one dialog and restores the persistent menu trigger on Escape", async () => {
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn());
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
   const user = userEvent.setup();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={{ ...issue, start_date: null, due_date: null }} /></QueryClientProvider>);
   const trigger = screen.getByRole("button", { name: "More actions" });
@@ -495,7 +496,7 @@ it("keeps a submission modal open during the request and allows dismissal of an 
   setApiInstance(new ApiClient("https://server.example"));
   let reject!: (error: Error) => void;
   const fetch = vi.fn(() => new Promise<Response>((_resolve, rejectRequest) => { reject = rejectRequest; }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={{ ...issue, start_date: null, due_date: null }} /></QueryClientProvider>);
   await user.click(screen.getByRole("button", { name: "More actions" }));
@@ -517,7 +518,7 @@ it("keeps a submission modal open during the request and allows dismissal of an 
 
 it("embeds the source action in its existing dialog without creating another modal", async () => {
   setApiInstance(new ApiClient("https://server.example"));
-  vi.stubGlobal("fetch", vi.fn());
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
   const dismissed = vi.fn();
   renderWithI18n(<QueryClientProvider client={client}><Dialog open><DialogContent aria-describedby={undefined} showCloseButton={false}>
     <DialogTitle>Source action</DialogTitle>
@@ -535,7 +536,7 @@ it("S2 shows stored stage blockers while keeping completion result and basis edi
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
     ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }
     : { code: "stage_incomplete", status: 409, collaboration_revision: "9007199254740994", stage_blockers: [{ code: "stage_ci_missing", stage: "code_review" }], stage_blockers_truncated: false }), { status: init?.method === "POST" ? 409 : 200 }));
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Record result and complete" }));
   const form = await screen.findByRole("form", { name: "Record result and complete" });

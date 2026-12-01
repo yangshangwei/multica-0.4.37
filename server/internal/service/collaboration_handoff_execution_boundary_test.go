@@ -11,9 +11,9 @@ import (
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
-// Managed protocol operations below are real database-backed service writes.
-// The sealed proof is a test prerequisite, not evidence of a provider process.
-func TestCollaborationTransferredHandlersShareExistingGrantAndControls(t *testing.T) {
+// Historical execution is imported into the isolated fixture. Human handoffs
+// must neither inherit its authority nor wait for its termination.
+func TestCollaborationHandoffParticipantsCannotUseRetainedExecution(t *testing.T) {
 	f := newManagedCollaborationFixture(t)
 	f.fx.Cleanup(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID)
 	f.fx.InsertNoID(t, "user_password_credential", testutil.Cols{"user_id": f.outsider, "username": "handoff" + uuid.NewString()[:8],
@@ -48,7 +48,7 @@ func TestCollaborationTransferredHandlersShareExistingGrantAndControls(t *testin
 		t.Run(actor.role, func(t *testing.T) {
 			ctx := collaborationPasswordContext(util.MustParseUUID(actor.id), 1)
 			access, err := f.svc.ResolveIssueAccess(ctx, nil, f.issue.Issue.ID)
-			if err != nil || !access.Capabilities.SubmitCommand || !access.Capabilities.ControlAI ||
+			if err != nil || access.Capabilities.SubmitCommand || access.Capabilities.ControlAI ||
 				(actor.role == "former_handler" && (access.Capabilities.Transfer || access.Capabilities.SubmitAcceptance)) {
 				t.Fatalf("transferred participant's current permissions: %+v %v", access, err)
 			}
@@ -56,64 +56,30 @@ func TestCollaborationTransferredHandlersShareExistingGrantAndControls(t *testin
 			input := CollaborationSubmitCommandParams{CollaborationQueueRequest: f.request(), TargetID: target.ID,
 				InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: target.TargetEpoch, ExpectedConfigVersion: target.ConfigVersion,
 				Content: "instruction from " + actor.role}
-			queued, err := f.svc.SubmitCommand(ctx, input)
-			if err != nil || queued.Code != "command_queued" || !queued.CommandID.Valid {
-				t.Fatalf("participant could not use the pre-existing grant: %+v %v", queued, err)
+			before := handoffBoundaryExecutionSnapshot(t, f)
+			if _, err := f.svc.SubmitCommand(ctx, input); !collaborationErrorCode(err, "collaboration_ai_removed") {
+				t.Fatalf("participant reused retained grant: %v", err)
 			}
-			resume := managedTargetResume(t, f, target.ID)
-			if actor.role == "creator" {
-				resume.CollaborationStopQueueParams = f.issueControl(t)
+			if _, err := f.svc.StopQueue(ctx, f.issueControl(t)); !collaborationErrorCode(err, "collaboration_ai_removed") {
+				t.Fatalf("participant regained execution controls: %v", err)
 			}
-			resumed, err := f.svc.ResumeQueue(ctx, resume)
-			if err != nil || (resumed.Code != "resumed" && resumed.Code != "already_active") {
-				t.Fatalf("participant initial Resume: %+v %v", resumed, err)
+			if _, err := f.svc.ResumeQueue(ctx, CollaborationResumeQueueParams{CollaborationStopQueueParams: f.issueControl(t)}); !collaborationErrorCode(err, "collaboration_ai_removed") {
+				t.Fatalf("participant resumed retained execution: %v", err)
 			}
-			runID, _, claim := f.claimManaged(t)
-			if len(claim.Inputs) != 1 || claim.Inputs[0].CommandID != util.UUIDToString(queued.CommandID) ||
-				claim.Inputs[0].AuthorUserID != actor.id || claim.Inputs[0].Body != input.Content ||
-				claim.Identity.IssueID != util.UUIDToString(f.issue.Issue.ID) || claim.Identity.TargetID != util.UUIDToString(target.ID) {
-				t.Fatal("using a shared grant lost the new participant's immutable input/target identity")
-			}
-			nonce := uuid.NewString()
-			if _, err = f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity,
-				AttemptSeq: "1", AttemptNonce: nonce, Containment: protocol.CollaborationContainmentLinuxPIDNamespace}); err != nil {
-				t.Fatal(err)
-			}
-			stop := managedTargetResume(t, f, target.ID).CollaborationStopQueueParams
-			stopped, err := f.svc.StopQueue(ctx, stop)
-			if err != nil || stopped.GroupSettled || stopped.GroupID != util.MustParseUUID(claim.Identity.GroupID) ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND forced_disposition='stopped' AND proof_state='unknown' AND settled_at IS NULL`, runID) != 1 {
-				t.Fatalf("participant Stop missed the exact permitted execution: %+v %v", stopped, err)
-			}
-			refusedIntent := managedTargetResume(t, f, target.ID)
-			refused, err := f.svc.ResumeQueue(ctx, refusedIntent)
-			if !collaborationErrorCode(err, "stop_unconfirmed") {
-				t.Fatalf("participant resumed an unproven run: %+v %v", refused, err)
-			}
-			if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, nonce)); err != nil {
-				t.Fatal(err)
-			}
-			afterProof := controlStateSnapshot(t, f.collaborationQueueFixture)
-			replayed, err := f.svc.ResumeQueue(ctx, refusedIntent)
-			if !collaborationErrorCode(err, "stop_unconfirmed") || !reflect.DeepEqual(replayed, refused) || afterProof != controlStateSnapshot(t, f.collaborationQueueFixture) {
-				t.Fatalf("old refused Resume became deferred authority after proof: %+v %v", replayed, err)
-			}
-			if fresh, err := f.svc.ResumeQueue(ctx, managedTargetResume(t, f, target.ID)); err != nil || fresh.Code != "resumed" ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='stopped'`, queued.CommandID) != 1 {
-				t.Fatalf("participant fresh Resume failed or replayed its stopped command: %+v %v", fresh, err)
+			if before != handoffBoundaryExecutionSnapshot(t, f) {
+				t.Fatal("retired execution request changed retained facts")
 			}
 			currentGrant, err := f.svc.Queries.GetCollaborationGrant(ctx, f.grant.ID)
 			if err != nil || !reflect.DeepEqual(currentGrant, grantBefore) || f.fx.Count(t, `SELECT count(*) FROM collaboration_grant WHERE issue_id=$1`, f.issue.Issue.ID) != 1 ||
 				f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE session_id=$1`, f.issue.SessionID) != 1 {
 				t.Fatal("per-participant use required new owner consent or expanded targets/grants")
 			}
-			t.Logf("role=%s actor=%s issue=%s grant=%s target=%s command=%s run=%s", actor.role, actor.id, util.UUIDToString(f.issue.Issue.ID),
-				util.UUIDToString(f.grant.ID), util.UUIDToString(target.ID), util.UUIDToString(queued.CommandID), util.UUIDToString(runID))
+
 		})
 	}
 }
 
-func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *testing.T) {
+func TestCollaborationHandoffWithUnprovenRunRequiresHumanCompletion(t *testing.T) {
 	f := newManagedCollaborationFixture(t)
 	if err := f.svc.Queries.SeedIssueStatusEntries(f.ctx, util.MustParseUUID(f.workspace)); err != nil {
 		t.Fatal(err)
@@ -121,19 +87,16 @@ func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *tes
 	f.fx.Cleanup(t, `DELETE FROM issue_status WHERE workspace_id=$1`, f.workspace)
 	f.fx.Cleanup(t, `DELETE FROM issue_handoff WHERE issue_id=$1`, f.issue.Issue.ID)
 	f.fx.Cleanup(t, `DELETE FROM comment WHERE issue_id=$1`, f.issue.Issue.ID)
-	input := f.submitManaged(t, f.handler, "run continues through acceptance")
+	f.submitManaged(t, f.handler, "retained running input")
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
 	nonce := uuid.NewString()
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity,
+	permit := seedHistoricalPermit(t, f, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity,
 		AttemptSeq: "1", AttemptNonce: nonce, Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
-	if err != nil {
-		t.Fatal(err)
-	}
 	waiting := f.submitManaged(t, f.creator, "future input stays queued")
 	before := handoffBoundaryExecutionSnapshot(t, f)
 	formerCtx := collaborationPasswordContext(util.MustParseUUID(f.handler), 1)
-	submit := handoffAcceptance(t, f.collaborationQueueFixture, 1, "Stage result and tests are ready; the AI is still active")
+	submit := handoffAcceptance(t, f.collaborationQueueFixture, 1, "The result and checks are ready for review")
 	receipt, err := f.svc.SubmitAcceptance(formerCtx, submit)
 	if err != nil || receipt.Code != "acceptance_submitted" || receipt.DeliveryConfirmation == nil || receipt.QueueState != "active" || before != handoffBoundaryExecutionSnapshot(t, f) {
 		t.Fatalf("acceptance stopped/resumed/restarted the live permitted run: %+v %v", receipt, err)
@@ -141,7 +104,7 @@ func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *tes
 	creator := mustAccess(t, f.collaborationQueueFixture, f.ctx)
 	former := mustAccess(t, f.collaborationQueueFixture, formerCtx)
 	if creator.Issue.AssigneeID != util.MustParseUUID(f.creator) || creator.StatusCategory != "in_review" || !creator.Capabilities.Complete ||
-		!former.Capabilities.SubmitCommand || !former.Capabilities.ControlAI || former.Capabilities.Transfer || former.Capabilities.SubmitAcceptance {
+		former.Capabilities.SubmitCommand || former.Capabilities.ControlAI || former.Capabilities.Transfer || former.Capabilities.SubmitAcceptance {
 		t.Fatalf("acceptance completed the issue or removed former-handler rights: creator=%+v former=%+v", creator, former)
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='waiting'`, waiting.CommandID) != 1 ||
@@ -154,11 +117,11 @@ func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *tes
 		t.Fatalf("former-handler recovery reapplied acceptance: %+v %v", replay, err)
 	}
 	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, protocol.CollaborationRunOutcome{Identity: claim.Identity,
-		EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: nonce, Outcome: "success", Body: "AI execution and validation succeeded after acceptance"}); err != nil {
-		t.Fatalf("acceptance revoked a valid running business capability: %v", err)
+		EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: nonce, Outcome: "success", Body: "late legacy result"}); !collaborationErrorCode(err, "collaboration_ai_removed") {
+		t.Fatalf("retained business credential remained writable: %v", err)
 	}
-	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, managedProof(claim.Identity, nonce)); err != nil {
-		t.Fatal(err)
+	if before != handoffBoundaryExecutionSnapshot(t, f) {
+		t.Fatal("late runtime result altered retained execution")
 	}
 	afterAI := handoffBoundaryExecutionSnapshot(t, f)
 	comment, err := f.svc.CreateComment(formerCtx, CollaborationCreateCommentParams{CollaborationQueueRequest: f.request(),
@@ -168,10 +131,9 @@ func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *tes
 	}
 	current := mustAccess(t, f.collaborationQueueFixture, f.ctx)
 	if current.StatusCategory != "in_review" || current.Issue.AssigneeID != util.MustParseUUID(f.creator) || current.LifecycleEpoch != 1 || current.QueueState != "active" ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND proof_state='exited_proven' AND business_outcome='success' AND settled_at IS NOT NULL`, runID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='succeeded'`, input.CommandID) != 1 ||
+		f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND proof_state='unknown' AND business_outcome IS NULL AND settled_at IS NULL`, runID) != 1 ||
 		f.fx.Count(t, `SELECT count(*) FROM comment WHERE id=$1 AND author_id=$2 AND content=$3`, comment.CommentID, f.handler, "Stage result: tests passed. This records validation; creator acceptance is still required.") != 1 {
-		t.Fatal("AI success, stage submission or human validation implicitly completed the issue")
+		t.Fatal("retained execution or human validation implicitly completed the issue")
 	}
 	complete := lifecycleParams(t, f.collaborationQueueFixture, "complete", "done", current.Revision, current.LifecycleEpoch)
 	complete.SubmissionID = &receipt.DeliveryConfirmation.SubmissionID
@@ -181,14 +143,14 @@ func TestCollaborationActiveAcceptanceAndResultsRequireExplicitCompletion(t *tes
 	}
 	complete.RequestID = uuid.NewString()
 	completed, err := f.svc.ChangeLifecycle(f.ctx, complete)
-	if err != nil || completed.Code != "completed" || completed.QueueState != "closed" ||
+	if err != nil || completed.Code != "completed" || completed.QueueState != "active" ||
 		f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done' AND creator_id=$2`, f.issue.Issue.ID, f.creator) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled' AND reason='issue_completed'`, waiting.CommandID) != 1 {
-		t.Fatalf("explicit creator completion did not close only the whole issue: %+v %v", completed, err)
+		f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='waiting'`, waiting.CommandID) != 1 {
+		t.Fatalf("explicit creator completion changed retained execution: %+v %v", completed, err)
 	}
-	t.Logf("acceptance_issue=%s author=%s creator=%s grant=%s active_run=%s original_command=%s stage_comment=%s completion_revision=%d",
-		util.UUIDToString(f.issue.Issue.ID), f.handler, f.creator, util.UUIDToString(f.grant.ID), util.UUIDToString(runID), util.UUIDToString(input.CommandID),
-		util.UUIDToString(comment.CommentID), completed.CollaborationRevision)
+	if before != handoffBoundaryExecutionSnapshot(t, f) {
+		t.Fatal("human completion changed retained execution or manufactured termination proof")
+	}
 }
 
 // Compare only execution-owned facts: human handoffs legitimately add their

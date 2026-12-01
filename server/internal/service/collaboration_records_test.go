@@ -34,10 +34,8 @@ func TestCollaborationRunRecordsPagingFrozenInputsAndRetention(t *testing.T) {
 	second := f.submitManaged(t, f.handler, "second immutable input")
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
-	if err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
+	var err error
 	f.submitManaged(t, f.handler, "later waiting input must not appear")
 	internalEvent := func(kind string) {
 		t.Helper()
@@ -50,9 +48,7 @@ func TestCollaborationRunRecordsPagingFrozenInputsAndRetention(t *testing.T) {
 		internalEvent(kind)
 	}
 	outcome := recordedOutcome(claim, permit, 65)
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, outcome); err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalOutcome(t, f, runID, outcome)
 	internalEvent("wakeup_assigned")
 	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, outcome); err != nil {
 		t.Fatal(err)
@@ -85,10 +81,7 @@ func TestCollaborationRunRecordsPagingFrozenInputsAndRetention(t *testing.T) {
 	items := append([]CollaborationRunRecordItem(nil), page.Items...)
 	// A later source event must not move the captured page's upper boundary.
 	commentID := uuid.NewString()
-	_, err = f.svc.CreateRuntimeComment(context.Background(), runID, permit.BusinessToken, CollaborationRuntimeCommentParams{CommentID: util.MustParseUUID(commentID), Content: "later recorded comment"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	seedHistoricalRuntimeComment(t, f, runID, CollaborationRuntimeCommentParams{CommentID: util.MustParseUUID(commentID), Content: "later recorded comment"})
 	internalEvent("handoff_binding")
 	for page.NextCursor != nil {
 		page, err = f.svc.RunRecords(viewer, f.issue.Issue.ID, runID, CollaborationRunRecordsQuery{Limit: 9, Cursor: *page.NextCursor})
@@ -136,13 +129,9 @@ func TestCollaborationRunRecordsCurrentAuthorityAndLegacyAbsence(t *testing.T) {
 	f.submitManaged(t, f.creator, "legacy input")
 	f.resumeManaged(t)
 	runID, _, claim := f.claimManaged(t)
-	permit, err := f.svc.PermitRuntimeRun(f.daemonCtx, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = f.svc.RecordRuntimeOutcome(context.Background(), runID, permit.BusinessToken, protocol.CollaborationRunOutcome{Identity: claim.Identity, EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: permit.AttemptNonce, Outcome: "success", Body: "historic result without telemetry"}); err != nil {
-		t.Fatal(err)
-	}
+	permit := seedHistoricalPermit(t, f, runID, protocol.CollaborationRunPermitRequest{Identity: claim.Identity, AttemptSeq: "1", AttemptNonce: uuid.NewString(), Containment: protocol.CollaborationContainmentLinuxPIDNamespace})
+	var err error
+	seedHistoricalOutcome(t, f, runID, protocol.CollaborationRunOutcome{Identity: claim.Identity, EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: permit.AttemptNonce, Outcome: "success", Body: "historic result without telemetry"})
 	viewer := collaborationPasswordContext(util.MustParseUUID(f.handler), 1)
 	page, err := f.svc.RunRecords(viewer, f.issue.Issue.ID, runID, CollaborationRunRecordsQuery{Limit: 1})
 	if err != nil || page.Recording.Status != "not_recorded" || page.Usage != nil || page.NextCursor == nil {
@@ -242,14 +231,64 @@ func TestCollaborationRunRecordsMalformedDisplayPayloadRemainsRejected(t *testin
 
 func TestCollaborationRunRecordsUnclaimedInputsAreNotInvented(t *testing.T) {
 	f := newManagedCollaborationFixture(t)
-	f.submitManaged(t, f.creator, "queued content is not a recorded prompt")
-	f.resumeManaged(t)
-	runs, err := f.svc.ListRuntimeRuns(f.daemonCtx, f.runtime.ID)
-	if err != nil || len(runs.RunIDs) != 1 {
-		t.Fatalf("prepare: %+v %v", runs, err)
-	}
-	page, err := f.svc.RunRecords(f.ctx, f.issue.Issue.ID, util.MustParseUUID(runs.RunIDs[0]), CollaborationRunRecordsQuery{Limit: 50})
+	command := f.submitManaged(t, f.creator, "queued content is not a recorded prompt")
+	run := seedCollaborationGroupRun(t, f.fx, f.issue.SessionID, command, 0)
+	f.fx.Exec(t, `UPDATE collaboration_run SET resource_owner_user_id=$2 WHERE id=$1`, run.ID, f.creator)
+	page, err := f.svc.RunRecords(f.ctx, f.issue.Issue.ID, run.ID, CollaborationRunRecordsQuery{Limit: 50})
 	if err != nil || page.Recording.InputsRecorded || page.Recording.Status != "not_recorded" || page.Usage != nil || page.Resource.Provider != nil || len(page.Items) != 0 {
-		t.Fatalf("unclaimed batch was invented as this run's recorded input: %+v %v", page, err)
+		t.Fatalf("unclaimed history: %+v %v", page, err)
+	}
+}
+
+func TestCollaborationRunRecordsRetainHostPreparationWithoutLiveResources(t *testing.T) {
+	f, capabilities := newHostCollaborationFixture(t)
+	submitHostCommand(t, f, f.handler, "retained host input")
+	runID, claim := claimHostRun(t, f, capabilities)
+	request := hostPermitRequest(claim, 1, "provider")
+	seedHistoricalPermit(t, f, runID, request)
+	observation := protocol.CollaborationPreparationObservation{
+		ProtocolVersion: 3, Containment: request.Containment, Identity: claim.Identity,
+		EventID: uuid.NewString(), AttemptSeq: "1", AttemptNonce: request.AttemptNonce,
+		ManifestDigest: claim.Preparation.ManifestDigest, Stage: "workspace", State: "prepared",
+	}
+	raw, err := json.Marshal(observation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.svc.Queries.CreateCollaborationBusinessEvent(f.ctx, db.CreateCollaborationBusinessEventParams{
+		IssueID: f.issue.Issue.ID, RunID: runID, EventID: observation.EventID, Kind: "preparation", Payload: raw,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ended := hostLaunchEnded(request, true)
+	if _, err = f.svc.AcceptRuntimeLaunchTermination(context.Background(), runID, claim.TerminationToken, ended); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.svc.AcceptRuntimeProof(context.Background(), runID, claim.TerminationToken, hostFinalProof(t, claim, ended)); err != nil {
+		t.Fatal(err)
+	}
+	// These are imported historical facts. Deleting their live resource cannot
+	// turn the record reader into a resource lookup or an execution retry.
+	f.fx.Exec(t, `UPDATE agent SET runtime_id=NULL WHERE runtime_id=$1`, f.runtime.ID)
+	f.fx.Exec(t, `DELETE FROM agent_runtime WHERE id=$1`, f.runtime.ID)
+	viewer := WithCollaborationExecutionViewVersion(collaborationPasswordContext(util.MustParseUUID(f.handler), 1), 6)
+	page, err := f.svc.RunRecords(viewer, f.issue.Issue.ID, runID, CollaborationRunRecordsQuery{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Preparation == nil || len(page.Preparation.Stages) != 1 || page.Preparation.Stages[0].Stage != "workspace" ||
+		page.Preparation.Stages[0].State != "prepared" || page.Resource.ProviderVersion == nil || *page.Resource.ProviderVersion != "test-cli-1" ||
+		len(page.Items) != 1 || page.Items[0].Body != "retained host input" {
+		t.Fatalf("historical host preparation lost its frozen facts: %+v", page)
+	}
+	encoded, _ := json.Marshal(page)
+	for _, private := range []string{"launch_nonce", "installation_id", "binding_id", "manifest_digest", "configuration_digest", "capability_digest", "mct_"} {
+		if strings.Contains(string(encoded), private) {
+			t.Fatalf("host record leaked private execution detail %s", private)
+		}
+	}
+	f.fx.Exec(t, `UPDATE issue_participant SET revoked_at=now() WHERE issue_id=$1 AND user_id=$2`, f.issue.Issue.ID, f.handler)
+	if _, err = f.svc.RunRecords(viewer, f.issue.Issue.ID, runID, CollaborationRunRecordsQuery{Limit: 50}); !collaborationErrorCode(err, "not_found") {
+		t.Fatalf("revoked participant retained host preparation access: %v", err)
 	}
 }

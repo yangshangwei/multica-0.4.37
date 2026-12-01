@@ -94,9 +94,9 @@ export function adminCollaborationCandidatesOptions(scope: AdminScope, issueId: 
 export function adminCollaborationSnapshotMatches(snapshot: AdminCollaborationDetail, current: AdminCollaborationDetail | null | undefined): boolean {
   return !!current && snapshot.scope === current.scope && snapshot.issueId === current.issueId && snapshot.collaborationRevision === current.collaborationRevision &&
     snapshot.sourceWorkspaceId === current.sourceWorkspaceId &&
-    snapshot.status === current.status && snapshot.creator.userId === current.creator.userId && current.creator.disabled === true &&
+    snapshot.status === current.status && snapshot.statusCategory === current.statusCategory && snapshot.creator.userId === current.creator.userId && current.creator.disabled === true &&
     snapshot.handler.userId === current.handler.userId && snapshot.handler.disabled === current.handler.disabled &&
-    snapshot.queueState === current.queueState && snapshot.successorRequired === current.successorRequired &&
+    snapshot.successorRequired === current.successorRequired &&
     JSON.stringify(snapshot.actions) === JSON.stringify(current.actions);
 }
 export function isAdminCollaborationReasonValid(reason: string): boolean {

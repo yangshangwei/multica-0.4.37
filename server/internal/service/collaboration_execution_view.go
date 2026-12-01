@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -147,92 +146,12 @@ type CollaborationExecutionView struct {
 // ExecutionView borrows the caller's authorized, repeatable-read snapshot,
 // just like IssueFields. It performs no writes and does not reauthorize grants.
 func (s *CollaborationService) ExecutionView(ctx context.Context, access CollaborationIssueAccess) (CollaborationExecutionView, error) {
-	var out CollaborationExecutionView
-	if err := validateCollaborationExecutionRead(ctx); err != nil {
-		return out, err
-	}
-	if !access.Capabilities.Read {
-		return out, collaborationError(http.StatusNotFound, "not_found")
-	}
-	session, err := s.Queries.GetCollaborationSession(ctx, access.Issue.ID)
-	if err != nil {
-		return out, err
-	}
-	if session.ID != access.SessionID || session.IssueID != access.Issue.ID || session.QueueState != access.QueueState || session.ControlVersion != access.ControlVersion {
-		return out, errors.New("collaboration execution snapshot mismatch")
-	}
-	gate, err := s.Queries.GetCollaborationGate(ctx)
-	if err != nil {
-		return out, err
-	}
-	channels, err := s.Queries.ListCollaborationChannels(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	targets, err := s.Queries.ListCollaborationTargets(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	commands, err := s.Queries.ListCollaborationCommands(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	groups, err := s.Queries.ListCollaborationExecutionGroups(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	runs, err := s.Queries.ListCollaborationRuns(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	inputs, err := s.Queries.ListCollaborationSessionGroupInputs(ctx, session.ID)
-	if err != nil {
-		return out, err
-	}
-	dependencies := []db.CollaborationGroupDependency{}
-	for _, group := range groups {
-		rows, err := s.Queries.ListCollaborationGroupDependencies(ctx, group.ID)
-		if err != nil {
-			return out, err
-		}
-		dependencies = append(dependencies, rows...)
-	}
-	out, err = projectCollaborationExecution(session, gate, channels, targets, commands, groups, runs, inputs, dependencies)
-	if err != nil {
-		return out, err
-	}
-	if CollaborationExecutionViewVersion(ctx) == 5 {
-		host, err := collaborationProjectionUsesHost(ctx, s.Queries, targets, runs)
-		if err != nil {
-			return CollaborationExecutionView{}, err
-		}
-		if host {
-			return legacyUnavailableExecution(out), nil
-		}
-		return out, nil
-	}
-	out.ProtocolVersion = 6
-	for i, run := range runs {
-		if err := s.projectExecutionRunMode(ctx, s.Queries, access.Issue.ID, run, &out.Runs[i]); err != nil {
-			return CollaborationExecutionView{}, err
-		}
-		memory, err := collaborationRunMemoryMarker(ctx, s.Queries, run)
-		if err != nil {
-			return CollaborationExecutionView{}, err
-		}
-		out.Runs[i].Memory = memory
-	}
-	return out, nil
-}
-
-func legacyUnavailableExecution(view CollaborationExecutionView) CollaborationExecutionView {
-	view.ProtocolVersion, view.RequiresUpgrade, view.ExecutionGate.Enabled = 5, true, false
-	view.Channels = []CollaborationExecutionChannelView{}
-	view.Targets = []CollaborationExecutionTargetView{}
-	view.Commands = []CollaborationExecutionCommandView{}
-	view.Groups = []CollaborationExecutionGroupView{}
-	view.Runs = []CollaborationExecutionRunView{}
-	return view
+	// Installed clients still require this shape. It conveys no execution authority.
+	return CollaborationExecutionView{ProtocolVersion: 5, IssueID: util.UUIDToString(access.Issue.ID), SessionID: util.UUIDToString(access.SessionID),
+		Availability: "unavailable", UnavailableReason: collaborationAIRemoved, TargetSetVersion: "1",
+		Control:       CollaborationExecutionControlView{Scope: "issue", QueueState: access.QueueState, ControlVersion: strconv.FormatInt(access.ControlVersion, 10)},
+		ExecutionGate: CollaborationExecutionGateView{Enabled: false, Epoch: "1"},
+		Channels:      []CollaborationExecutionChannelView{}, Targets: []CollaborationExecutionTargetView{}, Commands: []CollaborationExecutionCommandView{}, Groups: []CollaborationExecutionGroupView{}, Runs: []CollaborationExecutionRunView{}}, nil
 }
 
 func (s *CollaborationService) projectExecutionRunMode(ctx context.Context, q *db.Queries, issueID pgtype.UUID, run db.CollaborationRun, view *CollaborationExecutionRunView) error {

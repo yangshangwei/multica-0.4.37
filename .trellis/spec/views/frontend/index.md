@@ -12,14 +12,16 @@ This directory contains guidelines for frontend development. Fill in each file w
 
 ## Guidelines Index
 
+Current collaboration contract: [human delivery and permanent shared execution retirement](../../server/collaboration-human-delivery.md). Older execution specs document retained history only.
+
 | Guide | Description | Status |
 |-------|-------------|--------|
 | [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
 | [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | Active |
 | [Settings Recovery](./settings-recovery.md) | Query access loss, awaited saves, token secrecy, settings accessibility and native verification | Active |
 | [Collaboration records and children](../../server/collaboration-records.md) | Source/account child and run views, notification links, repeated focus and native evidence | Current R51/R52 increment |
-| [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Shared localized grouping display, suppression and live-draft correlation | Focused preview increment |
-| [Collaboration Workbench](../../core/frontend/collaboration-workbench.md) | Shared account views, scoped creation/files, resource forms and original-intent recovery | Gated workflow; full product pending |
+| [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Historical grouping protocol and retained human preview compatibility | AI preview UI retired; human comments send once |
+| [Collaboration Workbench](../../core/frontend/collaboration-workbench.md) | Shared account views, scoped human creation/files and original-intent recovery | Human workflow; v1 write contract required |
 | [Collaboration Detail](./collaboration-detail.md) | Facts-first result/decision, role action, one-action comments, auxiliary recovery and anchors | Shared production Web/Electron human journey verified |
 | [Collaboration Notifications](../../core/frontend/collaboration-notifications.md) | Shared account page, exact notification targets, processing/focus and retained history mementos | Active |
 | [Collaboration Source Picker](./collaboration-source-picker.md) | Click-open recent parents, visible search/retry, selected UUID and protected Query recovery | Active |

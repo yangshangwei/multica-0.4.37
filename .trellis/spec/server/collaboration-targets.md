@@ -1,5 +1,7 @@
 # Collaboration channel FIFO, holds and supervised execution
 
+> Shared collaboration execution retired: see [human delivery](./collaboration-human-delivery.md). Positive admission, launch, write and UI instructions below are historical contracts only. Retain only necessary historical reads, original receipt/termination recovery and independent ordinary-object rules. Do not restore execution from these notes.
+
 > 2026-10-26: ordinary host execution has a separate [implementation contract](./collaboration-host-execution.md) and default-closed admission. The Linux namespace guarantees below apply only to the retained legacy branch; do not apply them to host execution. Platform/account acceptance remains tracked by the active runtime task.
 
 ## 1. Scope / Trigger

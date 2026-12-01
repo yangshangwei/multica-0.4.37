@@ -103,7 +103,7 @@ func TestStageExecutionRouterProductionConstructorHasNoSource(t *testing.T) {
 	}
 	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
 	p := service.StageExecutionRequest{WorkspaceID: util.MustParseUUID(testWorkspaceID), IssueID: util.MustParseUUID(uuid.NewString()), RequestID: uuid.NewString(), ApprovalDecisionID: util.MustParseUUID(uuid.NewString()), Candidate: service.CollaborationStageCandidateRef{CandidateID: util.MustParseUUID(uuid.NewString()), Version: 1, ContentDigest: strings.Repeat("a", 64)}, TargetDigest: strings.Repeat("b", 64)}
-	if _, err := svc.PrepareStageExecution(context.Background(), p, service.StageExecutionProof{}); err == nil || err.Error() != "stage_execution_unavailable" {
+	if _, err := svc.PrepareStageExecution(context.Background(), p, service.StageExecutionProof{}); err == nil || err.Error() != "collaboration_ai_removed" {
 		t.Fatalf("default source admitted execution: %v", err)
 	}
 }

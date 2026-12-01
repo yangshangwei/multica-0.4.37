@@ -1,5 +1,7 @@
 # Cross-workspace collaboration foundation
 
+> Shared execution is permanently retired. The [human-delivery contract](./collaboration-human-delivery.md) supersedes all queue admission, resource authorization, execution-gate and rollout instructions below. Human authority, request recovery and historical identity rules still apply; `open_execution` now returns `410 collaboration_ai_removed` after administrator authorization.
+
 ## 1. Scope / Trigger
 
 Applies to the in-progress collaboration implementation beginning at migration

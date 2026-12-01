@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, type Request } from "@playwright/test"
 import { TestApiClient } from "../fixtures";
 
 type Action = "complete" | "cancel" | "reopen";
+interface RetainedSession { queue_state: "paused" | "active" | "closed"; control_version: string }
 interface AccountSummary { user_id: string; name: string; avatar_url: string; disabled: boolean }
 interface AdministrationIssue {
   issue_id: string; identifier: string; source_workspace_id: string; source_name: string;
@@ -28,6 +29,7 @@ interface LifecycleReceipt {
 interface CreatedIssue {
   id: string; identifier: string; collaboration_revision: string; lifecycle_epoch: string;
   write_context: { participant_epoch: string; account_epoch: string };
+  human_delivery_version: number; legacy_knowledge_excluded: boolean; session: RetainedSession;
 }
 
 export function administrationEnvironment() {
@@ -72,7 +74,8 @@ export async function seedCollaborationAdministration() {
   const sourceWorkspace = await creator.ensureWorkspace("S5 synthetic source", `s5-source-${suffix}`);
   expect(await handler.getWorkspaces()).toEqual([]);
   expect(await successor.getWorkspaces()).toEqual([]);
-  const options = await creator.requestJSON<{ creation_enabled: boolean }>("/api/collaboration/creation-options");
+  const options = await creator.requestJSON<{ creation_enabled: boolean; human_delivery_version: number }>("/api/collaboration/creation-options");
+  expect(options.human_delivery_version).toBe(1);
   if (options.creation_enabled !== true) throw new Error("The coordinator must enable creation in this isolated acceptance database");
   const creationKey = randomUUID();
   const privateTitle = `Private S5 collaboration ${suffix}`;
@@ -91,10 +94,16 @@ export async function seedCollaborationAdministration() {
       expected_account_epoch: created.write_context.account_epoch,
     },
   });
+  const current = await creator.requestJSON<CreatedIssue>(`/api/collaboration/issues/${created.id}`);
+  expect(current).toMatchObject({ human_delivery_version: 1, legacy_knowledge_excluded: false,
+    capabilities: { control_ai: false, submit_command: false } });
+  const retainedSession: RetainedSession = { queue_state: current.session.queue_state, control_version: current.session.control_version };
+  expect(["paused", "active", "closed"]).toContain(retainedSession.queue_state);
+  expect(BigInt(retainedSession.control_version)).toBeGreaterThan(0n);
 
   const fixture = { ...environment, administrator, successor, administratorId: adminAccount.id, organizationId: identity.organization_id,
     creatorId: creatorAccount.id, handlerId: handlerAccount.id, successorId: successorAccount.id, successorName,
-    sourceWorkspace, issueId: created.id, creationKey, invitationKey, privateTitle, privateBody };
+    sourceWorkspace, issueId: created.id, creationKey, invitationKey, privateTitle, privateBody, retainedSession };
   return fixture;
 }
 export type AdministrationFixture = Awaited<ReturnType<typeof seedCollaborationAdministration>>;
@@ -144,7 +153,7 @@ function assertMinimalMetadata(fixture: AdministrationFixture, issue: Administra
   ].sort());
   for (const account of [issue.creator, issue.handler]) expect(Object.keys(account).sort()).toEqual(["avatar_url", "disabled", "name", "user_id"]);
   expect(issue).toMatchObject({ issue_id: fixture.issueId, source_workspace_id: fixture.sourceWorkspace.id,
-    creator: { user_id: fixture.creatorId, disabled: true }, unsettled_runs: 0 });
+    creator: { user_id: fixture.creatorId, disabled: true }, queue_state: fixture.retainedSession.queue_state, unsettled_runs: 0 });
   expect(JSON.stringify(issue).includes(fixture.privateTitle) || JSON.stringify(issue).includes(fixture.privateBody)).toBe(false);
 }
 
@@ -176,9 +185,8 @@ async function assertOriginalReceipt(fixture: AdministrationFixture, receipt: Li
   expect(receipt.result).toMatchObject({ issue_id: fixture.issueId, request_id: key, action: body.action, code,
     creator_user_id: fixture.creatorId, previous_handler_user_id: fixture.handlerId,
     handler_user_id: body.successor_user_id ?? fixture.handlerId, previous_status: body.expected_status, status: body.target_status,
-    queue_state: body.action === "reopen" ? "paused" : "closed", unsettled_runs: 0 });
+    ...fixture.retainedSession, unsettled_runs: 0 });
   expect(BigInt(receipt.result.collaboration_revision)).toBeGreaterThan(BigInt(body.expected_collaboration_revision));
-  expect(BigInt(receipt.result.control_version)).toBeGreaterThan(0n);
   expect(await fixture.administrator.requestJSON(`${adminIssuePath(fixture)}/operations/${key}`)).toEqual(receipt);
 }
 
@@ -191,9 +199,9 @@ async function committedLedger(fixture: AdministrationFixture, receipt: Lifecycl
     await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const currentDatabase = await db.query<{ name: string }>("SELECT current_database() AS name");
     expect(currentDatabase.rows[0]?.name).toBe(new URL(fixture.databaseUrl).pathname.slice(1));
-    const issue = await db.query<{ creator_id: string; assignee_id: string; status: string; queue_state: string }>(
-      "SELECT i.creator_id, i.assignee_id, i.status, s.queue_state FROM issue i JOIN collaboration_session s ON s.issue_id=i.id WHERE i.id=$1", [fixture.issueId]);
-    expect(issue.rows).toEqual([{ creator_id: fixture.creatorId, assignee_id: fixture.successorId, status: receipt.result.status, queue_state: "paused" }]);
+    const issue = await db.query<{ creator_id: string; assignee_id: string; status: string } & RetainedSession>(
+      "SELECT i.creator_id, i.assignee_id, i.status, s.queue_state, s.control_version::text FROM issue i JOIN collaboration_session s ON s.issue_id=i.id WHERE i.id=$1", [fixture.issueId]);
+    expect(issue.rows).toEqual([{ creator_id: fixture.creatorId, assignee_id: fixture.successorId, status: receipt.result.status, ...fixture.retainedSession }]);
     const participants = await db.query<{ user_id: string }>("SELECT user_id FROM issue_participant WHERE issue_id=$1 ORDER BY user_id", [fixture.issueId]);
     expect(participants.rows.map(row => row.user_id)).toEqual([fixture.creatorId, fixture.handlerId, fixture.successorId].sort());
     const handoffs = await db.query<{ id: string; actor_user_id: string; from_user_id: string; to_user_id: string }>(
@@ -201,8 +209,8 @@ async function committedLedger(fixture: AdministrationFixture, receipt: Lifecycl
     expect(handoffs.rows).toHaveLength(1);
     expect(handoffs.rows[0]).toMatchObject({ actor_user_id: fixture.administratorId, from_user_id: fixture.handlerId, to_user_id: fixture.successorId });
     const audit = await db.query<{ id: string }>(
-      "SELECT id FROM admin_audit_event WHERE operation_id=$1 AND actor_user_id=$2 AND reason=$3 AND after_state->>'creator_user_id'=$4 AND after_state->>'handler_user_id'=$5 AND after_state->>'queue_state'='paused'",
-      [receipt.operation.id, fixture.administratorId, reason, fixture.creatorId, fixture.successorId]);
+      "SELECT id FROM admin_audit_event WHERE operation_id=$1 AND actor_user_id=$2 AND reason=$3 AND after_state->>'creator_user_id'=$4 AND after_state->>'handler_user_id'=$5 AND after_state->>'queue_state'=$6 AND after_state->>'control_version'=$7",
+      [receipt.operation.id, fixture.administratorId, reason, fixture.creatorId, fixture.successorId, fixture.retainedSession.queue_state, fixture.retainedSession.control_version]);
     expect(audit.rows).toHaveLength(1);
     const history = await db.query<{ id: string; handoff_id: string }>(
       "SELECT id, payload->>'handoff_id' AS handoff_id FROM collaboration_event WHERE issue_id=$1 AND actor_user_id=$2 AND kind='admin_reopened' AND payload->>'request_id'=$3 AND payload->>'operation_id'=$4",
@@ -213,9 +221,15 @@ async function committedLedger(fixture: AdministrationFixture, receipt: Lifecycl
       "SELECT count(*)::int AS count FROM admin_operation WHERE target_id=$1 AND actor_id=$2 AND kind IN ('collaboration.complete','collaboration.cancel','collaboration.reopen')",
       [fixture.issueId, fixture.administratorId]);
     expect(operations.rows[0]?.count).toBe(4);
+    const execution = await db.query<{ runs: number; commands: number; grants: number; tasks: number }>(
+      `SELECT (SELECT count(*)::int FROM collaboration_run r JOIN collaboration_session s ON s.id=r.session_id WHERE s.issue_id=$1) AS runs,
+        (SELECT count(*)::int FROM collaboration_command c JOIN collaboration_session s ON s.id=c.session_id WHERE s.issue_id=$1) AS commands,
+        (SELECT count(*)::int FROM collaboration_grant WHERE issue_id=$1) AS grants,
+        (SELECT count(*)::int FROM agent_task_queue WHERE issue_id=$1) AS tasks`, [fixture.issueId]);
+    expect(execution.rows).toEqual([{ runs: 0, commands: 0, grants: 0, tasks: 0 }]);
     await db.query("COMMIT");
     return { issue: issue.rows[0], participantIds: participants.rows.map(row => row.user_id), handoff: handoffs.rows[0],
-      auditId: audit.rows[0]!.id, eventId: history.rows[0]!.id, lifecycleOperationCount: operations.rows[0]!.count };
+      auditId: audit.rows[0]!.id, eventId: history.rows[0]!.id, lifecycleOperationCount: operations.rows[0]!.count, execution: execution.rows[0]! };
   } catch (error) { await db.query("ROLLBACK"); throw error; }
   finally { await db.end(); }
 }
@@ -334,7 +348,7 @@ export async function exerciseCollaborationAdministration(page: Page, fixture: A
       await assertOriginalReceipt(fixture, receipt, write.key, write.body);
       const recorded = controls.getByRole("region", { name: "Recorded administration change", exact: true });
       await expect(recorded).toBeVisible();
-      await expect(recorded.getByRole("status")).toHaveText({ complete: "Task completed", cancel: "Task cancelled", reopen: "Task reopened with execution paused" }[action]);
+      await expect(recorded.getByRole("status")).toHaveText({ complete: "Task completed", cancel: "Task cancelled", reopen: "Task reopened" }[action]);
       await recorded.locator("summary").click();
       await expect(recorded.getByText(write.key, { exact: true })).toBeVisible();
       receipts.push({ key: write.key, receipt });
@@ -353,8 +367,10 @@ export async function exerciseCollaborationAdministration(page: Page, fixture: A
     await refreshed;
     const final = await change("reopen", true);
     const ledger = await committedLedger(fixture, final.receipt, final.reason);
-    const successorIssue = await fixture.successor.requestJSON<{ creator: { user_id: string }; handler: { user_id: string }; session: { queue_state: string }; execution: { runs: unknown[]; groups: unknown[]; commands: unknown[] } }>(`/api/collaboration/issues/${fixture.issueId}`);
-    expect(successorIssue).toMatchObject({ creator: { user_id: fixture.creatorId }, handler: { user_id: fixture.successorId }, session: { queue_state: "paused" }, execution: { runs: [], groups: [], commands: [] } });
+    const successorIssue = await fixture.successor.requestJSON<{ creator: { user_id: string }; handler: { user_id: string }; session: RetainedSession }>(`/api/collaboration/issues/${fixture.issueId}`);
+    expect(successorIssue).toMatchObject({ human_delivery_version: 1, legacy_knowledge_excluded: false,
+      creator: { user_id: fixture.creatorId }, handler: { user_id: fixture.successorId }, session: fixture.retainedSession,
+      capabilities: { control_ai: false, submit_command: false } });
     const workbench = await fixture.successor.requestJSON<{ items: { id: string }[] }>("/api/me/workbench?view=current");
     expect(workbench.items.map(item => item.id)).toContain(fixture.issueId);
     const beforeRestore = await detail(fixture);
@@ -394,7 +410,7 @@ export async function exerciseCollaborationAdministration(page: Page, fixture: A
     return { issueId: fixture.issueId, sourceWorkspaceId: fixture.sourceWorkspace.id, organizationId: fixture.organizationId,
       administratorId: fixture.administratorId, creatorId: fixture.creatorId, originalHandlerId: fixture.handlerId, successorId: fixture.successorId,
       setup: { creationKey: fixture.creationKey, invitationKey: fixture.invitationKey, accountOperations },
-      receipts, ledger, beforeAccess, afterAccess, refusedAfterRestoration: { key: refusedKey, status: refused.status },
-      uiLifecyclePosts: writes.length, responseDroppedAfterCommit: adapter.dropFinalResponse === true, requests, providerRuns: 0 };
+      retainedSession: fixture.retainedSession, receipts, ledger, beforeAccess, afterAccess, refusedAfterRestoration: { key: refusedKey, status: refused.status },
+      uiLifecyclePosts: writes.length, responseDroppedAfterCommit: adapter.dropFinalResponse === true, requests, providerRuns: ledger.execution.runs };
   } finally { page.off("request", observe); }
 }

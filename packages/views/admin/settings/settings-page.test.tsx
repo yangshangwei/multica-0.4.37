@@ -8,7 +8,7 @@ import zh from "../../locales/zh-Hans/admin.json";
 import { AdminSettingsPage } from "./settings-page";
 
 const scope = "11111111-1111-4111-8111-111111111111";
-const closed: AdminCollaborationGate = { scope, asOf: "2026-10-27T00:00:00Z", creationEnabled: false, executionEnabled: false, hostExecutionEnabled: true, executionEpoch: "8", allowedActions: ["open_creation", "open_execution"] };
+const closed: AdminCollaborationGate = { scope, asOf: "2026-10-27T00:00:00Z", creationEnabled: false, allowedActions: ["open_creation"] };
 const state = vi.hoisted(() => ({
   role: "super_admin", gate: null as AdminCollaborationGate | null | undefined, gateError: false,
   submit: vi.fn(), lookup: vi.fn(), refetch: vi.fn(), draft: null as AdminControlDraft | null,
@@ -35,8 +35,8 @@ beforeEach(() => { vi.resetAllMocks(); state.role = "super_admin"; state.gate = 
 it("opens collaboration creation through a reasoned confirmation addressed to this server's scope", async () => {
   state.submit.mockResolvedValueOnce(receipt);
   mount();
-  expect(within(section()).getAllByText("Closed")).toHaveLength(2);
-  expect(within(section()).getByText("Standard host execution")).toBeVisible();
+  expect(within(section()).getAllByText("Closed")).toHaveLength(1);
+  expect(within(section()).queryByText("Standard host execution")).not.toBeInTheDocument();
   fireEvent.click(within(section()).getByRole("button", { name: "Open new collaboration issues" }));
   expect(screen.getByRole("heading", { name: "Open new collaboration issues" })).toBeVisible();
   expect(screen.getByText(en.settings.gate.target)).toBeVisible();
@@ -53,20 +53,15 @@ it("shows state but no controls to an observer", () => {
   state.role = "platform_observer";
   state.gate = { ...closed, allowedActions: [] };
   mount();
-  expect(within(section()).getAllByText("Closed")).toHaveLength(2);
+  expect(within(section()).getAllByText("Closed")).toHaveLength(1);
   expect(within(section()).queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("warns when creation is open without execution and never offers closing execution", () => {
-  state.gate = { ...closed, creationEnabled: true, allowedActions: ["close_creation", "open_execution"] };
-  const view = mount();
-  expect(within(section()).getByText(en.settings.gate.creationWithoutExecution)).toBeVisible();
-  view.unmount();
-  state.gate = { ...closed, creationEnabled: true, executionEnabled: true, allowedActions: ["close_creation"] };
+it("shows only human creation controls", () => {
+  state.gate = { ...closed, creationEnabled: true, allowedActions: ["close_creation"] };
   mount();
-  expect(within(section()).queryByText(en.settings.gate.creationWithoutExecution)).not.toBeInTheDocument();
-  expect(within(section()).getByText(en.settings.gate.closeExecutionUnavailable)).toBeVisible();
   expect(within(section()).getAllByRole("button").map(button => button.textContent)).toEqual(["Close new collaboration issues"]);
+  expect(screen.queryByRole("button", { name: "Open AI execution" })).not.toBeInTheDocument();
 });
 
 it("keeps the last state and controls when a refresh fails, and omits the section on an older server", () => {
@@ -82,24 +77,12 @@ it("keeps the last state and controls when a refresh fails, and omits the sectio
   expect(screen.getByText("Automatic deletion is not enabled.")).toBeVisible();
 });
 
-it("freezes the epoch seen when opening execution even if a refresh moves it", async () => {
-  state.submit.mockResolvedValueOnce({ ...receipt, resultCode: "collaboration_execution_opened" });
-  const view = mount();
-  fireEvent.click(within(section()).getByRole("button", { name: "Open AI execution" }));
-  state.gate = { ...closed, executionEpoch: "9" };
-  view.rerender(<I18nProvider locale="en" resources={{ en: { admin: en } }}><NavigationProvider value={{ pathname: "/admin/settings", searchParams: new URLSearchParams(), hash: "", push: vi.fn(), replace: vi.fn(), back: vi.fn(), getShareableUrl: p => p }}><AdminSettingsPage /></NavigationProvider></I18nProvider>);
-  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Pilot agents" } });
-  fireEvent.click(screen.getByRole("button", { name: "Confirm operation" }));
-  await screen.findByText(en.operations.results.collaboration_execution_opened);
-  expect(state.submit.mock.calls[0]?.[0]).toMatchObject({ body: { action: "open_execution", expectedExecutionEpoch: "8", reason: "Pilot agents" } });
-});
-
 it("restores an unconfirmed gate request with its original reason and key before allowing a retry", async () => {
-  const input: AdminControlInput = { id: scope, key: "22222222-2222-4222-8222-222222222222", action: "collaboration_gate", body: { action: "open_execution", expectedExecutionEpoch: "8", reason: "Saved before the reload" } };
+  const input: AdminControlInput = { id: scope, key: "22222222-2222-4222-8222-222222222222", action: "collaboration_gate", body: { action: "open_creation", reason: "Saved before the reload" } };
   state.draft = { scope: { server: "https://test.invalid", userId: "actor", organizationId: scope }, input, createdAt: 1 };
   state.lookup.mockResolvedValueOnce(null);
   mount();
-  expect(screen.getByRole("heading", { name: "Open AI execution" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Open new collaboration issues" })).toBeVisible();
   await screen.findByText(en.operations.notRecorded);
   expect(state.lookup).toHaveBeenCalledWith(input);
   expect(screen.getByLabelText("Reason")).toHaveValue("Saved before the reload");

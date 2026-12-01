@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
 import { toast } from "sonner";
 import { isCollaborationDenied, useCollaborationIssue, useCollaborationScope } from "@multica/core/collaboration";
 import type { SourceCollaborationAction } from "@multica/core/issues";
@@ -54,16 +54,17 @@ export function SourceCollaborationActionDialog({ action, close }: { action: Sou
   const scope = useCollaborationScope();
   const { t } = useT("collaboration");
   const [busy, setBusy] = useState(false);
-  return <Dialog open={action !== null} onOpenChange={(open) => { if (!open && !busy) close(); }}>
+  const dismissWorkflow = useRef<(() => void) | null>(null);
+  return <Dialog open={action !== null} onOpenChange={(open) => { if (!open && !busy) { if (dismissWorkflow.current) dismissWorkflow.current(); else close(); } }}>
     <DialogContent showCloseButton={!busy} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11" closeLabel={t(($) => $.creation.close)}>
       <DialogTitle className="pr-12">{t(($) => $.workflow.title)}</DialogTitle>
       <DialogDescription>{action?.action === "lifecycle" ? t(($) => $.source.lifecycle) : t(($) => $.source.workflow)}</DialogDescription>
-      {scope && action && <SourceAction key={`${scope.apiScope}:${scope.userId}:${action.issueId}:${action.action}:${action.status ?? ""}`} scope={scope} action={action} close={close} onBusyChange={setBusy} />}
+      {scope && action && <SourceAction key={`${scope.apiScope}:${scope.userId}:${action.issueId}:${action.action}:${action.status ?? ""}`} scope={scope} action={action} close={close} onBusyChange={setBusy} dismissRef={dismissWorkflow} />}
     </DialogContent>
   </Dialog>;
 }
 
-function SourceAction({ scope, action, close, onBusyChange }: { scope: NonNullable<ReturnType<typeof useCollaborationScope>>; action: SourceCollaborationAction; close: () => void; onBusyChange: (busy: boolean) => void }) {
+function SourceAction({ scope, action, close, onBusyChange, dismissRef }: { scope: NonNullable<ReturnType<typeof useCollaborationScope>>; action: SourceCollaborationAction; close: () => void; onBusyChange: (busy: boolean) => void; dismissRef: Ref<() => void> }) {
   const { t } = useT("collaboration");
   const query = useCollaborationIssue(scope, action.issueId);
   useCollaborationRealtime(scope, action.issueId);
@@ -74,6 +75,6 @@ function SourceAction({ scope, action, close, onBusyChange }: { scope: NonNullab
   if (allowed !== true || !issue.write_context) return <p role="alert" className="text-body">{t(($) => $.source.notAllowed)}</p>;
   return <>
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
-    <CollaborationWorkflow scope={scope} issue={issue} embedded onDismiss={close} onApplied={() => toast.success(t(($) => $.workflow.success))} onBusyChange={onBusyChange} initialAction={action.action === "lifecycle" ? undefined : action.action} initialStatus={action.status} />
+    <CollaborationWorkflow scope={scope} issue={issue} embedded dismissRef={dismissRef} onDismiss={close} onApplied={() => toast.success(t(($) => $.workflow.success))} onBusyChange={onBusyChange} initialAction={action.action === "lifecycle" ? undefined : action.action} initialStatus={action.status} />
   </>;
 }

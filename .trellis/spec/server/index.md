@@ -4,6 +4,8 @@
 
 ## Guidelines Index
 
+Current collaboration contract: [human delivery and permanent shared execution retirement](./collaboration-human-delivery.md). Older execution specs document retained history only.
+
 | Guide | Description | Status |
 |-------|-------------|--------|
 | [Security Boundaries](./security-boundaries.md) | Credential minting gates and automation authorization principals | Active |
@@ -22,23 +24,23 @@
 | [Collaboration foundation](./collaboration-foundation.md) | Authority, creation, human workflow and pre-v2 execution history | Foundation |
 | [Human information recovery](./collaboration-information-recovery.md) | Structured block metadata, atomic repair, retained history and bounded authority cursors | Controlled Web/Desktop and owning-layer acceptance |
 | [Collaboration stage authority](./collaboration-stage-approvals.md) | Source-member fences, original signer expiry, protected evidence and migration retry contracts | Scope/code-review boundaries checked; full stage activation separate |
-| [Collaboration results and manual policy](./collaboration-delivery.md) | Immutable delivery, exact initiator decisions, self-completion, bounded history and task-owned AI admission | Human Web/Electron journey verified; provider/installed Main evidence separate |
+| [Collaboration results and legacy knowledge exclusion](./collaboration-delivery.md) | Immutable delivery, exact initiator decisions, self-completion, bounded history and historical knowledge exclusion | Human delivery active; shared execution retired |
 | [Collaboration content](./collaboration-content.md) | Gated atomic creation, encrypted drafts, retained references and current-authority native downloads | Public API implemented; full product gate retained |
 | [Run-bound Agent outputs](./collaboration-runtime-output.md) | Original comment/file identity, encrypted Agent provenance, current attempt fences and frozen outcome references | Owning-layer and controlled Web/Desktop R03 accepted; full S3 separate |
 | [Collaboration realtime](./collaboration-realtime.md) | Account/issue scopes, final-send authority, retained outbox and Query recovery | Account transport implemented; full product pending |
 | [Collaboration records and children](./collaboration-records.md) | Ordinary-child references, retained run telemetry, proven group notifications and shared run links | R51/R52 increment verified; full product pending |
 | [Collaboration notification reads](../core/frontend/collaboration-notifications.md) | Recipient filters before pagination, compatible view markers, privacy and global unread count | Active |
-| [Collaboration preview and parent wakeup](./collaboration-preview-wakeup.md) | Read-only eligible batch/continuation facts and committed child-to-ordinary-parent stage wake | Focused increment; full product pending |
+| [Collaboration preview and parent wakeup](./collaboration-preview-wakeup.md) | Historical AI preview protocol and retained committed child-to-ordinary-parent wakeup | Human preview compatibility and ordinary-parent wakeup only |
 | [Collaboration source and editing](./collaboration-source-editing.md) | Mixed source projections, source field/iteration transactions, comment recovery and content-free list invalidation | Current source/editing increment; full product pending |
 | [Collaboration command history](./collaboration-command-history.md) | Nullable reason, immutable input/cancellation identity and complete cross-client execution evidence | Focused current Web/Electron and DB race evidence |
 | [Collaboration targets](./collaboration-targets.md) | Channel FIFO, input history, holds, configuration invalidation, proof flow and v5 reads | Direct/squad service foundation; full product pending |
 | [Collaboration squads](./collaboration-squads.md) | Frozen grants, M08/M11 readers, nonlaunch return and durable leader order | Static Linux CLI/daemon chain verified; full product pending |
 | [Collaboration runtime CLI](./collaboration-runtime-cli.md) | Narrow existing commands, shared-context show/update, original write IDs, contained CLI and actual daemon capacity | Static Linux chain verified; general provider/product gates remain |
 | [Collaboration runtime recovery](./collaboration-runtime-recovery.md) | Persistent fair scans, actual candidate consumption, deletion fences, original-proof priority and bounded checkpoint/seal recovery | Recovery increments verified; full product pending |
-| [Collaboration host execution](./collaboration-host-execution.md) | Ordinary Provider execution, shared-context injection/base freeze, per-launch lifecycle/receipts, limited cleanup, authority and v6 compatibility | Implemented behind default-closed host admission; native/account matrix in progress |
+| [Collaboration host execution](./collaboration-host-execution.md) | Historical host identities, original termination/proof recovery and immutable receipt compatibility | Shared launch retired; unknown termination stays unconfirmed |
 | [Collaboration startup handoff](./collaboration-startup-handoff.md) | Stable startup snapshots, exact application input binding and daemon-side failure handling | Negotiated daemon contract; model behavior remains separately verified |
 | [Collaboration knowledge candidates](./collaboration-knowledge.md) | Human/system origins, formal acceptance jobs, project policies, validity, source-safe projections and sealed original receipts | Implemented v1/v2 contracts; integrated acceptance separate |
-| [Knowledge preparation and launches](./collaboration-knowledge-execution.md) | Source-free v1/v2 claims, exact validity/exposure fences, per-process authority and local Claude/Codex session policies | Default enabled with explicit disable; Provider acceptance separate |
+| [Knowledge preparation and launches](./collaboration-knowledge-execution.md) | Historical shared-runtime knowledge claims and launch authority | Shared launch retired; independent project knowledge remains |
 | [Collaboration context experiments](./collaboration-context-experiments.md) | Gated real-model scenarios, durable private evidence, source/model provenance and behavior scoring | Test-only harness; model results remain sample-scoped |
 | [Collaboration preparation](./collaboration-preparation.md) | Frozen invocation/files, bundles/Git, contained adapters, private summaries and Go verification argv/package permits | Linux synthetic execution verified; provider/version rollout evidence separate |
 | [Collaboration administration](./collaboration-administration.md) | Disabled-creator lifecycle, atomic successor, scoped reads and exact original-key recovery | Limited shared Web/Desktop workflow; full acceptance tracked separately |

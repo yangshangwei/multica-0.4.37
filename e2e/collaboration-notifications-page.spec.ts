@@ -179,9 +179,9 @@ for (const platform of ["Web", "Desktop"] as const) {
         await expect(runLink).toHaveAttribute("href", new RegExp(`${runPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
         await runLink.click();
         await expectPath(runPath);
-        const run = page.locator(`[id="run-${fixture.records.runId}"]`);
+        const run = page.locator("#description");
         await expect(run).toBeFocused();
-        await expect(run.getByText(fixture.records.input, { exact: true })).toBeVisible();
+        await expect(page.getByRole("region", { name: "AI execution", exact: true })).toHaveCount(0);
         await sameList();
         const commentLink = notificationRow(page, fixture.commentNotice.id).getByRole("link", { name: fixture.title, exact: true });
         await commentLink.click();
@@ -333,7 +333,8 @@ for (const platform of ["Web", "Desktop"] as const) {
         await expectPath("/account?view=participating");
         await history("back");
         await restored("account Forward then Back");
-        await sidebar.getByRole("button", { name: fixture.workspace.name, exact: true }).click();
+        await sidebar.getByRole("button", { name: "Switch workspace", exact: true }).click();
+        await page.getByRole("menuitem").filter({ hasText: fixture.workspace.name }).click();
         await expect(page.getByRole("button", { name: fixture.ordinary.title, exact: true })).toBeVisible();
         if (native) {
           const expand = sidebar.getByRole("button", { name: "Expand collaboration navigation", exact: true });

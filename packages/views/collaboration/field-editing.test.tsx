@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -42,7 +43,7 @@ it("restores selected labels and false property input after a lost response and 
   const fetch = vi.fn(async (input: string, init?: RequestInit) => input.includes("field-options") ? json(options)
     : init?.method === "PATCH" ? Promise.reject(new TypeError("Response lost"))
       : input.includes("/operations/") ? json({ status: 409, code: "stale_revision", collaboration_revision: "9007199254740994" }) : json({ ...issue, execution: undefined }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const applied = vi.fn();
   const ui = (value: typeof issue) => <QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={value} onApplied={applied} /></QueryClientProvider>;
   const { rerender, unmount } = renderWithI18n(ui(issue));
@@ -75,7 +76,7 @@ it("submits source structure and iteration through their separate versioned acti
   const { scope, client } = context();
   const fetch = vi.fn(async (input: string, init?: RequestInit) => input.includes("field-options") ? json(options)
     : init?.method === "PATCH" || init?.method === "PUT" ? json({ code: input.endsWith("/iteration") ? "iteration_changed" : "issue_edited", collaboration_revision: "9007199254740994" }) : json(issue));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const applied = vi.fn();
   const view = renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} onApplied={applied} /></QueryClientProvider>);
   const user = userEvent.setup();
@@ -105,7 +106,7 @@ it("submits source structure and iteration through their separate versioned acti
 it("does not offer source editors or request source catalogs for an external collaborator", async () => {
   const { scope, client } = context();
   const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={{ ...issue, capabilities: { ...issue.capabilities, edit_source_structure: false } }} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
   await screen.findByRole("menu");
@@ -117,9 +118,9 @@ it("does not offer source editors or request source catalogs for an external col
 it("creates initial fields once and keeps the source choices after remounting the draft", async () => {
   const { scope, client } = context();
   const source = { id, name: "Source", slug: "source" };
-  const fetch = vi.fn(async (input: string, init?: RequestInit) => input.includes("creation-options") ? json({ creation_enabled: true, sources: [source], source: input.includes("source_workspace_id") ? source : null, max_attachment_bytes: 104857600,
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => input.includes("creation-options") ? json({ human_delivery_version: 1, creation_enabled: true, sources: [source], source: input.includes("source_workspace_id") ? source : null, max_attachment_bytes: 104857600,
     ...(input.includes("source_workspace_id") ? { fields: { ...fields, statuses: [{ key: "todo", name: "Todo", category: "todo" }, { key: "scheduled", name: "Scheduled", category: "backlog" }], default_status: "todo", source_options: sourceOptions } } : {}) }) : init?.method === "POST" ? json({ ...issue, execution: undefined }) : json({ draft_id: input.split("/").pop(), attachments: [] }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const onCreated = vi.fn();
   const ui = () => <QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} onCreated={onCreated} /></QueryClientProvider>;
   const view = renderWithI18n(ui());
@@ -147,8 +148,8 @@ it("allows clearing obsolete initial choices when the source changes", async () 
   const source = { id, name: "Source", slug: "source" };
   const draft = newCollaborationDeliveryForm({ ...scope, context: { kind: "creation", sourceWorkspaceId: id } }, "creation");
   saveCollaborationDeliveryRecord({ ...draft, title: "Keep my draft", initialFields: { properties: { [propertyId]: true }, current_iteration_id: iterationId, expected_iteration_revision: "12" } });
-  vi.stubGlobal("fetch", vi.fn(async (input: string) => input.includes("creation-options") ? json({ creation_enabled: true, sources: [source], source: input.includes("source_workspace_id") ? source : null, max_attachment_bytes: 104857600,
-    ...(input.includes("source_workspace_id") ? { fields: { labels: [], properties: [], statuses: [{ key: "todo", name: "Todo", category: "todo" }], default_status: "todo", source_options: { ...sourceOptions, iterations: [], iterations_enabled: false } } } : {}) }) : json({ draft_id: input.split("/").pop(), attachments: [] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => input.includes("creation-options") ? json({ human_delivery_version: 1, creation_enabled: true, sources: [source], source: input.includes("source_workspace_id") ? source : null, max_attachment_bytes: 104857600,
+    ...(input.includes("source_workspace_id") ? { fields: { labels: [], properties: [], statuses: [{ key: "todo", name: "Todo", category: "todo" }], default_status: "todo", source_options: { ...sourceOptions, iterations: [], iterations_enabled: false } } } : {}) }) : json({ draft_id: input.split("/").pop(), attachments: [] }))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} onCreated={vi.fn()} /></QueryClientProvider>);
   const user = userEvent.setup();
   // An invalid retained selection opens the section without a click.
@@ -165,7 +166,7 @@ it("uses an exact confirmed source account for a members-only actor field", asyn
   const fetch = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async (input) => input.includes("/recipients/search")
     ? json({ issue_id: id, source_workspace_id: id, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null })
     : json({ issue_id: id, source_workspace_id: id, recipient: { user_id: parentId, name: "Source reviewer", avatar_url: "", external: false } }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const onChange = vi.fn();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationPropertyInputs scope={scope} issueId={id} sourceId={id} disabled={false} values={{}}
     definitions={[{ id: propertyId, name: "Reviewer", type: "actor", archived: false, config: {}, icon: "" }]} onChange={onChange} /></QueryClientProvider>);
@@ -189,7 +190,7 @@ it("keeps a property draft during option refresh and does not submit the outer f
   const textOptions = { ...options, properties: [{ ...fields.properties[0]!, type: "text", name: "Notes" }] };
   let finish!: (value: Response) => void;
   const fetch = vi.fn().mockResolvedValueOnce(json(textOptions)).mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} initialAction="edit" /></QueryClientProvider>);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Notes Empty" }));
@@ -207,7 +208,7 @@ it("keeps a property draft during option refresh and does not submit the outer f
 it("dismisses an embedded edit without reporting an applied action", async () => {
   const { scope, client } = context();
   const fetch = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async () => json(options));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const applied = vi.fn();
   const dismiss = vi.fn();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} initialAction="edit" embedded onApplied={applied} onDismiss={dismiss} /></QueryClientProvider>);

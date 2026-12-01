@@ -90,35 +90,7 @@ export const CollaborationMentionTargetsSchema = z.object({
   })).refine(uniqueTargets),
 }).refine((value) => new Set(value.participants.map((item) => item.user_id.toLowerCase())).size === value.participants.length && new Set(value.targets.map((item) => item.target_id)).size === value.targets.length);
 
-// Preview facts describe the current projection, never a committed command or group.
-const previewTarget = targetResult.safeExtend({
-  grouping: z.object({
-    kind: z.enum(["pending_batch", "squad_continuation"]),
-    target_ids: z.array(uuid).min(1).refine((ids) => new Set(ids).size === ids.length),
-    has_existing_inputs: z.boolean(), follows_pending_batch: z.boolean(),
-  }).refine((value) => value.kind !== "squad_continuation" || value.follows_pending_batch === false).optional(),
-}).refine((value) => value.grouping === undefined ||
-  (value.state === "waiting" && value.hold_reason === null && value.target_id !== null && value.grouping.target_ids.includes(value.target_id)));
-
-export const CollaborationTriggerPreviewSchema = z.object({
-  execution_view_version: CollaborationExecutionViewVersionSchema.optional(),
-  protocol_version: z.literal(2), issue_id: uuid, lifecycle_epoch: positiveVersion,
-  write_context: z.object({ participant_epoch: positiveVersion, account_epoch: positiveVersion }).nullish(),
-  targets: z.array(previewTarget).refine(uniqueTargets),
-  recipients: z.array(z.object({ recipient: CollaborationAccountSummarySchema, is_mention: z.boolean() })),
-}).refine((value) => value.targets.every((item) => item.command_id === null && item.command_sequence === undefined && item.group_id === null) && new Set(value.recipients.map((item) => item.recipient.user_id.toLowerCase())).size === value.recipients.length)
-  .refine((value) => {
-    const targets = new Map(value.targets.filter((item) => item.target_id !== null).map((item) => [item.target_id, item]));
-    if (targets.size !== value.targets.filter((item) => item.target_id !== null).length) return false;
-    return value.targets.every(({ grouping }) => grouping === undefined || grouping.target_ids.every((id) => {
-      const peer = targets.get(id)?.grouping;
-      return peer !== undefined && peer.kind === grouping.kind && peer.has_existing_inputs === grouping.has_existing_inputs &&
-        peer.follows_pending_batch === grouping.follows_pending_batch && peer.target_ids.length === grouping.target_ids.length &&
-        peer.target_ids.every((targetId) => grouping.target_ids.includes(targetId));
-    }));
-  });
-
-export const CollaborationCommentReceiptSchema = z.object({
+const commentReceipt = z.object({
   status: z.number().int(), code: z.string().min(1), protocol_version: z.literal(2),
   request_id: uuid.optional(), action: z.string().optional(),
   issue_id: uuid, comment_id: uuid, comment_revision: positiveVersion, event_id: uuid.nullish(), event_seq: positiveVersion.nullish(),
@@ -138,6 +110,15 @@ export const CollaborationCommentReceiptSchema = z.object({
   return value.event_id != null && value.event_seq != null && value.targets.every((item) => item.state === "waiting" ? item.target_id !== null && item.command_id !== null && item.command_sequence !== undefined : item.command_id === null);
 });
 
+// Retirement is a durable outcome without a fabricated comment or revision.
+const removedCommentReceipt = z.object({
+  protocol_version: z.literal(2), issue_id: uuid, status: z.literal(410), code: z.literal("collaboration_ai_removed"),
+  request_id: uuid.optional(), action: z.string().optional(), comment_id: z.null(), comment_revision: z.never().optional(),
+  event_id: z.null().optional(), event_seq: z.never().optional(), targets: z.array(z.never()).length(0),
+  attachment_ids: z.never().optional(),
+});
+export const CollaborationCommentReceiptSchema = z.union([removedCommentReceipt, commentReceipt]);
+
 export const CollaborationCommentInputSchema = z.object({
   execution_view_version: CollaborationExecutionViewVersionSchema.optional(),
   content: z.string().trim().min(1), parent_id: uuid.nullable(), suppressed_target_ids: z.array(uuid),
@@ -149,7 +130,6 @@ export const CollaborationCommentInputSchema = z.object({
 }).refine((input) => input.test_subject === undefined || input.execution_view_version === 6 && input.expected_participant_epoch !== null &&
   input.expected_account_epoch !== null && input.target_versions.length > 0);
 export type CollaborationCommentInput = z.infer<typeof CollaborationCommentInputSchema>;
-export interface CollaborationPreviewInput { content: string; parent_id: string | null; suppressed_target_ids: string[]; draft_id?: string; attachment_ids?: string[]; execution_view_version?: 6 }
 
 export const CollaborationNotificationSchema = z.object({
   id: uuid, issue_id: uuid, event_seq: positiveVersion, kind: z.string(), is_mention: z.boolean(),
@@ -182,7 +162,6 @@ export const parseCollaborationComments = (data: unknown) => parse(data, Collabo
 export const parseCollaborationComment = (data: unknown) => parse(data, CollaborationCommentSchema, "collaboration comment");
 export const parseCollaborationCommentHistory = (data: unknown) => parse(data, CollaborationCommentHistorySchema, "collaboration comment history");
 export const parseCollaborationMentionTargets = (data: unknown) => parse(data, CollaborationMentionTargetsSchema, "collaboration mention targets");
-export const parseCollaborationTriggerPreview = (data: unknown) => parse(data, CollaborationTriggerPreviewSchema, "collaboration trigger preview");
 export const parseCollaborationCommentReceipt = (data: unknown) => parse(data, CollaborationCommentReceiptSchema, "collaboration comment receipt");
 export function parseCollaborationNotifications(data: unknown, requestedView?: CollaborationNotificationView) {
   // Old servers ignore new filters, including when returning an empty page.
@@ -196,7 +175,6 @@ export const parseCollaborationNotificationReceipt = (data: unknown) => parse(da
 export type CollaborationComment = z.infer<typeof CollaborationCommentSchema>;
 export type CollaborationComments = z.infer<typeof CollaborationCommentsSchema>;
 export type CollaborationMentionTargets = z.infer<typeof CollaborationMentionTargetsSchema>;
-export type CollaborationTriggerPreview = z.infer<typeof CollaborationTriggerPreviewSchema>;
 export type CollaborationCommentReceipt = z.infer<typeof CollaborationCommentReceiptSchema>;
 export function matchesCollaborationCommentAttachments(receipt: CollaborationCommentReceipt, expected: string[] | undefined): boolean {
   if (expected === undefined) return true;

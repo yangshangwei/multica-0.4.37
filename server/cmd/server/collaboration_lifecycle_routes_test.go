@@ -136,11 +136,11 @@ func TestCollaborationLifecycleRoutesKeepCreatorAuthorityAfterSourceDeparture(t 
 	}
 	call(testToken, http.MethodPost, path+"/lifecycle", completeKey, complete).Want(http.StatusOK)
 	closed := call(handlerToken, http.MethodGet, path, "", nil).Want(http.StatusOK).Map()
-	if closed["status"] != "done" || closed["session"].(map[string]any)["queue_state"] != "closed" {
-		t.Fatalf("lifecycle did not close session: %v", closed)
+	if closed["status"] != "done" || closed["session"].(map[string]any)["queue_state"] != "paused" {
+		t.Fatalf("completion did not preserve the historical session: %v", closed)
 	}
-	if fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='cancelled'`, session) != 1 {
-		t.Fatal("completion retained waiting command")
+	if fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='waiting'`, session) != 1 {
+		t.Fatal("human completion rewrote historical execution")
 	}
 	// Delivery moved responsibility to the creator. The former handler keeps
 	// its original content-free receipt without regaining status-write rights.
@@ -158,7 +158,7 @@ func TestCollaborationLifecycleRoutesKeepCreatorAuthorityAfterSourceDeparture(t 
 	if opened["status"] != "todo" || opened["lifecycle_epoch"] != "3" || opened["session"].(map[string]any)["queue_state"] != "paused" {
 		t.Fatalf("reopen did not preserve paused lifecycle: %v", opened)
 	}
-	if fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='waiting'`, session) != 0 || fx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, issue) != 0 {
-		t.Fatal("reopen revived cancelled work or started ordinary AI")
+	if fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='waiting'`, session) != 1 || fx.Count(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, issue) != 0 {
+		t.Fatal("reopen changed retained execution or started ordinary AI")
 	}
 }

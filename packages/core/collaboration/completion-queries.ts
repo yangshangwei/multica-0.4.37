@@ -3,15 +3,14 @@ import { getApi } from "../api";
 import { authorizeCompletionRequest, type CompletionActionOptions } from "../issues/completion-queries";
 import { assertCompletionScope, type CompletionScope } from "../issues/completion";
 import { CompletionAuthorizationRequestSchema, completionUUID } from "../issues/completion-schema";
-import { collaborationScope } from "./access";
-import { collaborationStageKeys } from "./stage-queries";
+import { collaborationKeys, collaborationScope } from "./access";
 import { eraseCollaborationStageSource, protectCollaborationStageSource } from "./stage-source-cache";
 import { collaborationIssueOptions } from "./queries";
 import { CollaborationCompletionPreviewSchema, type CollaborationCompletionPreview, type CollaborationCompletionPreviewInput, type CollaborationCompletionRead } from "./completion-schema";
 
 export type CollaborationCompletionScope = CompletionScope & { adminOrganizationId: string | null };
 export const collaborationCompletionKeys = {
-  root: (scope: CollaborationCompletionScope) => [...collaborationStageKeys.root(collaborationScope(scope.userId), scope.issueId), "completion", scope.workspaceId, scope.adminOrganizationId] as const,
+  root: (scope: CollaborationCompletionScope) => [...collaborationKeys.issue(collaborationScope(scope.userId), scope.issueId), "stage", "completion", scope.workspaceId, scope.adminOrganizationId] as const,
   candidates: (scope: CollaborationCompletionScope, sourceId: string, cursor?: string) => [...collaborationCompletionKeys.root(scope), "candidates", sourceId, cursor ?? null] as const,
   preview: (scope: CollaborationCompletionScope, input: CollaborationCompletionPreviewInput | null) => [...collaborationCompletionKeys.root(scope), "preview", input] as const,
 };

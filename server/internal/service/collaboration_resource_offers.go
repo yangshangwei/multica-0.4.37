@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -66,173 +65,15 @@ func normalizeCollaborationOfferRoster(p CollaborationOfferResourceParams) ([]co
 // The adapter predicate is trusted server code and is not part of the payload.
 func (s *CollaborationService) OfferResource(ctx context.Context, p CollaborationOfferResourceParams,
 	visible func(db.Member, db.Agent, db.AgentRuntime, []db.AgentInvocationTarget) bool) (CollaborationQueueReceipt, error) {
-	roster, valid := normalizeCollaborationOfferRoster(p)
-	if !valid {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_target_configuration")
-	}
-	p.Roster = roster
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "offer_resource", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		if !t.access.Capabilities.SubmitCommand {
-			return t.receipt("issue_closed", http.StatusConflict), nil
-		}
-		if err := lockCollaborationResources(ctx, t.q, p.Kind, p.ResourceID, p.Roster); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		// The inventory predicate can depend on the provider's workspace role.
-		// KEY SHARE in the owner-resource fence does not prevent role updates.
-		if _, err := t.q.TryLockCollaborationResourceOfferMember(ctx, db.TryLockCollaborationResourceOfferMemberParams{WorkspaceID: p.ExecutionWorkspaceID, UserID: t.actor}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return t.receipt("resource_workspace_unavailable", http.StatusNotFound), nil
-			}
-			return CollaborationQueueReceipt{}, err
-		}
-		code, err := s.collaborationOfferRosterVisible(ctx, t.q, t.actor, p.ExecutionWorkspaceID, p.Roster, visible)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if code != "" {
-			status := http.StatusNotFound
-			if code == "resource_not_owned" {
-				status = http.StatusForbidden
-			}
-			return t.receipt(code, status), nil
-		}
-		if code, err = t.validateResourceOwners(ctx, p.Roster); err != nil || code != "" {
-			if err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		configuration, code, err := collaborationConfigurationSnapshot(ctx, t.q, p.Kind, p.ResourceID, p.Roster)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if code != "" {
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		authorities, code, err := s.collaborationOfferAuthorities(ctx, t.q, p.IssueID, p.Roster)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if code != "" {
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		for i, authority := range authorities {
-			if err = lockCollaborationResourceIdentity(ctx, t.q, authority.Identity); err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			current, err := s.currentCollaborationResourceIdentity(ctx, t.q, p.Roster[i])
-			if err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-			if current == nil || *current != authority.Identity {
-				return t.receipt("runtime_registration_required", http.StatusConflict), nil
-			}
-		}
-		encodedRoster, err := json.Marshal(p.Roster)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		encodedAuthority, err := json.Marshal(authorities)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		offer, err := t.q.CreateCollaborationResourceOffer(ctx, db.CreateCollaborationResourceOfferParams{IssueID: p.IssueID, OfferedBy: t.actor,
-			LifecycleEpoch: t.access.LifecycleEpoch, Kind: string(p.Kind), ResourceID: p.ResourceID, ExecutionWorkspaceID: p.ExecutionWorkspaceID,
-			Roster: encodedRoster, ConfigurationFingerprint: configuration.Fingerprint, ResourceAuthority: encodedAuthority})
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		t.offerID, t.offerVersion = offer.ID, offer.Version
-		r := t.receipt("resource_offered", http.StatusCreated)
-		return r, t.event(ctx, "resource_offered", r)
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func (s *CollaborationService) WithdrawResourceOffer(ctx context.Context, p CollaborationWithdrawResourceOfferParams) (CollaborationQueueReceipt, error) {
-	if !p.OfferID.Valid || p.ExpectedOfferVersion < 1 {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_resource_offer")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "withdraw_resource_offer", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		offer, err := t.q.LockCollaborationResourceOffer(ctx, db.LockCollaborationResourceOfferParams{IssueID: p.IssueID, ID: p.OfferID})
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && offer.OfferedBy != t.actor {
-			return t.receipt("resource_offer_not_found", http.StatusNotFound), nil
-		}
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		t.offerVersion = offer.Version
-		if code := collaborationResourceOfferTransition(offer, p.ExpectedOfferVersion); code != "" {
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		// Stale resources and closed issues remain withdrawable. Authority here
-		// is the current participant's, not the offered configuration's.
-		offer, err = t.q.WithdrawCollaborationResourceOffer(ctx, db.WithdrawCollaborationResourceOfferParams{
-			IssueID: p.IssueID, OfferID: p.OfferID, OfferedBy: t.actor, ExpectedVersion: p.ExpectedOfferVersion})
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		t.offerVersion = offer.Version
-		r := t.receipt("resource_offer_withdrawn", http.StatusOK)
-		return r, t.event(ctx, "resource_offer_withdrawn", r)
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func (s *CollaborationService) AdoptResourceOffer(ctx context.Context, p CollaborationAdoptResourceOfferParams) (CollaborationQueueReceipt, error) {
-	if !p.OfferID.Valid || p.ExpectedOfferVersion < 1 || p.ExpectedTargetSetVersion < 1 {
-		return CollaborationQueueReceipt{}, collaborationError(http.StatusBadRequest, "invalid_resource_offer")
-	}
-	return s.mutateCollaborationQueue(ctx, p.CollaborationQueueRequest, "adopt_resource_offer", p, func(t *collaborationQueueTx) (CollaborationQueueReceipt, error) {
-		if !t.access.Capabilities.Invite {
-			return t.receipt("forbidden", http.StatusForbidden), nil
-		}
-		if !t.access.Capabilities.SubmitCommand {
-			return t.receipt("issue_closed", http.StatusConflict), nil
-		}
-		offer, err := t.q.LockCollaborationResourceOffer(ctx, db.LockCollaborationResourceOfferParams{IssueID: p.IssueID, ID: p.OfferID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return t.receipt("resource_offer_not_found", http.StatusNotFound), nil
-		}
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		t.offerVersion = offer.Version
-		if code := collaborationResourceOfferTransition(offer, p.ExpectedOfferVersion); code != "" {
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		roster, authority, err := decodeCollaborationResourceOffer(offer)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if err = lockCollaborationResources(ctx, t.q, collaboration.TargetKind(offer.Kind), offer.ResourceID, roster); err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		for _, resource := range authority {
-			if err = lockCollaborationResourceIdentity(ctx, t.q, resource.Identity); err != nil {
-				return CollaborationQueueReceipt{}, err
-			}
-		}
-		_, code, err := s.collaborationResourceOfferCurrent(ctx, t.q, t.access, offer, roster, authority)
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		if code != "" {
-			return t.receipt(code, http.StatusConflict), nil
-		}
-		r, err := t.registerTarget(ctx, CollaborationRegisterTargetParams{CollaborationQueueRequest: p.CollaborationQueueRequest,
-			Kind: collaboration.TargetKind(offer.Kind), ResourceID: offer.ResourceID, ExpectedTargetSetVersion: p.ExpectedTargetSetVersion, Roster: roster})
-		if err != nil || r.Status >= http.StatusBadRequest {
-			return r, err
-		}
-		offer, err = t.q.AdoptCollaborationResourceOffer(ctx, db.AdoptCollaborationResourceOfferParams{IssueID: p.IssueID, OfferID: p.OfferID,
-			ExpectedVersion: p.ExpectedOfferVersion, AdoptedBy: t.actor, TargetID: r.TargetID})
-		if err != nil {
-			return CollaborationQueueReceipt{}, err
-		}
-		t.offerVersion = offer.Version
-		r.Code, r.OfferVersion = "resource_offer_adopted", offer.Version
-		return r, t.event(ctx, "resource_offer_adopted", r)
-	})
+	return CollaborationQueueReceipt{}, s.retiredCollaborationWrite(ctx, p.IssueID)
 }
 
 func collaborationResourceOfferTransition(offer db.CollaborationResourceOffer, expected int64) string {

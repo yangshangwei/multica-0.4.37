@@ -1,0 +1,34 @@
+{
+  "id": "collaboration-four-role-acceptance",
+  "name": "collaboration-four-role-acceptance",
+  "title": "协作任务四角色真实账号验收与数据保留",
+  "description": "按用户批准的测试计划，创建产品、研发、项目、测试四个真实账号，验证人工协作交接、信息补充、返工、交付验收、权限及恢复，在 Web 与 Electron 留存可复查业务数据和证据；关联已归档的 11-30-collaboration-human-delivery。",
+  "status": "completed",
+  "dev_type": "test",
+  "scope": null,
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-01",
+  "completedAt": "2026-12-01",
+  "branch": "test/collaboration-four-role-acceptance",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "44e5e5b6861b0b7fd9a1d2afb2eb74f4533caf7b",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "e2e/collaboration-four-role-acceptance.spec.ts",
+    "e2e/fixtures/collaboration-four-role-acceptance.ts",
+    "e2e/collaboration-four-role-desktop.spec.ts",
+    ".trellis/spec/web/frontend/e2e-run-environment.md"
+  ],
+  "notes": "A01-A09验收及独立复核通过；四个独立E2E场景各有本轮PASS。保留四个真实账号、29个任务、11份附件及11个推荐样例；数据库与上传已备份，环境无TTL并继续运行。产品基线20e0d8486。D01同文档#memory导航P2问题明确保留，未修改产品代码。证据和边界见report.md、defects.md及research/independent-review.md。",
+  "meta": {
+    "related_task": ".trellis/tasks/archive/2026-12/11-30-collaboration-human-delivery",
+    "user_approved_plan": true
+  }
+}

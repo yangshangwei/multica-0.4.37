@@ -2544,29 +2544,17 @@ func TestIssueBudgetCollaborationWritersBindMembers(t *testing.T) {
 		t.Fatalf("C7 collaboration create: member row (%q, %q, %q), want root %s through %s by create", root, through, source, enabled.BudgetRootID, parent)
 	}
 
-	// C8: accepting a stage proposal creates ordinary children under the
-	// collaboration issue, which is a member by now.
-	f.revise(t, true)
-	f.configure(t)
-	f.confirmScope(t)
-	proposal := f.propose(t, f.handlerCtx, "Stage child one", "Stage child two")
-	decided, err := f.svc.DecideStageProposal(f.ctx, f.decision(t, f.ctx, proposal, "accept", ""))
-	if err != nil || decided.Code != "stage_proposal_accepted" {
-		t.Fatalf("C8 stage child: %+v %v", decided, err)
-	}
-	rows, err := f.pool.Query(ctx, `SELECT id FROM issue WHERE workspace_id=$1 AND parent_issue_id=$2`, f.workspace, shared.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	staged, err := pgx.CollectRows(rows, pgx.RowTo[pgtype.UUID])
-	if err != nil || len(staged) != 2 {
-		t.Fatalf("C8 stage child: materialized %d children (%v), want 2", len(staged), err)
-	}
-	for _, child := range staged {
-		if root, through, source := memberOf(child); root != enabled.BudgetRootID || through != util.UUIDToString(shared.ID) || source != "create" {
-			t.Fatalf("C8 stage child: member row (%q, %q, %q), want root %s through the collaboration issue by create", root, through, source, enabled.BudgetRootID)
+	// Ordinary human children retain independent budget membership.
+	for _, title := range []string{"Human child one", "Human child two"} {
+		result, err := f.svc.Issues.Create(f.ctx, IssueCreateParams{WorkspaceID: ws, Title: title, Status: "todo", Priority: "none", CreatorType: "member", CreatorID: util.MustParseUUID(f.creator), ParentIssueID: shared.ID, AllowDuplicate: true}, IssueCreateOpts{ActorUserID: util.MustParseUUID(f.creator)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if root, through, source := memberOf(result.Issue.ID); root != enabled.BudgetRootID || through != util.UUIDToString(shared.ID) || source != "create" {
+			t.Fatalf("human child budget membership: %s %s %s", root, through, source)
 		}
 	}
+
 }
 
 // 9.3 through the collaboration writer: only an edit that changes the parent

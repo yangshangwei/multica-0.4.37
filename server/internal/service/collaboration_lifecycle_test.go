@@ -96,115 +96,45 @@ func statusParams(t *testing.T, f *collaborationQueueFixture, target string, rev
 }
 
 func TestCollaborationLifecycleCloseAndReopenPreservePermanentQueue(t *testing.T) {
-	for _, tc := range []struct {
-		name, action, target string
-		attempts             int64
-		priorStop            bool
-	}{
-		{name: "complete_permitted", action: "complete", target: "done", attempts: 1},
-		{name: "cancel_never_permitted", action: "cancel", target: "cancelled"},
-		{name: "cancel_preserves_first_stop", action: "cancel", target: "cancelled", attempts: 1, priorStop: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, action := range []string{"complete", "cancel"} {
+		t.Run(action, func(t *testing.T) {
 			f := newCollaborationLifecycleFixture(t)
-			// Source departure must not invalidate the independent resource owner.
-			grant := workflowGrant(t, f, f.handler)
-			f.targetID = grantTarget(t, f, grant)
-			first := f.submit(t, f.handler, "current command")
-			run := f.run(t, first, tc.attempts)
-			second := f.submit(t, f.creator, "creator waiting")
-			third := f.submit(t, f.handler, "handler waiting")
-			information := f.fx.Insert(t, "issue_handoff", testutil.Cols{"issue_id": f.issue.Issue.ID, "actor_user_id": f.creator, "from_user_id": f.creator, "to_user_id": f.handler, "purpose": "information", "requester_user_id": f.creator, "previous_status": "todo"})
-			f.fx.Exec(t, `UPDATE issue_collaboration SET active_information_request_id=$2 WHERE issue_id=$1`, f.issue.Issue.ID, information)
-			f.fx.Insert(t, "collaboration_termination", testutil.Cols{"issue_id": f.issue.Issue.ID, "run_id": run.ID, "fence": run.Fence, "launch_nonce": run.LaunchNonce,
-				"deployment_id": uuid.NewString(), "installation_id": run.InstallationID, "identity_kind": "enrolled", "public_key": []byte("fixture supervisor"), "token_hash": uuid.NewString()})
-			if tc.priorStop {
-				f.fx.Exec(t, `UPDATE collaboration_run SET forced_disposition='stopped', disposition_reason='participant_stop', progress_state='ending',claim_generation=2 WHERE id=$1`, run.ID)
+			run := f.run(t, f.submit(t, f.handler, "Retained running input"), 1)
+			waiting := f.submit(t, f.creator, "Retained cancelled input")
+			f.fx.Exec(t, `UPDATE collaboration_session SET queue_state='closed' WHERE id=$1`, f.issue.SessionID)
+			f.fx.Exec(t, `UPDATE collaboration_command SET state='cancelled',reason='collaboration_ai_removed' WHERE id=$1`, waiting.CommandID)
+			target := "cancelled"
+			if action == "complete" {
+				target = "done"
 			}
-			// Source membership is independent of the creator's participation.
-			f.fx.Exec(t, `DELETE FROM member WHERE workspace_id=$1 AND user_id=$2`, f.workspace, f.creator)
-			f.fx.Exec(t, `UPDATE collaboration_execution_gate SET enabled=false, creation_enabled=false WHERE id=1`)
-			p := lifecycleParams(t, f, tc.action, tc.target, 1, 1)
-			if tc.action == "complete" {
-				p = deliveredCompletionParams(t, f, tc.target)
+			p := lifecycleParams(t, f, action, target, 1, 1)
+			if action == "complete" {
+				p = deliveredCompletionParams(t, f, target)
 			}
-			beforeClose := mustAccess(t, f, f.ctx)
-			r, err := f.svc.ChangeLifecycle(f.ctx, p)
-			stopped, found := groupControlResult(r.Execution, run.GroupID)
-			if err != nil || !found || r.QueueState != "closed" || r.ControlVersion != 2 || r.CollaborationRevision != beforeClose.Revision+1 || stopped.GroupSettled != (tc.attempts == 0) {
-				t.Fatalf("close: %+v %v", r, err)
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status=$2 AND assignee_id=$3 AND creator_id=$4`, f.issue.Issue.ID, tc.target, beforeClose.Issue.AssigneeID, f.creator) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND revision=$2 AND authority_epoch=$3 AND lifecycle_epoch=2 AND active_information_request_id IS NULL`, f.issue.Issue.ID, beforeClose.Revision+1, beforeClose.AuthorityEpoch+1) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM issue_handoff WHERE id=$1 AND resolution='superseded'`, information) != 1 {
-				t.Fatal("close lost status, responsibility or lifecycle versions")
-			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=ANY($1::uuid[]) AND state='cancelled' AND reason=$2`, []pgtype.UUID{second.CommandID, third.CommandID}, "issue_"+r.Code) != 2 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_termination WHERE run_id=$1 AND stop_requested_at IS NOT NULL AND confirmed_at IS NULL AND proof IS NULL`, run.ID) != 1 {
-				t.Fatal("close did not cancel every waiting command or retain narrow stop intent")
-			}
-			closedRun, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run.ID})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if closedRun.Fence != run.Fence || closedRun.LaunchNonce != run.LaunchNonce || closedRun.ClaimGeneration != 2 || closedRun.SettledAt.Valid != (tc.attempts == 0) {
-				t.Fatalf("close changed immutable identity/proof: %+v", closedRun)
-			}
-			if tc.attempts > 0 && (closedRun.ProofState != "unknown" || closedRun.ForcedDisposition.String != "stopped") {
-				t.Fatal("potentially live run was classified as cancelled or proved exited")
-			}
-			if tc.priorStop && closedRun.DispositionReason.String != "participant_stop" {
-				t.Fatal("close replaced the first forced root")
+			before := mustAccess(t, f, f.ctx)
+			receipt, err := f.svc.ChangeLifecycle(f.ctx, p)
+			if err != nil || receipt.CollaborationRevision != before.Revision+1 || receipt.QueueState != "closed" || receipt.ControlVersion != 1 || receipt.Execution != nil {
+				t.Fatalf("human lifecycle still controls execution: %+v %v", receipt, err)
 			}
 			replay, err := f.svc.ChangeLifecycle(f.ctx, p)
-			if err != nil || !reflect.DeepEqual(replay, r) {
-				t.Fatalf("closed-state replay: %+v %v", replay, err)
+			if err != nil || !reflect.DeepEqual(replay, receipt) {
+				t.Fatalf("original lifecycle replay: %+v %v", replay, err)
 			}
-			request := f.request()
-			request.ExpectedLifecycleEpoch = 2
-			if _, err = f.svc.SubmitCommand(f.ctx, CollaborationSubmitCommandParams{CollaborationQueueRequest: request, TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "must not execute"}); err == nil {
-				t.Fatal("closed issue accepted command")
-			}
-			p = lifecycleParams(t, f, "reopen", "todo", r.CollaborationRevision, 2)
-			r, err = f.svc.ChangeLifecycle(f.ctx, p)
-			if err != nil || r.QueueState != "paused" || r.ControlVersion != 3 || r.CollaborationRevision != beforeClose.Revision+2 {
-				t.Fatalf("reopen: %+v %v", r, err)
+			reopened, err := f.svc.ChangeLifecycle(f.ctx, lifecycleParams(t, f, "reopen", "todo", receipt.CollaborationRevision, 2))
+			if err != nil || reopened.QueueState != "closed" || reopened.ControlVersion != 1 {
+				t.Fatalf("human reopen changed retired execution: %+v %v", reopened, err)
 			}
 			after, err := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run.ID})
-			if err != nil || !reflect.DeepEqual(after, closedRun) {
-				t.Fatalf("reopen rewrote old run: %+v %v", after, err)
+			if err != nil || !reflect.DeepEqual(run, after) {
+				t.Fatal("human lifecycle changed retained run identity/proof")
 			}
-			if f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1`, f.issue.Issue.ID) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND revision=$2 AND authority_epoch=$3 AND lifecycle_epoch=3`, f.issue.Issue.ID, beforeClose.Revision+2, beforeClose.AuthorityEpoch+2) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=ANY($1::uuid[]) AND state='cancelled'`, []pgtype.UUID{second.CommandID, third.CommandID}) != 2 {
-				t.Fatal("reopen duplicated the session or resurrected cancelled commands")
+			if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND state='cancelled' AND reason='collaboration_ai_removed'`, waiting.CommandID) != 1 {
+				t.Fatal("human reopen revived retired input")
 			}
-			request = f.request()
+			request := f.request()
 			request.ExpectedLifecycleEpoch = 3
-			if _, err = f.svc.SubmitCommand(f.ctx, CollaborationSubmitCommandParams{CollaborationQueueRequest: request, TargetID: f.targetID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "new intent after reopen"}); err != nil {
-				t.Fatal(err)
-			}
-			if tc.attempts > 0 {
-				request.RequestID = uuid.NewString()
-				control := f.issueControl(t)
-				control.CollaborationQueueRequest = request
-				_, err = f.svc.ResumeQueue(f.ctx, CollaborationResumeQueueParams{CollaborationStopQueueParams: control, ExpectedExecutionEpoch: 2})
-				if !collaborationErrorCode(err, "collaboration_execution_unavailable") {
-					t.Fatalf("reopen bypassed the disabled execution gate: %v", err)
-				}
-				// With the global gate available, explicit Resume All may release
-				// the issue pause, but the unproven channel must remain paused.
-				executionEpoch := enableControlGate(t, f.collaborationFixture)
-				control.RequestID = uuid.NewString()
-				resumed, resumeErr := f.svc.ResumeQueue(f.ctx, CollaborationResumeQueueParams{CollaborationStopQueueParams: control, ExpectedExecutionEpoch: executionEpoch})
-				blocked, found := groupControlResult(&resumed, run.GroupID)
-				if resumeErr != nil || resumed.Code != "partially_resumed" || !found || blocked.Code != "stop_unconfirmed" || blocked.QueueState != "paused" {
-					t.Fatalf("reopen cleared execution barrier: %+v %v", resumed, resumeErr)
-				}
-				retainedRun, readErr := f.svc.Queries.GetCollaborationRun(f.ctx, db.GetCollaborationRunParams{SessionID: f.issue.SessionID, RunID: run.ID})
-				if readErr != nil || !reflect.DeepEqual(retainedRun, closedRun) {
-					t.Fatalf("Resume changed the retained proof identity: %+v %v", retainedRun, readErr)
-				}
+			if _, err = f.svc.SubmitCommand(f.ctx, CollaborationSubmitCommandParams{CollaborationQueueRequest: request}); !collaborationErrorCode(err, "collaboration_ai_removed") {
+				t.Fatalf("reopen revived command submission: %v", err)
 			}
 		})
 	}
@@ -381,11 +311,9 @@ func TestCollaborationStatusRefusalReplayDoesNotRestoreIneligibleOptions(t *test
 }
 
 func TestCollaborationLifecycleRequiredWritesRollbackAndLostCommitRecovers(t *testing.T) {
-	for _, needle := range []string{"UPDATE issue AS i SET", "UPDATE collaboration_session SET queue_state", "UPDATE collaboration_command SET state", "UPDATE collaboration_run", "UPDATE issue_collaboration SET", "INSERT INTO collaboration_event", "UPDATE collaboration_operation"} {
+	for _, needle := range []string{"UPDATE issue AS i SET", "UPDATE issue_collaboration SET", "INSERT INTO collaboration_event", "UPDATE collaboration_operation"} {
 		t.Run(needle, func(t *testing.T) {
 			f := newCollaborationLifecycleFixture(t)
-			run := f.run(t, f.submit(t, f.handler, "current"), 1)
-			f.submit(t, f.creator, "waiting")
 			p := deliveredCompletionParams(t, f, "done")
 			beforeClose := mustAccess(t, f, f.ctx)
 			f.svc.TxStarter = workflowFaultStarter{TxStarter: f.pool, needle: needle}
@@ -394,8 +322,6 @@ func TestCollaborationLifecycleRequiredWritesRollbackAndLostCommitRecovers(t *te
 			}
 			if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status=$2`, f.issue.Issue.ID, beforeClose.Issue.Status) != 1 ||
 				f.fx.Count(t, `SELECT count(*) FROM issue_collaboration WHERE issue_id=$1 AND revision=$2 AND lifecycle_epoch=1`, f.issue.Issue.ID, beforeClose.Revision) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_target WHERE id=$1 AND queue_state='active' AND control_version=1 AND active_group_id=$2`, f.targetID, run.GroupID) != 1 ||
-				f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='waiting'`, f.issue.SessionID) != 1 ||
 				f.fx.Count(t, `SELECT count(*) FROM collaboration_operation WHERE scope_id=$1 AND request_id=$2`, f.issue.Issue.ID, p.RequestID) != 0 {
 				t.Fatal("required failure partially committed lifecycle")
 			}
@@ -435,12 +361,12 @@ func TestCollaborationLifecycleConcurrentCloseAndSubmission(t *testing.T) {
 	wg.Wait()
 	close(done)
 	for err := range done {
-		if err != nil && !collaborationErrorCode(err, "stale_authority") && !collaborationErrorCode(err, "command_unavailable") {
+		if err != nil && !collaborationErrorCode(err, "stale_authority") && !collaborationErrorCode(err, "collaboration_ai_removed") {
 			t.Fatal(err)
 		}
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE session_id=$1 AND state='waiting'`, f.issue.SessionID) != 0 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE id=$1 AND queue_state='closed'`, f.issue.SessionID) != 1 {
+		f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.issue.Issue.ID) != 1 {
 		t.Fatal("close race left dispatchable waiting work")
 	}
 }
@@ -509,7 +435,7 @@ func TestCollaborationLifecycleRechecksCatalogAndPermitAfterLockWait(t *testing.
 			if want == "" && err != nil || want != "" && !collaborationErrorCode(err, want) {
 				t.Fatalf("stale lock facts used: %v", err)
 			}
-			if scenario == "permit" && f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND authorized_attempt_seq=1 AND proof_state='unknown' AND settled_at IS NULL AND forced_disposition='stopped'`, run.ID) != 1 {
+			if scenario == "permit" && f.fx.Count(t, `SELECT count(*) FROM collaboration_run WHERE id=$1 AND authorized_attempt_seq=1 AND proof_state='unknown' AND settled_at IS NULL AND forced_disposition IS NULL`, run.ID) != 1 {
 				t.Fatal("concurrent permit was treated as never launched")
 			}
 		})
@@ -527,7 +453,7 @@ func TestCollaborationLifecycleVersionsRemainExact(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err := json.Marshal(r)
-	if err != nil || !strings.Contains(string(raw), `"collaboration_revision":"9007199254740994"`) || !strings.Contains(string(raw), `"control_version":"9007199254740994"`) {
+	if err != nil || !strings.Contains(string(raw), `"collaboration_revision":"9007199254740994"`) || !strings.Contains(string(raw), `"control_version":"9007199254740993"`) {
 		t.Fatalf("large versions narrowed: %s %v", raw, err)
 	}
 }
@@ -580,7 +506,7 @@ func TestCollaborationLifecycleConcurrentSameRequestHasOneEffect(t *testing.T) {
 	a, b := <-results, <-results
 	if a.err != nil || b.err != nil || !reflect.DeepEqual(a.receipt, b.receipt) ||
 		f.fx.Count(t, `SELECT count(*) FROM collaboration_event WHERE issue_id=$1 AND kind='completed'`, f.issue.Issue.ID) != 1 ||
-		f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE id=$1 AND control_version=2`, f.issue.SessionID) != 1 {
+		f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE id=$1 AND control_version=1`, f.issue.SessionID) != 1 {
 		t.Fatalf("same key duplicated lifecycle side effects: %+v %+v", a, b)
 	}
 	p.TargetStatus = "cancelled"

@@ -17,7 +17,6 @@ const inputSchema = z.discriminatedUnion("action", [
   z.object({ ...base, action: z.literal("alert"), body: adminAlertChangeSchema }),
   z.object({ ...base, action: z.literal("collaboration_gate"), body: z.union([
     z.strictObject({ action: z.enum(["open_creation", "close_creation"]), reason }),
-    z.strictObject({ action: z.literal("open_execution"), expectedExecutionEpoch: adminVersionSchema, reason }),
   ]) }),
 ]);
 const collaborationInputSchema = z.strictObject({
@@ -50,7 +49,9 @@ function readDrafts(scope: AdminControlDraftScope, id: string): StoredDraft[] {
     for (const key of storage.keys().filter(key => key.startsWith(targetPrefix(scope, id)))) {
       const raw = storage.getItem(key);
       if (raw === null) continue;
-      const draft = draftSchema.parse(JSON.parse(raw));
+      const original: unknown = JSON.parse(raw);
+      if (z.object({ input: z.object({ action: z.literal("collaboration_gate"), body: z.object({ action: z.literal("open_execution") }) }) }).safeParse(original).success) continue;
+      const draft = draftSchema.parse(original);
       if (draftKey(draft.scope, draft.input) !== key) throw new AdminControlDraftError();
       drafts.push(draft);
     }

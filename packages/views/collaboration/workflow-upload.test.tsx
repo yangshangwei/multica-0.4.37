@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,7 +26,7 @@ it("keeps Cancel upload operable while the result dialog is locked against dismi
   const issue = { ...parsed, handler: parsed.creator, ai_policy: "manual" as const,
     delivery: { current: null, latest: null, has_history: false }, write_context: { participant_epoch: "2", account_epoch: "3" }, capabilities: { ...parsed.capabilities, complete: true } };
   const scope = collaborationScope(issue.creator.user_id);
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] })))));
   upload.stage.mockImplementation((_client: unknown, _scope: unknown, form: CollaborationDeliveryForm, requestId: string) => Promise.resolve({
     scope: form.scope, draftId: form.draftId, kind: "upload", requestId, createdAt: Date.now(),
     file: { name: "notes.txt", type: "text/plain", size: 5, sha256: "0".repeat(64) },

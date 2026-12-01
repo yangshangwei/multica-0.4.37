@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/server/collaboration-human-delivery.md", "reason": "Current human-only contract and retirement"}
+{"file": ".trellis/spec/server/collaboration-delivery.md", "reason": "Exact results and human decisions"}
+{"file": ".trellis/spec/web/frontend/e2e-run-environment.md", "reason": "Production runtime identity and password accounts"}
+{"file": ".trellis/spec/server/development-fixtures.md", "reason": "Retained data boundary"}
+{"file": ".trellis/spec/views/frontend/collaboration-detail.md", "reason": "Actual workflow UI contract"}

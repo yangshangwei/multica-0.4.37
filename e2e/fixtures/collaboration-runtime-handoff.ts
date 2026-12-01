@@ -3,8 +3,18 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { expect, type Page } from "@playwright/test";
 import type { CollaborationComment, CollaborationCommentReceipt, CollaborationComments, CollaborationIssue,
-  CollaborationOperation, CollaborationRunHandoff, CollaborationRunRecords } from "@multica/core/collaboration";
+  CollaborationOperation, CollaborationRunRecords } from "@multica/core/collaboration";
 import { seedOfflineHandoff, type HandoffActor } from "./collaboration-offline-handoff";
+
+export interface RetainedRunHandoff {
+  issue_id: string;
+  run_id: string;
+  mode: string;
+  authority: { handler_id: string };
+  handoff: { purpose: string; from_id: string; to_id: string };
+  results: { items: { run_id: string; result_state: string; source_kind: string; final_answer_state: string }[] };
+  memory: { base_version: string; version: string; availability: string };
+}
 
 function observations(issue: CollaborationIssue) {
   if (!issue.write_context) throw new Error("The fixture needs current human write authority");
@@ -16,7 +26,7 @@ function observations(issue: CollaborationIssue) {
  * is seeded, following collaboration-records.ts; this proves authorized HTTP/UI
  * projection, not checkpoint ingestion, provider execution, or termination proof.
  */
-export async function seedRuntimeHandoff(options: { olderComments?: number; observedThrough?: number | null } = {}) {
+export async function seedRetainedHistory(options: { olderComments?: number; observedThrough?: number | null } = {}) {
   const fixture = await seedOfflineHandoff();
   const root = `/api/collaboration/issues/${fixture.issueId}`;
   const before = await fixture.creator.client.requestJSON<CollaborationIssue>(root);
@@ -36,6 +46,7 @@ export async function seedRuntimeHandoff(options: { olderComments?: number; obse
         expected_account_epoch: commentInput.expected_account_epoch },
     });
     expect(receipt.targets).toEqual([]);
+    if (!receipt.comment_id) throw new Error("Human comment must persist its original receipt");
     return receipt.comment_id;
   };
   const olderCommentIds: string[] = [];
@@ -48,6 +59,7 @@ export async function seedRuntimeHandoff(options: { olderComments?: number; obse
   expect(Buffer.byteLength(longContent)).toBeLessThanOrEqual(65_536);
   const longCommentId = await postComment(longContent);
 
+  if (!issue.session) throw new Error("Retained history requires the human event session");
   const sessionId = issue.session.id;
   const targetId = randomUUID(), channelId = randomUUID(), batchId = randomUUID(), commandId = randomUUID(), groupId = randomUUID();
   const leaderId = randomUUID(), memberId = randomUUID(), runtimeId = randomUUID(), grantId = randomUUID();
@@ -101,7 +113,7 @@ export async function seedRuntimeHandoff(options: { olderComments?: number; obse
 
   const handoffPath = `${root}/runs/${runId}/handoff?execution_view_version=6`;
   const recordsPath = `${root}/runs/${runId}/records?execution_view_version=6`;
-  const handoff = await fixture.recipient.client.requestJSON<CollaborationRunHandoff>(handoffPath);
+  const handoff = await fixture.recipient.client.requestJSON<RetainedRunHandoff>(handoffPath);
   const records = await fixture.recipient.client.requestJSON<CollaborationRunRecords>(recordsPath);
   expect(handoff).toMatchObject({ issue_id: fixture.issueId, run_id: runId, mode: "live",
     authority: { handler_id: fixture.recipient.id }, handoff: { purpose: "transfer", from_id: fixture.creator.id, to_id: fixture.recipient.id } });
@@ -112,30 +124,18 @@ export async function seedRuntimeHandoff(options: { olderComments?: number; obse
     longCommentId, longContent, olderCommentIds, totalComments: olderCommentIds.length + 1, handoffPath, recordsPath, handoff, records,
     path: `${fixture.accountPath}#run-${runId}` };
 }
-export type RuntimeHandoffFixture = Awaited<ReturnType<typeof seedRuntimeHandoff>>;
+export type RetainedHistoryFixture = Awaited<ReturnType<typeof seedRetainedHistory>>;
 
-export async function assertRuntimeHandoff(page: Page, fixture: RuntimeHandoffFixture) {
+export async function assertHumanHistory(page: Page, fixture: RetainedHistoryFixture) {
   await expect(page.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
-  const records = page.locator(`[id="run-${fixture.runId}"]`).getByRole("region", { name: "Run records", exact: true });
-  const handoff = records.getByRole("region", { name: "Handoff context", exact: true });
-  await expect(handoff).toBeVisible();
-  await expect(handoff.getByText("Current source context.", { exact: true })).toBeVisible();
-  await expect(handoff.getByText(fixture.handoffNote, { exact: true })).toBeVisible();
-  await expect(handoff.getByText(fixture.priorResult, { exact: true })).toBeVisible();
-  await expect(handoff.getByText("No result recorded", { exact: true })).toBeVisible();
-  await expect(handoff.getByText("Earlier reasons were not recorded.", { exact: true })).toBeVisible();
-  const handler = handoff.locator("dl > div").filter({ has: page.getByText("Handler", { exact: true }) }).locator("dd");
-  await expect(handler).toContainText(fixture.recipient.name);
-  await expect(handler).toContainText(fixture.recipient.id);
-  await expect(records.getByText(fixture.observedThrough === null ? "Retained 2 messages. The remaining recording is unknown."
-    : `Retained 2 of ${fixture.observedThrough} observed messages.`, { exact: true })).toBeVisible();
-  await expect(records.getByText("Partial recording", { exact: true })).toBeVisible();
-  await expect(records.getByText(fixture.input, { exact: true })).toBeVisible();
-  for (const body of fixture.checkpointBodies) await expect(records.getByText(body, { exact: true })).toBeVisible();
-  return { records, handoff };
+  await expect(page.locator("#description")).toBeFocused();
+  await expect(page.getByRole("region", { name: "Run records", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Handoff context", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Execution", exact: true })).toHaveCount(0);
+  return page.locator("#description");
 }
 
-export async function recoverLongComment(page: Page, fixture: RuntimeHandoffFixture) {
+export async function recoverLongComment(page: Page, fixture: RetainedHistoryFixture) {
   // The heading now sits in its own row; the whole discussion section holds the range and paging.
   const comments = page.locator("#discussion");
   await expect(comments.getByRole("heading", { name: "Comments", exact: true })).toBeVisible();
@@ -159,13 +159,13 @@ export async function recoverLongComment(page: Page, fixture: RuntimeHandoffFixt
   return { comments, comment, full };
 }
 
-export async function readCommentPage(fixture: RuntimeHandoffFixture, cursor?: string) {
+export async function readCommentPage(fixture: RetainedHistoryFixture, cursor?: string) {
   const query = new URLSearchParams({ limit: "50", max_bytes: "65536" });
   if (cursor) query.set("cursor", cursor);
   return fixture.recipient.client.requestJSON<CollaborationComments>(`${fixture.root}/comments?${query}`);
 }
 
-export async function removeRuntimeRecipient(fixture: RuntimeHandoffFixture, actor: HandoffActor = fixture.creator) {
+export async function removeHistoryRecipient(fixture: RetainedHistoryFixture, actor: HandoffActor = fixture.creator) {
   const current = await actor.client.requestJSON<CollaborationIssue>(fixture.root);
   return actor.client.requestJSON<CollaborationOperation>(`${fixture.root}/participants/${fixture.recipient.id}/remove`, {
     method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: observations(current),

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient, ApiError } from "./client";
 import type { CollaborationRecipientInput } from "../collaboration/schema";
@@ -40,7 +41,7 @@ it.each([
   setCurrentWorkspace("unrelated-workspace", userId);
   const info = vi.fn();
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(data));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   client.setToken("test-only-token");
   const controller = new AbortController();
@@ -67,13 +68,13 @@ it.each([
   { input: { kind: "email", value: "PRIVATE_EMAIL", sourceWorkspaceId } satisfies CollaborationRecipientInput, data: response },
   { input: { kind: "email", value: "PRIVATE_EMAIL", sourceWorkspaceId } satisfies CollaborationRecipientInput, data: { ...response, issue_id: null, source_workspace_id: userId } },
 ])("rejects a response that belongs to a different lookup context", async ({ input, data }) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(data)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse(data))));
   await expect(new ApiClient("https://api.example.test").resolveCollaborationRecipient(input)).resolves.toBeNull();
 });
 
 it("refuses missing, mixed or null lookup contexts before sending a request", async () => {
   const fetchMock = vi.fn();
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   // @ts-expect-error Exercise callers that bypass the exclusive context type.
   await expect(client.resolveCollaborationRecipient({ ...issueInput, sourceWorkspaceId })).rejects.toThrow("exactly one context");
@@ -89,7 +90,7 @@ it("binds a user-ID confirmation to the originally requested UUID", async () => 
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(jsonResponse(response))
     .mockResolvedValueOnce(jsonResponse({ ...response, recipient: { ...response.recipient, user_id: matchedId } }));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   const input: CollaborationRecipientInput = { kind: "user_id", value: ` ${matchedId.toUpperCase()} `, issueId };
   await expect(client.resolveCollaborationRecipient(input)).resolves.toBeNull();
@@ -99,7 +100,7 @@ it("binds a user-ID confirmation to the originally requested UUID", async () => 
 
 it("does not reinterpret an in-flight lookup when its caller changes context", async () => {
   const pending = deferred<Response>();
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(pending.promise));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(pending.promise)));
   const input = { ...issueInput };
   const result = new ApiClient("https://api.example.test").resolveCollaborationRecipient(input);
   input.issueId = userId;
@@ -111,9 +112,9 @@ it.each(["invalid json", "invalid summary"])("returns unavailable for %s without
   const warn = vi.fn();
   const info = vi.fn();
   setSchemaLogger({ ...noopLogger, warn });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(format === "invalid json"
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(format === "invalid json"
     ? new Response("PRIVATE_JSON")
-    : jsonResponse({ ...response, recipient: { ...response.recipient, user_id: "PRIVATE_USER" } })));
+    : jsonResponse({ ...response, recipient: { ...response.recipient, user_id: "PRIVATE_USER" } }))));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   await expect(client.resolveCollaborationRecipient(issueInput)).resolves.toBeNull();
   expect(warn).toHaveBeenCalledOnce();
@@ -129,7 +130,7 @@ it.each([
   const error = vi.fn();
   const warn = vi.fn();
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: "PRIVATE_ERROR", code }, status, { "Retry-After": "12" }));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, error, warn } });
   const result = client.resolveCollaborationRecipient(issueInput);
   await expect(result).rejects.toBeInstanceOf(ApiError);
@@ -143,7 +144,7 @@ it.each(["account", "server", "caller"])("discards recipient confirmation after 
   const parsing = deferred<void>();
   const pendingResponse = new Response();
   vi.spyOn(pendingResponse, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(pendingResponse));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(pendingResponse)));
   const client = new ApiClient("https://api.example.test");
   client.setToken("first-account");
   const controller = new AbortController();
@@ -159,7 +160,7 @@ it.each(["account", "server", "caller"])("discards recipient confirmation after 
 it.each([401, 403])("does not let an old recipient %s reject a newer login", async (status) => {
   const pending = deferred<Response>();
   const onUnauthorized = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(pending.promise));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(pending.promise)));
   const client = new ApiClient("https://api.example.test", { onUnauthorized });
   client.setToken("first-account");
   const result = expect(client.resolveCollaborationRecipient(issueInput)).rejects.toMatchObject({ name: "AbortError" });

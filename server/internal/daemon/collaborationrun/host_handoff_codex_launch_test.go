@@ -5,13 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
-	"testing"
-	"time"
-
-	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 func init() {
@@ -114,80 +109,4 @@ func runLaunchHandoffCodexFixture(mode string) int {
 		return 61
 	}
 	return 0
-}
-
-func TestHostHandoffLaunchCodexBindsActualTurnAcrossInternalFallback(t *testing.T) {
-	for _, mode := range []string{"resume_rejected", "catalog_retry"} {
-		t.Run(mode, func(t *testing.T) {
-			h := newLaunchHandoffFixture(t, "result")
-			// The production helper seeds a private Codex home from this
-			// disposable configuration source, never the user's account.
-			t.Setenv("CODEX_HOME", t.TempDir())
-			t.Setenv("COLLAB_HOST_TEST_MODE", "")
-			t.Setenv("COLLAB_HANDOFF_CODEX_MODE", mode)
-			t.Setenv("COLLAB_HANDOFF_CODEX_COUNTER", filepath.Join(t.TempDir(), "attempts"))
-			h.runner.Host.Config.Provider = "codex"
-			h.runner.Host.Options.SemanticInactivityTimeout = 100 * time.Millisecond
-			h.runner.Host.Options.HandshakeTimeout = time.Second
-			caps, err := h.runner.Host.Config.Capabilities()
-			if err != nil {
-				t.Fatal(err)
-			}
-			digest, err := protocol.CollaborationRuntimeCapabilityDigest(caps)
-			if err != nil {
-				t.Fatal(err)
-			}
-			h.request.CapabilityDigest = digest
-			h.claim.Preparation.Host, h.claim.Preparation.Provider, h.claim.Preparation.CapabilityDigest = caps.Host, caps.Provider, digest
-			if err := protocol.SealCollaborationPreparation(h.claim.Preparation); err != nil {
-				t.Fatal(err)
-			}
-			// Initialize the private root before fixture-created descendants so
-			// Windows inherits the production ACL rather than the temp-root ACL.
-			if err := h.runner.Host.Probe(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			seedHostResume(t, h.hostRunFixture)
-			key, err := hostSessionKey(h.claim)
-			if err != nil {
-				t.Fatal(err)
-			}
-			sessions := filepath.Join(h.runner.Host.Directory, key, "codex-home", "sessions")
-			if err := os.MkdirAll(sessions, 0700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(sessions, "rollout-2026-10-31T00-00-00-"+hostFixtureSession+".jsonl"), []byte("{}\n"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			if err := h.runner.Run(t.Context(), h.claim.Identity.RunID, h.request); err != nil {
-				t.Fatal(err)
-			}
-			turns := h.starts(t)
-			want := 1
-			if mode == "catalog_retry" {
-				want = 2
-			}
-			if len(turns) != want || len(h.bindings) != want || len(h.snapshots) != 1 {
-				t.Fatalf("turns=%d bindings=%d snapshots=%d", len(turns), len(h.bindings), len(h.snapshots))
-			}
-			for i, turn := range turns {
-				prompt, ok := turn["prompt"].(string)
-				if !ok || h.bindings[i].PromptSHA256 != protocol.CollaborationHandoffHash(prompt) {
-					t.Fatalf("launch %d bound hash differs from actual Codex turn/start input", i+1)
-				}
-				if !strings.Contains(prompt, hostHandoffContinuityGuidance) || strings.HasPrefix(prompt, hostContinuityNotice) {
-					t.Fatal("continuity was appended after binding or falsely declared before live resume failure")
-				}
-				if !strings.Contains(prompt, h.envelope.Sources[1].Content) {
-					t.Fatal("Codex did not receive its assignment")
-				}
-			}
-			if want == 2 && (h.bindings[0].AttemptNonce == h.bindings[1].AttemptNonce || h.bindings[0].SnapshotID != h.bindings[1].SnapshotID) {
-				t.Fatal("internal retry lost separate launch identity or reused a new snapshot")
-			}
-			if len(h.proofs) != 1 || len(h.proofs[0].Launches) != want {
-				t.Fatal("internal retries lost original termination proof")
-			}
-		})
-	}
 }

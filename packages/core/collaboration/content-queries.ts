@@ -1,7 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getApi } from "../api";
 import { collaborationKeys, protectCollaborationRead, type CollaborationScope } from "./access";
-import type { CollaborationPreviewInput } from "./content-schema";
 import type { CollaborationNotificationView } from "./notification-view";
 import { withQueryAccessBoundary } from "../query-access";
 
@@ -57,13 +56,6 @@ export function collaborationNotificationsOptions(client: QueryClient, scope: Co
   });
 }
 
-export function useCollaborationCommentPreview(scope: CollaborationScope, issueId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationKey: [...collaborationKeys.issue(scope, issueId), "comment-preview"], retry: false, networkMode: "always",
-    mutationFn: (input: CollaborationPreviewInput) => protectCollaborationRead(client, scope, issueId, () => getApi().previewCollaborationComment(issueId, input)),
-  });
-}
 
 export function useUpdateCollaborationNotification(scope: CollaborationScope) {
   const client = useQueryClient();

@@ -495,7 +495,6 @@ func init() {
 	issueCmd.AddCommand(issueSearchCmd)
 
 	issueCommentCmd.AddCommand(issueCommentListCmd)
-	issueCommentCmd.AddCommand(issueCommentContentCmd)
 	issueCommentCmd.AddCommand(issueCommentAddCmd)
 	issueCommentCmd.AddCommand(issueCommentReceiptCmd)
 	issueCommentCmd.AddCommand(issueCommentUpdateCmd)

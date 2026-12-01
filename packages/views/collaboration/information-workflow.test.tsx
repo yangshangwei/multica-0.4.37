@@ -1,9 +1,10 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope, parseCollaborationIssue, readCollaborationDrafts } from "@multica/core/collaboration";
+import { collaborationScope, parseCollaborationIssue, prepareCollaborationAction, readCollaborationDrafts, saveCollaborationDraft } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationWorkflow } from "./workflow";
@@ -31,10 +32,10 @@ function informationIssue(repair: boolean, patch: Record<string, unknown> = {}) 
   if (!value) throw new Error("Invalid shared information fixture");
   return value;
 }
-function mount(repair: boolean, issue = informationIssue(repair)) {
+function mount(repair: boolean, issue = informationIssue(repair), embedded = false) {
   setApiInstance(new ApiClient("https://server.example"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
-  return renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(actor)} issue={issue} /></QueryClientProvider>);
+  return renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(actor)} issue={issue} embedded={embedded} /></QueryClientProvider>);
 }
 async function selectRecipient(user: ReturnType<typeof userEvent.setup>, form: HTMLElement) {
   await user.click(within(form).getByRole("button", { name: "Recipient" }));
@@ -44,14 +45,14 @@ function recipientPage() { return { issue_id: collaborationIssueFixture.id, sour
   scope: "related", source_member: false, recent: [], next_cursor: null,
   recipients: [{ user_id: recipient, name: "Information recipient", avatar_url: "", external: null }] }; }
 
-it("requires and sends the four managed information fields without changing the zoned ETA", async () => {
+it("requires the managed information fields and submits the selected local time as an instant", async () => {
   const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: "blocked", options: [{ key: "blocked", name: "Blocked", category: "blocked" }] });
     if (url.pathname.endsWith("recipients/search")) return json(recipientPage());
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_requested", collaboration_revision: "9007199254740994" });
     throw new Error(`Unexpected shared test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(false); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Request information" }));
   const form = screen.getByRole("form", { name: "Request information" });
@@ -61,14 +62,52 @@ it("requires and sends the four managed information fields without changing the 
   expect(confirm).toBeDisabled();
   fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "Verify the original receipt" } });
   expect(confirm).toBeDisabled();
-  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "2026-11-20T18:00:00.123456+08:00" } });
+  const estimate = within(form).getByLabelText("Estimated resolution time");
+  expect(estimate).toHaveAttribute("type", "datetime-local");
+  fireEvent.change(estimate, { target: { value: "2026-11-20T18:00" } });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.change(estimate, { target: { value: "" } });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(estimate, { target: { value: "2026-11-20T18:00" } });
   await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
   await screen.findByText("Action confirmed.");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   const writes = fetch.mock.calls.filter(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"));
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({ purpose: "information", target_user_id: recipient, note: "Need the original receipt",
-    unblock_condition: "Verify the original receipt", estimated_resolution_at: "2026-11-20T18:00:00.123456+08:00" });
+    unblock_condition: "Verify the original receipt", estimated_resolution_at: new Date(2026, 10, 20, 18, 0).toISOString() });
+});
+
+it("keeps a restored zoned estimate unchanged when resubmitting after a conflict", async () => {
+  const originalEstimate = "2026-11-20T18:00:30.123456+08:00";
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: "blocked", options: [{ key: "blocked", name: "Blocked", category: "blocked" }] });
+    if (url.pathname.includes("/operations/")) return json({ status: 409, code: "information_context_changed", collaboration_revision: "9007199254740994" });
+    if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_requested", collaboration_revision: "9007199254740995" });
+    throw new Error(`Unexpected restored estimate test path ${url.pathname}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  setApiInstance(new ApiClient("https://server.example"));
+  const issue = informationIssue(false);
+  saveCollaborationDraft(prepareCollaborationAction(collaborationScope(actor), issue, "00000000-0000-4000-8000-000000000008", {
+    action: "request_information", targetUserId: issue.handler.user_id, expectedStatus: "blocked", statusOptionsVersion: "b".repeat(64),
+    note: "Keep the original request", unblockCondition: "Verify the original receipt", estimatedResolutionAt: originalEstimate,
+  }));
+  mount(false, issue);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Check original result" }));
+  const form = await screen.findByRole("form", { name: "Request information" });
+  expect(within(form).getByLabelText("Estimated resolution time")).toHaveAttribute("type", "datetime-local");
+  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await user.click(confirm);
+  await screen.findByText("Action confirmed.");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  const writes = fetch.mock.calls.filter(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/handoffs"));
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0]?.[1]?.body)).estimated_resolution_at).toBe(originalEstimate);
 });
 
 it("requires explicit repair basis, status and recipient before one atomic repair", async () => {
@@ -80,7 +119,7 @@ it("requires explicit repair basis, status and recipient before one atomic repai
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_repaired", collaboration_revision: "9007199254740994",
       information_repair_confirmation: { repair_handoff_id: repairId, prior_active_request_id: null, status: "todo", handler_user_id: recipient, superseded_count: "0" } });
     throw new Error(`Unexpected shared test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(true); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
   const form = screen.getByRole("form", { name: "Repair information block" });
@@ -119,7 +158,7 @@ it("wires pending repair with closed generic capabilities to one explicit creato
     if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_repaired", collaboration_revision: "9007199254740994",
       information_repair_confirmation: { repair_handoff_id: repairId, prior_active_request_id: null, status: "in_review", handler_user_id: actor, superseded_count: "0" } });
     throw new Error(`Unexpected pending repair test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const pending = informationIssue(true, { delivery: { current: submission, latest: submission, has_history: true } });
   mount(true, pending); const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
@@ -161,7 +200,7 @@ it("preserves the original repair after a recovered refusal and requires an expl
         repair_handoff_id: repairId, prior_active_request_id: null, status: "in_review", handler_user_id: actor, superseded_count: "0" } });
     }
     throw new Error(`Unexpected retained repair test path ${url.pathname}`);
-  }); vi.stubGlobal("fetch", fetch);
+  }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const user = userEvent.setup(); const initial = mount(true);
   await user.click(screen.getByRole("button", { name: "Repair information block" }));
   let form = screen.getByRole("form", { name: "Repair information block" });
@@ -199,4 +238,166 @@ it("preserves the original repair after a recovered refusal and requires an expl
   expect(writes).toHaveLength(2);
   expect(JSON.parse(String(writes[1]?.[1]?.body))).toMatchObject({ target_user_id: actor, expected_status: "in_review", information_repair: {
     context_version: pendingContext.context_version, active_request_id: null, basis: { kind: "pending_submission", submission_id: submissionId, submission_event_id: submissionEventId } } });
+});
+
+function mockInformationForm() {
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: "blocked", options: [{ key: "blocked", name: "Blocked", category: "blocked" }] });
+    if (url.pathname.endsWith("recipients/search")) return json(recipientPage());
+    if (url.pathname.endsWith("handoffs") && init?.method === "POST") return json({ code: "information_requested", collaboration_revision: "9007199254740994" });
+    throw new Error(`Unexpected information form path ${url.pathname}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  return fetch;
+}
+
+it("keeps optional-pair guidance visible and explains missing requirements as fields change", async () => {
+  mockInformationForm();
+  mount(false, informationIssue(false, { information_workflow: undefined }));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  await selectRecipient(user, form);
+  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(within(form).getByText(/If supplied, enter/)).toBeVisible();
+  const partialEstimate = within(form).getByLabelText("Estimated resolution time");
+  Object.defineProperty(partialEstimate, "validity", { configurable: true, value: { badInput: true } });
+  fireEvent.input(partialEstimate, { target: { value: "" } });
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAccessibleDescription(/Estimated resolution time/);
+  Object.defineProperty(partialEstimate, "validity", { configurable: true, value: { badInput: false } });
+  fireEvent.input(partialEstimate, { target: { value: "" } });
+  expect(confirm).toBeEnabled();
+  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "Receipt verified" } });
+  expect(within(form).getByText(/Reason, unblock condition and estimated resolution time are required together/)).toBeVisible();
+  expect(within(form).getByLabelText("Reason")).toBeRequired();
+  expect(within(form).getByLabelText("Estimated resolution time")).toBeRequired();
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAccessibleDescription(/Reason.*Estimated resolution time/);
+  fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Need receipt" } });
+  expect(confirm).toHaveAccessibleDescription(/Estimated resolution time/);
+  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "2026-12-02T09:00" } });
+  expect(confirm).toBeEnabled();
+  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: " " } });
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAccessibleDescription(/Unblock condition/);
+  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "" } });
+  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "" } });
+  expect(confirm).toBeEnabled();
+  expect(within(form).getByLabelText("Note")).not.toBeRequired();
+  expect(within(form).getByText(/If supplied, enter/)).toBeVisible();
+});
+
+it.each(["Close", "Escape", "X", "backdrop"])("protects edited information when dismissed with %s", async method => {
+  const fetch = mockInformationForm();
+  mount(false); const user = userEvent.setup();
+  const opener = screen.getByRole("button", { name: "Request information" });
+  await user.click(opener);
+  const form = screen.getByRole("form", { name: "Request information" });
+  fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Keep this unsent request" } });
+  if (method === "Close") await user.click(within(form).getByRole("button", { name: "Close" }));
+  else if (method === "Escape") await user.keyboard("{Escape}");
+  else if (method === "X") await user.click(screen.getByRole("dialog", { name: "Request information" }).querySelector<HTMLButtonElement>("[data-slot=dialog-close]")!);
+  else await user.click(document.querySelector<HTMLElement>("[data-slot=dialog-overlay]")!);
+  const guard = await screen.findByRole("alertdialog", { name: "Discard this information request?" });
+  const keep = within(guard).getByRole("button", { name: "Continue editing" });
+  await waitFor(() => expect(keep).toHaveFocus());
+  if (method === "Escape") await user.keyboard("{Escape}");
+  else await user.click(keep);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("form", { name: "Request information" })).toBe(form);
+  expect(within(form).getByLabelText("Reason")).toHaveValue("Keep this unsent request");
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard and close" }));
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  await user.click(opener);
+  expect(screen.getByLabelText("Reason")).toHaveValue("");
+});
+
+it("closes a pristine request directly but protects a recipient-only edit and partial date input", async () => {
+  mockInformationForm(); mount(false); const user = userEvent.setup();
+  const opener = screen.getByRole("button", { name: "Request information" });
+  await user.click(opener); await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  await user.click(opener);
+  let form = screen.getByRole("form", { name: "Request information" });
+  await selectRecipient(user, form);
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard and close" }));
+  await user.click(opener);
+  form = screen.getByRole("form", { name: "Request information" });
+  fireEvent.input(within(form).getByLabelText("Estimated resolution time"), { target: { value: "" } });
+  await user.keyboard("{Escape}");
+  expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+});
+
+it.each(["issue", "account", "apiScope", "permission"])("drops private input and the discard prompt when %s changes", async kind => {
+  mockInformationForm(); const initial = informationIssue(false); const view = mount(false, initial); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Private unsent information" } });
+  await user.keyboard("{Escape}");
+  expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  const next = kind === "issue" ? { ...initial, id: recipient } : kind === "permission" ? { ...initial, capabilities: { ...initial.capabilities, request_information: false } } : initial;
+  const scope = kind === "account" ? { ...collaborationScope(actor), userId: recipient } : kind === "apiScope" ? { ...collaborationScope(actor), apiScope: "new-session" } : collaborationScope(actor);
+  view.rerender(<QueryClientProvider client={clients[clients.length - 1]!}><CollaborationWorkflow scope={scope} issue={next} /></QueryClientProvider>);
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(screen.queryByDisplayValue("Private unsent information")).not.toBeInTheDocument();
+});
+
+it("does not treat searching for a recipient as an unsent field edit", async () => {
+  mockInformationForm(); mount(false); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  await user.click(within(form).getByRole("button", { name: "Recipient" }));
+  await user.type(screen.getByRole("combobox"), "Information");
+  await user.keyboard("{Escape}");
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+});
+
+it("closes an unknown submitted request without claiming its retained operation is discarded", async () => {
+  const fetch = mockInformationForm();
+  fetch.mockImplementation(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("status-options")) return json({ action: "request_information", status_options_version: "b".repeat(64), default_status: "blocked", options: [{ key: "blocked", name: "Blocked", category: "blocked" }] });
+    if (url.pathname.endsWith("recipients/search")) return json(recipientPage());
+    if (url.pathname.endsWith("handoffs") && init?.method === "POST") throw new TypeError("Response lost");
+    throw new Error(`Unexpected unknown operation path ${url.pathname}`);
+  });
+  mount(false); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  await selectRecipient(user, form);
+  fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Need receipt" } });
+  fireEvent.change(within(form).getByLabelText("Unblock condition"), { target: { value: "Receipt verified" } });
+  fireEvent.change(within(form).getByLabelText("Estimated resolution time"), { target: { value: "2026-12-02T09:00" } });
+  await user.click(within(form).getByRole("button", { name: "Confirm" }));
+  await within(form).findByRole("button", { name: "Check original result" });
+  const scope = { ...collaborationScope(actor), issueId: collaborationIssueFixture.id };
+  const original = readCollaborationDrafts(scope);
+  expect(original).toHaveLength(1);
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(readCollaborationDrafts(scope)).toEqual(original);
+  expect(screen.getByRole("button", { name: "Check original result" })).toBeVisible();
+});
+
+it("uses the same discard guard inside an embedded workflow", async () => {
+  mockInformationForm(); mount(false, informationIssue(false), true); const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Request information" }));
+  const form = screen.getByRole("form", { name: "Request information" });
+  fireEvent.change(within(form).getByLabelText("Reason"), { target: { value: "Embedded unsent request" } });
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  const guard = await screen.findByRole("alertdialog");
+  await user.click(within(guard).getByRole("button", { name: "Continue editing" }));
+  expect(within(form).getByLabelText("Reason")).toHaveValue("Embedded unsent request");
+  await user.click(within(form).getByRole("button", { name: "Close" }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard and close" }));
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Request information" })).not.toBeInTheDocument());
 });

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"strconv"
 	"time"
 
@@ -38,12 +37,6 @@ func collaborationStageKind(kind string) bool {
 	default:
 		return false
 	}
-}
-
-// Stage writes that consume source authority retain the member-row fence.
-// A missing row alone does not refuse empty scope confirmations or returns.
-func collaborationStageSourceMemberKind(kind string) bool {
-	return kind == stageKindConfigureRoles || kind == stageKindDecideProposal || kind == stageKindConfirmScope || kind == stageKindRevoke || kind == stageKindCreateCode || kind == stageKindDecide || kind == stageKindAdvance
 }
 
 // CollaborationStageConfirmation is the closed, content-free confirmation of
@@ -172,11 +165,6 @@ func (c CollaborationStageConfirmation) valid(kind string) bool {
 	default:
 		return false
 	}
-}
-
-// stageMaterialization is the transient post-commit effect of one acceptance.
-type stageMaterialization struct {
-	issues []db.Issue
 }
 
 // collaborationStageState is the stage truth for one managed root, read under
@@ -308,97 +296,4 @@ func loadStageDetails(ctx context.Context, q *db.Queries, issue db.Issue, lifecy
 		}
 	}
 	return nil
-}
-
-// loadStage reads the managed-root state inside a workflow mutation. The shared
-// project lock keeps a concurrent policy revision out until this operation
-// commits; NOWAIT contention rolls the whole attempt back for the owner's retry.
-// A returned receipt is a stored refusal; nothing has been written.
-func (t *collaborationWorkflowTx) loadStage(ctx context.Context, expectedPolicyRevision int64) (*collaborationStageState, *CollaborationWorkflowReceipt, error) {
-	refuse := func(code string, status int) (*collaborationStageState, *CollaborationWorkflowReceipt, error) {
-		receipt := t.result(code, status)
-		return nil, &receipt, nil
-	}
-	issue := t.access.Issue
-	if !issue.ProjectID.Valid {
-		return refuse("stage_policy_disabled", http.StatusConflict)
-	}
-	if _, err := t.q.LockProjectForAssociationNowait(ctx, db.LockProjectForAssociationNowaitParams{ID: issue.ProjectID, WorkspaceID: issue.WorkspaceID}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return refuse("stage_policy_disabled", http.StatusConflict)
-		}
-		return nil, nil, err
-	}
-	var ready bool
-	if err := t.tx.QueryRow(ctx, collaborationStageReadinessSQL).Scan(&ready); err != nil {
-		return nil, nil, err
-	}
-	if !ready {
-		return nil, nil, collaborationError(http.StatusServiceUnavailable, "stage_schema_unavailable")
-	}
-	state := &collaborationStageState{}
-	policy, err := t.q.GetProjectStagePolicy(ctx, db.GetProjectStagePolicyParams{WorkspaceID: issue.WorkspaceID, ProjectID: issue.ProjectID})
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (!policy.Enabled || policy.Contract != collaboration.StageContract)) {
-		return refuse("stage_policy_disabled", http.StatusConflict)
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	if policy.Revision != expectedPolicyRevision {
-		return refuse("stage_policy_changed", http.StatusConflict)
-	}
-	state.policy = policy
-	if state.lastDisabled, err = t.q.GetProjectStagePolicyLastDisabled(ctx, db.GetProjectStagePolicyLastDisabledParams{WorkspaceID: issue.WorkspaceID, ProjectID: issue.ProjectID}); err != nil {
-		return nil, nil, err
-	}
-	if err = loadStageDetails(ctx, t.q, issue, t.access.LifecycleEpoch, state, true); err != nil {
-		return nil, nil, err
-	}
-	return state, nil, nil
-}
-
-// ensureStageTask creates the mutable head on the first successful write.
-func (t *collaborationWorkflowTx) ensureStageTask(ctx context.Context, state *collaborationStageState) error {
-	if state.taskExists {
-		return nil
-	}
-	if err := t.q.EnsureCollaborationStageTask(ctx, db.EnsureCollaborationStageTaskParams{IssueID: t.access.Issue.ID, WorkspaceID: t.access.Issue.WorkspaceID}); err != nil {
-		return err
-	}
-	task, err := t.q.LockCollaborationStageTask(ctx, t.access.Issue.ID)
-	if err != nil {
-		return err
-	}
-	state.task, state.taskExists = task, true
-	return nil
-}
-
-// stageClosed mirrors the ordinary workflow rule: a closed lifecycle accepts no
-// new stage fact. Reopening starts a new lifecycle that needs new confirmation.
-func (t *collaborationWorkflowTx) stageClosed() bool {
-	return collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" ||
-		!collaboration.NonterminalCategory(t.access.StatusCategory)
-}
-
-// stageRoleRefusal checks the configuration observation and the exact holder of
-// the required role. The actor's account, participation and epochs were already
-// rechecked by the workflow owner under its user locks.
-func (t *collaborationWorkflowTx) stageProductApproverRefusal(state *collaborationStageState, expectedRoleRevision int64) *CollaborationWorkflowReceipt {
-	var receipt CollaborationWorkflowReceipt
-	switch {
-	case state.role == nil:
-		receipt = t.result("stage_roles_unconfigured", http.StatusConflict)
-	case state.task.RoleRevision != expectedRoleRevision:
-		receipt = t.result("stage_roles_changed", http.StatusConflict)
-	case state.role.ProductApproverUserID != t.actor:
-		receipt = t.result("stage_role_required", http.StatusForbidden)
-	default:
-		return nil
-	}
-	return &receipt
-}
-
-func stageCredentialKind(ctx context.Context) string {
-	principal, _ := collaboration.PrincipalFromContext(ctx)
-	return string(principal.Kind)
 }

@@ -60,14 +60,6 @@ func decodeStageCode(candidate db.CollaborationStageCandidate) (stageCodeContent
 	return content, nil
 }
 
-func lockStageCodeEvidence(ctx context.Context, tx pgx.Tx) error {
-	// Same PR/link fence as M1, extended to current checks and integration trust.
-	// NOWAIT preserves root-before-child workflow ordering without a reverse wait.
-	_, err := tx.Exec(ctx, `LOCK TABLE github_pull_request, issue_pull_request, issue_vcs_pull_request, vcs_pull_request,
- github_pull_request_check_run, github_installation, vcs_connection IN SHARE MODE NOWAIT`)
-	return err
-}
-
 func loadStageCodeSource(ctx context.Context, q *db.Queries, workspace, child pgtype.UUID, ref CollaborationStageCodeRef, now time.Time) (CollaborationStageCodePullRequest, stageCodeSource, CollaborationStageObservedCI, error) {
 	pr := CollaborationStageCodePullRequest{Provider: ref.Provider, PullRequestID: util.UUIDToString(ref.PullRequestID)}
 	source := stageCodeSource{}

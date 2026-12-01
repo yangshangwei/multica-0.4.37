@@ -56,4 +56,11 @@ describe("ordinary completion API", () => {
     expect(result).not.toHaveProperty("evaluation_key");
     expect(result).not.toHaveProperty("issuer_credential");
   });
+  it("keeps ordinary revocations independent of the collaboration server marker", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => response(completionAuthorizationFixture()));
+    vi.stubGlobal("fetch", fetchMock);
+    await new ApiClient("https://api.example.test").revokeDeliveryCompletionAuthorization(ids.authorization, ids.key, "Withdraw ordinary approval", { workspaceId: ids.workspace, targetKind: "ordinary" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`https://api.example.test/api/delivery-completion-authorizations/${ids.authorization}/revocations`);
+  });
 });

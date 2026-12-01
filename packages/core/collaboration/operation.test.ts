@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { ApiClient, ApiError, setApiInstance } from "../api";
@@ -33,11 +34,11 @@ function setup() {
 it("persists the captured human intent before transport and waits for a receipt before invalidating", async () => {
   const { scope, issue, draft } = setup();
   client.setQueryData(collaborationKeys.issue(scope, issue.id), issue);
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async () => {
     expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
     expect(client.getQueryData(collaborationKeys.issue(scope, issue.id))).toEqual(issue);
     return json({ code: "transferred", collaboration_revision: "9007199254740994" });
-  }));
+  })));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toMatchObject({ code: "transferred" });
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
   expect(client.getQueryState(collaborationKeys.issue(scope, issue.id))?.isInvalidated).toBe(true);
@@ -57,7 +58,7 @@ it("waits for the active issue query to refresh before resolving a successful ac
   client.setQueryData(queryKey, issue);
   const unsubscribe = observer.subscribe(() => undefined);
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "transferred", collaboration_revision: "9007199254740994" }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   let settled = false;
   const result = executeCollaborationAction(client, scope, draft, false, storage).finally(() => { settled = true; });
   await vi.waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching"));
@@ -81,7 +82,7 @@ it("rejects a successful action if access changes during the issue refresh", asy
   });
   client.setQueryData(queryKey, issue);
   const unsubscribe = observer.subscribe(() => undefined);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ code: "transferred", collaboration_revision: "9007199254740994" })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ code: "transferred", collaboration_revision: "9007199254740994" }))));
   const result = executeCollaborationAction(client, scope, draft, false, storage);
   await vi.waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching"));
   clearCollaborationAccess(client, scope, issue.id);
@@ -95,7 +96,7 @@ it("keeps an unknown operation across recovery with the original key and payload
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(json({ code: "operation_not_found" }, 404))
     .mockResolvedValueOnce(json({ code: "transferred", collaboration_revision: "9007199254740994" }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   await executeCollaborationAction(client, scope, draft, true, storage);
@@ -106,7 +107,7 @@ it("keeps an unknown operation across recovery with the original key and payload
 it("fences a late human receipt after access loss without restoring private data", async () => {
   const { scope, issue, draft } = setup();
   let finish!: (value: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; }))));
   const pending = expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toMatchObject({ name: "AbortError" });
   clearCollaborationAccess(client, scope, issue.id);
   finish(json({ code: "transferred", collaboration_revision: "9007199254740994" }));
@@ -118,7 +119,7 @@ it("retires a durable refusal and keeps it refused when recovered through HTTP 2
   const { scope, draft } = setup();
   const receipt = { status: 409, code: "stale_revision", collaboration_revision: "9007199254740994" };
   const fetch = vi.fn().mockResolvedValueOnce(json(receipt, 409)).mockResolvedValueOnce(json(receipt));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toEqual(receipt);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
   await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toEqual(receipt);
@@ -128,7 +129,7 @@ it("settles any committed workflow refusal that carries its HTTP status", async 
   const { scope, draft } = setup();
   const receipt = { status: 409, code: "issue_closed", collaboration_revision: "9007199254740994" };
   const fetch = vi.fn().mockResolvedValueOnce(json({ ...receipt, error: "issue_closed" }, 409));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toEqual(receipt);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -139,7 +140,7 @@ it("retires an actual HTTP 409 stale-revision refusal without a body status", as
   const queryKey = collaborationKeys.issue(scope, issue.id);
   client.setQueryData(queryKey, issue);
   const fetch = vi.fn().mockResolvedValueOnce(json({ error: "stale_revision", code: "stale_revision", collaboration_revision: "9007199254740994" }, 409));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toEqual({
     status: 409, code: "stale_revision", collaboration_revision: "9007199254740994",
   });
@@ -154,7 +155,7 @@ it("settles a statusless stale-revision refusal from an original-key recovery re
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(json({ code: "operation_not_found" }, 404))
     .mockResolvedValueOnce(json({ error: "stale_revision", code: "stale_revision", collaboration_revision: "9007199254740994", private_note: "Never return this" }, 409));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toEqual({
@@ -185,7 +186,7 @@ it.each([
   const queryKey = collaborationKeys.issue(scope, issue.id);
   client.setQueryData(queryKey, issue);
   const fetch = vi.fn().mockResolvedValueOnce(json(body, status));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toMatchObject({ status });
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
   expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
@@ -195,14 +196,14 @@ it.each([
 it("does not interpret an untyped rejection as a confirmed refusal", async () => {
   const { scope, draft } = setup();
   const error = { status: 409, body: { code: "stale_revision", collaboration_revision: "2" } };
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(error));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockRejectedValueOnce(error)));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toBe(error);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
 });
 
 it("does not retire an obsolete-auth stale-revision response", async () => {
   const { scope, draft } = setup();
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new ApiError("Obsolete response", 409, "Conflict", { code: "stale_revision", collaboration_revision: "2" }, () => false)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockRejectedValueOnce(new ApiError("Obsolete response", 409, "Conflict", { code: "stale_revision", collaboration_revision: "2" }, () => false))));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toMatchObject({ status: 409, isStaleAuthResponse: true });
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
 });
@@ -211,7 +212,7 @@ it.each([401, 403, 404, 410])("clears protected data on HTTP %s even with a stal
   const { scope, issue, draft } = setup();
   const queryKey = collaborationKeys.issue(scope, issue.id);
   client.setQueryData(queryKey, issue);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ code: "stale_revision", collaboration_revision: "2" }, status)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ code: "stale_revision", collaboration_revision: "2" }, status))));
   await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toMatchObject({ status });
   expect(client.getQueryData(queryKey)).toBeUndefined();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
@@ -222,7 +223,7 @@ it("fences a late statusless stale-revision refusal after access loss", async ()
   const queryKey = collaborationKeys.issue(scope, issue.id);
   client.setQueryData(queryKey, issue);
   let finish!: (value: Response) => void;
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; }))));
   const pending = expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toMatchObject({ name: "AbortError" });
   clearCollaborationAccess(client, scope, issue.id);
   finish(json({ code: "stale_revision", collaboration_revision: "2" }, 409));
@@ -235,7 +236,7 @@ it("recovers content-free human outcomes after access loss without posting", asy
   const { scope, issue, draft } = setup();
   clearCollaborationAccess(client, scope, issue.id);
   const fetch = vi.fn().mockResolvedValueOnce(json({ status: 200, code: "participant_left", collaboration_revision: "9007199254740994" }));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toMatchObject({ code: "participant_left" });
   expect(fetch.mock.calls[0]?.[1]?.method ?? "GET").toBe("GET");
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
@@ -246,7 +247,7 @@ it("clears the protected issue when human operation recovery receives a fresh de
   const queryKey = collaborationKeys.issue(scope, issue.id);
   client.setQueryData(queryKey, issue);
   const fetch = vi.fn().mockResolvedValueOnce(json({ code: "forbidden" }, 403));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(executeCollaborationAction(client, scope, draft, true, storage)).rejects.toMatchObject({ status: 403 });
   expect(client.getQueryData(queryKey)).toBeUndefined();
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);

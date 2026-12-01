@@ -1,3 +1,4 @@
+import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -31,11 +32,23 @@ async function chooseMenuItem(name: string, id = commentId) {
   await userEvent.click(await screen.findByRole("menuitem", { name }));
 }
 
+it.each(["en", "zh-Hans"] as const)("keeps human author context without retired instruction permission in %s", async locale => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
+  const authored = { ...comment, author_authority: { role: "creator", can_submit_command: false, evaluated_at: timestamp } };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue}
+    comments={[authored]} onReply={vi.fn()} /></QueryClientProvider>, { locale });
+  const menu = within(await openMenu(commentId, locale === "en" ? "Comment actions" : "评论操作"));
+  expect(menu.getByText(locale === "en" ? "Current permissions" : "当前权限", { exact: true })).toBeInTheDocument();
+  expect(menu.getByText(locale === "en" ? "Creator" : "发起人", { exact: true })).toBeInTheDocument();
+  expect(menu.queryByText(/AI instruction|AI 指令/)).not.toBeInTheDocument();
+});
+
 // Core content-schema.test.ts owns malformed-summary and authority matrices.
 it.each(["en", "zh-Hans"] as const)("distinguishes a named Agent from a same-named person in %s without fetching Agent details", async locale => {
   setApiInstance(new ApiClient("https://comments.example"));
   const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const name = "Payment reviewer / 支付回归审核";
   const person = { ...comment, author: { ...issue.creator, name, external: true } };
   const agentComment = parseCollaborationComment({ ...comment, id: eventId, author_type: "agent", author: null,
@@ -73,10 +86,10 @@ it.each((["en", "zh-Hans"] as const).flatMap(locale => [undefined, "", "   "].ma
 it.each(["en", "zh-Hans"] as const)("uses the %s app locale for comment and history timestamps while preserving ISO values", async locale => {
   setApiInstance(new ApiClient("https://comments.example"));
   const editedAt = "2026-10-20T13:24:00Z";
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, comment_id: commentId, items: [{
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, comment_id: commentId, items: [{
     event_id: eventId, event_seq: "1", kind: "comment_edited", actor: issue.creator, created_at: editedAt,
     comment_revision: comment.comment_revision, before: "Earlier comment", after: comment.content,
-  }] }))));
+  }] })))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue}
     comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>, { locale });
   // Older than a week: a localized date, with the full time on hover.
@@ -92,7 +105,7 @@ it.each(["en", "zh-Hans"] as const)("uses the %s app locale for comment and hist
 it("loads a placeholder through the human detail route before exposing editing", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
   const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("attachments") ? { issue_id: actor, attachments: [] } : comment)));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const placeholder = { ...comment, content: "", content_state: "omitted" as const, content_bytes: 10000, can_edit: false };
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue} comments={[placeholder]} onReply={vi.fn()} /></QueryClientProvider>);
   await openMenu();
@@ -109,7 +122,7 @@ it("loads a placeholder through the human detail route before exposing editing",
 
 it("does not restore a different revision into a placeholder editor", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...comment, comment_revision: "9007199254740994", content: "Changed elsewhere" }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ ...comment, comment_revision: "9007199254740994", content: "Changed elsewhere" })))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue}
     comments={[{ ...comment, content: "", content_state: "omitted", content_bytes: 10000, can_edit: false }]} onReply={vi.fn()} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Load full text" }));
@@ -122,7 +135,7 @@ it("does not restore a different revision into a placeholder editor", async () =
 // Permission and original-key/version matrices live in core/comment-actions.test.ts.
 it("moves focus into the delete confirmation and back to the Comment actions trigger when it is dismissed", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] })))));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue} comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>);
   const user = userEvent.setup();
   // Edit and Delete are reachable only through the menu.
@@ -153,7 +166,7 @@ function closeMenusLikeChromium() {
 
 it("focuses the delete confirmation after a menu that keeps focus while it closes", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] })))));
   closeMenusLikeChromium();
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue} comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>);
   await chooseMenuItem("Delete comment");
@@ -184,7 +197,7 @@ it("keeps the author's edit after a conflict and requires an explicit new baseli
     return new Response(JSON.stringify({ status: 409, code: "stale_comment_revision", request_id: (init.headers as Record<string, string>)["Idempotency-Key"], action: "edit_comment",
       protocol_version: 2, issue_id: actor, comment_id: commentId, comment_revision: "9007199254740994", event_id: null, targets: [] }), { status: 409 });
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = (current = comment) => <QueryClientProvider client={client}><CollaborationCommentList scope={scope} issue={issue} comments={[current]} onReply={vi.fn()} /></QueryClientProvider>;
   const mounted = renderWithI18n(view());
   const user = userEvent.setup();
@@ -245,7 +258,7 @@ it("resolves a thread and removes only the viewer's reaction through dedicated a
   const fetch = vi.fn().mockImplementation(async (url: string, init: RequestInit) => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: commentId,
     request_id: (init.headers as Record<string, string>)["Idempotency-Key"], status: 200,
     action: url.endsWith("/resolve") ? "resolve" : "remove_reaction", emoji: url.endsWith("/resolve") ? null : "👍", code: url.endsWith("/resolve") ? "comment_resolved" : "reaction_removed" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={scope} issue={issue} comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Resolve thread" }));
   expect(await screen.findByText("Discussion updated.")).toBeInTheDocument();
@@ -259,12 +272,12 @@ it("keeps a recovered conflict editor visible when its comment is outside the lo
   setApiInstance(new ApiClient("https://comments.example"));
   const scope = collaborationScope(actor);
   saveCollaborationDraft(prepareCollaborationCommentChange(scope, issue, comment, eventId, { action: "edit", content: "Keep this older draft", attachmentIds: [] }));
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async (url: string) => {
     if (url.includes("attachments")) return new Response(JSON.stringify({ issue_id: actor, attachments: [] }));
     if (url.endsWith(`/comments/${commentId}`)) return new Response(JSON.stringify({ ...comment, content: "Newer content", comment_revision: "9007199254740994" }));
     return new Response(JSON.stringify({ status: 409, code: "stale_comment_revision", request_id: eventId, action: "edit_comment", protocol_version: 2,
       issue_id: actor, comment_id: commentId, comment_revision: "9007199254740994", event_id: null, targets: [] }));
-  }));
+  })));
   const mounted = renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={scope} issue={issue} comments={[]} onReply={vi.fn()} /></QueryClientProvider>);
   await userEvent.click(await screen.findByRole("button", { name: "Check original result" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Use latest version" })).toBeEnabled());
@@ -279,7 +292,7 @@ it("shows byte-limit feedback without losing pasted text or submitting an oversi
   setApiInstance(new ApiClient("https://comments.example"));
   const scope = collaborationScope(actor);
   const fetch = vi.fn().mockImplementation(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ issue_id: actor, attachments: [] })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={scope} issue={issue} comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>);
   await chooseMenuItem("Edit comment");
   // The closing menu must not take focus back from the form it opened.
@@ -305,7 +318,7 @@ it("confirms an older oversized refusal before unlocking its preserved input", a
     if (url.includes("attachments")) return new Response(JSON.stringify({ issue_id: actor, attachments: [] }));
     return new Response(JSON.stringify(refusal), { status: init.method === "PATCH" ? 400 : 200 });
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentList scope={scope} issue={issue} comments={[comment]} onReply={vi.fn()} /></QueryClientProvider>);
   expect(screen.getByLabelText("Edit comment text")).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Retry original request" }));
@@ -345,7 +358,7 @@ it.each(["en", "zh-Hans"] as const)("moves the author's permission context into 
   const menu = await openMenu(commentId, en ? "Comment actions" : "评论操作");
   expect(within(menu).getByText(en ? "Current permissions" : "当前权限")).toBeInTheDocument();
   expect(within(menu).getByText(en ? "Creator" : "发起人")).toBeInTheDocument();
-  expect(within(menu).getByText(en ? "Author can submit AI instructions now" : "作者当前可提交 AI 指令")).toBeInTheDocument();
+  expect(within(menu).queryByText(/AI instruction|AI 指令/)).not.toBeInTheDocument();
 });
 
 it("keeps one action row and prepares a result only from the explicit menu item", async () => {
@@ -374,7 +387,7 @@ it("marks only an edited comment and opens its history from that marker", async 
   const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ issue_id: actor, comment_id: commentId, items: [{
     event_id: eventId, event_seq: "1", kind: "comment_edited", actor: issue.creator, created_at: "2026-10-20T13:24:00Z",
     comment_revision: comment.comment_revision, before: "Earlier comment", after: comment.content }] })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(list([{ ...comment, updated_at: "2026-10-20T13:24:00Z" }, threadReply]));
   expect(within(row(replyId)).queryByRole("button", { name: "Edited" })).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
@@ -391,7 +404,7 @@ it("shows one Resolve control per unresolved thread and keeps the others in thei
   setApiInstance(new ApiClient("https://comments.example"));
   const fetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: replyId,
     request_id: (init.headers as Record<string, string>)["Idempotency-Key"], status: 200, action: "resolve", emoji: null, code: "comment_resolved" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(list([comment, threadReply]));
   expect(screen.getAllByRole("button", { name: "Resolve thread" })).toHaveLength(1);
   expect(within(row(commentId)).getByRole("button", { name: "Resolve thread" })).toBeEnabled();
@@ -406,7 +419,7 @@ it.each(["en", "zh-Hans"] as const)("folds an already resolved thread into one b
   const en = locale === "en";
   const fetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: commentId,
     request_id: (init.headers as Record<string, string>)["Idempotency-Key"], status: 200, action: "unresolve", emoji: null, code: "comment_unresolved" })));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const mounted = renderWithI18n(list([resolvedRoot, threadReply]), { locale });
   expect(row(commentId)).not.toBeVisible();
   expect(row(replyId)).not.toBeVisible();
@@ -429,8 +442,8 @@ it.each(["en", "zh-Hans"] as const)("folds an already resolved thread into one b
 
 it("keeps a thread open when it becomes resolved while the page is open", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  vi.stubGlobal("fetch", vi.fn().mockImplementation(async (_url: string, init: RequestInit) => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: commentId,
-    request_id: (init.headers as Record<string, string>)["Idempotency-Key"], status: 200, action: "resolve", emoji: null, code: "comment_resolved" }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(async (_url: string, init: RequestInit) => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: commentId,
+    request_id: (init.headers as Record<string, string>)["Idempotency-Key"], status: 200, action: "resolve", emoji: null, code: "comment_resolved" })))));
   const mounted = renderWithI18n(list([comment, threadReply]));
   await userEvent.click(screen.getByRole("button", { name: "Resolve thread" }));
   expect(await screen.findByText("Discussion updated.")).toBeInTheDocument();
@@ -448,8 +461,8 @@ it("keeps a resolved thread open while one of its requests is unconfirmed", asyn
   setApiInstance(new ApiClient("https://comments.example"));
   const scope = collaborationScope(actor);
   saveCollaborationDraft(prepareCollaborationDiscussion(scope, issue, eventId, { action: "add_reaction", commentId: replyId, emoji: "🎉" }));
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: replyId,
-    request_id: eventId, status: 200, action: "add_reaction", emoji: "🎉", code: "reaction_added" }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, comment_id: replyId,
+    request_id: eventId, status: 200, action: "add_reaction", emoji: "🎉", code: "reaction_added" })))));
   renderWithI18n(list([resolvedRoot, threadReply]));
   expect(row(replyId)).toBeVisible();
   expect(foldButton()).toHaveAttribute("aria-expanded", "true");
@@ -463,7 +476,7 @@ it("keeps a resolved thread open while one of its requests is unconfirmed", asyn
 
 it("hides a folded thread without discarding an unsent edit inside it", async () => {
   setApiInstance(new ApiClient("https://comments.example"));
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] })))));
   renderWithI18n(list([resolvedRoot, threadReply]));
   await userEvent.click(foldButton());
   await chooseMenuItem("Edit comment", replyId);

@@ -130,7 +130,7 @@ func (s *CollaborationService) StatusOptions(ctx context.Context, issueID pgtype
 	if err != nil {
 		return CollaborationStatusOptions{}, err
 	}
-	if action == "submit_acceptance" && access.Capabilities.ChangeAIPolicy && access.Issue.CreatorID == access.Issue.AssigneeID {
+	if action == "submit_acceptance" && access.Creator && access.Issue.CreatorID == access.Issue.AssigneeID {
 		current, projectionErr := collaborationDeliverySummary(ctx, q, access)
 		if projectionErr != nil && !errors.Is(projectionErr, errCollaborationDeliveryEvidence) {
 			return CollaborationStatusOptions{}, projectionErr
@@ -363,10 +363,10 @@ func (s *CollaborationService) ChangeLifecycle(ctx context.Context, p Collaborat
 			return t.result("invalid_status_request", http.StatusBadRequest), nil
 		}
 		if p.Action == "reopen" {
-			if !collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState != "closed" {
+			if !collaboration.TerminalCategory(t.access.StatusCategory) {
 				return t.result("issue_not_closed", http.StatusConflict), nil
 			}
-		} else if collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" {
+		} else if collaboration.TerminalCategory(t.access.StatusCategory) {
 			return t.result("issue_closed", http.StatusConflict), nil
 		} else if !collaboration.NonterminalCategory(t.access.StatusCategory) {
 			return t.result("status_unavailable", http.StatusConflict), nil
@@ -392,7 +392,7 @@ func (s *CollaborationService) ChangeLifecycle(ctx context.Context, p Collaborat
 			candidate.Status = p.TargetStatus
 			intent := completionCollaborationTargetFromWorkflow(t, p)
 			var err error
-			prepared, err = PrepareDeliveryMutationInTx(ctx, t.tx, DeliveryMutationIntent{Before: t.access.Issue, Candidate: candidate, Completion: p.Completion, Credential: completionRequestCredential(ctx), Collaboration: &intent, StageExecutionSources: s.StageExecutionSources, StageOperationID: t.operation.ID})
+			prepared, err = PrepareDeliveryMutationInTx(ctx, t.tx, DeliveryMutationIntent{Before: t.access.Issue, Candidate: candidate, Completion: p.Completion, Credential: completionRequestCredential(ctx), Collaboration: &intent})
 			if err != nil {
 				return completionWorkflowRefusal(t, err)
 			}
@@ -423,18 +423,6 @@ func (s *CollaborationService) ChangeLifecycle(ctx context.Context, p Collaborat
 		if err != nil {
 			return CollaborationWorkflowReceipt{}, err
 		}
-		if p.Action == "complete" {
-			t.stagePrepared = prepared
-			t.stageWriterResult = DeliveryWriterResult{CollaborationOperationID: t.operation.ID, CollaborationRevision: t.access.Revision}
-			if t.deliveryDecision != nil {
-				t.stageWriterResult.SubmissionID = t.deliveryDecision.SubmissionID
-			}
-			if prepared.stage != nil && prepared.stage.target.Kind == "collaboration_self" {
-				if err = prepared.stage.bindSubmission(ctx, t.stageWriterResult.SubmissionID, t.operation.ID); err != nil {
-					return CollaborationWorkflowReceipt{}, err
-				}
-			}
-		}
 		if prepared.State == DeliveryPrepared {
 			result := DeliveryWriterResult{CollaborationOperationID: t.operation.ID, CollaborationRevision: t.access.Revision}
 			if t.deliveryDecision != nil {
@@ -453,7 +441,7 @@ func (s *CollaborationService) ChangeStatus(ctx context.Context, p Collaboration
 		if !validateCollaborationStatusInput(p.TargetStatus, p.StatusOptionsVersion) {
 			return t.result("invalid_status_request", http.StatusBadRequest), nil
 		}
-		if collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" {
+		if collaboration.TerminalCategory(t.access.StatusCategory) {
 			return t.result("issue_closed", http.StatusConflict), nil
 		}
 		if !collaboration.NonterminalCategory(t.access.StatusCategory) {
@@ -568,48 +556,11 @@ func (t *collaborationWorkflowTx) changeLifecycle(ctx context.Context, action, t
 	before := t.access.Issue
 	previous := t.access.Issue.Status
 	code := "reopened"
-	var stopped *CollaborationQueueReceipt
-	if action == "reopen" {
-		if err := t.q.ResetCollaborationStageOnReopen(ctx, t.access.Issue.ID); err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		session, err := t.q.ReopenCollaborationSession(ctx, t.session.ID)
-		if err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		t.session = session
-		for _, item := range t.targets {
-			if _, err = t.pauseTarget(ctx, item, "issue_reopened"); err != nil {
-				return CollaborationWorkflowReceipt{}, err
-			}
-		}
-	} else {
+	if action != "reopen" {
 		code = "completed"
 		if action == "cancel" {
 			code = "cancelled"
 		}
-		reason := "issue_" + code
-		var err error
-		t.session, err = t.q.CloseCollaborationSession(ctx, db.CloseCollaborationSessionParams{SessionID: t.session.ID, Reason: reason})
-		if err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		cancelled, err := t.q.CancelCollaborationWaitingCommands(ctx, db.CancelCollaborationWaitingCommandsParams{SessionID: t.session.ID, Reason: reason})
-		if err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		if err = t.recordCommandCancellations(ctx, cancelled); err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		selected := make(map[pgtype.UUID]string, len(t.targets))
-		for _, item := range t.targets {
-			selected[item.ID] = "cancelled"
-		}
-		receipt, err := t.stopTargets(ctx, selected, true, reason, true)
-		if err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		stopped = &receipt
 	}
 	if err := t.recordStatusChange(ctx, target); err != nil {
 		return CollaborationWorkflowReceipt{}, err
@@ -625,7 +576,7 @@ func (t *collaborationWorkflowTx) changeLifecycle(ctx context.Context, action, t
 		return CollaborationWorkflowReceipt{}, err
 	}
 	t.access.Revision, t.access.LifecycleEpoch = state.Revision, state.LifecycleEpoch
-	receipt, err := t.finishStatusChange(ctx, code, previous, stopped)
+	receipt, err := t.finishStatusChange(ctx, code, previous, nil)
 	if err == nil && action != "reopen" && before.ParentIssueID.Valid {
 		// The common workflow owner discards the receipt on any write/commit
 		// error. Only a new successful close can carry this effect to its caller.
@@ -651,7 +602,8 @@ func (t *collaborationWorkflowTx) recordStatusChange(ctx context.Context, target
 		return err
 	}
 	t.access.Issue = after
-	return nil
+	t.access.StatusCategory, err = IssueStatusCategory(ctx, t.q, after)
+	return err
 }
 
 func (t *collaborationWorkflowTx) finishStatusChange(ctx context.Context, code, previous string, stopped *CollaborationQueueReceipt) (CollaborationWorkflowReceipt, error) {

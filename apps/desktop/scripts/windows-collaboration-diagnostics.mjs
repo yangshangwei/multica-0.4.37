@@ -1,16 +1,15 @@
 import { projectDaemonStartupDiagnostic } from "../../../e2e/fixtures/collaboration-daemon-startup-diagnostics.mjs";
 
 const sourceFiles = [
-  "e2e/collaboration-host-installed.spec.ts",
+  "e2e/collaboration-account-desktop.spec.ts",
   "e2e/fixtures/collaboration-installed-main.ts",
   "e2e/fixtures/collaboration-installed-main.mjs",
   "e2e/fixtures/collaboration-installed-layout.mjs",
-  "e2e/fixtures/collaboration-host-runtime.ts",
   "e2e/fixtures/collaboration-recipient-picker.mjs",
   "e2e/fixtures.ts",
   "e2e/fixtures/collaboration-disclosures.ts",
   "packages/core/collaboration/schema.ts",
-  "apps/desktop/scripts/windows-collaboration.mjs",
+  "e2e/fixtures/collaboration-native.ts",
 ];
 const stages = new Set(["phase_directory", "package_files", "source_commit", "artifact_hashes", "service_probe", "playwright", "result_contract", "journey_evidence", "screenshots"]);
 const errorNames = new Set(["Error", "AssertionError", "TypeError", "SyntaxError", "ReferenceError", "TimeoutError", "AggregateError"]);

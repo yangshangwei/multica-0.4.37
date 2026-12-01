@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { setSchemaLogger } from "./schema";
@@ -51,7 +52,7 @@ it.each([
 ] satisfies { fields: Partial<CollaborationEditInput>; wire: object }[])("preserves field patches and explicit empty/null/omitted meanings", async ({ fields, wire }) => {
   setCurrentWorkspace("unrelated-space", propertyId);
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(receipt));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   client.setToken("test-only-token");
   await expect(client.editCollaborationIssue(issueId, { ...input, ...fields })).resolves.toEqual(receipt);
@@ -73,7 +74,7 @@ it("keeps the original property patch, label order, versions and key after an un
   const fetchMock = vi.fn()
     .mockRejectedValueOnce(new TypeError("Network unavailable"))
     .mockResolvedValueOnce(jsonResponse({ code: "stale_revision", collaboration_revision: "9223372036854775807" }, 409));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   await expect(client.editCollaborationIssue(issueId, fields)).rejects.toThrow("Network unavailable");
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -89,7 +90,7 @@ it("keeps the original property patch, label order, versions and key after an un
 it("reads only the explicit issue's authorized options without current workspace headers", async () => {
   setCurrentWorkspace("unrelated-space", propertyId);
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse(fieldOptions));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   const client = new ApiClient("https://api.example.test");
   client.setToken("test-only-token");
   const controller = new AbortController();
@@ -108,13 +109,13 @@ it("reads only the explicit issue's authorized options without current workspace
 });
 
 it("rejects a valid options response for a different issue", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ...fieldOptions, issue_id: propertyId })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(jsonResponse({ ...fieldOptions, issue_id: propertyId }))));
   await expect(new ApiClient("https://api.example.test").getCollaborationFieldOptions(issueId)).resolves.toBeNull();
 });
 
 it.each([403, 404, 503])("does not replace a %s options response with broad workspace catalogs", async (status) => {
   const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ code: "unavailable" }, status));
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
   await expect(new ApiClient("https://api.example.test").getCollaborationFieldOptions(issueId)).rejects.toMatchObject({ status });
   expect(fetchMock).toHaveBeenCalledOnce();
 });
@@ -123,9 +124,9 @@ it("makes malformed private options unavailable without leaking response or pars
   const warn = vi.fn();
   const info = vi.fn();
   setSchemaLogger({ ...noopLogger, warn });
-  vi.stubGlobal("fetch", vi.fn()
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()
     .mockResolvedValueOnce(new Response("PRIVATE_INVALID_JSON"))
-    .mockResolvedValueOnce(jsonResponse({ ...fieldOptions, properties: [{ ...fieldOptions.properties[0], type: "PRIVATE_TYPE" }] })));
+    .mockResolvedValueOnce(jsonResponse({ ...fieldOptions, properties: [{ ...fieldOptions.properties[0], type: "PRIVATE_TYPE" }] }))));
   const client = new ApiClient("https://api.example.test", { logger: { ...noopLogger, info } });
   await expect(client.getCollaborationFieldOptions(issueId)).resolves.toBeNull();
   await expect(client.getCollaborationFieldOptions(issueId)).resolves.toBeNull();
@@ -138,7 +139,7 @@ it.each(["account", "server", "caller"])("discards field options after %s change
   const parsing = deferred<void>();
   const response = new Response();
   vi.spyOn(response, "json").mockImplementation(() => { parsing.resolve(); return body.promise; });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response)));
   const client = new ApiClient("https://api.example.test");
   client.setToken("first-account");
   const controller = new AbortController();

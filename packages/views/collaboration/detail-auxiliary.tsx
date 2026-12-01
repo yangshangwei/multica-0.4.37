@@ -105,7 +105,6 @@ export const CollaborationDetailAuxiliary = forwardRef<CollaborationDetailAuxili
               <div><dt>{t(($) => $.detail.creator)}</dt><dd>{issue.creator.name}</dd></div>
               <div><dt>{t(($) => $.detail.source)}</dt><dd>{issue.source_workspace.name}</dd></div>
               {stage !== "working" && <div><dt>{t(($) => $.detail.status)}</dt><dd>{labels.status(issue.status)}</dd></div>}
-              <div><dt>{t(($) => $.policy.title)}</dt><dd>{issue.ai_policy === "manual" ? t(($) => $.policy.manual) : issue.ai_policy === "assisted" ? t(($) => $.policy.assisted) : t(($) => $.policy.unknown)}</dd></div>
             </dl><CollaborationFieldSummary issue={issue} />
             {issue.current_information_request && <section aria-label={t(($) => $.workflow.requestInformation)} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
               <h4 className="text-body font-medium">{t(($) => $.workflow.requestInformation)}</h4>

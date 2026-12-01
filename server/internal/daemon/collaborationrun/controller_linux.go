@@ -3,22 +3,14 @@
 package collaborationrun
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
-	"time"
 
-	"github.com/multica-ai/multica/server/internal/cli"
-	"github.com/multica-ai/multica/server/pkg/protocol"
 	"golang.org/x/sys/unix"
 )
 
@@ -37,111 +29,7 @@ func configureNamespace(cmd *exec.Cmd) {
 // The helper cannot run in the host PID namespace and never receives a daemon or
 // termination credential. Its death makes Linux kill every namespace member.
 func NamespaceHelperMain() int {
-	if os.Getpid() != 1 {
-		return 125
-	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	config := os.NewFile(3, "collaboration-config")
-	ready := os.NewFile(4, "collaboration-ready")
-	liveness := os.NewFile(5, "collaboration-parent")
-	facts := os.NewFile(6, "collaboration-preparation-facts")
-	if config == nil || ready == nil || liveness == nil {
-		return 125
-	}
-	unix.CloseOnExec(5)
-	unix.CloseOnExec(6)
-	fail := func(code string) int {
-		_ = json.NewEncoder(ready).Encode(namespaceReady{ErrorCode: code})
-		_ = ready.Close()
-		return 125
-	}
-	raw, err := io.ReadAll(io.LimitReader(config, 2*1024*1024+1))
-	_ = config.Close()
-	var request namespaceRequest
-	if err != nil || len(raw) > 2*1024*1024 || decodeStrict(raw, &request) != nil || !filepath.IsAbs(request.Root) {
-		return fail("invalid_helper_request")
-	}
-	// The writer is held only outside the namespace. The untrusted child cannot
-	// keep it open; ptrace and /proc/1/fd access are disabled before child start.
-	go func() { var b [1]byte; _, _ = liveness.Read(b[:]); os.Exit(137) }()
-	var input ProviderInput
-	workspaceBytes := int64(64 << 20)
-	if request.Execution != nil {
-		if decodeStrict(request.Input, &input) != nil || protocol.ValidateCollaborationPreparation(input.Preparation, input.Identity, input.Inputs) != nil {
-			return fail("invalid_preparation")
-		}
-		workspaceBytes = input.Preparation.Limits.WorkspaceBytes
-	}
-	if request.Git != nil {
-		workspaceBytes = request.Git.Limits.WorkspaceBytes
-	}
-	if err := isolateRoot(request.Root, workspaceBytes, request.Execution == nil && !request.ProbeGit, request.Devices); err != nil {
-		return fail(namespaceSetupCode(err))
-	}
-	namespaceID, err := os.Readlink("/proc/self/ns/pid")
-	if err != nil {
-		return fail("namespace_identity")
-	}
-	// Protect the trusted init's in-memory request and control FDs before any
-	// nested preparation. Remaining capabilities are dropped before the provider.
-	if err := unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0); err != nil {
-		return fail("protect_supervisor")
-	}
-	if err := json.NewEncoder(ready).Encode(namespaceReady{NamespaceID: namespaceID}); err != nil {
-		return 125
-	}
-	_ = ready.Close()
-	if request.Probe {
-		if request.ProbeGit {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			err := runNestedGit(ctx, namespaceRequest{Root: "/.preparation/git-root", Probe: true, Devices: request.ProbeGitDevices}, "")
-			cancel()
-			if err != nil {
-				return 125
-			}
-		}
-		if dropNamespacePrivileges() != nil {
-			return 125
-		}
-		return 0
-	}
-	if request.Git != nil {
-		if dropNamespacePrivileges() != nil {
-			return 125
-		}
-		return executePreparedGit(*request.Git)
-	}
-	if request.Execution != nil {
-		return executePreparedNamespace(request, input, facts)
-	}
-	if dropNamespacePrivileges() != nil {
-		return 125
-	}
-	cmd := exec.Command("/agent", request.Arguments...)
-	cmd.Dir = "/work"
-	if decodeStrict(request.Input, &input) != nil {
-		return 125
-	}
-	runEnvironment, err := cli.CollaborationEnvironment(input.Identity, request.ServerURL, request.BusinessToken)
-	if err != nil {
-		return 125
-	}
-	cmd.Env = append([]string{"LANG=C", "HOME=/work", "TMPDIR=/tmp", "PATH=/"}, runEnvironment...)
-	cmd.Stdin = bytes.NewReader(request.Input)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Start(); err != nil {
-		return 125
-	}
-	if err := cmd.Wait(); err != nil {
-		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() < 0 {
-			return 137
-		}
-		return cmd.ProcessState.ExitCode()
-	}
-	// Returning from PID 1 destroys descendants, including ones which double-
-	// forked, changed process group/session or already closed their stdio.
-	return 0
+	return 1
 }
 
 func isolateRoot(root string, workspaceBytes int64, readOnly bool, devices []string) error {

@@ -17,15 +17,9 @@ test.use({ actionTimeout: 15_000, trace: "off", screenshot: "off" });
 // Core delivery/action/comment suites own parsing and captured-intent matrices.
 // This spec owns the complete public Web and native client entry-point journeys.
 function noAIWork(issue: CollaborationIssue) {
-  expect(issue.ai_policy).toBe("manual");
+  expect(issue.human_delivery_version).toBe(1);
   expect(issue.capabilities.submit_command).toBe(false);
-  expect(issue.execution).not.toBeNull();
-  expect(issue.execution!.targets).toEqual([]);
-  expect(issue.execution!.channels).toEqual([]);
-  expect(issue.execution!.commands).toEqual([]);
-  expect(issue.execution!.groups).toEqual([]);
-  expect(issue.execution!.runs).toEqual([]);
-  expect(issue.execution!.execution_gate.enabled).toBe(false);
+  expect(issue.capabilities.control_ai).toBe(false);
 }
 
 function immutableResult(submission: CollaborationSubmission) {
@@ -34,7 +28,7 @@ function immutableResult(submission: CollaborationSubmission) {
 }
 
 for (const platform of ["web", "desktop"] as const) {
-  test(`${platform === "web" ? "Production Web" : "Electron Desktop"} manual detail: information, delivery, revision, resubmission and exact acceptance`, async ({ browser }, info) => {
+  test(`${platform === "web" ? "Production Web" : "Electron Desktop"} human detail: information, delivery, revision, resubmission and exact acceptance`, async ({ browser }, info) => {
     test.setTimeout(480_000);
     test.skip(!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,
       "Requires the root session's task-owned production runtime permit");
@@ -54,7 +48,7 @@ for (const platform of ["web", "desktop"] as const) {
       const copy = journeyCopy("en");
       for (const session of sessions) await expect(session.page.getByRole("heading", { name: fixture.shared.issue.title, exact: true })).toBeVisible();
 
-      await test.step("A01/A17: manual external handler, compact context and ordered content", async () => {
+      await test.step("A01/A17: human external handler, compact context and ordered content", async () => {
         const initial = await readJourneyIssue(fixture.creator, id);
         expect(initial).toMatchObject({ handler: { user_id: fixture.handler.id, external: true }, creator: { user_id: fixture.creator.id },
           source_workspace: { id: fixture.workspace.id }, delivery: { current: null, latest: null, has_history: false } });
@@ -65,7 +59,7 @@ for (const platform of ["web", "desktop"] as const) {
         await expect(handler.page.getByRole("region", { name: copy.ai, exact: true })).toHaveCount(0);
         await handler.page.getByRole("button", { name: copy.context, exact: true }).click();
         const context = handler.page.getByRole("dialog", { name: copy.context, exact: true });
-        await expect(context).toContainText(copy.manual);
+        await expect(context.getByText("AI-assisted", { exact: true })).toHaveCount(0);
         await handler.page.keyboard.press("Escape");
         const participants = handler.page.getByRole("button", { name: "Participants", exact: true });
         await participants.focus();
@@ -118,15 +112,13 @@ for (const platform of ["web", "desktop"] as const) {
         return current.current_information_request!;
       });
 
-      await test.step("A09: one Publish performs a real preflight without returning information or starting AI", async () => {
+      await test.step("A09: one Publish sends a human comment without returning information or starting AI", async () => {
         const before = await refreshJourneyIssue(creator, id);
         const comment = await publishJourneyComment(creator, id, "Use the existing retry rule. This comment is background material, not an information return.");
-        expect(comment.preview).toMatchObject({ issue_id: id, targets: [] });
         expect(comment.receipt).toMatchObject({ issue_id: id, code: "comment_created", targets: [] });
-        expect(comment.writes).toEqual([{ path: `/api/collaboration/issues/${id}/comments/trigger-preview`, method: "POST" },
-          { path: `/api/collaboration/issues/${id}/comments`, method: "POST" }]);
-        expect(comment.input).toMatchObject({ expected_lifecycle_epoch: comment.preview.lifecycle_epoch,
-          expected_participant_epoch: comment.preview.write_context!.participant_epoch, expected_account_epoch: comment.preview.write_context!.account_epoch });
+        expect(comment.writes).toEqual([{ path: `/api/collaboration/issues/${id}/comments`, method: "POST" }]);
+        expect(comment.input).toMatchObject({ expected_lifecycle_epoch: before.lifecycle_epoch,
+          expected_participant_epoch: before.write_context!.participant_epoch, expected_account_epoch: before.write_context!.account_epoch });
         const after = await readJourneyIssue(fixture.creator, id);
         expect(after.handler).toEqual(before.handler);
         expect(after.status).toBe(before.status);
@@ -157,7 +149,6 @@ for (const platform of ["web", "desktop"] as const) {
       const sourceComment = await test.step("A03/A12: a comment prepares a result draft only after an explicit action", async () => {
         await refreshJourneyIssue(handler, id);
         const comment = await publishJourneyComment(handler, id, resultText);
-        expect(comment.preview.targets).toEqual([]);
         expect(comment.receipt.targets).toEqual([]);
         expect((await readJourneyIssue(fixture.handler, id)).delivery?.current).toBeNull();
         expect((await readJourneyIssue(fixture.handler, id)).handler.user_id).toBe(fixture.handler.id);
@@ -258,7 +249,7 @@ for (const platform of ["web", "desktop"] as const) {
         expect(accepted.input).not.toHaveProperty("basis");
         expect(accepted.receipt.delivery_confirmation).toEqual({ submission_id: second.id, attachment_ids: [] });
         const done = await readJourneyIssue(fixture.creator, id);
-        expect(done).toMatchObject({ id, status_category: "done", handler: { user_id: fixture.creator.id }, delivery: { current: null }, session: { queue_state: "closed" } });
+        expect(done).toMatchObject({ id, status_category: "done", handler: { user_id: fixture.creator.id }, delivery: { current: null } });
         const result = done.delivery!.latest!;
         expect(immutableResult(result)).toEqual(immutableResult(second));
         expect(result.decision).toMatchObject({ kind: "accepted", submission_id: second.id, actor_user_id: fixture.creator.id, actor: { name: fixture.creator.name }, target_user_id: null });
@@ -433,7 +424,8 @@ for (const platform of ["web", "desktop"] as const) {
       }
       finally {
         const closed = await Promise.allSettled(sessions.map((session) => session.close()));
-        for (const outcome of closed) if (outcome.status === "rejected") throw outcome.reason;
+        const failures = closed.filter((outcome) => outcome.status === "rejected");
+        expect(failures, "Every owned client must close cleanly").toEqual([]);
       }
     }
   });

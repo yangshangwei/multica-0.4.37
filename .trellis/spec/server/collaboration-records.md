@@ -1,5 +1,7 @@
 # Collaboration children, recorded runs and result notifications
 
+> The [human-delivery contract](./collaboration-human-delivery.md) retires new shared execution and its run UI. Ordinary children, authorized historical records/provenance and original immutable receipt recovery remain; old run anchors return to the task description. Positive recording/dispatch instructions below describe historical behavior only.
+
 ## 1. Scope / Trigger
 
 Apply to ordinary children under a collaboration issue, source/account links,

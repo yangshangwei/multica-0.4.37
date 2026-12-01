@@ -58,7 +58,7 @@ async function captureWebSection(page: Page, focus: Locator, stage: string, info
   return captures;
 }
 
-test("Web administers disabled-creator collaborations with explicit succession and original receipt recovery", async ({ page }, testInfo) => {
+test("Web administers human collaboration with explicit succession, unchanged execution state and original receipt recovery", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   test.skip(process.env.E2E_PLATFORM_ADMIN !== "1" || process.env.E2E_PASSWORD_AUTH !== "1",
     "Requires the independent password/admin-enabled production Web environment");

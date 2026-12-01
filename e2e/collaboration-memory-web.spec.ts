@@ -163,15 +163,22 @@ test("shared context recovers a lost save response with its original request aft
   await panel.getByLabel("Shared context (Markdown)", { exact: true }).fill(content);
   let writes = 0;
   let key = "";
+  let committed = false;
   page.on("request", request => {
     if (new URL(request.url()).pathname === `${fixture.root}/memory` && request.method() === "PUT") writes += 1;
   });
   await page.route(`**${fixture.root}/memory`, async route => {
     if (route.request().method() !== "PUT") return route.continue();
-    key = route.request().headers()["idempotency-key"] ?? "";
-    await route.fulfill({ status: 599, contentType: "application/json", body: JSON.stringify({ error: "simulated lost response" }) });
+    key = (await route.request().allHeaders())["idempotency-key"] ?? "";
+    const response = await route.fetch({ maxRetries: 0 });
+    try {
+      expect(response.status()).toBe(200);
+      committed = true;
+      await route.abort("failed");
+    } finally { await response.dispose(); }
   });
   await panel.getByRole("button", { name: "Save shared context", exact: true }).click();
+  await expect.poll(() => committed).toBe(true);
   await expect(panel.getByRole("button", { name: "Retry original request", exact: true })).toBeVisible();
   expect(key).not.toBe("");
   await page.unroute(`**${fixture.root}/memory`);
@@ -181,7 +188,7 @@ test("shared context recovers a lost save response with its original request aft
   const retried = await retry;
   expect(retried.headers()["idempotency-key"]).toBe(key);
   expect(retried.postDataJSON()).toEqual({ expected_version: "0", content });
-  await expect(panel.getByText(content, { exact: true })).toBeVisible();
+  await expect(panel.locator("p").filter({ hasText: content })).toHaveText(content);
   await expect(panel.getByRole("button", { name: "Retry original request", exact: true })).toHaveCount(0);
   expect(writes).toBe(2);
   expect(await fixture.read()).toMatchObject({ version: "1", content });

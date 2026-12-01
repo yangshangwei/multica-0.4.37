@@ -226,8 +226,7 @@ test("G6 a plain comment re-engages the assignee, an @mention engages another ag
   await expect(composerEditor(page)).toBeFocused();
   await composerEditor(page).fill("Second opinion please");
   await composerEditor(page).pressSequentially(` @${mentioned.name}`);
-  const escaped = mentioned.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page.getByRole("button", { name: new RegExp(`${escaped}.*Agent$`) }).click();
+  await page.getByRole("option", { name: mentioned.name, exact: true }).click();
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(composerEditor(page)).toBeFocused();
   await expect(triggerChip(page, mentioned.name, "@mention")).toBeVisible();

@@ -54,7 +54,7 @@ func holdWorkflowReceiptRead(t *testing.T, f *stageReviewFixture, request Collab
 func TestCollaborationWorkflowReceiptReadThenStageEvidence(t *testing.T) {
 	f := newStageReviewFixture(t)
 	stageArtifactReadFixture(t, f)
-	candidate, request, original := f.approved(t)
+	candidate, request, original := workflowReceiptFixture(t, f)
 	prior := f.evidence(t, f.reviewerCtx, candidate)
 	if prior.Candidate.Baseline == nil || prior.Candidate.Baseline.Artifact == nil {
 		t.Fatal("receipt/R4 fixture did not retain an actual artifact-bound candidate")
@@ -92,7 +92,7 @@ func TestCollaborationWorkflowReceiptReadThenStageEvidence(t *testing.T) {
 func TestCollaborationWorkflowStageEvidenceThenReceiptRead(t *testing.T) {
 	f := newStageReviewFixture(t)
 	stageArtifactReadFixture(t, f)
-	candidate, request, original := f.approved(t)
+	candidate, request, original := workflowReceiptFixture(t, f)
 	prior := f.evidence(t, f.reviewerCtx, candidate)
 	if prior.Candidate.Baseline == nil || prior.Candidate.Baseline.Artifact == nil {
 		t.Fatal("R4/receipt fixture did not retain an actual artifact-bound candidate")
@@ -128,69 +128,10 @@ func TestCollaborationWorkflowStageEvidenceThenReceiptRead(t *testing.T) {
 	}
 }
 
-func TestCollaborationWorkflowReceiptReadOriginalWriterFence(t *testing.T) {
-	f := newStageReviewFixture(t)
-	stageArtifactReadFixture(t, f)
-	candidate, _, _ := f.approved(t)
-	request := f.reviewParams(t, candidate, "return")
-	ctx, cancel := context.WithTimeout(f.reviewerCtx, 5*time.Second)
-	defer cancel()
-	reached, resume := make(chan uint32, 1), make(chan struct{})
-	done := make(chan struct {
-		receipt CollaborationWorkflowReceipt
-		err     error
-	}, 1)
-	var once sync.Once
-	release := func() { once.Do(func() { close(resume) }) }
-	t.Cleanup(func() { release(); cancel(); <-done })
-	writer := *f.svc
-	writer.TxStarter = stageProjectionBarrierStarter{TxStarter: f.pool, needle: "GetCollaborationStageCodeHead", reached: reached, resume: resume}
-	go func() {
-		defer close(done)
-		receipt, err := writer.DecideStage(ctx, request)
-		done <- struct {
-			receipt CollaborationWorkflowReceipt
-			err     error
-		}{receipt: receipt, err: err}
-	}()
-	var writerPID uint32
-	select {
-	case writerPID = <-reached:
-	case result := <-done:
-		t.Fatalf("original decision writer did not reach its post-user-lock barrier: receipt=%+v err=%v", result.receipt, result.err)
-	case <-ctx.Done():
-		t.Fatal("decision writer did not reach its barrier within the unchanged five-second deadline")
-	}
-	readCtx, readCancel := context.WithTimeout(f.reviewerCtx, 5*time.Second)
-	defer readCancel()
-	began := make(chan uint32, 1)
-	reader := *f.svc
-	reader.TxStarter = stageProjectionBarrierStarter{TxStarter: f.pool, began: began}
-	view, err := reader.StageCodeEvidence(readCtx, f.issue.Issue.ID, candidate.CandidateID)
-	var readerPID uint32
-	select {
-	case readerPID = <-began:
-	default:
-		t.Fatal("writer-fence control did not begin its actual R4 transaction")
-	}
-	release()
-	result := <-done
-	if readerPID == writerPID {
-		t.Fatal("writer/R4 control did not use distinct PostgreSQL connections")
-	}
-	if stagePgCode(err) != "55P03" || !reflect.DeepEqual(view, CollaborationStageCodeEvidenceView{}) {
-		t.Fatalf("R4 crossed the original writer's exclusive account fence or exposed partial evidence: SQLSTATE=%s view=%+v", stagePgCode(err), view.Candidate)
-	}
-	if result.err != nil || result.receipt.Status != http.StatusOK || result.receipt.StageConfirmation == nil || result.receipt.StageConfirmation.Decision != "returned" ||
-		result.receipt.StageConfirmation.CandidateID != util.UUIDToString(request.Candidate.CandidateID) {
-		t.Fatalf("original decision writer did not commit its exact return after reader refusal: %+v %v", result.receipt, result.err)
-	}
-}
-
 func TestCollaborationWorkflowReceiptReadCurrentAuthority(t *testing.T) {
 	t.Run("wrong_actor", func(t *testing.T) {
 		f := newStageReviewFixture(t)
-		_, request, original := f.approved(t)
+		_, request, original := workflowReceiptFixture(t, f)
 		receipt, err := f.svc.GetWorkflowOperation(f.ctx, request.IssueID, request.RequestID)
 		var refused *CollaborationError
 		if !errors.As(err, &refused) || refused.Status != http.StatusNotFound || refused.Code != "not_found" || !reflect.DeepEqual(receipt, CollaborationWorkflowOperationReceipt{}) {
@@ -203,7 +144,7 @@ func TestCollaborationWorkflowReceiptReadCurrentAuthority(t *testing.T) {
 	})
 	t.Run("disabled_account", func(t *testing.T) {
 		f := newStageReviewFixture(t)
-		_, request, _ := f.approved(t)
+		_, request, _ := workflowReceiptFixture(t, f)
 		f.fx.Exec(t, `UPDATE "user" SET disabled_at=clock_timestamp() WHERE id=$1`, f.reviewer)
 		receipt, err := f.svc.GetWorkflowOperation(f.reviewerCtx, request.IssueID, request.RequestID)
 		var refused *CollaborationError
@@ -211,4 +152,17 @@ func TestCollaborationWorkflowReceiptReadCurrentAuthority(t *testing.T) {
 			t.Fatalf("disabled account recovered a retained receipt: %+v %v", receipt, err)
 		}
 	})
+}
+
+// Retain an actual human workflow receipt beside imported historical evidence.
+// The reviewer remains a participant; an invite refusal is actor-scoped history.
+func workflowReceiptFixture(t *testing.T, f *stageReviewFixture) (CollaborationStageCandidateRef, CollaborationParticipantParams, CollaborationWorkflowReceipt) {
+	t.Helper()
+	candidate := f.code(t, nil)
+	request := CollaborationParticipantParams{CollaborationWorkflowRequest: f.req(t, f.reviewerCtx), TargetUserID: util.MustParseUUID(f.outsider)}
+	receipt, err := f.svc.InviteParticipant(f.reviewerCtx, request)
+	if !collaborationErrorCode(err, "forbidden") || receipt.Code != "forbidden" {
+		t.Fatalf("human receipt fixture: %+v %v", receipt, err)
+	}
+	return candidate, request, receipt
 }

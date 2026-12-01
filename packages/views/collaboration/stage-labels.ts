@@ -1,7 +1,4 @@
-import { CollaborationStagePrepareError, CollaborationStageIntentStorageError, type CollaborationStageOutcome, type CollaborationStageRequestAction, type CollaborationStageBlocker } from "@multica/core/collaboration";
 import { useT } from "../i18n";
-
-export type StageFeedback = { text: string; detail?: string; tone: "success" | "neutral" | "failed"; blockers?: CollaborationStageBlocker[]; blockersTruncated?: boolean };
 
 /** Every server enum goes through a `default` branch: an unfamiliar value is shown as unknown, never as a known state. */
 export function useCollaborationStageLabels() {
@@ -87,136 +84,14 @@ export function useCollaborationStageLabels() {
       default: return t(($) => $.stage.refusals.unknown);
     }
   };
-  const confirmed = (action: CollaborationStageRequestAction, outcome: Extract<CollaborationStageOutcome, { kind: "confirmed" }>): string => {
-    switch (action) {
-      case "configure_roles": return outcome.code === "stage_roles_unchanged" ? t(($) => $.stage.outcome.confirmed.roles_unchanged) : t(($) => $.stage.outcome.confirmed.configure_roles);
-      case "create_proposal": return t(($) => $.stage.outcome.confirmed.create_proposal);
-      case "revise_proposal": return t(($) => $.stage.outcome.confirmed.revise_proposal);
-      case "decide_proposal": return outcome.code === "stage_proposal_rejected" ? t(($) => $.stage.outcome.confirmed.rejected) : t(($) => $.stage.outcome.confirmed.accepted);
-      case "confirm_scope": return t(($) => $.stage.outcome.confirmed.confirm_scope);
-      case "create_code_candidate": return t(($) => $.stage.code.savedCandidate);
-      case "decide_stage": return t(($) => $.stage.code.savedDecision);
-      case "revoke_decision": return t(($) => $.stage.code.savedRevocation);
-      case "advance_stage": return t(($) => $.stage.code.savedAdvance);
-      case "revise_policy": return t(($) => $.stage.outcome.confirmed.revise_policy);
-      default: return t(($) => $.stage.outcome.confirmed.other);
-    }
-  };
   return {
     refusal,
-    codeCandidateState: (value: string) => {
-      switch (value) {
-        case "current": return t(($) => $.stage.code.candidateStates.current);
-        case "superseded": return t(($) => $.stage.code.candidateStates.superseded);
-        case "stale": return t(($) => $.stage.code.candidateStates.stale);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    pullRequestState: (value: string) => {
-      switch (value) {
-        case "current": return t(($) => $.stage.code.pullRequestStates.current);
-        case "head_changed": return t(($) => $.stage.code.pullRequestStates.head_changed);
-        case "unlinked": return t(($) => $.stage.code.pullRequestStates.unlinked);
-        case "trust_changed": return t(($) => $.stage.code.pullRequestStates.trust_changed);
-        case "unavailable": return t(($) => $.stage.code.pullRequestStates.unavailable);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    ciState: (value: string) => {
-      switch (value) {
-        case "passed": return t(($) => $.stage.code.ciStates.passed);
-        case "missing": return t(($) => $.stage.code.ciStates.missing);
-        case "failed": return t(($) => $.stage.code.ciStates.failed);
-        case "stale": return t(($) => $.stage.code.ciStates.stale);
-        case "unsupported": return t(($) => $.stage.code.ciStates.unsupported);
-        case "unavailable": return t(($) => $.stage.code.ciStates.unavailable);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
     codeStep: (value: string) => {
       switch (value) {
         case "code_review": return t(($) => $.stage.code.steps.code_review);
         case "qa": return t(($) => $.stage.code.steps.qa);
         case "release": return t(($) => $.stage.code.steps.release);
         case "rollback": return t(($) => $.stage.code.steps.rollback);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    codeDecision: (value: string) => {
-      switch (value) {
-        case "approved": return t(($) => $.stage.code.decisionKinds.approved);
-        case "returned": return t(($) => $.stage.code.decisionKinds.returned);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    codeDecisionState: (value: string) => {
-      switch (value) {
-        case "valid": return t(($) => $.stage.code.decisionStates.valid);
-        case "expired": return t(($) => $.stage.code.decisionStates.expired);
-        case "revoked": return t(($) => $.stage.code.decisionStates.revoked);
-        case "signer_changed": return t(($) => $.stage.code.decisionStates.signer_changed);
-        case "roles_changed": return t(($) => $.stage.code.decisionStates.roles_changed);
-        case "policy_changed": return t(($) => $.stage.code.decisionStates.policy_changed);
-        case "evidence_changed": return t(($) => $.stage.code.decisionStates.evidence_changed);
-        case "superseded": return t(($) => $.stage.code.decisionStates.superseded);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    reportResult: (value: string) => {
-      switch (value) {
-        case "passed": return t(($) => $.stage.code.reportResults.passed);
-        case "failed": return t(($) => $.stage.code.reportResults.failed);
-        case "incomplete": return t(($) => $.stage.code.reportResults.incomplete);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    reportApplicability: (value: string) => {
-      switch (value) {
-        case "usable": return t(($) => $.stage.code.reportApplicability.usable);
-        case "stale": return t(($) => $.stage.code.reportApplicability.stale);
-        case "execution_failed": return t(($) => $.stage.code.reportApplicability.execution_failed);
-        case "execution_unsettled": return t(($) => $.stage.code.reportApplicability.execution_unsettled);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    executionKind: (value: string) => {
-      switch (value) {
-        case "deployment": return t(($) => $.stage.code.executionKinds.deployment);
-        case "rollback": return t(($) => $.stage.code.executionKinds.rollback);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    executionResult: (value: string) => {
-      switch (value) {
-        case "succeeded": return t(($) => $.stage.code.executionResults.succeeded);
-        case "failed": return t(($) => $.stage.code.executionResults.failed);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    executionOperationState: (value: string) => {
-      switch (value) {
-        case "pending": return t(($) => $.stage.execution.states.pending);
-        case "unknown": return t(($) => $.stage.execution.states.unknown);
-        case "not_started": return t(($) => $.stage.execution.states.not_started);
-        case "succeeded": return t(($) => $.stage.execution.states.succeeded);
-        case "failed": return t(($) => $.stage.execution.states.failed);
-        default: return t(($) => $.stage.code.unknown);
-      }
-    },
-    metricCondition: (value: string) => {
-      switch (value) {
-        case "anomaly": return t(($) => $.stage.execution.conditions.anomaly);
-        case "healthy": return t(($) => $.stage.execution.conditions.healthy);
-        default: return t(($) => $.stage.execution.conditions.unknown);
-      }
-    },
-    metricState: (value: string) => {
-      switch (value) {
-        case "current": return t(($) => $.stage.execution.metricStates.current);
-        case "ambiguous": return t(($) => $.stage.execution.metricStates.ambiguous);
-        case "superseded": return t(($) => $.stage.execution.metricStates.superseded);
-        case "expired": return t(($) => $.stage.execution.metricStates.expired);
-        case "unavailable": return t(($) => $.stage.execution.metricStates.unavailable);
         default: return t(($) => $.stage.code.unknown);
       }
     },
@@ -230,96 +105,7 @@ export function useCollaborationStageLabels() {
         default: return t(($) => $.stage.stages.unknown);
       }
     },
-    scopeState: (value: string) => {
-      switch (value) {
-        case "none": return t(($) => $.stage.scope.states.none);
-        case "current": return t(($) => $.stage.scope.states.current);
-        case "lifecycle_changed": return t(($) => $.stage.scope.states.lifecycle_changed);
-        case "policy_changed": return t(($) => $.stage.scope.states.policy_changed);
-        case "signer_changed": return t(($) => $.stage.scope.states.signer_changed);
-        default: return t(($) => $.stage.scope.states.unknown);
-      }
-    },
-    origin: (value: string) => {
-      switch (value) {
-        case "materialized": return t(($) => $.stage.scope.origins.materialized);
-        case "confirmed": return t(($) => $.stage.scope.origins.confirmed);
-        case "none": return t(($) => $.stage.scope.origins.none);
-        default: return t(($) => $.stage.scope.origins.unknown);
-      }
-    },
-    codeState: (value: string) => {
-      switch (value) {
-        case "none": return t(($) => $.stage.scope.code.states.none);
-        case "current": return t(($) => $.stage.scope.code.states.current);
-        case "changed": return t(($) => $.stage.scope.code.states.changed);
-        case "unavailable": return t(($) => $.stage.scope.code.states.unavailable);
-        default: return t(($) => $.stage.scope.code.states.unknown);
-      }
-    },
-    proposalState: (value: string) => {
-      switch (value) {
-        case "pending": return t(($) => $.stage.proposals.states.pending);
-        case "rejected": return t(($) => $.stage.proposals.states.rejected);
-        case "accepted": return t(($) => $.stage.proposals.states.accepted);
-        case "superseded": return t(($) => $.stage.proposals.states.superseded);
-        default: return t(($) => $.stage.proposals.states.unknown);
-      }
-    },
-    priority: (value: string) => {
-      switch (value) {
-        case "urgent": return t(($) => $.priorities.urgent);
-        case "high": return t(($) => $.priorities.high);
-        case "medium": return t(($) => $.priorities.medium);
-        case "low": return t(($) => $.priorities.low);
-        case "none": return t(($) => $.priorities.none);
-        default: return value;
-      }
-    },
-    pendingAction: (action: string) => {
-      switch (action) {
-        case "configure_roles": return t(($) => $.stage.pending.actions.configure_roles);
-        case "create_proposal": return t(($) => $.stage.pending.actions.create_proposal);
-        case "revise_proposal": return t(($) => $.stage.pending.actions.revise_proposal);
-        case "decide_proposal": return t(($) => $.stage.pending.actions.decide_proposal);
-        case "confirm_scope": return t(($) => $.stage.pending.actions.confirm_scope);
-        case "create_code_candidate": return t(($) => $.stage.code.create);
-        case "decide_stage": return t(($) => $.stage.code.decisions);
-        case "revoke_decision": return t(($) => $.stage.code.revoke);
-        case "advance_stage": return t(($) => $.stage.code.confirmAdvance);
-        case "revise_policy": return t(($) => $.stage.pending.actions.revise_policy);
-        default: return t(($) => $.stage.pending.title);
-      }
-    },
-    /** A stored refusal keeps its original status and code visible; an unknown result never reads as a failure of the request. */
-    outcome: (action: CollaborationStageRequestAction, outcome: CollaborationStageOutcome, recovery: boolean): StageFeedback => {
-      switch (outcome.kind) {
-        case "confirmed":
-          return { text: confirmed(action, outcome), detail: outcome.cleanupFailed ? t(($) => $.stage.outcome.cleanupFailed) : undefined, tone: "success" };
-        case "refused":
-          return { text: t(($) => $.stage.outcome.refused, { reason: refusal(outcome.code), status: outcome.status, code: outcome.code }), detail: t(($) => $.stage.outcome.refusedHint), tone: "failed", blockers: outcome.blockers, blockersTruncated: outcome.blockersTruncated };
-        case "not_written":
-          // "Not available yet" is a state of the server, not an error of the request.
-          return { text: t(($) => $.stage.outcome.notWritten, { reason: refusal(outcome.code), status: outcome.status, code: outcome.code }),
-            tone: outcome.code === "stage_policy_unavailable" || outcome.code === "stage_route_unavailable" || outcome.code === "stage_schema_unavailable" ? "neutral" : "failed" };
-        default:
-          return { text: outcome.reason === "incomplete" ? t(($) => $.stage.outcome.incomplete) : recovery ? t(($) => $.stage.outcome.stillUnknown) : t(($) => $.stage.outcome.unknown), tone: "neutral" };
-      }
-    },
-    failure: (error: unknown): StageFeedback => {
-      if (error instanceof CollaborationStagePrepareError) {
-        switch (error.reason) {
-          case "stale_view": return { text: t(($) => $.stage.outcome.prepare.stale_view), tone: "neutral" };
-          case "role_conflict": return { text: t(($) => $.stage.outcome.prepare.role_conflict), tone: "failed" };
-          case "invalid": return { text: t(($) => $.stage.outcome.prepare.invalid), tone: "failed" };
-          case "too_large": return { text: t(($) => $.stage.outcome.prepare.too_large), tone: "failed" };
-          case "activation_unavailable": return { text: t(($) => $.stage.outcome.prepare.activation_unavailable), tone: "neutral" };
-          default: return { text: t(($) => $.stage.outcome.prepare.unavailable), tone: "failed" };
-        }
-      }
-      if (error instanceof CollaborationStageIntentStorageError) return { text: t(($) => $.stage.outcome.storage), tone: "failed" };
-      return { text: t(($) => $.stage.outcome.failed), tone: "failed" };
-    },
+
   };
 }
 

@@ -267,13 +267,9 @@ func TestStageChildStartSerializesWithRootLifecycle(t *testing.T) {
 	f.revise(t, true)
 	f.configure(t)
 	f.confirmScope(t)
-	created := f.propose(t, f.handlerCtx, "Materialized one", "Materialized two")
-	if _, err := f.svc.DecideStageProposal(f.ctx, f.decision(t, f.ctx, created, "accept", "")); err != nil {
-		t.Fatal(err)
-	}
-	var first, second string
-	f.fx.QueryRow(t, `SELECT child_issue_id FROM collaboration_stage_child WHERE root_issue_id=$1 AND ordinal=1`, root).Scan(&first)
-	f.fx.QueryRow(t, `SELECT child_issue_id FROM collaboration_stage_child WHERE root_issue_id=$1 AND ordinal=2`, root).Scan(&second)
+	first := f.fx.Issue(t, "Retained child one", testutil.Cols{"parent_issue_id": root, "project_id": f.project, "creator_type": "agent", "creator_id": agent})
+	second := f.fx.Issue(t, "Retained child two", testutil.Cols{"parent_issue_id": root, "project_id": f.project, "creator_type": "agent", "creator_id": agent})
+	f.confirmScope(t, CollaborationStageScopeChild{IssueID: util.MustParseUUID(first)}, CollaborationStageScopeChild{IssueID: util.MustParseUUID(second)})
 	// Order B: start commits first; a later lifecycle change leaves it running.
 	started := f.dispatched(t, tasks, agent, runtime, first)
 	if _, err := tasks.StartTask(f.ctx, started.ID); err != nil {
@@ -458,7 +454,7 @@ func TestStageDescendantsOfManagedRootAreGatedAndConfirmable(t *testing.T) {
 	// An issue outside this root's subtree cannot be confirmed into it.
 	foreign := CollaborationStageScopeChild{IssueID: util.MustParseUUID(outsideChild), ContentDigest: collaboration.StageChildContentDigest("Unrelated agent sub-task", "")}
 	if _, err := f.svc.ConfirmStageScope(f.ctx, CollaborationStageScopeParams{CollaborationWorkflowRequest: f.req(t, f.ctx), ExpectedPolicyRevision: f.policyRevision,
-		ExpectedRoleRevision: 1, ExpectedScopeRevision: 0, Children: []CollaborationStageScopeChild{foreign}}); !collaborationErrorCode(err, "stage_scope_child_unavailable") {
+		ExpectedRoleRevision: 1, ExpectedScopeRevision: 0, Children: []CollaborationStageScopeChild{foreign}}); !collaborationErrorCode(err, "collaboration_ai_removed") {
 		t.Fatalf("an issue outside the root's subtree was confirmed: %v", err)
 	}
 	f.confirmScope(t, scope[0])

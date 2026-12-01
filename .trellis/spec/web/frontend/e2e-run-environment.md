@@ -475,6 +475,50 @@ configuration; do not weaken product assertions to accommodate it.
 
 ## Shared test services
 
+### Retained four-account collaboration acceptance
+
+1. **Scope:** `collaboration-four-role-acceptance.spec.ts` and
+   `collaboration-four-role-desktop.spec.ts` are opt-in human workflow checks
+   whose accounts, issues, uploads and native profiles survive the run.
+2. **Signatures:** require `E2E_FOUR_ROLE_ACCEPTANCE=1`, `E2E_PASSWORD_AUTH=1`,
+   absolute `FOUR_ROLE_CONTEXT_DIR`, explicit loopback API/Web/DB origins and
+   `TASK_DATABASE_NAME` matching the connected database. Native checks also
+   require the built renderer/source-root variables used by `openDesktop`.
+3. **Contract:** create exactly four password accounts and immediately persist
+   credentials in a private 0600 file; subsequent runs authenticate those same
+   IDs. For a new role, try `qa1201{role}` first. Only an unredirected registration
+   `409` with `code=username_taken` permits a fresh random suffix, with three
+   total attempts. Keep the same password/display name and immediately persist
+   the successful username; saved credentials bypass registration. Other
+   failures must propagate without a renamed retry.
+   Password accounts need not have an email, while
+   `POST /api/workspaces/{id}/members` requires one. To prepare source membership,
+   create a one-use member share link and join through authenticated
+   `POST /api/share-links/join`; do not invent email values or insert membership
+   rows directly. Keep external actors outside the source workspace when testing
+   participant revocation. Retained environments use no TTL and no destructive
+   fixture teardown; a separate registry avoids adopting an expired check run.
+4. **Validation:** missing opt-in skips the retained suite; configured origin or
+   database mismatches fail before account writes. A former handler can receive
+   authority `403` before revision validation; use an actor retaining authority
+   to exercise stale-observation `409`. Source-only `write_context` may be absent
+   in raw JSON and is normalized to null by the client parser.
+5. **Cases:** keep failed-attempt tasks and evidence, then list the latest passing
+   sample IDs explicitly. A retained row or successful fixture setup alone is
+   not UI acceptance. Removing an external participant revokes access; removing
+   participation does not negate independent source membership.
+6. **Checks:** assert exact submission/decision IDs and authors, target handoffs
+   and notifications, original-key recovery without duplicates, actual file
+   bytes, four independent logins and zero shared commands/runs/dispatches.
+   The native harness proves real Electron renderer/preload and selected Main
+   routing/download paths, not the complete installed application or installer.
+7. **Wrong / correct:** do not mark the whole run passed before session cleanup,
+   delete earlier failures or label a transferred `todo` task as `in_progress`.
+   Record cleanup outcomes, preserve failed runs and use the real Start work
+   action before retaining an in-progress sample. For targeted fixture lint,
+   allow declared devDependencies for `**/e2e/**` while keeping the dependency
+   rule enabled; the root base config's ordinary test globs omit fixture files.
+
 The deployment MCP and Skill catalogs belong to the API, even when tests use
 different workspaces. Serialize `mcp-desktop.spec.ts` with
 `admin-resource-publishing.spec.ts` and live-directory cases in
@@ -912,6 +956,43 @@ changing its retry, download or install behavior.
 
 ## Complete local gate: Desktop and Collaboration prerequisites
 
+### Verification opt-ins must match the allocated deployment
+
+1. **Scope:** a task wrapper supplies environment variables before invoking
+   `make check ENV_FILE=<private-file>`. Loading another dotenv file does not
+   unset inherited keys that the file omits.
+2. **Signatures:** `scripts/check.sh:prepare_check_environment()` allocates a new
+   API database and selects legacy authentication with platform administration
+   disabled. Password/admin test switches and task-bound recovery allocations
+   describe a different deployment.
+3. **Contract:** make the private source configuration explicit for the selected
+   lane. For the default check, set `E2E_PASSWORD_AUTH=0`,
+   `E2E_PLATFORM_ADMIN=0`, blank the administrator username/password and
+   `TASK_DATABASE_NAME`, and disable inherited `PAY241_S3_*_ACCEPTANCE` flags.
+   Keep password/admin/recovery acceptance in its separately allocated and
+   verified environment; do not relabel those tests as passed by the default
+   lane. Preserve the original configuration and failed receipt.
+4. **Validation/error matrix:** inherited password opt-in plus a legacy API
+   produces registration/login403 or a mode mismatch; an old task database name
+   plus the new check database must fail the fixture's identity guard before
+   writes. A corrected default run does not prove the separate opt-in journeys.
+5. **Good/base/bad:** explicit matching configuration and actual per-lane runs
+   provide evidence; a prepared configuration alone does not. Weakening an
+   authentication assertion or replacing the expected database with whatever
+   database answered would conceal the mismatch.
+6. **Verification:** inspect the effective nonsecret mode/opt-in values and
+   recorded database allocation before execution. Require a new complete run
+   after correcting the environment, with separate pass/fail/skip/not-run
+   inventories. Retain the earlier command's failure status.
+7. **Wrong/correct:** omitting password keys from a new env file does not clear
+   the wrapper's values. Override them explicitly for the selected deployment
+   and replay the original business cases in their appropriate lane.
+
+Evidence: `11-30-collaboration-human-delivery` retained `make-check-03` with
+66 authentication failures,16 allocation failures and one Knowledge setup
+failure caused by these inherited settings. The four other failures were
+independent stale E2E contracts; environment correction does not explain them.
+
 `make check` owns the default native fixture environment as well as production
 Web. Its copied task env binds `COLLABORATION_E2E_API_URL` and the native WS URL
 to the newly allocated API, and records the current checkout as the native
@@ -1005,3 +1086,26 @@ their epoch monotonic, and stop only the recorded owned services.
    evidence; subsequent runs create their own private allocation using the
    archived task path and a newly computed digest. Archive only after current
    verification and owned-resource cleanup are complete.
+
+### Evidence collectors must distinguish cancelled catalog reads
+
+The PAY creation fixture observes real creation-options responses while source
+and project selection change the query key. The owning hook passes TanStack's
+abort signal through to fetch, so replacing the selection or closing the form
+can cancel a response whose headers were already observed.
+
+- Classify cancellation only from the exact request's transport failure. The
+  PAY collector permits only a GET to `/api/collaboration/creation-options`, in
+  the response-body phase, with `request.failure().errorText ===
+  "net::ERR_ABORTED"`. A bounded wait for that same request's `requestfailed`
+  event is acceptable when event delivery lags the body rejection.
+- Record cancelled reads separately. Never append them to successful catalogs,
+  suppress schema/detail/write errors, or infer cancellation from a generic
+  `response.body()` exception. The final source/project catalog must still be
+  successfully parsed and asserted before submission.
+- Error diagnostics must not await `response.finished()` after a body rejection:
+  a cancelled CDP response can leave that diagnostic pending until test teardown.
+  Keep bounded, credential-free error facts and preserve the original failure.
+
+Executable reference: `e2e/fixtures/collaboration-pay-creation.ts` (`Traffic`),
+exercised by `e2e/collaboration-pay-creation.spec.ts` on Web and real Electron.

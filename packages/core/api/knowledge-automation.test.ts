@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { setCurrentWorkspace } from "../platform";
@@ -14,7 +15,7 @@ it("uses v2 and explicit project workspace scope while original recovery remains
   const fetch = vi.fn().mockResolvedValueOnce(response(knowledgePolicyFixture)).mockResolvedValueOnce(response(policyReceipt))
     .mockResolvedValueOnce(response(policyReceipt)).mockResolvedValueOnce(response(knowledgeJobsFixture))
     .mockResolvedValueOnce(response(retryReceipt)).mockResolvedValueOnce(response(retryReceipt));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   expect(await api.getProjectKnowledgePolicy(knowledgeIds.workspace, knowledgeIds.project)).toEqual(knowledgePolicyFixture);
   const input = { request_id: knowledgeIds.request, expected_revision: "0", is_enabled: false, max_candidates: 1 };
@@ -41,7 +42,7 @@ it("retains sealed refusals but rejects mismatched identity, revision and HTTP o
     .mockResolvedValueOnce(response({ ...policyReceipt, request_id: knowledgeIds.actor }))
     .mockResolvedValueOnce(response({ ...policyReceipt, revision: "4" }))
     .mockResolvedValueOnce(response({ code: "operation_not_found" }, 404));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   const input = { request_id: knowledgeIds.request, expected_revision: "0", is_enabled: false, max_candidates: 1 };
   expect(await api.updateProjectKnowledgePolicy(knowledgeIds.workspace, knowledgeIds.project, input)).toEqual(conflict);
@@ -53,7 +54,7 @@ it("retains sealed refusals but rejects mismatched identity, revision and HTTP o
 
 it("keeps policy request and provider errors out of generic logs", async () => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ code: "knowledge_permission_denied", error: "PRIVATE_PROVIDER_SENTINEL" }, 403)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ code: "knowledge_permission_denied", error: "PRIVATE_PROVIDER_SENTINEL" }, 403))));
   const api = new ApiClient("https://server.example", { logger });
   await expect(api.getProjectKnowledgePolicy(knowledgeIds.workspace, knowledgeIds.project)).rejects.toMatchObject({ status: 403 });
   expect(JSON.stringify([...logger.debug.mock.calls, ...logger.info.mock.calls, ...logger.warn.mock.calls, ...logger.error.mock.calls])).not.toContain("PRIVATE_PROVIDER_SENTINEL");
@@ -62,7 +63,7 @@ it("keeps policy request and provider errors out of generic logs", async () => {
 it.each(["knowledge_job_revision_conflict", "knowledge_source_changed", "knowledge_automation_disabled"])("returns the confirmed %s retry outcome without another request", async (code) => {
   const refusal = { ...retryReceipt, code, revision: "1" };
   const fetch = vi.fn().mockResolvedValue(response(refusal, 409));
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const api = new ApiClient("https://server.example");
   expect(await api.retryCollaborationKnowledgeJob(knowledgeIds.issue, knowledgeJobFixture.id,
     { request_id: knowledgeIds.request, expected_revision: "1" })).toEqual(refusal);

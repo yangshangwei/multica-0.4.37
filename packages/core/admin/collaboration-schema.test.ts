@@ -32,11 +32,27 @@ it.each(["scope", "creator", "handler", "actions", "successor_required", "collab
 
 it("refuses incompatible lifecycle, successor and status-option facts", () => {
   for (const raw of [{ ...detail, creator: { ...detail.creator, disabled: false } }, { ...detail, successor_required: false },
-    { ...detail, handler: { ...detail.handler, disabled: false } }, { ...detail, queue_state: "paused" },
+    { ...detail, handler: { ...detail.handler, disabled: false } }, { ...detail, queue_state: "unknown" },
     { ...detail, actions: [detail.actions[0], detail.actions[0]] },
     { ...detail, actions: [{ ...detail.actions[0], action: "complete" }] }]) expect(parseAdminCollaborationDetail(raw)).toBeNull();
   expect(parseAdminCollaborationDetail({ ...detail, handler: { ...detail.handler, disabled: false }, successor_required: false })).not.toBeNull();
   expect(parseAdminCollaborationDetail({ ...detail, actions: [] })).not.toBeNull();
+});
+
+it.each(["backlog", "todo", "in_progress", "in_review", "blocked", "done", "cancelled"])("derives administrator actions from human %s status regardless of the retained execution queue", (statusCategory) => {
+  const terminal = ["done", "cancelled"].includes(statusCategory);
+  const actions = terminal ? detail.actions : [
+    { ...detail.actions[0], action: "complete", default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] },
+    { ...detail.actions[0], action: "cancel", default_status: "cancelled", options: [{ key: "cancelled", name: "Cancelled", category: "cancelled" }] },
+  ];
+  for (const queueState of ["active", "paused", "closed"]) {
+    const raw = { ...detail, status: "custom-status", status_category: statusCategory, queue_state: queueState,
+      actions, successor_required: terminal };
+    expect(parseAdminCollaborationIssueList({ scope: id(9), items: [raw], next_cursor: null })?.items[0]).toMatchObject({ statusCategory, queueState });
+    expect(parseAdminCollaborationDetail(raw)).toMatchObject({ statusCategory, queueState, successorRequired: terminal, actions });
+    expect(parseAdminCollaborationDetail({ ...raw, successor_required: !terminal })).toBeNull();
+    expect(parseAdminCollaborationDetail({ ...raw, actions: [{ ...detail.actions[0], action: terminal ? "complete" : "reopen" }] })).toBeNull();
+  }
 });
 
 it("validates page boundaries before metadata or candidates enter a scoped cache", () => {
@@ -85,8 +101,20 @@ it.each([{ actor_id: null }, { target_id: id(2) }, { target_kind: "issue" }, { k
   expect(parseAdminCollaborationResult({ ...result, operation: { ...result.operation, ...patch } })).toBeNull();
 });
 
-it("does not convert reopen to automatic execution or permit a handler change on close", () => {
-  expect(parseAdminCollaborationResult({ ...result, result: { ...result.result, queue_state: "active" } })).toBeNull();
+it.each([
+  ["complete", "completed"], ["cancel", "cancelled"], ["reopen", "reopened"],
+])("accepts an original %s receipt without deriving execution changes from the human action", (action, code) => {
+  for (const queueState of ["active", "paused", "closed"]) {
+    const raw = { operation: { ...result.operation, kind: `collaboration.${action}`, result_code: code },
+      result: { ...result.result, action, code, previous_status: "custom-before", status: "custom-after", queue_state: queueState,
+        handler_user_id: action === "reopen" ? id(5) : id(4) } };
+    expect(parseAdminCollaborationResult(raw)?.result).toMatchObject({ action, code, queueState, controlVersion: "4", unsettledRuns: 1 });
+    expect(parseAdminCollaborationResult({ ...raw, result: { ...raw.result, code: "unrelated" } })).toBeNull();
+    expect(parseAdminCollaborationResult({ ...raw, result: { ...raw.result, queue_state: "unknown" } })).toBeNull();
+  }
+});
+
+it("does not permit a handler change on close", () => {
   const closed = { operation: { ...result.operation, kind: "collaboration.complete", result_code: "completed" },
     result: { ...result.result, action: "complete", code: "completed", status: "done", queue_state: "closed" } };
   expect(parseAdminCollaborationResult(closed)).toBeNull();

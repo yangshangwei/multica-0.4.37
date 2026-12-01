@@ -13,7 +13,7 @@ export function deriveCollaborationDetailState(issue: CollaborationIssue, viewer
   const managedBlocked = information?.managed === true && issue.status_category === "blocked";
   const creator = issue.creator.user_id.toLowerCase() === viewerId.toLowerCase();
   const handler = issue.handler.user_id.toLowerCase() === viewerId.toLowerCase();
-  const writable = issue.write_context != null;
+  const writable = issue.human_delivery_version === 1 && issue.write_context != null;
   const closed = issue.status_category === "done" || issue.status_category === "cancelled";
   const capabilities = issue.capabilities;
   const canAccept = writable && creator && handler && !closed && request === null && issue.status_category === "in_review" &&
@@ -46,7 +46,6 @@ export function deriveCollaborationDetailState(issue: CollaborationIssue, viewer
     add("edit", capabilities.edit === true);
     add("edit_source_structure", capabilities.edit_source_structure === true);
     add("change_iteration", capabilities.edit_source_structure === true);
-    add("change_ai_policy", creator && capabilities.change_ai_policy === true);
     add("cancel", !closed && creator && capabilities.cancel === true);
     add("reopen", closed && creator && capabilities.reopen === true);
     add("remove", capabilities.remove_participants === true);
@@ -64,16 +63,4 @@ export function deriveCollaborationDetailState(issue: CollaborationIssue, viewer
   else if (handler && available.includes("submit_acceptance")) primary = "submit_acceptance";
   else if (available.includes("discuss")) primary = "discuss";
   return { stage, primary, secondary: available.filter((action) => action !== primary), currentSubmission, latestSubmission, canAccept, canSelfComplete };
-}
-
-/** A compact empty console is safe only with a supported empty factual read. */
-export function collaborationHasAIActivity(issue: CollaborationIssue, observations: {
-  pending?: boolean | number | readonly unknown[]; selectedRunId?: string | null; error?: unknown; history?: boolean | "unknown";
-} = {}) {
-  const { pending, selectedRunId, error, history } = observations;
-  const unresolved = Array.isArray(pending) ? pending.length > 0 : Boolean(pending);
-  if (unresolved || selectedRunId || error || history === true || history === "unknown") return true;
-  const execution = issue.execution;
-  if (!execution) return true;
-  return execution.channels.length > 0 || execution.targets.length > 0 || execution.commands.length > 0 || execution.groups.length > 0 || execution.runs.length > 0;
 }

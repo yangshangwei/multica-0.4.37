@@ -11,7 +11,7 @@ import http from "node:http";
 import { once } from "node:events";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { windowsCollaborationPlan, windowsCollaborationTestPattern, windowsDiscoveryEnvironment } from "./windows-collaboration-config.mjs";
+import { windowsCollaborationPlan, windowsDiscoveryEnvironment } from "./windows-collaboration-config.mjs";
 
 import { collaborationDiagnostic, collaborationResults, daemonFailureProjection } from "./windows-collaboration-diagnostics.mjs";
 
@@ -56,21 +56,10 @@ test("refuses escaped roots, foreign binaries, business databases and external e
   }
 });
 
-test("the real driver refuses a non-disposable host before opening its private setup or launching a process", () => {
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL("./windows-collaboration.mjs", import.meta.url)),
-    "--phase", "upgrade_candidate", "--installed-directory", "C:\\missing\\installed", "--state-dir", "C:\\missing\\state", "--report", "C:\\missing\\report.json"],
-    { env: { ...process.env, GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "self-hosted" }, encoding: "utf8", timeout: 10_000 });
-  assert.ifError(result.error);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Native Windows required|Disposable GitHub runner required/);
-  assert(!result.stderr.includes("ENOENT"), "The driver must refuse before attempting to read private state");
-});
-
-
 test("failure diagnostics expose fixed stages and source coordinates without private payload", () => {
   const secret = "mct_private-synthetic-token";
   const repo = "D:\\a\\multica";
-  const file = `${repo}\\e2e\\collaboration-host-installed.spec.ts`;
+  const file = `${repo}\\e2e\\collaboration-account-desktop.spec.ts`;
   const failure = { name: "AssertionError", code: "ERR_ASSERTION", message: secret, expected: secret, actual: secret,
     stack: `AssertionError: ${secret}\n    at privateFunction (${file}:93:7)\n    at secret (D:\\private\\${secret}.ts:1:1)` };
   const stdout = JSON.stringify({ stats: { expected: 0, unexpected: 1, skipped: 0, flaky: 0 }, errors: [],
@@ -79,7 +68,7 @@ test("failure diagnostics expose fixed stages and source coordinates without pri
   const result = collaborationDiagnostic({ stage: "playwright", error: { code: 1, message: secret }, stdout,
     stderr: secret, repo, journey: { boot: { password: secret }, transport: { secret }, unknown: secret } });
   assert.equal(result.process_exit_code, 1);
-  assert.deepEqual(result.locations, [{ file: "e2e/collaboration-host-installed.spec.ts", line: 93, column: 7 }]);
+  assert.deepEqual(result.locations, [{ file: "e2e/collaboration-account-desktop.spec.ts", line: 93, column: 7 }]);
   assert(result.error_kinds.includes("AssertionError"));
   assert.deepEqual(result.error_codes, ["ERR_ASSERTION"]);
   assert.equal(result.milestones.boot, true);
@@ -98,13 +87,6 @@ test("failure diagnostics fail closed for malformed reports and unknown free tex
   assert.deepEqual(result.locations, []);
   assert(!JSON.stringify(result).includes(secret));
 });
-
-test("Windows selection includes only the complete knowledge-OFF installed journey", () => {
-  const pattern = new RegExp(windowsCollaborationTestPattern);
-  assert(pattern.test("chromium e2e/collaboration-host-installed.spec.ts Packaged full Main controls a real native host run and explicitly resumes the shared Agent"));
-  assert(!pattern.test("Packaged full Main with default knowledge ON isolates each native run through Stop, restart and Resume"));
-});
-
 
 test("diagnostics tolerate malformed nested report data and cap result inventories", () => {
   assert.deepEqual(collaborationResults({ suites: [null, { specs: "secret", suites: [{ specs: [{ tests: [null, { results: [null] }] }] }] }] }), []);

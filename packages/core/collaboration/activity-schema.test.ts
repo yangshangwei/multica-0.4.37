@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "../api";
 import { setSchemaLogger } from "../api/schema";
@@ -27,13 +28,13 @@ it("does not log malformed history values or accept another issue's page", async
   setSchemaLogger({ ...noopLogger, warn });
   expect(parseCollaborationActivity({ issue_id: id, items: [{ ...entry, changes: [{ field: "title", before: null, after: { secret: "PRIVATE_ACTIVITY" } }] }], next_cursor: null })).toBeNull();
   expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_ACTIVITY");
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ issue_id: other, items: [], next_cursor: null }))));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(new Response(JSON.stringify({ issue_id: other, items: [], next_cursor: null })))));
   await expect(new ApiClient("https://server.example").getCollaborationActivity(id)).resolves.toBeNull();
 });
 
 it("distinguishes an absent optional history endpoint from structured object denial", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found" }), { status: 404 })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response("404 page not found", { status: 404 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found" }), { status: 404 }))));
   const api = new ApiClient("https://server.example");
   await expect(api.getCollaborationActivity(id)).resolves.toBeNull();
   await expect(api.getCollaborationActivity(id)).rejects.toMatchObject({ status: 404 });

@@ -8,7 +8,7 @@ test.use({ actionTimeout: 15_000, trace: "off", screenshot: "off" });
 
 for (const platform of ["Web", "Desktop"] as const) {
   for (const [name, description, exercise] of [
-    ["notifications", "typed mentions, original notification events and owner withdrawal", exerciseRecoveryNotifications],
+    ["notifications", "human mentions and original notification events", exerciseRecoveryNotifications],
     ["uploads", "three original multipart intents through GET, matching retry and changed reselection", exerciseRecoveryUploads],
     ["revocations", "offline and delayed protected reads across participant and source membership loss", exerciseRecoveryRevocations],
   ] as const) {

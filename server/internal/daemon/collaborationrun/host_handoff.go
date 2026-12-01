@@ -3,7 +3,6 @@ package collaborationrun
 import (
 	"context"
 	"errors"
-	"net/http"
 	"reflect"
 	"strings"
 	"time"
@@ -15,30 +14,10 @@ import (
 const hostHandoffContinuityGuidance = "If a private provider conversation cannot be resumed, continue from this supplied startup snapshot without assuming missing private context."
 
 func (c *Client) HandoffSnapshot(ctx context.Context, identity protocol.CollaborationRunIdentity, token string, p protocol.CollaborationHandoffSnapshotRequest) (protocol.CollaborationHandoffEnvelope, error) {
-	var out protocol.CollaborationHandoffEnvelope
-	if validateIdentity(identity) != nil || !validUUID(p.RequestID) || p.MemoryVersion != "" && !protocol.HandoffDecimal(p.MemoryVersion, true) {
-		return out, ErrProtocol
-	}
-	if err := c.requestLimit(ctx, http.MethodPost, runPath(identity.RunID, "handoff/snapshots"), token, p, &out, protocol.CollaborationHandoffMaxJSONBytes); err != nil {
-		return out, err
-	}
-	if out.RunID != identity.RunID || out.IssueID != identity.IssueID || out.SnapshotID != p.RequestID || out.Mode != "snapshot" || protocol.ValidateCollaborationHandoff(out) != nil {
-		return out, ErrProtocol
-	}
-	return out, nil
+	return protocol.CollaborationHandoffEnvelope{}, ErrUnsupported
 }
 func (c *Client) BindHandoff(ctx context.Context, identity protocol.CollaborationRunIdentity, token string, p protocol.CollaborationHandoffBinding) error {
-	if validateIdentity(identity) != nil || !validUUID(p.SnapshotID) || !validDigest(p.PromptSHA256) || !validHostAttempt(p.AttemptSeq) || !validUUID(p.AttemptNonce) {
-		return ErrProtocol
-	}
-	var out protocol.CollaborationHandoffBindingReceipt
-	if err := c.request(ctx, http.MethodPost, runPath(identity.RunID, "handoff/bind"), token, p, &out); err != nil {
-		return err
-	}
-	if out.ProtocolVersion != 1 || !out.Accepted || out.IssueID != identity.IssueID || out.RunID != identity.RunID || out.SnapshotID != p.SnapshotID || out.PromptSHA256 != p.PromptSHA256 || out.AttemptSeq != p.AttemptSeq || out.AttemptNonce != p.AttemptNonce {
-		return ErrProtocol
-	}
-	return nil
+	return ErrUnsupported
 }
 func (r *Runner) hostHandoff(ctx context.Context, claim protocol.CollaborationRunClaimResponse, token string, memory *protocol.CollaborationRunMemory, previous *protocol.CollaborationHandoffEnvelope) (*protocol.CollaborationHandoffEnvelope, error) {
 	if claim.HandoffVersion == 0 {

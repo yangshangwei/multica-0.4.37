@@ -42,7 +42,7 @@ describe("control submission and recovery", () => {
     expect(state.api.getAdminOperations).toHaveBeenCalledWith(gateInput.key);
   });
   it("recovers a collaboration gate change after a lost response and rejects another kind", async () => {
-    const gateInput = { id: "organization", key: input.key, action: "collaboration_gate" as const, body: { action: "open_execution" as const, expectedExecutionEpoch: "8", reason: "Pilot agents" } };
+    const gateInput = { id: "organization", key: input.key, action: "collaboration_gate" as const, body: { action: "open_creation" as const, reason: "Pilot agents" } };
     const applied = { ...receipt, targetId: "organization", kind: "collaboration.gate", state: "succeeded" };
     state.api.changeAdminCollaborationGate.mockRejectedValueOnce(new TypeError("Lost response"));
     state.api.getAdminOperations.mockResolvedValueOnce({ items: [applied], scope: "organization" });

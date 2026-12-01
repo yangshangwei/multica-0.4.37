@@ -54,12 +54,23 @@ describe("M1 collaboration target contract", () => {
   });
   it.each(["collaboration_submission", "collaboration_self", "collaboration_admin"] as const)("uses the existing authorization endpoint for %s and preserves all bindings", async (kind) => {
     const request = completionCollaborationRequestFixture(kind);
-    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(completionAuthorizationFixture()))); vi.stubGlobal("fetch", fetch);
+    const fetch = vi.fn().mockImplementation(async (url: string) => new Response(JSON.stringify(url.endsWith("/creation-options") ? { human_delivery_version: 1 } : completionAuthorizationFixture()))); vi.stubGlobal("fetch", fetch);
     await new ApiClient("https://api.example.test").createDeliveryCompletionAuthorization(completionIds.key, CompletionAuthorizationRequestSchema.parse(request), { workspaceId: completionIds.workspace });
-    const [url, init] = fetch.mock.calls[0]!;
+    const [url, init] = fetch.mock.calls.at(-1)!;
     expect(url).toBe("https://api.example.test/api/delivery-completion-authorizations");
     expect(JSON.parse(init.body)).toEqual(request);
     expect(new Headers(init.headers).get("Idempotency-Key")).toBe(completionIds.key);
+  });
+  it.each(["collaboration_submission", "collaboration_self", "collaboration_admin"] as const)("refuses generic authorization and revocation writes for %s on an old server", async (kind) => {
+    const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ creation_enabled: true })));
+    vi.stubGlobal("fetch", fetch);
+    const client = new ApiClient("https://api.example.test");
+    const options = { workspaceId: completionIds.workspace, targetKind: kind };
+    await expect(client.createDeliveryCompletionAuthorization(completionIds.key, CompletionAuthorizationRequestSchema.parse(completionCollaborationRequestFixture(kind)), options))
+      .rejects.toMatchObject({ status: 409, body: { code: "collaboration_server_upgrade_required" } });
+    await expect(client.revokeDeliveryCompletionAuthorization(completionIds.authorization, completionIds.key, "Withdraw original request", options))
+      .rejects.toMatchObject({ status: 409, body: { code: "collaboration_server_upgrade_required" } });
+    expect(fetch.mock.calls.every(([url]) => String(url).endsWith("/creation-options"))).toBe(true);
   });
 });
 

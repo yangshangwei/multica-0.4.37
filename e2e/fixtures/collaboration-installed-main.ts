@@ -44,8 +44,7 @@ export interface InstalledMainMetadata {
 
 export interface InstalledMainWrite<Receipt, Input = unknown> { receipt: Receipt; requestId: string; input: Input; resultText: string }
 
-const installedCommands = new Set(["install", "init", "login", "navigate", "read", "control", "comment", "cancel", "history",
-  "host-records", "handoff", "workflow", "reload", "restart", "capture", "status", "close"]);
+const installedCommands = new Set(["install", "init", "login", "navigate", "read", "comment", "handoff", "workflow", "reload", "restart", "capture", "status", "close"]);
 const installedPhases = new Set(["command", "restart.close", "restart.launch", "restart.refresh", "restart.metadata",
   "close.stop-daemon", "close.application", "eof.stop-daemon", "eof.application"]);
 const installedOutcomes = new Set(["started", "completed", "failed", "timeout", "write-failed", "process-exit", "process-error"]);

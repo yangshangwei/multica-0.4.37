@@ -489,7 +489,7 @@ func (q *Queries) FinishCollaborationCommand(ctx context.Context, arg FinishColl
 }
 
 const getCollaborationAccess = `-- name: GetCollaborationAccess :one
-SELECT i.id, i.workspace_id, i.title, i.description, i.status, i.priority, i.assignee_type, i.assignee_id, i.creator_type, i.creator_id, i.parent_issue_id, i.acceptance_criteria, i.context_refs, i.position, i.due_date, i.created_at, i.updated_at, i.number, i.project_id, i.origin_type, i.origin_id, i.first_executed_at, i.start_date, i.metadata, i.stage, i.properties, i.revision, i.last_activity_at, i.admission_status, i.current_iteration_id, i.iteration_rollover_count, c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, c.ai_policy, s.event_seq,
+SELECT i.id, i.workspace_id, i.title, i.description, i.status, i.priority, i.assignee_type, i.assignee_id, i.creator_type, i.creator_id, i.parent_issue_id, i.acceptance_criteria, i.context_refs, i.position, i.due_date, i.created_at, i.updated_at, i.number, i.project_id, i.origin_type, i.origin_id, i.first_executed_at, i.start_date, i.metadata, i.stage, i.properties, i.revision, i.last_activity_at, i.admission_status, i.current_iteration_id, i.iteration_rollover_count, c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, COALESCE(c.ai_policy, '')::text AS ai_policy, s.event_seq,
        s.id AS session_id, s.queue_state, s.control_version,
        participant.epoch AS participant_epoch, account_fence.epoch AS account_epoch,
        (u.disabled_at IS NULL)::boolean AS account_active, u.email AS viewer_email,

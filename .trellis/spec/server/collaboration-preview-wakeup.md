@@ -1,5 +1,7 @@
 # Collaboration trigger previews and ordinary parent wakeup
 
+> Shared execution and AI grouping previews are retired under the [human-delivery contract](./collaboration-human-delivery.md). The old preview endpoint retains only human notification compatibility. Queue/grouping sections below are historical; the committed collaboration-child-to-ordinary-parent wakeup contract remains active.
+
 ## 1. Scope / Trigger
 
 Apply when changing collaboration comment preview, FIFO grouping, squad

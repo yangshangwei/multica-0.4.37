@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/multica-ai/multica/server/internal/cli"
-	"github.com/multica-ai/multica/server/internal/daemon/collaborationrun"
 	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 )
 
@@ -73,7 +72,6 @@ func init() {
 	configCmd.GroupID = groupAdditional
 	updateCmd.GroupID = groupAdditional
 	versionCmd.GroupID = groupAdditional
-	collaborationCmd.GroupID = groupAdditional
 
 	rootCmd.AddCommand(issueCmd)
 	rootCmd.AddCommand(projectCmd)
@@ -97,14 +95,14 @@ func init() {
 	rootCmd.AddCommand(configCmd)
 	rootCmd.AddCommand(updateCmd)
 	rootCmd.AddCommand(versionCmd)
-	rootCmd.AddCommand(collaborationCmd)
 
 	initHelp(rootCmd)
 }
 
 func main() {
-	if !cli.HasCollaborationContext() && len(os.Args) == 2 && os.Args[1] == collaborationrun.NamespaceHelperArg {
-		os.Exit(collaborationrun.NamespaceHelperMain())
+	if len(os.Args) == 2 && os.Args[1] == "__multica_collaboration_namespace_init" {
+		fmt.Fprintln(os.Stderr, "Collaboration AI execution has been removed")
+		os.Exit(1)
 	}
 	if !cli.HasCollaborationContext() && len(os.Args) == 2 && os.Args[1] == execenv.PreparationHelperArg {
 		logger := slog.New(slog.NewTextHandler(os.Stderr, nil))

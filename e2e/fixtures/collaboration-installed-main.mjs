@@ -25,8 +25,7 @@ const bundledCliPath = nativeLayout?.cli ?? `${packageRoot}/resources/app.asar.u
 const protocolPrefix = "MULTICA_INSTALLED_REPLY ";
 const timelinePrefix = "MULTICA_INSTALLED_EVENT ";
 const timelineStarted = performance.now();
-const timelineCommands = new Set(["install", "init", "login", "navigate", "read", "control", "comment", "cancel", "history",
-  "host-records", "handoff", "workflow", "reload", "restart", "capture", "status", "close"]);
+const timelineCommands = new Set(["install", "init", "login", "navigate", "read", "comment", "handoff", "workflow", "reload", "restart", "capture", "status", "close"]);
 let timelineEntries = 0;
 
 async function commandEvent(message, phase, outcome) {
@@ -167,10 +166,6 @@ function createProfileFile(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
 }
 
-function execution() {
-  return page.getByRole("region", { name: "AI execution", exact: true });
-}
-
 async function waitIssue(issueId, title) {
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 45_000 });
   await expect.poll(async () => (await read(`/api/collaboration/issues/${issueId}`)).id).toBe(issueId);
@@ -217,7 +212,7 @@ function observations(issue) {
 }
 
 async function read(requestPath) {
-  assert(/^\/api\/(?:collaboration\/issues\/[0-9a-f-]{36}(?:\/(?:commands|participants|activity|mention-targets)(?:\?.*)?)?|me\/(?:workbench|collaboration-notifications)(?:\?.*)?|workspaces|me)$/.test(requestPath), "Only named read-only collaboration paths are available");
+  assert(/^\/api\/(?:collaboration\/issues\/[0-9a-f-]{36}(?:\/(?:comments|participants|activity|mention-targets)(?:\?.*)?)?|me\/(?:workbench|collaboration-notifications)(?:\?.*)?|workspaces|me)$/.test(requestPath), "Only named read-only collaboration paths are available");
   // Host acceptance opts in explicitly. Existing installed-client journeys
   // keep their original unversioned read contract and runtime semantics.
   if (executionViewVersion === 6 && /^\/api\/collaboration\/issues\/[0-9a-f-]{36}$/.test(requestPath)) {
@@ -552,102 +547,16 @@ async function dispatch(message) {
       return { result, ...await metadata() };
     }
     case "read": return read(message.path);
-    case "control": {
-      const baseline = await refreshIssue(message.issueId);
-      const panel = execution();
-      let button = panel.getByRole("button", { name: message.action === "stop" ? "Stop all" : "Resume all", exact: true });
-      if (message.resourceId) {
-        const row = panel.getByRole("listitem").filter({ has: page.getByText(message.resourceId, { exact: true }) })
-          .filter({ has: page.getByRole("button", { name: "Stop target", exact: true }) });
-        button = row.getByRole("button", { name: message.action === "stop" ? "Stop target" : "Resume target", exact: true });
-      }
-      const requestPath = `/api/collaboration/issues/${message.issueId}/control`;
-      const pending = page.waitForResponse((response) => new URL(response.url()).pathname === requestPath && response.request().method() === "POST");
-      await button.click();
-      const outcome = await originalResponse(pending, message.status, baseline);
-      const result = panel.getByRole("status", { name: "Control result", exact: true });
-      await expect(result).toBeVisible();
-      return { ...outcome, resultText: await result.innerText() };
-    }
     case "comment": {
       const baseline = await refreshIssue(message.issueId);
       const form = page.getByRole("form", { name: "Comments", exact: true });
-      await form.getByLabel("Add comment", { exact: true }).fill(message.marker);
-      const mention = form.getByRole("button", { name: "Mention", exact: true });
-      if (await mention.getAttribute("aria-expanded") !== "true") await mention.click();
-      await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
-      await form.getByRole("group", { name: "AI targets", exact: true }).getByRole("button", { name: message.targetName, exact: true }).click();
-      const content = await form.getByLabel("Add comment", { exact: true }).inputValue();
-      assert(content.includes(`mention://agent/${message.resourceId}`));
-      const requestPath = `/api/collaboration/issues/${message.issueId}/comments`;
-      const previewPending = page.waitForResponse((response) => new URL(response.url()).pathname === `${requestPath}/trigger-preview` && response.request().method() === "POST");
-      await form.getByRole("button", { name: "Preview delivery", exact: true }).click();
-      const preview = await previewPending;
-      assert.equal(preview.status(), 200);
-      const pending = page.waitForResponse((response) => new URL(response.url()).pathname === requestPath && response.request().method() === "POST");
-      await form.getByRole("button", { name: "Send comment", exact: true }).click();
-      const outcome = await originalResponse(pending, 201, baseline);
-      await expect(form.getByLabel("Add comment", { exact: true })).toHaveValue("");
-      return { ...outcome, preview: await preview.json(), content };
-    }
-    case "cancel": {
-      const baseline = await refreshIssue(message.issueId);
-      // Sequences are lane-local. Selecting only the translated sequence label
-      // can cancel A's input when both A and B have sequence1 in different lanes.
-      const target = execution().getByRole("listitem").filter({ has: page.getByText(message.resourceId, { exact: true }) })
-        .filter({ has: page.getByRole("button", { name: "Stop target", exact: true }) });
-      const lane = target.locator("..").locator("..");
-      const pending = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/collaboration/issues/${message.issueId}/commands/${message.commandId}/cancel`
+      await form.getByLabel("Add comment", { exact: true }).fill(message.content);
+      const pending = page.waitForResponse(response => new URL(response.url()).pathname === `/api/collaboration/issues/${message.issueId}/comments`
         && response.request().method() === "POST");
-      await lane.getByRole("button", { name: `Cancel waiting input ${message.sequence}`, exact: true }).click();
-      const outcome = await originalResponse(pending, 200, baseline);
-      await expect(page.getByText("Waiting input cancelled.", { exact: true })).toBeVisible();
-      return outcome;
-    }
-    case "history": {
-      const toggle = execution().getByRole("button", { name: "Command history", exact: true });
-      if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-      const entry = execution().getByRole("region", { name: "Command history", exact: true }).locator(`[data-command-id="${message.commandId}"]`);
-      await expect(entry).toBeVisible();
-      await expect(entry).toContainText(message.marker);
-      await expect(entry).toContainText(message.state);
-      if (message.reason) await expect(entry).toContainText(message.reason);
-      return { commandId: message.commandId, text: await entry.innerText() };
-    }
-    case "host-records": {
-      assert.equal(executionViewVersion, 6, "Host records require the explicit v6 fixture read contract");
-      assert(/^[0-9a-f-]{36}$/.test(message.runId));
-      const issue = await refreshIssue(message.issueId);
-      assert.equal(issue.execution.protocol_version, 6);
-      assert.equal(issue.execution.execution_gate.enabled, true);
-      const run = issue.execution.runs.find((value) => value.id === message.runId);
-      assert(run, "The current issue must own the requested host run");
-      assert.equal(run.execution_mode, "host_process_supervision_v1");
-      assert.equal(run.proof_state, "host_exit_observed");
-      assert.equal(run.launch_count, "1");
-      assert.equal(run.forced_disposition, message.stopped ? "stopped" : null);
-      const panel = execution();
-      await expect(panel).not.toContainText("Shared AI execution is unavailable.");
-      await expect(panel).not.toContainText("New AI execution is disabled.");
-      const disclosure = panel.locator(`[id="run-${message.runId}"]`);
-      await expect(disclosure).toContainText(message.stopped ? "Managed execution stopped" : "Managed execution ended");
-      const toggle = disclosure.locator(`button[aria-controls="records-${message.runId}"]`);
-      if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-      const records = disclosure.getByRole("region", { name: "Run records", exact: true });
-      await expect(records).toContainText("Standard host execution");
-      await expect(records).toContainText("Direct launches: 1");
-      await expect(records).toContainText("Observed cleanup scope");
-      await expect(records).not.toContainText("Termination confirmed");
-      for (const marker of message.markers ?? []) await expect(records).toContainText(marker);
-      await disclosure.evaluate((element) => {
-        const root = element.closest('[data-tab-scroll-root="account-detail"]');
-        if (!root) throw new Error("Packaged account detail scroll root is missing");
-        root.scrollTop += element.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
-      });
-      await page.evaluate(async () => { await document.fonts.ready;
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-      await expect(disclosure).toBeInViewport();
-      return { run, text: await records.innerText(), display: "packaged production renderer", nativeIPCStubs: false };
+      await form.getByRole("button", { name: "Send comment", exact: true }).click();
+      const result = await originalResponse(pending, 201, baseline);
+      assert.deepEqual(result.receipt.targets, []);
+      return result;
     }
     case "handoff": {
       const baseline = await refreshIssue(message.issueId);

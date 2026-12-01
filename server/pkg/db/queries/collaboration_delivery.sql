@@ -29,5 +29,5 @@ WHERE issue_id = sqlc.arg(issue_id)::uuid AND id = ANY(sqlc.arg(attachment_ids):
   AND discarded_at IS NULL;
 
 -- name: UpdateCollaborationAIPolicy :exec
-UPDATE issue_collaboration SET ai_policy = sqlc.arg(ai_policy)::text
+UPDATE issue_collaboration SET ai_policy = NULLIF(sqlc.arg(ai_policy)::text, '')
 WHERE issue_id = sqlc.arg(issue_id)::uuid;

@@ -65,10 +65,8 @@ func TestCollaborationAccountInvalidationDisableRestoreRejectsOldIntent(t *testi
 	p := CollaborationSubmitCommandParams{CollaborationQueueRequest: CollaborationQueueRequest{
 		IssueID: issue, RequestID: uuid.NewString(), ExpectedAccountEpoch: 1, ExpectedParticipantEpoch: 1, ExpectedLifecycleEpoch: 1,
 	}, TargetID: executionTarget.ID, InputEventID: util.MustParseUUID(uuid.NewString()), ExpectedTargetEpoch: 1, ExpectedConfigVersion: 1, Content: "Original immutable command"}
-	command, err := queue.SubmitCommand(collaborationPasswordContext(target, 1), p)
-	if err != nil {
-		t.Fatal(err)
-	}
+	historical := &collaborationQueueFixture{collaborationFixture: &collaborationFixture{pool: f.pool, fx: f.fx, svc: queue, ctx: t.Context()}, issue: CollaborationIssueAccess{SessionID: session.ID}, targetID: executionTarget.ID}
+	command := historical.submit(t, util.UUIDToString(target), "Original immutable command")
 	// This separate intent was prepared before disable but reaches the server
 	// only after restoration with a newly authenticated password session.
 	p.RequestID, p.Content = uuid.NewString(), "Delayed old intent"
@@ -100,7 +98,7 @@ func TestCollaborationAccountInvalidationDisableRestoreRejectsOldIntent(t *testi
 		t.Fatalf("restored account cannot authenticate: %v", err)
 	}
 	receipt, err := queue.SubmitCommand(collaborationPasswordContext(target, 3), p)
-	if !collaborationErrorCode(err, "stale_authority") || receipt.Code != "stale_authority" {
+	if !collaborationErrorCode(err, collaborationAIRemoved) {
 		t.Fatalf("old intent revived after restore: %+v, %v", receipt, err)
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_command WHERE id=$1 AND author_auth_epoch=1 AND state='waiting' AND content='Original immutable command'`, command.CommandID) != 1 {
@@ -115,8 +113,8 @@ func TestCollaborationAccountInvalidationDisableRestoreRejectsOldIntent(t *testi
 	// authorized replacement configuration before a fresh input.
 	rebindCollaborationTestTarget(t, f.fx, issue, session.ID, executionTarget.ID, target, 3)
 	p.ExpectedAccountEpoch, p.RequestID, p.ExpectedConfigVersion, p.InputEventID = 3, uuid.NewString(), 2, util.MustParseUUID(uuid.NewString())
-	if receipt, err = queue.SubmitCommand(collaborationPasswordContext(target, 3), p); err != nil || receipt.Code != "command_queued" {
-		t.Fatalf("fresh intent refused after restore: %+v, %v", receipt, err)
+	if receipt, err = queue.SubmitCommand(collaborationPasswordContext(target, 3), p); !collaborationErrorCode(err, collaborationAIRemoved) {
+		t.Fatalf("restored account revived retired execution: %+v, %v", receipt, err)
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM collaboration_account_fence WHERE user_id=$1 AND epoch=1`, actor) != 1 ||
 		f.fx.Count(t, `SELECT count(*) FROM collaboration_account_invalidation WHERE user_id=$1`, actor) != 0 {

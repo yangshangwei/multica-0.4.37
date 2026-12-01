@@ -1,5 +1,7 @@
 # Collaboration stage authority and evidence
 
+> Shared collaboration execution retired: see [human delivery](./collaboration-human-delivery.md). Positive admission, launch, write and UI instructions below are historical contracts only. Retain only necessary historical reads, original receipt/termination recovery and independent ordinary-object rules. Do not restore execution from these notes.
+
 Scope/code-review and source-denial boundaries have focused normal/race and independent review evidence. Full stage activation, later execution facts and joint Web/Desktop acceptance remain separate gates. Do not enable project stage policy until every real completion/submission/project-exit writer consumes its final guard.
 
 ## 1. Scope / trigger

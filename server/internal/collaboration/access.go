@@ -93,9 +93,9 @@ func CapabilitiesFor(p Principal, s AccessState) Capabilities {
 	if !s.Participant {
 		return c
 	}
-	c.ControlAI = true // Stop remains allowed while a closed issue has an unsettled run.
-	open := NonterminalCategory(s.StatusCategory) && (s.QueueState == "paused" || s.QueueState == "active")
-	c.SubmitCommand = open && s.AIPolicy != "manual"
+	// Shared execution fields remain false in the legacy response projection.
+	// Human authority follows participation and business lifecycle only.
+	open := NonterminalCategory(s.StatusCategory)
 	manager := s.Creator || s.Handler
 	c.Invite, c.Transfer, c.Edit = manager, manager, manager
 	c.EditSourceStructure = manager && s.SourceMember
@@ -108,8 +108,7 @@ func CapabilitiesFor(p Principal, s AccessState) Capabilities {
 	c.ReturnInformation = s.Handler && s.InformationRecipient && open
 	c.SubmitAcceptance = s.Handler && !s.Creator && open
 	c.ReturnAcceptance = s.Creator && open
-	c.ChangeAIPolicy = s.Creator
 	c.Complete, c.Cancel = s.Creator && open, s.Creator && open
-	c.Reopen = s.Creator && TerminalCategory(s.StatusCategory) && s.QueueState == "closed"
+	c.Reopen = s.Creator && TerminalCategory(s.StatusCategory)
 	return c
 }

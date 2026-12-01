@@ -58,10 +58,6 @@ type CollaborationWorkflowReceipt struct {
 	// ParentWakeup is a best-effort effect of this committed invocation only.
 	// It never enters operation/history JSON, so replay cannot dispatch it again.
 	ParentWakeup *CollaborationParentWakeup `json:"-"`
-	// stageMaterialized lists ordinary issues created by this committed
-	// invocation for post-commit list refresh. A replayed receipt has none. It
-	// is a pointer so receipts stay comparable.
-	stageMaterialized *stageMaterialization
 }
 
 type CollaborationParentWakeup struct {
@@ -82,7 +78,12 @@ type CollaborationWorkflowOperationReceipt struct {
 }
 
 type collaborationWorkflowTx struct {
-	*collaborationQueueTx
+	q                             *db.Queries
+	actor                         pgtype.UUID
+	access                        CollaborationIssueAccess
+	session                       db.CollaborationSession
+	participant                   db.IssueParticipant
+	account                       db.CollaborationAccountFence
 	tx                            pgx.Tx
 	iteration                     db.Iteration
 	iterations                    map[pgtype.UUID]db.Iteration
@@ -95,9 +96,6 @@ type collaborationWorkflowTx struct {
 	handoffID                     pgtype.UUID
 	deliveryConfirmation          *CollaborationDeliveryConfirmation
 	deliveryDecision              *collaborationDeliveryDecisionPayload
-	stageConfirmation             *CollaborationStageConfirmation
-	stagePrepared                 DeliveryPrepareResult
-	stageWriterResult             DeliveryWriterResult
 	informationRepairConfirmation *CollaborationInformationRepairConfirmation
 	informationEstimate           *time.Time
 }
@@ -105,7 +103,7 @@ type collaborationWorkflowTx struct {
 func (t *collaborationWorkflowTx) result(code string, status int) CollaborationWorkflowReceipt {
 	return CollaborationWorkflowReceipt{Status: status, Code: code, CollaborationRevision: t.access.Revision,
 		QueueState: t.session.QueueState, ControlVersion: t.session.ControlVersion, DeliveryConfirmation: t.deliveryConfirmation,
-		StageConfirmation: t.stageConfirmation, InformationRepairConfirmation: t.informationRepairConfirmation}
+		InformationRepairConfirmation: t.informationRepairConfirmation}
 }
 
 func (s *CollaborationService) InviteParticipant(ctx context.Context, p CollaborationParticipantParams) (CollaborationWorkflowReceipt, error) {
@@ -130,7 +128,7 @@ func (s *CollaborationService) InviteParticipant(ctx context.Context, p Collabor
 
 func (s *CollaborationService) Transfer(ctx context.Context, p CollaborationTransferParams) (CollaborationWorkflowReceipt, error) {
 	return s.mutateCollaborationWorkflow(ctx, p.CollaborationWorkflowRequest, p.TargetUserID, "transfer", p, func(t *collaborationWorkflowTx) (CollaborationWorkflowReceipt, error) {
-		if collaboration.TerminalCategory(t.access.StatusCategory) || t.session.QueueState == "closed" {
+		if collaboration.TerminalCategory(t.access.StatusCategory) {
 			return t.result("issue_closed", http.StatusConflict), nil
 		}
 		if !collaboration.NonterminalCategory(t.access.StatusCategory) {
@@ -302,10 +300,6 @@ func (t *collaborationWorkflowTx) depart(ctx context.Context, target pgtype.UUID
 	if err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	grants, err := t.q.LockCollaborationOwnerGrants(ctx, db.LockCollaborationOwnerGrantsParams{IssueID: t.access.Issue.ID, OwnerUserID: target})
-	if err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
 	if target == t.access.Issue.AssigneeID {
 		if err = t.changeHandler(ctx, t.access.Issue.CreatorID, "removal_return", ""); err != nil {
 			return CollaborationWorkflowReceipt{}, err
@@ -317,21 +311,7 @@ func (t *collaborationWorkflowTx) depart(ctx context.Context, target pgtype.UUID
 	if err = EnqueueKnowledgeSourceInvalidation(ctx, t.q, t.operation.ID, "source_issue", t.access.Issue.ID); err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	if err = t.q.RevokeCollaborationOwnerGrants(ctx, db.RevokeCollaborationOwnerGrantsParams{IssueID: t.access.Issue.ID, OwnerUserID: target, Reason: reason}); err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
-	cancelled, err := t.q.CancelCollaborationAuthorWaitingCommands(ctx, db.CancelCollaborationAuthorWaitingCommandsParams{SessionID: t.session.ID, AuthorUserID: target, Reason: reason})
-	if err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
-	if err = t.recordCommandCancellations(ctx, cancelled); err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
-	stopped, err := t.stopInvalidatedWork(ctx, target, 0, grants, reason)
-	if err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
-	return t.finish(ctx, reason, target, stopped)
+	return t.finish(ctx, reason, target, nil)
 }
 
 func (t *collaborationWorkflowTx) finish(ctx context.Context, code string, target pgtype.UUID, stopped *CollaborationQueueReceipt) (CollaborationWorkflowReceipt, error) {
@@ -402,11 +382,11 @@ func workflowRoleAllowed(t *collaborationWorkflowTx, kind string) bool {
 		return t.access.Capabilities.RemoveParticipants
 	case "leave":
 		// The action produces explicit creator/handler refusals below.
-		return t.access.Capabilities.ControlAI
-	case "complete", "cancel", "reopen", "return_acceptance", "change_ai_policy":
+		return t.access.Capabilities.Read && t.access.Participant
+	case "complete", "cancel", "reopen", "return_acceptance":
 		// Check identity independently of current business state: a successful
 		// close/reopen key must still replay after its state transition.
-		return t.access.Capabilities.ControlAI && t.access.Issue.CreatorType == "member" && t.access.Issue.CreatorID == t.actor
+		return t.access.Capabilities.Read && t.access.Participant && t.access.Issue.CreatorType == "member" && t.access.Issue.CreatorID == t.actor
 	case "change_status", "edit_issue":
 		return t.access.Capabilities.Edit
 	case "edit_source_structure", "change_iteration":
@@ -414,13 +394,7 @@ func workflowRoleAllowed(t *collaborationWorkflowTx, kind string) bool {
 	case "request_information", "return_information", "submit_acceptance", "repair_information":
 		// Directed handoffs check current responsibility inside the action, so a
 		// successful key still replays after responsibility moves away.
-		return t.access.Capabilities.ControlAI
-	case stageKindConfigureRoles, stageKindCreateProposal, stageKindReviseProposal, stageKindDecideProposal, stageKindConfirmScope,
-		stageKindCreateCode, stageKindDecide, stageKindRevoke, stageKindAdvance:
-		// Stage actions need current participation here. Source administration
-		// and the exact configured role are checked inside the action, so a
-		// successful key still replays after a role or membership change.
-		return t.access.Capabilities.ControlAI
+		return t.access.Capabilities.Read && t.access.Participant
 	default:
 		return false
 	}
@@ -480,7 +454,7 @@ func (s *CollaborationService) mutateCollaborationWorkflow(ctx context.Context, 
 
 func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, actor, target pgtype.UUID, p CollaborationWorkflowRequest,
 	kind, hash string, mutate func(*collaborationWorkflowTx) (CollaborationWorkflowReceipt, error)) (CollaborationWorkflowReceipt, error) {
-	t := &collaborationWorkflowTx{collaborationQueueTx: &collaborationQueueTx{q: s.Queries.WithTx(tx), actor: actor}, tx: tx, users: make(map[pgtype.UUID]db.User)}
+	t := &collaborationWorkflowTx{q: s.Queries.WithTx(tx), actor: actor, tx: tx, users: make(map[pgtype.UUID]db.User)}
 	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"); err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
@@ -506,15 +480,7 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 	if _, err = t.q.LockWorkspaceForChatSessionCreate(ctx, hint.Issue.WorkspaceID); err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	if collaborationStageSourceMemberKind(kind) {
-		members, lockErr := t.q.LockArtifactMembers(ctx, db.LockArtifactMembersParams{WorkspaceID: hint.Issue.WorkspaceID, UserIds: []pgtype.UUID{actor}})
-		if lockErr != nil {
-			return CollaborationWorkflowReceipt{}, lockErr
-		}
-		if len(members) == 1 {
-			t.sourceMember, t.sourceMemberLocked = members[0], true
-		}
-	} else if kind == "edit_source_structure" || kind == "change_iteration" {
+	if kind == "edit_source_structure" || kind == "change_iteration" {
 		t.sourceMember, err = t.q.LockCollaborationSourceMember(ctx, db.LockCollaborationSourceMemberParams{WorkspaceID: hint.Issue.WorkspaceID, UserID: actor})
 		t.sourceMemberLocked = err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -568,14 +534,6 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 	if err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	t.channels, err = t.q.LockCollaborationChannels(ctx, t.session.ID)
-	if err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
-	t.targets, err = t.q.LockCollaborationTargets(ctx, t.session.ID)
-	if err != nil {
-		return CollaborationWorkflowReceipt{}, err
-	}
 	t.access, err = s.ResolveIssueAccess(ctx, t.q, p.IssueID)
 	if err != nil {
 		return CollaborationWorkflowReceipt{}, err
@@ -604,9 +562,8 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 	if err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	stageSavepoint := false
-	stageBefore := t.access
 	informationSavepoint := false
+	informationBefore := t.access
 	receipt := t.result("forbidden", http.StatusForbidden)
 	if allowed {
 		t.participant, err = t.q.LockCollaborationParticipant(ctx, db.LockCollaborationParticipantParams{IssueID: p.IssueID, UserID: actor})
@@ -628,12 +585,6 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 				}
 				informationSavepoint = true
 			}
-			if kind == "submit_acceptance" || kind == "complete" {
-				if _, err = tx.Exec(ctx, "SAVEPOINT stage_completion_writer"); err != nil {
-					return CollaborationWorkflowReceipt{}, err
-				}
-				stageSavepoint = true
-			}
 			receipt, err = mutate(t)
 			if err != nil {
 				return CollaborationWorkflowReceipt{}, err
@@ -644,30 +595,8 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 	if err != nil {
 		return CollaborationWorkflowReceipt{}, err
 	}
-	if t.stagePrepared.stage != nil && receipt.Status < http.StatusBadRequest {
-		if err = t.stagePrepared.stage.freezeResult(tx, t.stageWriterResult, encoded); err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-	}
 	_, err = t.q.CompleteCollaborationOperation(ctx, db.CompleteCollaborationOperationParams{ID: t.operation.ID, ResultCode: receipt.Code,
 		Result: encoded, ResolvedIssueID: p.IssueID})
-	if err == nil && receipt.Status < http.StatusBadRequest && (kind == "submit_acceptance" || kind == "complete") {
-		err = FinishStageMutationInTx(ctx, tx, t.stagePrepared, t.access.Issue, t.stageWriterResult)
-	}
-	var blocked *StageCompletionError
-	if stageSavepoint && errors.As(err, &blocked) {
-		if _, err = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT stage_completion_writer"); err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		t.access = stageBefore
-		t.deliveryConfirmation = nil
-		receipt, _ = completionWorkflowRefusal(t, blocked)
-		encoded, err = json.Marshal(receipt)
-		if err != nil {
-			return CollaborationWorkflowReceipt{}, err
-		}
-		_, err = t.q.CompleteCollaborationOperation(ctx, db.CompleteCollaborationOperationParams{ID: t.operation.ID, ResultCode: receipt.Code, Result: encoded, ResolvedIssueID: p.IssueID})
-	}
 	// Compare the exact persisted instant after every required writer effect.
 	// A late known refusal rolls effects back but seals this original key.
 	if err == nil && informationSavepoint && receipt.Status < http.StatusBadRequest && t.informationEstimate != nil {
@@ -679,7 +608,7 @@ func (s *CollaborationService) workflowInTx(ctx context.Context, tx pgx.Tx, acto
 			if _, err = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT information_request_writer"); err != nil {
 				return CollaborationWorkflowReceipt{}, err
 			}
-			t.access, t.handoffID, t.informationEstimate = stageBefore, pgtype.UUID{}, nil
+			t.access, t.handoffID, t.informationEstimate = informationBefore, pgtype.UUID{}, nil
 			receipt = t.result("information_metadata_invalid", http.StatusBadRequest)
 			encoded, err = json.Marshal(receipt)
 			if err != nil {
@@ -779,7 +708,7 @@ func (s *CollaborationService) GetWorkflowOperation(ctx context.Context, issueID
 	}
 	switch op.Kind {
 	case "invite_participant", "transfer", "remove_participant", "leave", "complete", "cancel", "reopen", "change_status", "edit_issue", "edit_source_structure", "change_iteration",
-		"request_information", "return_information", "submit_acceptance", "return_acceptance", "change_ai_policy", "repair_information",
+		"request_information", "return_information", "submit_acceptance", "return_acceptance", "repair_information",
 		stageKindConfigureRoles, stageKindCreateProposal, stageKindReviseProposal, stageKindDecideProposal, stageKindConfirmScope,
 		stageKindCreateCode, stageKindDecide, stageKindRevoke, stageKindAdvance:
 	default:

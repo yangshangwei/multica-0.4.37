@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "../api/client";
 import { setCurrentWorkspace } from "../platform/workspace-storage";
@@ -21,7 +22,7 @@ it("uses protected account routes and exact paging without inheriting a stale wo
     .mockResolvedValueOnce(response({ scope: id(9), items: [metadata], next_cursor: id(1) }))
     .mockResolvedValueOnce(response({ ...metadata, scope: id(9), actions: [], successor_required: true }))
     .mockResolvedValueOnce(response({ scope: id(9), issue_id: id(1), collaboration_revision: metadata.collaboration_revision, items: [], next_cursor: null }));
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   setCurrentWorkspace("unrelated", id(20));
   const api = new ApiClient("https://admin.example");
   api.setToken("synthetic-human-session");
@@ -43,7 +44,7 @@ it("uses protected account routes and exact paging without inheriting a stale wo
 
 it("sends the exact successor confirmation, decimal revision and original key", async () => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response(result));
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   const received = await new ApiClient("https://admin.example").changeAdminCollaborationLifecycle(id(1), body, id(7));
   expect(received?.result).toMatchObject({ collaborationRevision: "9007199254740995", handlerUserId: id(5), queueState: "paused", unsettledRuns: 1 });
   const [url, request] = fetcher.mock.calls[0]!;
@@ -56,7 +57,7 @@ it("sends the exact successor confirmation, decimal revision and original key", 
 
 it("recovers only the specified issue and original request without resubmitting", async () => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response(result));
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   expect((await new ApiClient("https://admin.example").getAdminCollaborationOperation(id(1), id(7)))?.result.requestId).toBe(id(7));
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]?.[0]).toBe(`https://admin.example/api/admin/collaboration/issues/${id(1)}/operations/${id(7)}`);
@@ -64,7 +65,7 @@ it("recovers only the specified issue and original request without resubmitting"
 });
 
 it.each([{ request_id: id(10) }, { handler_user_id: id(4) }, { previous_status: "cancelled" }, { status: "in_progress" }])("keeps mismatched write receipts uncertain: %j", async (patch) => {
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(response({ ...result, result: { ...result.result, ...patch } })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn<typeof fetch>().mockResolvedValueOnce(response({ ...result, result: { ...result.result, ...patch } }))));
   expect(await new ApiClient("https://admin.example").changeAdminCollaborationLifecycle(id(1), body, id(7))).toBeNull();
 });
 
@@ -73,7 +74,7 @@ it("does not accept another issue's metadata, candidates or retained result", as
     .mockResolvedValueOnce(response({ ...metadata, scope: id(9), actions: [], successor_required: true }))
     .mockResolvedValueOnce(response({ scope: id(9), issue_id: id(1), collaboration_revision: "1", items: [], next_cursor: null }))
     .mockResolvedValueOnce(response(result));
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   const api = new ApiClient("https://admin.example");
   expect(await api.getAdminCollaborationIssue(id(10))).toBeNull();
   expect(await api.getAdminCollaborationCandidates(id(10))).toBeNull();
@@ -82,7 +83,7 @@ it("does not accept another issue's metadata, candidates or retained result", as
 
 it("rejects malformed pagination, identities and irrelevant successor input before HTTP", async () => {
   const fetcher = vi.fn<typeof fetch>();
-  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   const api = new ApiClient("https://admin.example");
   await expect(api.getAdminCollaborationIssues({ limit: 101 })).rejects.toThrow();
   await expect(api.getAdminCollaborationCandidates(id(1), { cursor: "all" })).rejects.toThrow();
@@ -93,13 +94,13 @@ it("rejects malformed pagination, identities and irrelevant successor input befo
 });
 
 it("retains current administration denial for the shared access guard", async () => {
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValueOnce(response({ code: "admin_scope_forbidden", error: "Outside scope" }, 403)));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn<typeof fetch>().mockResolvedValueOnce(response({ code: "admin_scope_forbidden", error: "Outside scope" }, 403))));
   await expect(new ApiClient("https://admin.example").getAdminCollaborationIssue(id(1))).rejects.toMatchObject({ status: 403 });
 });
 it("S2 never accepts stage blockers attached to a successful R38 receipt", async () => {
   const blocker = { stage_blockers: [{ code: "stage_ci_missing", stage: "code_review" }], stage_blockers_truncated: false };
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ ...result, ...blocker }))
-    .mockResolvedValueOnce(response({ ...result, result: { ...result.result, ...blocker } }));vi.stubGlobal("fetch", fetcher);
+    .mockResolvedValueOnce(response({ ...result, result: { ...result.result, ...blocker } }));vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
   const api = new ApiClient("https://admin.example");
   expect(await api.getAdminCollaborationOperation(id(1), id(7))).toBeNull();
   expect(await api.getAdminCollaborationOperation(id(1), id(7))).toBeNull();

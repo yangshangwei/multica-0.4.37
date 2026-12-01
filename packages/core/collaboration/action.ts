@@ -5,7 +5,7 @@ import { CollaborationPropertyPatchSchema } from "./schema";
 import { positiveVersion } from "./version";
 import { CollaborationUnavailableError, isCollaborationScopeCurrent, type CollaborationScope } from "./access";
 import type { CollaborationDraft } from "./draft";
-import { CollaborationAIPolicySchema, collaborationBoundedResultText, collaborationResultText } from "./delivery-schema";
+import { collaborationBoundedResultText, collaborationResultText } from "./delivery-schema";
 import { collaborationAttachmentIds } from "./attachment-schema";
 import { CompletionBindingSchema, completionUUID } from "../issues/completion-schema";
 import { CollaborationInformationEstimateSchema, CollaborationInformationRepairSelectionSchema,
@@ -30,7 +30,6 @@ export const CollaborationActionSchema = z.discriminatedUnion("action", [
   z.object({ ...base, ...directed, ...evidence, action: z.literal("submit_acceptance"), note: collaborationResultText, basis: collaborationResultText })
     .refine((value) => value.draftId === undefined || value.deliveryDraftId === undefined || value.draftId === value.deliveryDraftId),
   z.object({ ...base, ...directed, action: z.literal("return_acceptance"), submissionId: z.uuid(), targetUserId: z.uuid(), note: collaborationResultText }),
-  z.object({ ...base, action: z.literal("change_ai_policy"), aiPolicy: CollaborationAIPolicySchema }),
   z.object({ ...base, action: z.enum(["change_status", "cancel", "reopen"]), status: z.string().min(1), statusOptionsVersion: directed.statusOptionsVersion }),
   z.object({ ...base, ...evidence, action: z.literal("complete"), status: z.string().min(1), statusOptionsVersion: directed.statusOptionsVersion,
     completion: CompletionBindingSchema.optional(), completionSourceWorkspaceId: completionUUID.optional(),
@@ -51,7 +50,7 @@ export const CollaborationActionSchema = z.discriminatedUnion("action", [
 export type CollaborationAction = z.infer<typeof CollaborationActionSchema>;
 
 export function collaborationWriteContext(issue: CollaborationIssue, requestId: string) {
-  if (!issue.write_context) throw new CollaborationUnavailableError();
+  if (issue.human_delivery_version !== 1 || !issue.write_context) throw new CollaborationUnavailableError();
   return {
     requestId,
     expectedCollaborationRevision: issue.collaboration_revision,
@@ -79,7 +78,6 @@ export async function sendCollaborationAction(scope: CollaborationScope, issueId
     case "return_information": result = await api.returnCollaborationInformation(issueId, action); break;
     case "submit_acceptance": result = await api.submitCollaborationAcceptance(issueId, action); break;
     case "return_acceptance": result = await api.returnCollaborationAcceptance(issueId, action); break;
-    case "change_ai_policy": result = await api.changeCollaborationAIPolicy(issueId, action); break;
     case "change_status": result = await api.changeCollaborationStatus(issueId, action); break;
     case "complete": case "cancel": case "reopen": result = await api.changeCollaborationLifecycle(issueId, { ...action, action: action.action }); break;
     case "leave": result = await api.leaveCollaborationIssue(issueId, action); break;

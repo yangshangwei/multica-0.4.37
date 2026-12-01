@@ -168,26 +168,3 @@ func (t *collaborationQueueTx) hostClientRequiredForMutation(ctx context.Context
 	}
 	return collaborationScopeUsesHost(ctx, t.q, t.session.ID, t.targets, selected)
 }
-
-func blockLegacyHostCommentTargets(ctx context.Context, q *db.Queries, access CollaborationIssueAccess, version int, targets []CollaborationCommentTargetResult) error {
-	if version == 6 {
-		return nil
-	}
-	all, err := q.ListCollaborationTargets(ctx, access.SessionID)
-	if err != nil {
-		return err
-	}
-	for i := range targets {
-		if targets[i].State != "waiting" || !targets[i].TargetID.Valid {
-			continue
-		}
-		host, err := collaborationScopeUsesHost(ctx, q, access.SessionID, all, map[pgtype.UUID]bool{targets[i].TargetID: true})
-		if err != nil {
-			return err
-		}
-		if host {
-			targets[i].State, targets[i].Code, targets[i].WaitingReason = "blocked", "collaboration_client_upgrade_required", ""
-		}
-	}
-	return nil
-}

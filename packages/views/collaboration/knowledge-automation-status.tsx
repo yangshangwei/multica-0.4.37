@@ -12,12 +12,12 @@ export function KnowledgeAutomationStatus({ scope, issue, onOpenKnowledge }: {
   const submission = issue.delivery?.latest;
   const accepted = submission?.decision?.kind === "accepted" ? submission : null;
   const projectId = issue.source_structure?.project?.id ?? null;
-  const eligible = projectId !== null && accepted !== null && issue.ai_policy !== "manual";
+  const eligible = projectId !== null && accepted !== null && !issue.legacy_knowledge_excluded;
   const query = useKnowledgeAutomationJobs(scope, issue.id, eligible);
   const control = useKnowledgeAutomationControl(scope, { kind: "retry", issueId: issue.id });
   const [invalid, setInvalid] = useState(false);
   const job = selectKnowledgeAutomationJob(query.data?.value, { issueId: issue.id, projectId, submissionId: accepted?.id ?? null,
-    acceptedEventSeq: accepted?.decision?.event_seq ?? null, aiPolicy: issue.ai_policy });
+    acceptedEventSeq: accepted?.decision?.event_seq ?? null, legacyKnowledgeExcluded: issue.legacy_knowledge_excluded });
   if (!eligible && control.pendingCount === 0 || eligible && query.data && !job && control.pendingCount === 0) return null;
   const retry = () => {
     if (!job || control.locked) return;

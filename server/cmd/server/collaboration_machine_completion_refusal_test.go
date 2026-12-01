@@ -158,7 +158,7 @@ func TestCollaborationCompletionProtectedThroughClaimedTaskRouter(t *testing.T) 
 		})
 	}
 	completed := f.complete(t, req, body, &grant).Want(http.StatusOK).Map()
-	if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='closed'`, f.parent) != 1 {
+	if f.fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND status='done'`, f.parent) != 1 || f.fx.Count(t, `SELECT count(*) FROM collaboration_session WHERE issue_id=$1 AND queue_state='paused'`, f.parent) != 1 {
 		t.Fatal("same current completion body did not close the collaboration as its human initiator")
 	}
 	if f.fx.Count(t, `SELECT count(*) FROM delivery_completion_terminal t JOIN collaboration_operation o ON o.id=t.collaboration_operation_id WHERE t.authorization_id=$1 AND t.kind='consumed' AND t.actor_kind='human' AND t.actor_user_id=$2 AND t.operation_id=$3 AND t.result_submission_id=$4 AND t.issue_revision_after>t.issue_revision_before AND o.scope_id=$5 AND o.request_id=$3::text`, grant.AuthorizationID, f.initiator, req.OperationID, *req.Target.SubmissionID, f.parent) != 1 {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"time"
 
@@ -190,7 +189,6 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 	}
 	projectIntent := completionCollaborationIntent
 	projectArtifact := lockDeliveryArtifactInTx
-	projectFacts := stageCompletionFacts
 	projectEvidence := EvaluateDeliveryEvidenceInTx
 	if request.Target.Kind == "collaboration_submission" {
 		// Preserve this exact value marker through the borrowed transaction's
@@ -198,7 +196,6 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 		tx = collaborationStageEvidenceReadTx{Tx: tx}
 		projectIntent = readCompletionCollaborationIntent
 		projectArtifact = readDeliveryArtifactInTx
-		projectFacts = readStageCompletionFacts
 		projectEvidence = evaluateDeliveryEvidenceReadInTx
 	}
 	q := db.New(tx)
@@ -241,24 +238,6 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 	if _, _, _, err = projectArtifact(ctx, tx, artifactAccess, child, execution); err != nil {
 		return out, err
 	}
-	facts, err := projectFacts(ctx, tx, s.StageExecutionSources, access)
-	var blocked *StageCompletionError
-	if errors.As(err, &blocked) {
-		out.StageBlockers = blocked.Blockers
-		out.Reason = "stage_incomplete"
-		err = nil
-	} else if err != nil {
-		return out, err
-	}
-	if len(out.StageBlockers) == 0 && facts.state != nil && request.Target.SubmissionID != nil {
-		g := &stageMutationGuard{tx: tx, before: issue, access: access, evidence: facts, boundSubmission: completionUUIDPG(*request.Target.SubmissionID)}
-		if e := g.checkSubmission(ctx, completionUUIDPG(*request.Target.SubmissionID)); errors.As(e, &blocked) {
-			out.StageBlockers = blocked.Blockers
-			out.Reason = "stage_incomplete"
-		} else if e != nil {
-			return out, e
-		}
-	}
 	switch {
 	case len(out.StageBlockers) > 0:
 	case target.Category != "done":
@@ -294,15 +273,9 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 			if issuer.IssuerCredentialExpiresAt.Valid {
 				expiry = stageEarlier(expiry, issuer.IssuerCredentialExpiresAt.Time)
 			}
-			if facts.state != nil {
-				expiry = stageEarlier(expiry, facts.expires)
-			}
 			expiry = expiry.UTC().Truncate(time.Microsecond)
 			evidence := DeliveryCompletionEvidence{IssueID: request.SourceIssueID, ExpectedIssueRevision: child.Revision, ApprovalID: request.ApprovalID, ExpectedSourceRevision: observation.SourceRevision, ExpectedSpecDigest: observation.SpecDigest, ExpectedArtifactDigest: observation.ArtifactDigest}
-			if facts.state != nil && !stageCompletionMatchesM1(facts, evidence) {
-				out.Reason = "stage_incomplete"
-				out.StageBlockers = []CollaborationStageBlocker{{Stage: "verification", Code: "stage_evidence_changed"}}
-			} else if !expiry.After(clock.Time) {
+			if !expiry.After(clock.Time) {
 				out.Reason = "evidence_expired"
 			} else {
 				out.MaxExpiresAt = &expiry
@@ -320,12 +293,4 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 		return out, err
 	}
 	return out, nil
-}
-
-func stageCompletionMatchesM1(facts stageCompletionEvidence, evidence DeliveryCompletionEvidence) bool {
-	content, err := decodeStageCode(facts.candidate)
-	if err != nil || content.Baseline.Artifact == nil {
-		return false
-	}
-	return content.Baseline.ChildIssueID == evidence.IssueID && content.Baseline.Artifact.ApprovalID == evidence.ApprovalID && content.Baseline.Artifact.ArtifactDigest == evidence.ExpectedArtifactDigest && content.Baseline.PullRequest.HeadSHA == evidence.ExpectedSourceRevision
 }

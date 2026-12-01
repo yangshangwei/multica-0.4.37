@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/dbid"
 	"github.com/multica-ai/multica/server/pkg/redact"
@@ -92,48 +91,7 @@ func (s *CollaborationService) RecordStageExecutionObservation(ctx context.Conte
 	}
 	return receipt, tx.Commit(ctx)
 }
-func (s *CollaborationService) recordStageInternalObservation(ctx context.Context, row db.CollaborationStageExecutionIntent, entry *stageExecutionEntry, result string) (StageExecutionReceipt, error) {
-	// Only the service-owned, consumed entry can assert an internal dispatch
-	// outcome. No exported recorder accepts this origin or a caller boolean.
-	if entry == nil || !entry.consumed.Load() || entry.invocation.IntentID != util.UUIDToString(row.IntentID) || (result != "unknown" && result != "not_started") {
-		return StageExecutionReceipt{}, collaborationError(409, "stage_execution_conflict")
-	}
-	tx, err := s.TxStarter.Begin(ctx)
-	if err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	defer rollbackCollaborationQueue(ctx, tx)
-	q := db.New(tx)
-	if err = lockStageExecutionPhysical(ctx, q, row.PhysicalTargetKey); err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	locked, err := q.LockStageExecutionIntent(ctx, row.IntentID)
-	if err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	inv, err := stageExecutionInvocation(locked)
-	if err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	// JSON drops time.Location identity and monotonic clock readings. Compare
-	// the exact deadline instant while retaining every other invocation field.
-	expected := entry.invocation
-	inv.DispatchExpiresAt = inv.DispatchExpiresAt.UTC()
-	expected.DispatchExpiresAt = expected.DispatchExpiresAt.UTC()
-	if !reflect.DeepEqual(inv, expected) {
-		return StageExecutionReceipt{}, collaborationError(409, "stage_execution_conflict")
-	}
-	now, err := q.ArtifactExecutionDatabaseTime(ctx)
-	if err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	observation := StageExecutionObservation{NativeID: "service-entry", NativeVersion: "1", Source: inv.Target.Source, ExternalRequestKey: inv.ExternalRequestKey, Result: result, TargetDigest: inv.TargetDigest, ConditionalVersion: inv.Target.ConditionalVersion, ObservedAt: now.Time, EvidenceDigest: row.RequestDigest}
-	receipt, err := appendStageExecutionObservation(ctx, tx, locked, "internal", observation)
-	if err != nil {
-		return StageExecutionReceipt{}, err
-	}
-	return receipt, tx.Commit(ctx)
-}
+
 func appendStageExecutionObservation(ctx context.Context, tx pgx.Tx, row db.CollaborationStageExecutionIntent, origin string, o StageExecutionObservation) (StageExecutionReceipt, error) {
 	q := db.New(tx)
 	digest, err := stageExecutionDigest("collaboration-stage-execution-observation-v1", o)

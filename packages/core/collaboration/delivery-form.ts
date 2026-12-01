@@ -19,7 +19,7 @@ export function useCollaborationDeliveryForm(scope: CollaborationDeliveryScope, 
   else if (!storedError && stored && !current.persisted) setCurrent({ ...current, persisted: true });
   else if (!storedError && !stored && current.persisted) setCurrent({ form: saved ?? newCollaborationDeliveryForm(scope, purpose), persisted: saved !== undefined });
   const form = stored ?? (!current.persisted && saved ? saved : current.form);
-  const update = (fields: Partial<Pick<CollaborationDeliveryForm, "title" | "content" | "recipientQuery" | "recipient" | "selectedAttachmentIds" | "initialFields" | "parentCommentId" | "basis" | "sourceCommentId" | "aiPolicy" | "testSubject">>) => {
+  const update = (fields: Partial<Pick<CollaborationDeliveryForm, "title" | "content" | "recipientQuery" | "recipient" | "selectedAttachmentIds" | "initialFields" | "parentCommentId" | "basis" | "sourceCommentId">>) => {
     try {
       const latest = readCollaborationDeliveryRecords(scope).find((record): record is CollaborationDeliveryForm => record.kind === "form" && record.purpose === purpose && record.draftId === form.draftId) ?? form;
       saveCollaborationDeliveryRecord({ ...latest, ...fields });

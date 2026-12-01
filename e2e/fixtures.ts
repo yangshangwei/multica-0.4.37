@@ -45,6 +45,12 @@ export interface TestTableIssue {
   number: number;
 }
 
+export class PasswordUsernameTakenError extends Error {
+  constructor() {
+    super("password registration failed: 409");
+  }
+}
+
 export class TestApiClient {
   private token: string | null = null;
   private workspaceSlug: string | null = null;
@@ -87,7 +93,13 @@ export class TestApiClient {
         }
       }
     }
-    if (!response.ok) throw new Error(`password registration failed: ${response.status}`);
+    if (!response.ok) {
+      if (response.status === 409 && !response.redirected) {
+        const denial = await response.json().catch(() => null);
+        if (denial?.code === "username_taken") throw new PasswordUsernameTakenError();
+      }
+      throw new Error(`password registration failed: ${response.status}`);
+    }
     const data = await response.json();
     if (typeof data.token !== "string" || !data.token || typeof data.user?.id !== "string") {
       throw new Error("Password registration returned an unusable test session");

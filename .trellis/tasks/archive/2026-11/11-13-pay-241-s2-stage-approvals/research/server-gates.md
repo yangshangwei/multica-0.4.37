@@ -103,7 +103,7 @@ GitHub snapshot 展示层有 30 分钟 stale 标识（`handler/github.go:226`）
 
 ### 8. 与其他任务边界
 
-`11-10-git-engineering-material-workflow` 的 D1–D10 明确：Git 管定义与获批版本，Multica 管讨论/分派/运行；产品仅 Multica 账号；后台集成身份实际执行，不能冒充原生个人 review；需求 PR/MR 获批后受控自动合并只覆盖物料仓；代码自动合并未授权。见该任务 `design.md:13–40`、`155–182`。S2 只引用其稳定物料/版本边界，不实现另一个需求 Git 发布器、自动合并器、GitLab/GitHub 写入连接器或 D8 自动启动引擎。
+S2 不实现 GitLab/GitHub 写入连接器或自动合并。后台集成身份与人类审核身份分别记录，不能冒充原生个人 review。
 
 M1 的 artifact/completion authorization 与 F2 的 report snapshot 是已有独立权威来源；不要复制 observer、生成平行完成令牌或把 F2 报告当成签字。真实 Provider/历史实验原账本仍由 `11-12-collaboration-real-runtime-acceptance` 管理；PAY-241 合成测试不得自动开启真实模型准入。
 

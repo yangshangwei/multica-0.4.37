@@ -19,8 +19,7 @@ const issueFields = {
   status: z.string().min(1), status_category: category, collaboration_revision: positiveVersion,
   creator: account, handler: account, queue_state: z.enum(["active", "paused", "closed"]), unsettled_runs: z.number().int().nonnegative().safe(),
 };
-const issueWire = z.object(issueFields).refine((value) => value.creator.disabled === true &&
-  (value.queue_state === "closed") === ["done", "cancelled"].includes(value.status_category));
+const issueWire = z.object(issueFields).refine((value) => value.creator.disabled === true);
 function issueView(value: z.output<typeof issueWire>) { return {
   issueId: value.issue_id, identifier: value.identifier, sourceWorkspaceId: value.source_workspace_id, sourceName: value.source_name,
   status: value.status, statusCategory: value.status_category, collaborationRevision: value.collaboration_revision,
@@ -39,10 +38,10 @@ const statusOptions = LegacyCollaborationStatusOptionsSchema.safeExtend({ action
 export const AdminCollaborationDetailSchema = issueWire.safeExtend({
   scope: uuid, actions: z.array(statusOptions).max(2), successor_required: z.boolean(),
 }).refine((value) => {
-  const closed = value.queue_state === "closed";
-  return value.successor_required === (closed && value.handler.disabled) &&
+  const terminal = ["done", "cancelled"].includes(value.status_category);
+  return value.successor_required === (terminal && value.handler.disabled) &&
     new Set(value.actions.map((action) => action.action)).size === value.actions.length &&
-    value.actions.every((action) => closed ? action.action === "reopen" : action.action !== "reopen");
+    value.actions.every((action) => terminal ? action.action === "reopen" : action.action !== "reopen");
 }).transform((value) => ({ ...issueView(value), scope: value.scope, actions: value.actions, successorRequired: value.successor_required }));
 export type AdminCollaborationDetail = z.output<typeof AdminCollaborationDetailSchema>;
 
@@ -68,10 +67,10 @@ const receipt = z.object({
   ...noStageRefusal,
   issue_id: uuid, request_id: uuid, action: lifecycleAction, code: z.enum(["completed", "cancelled", "reopened"]),
   collaboration_revision: positiveVersion, creator_user_id: uuid, previous_handler_user_id: uuid, handler_user_id: uuid,
-  previous_status: z.string().min(1), status: z.string().min(1), queue_state: z.enum(["paused", "closed"]),
+  previous_status: z.string().min(1), status: z.string().min(1), queue_state: z.enum(["active", "paused", "closed"]),
   control_version: positiveVersion, unsettled_runs: z.number().int().nonnegative().safe(),
 }).refine((value) => value.code === ({ complete: "completed", cancel: "cancelled", reopen: "reopened" })[value.action] &&
-  (value.action === "reopen" ? value.queue_state === "paused" : value.queue_state === "closed" && value.handler_user_id === value.previous_handler_user_id))
+  (value.action === "reopen" || value.handler_user_id === value.previous_handler_user_id))
   .transform((value) => ({ issueId: value.issue_id, requestId: value.request_id, action: value.action, code: value.code,
     collaborationRevision: value.collaboration_revision, creatorUserId: value.creator_user_id,
     previousHandlerUserId: value.previous_handler_user_id, handlerUserId: value.handler_user_id,

@@ -16,7 +16,6 @@ import { CollaborationInformationCursorSchema, CollaborationInformationMetadataS
   CollaborationInformationTextSchema, parseCollaborationInformationHistory, parseCollaborationInformationDetail,
   parseCollaborationInformationAffected, type CollaborationInformationRepairSelection } from "../collaboration/information-schema";
 import { parseCollaborationRunRecords } from "../collaboration/run-records-schema";
-import { COLLABORATION_HANDOFF_MAX_JSON_BYTES, parseCollaborationRunHandoff } from "../collaboration/run-handoff-schema";
 import {
   CollaborationKnowledgeApproveRequestSchema, CollaborationKnowledgeDecisionRequestSchema, CollaborationKnowledgeProposalSchema,
   CollaborationKnowledgeProtocolError, CollaborationKnowledgeTargetSchema, knowledgePageQuery, knowledgeTargetsEqual, knowledgeReceiptRefusalStatus,
@@ -38,43 +37,23 @@ import { COLLABORATION_ATTACHMENT_MAX_BYTES, CollaborationAttachmentUploadInputS
   parseCollaborationAttachment, parseCollaborationAttachments, parseCollaborationDraftAttachments,
   parseCollaborationAttachmentDeliveryReceipt, parseCollaborationAttachmentCapability,
   type CollaborationAttachmentUploadInput, type CollaborationAttachmentSelection } from "../collaboration/attachment-schema";
-import { CollaborationCommandCancelInputSchema, parseCollaborationCommandCancelReceipt, matchesCollaborationCommandCancelReceipt, type CollaborationCommandCancelInput } from "../collaboration/command-schema";
 import { PersonalAccessTokenListSchema, CreatePersonalAccessTokenResponseSchema } from "./personal-access-token-schemas";
 import { IssueBudgetSchema, type IssueBudget } from "./issue-budget-schemas";
 import {
   parseCollaborationIssue, parseCollaborationOperation, parseCollaborationWorkbench, parseCollaborationStatusOptions, parseCollaborationRecipient, parseCollaborationRecipientSearch, parseCollaborationFieldOptions,
   type CollaborationWriteInput, type CollaborationParticipantInput, type CollaborationHandoffInput,
-  type CollaborationInformationReturnInput, type CollaborationAcceptanceInput, type CollaborationAcceptanceReturnInput, type CollaborationAIPolicyInput, type CollaborationEditInput, type CollaborationIterationInput, type CollaborationRecipientInput, type CollaborationRecipientSearchInput,
+  type CollaborationInformationReturnInput, type CollaborationAcceptanceInput, type CollaborationAcceptanceReturnInput, type CollaborationEditInput, type CollaborationIterationInput, type CollaborationRecipientInput, type CollaborationRecipientSearchInput,
   type CollaborationStatusAction, type CollaborationLifecycleAction, type CollaborationStatusInput, type CollaborationLifecycleInput,
 } from "../collaboration/schema";
 import {
   parseCollaborationComments, parseCollaborationComment, parseCollaborationCommentHistory, parseCollaborationMentionTargets,
-  parseCollaborationTriggerPreview, parseCollaborationCommentReceipt, parseCollaborationNotifications,
+  parseCollaborationCommentReceipt, parseCollaborationNotifications,
   matchesCollaborationCommentAttachments,
-  parseCollaborationNotificationReceipt, type CollaborationCommentInput, type CollaborationPreviewInput,
+  parseCollaborationNotificationReceipt, type CollaborationCommentInput,
 } from "../collaboration/content-schema";
 import { isCollaborationNotificationView, type CollaborationNotificationView } from "../collaboration/notification-view";
-import { CollaborationControlInputSchema, parseCollaborationControlReceipt, matchesCollaborationControlReceipt, type CollaborationControlInput } from "../collaboration/control-schema";
-import {
-  CollaborationSwitchInputSchema, collaborationSwitchRequest, matchesCollaborationSwitchReceipt,
-  parseCollaborationSwitchReceipt, parseCollaborationSwitchProposal, parseCollaborationSwitchProposals, type CollaborationSwitchInput,
-} from "../collaboration/switch-schema";
 import { RECOVERY_REQUEST_TIMEOUT_MS, withRequestDeadline, type ApiRequestOptions } from "./request-lifecycle";
-import { CollaborationResourceInputSchema, collaborationResourceRequest, matchesCollaborationResourceReceipt,
-  parseCollaborationResources, parseCollaborationResourceOptions, parseCollaborationResourceIdentity, parseCollaborationResourceReceipt,
-  type CollaborationResourceInput } from "../collaboration/resource-schema";
-import { parseCollaborationResourceOffer, parseCollaborationResourceOffersPage } from "../collaboration/resource-offer-schema";
-import { parseCollaborationCommandHistory } from "../collaboration/command-history-schema";
-import {
-  classifyCollaborationStageError, classifyCollaborationStageResponse, collaborationStageErrorCode, hasCollaborationStageRefusalData, isCollaborationStageAccessAnswer,
-  parseCollaborationStageCodeCandidate, parseCollaborationStagePolicy, parseCollaborationStageProposalDetail, parseCollaborationStageProposalPage, parseCollaborationStageView,
-  COLLABORATION_STAGE_LIMITS,
-  type CollaborationStageIssueAction, type CollaborationStagePolicy, type CollaborationStageProposalDetail, type CollaborationStageProposalPage,
-  type CollaborationStageRead, type CollaborationStageSettledResult, type CollaborationStageTransportMode, type CollaborationStageTransportTarget,
-  type CollaborationStageView, type CollaborationStageWriteResult, type CollaborationStageCodeCandidate,
-} from "../collaboration/stage-schema";
-import { parseCollaborationTestReport, parseCollaborationTestReports, verifyCollaborationTestReportLogs,
-  type CollaborationTestReportRead, type CollaborationTestReport, type CollaborationTestReports } from "../collaboration/stage-test-report-schema";
+import { collaborationStageErrorCode, hasCollaborationStageRefusalData } from "../collaboration/stage-schema";
 export type { ApiRequestOptions } from "./request-lifecycle";
 export type CompletionRequestOptions = ApiRequestOptions & { workspaceId: string };
 import type { ProjectUpdateDraft, ProjectUpdateWriteInput, ProjectRiskSignal } from "../types/project-p1";
@@ -951,6 +930,7 @@ export class ApiClient {
   private authEpoch = 0;
   private endpointEpoch = 0;
   private endpointFrozen = false;
+  private humanDeliveryScope: string | null = null;
   private endpointController = new AbortController();
 
   invalidateSession(): void {
@@ -1287,30 +1267,6 @@ export class ApiClient {
       result.items.length <= limit && result.next_cursor !== params.cursor ? result : null;
   }
 
-  async getCollaborationRunHandoff(id: string, runId: string, options?: { signal?: AbortSignal }) {
-    if (![id, runId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration handoff query");
-    const result = parseCollaborationRunHandoff(await this.fetchCollaborationOptionalHistory(
-      collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/handoff`),
-      { signal: options?.signal, cache: "no-store" },
-      COLLABORATION_HANDOFF_MAX_JSON_BYTES,
-    ));
-    return result && sameResourceIdentity(result.issue_id, id) && sameResourceIdentity(result.run_id, runId) ? result : null;
-  }
-
-  async getCollaborationCommandHistory(id: string, params: { cursor?: string; limit?: number } = {}, options?: { signal?: AbortSignal }) {
-    const limit = params.limit ?? 50;
-    if (!z.uuid().safeParse(id).success || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
-      (params.cursor !== undefined && !z.string().min(1).max(1024).safeParse(params.cursor).success)) {
-      throw new TypeError("Invalid collaboration command history query");
-    }
-    const query = new URLSearchParams({ limit: String(limit) });
-    if (params.cursor !== undefined) query.set("cursor", params.cursor);
-    const result = parseCollaborationCommandHistory(await this.fetchCollaborationOptionalHistory(
-      `/api/collaboration/issues/${encodeURIComponent(id)}/commands?${query}`, { signal: options?.signal, cache: "no-store" },
-    ));
-    return result && sameResourceIdentity(result.issue_id, id) && result.items.length <= limit && result.next_cursor !== params.cursor ? result : null;
-  }
-
   async getCollaborationComment(id: string, commentId: string, options?: { signal?: AbortSignal }) {
     const result = parseCollaborationComment(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { signal: options?.signal }));
     return result && sameResourceIdentity(result.issue_id, id) && sameResourceIdentity(result.id, commentId) ? result : null;
@@ -1318,7 +1274,7 @@ export class ApiClient {
 
   async getCollaborationCommentHistory(id: string, commentId: string, options?: { signal?: AbortSignal }) {
     const result = parseCollaborationCommentHistory(await this.fetchCollaborationOptionalHistory(`/api/collaboration/issues/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/history`, { signal: options?.signal }));
-    return result && sameResourceIdentity(result.issue_id, id) && sameResourceIdentity(result.comment_id, commentId) ? result : null;
+    return result && sameResourceIdentity(result.issue_id, id) && result.comment_id !== null && sameResourceIdentity(result.comment_id, commentId) ? result : null;
   }
 
   async getCollaborationCommentOperation(id: string, requestId: string, options?: { signal?: AbortSignal }) {
@@ -1339,32 +1295,35 @@ export class ApiClient {
     return result && sameResourceIdentity(result.issue_id, id) ? result : null;
   }
 
-  async previewCollaborationComment(id: string, input: CollaborationPreviewInput, options?: { signal?: AbortSignal }) {
-    const result = parseCollaborationTriggerPreview(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/comments/trigger-preview`, {
-      method: "POST", signal: options?.signal, body: JSON.stringify(input),
-    }));
-    return result && sameResourceIdentity(result.issue_id, id) ? result : null;
-  }
-
   async createCollaborationComment(id: string, requestId: string, input: CollaborationCommentInput, options?: { signal?: AbortSignal }) {
-    const result = parseCollaborationCommentReceipt(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/comments`, {
-      method: "POST", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(input),
-    }));
-    return result && sameResourceIdentity(result.issue_id, id) && matchesCollaborationCommentAttachments(result, input.attachment_ids) ? result : null;
+    let result;
+    try {
+      result = parseCollaborationCommentReceipt(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/comments`, {
+        method: "POST", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(input),
+      }));
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 410 || error.isStaleAuthResponse ||
+        !z.object({ code: z.literal("collaboration_ai_removed") }).safeParse(error.body).success) throw error;
+      // A route refusal alone cannot settle a previously unknown request. Read
+      // this actor's durable receipt using its original key before retiring it.
+      result = await this.getCollaborationCommentOperation(id, requestId, options);
+      if (!result || result.code !== "collaboration_ai_removed" || result.status !== 410) throw error;
+    }
+    return result && sameResourceIdentity(result.issue_id, id) && (result.status === 410 || matchesCollaborationCommentAttachments(result, input.attachment_ids)) ? result : null;
   }
 
   async editCollaborationComment(id: string, commentId: string, requestId: string, input: { content: string; expected_comment_revision: string; draft_id?: string; attachment_ids?: string[] }, options?: { signal?: AbortSignal }) {
     const result = await this.writeCollaborationCommentChange(`/api/collaboration/issues/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {
       method: "PATCH", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(input),
     });
-    return result && sameResourceIdentity(result.issue_id, id) && sameResourceIdentity(result.comment_id, commentId) && (result.status >= 400 || matchesCollaborationCommentAttachments(result, input.attachment_ids)) ? result : null;
+    return result && sameResourceIdentity(result.issue_id, id) && result.comment_id !== null && sameResourceIdentity(result.comment_id, commentId) && (result.status >= 400 || matchesCollaborationCommentAttachments(result, input.attachment_ids)) ? result : null;
   }
 
   async deleteCollaborationComment(id: string, commentId: string, requestId: string, revision: string, options?: { signal?: AbortSignal }) {
     const result = await this.writeCollaborationCommentChange(`/api/collaboration/issues/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {
       method: "DELETE", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify({ expected_comment_revision: revision }),
     });
-    return result && sameResourceIdentity(result.issue_id, id) && sameResourceIdentity(result.comment_id, commentId) ? result : null;
+    return result && sameResourceIdentity(result.issue_id, id) && result.comment_id !== null && sameResourceIdentity(result.comment_id, commentId) ? result : null;
   }
 
   private async writeCollaborationCommentChange(path: string, options: RequestInit) {
@@ -1680,7 +1639,6 @@ export class ApiClient {
     fields: {
       target_user_id?: string; purpose?: string; note?: string; information_request_id?: string; expected_status?: string;
       basis?: string; submission_id?: string; draft_id?: string; attachment_ids?: string[]; source_comment_id?: string;
-      ai_policy?: CollaborationAIPolicyInput["aiPolicy"];
       action?: CollaborationLifecycleAction; status?: string; status_options_version?: string;
       title?: string; description?: string; start_date?: string | null; due_date?: string | null;
       priority?: CollaborationEditInput["priority"]; label_ids?: CollaborationEditInput["labelIds"]; properties?: CollaborationEditInput["properties"];
@@ -1785,10 +1743,6 @@ export class ApiClient {
     }, options);
   }
 
-  async changeCollaborationAIPolicy(id: string, input: CollaborationAIPolicyInput, options?: { signal?: AbortSignal }) {
-    return this.writeCollaborationOperation(`/api/collaboration/issues/${encodeURIComponent(id)}/ai-policy`, input, { ai_policy: input.aiPolicy }, options);
-  }
-
   async getCollaborationDeliveryHistory(id: string, params: { limit?: number; cursor?: string } = {}, options?: { signal?: AbortSignal }) {
     z.uuid().parse(id);
     const query = z.strictObject({ limit: z.number().int().min(1).max(100).optional(), cursor: z.string().min(1).max(512).optional() }).parse(params);
@@ -1828,232 +1782,6 @@ export class ApiClient {
     return result;
   }
 
-  // --- PAY-241 S2 stage gates (contract `collaboration-stage-v1`) ---------
-  // Stage reads answer with a state instead of null: an absent route, an
-  // unready schema and a malformed body are all "unavailable", never "passed".
-  // Only the structured object denial of the account group is thrown, so the
-  // ordinary collaboration cleanup keeps its single meaning.
-
-  private collaborationStageFailure(error: ApiError): ApiError {
-    // Never forward the HTTP body: it may quote private stage content.
-    return new ApiError("Collaboration stage request failed", error.status, error.statusText, undefined, () => !error.isStaleAuthResponse, error.retryAfterSeconds);
-  }
-
-  private async readCollaborationTestReport<T>(path: string, options: { signal?: AbortSignal } | undefined, parse: (raw: unknown) => T | null): Promise<CollaborationTestReportRead<T>> {
-    try {
-      const value = parse(await this.fetchCollaboration(path, { signal: options?.signal, cache: "no-store" }));
-      return value === null ? { state: "unavailable", reason: "malformed" } : { state: "available", value };
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.isStaleAuthResponse) throw error;
-      const code = collaborationStageErrorCode(error.body);
-      if (error.status === 404 && code === "not_found") return { state: "not_found" };
-      if ((error.status === 404 || error.status === 405) && code === null) return { state: "unsupported" };
-      if (error.status === 404 || error.status === 405 || error.status === 410 || error.status === 403 && code !== "forbidden") return { state: "unavailable", reason: "malformed" };
-      if (error.status === 409 && code === "test_report_log_not_retained") return { state: "unavailable", reason: "log_not_retained" };
-      if (error.status === 503 && code === "test_report_unavailable") return { state: "unavailable", reason: "storage" };
-      throw this.collaborationStageFailure(error);
-    }
-  }
-
-  private collaborationTestReportPath(issueId: string, runId: string): string {
-    if (![issueId, runId].every((id) => z.uuid().safeParse(id).success)) throw new TypeError("Invalid collaboration test report identity");
-    return `/api/collaboration/issues/${issueId.toLowerCase()}/runs/${runId.toLowerCase()}/test-reports`;
-  }
-
-  async getCollaborationTestReports(issueId: string, runId: string, params: { limit?: number; cursor?: string } = {}, options?: { signal?: AbortSignal }): Promise<CollaborationTestReportRead<CollaborationTestReports>> {
-    const limit = params.limit ?? 20;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50 || params.cursor !== undefined && !params.cursor.length) throw new TypeError("Invalid collaboration test report query");
-    const query = new URLSearchParams({ limit: String(limit) });
-    if (params.cursor !== undefined) query.set("cursor", params.cursor);
-    return this.readCollaborationTestReport(`${this.collaborationTestReportPath(issueId, runId)}?${query}`, options, (raw) => {
-      const page = parseCollaborationTestReports(raw);
-      return page && page.issue_id === issueId.toLowerCase() && page.run_id === runId.toLowerCase() && page.items.length <= limit &&
-        (page.next_cursor === null || page.next_cursor !== params.cursor) ? page : null;
-    });
-  }
-
-  async getCollaborationTestReport(issueId: string, runId: string, reportId: string, options?: { signal?: AbortSignal }): Promise<CollaborationTestReportRead<CollaborationTestReport>> {
-    if (!z.uuid().safeParse(reportId).success) throw new TypeError("Invalid collaboration test report");
-    const session = this.getSessionScope();
-    const result = await this.readCollaborationTestReport(`${this.collaborationTestReportPath(issueId, runId)}/${reportId.toLowerCase()}`, options, (raw) => {
-      const report = parseCollaborationTestReport(raw);
-      return report && report.issue_id === issueId.toLowerCase() && report.run_id === runId.toLowerCase() && report.report_id === reportId.toLowerCase() ? report : null;
-    });
-    if (result.state !== "available") return result;
-    const valid = await verifyCollaborationTestReportLogs(result.value, options?.signal);
-    if (session !== this.getSessionScope()) throw new DOMException("Collaboration request superseded", "AbortError");
-    options?.signal?.throwIfAborted();
-    return valid ? result : { state: "unavailable", reason: "malformed" };
-  }
-
-  private async readCollaborationStage<T>(
-    path: string, init: RequestInit, parse: (raw: unknown) => T | null,
-    codes: { notFound?: string; busy?: string; workspaceScoped?: boolean } = {},
-  ): Promise<CollaborationStageRead<T>> {
-    let raw: unknown;
-    try { raw = await this.fetchCollaboration(path, init); }
-    catch (error) {
-      if (!(error instanceof ApiError) || error.isStaleAuthResponse) throw error;
-      const code = collaborationStageErrorCode(error.body);
-      if (error.status === 503 && code === "stage_schema_unavailable") return { state: "unavailable", reason: "schema" };
-      if (code !== null && code === codes.busy) return { state: "unavailable", reason: "busy" };
-      if (error.status === 404 && code !== null && code === codes.notFound) return { state: "not_found" };
-      if ((error.status === 404 || error.status === 405) && code === null) return { state: "unsupported" };
-      if (codes.workspaceScoped === true) {
-        // Source membership is independent of collaboration access: a member
-        // refusal here says nothing about the issue the panel belongs to.
-        if (error.status === 403 || error.status === 404) return { state: "denied" };
-        if (error.status === 410) return { state: "unavailable", reason: "malformed" };
-      } else if ([403, 404].includes(error.status) && !isCollaborationStageAccessAnswer(error.status, code)) {
-        return { state: "unavailable", reason: "malformed" };
-      }
-      throw this.collaborationStageFailure(error);
-    }
-    const value = parse(raw);
-    return value === null ? { state: "unavailable", reason: "malformed" } : { state: "available", value };
-  }
-
-  private async writeCollaborationStage(
-    path: string, init: RequestInit, mode: CollaborationStageTransportMode, target: CollaborationStageTransportTarget,
-  ): Promise<CollaborationStageSettledResult> {
-    let result: CollaborationStageWriteResult;
-    try { result = classifyCollaborationStageResponse(200, await this.fetchCollaboration(path, init, 200), mode, target); }
-    catch (error) {
-      if (!(error instanceof ApiError) || error.isStaleAuthResponse) throw error;
-      result = classifyCollaborationStageError(error.status, error.body, mode, target);
-      if (result.type === "denied") throw this.collaborationStageFailure(error);
-    }
-    if (result.type === "denied") throw new ApiError("Collaboration stage request failed", 403, "Forbidden");
-    return result;
-  }
-
-  private collaborationStagePath(issueId: string, suffix = ""): string {
-    if (!z.uuid().safeParse(issueId).success) throw new TypeError("Invalid collaboration stage issue");
-    return `/api/collaboration/issues/${issueId.toLowerCase()}/stage${suffix}`;
-  }
-
-  /** R1. */
-  async getCollaborationStage(issueId: string, options?: { signal?: AbortSignal }): Promise<CollaborationStageRead<CollaborationStageView>> {
-    const id = issueId.toLowerCase();
-    return this.readCollaborationStage(this.collaborationStagePath(issueId), { signal: options?.signal, cache: "no-store" }, (raw) => {
-      const view = parseCollaborationStageView(raw);
-      return view && view.issue_id === id ? view : null;
-    });
-  }
-
-  /** R2. A page that repeats its own cursor would never end and is refused. */
-  async getCollaborationStageProposals(issueId: string, params: { cursor?: string; limit?: number } = {}, options?: { signal?: AbortSignal }): Promise<CollaborationStageRead<CollaborationStageProposalPage>> {
-    const limit = params.limit ?? 20;
-    if (!Number.isInteger(limit) || limit < 1 || limit > COLLABORATION_STAGE_LIMITS.proposalPage ||
-      params.cursor !== undefined && (params.cursor.length < 1 || params.cursor.length > 1024)) throw new TypeError("Invalid collaboration stage proposal query");
-    const query = new URLSearchParams({ limit: String(limit) });
-    if (params.cursor !== undefined) query.set("cursor", params.cursor);
-    const id = issueId.toLowerCase();
-    return this.readCollaborationStage(this.collaborationStagePath(issueId, `/proposals?${query}`), { signal: options?.signal, cache: "no-store" }, (raw) => {
-      const page = parseCollaborationStageProposalPage(raw);
-      return page && page.issue_id === id && page.items.length <= limit && (page.next_cursor === null || page.next_cursor !== params.cursor) ? page : null;
-    });
-  }
-
-  /** R3. A missing proposal is not a statement about access to the issue. */
-  async getCollaborationStageProposal(issueId: string, proposalId: string, options?: { signal?: AbortSignal }): Promise<CollaborationStageRead<CollaborationStageProposalDetail>> {
-    if (!z.uuid().safeParse(proposalId).success) throw new TypeError("Invalid collaboration stage proposal");
-    const id = issueId.toLowerCase(), proposal = proposalId.toLowerCase();
-    return this.readCollaborationStage(this.collaborationStagePath(issueId, `/proposals/${proposal}`), { signal: options?.signal, cache: "no-store" }, (raw) => {
-      const detail = parseCollaborationStageProposalDetail(raw);
-      return detail && detail.issue_id === id && detail.proposal_id === proposal ? detail : null;
-    }, { notFound: "stage_proposal_not_found" });
-  }
-
-  /** R4. Candidate identity and protected source evidence are never inferred from a missing route. */
-  async getCollaborationStageCodeCandidate(issueId: string, candidateId: string, options?: { signal?: AbortSignal }): Promise<CollaborationStageRead<CollaborationStageCodeCandidate>> {
-    if (!z.uuid().safeParse(candidateId).success) throw new TypeError("Invalid collaboration stage candidate");
-    const id = issueId.toLowerCase(), candidate = candidateId.toLowerCase();
-    return this.readCollaborationStage(this.collaborationStagePath(issueId, `/code-candidates/${candidate}`), { signal: options?.signal, cache: "no-store" }, (raw) => {
-      const detail = parseCollaborationStageCodeCandidate(raw);
-      return detail && detail.issue_id === id && detail.candidate.candidate_id === candidate ? detail : null;
-    }, { notFound: "stage_candidate_not_found" });
-  }
-
-  /** A1-A9. Sends the frozen key and the exact frozen body; the caller owns the intent. */
-  async sendCollaborationStageRequest(
-    request: { action: CollaborationStageIssueAction; issueId: string; proposalId?: string; decisionId?: string; requestId: string; bodyJSON: string },
-    options?: { signal?: AbortSignal },
-  ) {
-    const needsProposal = request.action === "revise_proposal" || request.action === "decide_proposal";
-    if (needsProposal !== (request.proposalId !== undefined) || request.proposalId !== undefined && !z.uuid().safeParse(request.proposalId).success ||
-      (request.action === "revoke_decision") !== (request.decisionId !== undefined) || request.decisionId !== undefined && !z.uuid().safeParse(request.decisionId).success ||
-      request.requestId.length < 1 || request.requestId.length > 128) throw new TypeError("Invalid collaboration stage request");
-    const proposal = request.proposalId?.toLowerCase();
-    let suffix: string;
-    switch (request.action) {
-      case "configure_roles": suffix = "/roles"; break;
-      case "create_proposal": suffix = "/proposals"; break;
-      case "revise_proposal": suffix = `/proposals/${proposal}/versions`; break;
-      case "decide_proposal": suffix = `/proposals/${proposal}/decisions`; break;
-      case "confirm_scope": suffix = "/scope-confirmations"; break;
-      case "create_code_candidate": suffix = "/code-candidates"; break;
-      case "decide_stage": suffix = "/decisions"; break;
-      case "revoke_decision": suffix = `/decisions/${request.decisionId!.toLowerCase()}/revocations`; break;
-      case "advance_stage": suffix = "/advance"; break;
-      default: throw new TypeError("Invalid collaboration stage request");
-    }
-    return this.writeCollaborationStage(this.collaborationStagePath(request.issueId, suffix),
-      { method: "POST", signal: options?.signal, headers: { "Idempotency-Key": request.requestId }, body: request.bodyJSON }, "write", "issue");
-  }
-
-  /** O1. GET only: a missing receipt is an unknown result, never a reason to write. */
-  async getCollaborationStageOperation(issueId: string, requestId: string, options?: { signal?: AbortSignal }) {
-    if (!z.uuid().safeParse(issueId).success || requestId.length < 1 || requestId.length > 128) throw new TypeError("Invalid collaboration stage operation");
-    return this.writeCollaborationStage(`/api/collaboration/issues/${issueId.toLowerCase()}/operations/${encodeURIComponent(requestId)}`,
-      { signal: options?.signal, cache: "no-store" }, "recovery", "issue");
-  }
-
-  private projectStagePolicyPath(workspaceId: string, projectId: string, suffix = ""): string {
-    if (![workspaceId, projectId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid project stage policy");
-    return `/api/projects/${projectId.toLowerCase()}/stage-policy${suffix}`;
-  }
-
-  /** P1. Workspace-scoped: the captured source workspace is named explicitly. */
-  async getProjectStagePolicy(workspaceId: string, projectId: string, options?: { signal?: AbortSignal }): Promise<CollaborationStageRead<CollaborationStagePolicy>> {
-    const project = projectId.toLowerCase();
-    return this.readCollaborationStage(this.projectStagePolicyPath(workspaceId, projectId), { ...workspaceRequestInit({ workspaceId, signal: options?.signal }), cache: "no-store" }, (raw) => {
-      const policy = parseCollaborationStagePolicy(raw);
-      return policy && policy.project_id === project ? policy : null;
-    }, { notFound: "stage_policy_project_not_found", busy: "stage_policy_busy", workspaceScoped: true });
-  }
-
-  /** P2. */
-  async reviseProjectStagePolicy(request: { workspaceId: string; projectId: string; requestId: string; bodyJSON: string }, options?: { signal?: AbortSignal }) {
-    if (request.requestId.length < 1 || request.requestId.length > 128) throw new TypeError("Invalid project stage policy request");
-    const init = workspaceRequestInit({ workspaceId: request.workspaceId, signal: options?.signal });
-    return this.writeCollaborationStage(this.projectStagePolicyPath(request.workspaceId, request.projectId),
-      { ...init, method: "PUT", headers: { ...(init.headers as Record<string, string>), "Idempotency-Key": request.requestId }, body: request.bodyJSON }, "write", "policy");
-  }
-
-  /** P3. The original success body, or an unknown result that is never inferred from the current policy. */
-  async getProjectStagePolicyOperation(workspaceId: string, projectId: string, requestId: string, options?: { signal?: AbortSignal }) {
-    if (requestId.length < 1 || requestId.length > 128) throw new TypeError("Invalid project stage policy operation");
-    return this.writeCollaborationStage(this.projectStagePolicyPath(workspaceId, projectId, `/operations/${encodeURIComponent(requestId)}`),
-      { ...workspaceRequestInit({ workspaceId, signal: options?.signal }), cache: "no-store" }, "recovery", "policy");
-  }
-
-  private async requestCollaborationCommandCancel(id: string, commandId: string, requestId: string, input: CollaborationCommandCancelInput, recovery: boolean) {
-    const parsed = CollaborationCommandCancelInputSchema.safeParse(input);
-    if (!parsed.success || ![id, commandId].every((value) => z.uuid().safeParse(value).success) || !z.uuid().safeParse(requestId).success) throw new TypeError("Invalid collaboration command cancellation");
-    const path = `/api/collaboration/issues/${encodeURIComponent(id)}/commands`;
-    const response = await this.fetchCollaborationSwitch(recovery ? `${path}/operations/${encodeURIComponent(requestId)}` : `${path}/${encodeURIComponent(commandId)}/cancel`, recovery ? "recovery" : "mutation",
-      recovery ? undefined : { method: "POST", headers: { "Idempotency-Key": requestId }, body: JSON.stringify(parsed.data) });
-    const receipt = parseCollaborationCommandCancelReceipt(response.body);
-    return receipt && (recovery || receipt.redacted !== true && receipt.status === response.status) && matchesCollaborationCommandCancelReceipt(receipt, id, requestId, commandId, parsed.data) ? receipt : null;
-  }
-  async cancelCollaborationWaitingCommand(id: string, commandId: string, requestId: string, input: CollaborationCommandCancelInput) {
-    return this.requestCollaborationCommandCancel(id, commandId, requestId, input, false);
-  }
-  async getCollaborationCommandCancelOperation(id: string, requestId: string, commandId: string, input: CollaborationCommandCancelInput) {
-    return this.requestCollaborationCommandCancel(id, commandId, requestId, input, true);
-  }
-
   private async fetchCollaborationWorkflow(path: string, options?: RequestInit): Promise<unknown> {
     try { return await this.fetchCollaboration(path, options); }
     catch (error) {
@@ -2079,49 +1807,9 @@ export class ApiClient {
     }
   }
 
-  private async fetchCollaborationControl(
-    id: string, requestId: string, input: CollaborationControlInput, recovery: boolean, options?: { signal?: AbortSignal },
-  ) {
-    const parsed = CollaborationControlInputSchema.safeParse(input);
-    if (!parsed.success || !z.uuid().safeParse(id).success || !z.string().min(1).max(128).regex(/^[^\r\n]+$/).safeParse(requestId).success) {
-      throw new TypeError("Invalid collaboration control intent");
-    }
-    const path = `/api/collaboration/issues/${encodeURIComponent(id)}/control`;
-    let raw: unknown;
-    let status = 200;
-    try {
-      raw = await this.fetchCollaboration(recovery ? `${path}/operations/${encodeURIComponent(requestId)}` : path, recovery
-        ? { signal: options?.signal }
-        : { method: "POST", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(parsed.data) });
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      if (recovery && error.status === 404 && z.object({ code: z.literal("operation_not_found") }).safeParse(error.body).success) return null;
-      if (!recovery && ![401, 403, 404, 410].includes(error.status)) {
-        raw = error.body;
-        status = error.status;
-      } else {
-        // Raw HTTP errors may contain private content; retain only transport
-        // status and the live auth fence for downstream access revocation.
-        throw new ApiError("Collaboration control request failed", error.status, error.statusText, undefined, () => !error.isStaleAuthResponse, error.retryAfterSeconds);
-      }
-    }
-    const result = parseCollaborationControlReceipt(raw);
-    return result && (recovery || result.status === status) && matchesCollaborationControlReceipt(result, id, requestId, parsed.data) ? result : null;
-  }
-
-  async controlCollaborationIssue(id: string, requestId: string, input: CollaborationControlInput, options?: { signal?: AbortSignal }) {
-    return this.fetchCollaborationControl(id, requestId, input, false, options);
-  }
-
-  /** Read the stored control outcome; never reinterpret it using current facts. */
-  async getCollaborationControlOperation(id: string, requestId: string, input: CollaborationControlInput, options?: { signal?: AbortSignal }) {
-    return this.fetchCollaborationControl(id, requestId, input, true, options);
-  }
-
-  /** Switch writes return 200/201 or a durable refusal; retain the HTTP status
-   * while applying the same account fence and private error boundary as reads. */
-  private async fetchCollaborationSwitch(
-    path: string, kind: "read" | "mutation" | "recovery", options?: RequestInit, optionalResourceRead = false,
+  /** Optional participant projection retains the issue's independent read basis. */
+  private async fetchCollaborationParticipants(
+    path: string, options?: RequestInit,
   ): Promise<{ body: unknown; status: number }> {
     const scope = this.getSessionScope();
     const authEpoch = this.authEpoch;
@@ -2142,128 +1830,18 @@ export class ApiClient {
       if (!(error instanceof ApiError)) throw error;
       // Optional resource scope can be absent without losing the issue's read
       // basis. Only an explicit object denial clears the protected issue cache.
-      if (optionalResourceRead && error.status === 404 && !z.object({ code: z.literal("not_found") }).safeParse(error.body).success) {
+      if (error.status === 404 && !z.object({ code: z.literal("not_found") }).safeParse(error.body).success) {
         return { body: undefined, status: error.status };
       }
-      if (kind === "recovery" && error.status === 404 && z.object({ code: z.literal("operation_not_found") }).safeParse(error.body).success) {
-        return { body: undefined, status: error.status };
-      }
-      if (kind === "mutation" && (![401, 403, 404, 410].includes(error.status) ||
-        error.status !== 401 && error.status !== 410 && z.object({ protocol_version: z.literal(2), issue_id: z.uuid(), request_id: z.string(), action: z.string(), status: z.literal(error.status) }).safeParse(error.body).success)) {
-        return { body: error.body, status: error.status };
-      }
-      throw new ApiError("Collaboration Switch request failed", error.status, error.statusText, undefined, () => !error.isStaleAuthResponse, error.retryAfterSeconds);
+      throw new ApiError("Collaboration participants request failed", error.status, error.statusText, undefined, () => !error.isStaleAuthResponse, error.retryAfterSeconds);
     }
-  }
-
-  async getCollaborationResources(id: string, options?: { signal?: AbortSignal }) {
-    if (!z.uuid().safeParse(id).success) throw new TypeError("Invalid collaboration issue");
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResources(raw.body);
-    return result?.issue_id === id.toLowerCase() ? result : null;
   }
 
   async getCollaborationParticipants(id: string, options?: { signal?: AbortSignal }) {
     if (!z.uuid().safeParse(id).success) throw new TypeError("Invalid collaboration issue");
-    const raw = await this.fetchCollaborationSwitch(`/api/collaboration/issues/${encodeURIComponent(id)}/participants`, "read", { signal: options?.signal }, true);
+    const raw = await this.fetchCollaborationParticipants(`/api/collaboration/issues/${encodeURIComponent(id)}/participants`, { signal: options?.signal });
     const result = parseCollaborationParticipants(raw.body);
     return result?.issue_id === id.toLowerCase() ? result : null;
-  }
-
-  async getCollaborationResourceOptions(id: string, workspaceId: string, options?: { signal?: AbortSignal }) {
-    if (![id, workspaceId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration resource scope");
-    const query = new URLSearchParams({ execution_workspace_id: workspaceId });
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/options?${query}`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResourceOptions(raw.body);
-    return result?.issue_id === id.toLowerCase() && result.execution_workspace_id === workspaceId.toLowerCase() ? result : null;
-  }
-
-  async getCollaborationResourceOfferOptions(id: string, workspaceId: string, options?: { signal?: AbortSignal }) {
-    if (![id, workspaceId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration resource scope");
-    const query = new URLSearchParams({ execution_workspace_id: workspaceId });
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/offers/options?${query}`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResourceOptions(raw.body);
-    return result?.issue_id === id.toLowerCase() && result.execution_workspace_id === workspaceId.toLowerCase() ? result : null;
-  }
-
-  async listCollaborationResourceOffers(id: string, cursor: string | null = null, options?: { signal?: AbortSignal }) {
-    if (!z.uuid().safeParse(id).success || cursor !== null && !z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).safeParse(cursor).success) {
-      throw new TypeError("Invalid collaboration resource offer scope");
-    }
-    const query = new URLSearchParams({ limit: "50" });
-    if (cursor !== null) query.set("cursor", cursor);
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/offers?${query}`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResourceOffersPage(raw.body);
-    return result?.issue_id === id.toLowerCase() && (cursor === null || result.next_cursor !== cursor) ? result : null;
-  }
-
-  async getCollaborationResourceOffer(id: string, offerId: string, options?: { signal?: AbortSignal }) {
-    if (![id, offerId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration resource offer identity");
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/offers/${encodeURIComponent(offerId)}`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResourceOffer(raw.body);
-    return result?.issue_id === id.toLowerCase() && result.offer_id === offerId.toLowerCase() ? result : null;
-  }
-
-  async getCollaborationResourceIdentity(id: string, targetId: string, agentId: string, proposalId: string | null, options?: { signal?: AbortSignal }) {
-    if (![id, targetId, agentId, ...(proposalId ? [proposalId] : [])].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration resource identity");
-    const query = new URLSearchParams({ target_id: targetId, agent_id: agentId });
-    if (proposalId !== null) query.set("proposal_id", proposalId);
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/identity?${query}`), "read", { signal: options?.signal }, true);
-    const result = parseCollaborationResourceIdentity(raw.body);
-    return result?.issue_id === id.toLowerCase() && result.target_id === targetId.toLowerCase() && result.agent_id === agentId.toLowerCase() && result.proposal_id === (proposalId?.toLowerCase() ?? null) ? result : null;
-  }
-
-  async writeCollaborationResource(id: string, requestId: string, input: CollaborationResourceInput, recovery = false, options?: { signal?: AbortSignal }) {
-    const parsed = CollaborationResourceInputSchema.safeParse(input);
-    if (!parsed.success || !z.uuid().safeParse(id).success || !z.uuid().safeParse(requestId).success) throw new TypeError("Invalid collaboration resource intent");
-    const request = collaborationResourceRequest(id, parsed.data);
-    const raw = recovery
-      ? await this.fetchCollaborationSwitch(`/api/collaboration/issues/${encodeURIComponent(id)}/resources/operations/${encodeURIComponent(requestId)}`, "recovery", { signal: options?.signal })
-      : await this.fetchCollaborationSwitch(request.path, "mutation", { method: "POST", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(request.body) });
-    const result = parseCollaborationResourceReceipt(raw.body);
-    return result && (recovery || result.redacted !== true && result.status === raw.status) && matchesCollaborationResourceReceipt(result, id, requestId, parsed.data) ? result : null;
-  }
-
-  async listCollaborationTargetSwitchProposals(id: string, targetId: string, options?: { signal?: AbortSignal }) {
-    if (![id, targetId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration Switch identity");
-    const path = `/api/collaboration/issues/${encodeURIComponent(id)}/targets/${encodeURIComponent(targetId)}/switch-proposals`;
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(path), "read", { signal: options?.signal });
-    const result = parseCollaborationSwitchProposals(raw.body);
-    return result?.every((proposal) => sameResourceIdentity(proposal.target_id, targetId)) ? result : null;
-  }
-
-  async getCollaborationTargetSwitchProposal(id: string, targetId: string, proposalId: string, options?: { signal?: AbortSignal }) {
-    if (![id, targetId, proposalId].every((value) => z.uuid().safeParse(value).success)) throw new TypeError("Invalid collaboration Switch identity");
-    const path = `/api/collaboration/issues/${encodeURIComponent(id)}/targets/${encodeURIComponent(targetId)}/switch-proposals/${encodeURIComponent(proposalId)}`;
-    const raw = await this.fetchCollaborationSwitch(collaborationExecutionReadPath(path), "read", { signal: options?.signal });
-    const result = parseCollaborationSwitchProposal(raw.body);
-    return result && sameResourceIdentity(result.target_id, targetId) && sameResourceIdentity(result.proposal_id, proposalId) ? result : null;
-  }
-
-  private async requestCollaborationSwitch(
-    id: string, requestId: string, input: CollaborationSwitchInput, recovery: boolean, options?: { signal?: AbortSignal },
-  ) {
-    const parsed = CollaborationSwitchInputSchema.safeParse(input);
-    if (!parsed.success || !z.uuid().safeParse(id).success || !z.string().min(1).max(128).regex(/^[^\r\n]+$/).safeParse(requestId).success) {
-      throw new TypeError("Invalid collaboration Switch intent");
-    }
-    const request = collaborationSwitchRequest(id, parsed.data);
-    const raw = recovery
-      ? await this.fetchCollaborationSwitch(`/api/collaboration/issues/${encodeURIComponent(id)}/switch/operations/${encodeURIComponent(requestId)}`, "recovery", { signal: options?.signal })
-      : await this.fetchCollaborationSwitch(request.path, "mutation", {
-        method: "POST", signal: options?.signal, headers: { "Idempotency-Key": requestId }, body: JSON.stringify(request.body),
-      });
-    const result = parseCollaborationSwitchReceipt(raw.body);
-    return result && (recovery || (result.redacted !== true && result.status === raw.status)) && matchesCollaborationSwitchReceipt(result, id, requestId, parsed.data) ? result : null;
-  }
-
-  async switchCollaborationTarget(id: string, requestId: string, input: CollaborationSwitchInput, options?: { signal?: AbortSignal }) {
-    return this.requestCollaborationSwitch(id, requestId, input, false, options);
-  }
-
-  /** Lookup is independent from live proposal readiness and never sends POST. */
-  async getCollaborationSwitchOperation(id: string, requestId: string, input: CollaborationSwitchInput, options?: { signal?: AbortSignal }) {
-    return this.requestCollaborationSwitch(id, requestId, input, true, options);
   }
 
   async getCollaborationStatusOptions(id: string, action: CollaborationStatusAction, options?: { signal?: AbortSignal }) {
@@ -2581,7 +2159,7 @@ export class ApiClient {
     return parseAdminCollaborationGateResult(await this.fetch<unknown>("/api/admin/collaboration/gate", {
       method: "POST", headers: { "Idempotency-Key": key },
       body: JSON.stringify({ action: body.action, reason: body.reason,
-        ...(body.action === "open_execution" ? { expected_execution_epoch: body.expectedExecutionEpoch } : {}) }),
+         }),
     }));
   }
 
@@ -2700,6 +2278,16 @@ export class ApiClient {
     }
   }
 
+  private async requireHumanDelivery(signal?: AbortSignal): Promise<void> {
+    const scope = this.getSessionScope();
+    if (this.humanDeliveryScope === scope) return;
+    const response = await this.fetchRaw("/api/collaboration/creation-options", { signal, cache: "no-store" });
+    const contract = z.object({ human_delivery_version: z.literal(1) }).safeParse(await response.json());
+    if (scope !== this.getSessionScope()) throw new DOMException("Collaboration session changed", "AbortError");
+    if (!contract.success) throw new ApiError("Server upgrade required for human collaboration", 409, "Conflict", { code: "collaboration_server_upgrade_required" });
+    this.humanDeliveryScope = scope;
+  }
+
   // Sends the request with the standard headers (auth, CSRF, request id,
   // client identity) and runs the shared error path (401 → handleUnauthorized,
   // structured ApiError, status-aware log level). Returns the raw Response so
@@ -2714,6 +2302,10 @@ export class ApiClient {
     const rid = createRequestId();
     const start = Date.now();
     const method = init?.method ?? "GET";
+    if (/^\/api\/(?:collaboration|admin\/collaboration)(?:[/?]|$)/.test(path) && !["GET", "HEAD"].includes(method.toUpperCase()) &&
+      !/^\/api\/collaboration\/recipients\/(?:search|resolve)$/.test(path)) {
+      await this.requireHumanDelivery(init?.signal ?? undefined);
+    }
     const collaborationRequest = path.startsWith("/api/collaboration/") || /^\/api\/me\/(?:workbench|collaboration-notifications)(?:[/?]|$)/.test(path);
     const sourceIssueRequest = /^\/api\/(?:issues|delivery-completion-authorizations|admin\/collaboration\/issues\/[^/?]+\/delivery-evidence)(?:[/?]|$)/.test(path);
     // Target knowledge stays workspace-scoped for headers, but its cursor and
@@ -3526,9 +3118,13 @@ export class ApiClient {
     });
   }
 
-  private async completionRequest<T>(path: string, schema: z.ZodType, init: RequestInit, options: CompletionRequestOptions): Promise<T> {
+  private async completionRequest<T>(path: string, schema: z.ZodType, init: RequestInit, options: CompletionRequestOptions, collaborationWrite = false): Promise<T> {
     completionUUID.parse(options.workspaceId);
     const session = this.getSessionScope(), authEpoch = this.authEpoch;
+    if (collaborationWrite) {
+      await withRequestDeadline({ timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS, ...options }, this.endpointController.signal, signal => this.requireHumanDelivery(signal));
+      if (session !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Completion session changed", "AbortError");
+    }
     const workspace = workspaceRequestInit(options);
     const raw = await this.fetchBounded<unknown>(path, {
       ...init, cache: "no-store", headers: { ...workspace.headers, ...init.headers },
@@ -3569,7 +3165,7 @@ export class ApiClient {
     const body = CompletionAuthorizationRequestSchema.parse(input);
     if (body.source_workspace_id !== options.workspaceId) throw new Error("Completion workspace mismatch");
     const value = await this.completionRequest<CompletionAuthorization>("/api/delivery-completion-authorizations", CompletionAuthorizationSchema,
-      { method: "POST", headers: { "Idempotency-Key": requestKey }, body: JSON.stringify(body) }, options);
+      { method: "POST", headers: { "Idempotency-Key": requestKey }, body: JSON.stringify(body) }, options, body.target.kind !== "ordinary");
     if (!matchesCompletionAuthorization(value, body)) throw this.invalidCompletionResponse();
     return value;
   }
@@ -3587,10 +3183,10 @@ export class ApiClient {
     return this.completionRequest(`/api/delivery-completion-authorizations/by-request-key/${requestKey}?${query}`, CompletionAuthorizationSchema, {}, options);
   }
 
-  async revokeDeliveryCompletionAuthorization(authorizationId: string, requestKey: string, reason: string, options: CompletionRequestOptions): Promise<CompletionAuthorization> {
+  async revokeDeliveryCompletionAuthorization(authorizationId: string, requestKey: string, reason: string, options: CompletionRequestOptions & { targetKind: CompletionAuthorizationRequest["target"]["kind"] }): Promise<CompletionAuthorization> {
     completionUUID.parse(authorizationId); completionUUID.parse(requestKey);
     const value = await this.completionRequest<CompletionAuthorization>(`/api/delivery-completion-authorizations/${authorizationId}/revocations`, CompletionAuthorizationSchema,
-      { method: "POST", headers: { "Idempotency-Key": requestKey }, body: JSON.stringify({ reason: completionReason.parse(reason) }) }, options);
+      { method: "POST", headers: { "Idempotency-Key": requestKey }, body: JSON.stringify({ reason: completionReason.parse(reason) }) }, options, options.targetKind !== "ordinary");
     if (value.authorization_id !== authorizationId) throw this.invalidCompletionResponse();
     return value;
   }

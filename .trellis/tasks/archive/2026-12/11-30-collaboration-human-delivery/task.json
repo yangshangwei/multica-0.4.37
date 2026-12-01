@@ -1,0 +1,51 @@
+{
+  "id": "collaboration-human-delivery",
+  "name": "collaboration-human-delivery",
+  "title": "协作任务精简：移除共享 AI，回归人的交付",
+  "description": "取消协作任务的 AI 模式、共享资源授权与任务内 AI 执行，保留人的处理、转交、交付和验收；明确前后端研发步骤与回归测试。",
+  "status": "completed",
+  "dev_type": "fullstack",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-11-30",
+  "completedAt": "2026-12-01",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "fd6e4a5e5e5f2d49693d1568f79f900e84b67d65",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "packages/views/collaboration",
+    "packages/core/collaboration",
+    "packages/core/admin",
+    "packages/views/admin",
+    "server/internal/collaboration",
+    "server/internal/service",
+    "server/internal/handler",
+    "server/internal/daemon",
+    "server/internal/cli",
+    "server/cmd/multica",
+    "server/cmd/server/router.go",
+    "server/pkg/db/queries",
+    "server/migrations",
+    "apps/docs/content/docs/collaboration.zh.mdx",
+    "e2e",
+    ".github/workflows/ci.yml"
+  ],
+  "notes": "2026-11-30：用户要求创建任务并完成需求设计、研发步骤和回归测试。共享 AI 完整删除，不保留高级入口、不新增个人 AI 系统。规划文档在上一会话完成。\n2026-11-30：用户明确批准规划并授权研发与回归；复用任务进入 in_progress。工作区起始无受跟踪代码修改，已有未跟踪产物保留。\n2026-12-01：实现、独立复核及主要回归完成；继续最终串行全Go race、最终构建Web/Desktop与管理员交接回归。R01–R20证据见regression-results.md。尚未发布或清理历史。\n2026-12-01续推：make-check-04静态/14326 TS/全仓Go race+vet/生产构建通过，浏览器371P/2F/117S。五项旧E2E合同修复、746路径精确清单与独立审查完成；全量browser-gate-01执行中，Web侧栏已通过，Desktop继续诊断。原失败与skip保留。\n2026-12-01完成：实现、独立审查、R01–R20当前范围证据收齐。完整check静态/TS14326/全仓Go race+vet通过；默认browser372P后唯一Desktop侧栏补测通过，8个新增password用例全部PASS。原失败/117skip/knip历史问题及其他OS/完整Main/旧发布二进制缺口保留。待精确提交和归档。\n本地产品提交0561f589f，E2E契约提交fd6e4a5e5；本任务从main直接执行，未建立PR分支，归档使用显式skip-branch-validation。未push或部署。",
+  "meta": {
+    "planning_artifacts": [
+      "prd.md",
+      "design.md",
+      "implement.md",
+      "regression.md"
+    ],
+    "requested_delivery": "implementation_and_regression"
+  }
+}

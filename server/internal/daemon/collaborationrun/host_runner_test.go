@@ -1,15 +1,11 @@
 package collaborationrun
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -19,80 +15,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/multica-ai/multica/server/internal/cli"
 	"github.com/multica-ai/multica/server/pkg/agent"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 const hostFixtureSession = "b9f0480a-016a-4b46-8ef7-b90cc0968ab7"
-
-func runHostProviderFixture() (int, bool) {
-	mode := os.Getenv("COLLAB_HOST_TEST_MODE")
-	if mode == "" {
-		return 0, false
-	}
-	if len(os.Args) == 2 && os.Args[1] == "--selected-cli-fixture" {
-		_, _ = fmt.Fprintln(os.Stdout, "selected collaboration CLI")
-		return 0, true
-	}
-	input, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil {
-		return 21, true
-	}
-	run, err := cli.ReadCollaborationContext()
-	if err != nil || run == nil || run.ProtocolVersion != 3 || os.Getenv("MULTICA_TOKEN") != "" || os.Getenv("MULTICA_DAEMON_TOKEN") != "" {
-		return 22, true
-	}
-	f, err := os.OpenFile(os.Getenv("COLLAB_HOST_TEST_CAPTURE"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
-	if err != nil {
-		return 23, true
-	}
-	cwd, _ := os.Getwd()
-	_ = json.NewEncoder(f).Encode(map[string]any{"run_id": run.Identity.RunID, "token": run.Token, "cwd": cwd, "temp": os.Getenv("TMPDIR"), "args": os.Args[1:], "input": input})
-	_ = f.Close()
-	resume := false
-	for _, arg := range os.Args[1:] {
-		resume = resume || arg == "--resume"
-	}
-	if mode == "reject_resume" && resume {
-		_, _ = fmt.Fprintln(os.Stderr, "No conversation found with session ID "+hostFixtureSession)
-		_, _ = fmt.Fprintln(os.Stdout, `{"type":"result","is_error":true,"result":"No conversation found with session ID"}`)
-		return 1, true
-	}
-	if mode == "closed_stdio" {
-		_ = os.Stdout.Close()
-		_ = os.Stderr.Close()
-		time.Sleep(220 * time.Millisecond)
-		_ = os.WriteFile(os.Getenv("COLLAB_HOST_TEST_RELEASE"), []byte("waited"), 0600)
-		return 0, true
-	}
-	if mode == "empty_result" {
-		return 0, true
-	}
-	if mode == "opencode_error" {
-		_, _ = fmt.Fprintln(os.Stdout, `{"type":"error","error":{"name":"APIError","data":{"message":"fixture provider refusal"}}}`)
-		return 0, true
-	}
-	if mode == "selected_cli" {
-		output, err := exec.Command("multica", "--selected-cli-fixture").CombinedOutput()
-		if err != nil || strings.TrimSpace(string(output)) != "selected collaboration CLI" {
-			return 24, true
-		}
-	}
-	if mode == "wait" {
-		deadline := time.Now().Add(8 * time.Second)
-		for time.Now().Before(deadline) {
-			if _, err := os.Stat(os.Getenv("COLLAB_HOST_TEST_RELEASE")); err == nil {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}
-	_, _ = fmt.Fprintln(os.Stdout, `{"type":"system","subtype":"init","session_id":"`+hostFixtureSession+`"}`)
-	_, _ = fmt.Fprintln(os.Stdout, `{"type":"assistant","message":{"model":"fixture","content":[{"type":"text","text":"Shared result"}],"usage":{"input_tokens":17,"output_tokens":3}}}`)
-	_, _ = fmt.Fprintln(os.Stdout, `{"type":"result","is_error":false,"session_id":"`+hostFixtureSession+`","result":"Shared result"}`)
-	return 0, true
-}
 
 type hostRunFixture struct {
 	t                    *testing.T
@@ -413,132 +340,4 @@ func (f *hostRunFixture) waitForStart(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("test-owned provider did not start")
-}
-
-func TestHostRunnerReusesOrdinaryProviderAndOriginalPermitAndProof(t *testing.T) {
-	f := newHostRunFixture(t, "result")
-	f.losePermitReply, f.loseProofReply = true, true
-	err := f.runner.Run(t.Context(), f.claim.Identity.RunID, f.request)
-	if !errors.Is(err, ErrProofPending) {
-		t.Fatalf("lost receipt was not retained: %v", err)
-	}
-	if err := f.runner.Run(t.Context(), f.claim.Identity.RunID, f.request); err != nil {
-		t.Fatal(err)
-	}
-	starts := f.starts(t)
-	if len(starts) != 1 {
-		t.Fatalf("replayed request relaunched provider %d times", len(starts))
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if len(f.permits) != 1 || len(f.proofs) != 2 || f.proofs[0].ReceiptID != f.proofs[1].ReceiptID || f.proofs[0].State != "host_exit_observed" {
-		t.Fatalf("wrong permit/proof replay: %d/%d", len(f.permits), len(f.proofs))
-	}
-	if len(f.outcomes) != 1 || f.outcomes[0].Outcome != "success" || f.outcomes[0].Body != "Shared result" || f.outcomes[0].Record.Usage == nil || *f.outcomes[0].Record.Usage.InputTokens != "17" {
-		t.Fatalf("ordinary output/usage was not recorded: %+v", f.outcomes)
-	}
-	data, err := os.ReadFile(filepath.Join(starts[0]["cwd"].(string), f.claim.Preparation.Attachments[0].Destination))
-	if err != nil || string(data) != "data" {
-		t.Fatalf("frozen delivered input missing: %v", err)
-	}
-}
-
-func TestHostRunnerEOFDoesNotEndExecutionBeforeRealWait(t *testing.T) {
-	f := newHostRunFixture(t, "closed_stdio")
-	start := time.Now()
-	if err := f.runner.Run(t.Context(), f.claim.Identity.RunID, f.request); err != nil {
-		t.Fatal(err)
-	}
-	if time.Since(start) < 200*time.Millisecond {
-		t.Fatal("stdio EOF became an early terminal proof")
-	}
-	if _, err := os.Stat(f.release); err != nil {
-		t.Fatal("provider never reached its real exit")
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if len(f.proofs) != 1 || f.proofs[0].State != "host_exit_observed" {
-		t.Fatal("actual wait did not settle host execution")
-	}
-	if len(f.outcomes) > 0 && f.outcomes[0].Outcome == "success" {
-		t.Fatal("empty stdio/exit zero invented business success")
-	}
-}
-
-func TestHostRunnerOfflineKeepsRunningAndOnlyReplaysReceipts(t *testing.T) {
-	f := newHostRunFixture(t, "wait")
-	done := make(chan error, 1)
-	go func() { done <- f.runner.Run(context.Background(), f.claim.Identity.RunID, f.request) }()
-	f.waitForStart(t)
-	f.mu.Lock()
-	f.offline = true
-	f.mu.Unlock()
-	time.Sleep(80 * time.Millisecond)
-	select {
-	case err := <-done:
-		t.Fatalf("transient disconnect cancelled active host execution: %v", err)
-	default:
-	}
-	if err := os.WriteFile(f.release, []byte("finish"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-done:
-		if !errors.Is(err, ErrProofPending) {
-			t.Fatalf("offline receipt not retained: %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("provider did not finish")
-	}
-	f.mu.Lock()
-	f.offline = false
-	polls := f.stopPolls
-	f.mu.Unlock()
-	if polls == 0 {
-		t.Fatal("test did not exercise stop-intent disconnect")
-	}
-	if err := f.runner.Run(t.Context(), f.claim.Identity.RunID, f.request); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.starts(t)) != 1 {
-		t.Fatal("reconnect re-executed an observed launch")
-	}
-}
-
-func TestHostRunnerFreshRetryGetsNewTokenAndStopForbidsFallback(t *testing.T) {
-	for _, stop := range []bool{false, true} {
-		t.Run(strconv.FormatBool(stop), func(t *testing.T) {
-			f := newHostRunFixture(t, "reject_resume")
-			key, err := hostSessionKey(f.claim)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s, err := f.runner.Ledger.lockHostSession(key, f.claim.Identity.RunID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := s.save(hostFixtureSession, false); err != nil {
-				t.Fatal(err)
-			}
-			_ = s.Close()
-			f.stopAfterTermination = stop
-			err = f.runner.Run(t.Context(), f.claim.Identity.RunID, f.request)
-			starts := f.starts(t)
-			if stop {
-				if len(starts) != 1 {
-					t.Fatalf("stop allowed %d starts", len(starts))
-				}
-				if errors.Is(err, ErrUnconfirmed) {
-					t.Fatalf("confirmed stopped fallback became unknown: %v", err)
-				}
-			} else {
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(starts) != 2 || starts[0]["token"] == starts[1]["token"] {
-					t.Fatalf("fresh retry did not receive its own attempt authority: %d", len(starts))
-				}
-			}
-		})
-	}
 }

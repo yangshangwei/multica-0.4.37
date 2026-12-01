@@ -117,7 +117,7 @@ keep its prerequisites in the prose:
 | Offline display versus task recovery, preparation leases, and daemon restart | `server/cmd/server/runtime_sweeper.go`, `server/pkg/db/queries/runtime.sql`, `agent.sql` |
 | Device, password, and legacy authentication; limiter failure behavior | `server/internal/handler/auth_device.go`, `server/internal/auth/password_config.go`, `password_limiter.go`, `server/cmd/server/router.go` |
 | Managed workdirs versus `local_directory/in_place`; chat directory-lock exemption | `server/internal/daemon/execenv/execenv.go`, `server/internal/daemon/local_directory.go` |
-| Account collaboration versus source-workspace membership; resource consent and resume | `server/internal/collaboration/access.go`, `packages/views/collaboration/resource-panel.tsx`, `execution-panel.tsx` |
+| Human collaboration versus source-workspace membership; permanent shared-execution retirement | `server/internal/collaboration/access.go`, `packages/views/collaboration/workflow.tsx`, `server/internal/service/collaboration_retirement.go` |
 | Comment saved versus each target admitted versus work delivered | `server/internal/handler/squad_briefing.go`, `server/cmd/multica/cmd_comment_trigger_outcomes.go` |
 | Workspace MCP write-only configuration versus agent MCP and audited env reads | `server/internal/handler/workspace_mcp_api.go`, `agent.go`, `agent_env.go` |
 | Approval decision versus execution report; knowledge confirmation versus runtime use | `server/internal/handler/agent_approval.go`, `server/internal/service/collaboration_knowledge_runtime.go` |
