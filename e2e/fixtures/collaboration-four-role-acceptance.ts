@@ -203,9 +203,9 @@ export async function createFourRoleIssue(page: Page, key: string, title: string
   return issue;
 }
 
-export async function attachFourRoleFile(page: Page, form: Locator, file: { name: string; body: string }) {
+export async function attachFourRoleFile(page: Page, form: Locator, file: { name: string; body: string }, inputLabel = "Attach files") {
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === "/api/collaboration/attachments/drafts" && response.request().method() === "POST");
-  await form.getByLabel("Attach files", { exact: true }).setInputFiles({ name: file.name, mimeType: "text/plain", buffer: Buffer.from(file.body) });
+  await form.getByLabel(inputLabel, { exact: true }).setInputFiles({ name: file.name, mimeType: "text/plain", buffer: Buffer.from(file.body) });
   const response = await pending;
   expect(response.status()).toBe(201);
   const uploaded: { id: string } = await response.json();
@@ -225,15 +225,20 @@ export async function resultForm(page: Page, issueId: string, result: string, ba
   expect(response.status()).toBe(200);
   const options = CollaborationStatusOptionsSchema.parse(await response.json());
   const form = page.getByRole("form", { name: label, exact: true });
-  await form.getByLabel("Result", { exact: true }).fill(result);
-  await form.getByLabel("Basis", { exact: true }).fill(basis);
-  await selectWorkflowStatus(page, form, options.default_status, options.options);
-  return { form, issue, label, options, endpoint: `/api/collaboration/issues/${issueId}/${self ? "lifecycle" : "acceptance-submissions"}` };
+  if (self) {
+    await form.getByLabel("Completion note", { exact: true }).fill(result);
+  } else {
+    await form.getByLabel("Result", { exact: true }).fill(result);
+    await form.getByLabel("Basis", { exact: true }).fill(basis);
+  }
+  if (!self || options.options.length > 1) await selectWorkflowStatus(page, form, options.default_status, options.options);
+  return { form, issue, label: self ? "Complete task" : label, options, endpoint: `/api/collaboration/issues/${issueId}/${self ? "lifecycle" : "acceptance-submissions"}` };
 }
 
 export async function submitFourRoleResult(page: Page, issueId: string, result: string, basis: string, file?: { name: string; body: string }, self = false) {
   const opened = await resultForm(page, issueId, result, basis, self);
-  const attachmentId = file ? await attachFourRoleFile(page, opened.form, file) : null;
+  if (self && file) await opened.form.getByText("Add attachments (optional)", { exact: true }).click();
+  const attachmentId = file ? await attachFourRoleFile(page, opened.form, file, self ? "Upload from computer" : "Attach files") : null;
   const pending = page.waitForResponse(response => new URL(response.url()).pathname === opened.endpoint && response.request().method() === "POST");
   await opened.form.getByRole("button", { name: opened.label, exact: true }).click();
   const response = await pending;

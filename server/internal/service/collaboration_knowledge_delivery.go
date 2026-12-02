@@ -26,7 +26,7 @@ type knowledgeDeliverySnapshot struct {
 // Field order and JSON escaping define the complete delivery hash. Quotes are
 // checked against Result or Basis separately, never against this serialization.
 func knowledgeDeliveryCanonical(result, basis string) (string, error) {
-	if !collaborationDeliveryTextValid(result) || !collaborationDeliveryTextValid(basis) || strings.ContainsRune(result, 0) || strings.ContainsRune(basis, 0) {
+	if !collaborationDeliveryTextValid(result) || (basis != "" && !collaborationDeliveryTextValid(basis)) || strings.ContainsRune(result, 0) || strings.ContainsRune(basis, 0) {
 		return "", errCollaborationDeliveryEvidence
 	}
 	raw, err := json.Marshal(struct {

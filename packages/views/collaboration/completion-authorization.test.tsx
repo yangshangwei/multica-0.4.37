@@ -66,7 +66,7 @@ function mount(behavior: "success" | "lost" | "stage_blocked" | "required" = "su
         grant = { ...grant, state: "revoked", applicability: "revoked" }; return json(grant);
       }
       if (path === `${base}/lifecycle`) {
-        if (behavior === "required") return json({ code: "delivery_completion_authorization_required", collaboration_revision: "5" }, 428);
+        if (behavior === "required" && !body.completion) return json({ code: "delivery_completion_authorization_required", collaboration_revision: "5" }, 428);
         if (behavior === "lost") throw new TypeError("Lost completion response");
         completed = true;
         return json({ code: "completed", collaboration_revision: "6", delivery_confirmation: { submission_id: submission.id, attachment_ids: [] } });
@@ -89,8 +89,16 @@ async function review(self = false) {
   const title = self ? "Record result and complete" : "Accept and complete";
   await userEvent.click(await screen.findByRole("button", { name: title }));
   const form = await screen.findByRole("dialog", { name: title });
-  if (self) { await userEvent.type(within(form).getByRole("textbox", { name: "Result" }), "Original self result"); await userEvent.type(within(form).getByRole("textbox", { name: "Basis" }), "Original self checks"); }
-  await userEvent.click(within(form).getByRole("button", { name: "Project acceptance requirements" }));
+  if (self) {
+    await userEvent.type(within(form).getByRole("textbox", { name: "Completion note" }), "Original self result");
+    expect(within(form).queryByText("Project acceptance requirements")).toBeNull();
+    await userEvent.click(within(form).getByRole("button", { name: "Complete task" }));
+    expect(await within(form).findByText(/This project requires completion authorization/)).toBeVisible();
+    expect(within(form).getByRole("textbox", { name: "Completion note" })).toHaveValue("Original self result");
+    expect(within(form).getByRole("button", { name: "Complete task" })).toBeDisabled();
+  } else {
+    await userEvent.click(within(form).getByRole("button", { name: "Project acceptance requirements" }));
+  }
   await userEvent.click(within(form).getByRole("checkbox", { name: "Use completion authorization" }));
   await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Source sub-issue" }), id(3));
   await userEvent.selectOptions(await within(form).findByRole("combobox", { name: "Artifact evidence" }), id(4));
@@ -130,14 +138,17 @@ it("does not authorize or complete from a stage-blocked M1 preview", async () =>
   expect(writes).toEqual([]);
 });
 
-it("binds self result and basis to the same explicit authorization and original completion", async () => {
-  const { writes } = mount("success", true); const form = await authorize(true);
-  expect(writes[0]?.body).toMatchObject({ target: { kind: "collaboration_self", result: "Original self result", basis: "Original self checks", draft_id: null, attachment_ids: [], source_comment_id: null } });
-  await userEvent.click(within(form).getByRole("button", { name: "Record result and complete" }));
+it("reveals required authorization and binds the single completion note to the original operation", async () => {
+  const { writes } = mount("required", true);
+  const form = await authorize(true);
+  const authorization = writes[1];
+  expect(authorization?.body).toMatchObject({ target: { kind: "collaboration_self", result: "Original self result", draft_id: null, attachment_ids: [], source_comment_id: null } });
+  await userEvent.click(within(form).getByRole("button", { name: "Complete task" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(writes).toHaveLength(2);
-  expect(writes[1]?.key).toBe(writes[0]?.body.operation_id);
-  expect(writes[1]?.body).toMatchObject({ note: "Original self result", basis: "Original self checks", completion: { authorization_id: id(8) } });
+  expect(writes).toHaveLength(3);
+  expect(writes[2]?.key).toBe(authorization?.body.operation_id);
+  expect(writes[2]?.body).toMatchObject({ note: "Original self result", completion: { authorization_id: id(8) } });
+  expect(writes[2]?.body).not.toHaveProperty("basis");
 });
 
 it("uses a new explicit operation after revocation and a new authorization review", async () => {

@@ -106,22 +106,27 @@ type collaborationDeliveryEventPayload struct {
 }
 
 type collaborationDeliveryInput struct {
-	note, basis   string
-	draft         *pgtype.UUID
-	attachments   []pgtype.UUID
-	sourceComment *pgtype.UUID
+	note, basis    string
+	selfCompletion bool
+	draft          *pgtype.UUID
+	attachments    []pgtype.UUID
+	sourceComment  *pgtype.UUID
 }
 
 func collaborationDeliveryTextValid(text string) bool {
 	return utf8.ValidString(text) && strings.TrimSpace(text) != "" && len(text) <= collaborationDeliveryTextLimit
 }
 
-func collaborationDeliveryProseCode(note, basis string) string {
+func (input collaborationDeliveryInput) proseCode() string {
+	note, basis := input.note, input.basis
 	if strings.TrimSpace(note) == "" {
 		return "result_required"
 	}
 	if !utf8.ValidString(note) || len(note) > collaborationDeliveryTextLimit {
 		return "result_too_large"
+	}
+	if input.selfCompletion && basis == "" {
+		return ""
 	}
 	if strings.TrimSpace(basis) == "" {
 		return "basis_required"
@@ -137,7 +142,7 @@ func (t *collaborationWorkflowTx) prepareDelivery(ctx context.Context, input col
 }
 
 func (t *collaborationWorkflowTx) prepareDeliveryMode(ctx context.Context, input collaborationDeliveryInput, bind bool) (*CollaborationWorkflowReceipt, error) {
-	if code := collaborationDeliveryProseCode(input.note, input.basis); code != "" {
+	if code := input.proseCode(); code != "" {
 		r := t.result(code, http.StatusBadRequest)
 		return &r, nil
 	}
@@ -173,6 +178,9 @@ func (t *collaborationWorkflowTx) deliveryPayload(input collaborationDeliveryInp
 	payload := collaborationDeliveryPayload{Version: 1, IssueID: t.access.Issue.ID, SubmissionID: handoff.ID,
 		AuthorUserID: t.actor, LifecycleEpoch: t.access.LifecycleEpoch, Basis: input.basis,
 		AttachmentIDs: append([]pgtype.UUID{}, input.attachments...)}
+	if input.selfCompletion && input.basis == "" {
+		payload.Version = 2
+	}
 	if input.sourceComment != nil {
 		payload.SourceCommentID = *input.sourceComment
 	}
@@ -200,6 +208,18 @@ func (t *collaborationWorkflowTx) recordSelfDelivery(ctx context.Context, input 
 	_, err = t.q.CreateCollaborationEvent(ctx, db.CreateCollaborationEventParams{IssueID: t.access.Issue.ID,
 		EventSeq: seq, ActorUserID: t.actor, Kind: "acceptance_submitted", Payload: payload})
 	return handoff, err
+}
+
+// Version 1 always recorded a basis. Version 2 identifies a result-only
+// self-completion so missing evidence in an older event stays unavailable.
+func (d collaborationDeliveryPayload) validBasis(handoff db.IssueHandoff) bool {
+	switch d.Version {
+	case 1:
+		return collaborationDeliveryTextValid(d.Basis)
+	case 2:
+		return d.Basis == "" && handoff.FromUserID == handoff.ToUserID
+	}
+	return false
 }
 
 func decodeCollaborationDeliveryJSON(raw json.RawMessage, out any) bool {
@@ -269,9 +289,9 @@ func projectDeliverySubmissions(ctx context.Context, q *db.Queries, access Colla
 		var delivery collaborationDeliveryPayload
 		if len(outer[i].Delivery) > 0 {
 			item.EvidenceState = "unavailable"
-			if decodeCollaborationDeliveryJSON(outer[i].Delivery, &delivery) && delivery.Version == 1 && delivery.IssueID == event.IssueID &&
+			if decodeCollaborationDeliveryJSON(outer[i].Delivery, &delivery) && delivery.IssueID == event.IssueID &&
 				delivery.SubmissionID == handoff.ID && delivery.AuthorUserID == handoff.ActorUserID && delivery.LifecycleEpoch > 0 && delivery.LifecycleEpoch <= access.LifecycleEpoch &&
-				collaborationDeliveryTextValid(delivery.Basis) && item.Result != nil && delivery.AttachmentIDs != nil &&
+				delivery.validBasis(handoff) && item.Result != nil && delivery.AttachmentIDs != nil &&
 				validateCollaborationAttachmentIDs(delivery.AttachmentIDs) == nil {
 				attachments, err := q.ListCollaborationDeliveryAttachments(ctx, db.ListCollaborationDeliveryAttachmentsParams{IssueID: event.IssueID, AttachmentIds: delivery.AttachmentIDs})
 				if err != nil {
@@ -330,6 +350,9 @@ func projectDeliverySubmissions(ctx context.Context, q *db.Queries, access Colla
 			} else {
 				item.EvidenceState = "unavailable"
 			}
+		}
+		if delivery.Version == 2 && (item.Decision == nil || item.Decision.Kind != "accepted") {
+			item.EvidenceState = "unavailable"
 		}
 		items = append(items, item)
 	}

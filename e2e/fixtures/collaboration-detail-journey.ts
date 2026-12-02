@@ -296,6 +296,7 @@ export function journeyCopy(locale: DetailJourneyLocale) {
     actions: { change_status: read("delivery", "start"), request_information: read("workflow", "requestInformation"),
       return_information: read("workflow", "returnInformation"), submit_acceptance: read("delivery", "submit"),
       return_acceptance: read("delivery", "return"), complete: read("delivery", "accept"), reopen: read("workflow", "reopen") },
+    completionNote: read("delivery", "completionNote"), completeTask: read("delivery", "completeTask"),
     selfComplete: read("delivery", "selfComplete"), workflow: read("workflow", "title"), more: read("delivery", "more"),
     confirm: read("workflow", "confirm"), close: read("workflow", "dismiss"), status: read("detail", "status"), note: read("workflow", "note"),
     recipient: read("workflow", "recipient"), selected: read("workflow", "confirmRecipient"), requestedBy: read("workflow", "requestedBy"),
@@ -498,8 +499,12 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
   await expect(form).toBeVisible();
   const selected = action === "change_status" ? options.options.find((option) => option.category === "in_progress")?.key : options.default_status;
   if (!selected) throw new Error("Journey action has no offered status");
-  await selectWorkflowStatus(session.page, form, selected, options.options, session.locale);
-  return { session, baseline, form, action, label, options };
+  if (settings.self && options.options.length === 1) {
+    await expect(form.getByRole("combobox")).toHaveCount(0);
+  } else {
+    await selectWorkflowStatus(session.page, form, selected, options.options, session.locale);
+  }
+  return { session, baseline, form, action, label: settings.self ? copy.completeTask : label, options };
 }
 
 export async function chooseJourneyRecipient(opened: JourneyActionForm, actor: DetailJourneyActor) {
@@ -686,7 +691,9 @@ export async function visibleJourneySubmission(session: DetailJourneySession, su
   await expect(record.locator("dt").filter({ hasText: copy.author }).locator("..").locator("dd")).toHaveText(submission.author!.name);
   await expect(record.locator("time").first()).toHaveAttribute("datetime", submission.created_at);
   await expect(record.getByRole("heading", { name: copy.result, exact: true })).toBeVisible();
-  await expect(record.getByRole("heading", { name: copy.basis, exact: true })).toBeVisible();
+  const basis = record.getByRole("heading", { name: copy.basis, exact: true });
+  if (submission.basis === "") await expect(basis).toHaveCount(0);
+  else await expect(basis).toBeVisible();
   if (submission.decision) {
     const decision = submission.decision;
     await expect(record.getByText(decision.kind === "accepted" ? copy.accepted : copy.returned, { exact: true })).toBeVisible();

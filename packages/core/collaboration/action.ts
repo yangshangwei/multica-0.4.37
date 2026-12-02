@@ -33,10 +33,10 @@ export const CollaborationActionSchema = z.discriminatedUnion("action", [
   z.object({ ...base, action: z.enum(["change_status", "cancel", "reopen"]), status: z.string().min(1), statusOptionsVersion: directed.statusOptionsVersion }),
   z.object({ ...base, ...evidence, action: z.literal("complete"), status: z.string().min(1), statusOptionsVersion: directed.statusOptionsVersion,
     completion: CompletionBindingSchema.optional(), completionSourceWorkspaceId: completionUUID.optional(),
-    submissionId: z.uuid().optional(), submissionAttachmentIds: collaborationAttachmentIds.optional(), note: collaborationBoundedResultText.optional(), basis: collaborationResultText.optional() })
+    submissionId: z.uuid().optional(), submissionAttachmentIds: collaborationAttachmentIds.optional(), note: collaborationBoundedResultText.optional(), basis: collaborationResultText.or(z.literal("")).optional() })
     .refine((value) => value.submissionId !== undefined ? value.basis === undefined && value.draftId === undefined && value.deliveryDraftId === undefined &&
       value.attachmentIds === undefined && value.sourceCommentId === undefined && value.submissionAttachmentIds !== undefined :
-      collaborationResultText.safeParse(value.note).success && value.basis !== undefined && value.submissionAttachmentIds === undefined)
+      collaborationResultText.safeParse(value.note).success && value.submissionAttachmentIds === undefined)
     .refine((value) => value.draftId === undefined || value.deliveryDraftId === undefined || value.draftId === value.deliveryDraftId)
     .refine((value) => value.completion === undefined ? value.completionSourceWorkspaceId === undefined : value.completionSourceWorkspaceId !== undefined && value.completion.operation_id === value.requestId),
   z.object({ ...base, action: z.literal("leave") }),

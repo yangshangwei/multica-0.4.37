@@ -76,9 +76,9 @@ export function CollaborationSubmissionRecord({ scope, issueId, submission }: { 
     <div className="min-w-0 max-w-[75ch] space-y-2"><h4 className="text-body font-medium">{t(($) => $.delivery.result)}</h4>
       {submission.result !== null ? <RichContent content={submission.result} resourcePolicy="restricted" /> : <p className="text-body text-muted-foreground">{t(($) => $.delivery.resultUnavailable)}</p>}
     </div>
-    <div className="min-w-0 max-w-[75ch] space-y-2"><h4 className="text-body font-medium">{t(($) => $.delivery.basis)}</h4>
+    {submission.basis !== "" && <div className="min-w-0 max-w-[75ch] space-y-2"><h4 className="text-body font-medium">{t(($) => $.delivery.basis)}</h4>
       {submission.basis !== null ? <RichContent content={submission.basis} resourcePolicy="restricted" /> : <p className="text-body text-muted-foreground">{t(($) => $.delivery.basisUnavailable)}</p>}
-    </div>
+    </div>}
     <SubmissionFiles scope={scope} issueId={issueId} attachmentIds={submission.attachment_ids} />
     {submission.source_comment_id && <AppLink href={accountPath({ view: "participating", issueId, commentId: submission.source_comment_id })} className="inline-flex min-h-9 items-center text-caption text-muted-foreground underline underline-offset-4 pointer-coarse:min-h-11">{t(($) => $.delivery.sourceComment)}</AppLink>}
     {decision && <div className="min-w-0 space-y-3 rounded-md bg-muted/30 p-4">

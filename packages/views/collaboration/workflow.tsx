@@ -290,7 +290,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   });
   const recipientWasChosen = useRef(restoredAction !== undefined && "targetUserId" in restoredAction);
   const [note, setNote] = useState(restoredAction && "note" in restoredAction ? restoredAction.note ?? "" : "");
-  const [status, setStatus] = useState(initialStatus ?? (restoredAction && "expectedStatus" in restoredAction && ["request_information", "return_information", "repair_information"].includes(restoredAction.action) ? restoredAction.expectedStatus : ""));
+  const [status, setStatus] = useState(initialStatus ?? (restoredAction?.action === "complete" && !restoredAction.submissionId ? restoredAction.status : restoredAction && "expectedStatus" in restoredAction && ["request_information", "return_information", "repair_information"].includes(restoredAction.action) ? restoredAction.expectedStatus : ""));
   const [unblockCondition, setUnblockCondition] = useState(restoredAction?.action === "request_information" ? restoredAction.unblockCondition ?? "" : "");
   const [estimatedResolutionAt, setEstimatedResolutionAt] = useState(restoredAction?.action === "request_information" ? restoredAction.estimatedResolutionAt ?? "" : "");
   const [estimateIncomplete, setEstimateIncomplete] = useState(false);
@@ -307,13 +307,17 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const [completion, setCompletion] = useState<CompletionAuthorizationSelection>({ active: false, binding: null });
   useEffect(() => { onBusyChange(uploading || authorizationBusy); }, [uploading, authorizationBusy, onBusyChange]);
   useEffect(() => () => onBusyChange(false), [onBusyChange]);
+  const resultInput = useRef<HTMLTextAreaElement>(null);
+  const [hasRestoredBasis] = useState(() => Boolean(result.form.basis));
+  const [attemptedCompletion, setAttemptedCompletion] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const [preparationBlocked, setPreparationBlocked] = useState(false);
   const preparedComment = useRef<CollaborationComment | null>(null);
   const baselineState = deriveCollaborationDetailState(baseline, scope.userId);
   const deciding = action === "return_acceptance" || action === "complete" && submissionId !== null;
   const submitted = [baseline.delivery?.current, baseline.delivery?.latest].find((value) => value?.id === submissionId) ?? null;
-  const needsResult = action === "submit_acceptance" || action === "complete" && submissionId === null && baselineState.canSelfComplete;
+  const selfComplete = action === "complete" && submissionId === null && baselineState.canSelfComplete;
+  const needsResult = action === "submit_acceptance" || selfComplete;
   const draftFiles = useQuery({ ...collaborationDraftAttachmentsOptions(client, scope, result.form), enabled: needsResult && result.form.selectedAttachmentIds.length > 0 });
   const references = useQuery({ ...collaborationAttachmentsOptions(client, scope, issue.id), enabled: needsResult && (referencesOpen || result.form.selectedAttachmentIds.length > 0) });
   const selectedFilesKnown = result.form.selectedAttachmentIds.every((id) => [...(draftFiles.data?.attachments ?? []), ...(references.data?.attachments ?? [])].some((file) => file.id === id));
@@ -378,6 +382,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const unavailableStatus = Boolean(chosenStatus && options.data && !selectedStatus);
   const statusItems = (options.data?.options ?? []).map((option) => ({ value: option.key, label: labels.status(option.key, option.name) }));
   if (unavailableStatus) statusItems.unshift({ value: chosenStatus, label: t(($) => $.fields.unavailableSelection, { value: statusLabel(chosenStatus) }) });
+  const useOnlyCompletionStatus = selfComplete && options.isSuccess && !options.isFetching && selectedStatus && statusItems.length === 1;
   const compactStatusForm = statusOnlyActions.has(action);
   const editReady = action !== "edit" || (title.trim() !== "" && ["none", "low", "medium", "high", "urgent"].includes(priority) && baseline.start_date !== undefined && baseline.due_date !== undefined && !invalidProperties && !invalidLabels);
   const sourceReady = !needsSource || sourceOptions !== undefined && !fields.error && !fields.isFetching && !fields.isPlaceholderData && (sourceSelection.stage === null || Number.isInteger(sourceSelection.stage) && sourceSelection.stage >= 1 && sourceSelection.stage <= 2147483647);
@@ -388,7 +393,10 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const resultTooLong = needsResult && !collaborationCommentWithinByteLimit(result.form.content);
   const basisTooLong = needsResult && !collaborationCommentWithinByteLimit(result.form.basis ?? "");
   const reasonTooLong = action === "return_acceptance" && !collaborationCommentWithinByteLimit(note);
-  const resultReady = !needsResult || !resultLocked && selectedFilesKnown && result.form.content.trim() !== "" && (result.form.basis ?? "").trim() !== "" && !resultTooLong && !basisTooLong;
+  const missingNote = selfComplete && !result.form.content.trim();
+  const showMissingNote = attemptedCompletion && missingNote;
+  const resultReady = !needsResult || !resultLocked && selectedFilesKnown && !resultTooLong && !basisTooLong &&
+    (selfComplete || Boolean(result.form.content.trim() && result.form.basis?.trim()));
   const decisionReady = !deciding || submitted !== null && submissionId === issue.delivery?.current?.id && !staleBaseline &&
     (action === "return_acceptance" ? note.trim() !== "" && !reasonTooLong : baselineState.canAccept);
   const completionReady = action !== "complete" || (deciding ? baselineState.canAccept : baselineState.canSelfComplete);
@@ -411,8 +419,9 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     : repairBasis?.kind === "human_selected" && repairContext?.human_selection_allowed === true && pendingRepair == null && options.data?.options.some((item) => item.key === chosenStatus && ["backlog", "todo", "in_progress"].includes(item.category)) === true;
   const repairReady = action !== "repair_information" || repairObservation !== null && repairContext !== null && repairOptions !== null && repairBasisReady && collaborationInformationTextValid(note) && !staleBaseline &&
     (currentState.primary === "repair_information" || currentState.secondary.includes("repair_information"));
+  const needsAuthorization = completion.active || (selfComplete && authorizationRequired);
   const ready = !locked && (!needsRecipient || recipient !== null) && (!needsStatus || (options.isSuccess && !options.isFetching && options.data.options.some((item) => item.key === chosenStatus))) &&
-    editReady && sourceReady && iterationReady && resultReady && decisionReady && completionReady && informationReady && metadataReady && repairReady && (!needsResult || !staleBaseline) && (action !== "complete" || !completion.active || completion.binding !== null);
+    editReady && sourceReady && iterationReady && resultReady && decisionReady && completionReady && informationReady && metadataReady && repairReady && (!needsResult || !staleBaseline) && (action !== "complete" || !needsAuthorization || completion.binding !== null);
   const informationMissing = action === "request_information" ? [
     ...(!recipient ? [t(($) => $.workflow.recipient)] : []),
     ...(needsStatus && !options.data?.options.some((item) => item.key === chosenStatus) ? [t(($) => $.detail.status)] : []),
@@ -420,7 +429,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     ...(fullInformationFields && !collaborationInformationTextValid(unblockCondition) ? [t(($) => $.information.metadata.condition)] : []),
     ...(needsInformationMetadata && (estimateIncomplete || !CollaborationInformationEstimateSchema.safeParse(estimatedResolutionAt).success) ? [simpleInformation ? t(($) => $.information.metadata.replyTime) : t(($) => $.information.metadata.estimate)] : []),
   ] : [];
-  const informationRequiredMark = <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>;
+  const requiredMark = <span aria-hidden="true" className="ml-1 text-caption text-muted-foreground">{t(($) => $.information.metadata.required)}</span>;
   const formLabel = action === "complete" ? deciding ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
     : startWork ? t(($) => $.delivery.start) : labels.action(action);
   const evidence = () => ({ deliveryDraftId: result.form.draftId, attachmentIds: [...result.form.selectedAttachmentIds],
@@ -440,7 +449,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       case "submit_acceptance": return { action, note: result.form.content, basis: result.form.basis ?? "", ...evidence(), expectedStatus: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
       case "return_acceptance": return { action, submissionId: submissionId!, targetUserId: recipient!.user_id, note, expectedStatus: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
       case "complete": return deciding ? { action, submissionId: submissionId!, note, status: chosenStatus, statusOptionsVersion: options.data!.status_options_version, ...(completion.binding ? { completion: completion.binding } : {}) }
-        : { action, note: result.form.content, basis: result.form.basis ?? "", ...evidence(), status: chosenStatus, statusOptionsVersion: options.data!.status_options_version, ...(completion.binding ? { completion: completion.binding } : {}) };
+        : { action, note: result.form.content, ...(result.form.basis?.trim() ? { basis: result.form.basis } : {}), ...evidence(), status: chosenStatus, statusOptionsVersion: options.data!.status_options_version, ...(completion.binding ? { completion: completion.binding } : {}) };
       case "change_status": case "cancel": case "reopen": return { action, status: chosenStatus, statusOptionsVersion: options.data!.status_options_version };
       case "leave": return { action };
       case "edit": return { action, title, description, startDate: startDate || null, dueDate: dueDate || null, priority: priority as "none" | "low" | "medium" | "high" | "urgent", ...(fields.data && labelIds ? { labelIds, properties } : {}) };
@@ -449,7 +458,33 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       default: throw new Error("Unsupported collaboration action");
     }
   }
-  return <form aria-label={formLabel} onInputCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onChangeCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onSubmit={(event) => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (ready) void submit(intent(), baseline); }} className="min-w-0 space-y-4">
+  const resultField = needsResult && <div className="space-y-2"><label htmlFor={`${fieldId}-result`} className="text-body">{selfComplete ? t(($) => $.delivery.completionNote) : t(($) => $.delivery.result)}</label>{selfComplete && requiredMark}
+    <Textarea ref={resultInput} id={`${fieldId}-result`} value={result.form.content} required disabled={resultLocked} aria-invalid={showMissingNote || resultTooLong || undefined}
+      aria-describedby={[!selfComplete && `${fieldId}-result-hint`, showMissingNote && `${fieldId}-result-required`, resultTooLong && `${fieldId}-result-limit`].filter(Boolean).join(" ") || undefined}
+      onChange={(event) => result.update({ content: event.target.value })} className="min-h-28" />
+    {showMissingNote && <p id={`${fieldId}-result-required`} role="alert" className="text-caption text-destructive">{t(($) => $.delivery.enterCompletionNote)}</p>}
+    {resultTooLong && <p id={`${fieldId}-result-limit`} role="alert" className="text-caption text-destructive">{selfComplete ? t(($) => $.delivery.noteTooLong) : t(($) => $.delivery.tooLong)}</p>}
+  </div>;
+  const sharedFiles = needsResult && <details className="min-w-0 space-y-3"
+    open={selfComplete && references.data?.attachments.some((file) => result.form.selectedAttachmentIds.includes(file.id)) || undefined}
+    onToggle={(event) => setReferencesOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer py-2 text-body font-medium pointer-coarse:min-h-11">{t(($) => $.delivery.reuseFiles)}</summary>
+    {references.isPending && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.attachments.loading)}</p>}
+    {references.error && <CollaborationQueryState error={references.error} retry={() => void references.refetch()} />}
+    <ResultReferenceFiles files={references.data?.attachments ?? []} selected={result.form.selectedAttachmentIds} disabled={resultLocked}
+      onChange={(selectedAttachmentIds) => result.update({ selectedAttachmentIds })} />
+  </details>;
+  return <form aria-label={formLabel} noValidate={selfComplete} onInputCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onChangeCapture={action === "request_information" ? (event) => { if (event.currentTarget.contains(event.target as Node)) onInput(); } : undefined} onSubmit={(event) => {
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    if (!ready) return;
+    if (missingNote) {
+      setAttemptedCompletion(true);
+      resultInput.current?.focus();
+      return;
+    }
+    void submit(intent(), baseline);
+  }} className="min-w-0 space-y-4">
     {modal ? <>
       <DialogTitle ref={heading} tabIndex={-1} data-workflow-heading className="pr-10 outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</DialogTitle>
       <DialogDescription className="[overflow-wrap:anywhere]">{issue.title}</DialogDescription>
@@ -469,7 +504,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {informationRequest.return_status_fallback === true && informationRequest.return_status && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.returnStatusFallback,
           { status: statusLabel(informationRequest.return_status) })}</p>}
       </div>}
-      {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>{action === "request_information" && informationRequiredMark}
+      {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>{action === "request_information" && requiredMark}
         <CollaborationAccountPicker scope={scope} context={{ kind: "issue", issueId: issue.id }} selected={recipient} label={t(($) => $.workflow.recipient)} disabled={locked}
           onSelect={(person) => { if (action === "request_information") onInput(); recipientWasChosen.current = true; setRecipient(person); }} />
         {recipient && <p role="status" className="text-body [overflow-wrap:anywhere]">{action === "request_information" ? t(($) => $.workflow.informationRecipient, { name: recipient.name }) : t(($) => $.workflow.confirmRecipient, { name: recipient.name })}</p>}
@@ -499,8 +534,9 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
             ?? { user_id: scope.userId, name: t(($) => $.creation.self), avatar_url: "", external: null });
         }}>{t(($) => $.information.repair.useSelf)}</Button>}
       </>}
+      {selfComplete && resultField}
       {useDefaultInformationStatus && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.statusAfter)}: {statusLabel(chosenStatus)}</p>}
-      {needsStatus && !useDefaultInformationStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body font-medium">{["submit_acceptance", "return_acceptance", "request_information", "return_information", "complete"].includes(action) ? t(($) => $.workflow.statusAfter) : t(($) => $.detail.status)}</label>
+      {needsStatus && !useDefaultInformationStatus && !useOnlyCompletionStatus && <div className="space-y-2"><label htmlFor={`${fieldId}-status`} className="text-body font-medium">{["submit_acceptance", "return_acceptance", "request_information", "return_information", "complete"].includes(action) ? t(($) => $.workflow.statusAfter) : t(($) => $.detail.status)}</label>
         <Select items={statusItems} value={chosenStatus || null} onValueChange={(value) => { if (value !== null) setStatus(value); }} disabled={locked || options.isFetching || !options.data?.options.length}>
           <SelectTrigger id={`${fieldId}-status`} className="min-h-11 w-full min-w-0 gap-2 px-3 whitespace-normal data-[size=default]:h-auto" aria-invalid={unavailableStatus || undefined}>
             <SelectValue className="min-w-0 gap-2" placeholder={action === "repair_information" ? t(($) => $.information.repair.chooseStatus) : t(($) => $.detail.status)}>
@@ -516,7 +552,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {options.isFetching ? <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
           : options.error && <CollaborationQueryState error={options.error} retry={() => void options.refetch()} />}
       </div>}
-      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : simpleInformation ? t(($) => $.information.metadata.requestNote) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && informationRequiredMark}
+      {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : simpleInformation ? t(($) => $.information.metadata.requestNote) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && requiredMark}
         <Textarea id={`${fieldId}-note`} required={action === "return_acceptance" || informationReasonRequired} aria-invalid={reasonTooLong || informationReasonInvalid || undefined}
           aria-describedby={[simpleInformation ? `${fieldId}-information-note-hint` : "", informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} />
         {simpleInformation && <p id={`${fieldId}-information-note-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.metadata.requestNoteHint)}</p>}
@@ -525,27 +561,21 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       </div>}
       {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={fullInformationFields} replyTimeOnly={simpleInformation} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
       {needsResult && <>
-        <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>
-        <div className="space-y-2"><label htmlFor={`${fieldId}-result`} className="text-body">{t(($) => $.delivery.result)}</label>
-          <Textarea id={`${fieldId}-result`} value={result.form.content} required disabled={resultLocked} aria-describedby={`${fieldId}-result-hint${resultTooLong ? ` ${fieldId}-result-limit` : ""}`} aria-invalid={resultTooLong || undefined}
-            onChange={(event) => result.update({ content: event.target.value })} className="min-h-28" />
-          {resultTooLong && <p id={`${fieldId}-result-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.delivery.tooLong)}</p>}
-        </div>
-        <div className="space-y-2"><label htmlFor={`${fieldId}-basis`} className="text-body">{t(($) => $.delivery.basis)}</label>
-          <Textarea id={`${fieldId}-basis`} value={result.form.basis ?? ""} required disabled={resultLocked} aria-invalid={basisTooLong || undefined} aria-describedby={basisTooLong ? `${fieldId}-basis-limit` : undefined}
+        {!selfComplete && <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>}
+        {!selfComplete && resultField}
+        {(!selfComplete || hasRestoredBasis || result.form.basis) && <div className="space-y-2"><label htmlFor={`${fieldId}-basis`} className="text-body">{t(($) => $.delivery.basis)}</label>
+          <Textarea id={`${fieldId}-basis`} value={result.form.basis ?? ""} required={!selfComplete} disabled={resultLocked} aria-invalid={basisTooLong || undefined} aria-describedby={basisTooLong ? `${fieldId}-basis-limit` : undefined}
             onChange={(event) => result.update({ basis: event.target.value })} className="min-h-24" />
           {basisTooLong && <p id={`${fieldId}-basis-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.delivery.tooLong)}</p>}
-        </div>
+        </div>}
         {preparationBlocked && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.delivery.preparationBlocked)}</p>}
         <CollaborationAttachmentPicker scope={scope} form={result.form} update={result.update} uploads={result.uploads} onBusyChange={setUploading}
-          disabled={locked || Boolean(result.error)} />
-        <details className="min-w-0 space-y-3" onToggle={(event) => setReferencesOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer py-2 text-body font-medium pointer-coarse:min-h-11">{t(($) => $.delivery.reuseFiles)}</summary>
-          {references.isPending && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.attachments.loading)}</p>}
-          {references.error && <CollaborationQueryState error={references.error} retry={() => void references.refetch()} />}
-          <ResultReferenceFiles files={references.data?.attachments ?? []} selected={result.form.selectedAttachmentIds} disabled={resultLocked}
-            onChange={(selectedAttachmentIds) => result.update({ selectedAttachmentIds })} />
-        </details>
+          disabled={locked || Boolean(result.error)} triggerLabel={selfComplete ? t(($) => $.delivery.uploadFromComputer) : undefined}
+          renderComposer={selfComplete ? ({ trigger, details, hasActivity }) => <details className="min-w-0 space-y-2" open={hasActivity || undefined}>
+            <summary className="cursor-pointer py-2 text-body pointer-coarse:min-h-11">{t(($) => $.delivery.optionalAttachments)}</summary>
+            {trigger}{details}{sharedFiles}
+          </details> : undefined} />
+        {!selfComplete && sharedFiles}
         {!selectedFilesKnown && <div className="space-y-2"><p role="status" className="text-caption text-muted-foreground">{t(($) => $.delivery.filesUnavailable)}</p>
           <Button type="button" variant="outline" disabled={resultLocked} className="pointer-coarse:min-h-11" onClick={() => result.update({ selectedAttachmentIds: [] })}>{t(($) => $.delivery.clearFiles)}</Button></div>}
         {draftFiles.error && <CollaborationQueryState error={draftFiles.error} retry={() => void draftFiles.refetch()} />}
@@ -579,7 +609,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       {needsSource && !fields.isPending && !fields.error && !sourceOptions && <p role="status">{t(($) => $.fields.optionsUnavailable)}</p>}
     </fieldset>
     {action === "complete" && <CollaborationCompletionAuthorization scope={{ ...deliveryCompletionScope(scope.userId, issue.source_workspace.id, issue.id), adminOrganizationId: null }}
-      sourceChildren={issue.ordinary_children?.items} targetStatus={chosenStatus} collapsible required={authorizationRequired} disabled={locked || staleBaseline || !resultReady || !decisionReady} onChange={setCompletion} onBusyChange={setAuthorizationBusy}
+      sourceChildren={issue.ordinary_children?.items} targetStatus={chosenStatus} collapsible hideUntilRequired={selfComplete} required={authorizationRequired} disabled={locked || staleBaseline || missingNote || !resultReady || !decisionReady} onChange={setCompletion} onBusyChange={setAuthorizationBusy}
       makeTarget={(revision) => { try { const value = intent(); return value.action === "complete" ? collaborationCompletionTarget(baseline, value, revision) : null; } catch { return null; } }} />}
     {staleBaseline && <div className="space-y-2"><p role="status" className="text-body">{t(($) => $.fields.changed)}</p>
       <Button type="button" variant="outline" disabled={locked} className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" onClick={() => {
@@ -594,7 +624,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
     {informationMissing.length > 0 && <p id={`${fieldId}-information-missing`} role="status" className="text-caption text-muted-foreground">{t(($) => $.information.metadata.completeFields, { fields: new Intl.ListFormat(locale).format(informationMissing) })}</p>}
     <div className={`flex flex-wrap gap-2 ${compactStatusForm ? "justify-end pt-2" : ""}`}>
       {compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="min-h-9 pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}
-      <Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{action === "request_information" ? t(($) => $.workflow.sendInformationRequest) : action === "return_information" ? t(($) => $.workflow.submitInformation) : needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button>
+      <Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{selfComplete ? t(($) => $.delivery.completeTask) : action === "request_information" ? t(($) => $.workflow.sendInformationRequest) : action === "return_information" ? t(($) => $.workflow.submitInformation) : needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button>
       {!compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}
     </div>
   </form>;

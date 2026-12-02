@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -104,12 +105,16 @@ func completionTargetFields(kind string) ([]string, []string) {
 }
 func (v *DeliveryCompletionTarget) UnmarshalJSON(raw []byte) error {
 	var kind struct {
-		Kind string `json:"kind"`
+		Kind  string          `json:"kind"`
+		Basis json.RawMessage `json:"basis"`
 	}
 	if json.Unmarshal(raw, &kind) != nil {
 		return completionInvalid()
 	}
 	fields, nullable := completionTargetFields(kind.Kind)
+	if kind.Kind == "collaboration_self" && kind.Basis == nil {
+		fields = slices.DeleteFunc(fields, func(key string) bool { return key == "basis" })
+	}
 	if len(fields) == 0 {
 		return completionInvalid()
 	}
@@ -175,7 +180,7 @@ func (v DeliveryCompletionTarget) Validate() error {
 			return completionInvalid()
 		}
 	case "collaboration_self":
-		if !completionProse(v.Result, true) || !completionProse(v.Basis, true) || !completionOptionalUUID(v.DraftID) || !completionOptionalUUID(v.SourceCommentID) || len(v.AttachmentIDs) > 64 {
+		if !completionProse(v.Result, true) || (v.Basis != "" && !completionProse(v.Basis, true)) || !completionOptionalUUID(v.DraftID) || !completionOptionalUUID(v.SourceCommentID) || len(v.AttachmentIDs) > 64 {
 			return completionInvalid()
 		}
 		seen := map[string]bool{}

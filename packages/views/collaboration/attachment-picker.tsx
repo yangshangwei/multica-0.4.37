@@ -20,11 +20,12 @@ export function CollaborationAttachmentFailure({ error }: { error: unknown }) {
   return <p role="alert" className="text-body text-muted-foreground">{message}</p>;
 }
 
-export function CollaborationAttachmentPicker({ scope, form, update, uploads, disabled = false, onBusyChange, onChange, renderComposer }: {
+export function CollaborationAttachmentPicker({ scope, form, update, uploads, disabled = false, onBusyChange, onChange, renderComposer, triggerLabel }: {
   scope: CollaborationScope; form: CollaborationDeliveryForm;
   update: (fields: Partial<Pick<CollaborationDeliveryForm, "selectedAttachmentIds">>) => void;
   uploads: CollaborationUploadDraft[]; disabled?: boolean; onBusyChange?: (busy: boolean) => void; onChange?: () => void;
-  renderComposer?: (parts: { trigger: ReactNode; details: ReactNode }) => ReactNode;
+  triggerLabel?: string;
+  renderComposer?: (parts: { trigger: ReactNode; details: ReactNode; hasActivity: boolean }) => ReactNode;
 }) {
   const { t } = useT("collaboration");
   const client = useQueryClient();
@@ -69,14 +70,14 @@ export function CollaborationAttachmentPicker({ scope, form, update, uploads, di
   const locked = disabled || upload.isPending;
   const addDisabled = locked || uploads.length > 0;
   const fileInput = <Input ref={input} id={inputId} type="file" multiple disabled={addDisabled}
-    aria-label={renderComposer ? t(($) => $.attachments.add) : undefined} hidden={Boolean(renderComposer)}
+    aria-label={renderComposer ? triggerLabel ?? t(($) => $.attachments.add) : undefined} hidden={Boolean(renderComposer)}
     className={renderComposer ? "hidden" : "h-auto min-h-11 min-w-0 py-2 text-caption"}
     onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length) upload.mutate({ files }); }} />;
   const trigger = <>
     <Button ref={triggerButton} type="button" size="sm" variant="ghost" aria-disabled={addDisabled} aria-busy={upload.isPending || undefined}
       className="shrink-0 max-sm:min-h-11 pointer-coarse:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
       onClick={() => { if (!addDisabled) input.current?.click(); }}>
-      <Paperclip aria-hidden className="size-4" />{t(($) => $.attachments.add)}
+      <Paperclip aria-hidden className="size-4" />{triggerLabel ?? t(($) => $.attachments.add)}
     </Button>
     {fileInput}
   </>;
@@ -117,5 +118,5 @@ export function CollaborationAttachmentPicker({ scope, form, update, uploads, di
     {upload.error?.name === "AbortError" ? <p role="status" className="text-caption text-muted-foreground">{t(($) => $.attachments.uploadCancelled)}</p>
       : upload.error && <CollaborationAttachmentFailure error={upload.error} />}
   </fieldset>;
-  return renderComposer ? renderComposer({ trigger, details }) : details;
+  return renderComposer ? renderComposer({ trigger, details, hasActivity: !emptyComposer }) : details;
 }

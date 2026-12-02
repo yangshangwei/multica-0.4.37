@@ -56,6 +56,19 @@ it("retains a bound completion until the exact M1 terminal is confirmed, then re
 });
 
 describe("formal result original intent and bundle retirement", () => {
+  it("posts a self-completion note without a separate basis", async () => {
+    const { scope, issue, resultForm, commentForm } = setup();
+    const draft = prepareCollaborationAction(scope, issue, id(4), { action: "complete", note: resultForm.content,
+      status: "done", statusOptionsVersion: "a".repeat(64), deliveryDraftId: resultForm.draftId });
+    const fetch = vi.fn().mockResolvedValue(json({ code: "completed", collaboration_revision: "2", delivery_confirmation: { submission_id: id(3), attachment_ids: [] } }));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+    await expect(executeCollaborationAction(client, scope, draft, false, storage)).resolves.toMatchObject({ code: "completed" });
+    const body = JSON.parse(fetch.mock.calls[0]?.[1]?.body);
+    expect(body.note).toBe(resultForm.content);
+    expect(body).not.toHaveProperty("basis");
+    expect(readCollaborationDeliveryRecords(resultForm.scope, storage)).toEqual([commentForm]);
+  });
+
   it("confirms an exact pending submission's retained evidence without binding those files again", async () => {
     const { scope, issue, resultForm } = setup();
     const submission = { id: id(3), issue_id: issue.id, event_seq: "1", lifecycle_epoch: "1", author_user_id: id(9), author: null,

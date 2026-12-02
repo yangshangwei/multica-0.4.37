@@ -38,7 +38,8 @@ it("keeps Cancel upload operable while the result dialog is locked against dismi
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Record result and complete" }));
   const dialog = screen.getByRole("dialog", { name: "Record result and complete" });
-  await user.upload(within(dialog).getByLabelText("Attach files"), new File(["hello"], "notes.txt", { type: "text/plain" }));
+  await user.click(within(dialog).getByText("Add attachments (optional)"));
+  await user.upload(within(dialog).getByLabelText("Upload from computer"), new File(["hello"], "notes.txt", { type: "text/plain" }));
   await waitFor(() => expect(upload.execute).toHaveBeenCalledOnce());
   const signal: AbortSignal = upload.execute.mock.calls[0]![5];
   await user.keyboard("{Escape}");

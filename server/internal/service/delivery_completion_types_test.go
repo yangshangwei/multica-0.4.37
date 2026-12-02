@@ -35,6 +35,28 @@ func TestDeliveryCompletionRequestStrictContract(t *testing.T) {
 		})
 	}
 }
+func TestDeliveryCompletionSelfBasisMayBeOmitted(t *testing.T) {
+	target := DeliveryCompletionTarget{
+		Kind: "collaboration_self", IssueID: "33333333-3333-4333-8333-333333333333",
+		ExpectedStatus: "in_progress", TargetStatus: "done", ExpectedCollaborationRevision: "1",
+		ExpectedLifecycleEpoch: "1", ExpectedParticipantEpoch: "1", ExpectedAccountEpoch: "1",
+		StatusOptionsVersion: "statuses", Result: "Finished",
+	}
+	raw, err := json.Marshal(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	omitted := strings.Replace(string(raw), `"basis":"",`, "", 1)
+	var decoded DeliveryCompletionTarget
+	if err := json.Unmarshal([]byte(omitted), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := json.Marshal(decoded)
+	if err != nil || string(canonical) != string(raw) || omitted == string(raw) {
+		t.Fatal("omitted basis must bind the same exact target as an empty basis")
+	}
+}
+
 func TestDeliveryCompletionDigestBindsOriginalIntent(t *testing.T) {
 	a, err := ParseDeliveryCompletionAuthorization([]byte(validCompletionAuthorizationJSON))
 	if err != nil {

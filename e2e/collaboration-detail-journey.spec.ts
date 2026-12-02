@@ -340,22 +340,23 @@ for (const platform of ["web", "desktop"] as const) {
         await switchJourneyLocale(creator, fixture.creator, fixture.self.issue.id, "zh-Hans");
         const zh = journeyCopy("zh-Hans");
         const form = await openJourneyAction(creator, fixture.self.issue.id, "complete", { self: true });
-        const submit = form.form.getByRole("button", { name: zh.selfComplete, exact: true });
-        await expect(submit).toBeDisabled();
-        await form.form.getByLabel(zh.result, { exact: true }).fill("已记录本人处理的结果，任务身份保持不变。");
-        await expect(submit).toBeDisabled();
-        const basis = form.form.getByLabel(zh.basis, { exact: true });
-        await basis.focus();
-        await basis.fill("依据：核对结果与任务要求一致，本次无需上传文件。");
+        const submit = form.form.getByRole("button", { name: zh.completeTask, exact: true });
+        const note = form.form.getByLabel(zh.completionNote, { exact: true });
+        await submit.click();
+        await expect(note).toBeFocused();
+        await expect(note).toHaveAttribute("aria-invalid", "true");
+        await expect(form.form.getByLabel(zh.basis, { exact: true })).toHaveCount(0);
+        await note.fill("已记录本人处理的结果，任务身份保持不变。");
         const self = await submitJourneyAction(form);
         expect(self.receipt.code).toBe("completed");
-        expect(self.input).toMatchObject({ action: "complete", note: "已记录本人处理的结果，任务身份保持不变。", basis: "依据：核对结果与任务要求一致，本次无需上传文件。", attachment_ids: [] });
+        expect(self.input).toMatchObject({ action: "complete", note: "已记录本人处理的结果，任务身份保持不变。", attachment_ids: [] });
+        expect(self.input).not.toHaveProperty("basis");
         expect(self.input).not.toHaveProperty("submission_id");
         expect(self.input).not.toHaveProperty("target_user_id");
         const issue = await readJourneyIssue(fixture.creator, fixture.self.issue.id);
         const result = issue.delivery!.latest!;
         expect(issue).toMatchObject({ status_category: "done", handler: { user_id: fixture.creator.id }, delivery: { current: null } });
-        expect(result).toMatchObject({ author_user_id: fixture.creator.id, evidence_state: "available", attachment_ids: [],
+        expect(result).toMatchObject({ author_user_id: fixture.creator.id, result: self.input.note, basis: "", evidence_state: "available", attachment_ids: [],
           decision: { kind: "accepted", actor_user_id: fixture.creator.id, submission_id: result.id } });
         expect(self.receipt.delivery_confirmation).toEqual({ submission_id: result.id, attachment_ids: [] });
         const history = await readJourneyHistory(fixture.creator, issue.id);
