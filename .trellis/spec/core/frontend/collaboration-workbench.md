@@ -17,6 +17,11 @@ retained notification return state follow
 
 ## 2. Signatures
 
+Private mapping queries and retained text/request drafts follow
+[personal development issues](../../server/collaboration-personal-work.md).
+Persist applied transfer IDs with destination text; retire copied proposals before
+send/submit can clear destination drafts. Snapshot reads must not overwrite another tab.
+
 `CollaborationScope`, `collaborationKeys`, `protectCollaborationRead` and the
 draft/operation helpers bind reads and writes to Server, viewer and access epoch.
 `AccountWorkbenchPage` is shared by Web and Desktop; platform adapters own routes.

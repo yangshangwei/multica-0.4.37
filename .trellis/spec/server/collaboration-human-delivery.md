@@ -6,6 +6,10 @@ Collaboration manages human responsibility, discussion, retained files, informat
 
 ## 2. Signatures
 
+The [personal development issue contract](./collaboration-personal-work.md) adds a
+private human-owned ordinary issue association. Its Agent execution remains
+ordinary; explicit text transfer never grants shared execution or acceptance authority.
+
 - `GET /api/collaboration/creation-options` and issue detail declare `human_delivery_version: 1`.
 - Human create/comment/participant/information/delivery/lifecycle APIs keep their existing request identities, observations and receipt GETs.
 - Authorized retired writers return HTTP `410`, code `collaboration_ai_removed`. Authentication and object authorization precede this refusal.

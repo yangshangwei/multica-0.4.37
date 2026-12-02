@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX CONCURRENTLY collaboration_work_issue_owner_idx ON collaboration_work_issue (collaboration_issue_id, actor_user_id);

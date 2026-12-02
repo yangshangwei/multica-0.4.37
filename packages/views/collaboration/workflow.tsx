@@ -1,3 +1,5 @@
+import { retireAppliedPersonalWorkTransfers } from "@multica/core/collaboration";
+import { PersonalWorkResultMerge, type PersonalWorkResult } from "./personal-work-merge";
 import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, ChevronDown, CircleDot, CornerUpRight, FolderTree, LogOut, MessageSquare, Pencil, Reply, RotateCcw, Send, Undo2, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
@@ -46,9 +48,9 @@ type RepairObservation = Pick<CollaborationInformationRepairContext, "context_ve
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, onResultPrepared, onDiscuss, discussion, embedded = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, embedded = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
-  resultFromComment?: CollaborationComment | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
+  resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
   embedded?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
   const { t } = useT("collaboration");
@@ -139,6 +141,17 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       resetApply(); setRestored(null); setSelection({ action });
     }
   }, [resultFromComment, issue.id, locked, state.canSelfComplete, available, resetApply]);
+  const preparedWorkSelection = useRef<string | null>(null);
+  useEffect(() => {
+    if (!resultFromWork) { preparedWorkSelection.current = null; return; }
+    if (preparedWorkSelection.current === resultFromWork.transferId || locked) return;
+    const action = state.canSelfComplete ? "complete" : "submit_acceptance";
+    if (available.includes(action)) {
+      preparedWorkSelection.current = resultFromWork.transferId;
+      trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      resetApply(); setRestored(null); setSelection({ action });
+    }
+  }, [resultFromWork, locked, state.canSelfComplete, available, resetApply]);
   const actionLabel = (action: ActionName, isPrimary = false) => action === "complete" ? state.canAccept ? t(($) => $.delivery.accept) : t(($) => $.delivery.selfComplete)
     : action === "change_status" && isPrimary && ["backlog", "todo"].includes(issue.status_category) ? t(($) => $.delivery.start) : labels.action(action);
   function select(action: ActionName, button: HTMLElement | null) {
@@ -177,7 +190,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         apply.mutate({ draft, recovery: true });
       }}>{t(($) => $.workflow.recover)}</Button>)}</div>}
   </>;
-  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} feedback={feedback}
+  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} resultFromWork={resultFromWork} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} feedback={feedback}
     discussion={discussion} onViewDiscussion={!embedded && discussion ? () => {
       if (busy) return;
       discussionNavigation.current = discussion.onView;
@@ -254,11 +267,11 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   </section>;
 }
 
-function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {
+function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, resultFromWork, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {
   scope: CollaborationScope; issue: CollaborationIssue; action: ActionName; initialStatus?: string; restoredAction?: CollaborationAction; locked: boolean;
   opening: unknown; busy: boolean; modal: boolean; feedback: ReactNode; onBusyChange: (busy: boolean) => void; onInput: () => void;
   submit: (intent: CollaborationActionIntent, baseline: CollaborationIssue) => Promise<void>; close: () => void;
-  startWork?: boolean; resultFromComment?: CollaborationComment | null; onResultPrepared?: () => void;
+  startWork?: boolean; resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void;
   discussion?: CollaborationDiscussionSummary; onViewDiscussion?: () => void; authorizationRequired: boolean;
 }) {
   const { t } = useT("collaboration");
@@ -312,6 +325,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const [attemptedCompletion, setAttemptedCompletion] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const [preparationBlocked, setPreparationBlocked] = useState(false);
+  const [retirementFailed, setRetirementFailed] = useState(false);
   const preparedComment = useRef<CollaborationComment | null>(null);
   const baselineState = deriveCollaborationDetailState(baseline, scope.userId);
   const deciding = action === "return_acceptance" || action === "complete" && submissionId !== null;
@@ -483,6 +497,10 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       resultInput.current?.focus();
       return;
     }
+    if (needsResult) {
+      try { retireAppliedPersonalWorkTransfers(scope, result.form.personalWorkTransferIds ?? []); setRetirementFailed(false); }
+      catch { setRetirementFailed(true); return; }
+    }
     void submit(intent(), baseline);
   }} className="min-w-0 space-y-4">
     {modal ? <>
@@ -561,6 +579,8 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       </div>}
       {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={fullInformationFields} replyTimeOnly={simpleInformation} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
       {needsResult && <>
+        {retirementFailed && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
+        {resultFromWork && resultFromWork.scope.issueId === issue.id && <PersonalWorkResultMerge proposal={resultFromWork} form={result.form} locked={resultLocked} done={() => onResultPrepared?.()} />}
         {!selfComplete && <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>}
         {!selfComplete && resultField}
         {(!selfComplete || hasRestoredBasis || result.form.basis) && <div className="space-y-2"><label htmlFor={`${fieldId}-basis`} className="text-body">{t(($) => $.delivery.basis)}</label>

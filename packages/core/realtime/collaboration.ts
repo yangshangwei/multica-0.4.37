@@ -5,6 +5,7 @@ import { collaborationAccessEpoch, collaborationIssueAccessDenied, collaboration
 import { collaborationIssueOptions } from "../collaboration/queries";
 import { invalidateCollaborationSourceViews, isCollaborationInvalidation } from "../collaboration/invalidation";
 import { nonnegativeVersion } from "../collaboration/version";
+import { invalidatePersonalWorkQueries } from "../collaboration/personal-work";
 import { CollaborationChangeSchema as changeSchema, CollaborationIssueHintSchema as issueHintSchema,
   CollaborationAccessHintSchema as accessSchema, CollaborationSourceAccessHintSchema } from "../collaboration/realtime-schema";
 import type { WSEventType } from "../types/events";
@@ -43,6 +44,7 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
   };
   const refreshAccount = () => {
     if (!current()) return;
+    invalidatePersonalWorkQueries(client, scope);
     invalidateCollaborationSourceViews(client, scope);
     void client.invalidateQueries({ predicate: (query) => {
       const key = query.queryKey;
@@ -51,6 +53,7 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
   };
   const refreshIssue = (id: string) => {
     if (current()) {
+      invalidatePersonalWorkQueries(client, scope);
       invalidateCollaborationSourceViews(client, scope, id);
       void client.invalidateQueries({ queryKey: collaborationKeys.issue(scope, id) });
     }

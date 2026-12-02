@@ -11,6 +11,10 @@ or a second workflow model.
 
 ## 2. Signatures
 
+Personal Agent entry, ordinary-issue back link, reviewed result append and returned
+comment draft follow [personal development issues](../../server/collaboration-personal-work.md).
+Keep exact-request recovery visible even when a mapping exists; opening a draft sends nothing.
+
 - `CollaborationDetail({scope, destination})` composes the current authorized
   issue, workflow, result, discussion and auxiliary panels.
 - Its optional `returnRestorationKey?: string | null` consumes matching

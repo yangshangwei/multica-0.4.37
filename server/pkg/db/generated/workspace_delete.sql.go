@@ -227,7 +227,8 @@ func (q *Queries) DeleteWorkspaceConnections(ctx context.Context, workspaceID pg
 }
 
 const deleteWorkspaceIssueRoots = `-- name: DeleteWorkspaceIssueRoots :exec
-WITH report_snapshots AS (DELETE FROM report_snapshot WHERE workspace_id=$1),
+WITH personal_work_sources AS (DELETE FROM collaboration_work_issue WHERE source_workspace_id=$1),
+report_snapshots AS (DELETE FROM report_snapshot WHERE workspace_id=$1),
 report_snapshot_controls AS (DELETE FROM report_snapshot_control WHERE workspace_id=$1),
 triage_settings AS (DELETE FROM workspace_triage_settings WHERE workspace_id=$1),
 triage_items AS (DELETE FROM issue_triage WHERE workspace_id=$1),

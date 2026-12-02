@@ -96,7 +96,8 @@ SELECT id FROM workspace WHERE id = $1 FOR KEY SHARE;
 -- tables the DELETE below sweeps — they are not cleaned up implicitly. Remove
 -- their workspace-owned rows here so they commit or roll back atomically with
 -- the workspace row.
-WITH cleared_project_state_change AS (DELETE FROM project_state_change WHERE workspace_id = $1),
+WITH cleared_personal_work_sources AS (DELETE FROM collaboration_work_issue WHERE source_workspace_id=$1),
+cleared_project_state_change AS (DELETE FROM project_state_change WHERE workspace_id = $1),
 cleared_project_update AS (DELETE FROM project_update WHERE workspace_id = $1),
 cleared_project_update_revision AS (DELETE FROM project_update_revision WHERE workspace_id = $1),
 cleared_project_update_request AS (DELETE FROM project_update_request WHERE workspace_id = $1),

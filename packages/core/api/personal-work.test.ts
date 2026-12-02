@@ -1,0 +1,65 @@
+// @vitest-environment node
+import { afterEach, expect, it, vi } from "vitest";
+import { ApiClient } from "./client";
+import { collaborationIssueFixture } from "../collaboration/test-fixtures";
+import { PersonalWorkCreationInputSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+const input: PersonalWorkCreationInput = { request_id: id(5), target_workspace_id: id(3), agent_id: id(6), title: "Confirmed", description: "Selected text", status: "backlog", priority: "none", allow_duplicate: false,
+  expected_collaboration_revision: "1", expected_lifecycle_epoch: "1", expected_participant_epoch: "1", expected_account_epoch: "1" };
+const available = { personal_work_issue_version: 1, state: "available", request_id: id(5), work_issue: { id: id(4), workspace_id: id(3), workspace_slug: "development", identifier: "DEV-142", title: "Confirmed" } };
+afterEach(() => vi.unstubAllGlobals());
+
+it("validates Go UTF-8 limits and encoded JSON size before any request is sent", async () => {
+  expect(PersonalWorkCreationInputSchema.safeParse({ ...input, title: "修".repeat(341) }).success).toBe(true);
+  const oversized = [
+    { ...input, title: "修".repeat(342) },
+    { ...input, description: "😀".repeat(262145) },
+    { ...input, description: "\u0001".repeat(400_000) },
+  ];
+  const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+  for (const value of oversized) await expect(new ApiClient("https://server.example").createPersonalWorkIssue(id(1), value)).rejects.toThrow();
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(PersonalWorkCreationInputSchema.safeParse({ ...input, description: "a".repeat(1_048_576) }).success).toBe(true);
+});
+
+it.each([undefined, 0, 2, "1", true])("does not POST without personal capability %s; human contract remains usable", async (version) => {
+  const fetcher = vi.fn().mockResolvedValue(json({ ...collaborationIssueFixture, personal_work_issue_version: version })); vi.stubGlobal("fetch", fetcher);
+  await expect(new ApiClient("https://server.example").createPersonalWorkIssue(id(1), input)).rejects.toMatchObject({ body: { code: "personal_work_issue_upgrade_required" } });
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+it("sends only the confirmed strict input and parses the original receipt", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ ...collaborationIssueFixture, personal_work_issue_version: 1 })).mockResolvedValueOnce(json({ human_delivery_version: 1 })).mockResolvedValueOnce(json(available, 201)); vi.stubGlobal("fetch", fetcher);
+  const result = await new ApiClient("https://server.example").createPersonalWorkIssue(id(1), input);
+  expect(result).toEqual(available);
+  expect(JSON.parse(fetcher.mock.calls[2]?.[1].body)).toEqual(input);
+});
+it.each([
+  { personal_work_issue_version: 1, state: "available", request_id: id(5) },
+  { ...available, request_id: id(9) },
+  { ...available, work_issue: { ...available.work_issue, workspace_id: 9 } },
+  { ...available, state: "unknown" },
+])("does not accept malformed or different recovery receipt", async (value) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(value)));
+  expect(await new ApiClient("https://server.example").getPersonalWorkCreation(id(1), id(5))).toBeNull();
+});
+it("treats absent original receipt as unknown and never POSTs during recovery", async () => {
+  const fetcher = vi.fn().mockResolvedValue(json({ code: "not_found" }, 404)); vi.stubGlobal("fetch", fetcher);
+  expect(await new ApiClient("https://server.example").getPersonalWorkCreation(id(1), id(5))).toBeNull();
+  expect(fetcher.mock.calls[0]?.[1].method ?? "GET").toBe("GET");
+});
+it("reverse read and trigger preview use explicit workspace rather than active context", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ personal_work_issue_version: 1, collaboration_issue_id: id(1), identifier: "COL-28" })).mockResolvedValueOnce(json({ triggers: [], total_count: 0 })); vi.stubGlobal("fetch", fetcher);
+  const api = new ApiClient("https://server.example");
+  expect(await api.getPersonalWorkSource(id(3), id(4))).toMatchObject({ collaboration_issue_id: id(1) });
+  await api.previewIssueTrigger({ isCreate: true, status: "backlog" }, { workspaceId: id(3) });
+  for (const [, init] of fetcher.mock.calls) expect(new Headers(init?.headers).get("X-Workspace-ID")).toBe(id(3));
+});
+it("refuses a write when credentials change during capability read", async () => {
+  let finish!: (response: Response) => void;
+  const fetcher = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; })); vi.stubGlobal("fetch", fetcher);
+  const api = new ApiClient("https://server.example"), pending = api.createPersonalWorkIssue(id(1), input);
+  api.setToken("another-identity"); finish(json({ ...collaborationIssueFixture, personal_work_issue_version: 1 }));
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetcher).toHaveBeenCalledOnce();
+});

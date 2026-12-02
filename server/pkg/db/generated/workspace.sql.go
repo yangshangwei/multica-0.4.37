@@ -54,7 +54,8 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 }
 
 const deleteWorkspace = `-- name: DeleteWorkspace :exec
-WITH cleared_project_state_change AS (DELETE FROM project_state_change WHERE workspace_id = $1),
+WITH cleared_personal_work_sources AS (DELETE FROM collaboration_work_issue WHERE source_workspace_id=$1),
+cleared_project_state_change AS (DELETE FROM project_state_change WHERE workspace_id = $1),
 cleared_project_update AS (DELETE FROM project_update WHERE workspace_id = $1),
 cleared_project_update_revision AS (DELETE FROM project_update_revision WHERE workspace_id = $1),
 cleared_project_update_request AS (DELETE FROM project_update_request WHERE workspace_id = $1),

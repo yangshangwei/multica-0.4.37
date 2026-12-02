@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX CONCURRENTLY collaboration_work_issue_reverse_idx ON collaboration_work_issue (target_workspace_id, work_issue_id, actor_user_id);

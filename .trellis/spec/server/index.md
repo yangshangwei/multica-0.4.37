@@ -8,6 +8,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 
 | Guide | Description | Status |
 |-------|-------------|--------|
+| [Personal development issues](./collaboration-personal-work.md) | Private handler-owned ordinary issues, atomic creation, exact recovery and reviewed draft transfer | Implementation; acceptance evidence in current task |
 | [Security Boundaries](./security-boundaries.md) | Credential minting gates and automation authorization principals | Active |
 | [Task API capabilities](./task-api-capabilities.md) | Frozen reporter/reviewer scope, current authority, durable non-dispatch and claim limits | M1 increment; host sandbox separate |
 | [Parent-task budget observation](./issue-budgets.md) | Lifetime root attribution, atomic usage, unknown holds and human API/CLI recovery | F3-S1 observe only |

@@ -17,6 +17,7 @@ const formSchema = z.strictObject({
   ...base, kind: z.literal("form"), purpose: z.enum(["creation", "comment", "attachment", "result"]),
   title: z.string().max(1000), content: z.string().max(1_000_000),
   basis: z.string().max(1_000_000).optional(), sourceCommentId: uuid.nullable().optional(), legacyKnowledgeExcluded: z.literal(true).optional(),
+  personalWorkTransferIds: z.array(uuid).optional(),
   // Unused since the shared recipient picker; kept so saved strict drafts still parse. New forms write "".
   recipientQuery: z.string().max(1000),
   recipient: CollaborationAccountSummarySchema.nullable(), selectedAttachmentIds: collaborationAttachmentIds,
@@ -26,6 +27,7 @@ const formSchema = z.strictObject({
   initialFields: CollaborationCreationFieldsSchema.safeExtend({ stage: z.number().nullable().optional() }).optional(),
 }).refine((form) => (form.purpose === "creation") === (form.scope.context.kind === "creation") && (form.parentCommentId == null || form.purpose === "comment") &&
   (form.basis === undefined || form.purpose === "result") && (form.sourceCommentId == null || form.purpose === "result") &&
+  (form.personalWorkTransferIds === undefined || form.purpose === "result") &&
   (form.legacyKnowledgeExcluded === undefined || form.purpose === "creation"));
 export const CollaborationDeliveryFormSchema = z.preprocess((raw) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;

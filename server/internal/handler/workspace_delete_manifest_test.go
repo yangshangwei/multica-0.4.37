@@ -71,6 +71,9 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	// WorkspaceHasCollaborationRecords refuses source-workspace deletion,
 	// including ended issues. Execution-workspace teardown cannot erase this
 	// independently retained source history or its unfinished proof ledger.
+	// Personal target teardown retains the no-recreate reference. Source teardown
+	// is guarded by collaboration history; its explicit SQL cleanup owns removal.
+	"collaboration_work_issue":           workspaceDeleteKeep,
 	"issue_collaboration":                workspaceDeleteKeep,
 	"issue_handoff":                      workspaceDeleteKeep,
 	"issue_participant":                  workspaceDeleteKeep,

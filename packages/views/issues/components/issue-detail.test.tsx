@@ -1,3 +1,6 @@
+// Personal association behavior is covered by collaboration/personal-work-*.test.tsx.
+vi.mock("../../collaboration/personal-work-source", () => ({ PersonalWorkSource: () => null }));
+vi.mock("../../collaboration/personal-work-revision", () => ({ PersonalWorkRevision: () => null }));
 import { forwardRef, useEffect, useRef, useState, useImperativeHandle, type ComponentProps } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

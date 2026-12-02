@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PersonalWorkIssueEntry } from "./personal-work-issue";
+import { personalWorkDraftRevision, subscribePersonalWorkDrafts, readPersonalWorkTransfers } from "@multica/core/collaboration";
+import type { PersonalWorkResult } from "./personal-work-merge";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationCommentsOptions, collaborationCommentOptions, collaborationIssueAccessDenied, deriveCollaborationCommentThreads, deriveCollaborationDetailState, isCollaborationDenied, useCollaborationIssue, type CollaborationComment, type CollaborationScope } from "@multica/core/collaboration";
 import { accountPath, type AccountDestination } from "@multica/core/paths";
@@ -42,6 +45,10 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const auxiliary = useRef<CollaborationDetailAuxiliaryHandle>(null);
   const [replyTo, setReplyTo] = useState<{ identity: string; comment: CollaborationComment } | null>(null);
   const [resultComment, setResultComment] = useState<{ identity: string; comment: CollaborationComment } | null>(null);
+  const [workResult, setWorkResult] = useState<PersonalWorkResult | null>(null);
+  useSyncExternalStore(subscribePersonalWorkDrafts, personalWorkDraftRevision, () => 0);
+  let workTransfers: PersonalWorkResult[] = [];
+  try { workTransfers = readPersonalWorkTransfers({ ...scope, issueId }); } catch { /* The entry reports storage errors without replacing human actions. */ }
   const consumedAnchor = useRef<string | null>(null);
   const restored = useRef(false);
   const restoreScroll = useRestoredScrollRef("account-detail");
@@ -142,7 +149,9 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
-    <CollaborationWorkflow key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+      <PersonalWorkIssueEntry scope={scope} issue={issue} />
+      {canPrepareResult && workTransfers.map((proposal) => <Button key={proposal.transferId} variant="outline" onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>)}
+    <CollaborationWorkflow resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
         discussion={{ count: pendingThreads.length, coverage: comments.isSuccess ? allLoaded ? "complete" : "partial" : "unavailable", onView: () => {
           if (firstPending) focusFirstPending();
           else {
@@ -150,7 +159,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
             discussion?.scrollIntoView?.({ block: "nearest" }); discussion?.focus({ preventScroll: true });
           }
         } }}
-        onResultPrepared={() => setResultComment(null)} onDiscuss={() => {
+        onResultPrepared={() => { setResultComment(null); setWorkResult(null); }} onDiscuss={() => {
           const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
         }} />

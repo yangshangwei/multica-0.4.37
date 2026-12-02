@@ -1696,6 +1696,9 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		r.Get("/api/collaboration/issues/{id}/attachments/{attachmentId}/download", h.DownloadCollaborationAttachment)
 		r.Post("/api/collaboration/issues/{id}/attachments/{attachmentId}/capabilities", h.CreateCollaborationAttachmentCapability)
 		r.Get("/api/collaboration/issues/{id}", h.GetCollaborationIssue)
+		r.Get("/api/collaboration/issues/{id}/my-work-issue", h.GetPersonalWorkIssue)
+		r.Post("/api/collaboration/issues/{id}/my-work-issue", h.CreatePersonalWorkIssue)
+		r.Get("/api/collaboration/issues/{id}/my-work-issue/operations/{requestId}", h.GetPersonalWorkIssue)
 		r.Get("/api/collaboration/issues/{id}/activity", h.ListCollaborationActivity)
 		r.Get("/api/collaboration/issues/{id}/runs/{runId}/records", h.GetCollaborationRunRecords)
 		r.Get("/api/collaboration/issues/{id}/runs/{runId}/test-reports", h.GetCollaborationTestReports)
@@ -2289,6 +2292,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				r.Post("/batch-delete", h.BatchDeleteIssues)
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", h.GetIssue)
+					r.Get("/my-collaboration", h.GetWorkIssueCollaboration)
 					r.Put("/", h.UpdateIssue)
 					r.Post("/budget", h.EnableIssueBudget)
 					r.Get("/budget", h.GetIssueBudgetBinding)

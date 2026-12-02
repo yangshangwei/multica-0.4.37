@@ -3,6 +3,7 @@ import { defaultStorage } from "../platform/storage";
 import type { StorageAdapter } from "../types/storage";
 import { clearCollaborationDeliveryDrafts, retainCollaborationDeliveryScope } from "./delivery-draft";
 import { clearCollaborationStageIntents, retainCollaborationStageIntentScope } from "./stage-intent";
+import { clearPersonalWorkDrafts, retainPersonalWorkDraftScope } from "./personal-work-draft";
 
 const prefix = "multica_collaboration_draft:";
 const scopeSchema = z.object({ server: z.string(), userId: z.uuid().transform((value) => value.toLowerCase()), issueId: z.uuid().transform((value) => value.toLowerCase()) });
@@ -64,6 +65,7 @@ export function removeCollaborationDraft(draft: CollaborationDraft, storage: Sto
 
 /** Only object access loss or session teardown clears private pending inputs. */
 export function clearCollaborationDrafts(storage: StorageAdapter = defaultStorage, scope?: CollaborationDraftScope): void {
+  clearPersonalWorkDrafts(storage, scope);
   clearCollaborationDeliveryDrafts(storage, scope);
   clearCollaborationStageIntents(storage, scope);
   try {
@@ -75,6 +77,7 @@ export function clearCollaborationDrafts(storage: StorageAdapter = defaultStorag
 
 /** Endpoint/account changes discard private input from the previous identity. */
 export function retainCollaborationDraftScope(scope: Pick<CollaborationDraftScope, "server" | "userId">, storage: StorageAdapter = defaultStorage): void {
+  retainPersonalWorkDraftScope(scope, storage);
   retainCollaborationDeliveryScope(scope, storage);
   retainCollaborationStageIntentScope({ server: scope.server, userId: scope.userId }, storage);
   try {
