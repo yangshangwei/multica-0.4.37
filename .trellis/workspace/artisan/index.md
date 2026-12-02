@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 208
-- **Last Active**: 2026-12-01
+- **Total Sessions**: 209
+- **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~972 | Active |
+| `journal-4.md` | ~994 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 209 | 2026-12-02 | 桌面核心体验审计整改与复审 | `54db076e2` | `codex/desktop-core-audit-fixes` |
 | 208 | 2026-12-01 | 按用户决定归档小队路线图与迭代欢迎页 | - | `main` |
 | 207 | 2026-12-01 | 四角色协作验收与数据保留 | `44e5e5b68` | `test/collaboration-four-role-acceptance` |
 | 206 | 2026-12-01 | 协作任务回归人的交付：共享执行退役及最终验收 | `0561f589f`, `fd6e4a5e5` | `main` |

@@ -970,3 +970,25 @@ v0.8.9 已发布至 fork GitHub Release：冻结源码 b22bec26b，41 份资产�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 209: 桌面核心体验审计整改与复审
+<!-- trellis-session: v=2 fp=7857fda38b77f7b4 -->
+
+**Date**: 2026-12-02
+**Task**: 桌面核心体验审计整改与复审
+**Branch**: `codex/desktop-core-audit-fixes`
+
+### Summary
+
+原十项问题修复，完成 Electron 故障注入、键盘验证、PostgreSQL 批次回滚检查与复审。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `54db076e2` | Keep desktop work recoverable across failures and keyboard navigation |
+
+### Status
+
+[OK] **Completed**
