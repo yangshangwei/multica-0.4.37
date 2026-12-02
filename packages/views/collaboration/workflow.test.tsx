@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { collaborationScope, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
+import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationWorkflow } from "./workflow";
 import { afterEach } from "vitest";
@@ -120,13 +120,14 @@ it("opens comment preparation in a named modal without scrolling, preserves focu
   }
   expect(screen.getByRole("dialog", { name: "Record result and complete" })).toContainElement(form);
   expect(scroll).not.toHaveBeenCalled();
-  expect(within(form).getByLabelText("Result")).toHaveValue("Prepared result");
-  expect(within(form).getByLabelText("Basis")).toHaveValue("");
-  expect(within(form).getByRole("button", { name: "Record result and complete" })).toBeDisabled();
+  const note = within(form).getByLabelText("Completion note");
+  expect(note).toHaveValue("Prepared result");
+  expect(within(form).queryByLabelText("Basis")).toBeNull();
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Complete task" })).toBeEnabled());
   scroll.mockClear();
-  await user.type(within(form).getByLabelText("Basis"), "My retained basis");
+  await user.type(note, " with further checks");
   rerender(<Journey revision="9007199254740994" />);
-  expect(within(form).getByLabelText("Basis")).toHaveFocus();
+  expect(note).toHaveFocus();
   expect(scroll).not.toHaveBeenCalled();
 
   await user.keyboard("{Escape}");
@@ -135,7 +136,7 @@ it("opens comment preparation in a named modal without scrolling, preserves focu
   await user.click(nextOpener);
   const nextForm = screen.getByRole("form", { name: "Record result and complete" });
   expect(within(nextForm).getByRole("heading")).toHaveFocus();
-  expect(within(nextForm).getByLabelText("Result")).toHaveValue("Another result");
+  expect(within(nextForm).getByLabelText("Completion note")).toHaveValue("Another result");
   await user.click(within(nextForm).getByRole("button", { name: "Close" }));
   await waitFor(() => expect(nextOpener).toHaveFocus());
   expect(scroll).not.toHaveBeenCalled();
@@ -287,15 +288,17 @@ it("explains an oversized revision reason, preserves it, and clears the error af
   await waitFor(() => expect(within(form).getByRole("button", { name: "Return for revision" })).toBeEnabled());
 });
 
-it("associates result byte errors only with the overflowing field and preserves both values", async () => {
+it("retains the basis of a legacy draft and reports individual field byte limits", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] })));
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const scope = { server: collaborationScope(id).server, userId: id, context: { kind: "issue" as const, issueId: issue.id, sourceWorkspaceId: issue.source_workspace.id } };
+  saveCollaborationDeliveryRecord({ ...newCollaborationDeliveryForm(scope, "result"), content: "Old note", basis: "Old basis" });
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Record result and complete" }));
   const form = screen.getByRole("form", { name: "Record result and complete" });
-  const result = within(form).getByLabelText("Result");
+  const result = within(form).getByLabelText("Completion note");
   const basis = within(form).getByLabelText("Basis");
   const tooLong = "😀".repeat(16385);
   fireEvent.change(result, { target: { value: tooLong } });
@@ -305,7 +308,7 @@ it("associates result byte errors only with the overflowing field and preserves 
   expect(result).toHaveAccessibleDescription(/64 KiB/);
   expect(basis).not.toHaveAttribute("aria-invalid");
   expect(basis).not.toHaveAccessibleDescription(/64 KiB/);
-  expect(within(form).getByRole("button", { name: "Record result and complete" })).toBeDisabled();
+  expect(within(form).getByRole("button", { name: "Complete task" })).toBeDisabled();
   fireEvent.change(result, { target: { value: "Finished the requested work" } });
   fireEvent.change(basis, { target: { value: tooLong } });
   expect(basis).toHaveValue(tooLong);
@@ -318,7 +321,7 @@ it("associates result byte errors only with the overflowing field and preserves 
   fireEvent.change(basis, { target: { value: "Checked the requested result" } });
   expect(basis).not.toHaveAttribute("aria-invalid");
   expect(within(form).queryByRole("alert")).toBeNull();
-  await waitFor(() => expect(within(form).getByRole("button", { name: "Record result and complete" })).toBeEnabled());
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Complete task" })).toBeEnabled());
 });
 
 it("records a self-handled result and completes without a transfer form", async () => {
@@ -333,13 +336,62 @@ it("records a self-handled result and completes without a transfer form", async 
   await user.click(screen.getByRole("button", { name: "Record result and complete" }));
   const form = await screen.findByRole("form", { name: "Record result and complete" });
   expect(within(form).queryByRole("button", { name: "Recipient" })).not.toBeInTheDocument();
-  await user.type(within(form).getByLabelText("Result"), "Finished my own work");
-  await user.type(within(form).getByLabelText("Basis"), "Checked the requested result");
-  await user.click(within(form).getByRole("button", { name: "Record result and complete" }));
+  expect(within(form).queryByRole("textbox", { name: "Basis" })).toBeNull();
+  const finish = within(form).getByRole("button", { name: "Complete task" });
+  const note = within(form).getByLabelText("Completion note");
+  await waitFor(() => expect(finish).toBeEnabled());
+  expect(within(form).queryByRole("combobox")).toBeNull();
+  expect(within(form).queryByText("Project acceptance requirements")).toBeNull();
+  const attachments = within(form).getByText("Add attachments (optional)");
+  expect(attachments.closest("details")).not.toHaveAttribute("open");
+  await user.click(attachments);
+  expect(within(form).getByRole("button", { name: "Upload from computer" })).toBeVisible();
+  expect(within(form).getByText("Choose shared files")).toBeVisible();
+  await user.click(attachments);
+  await user.click(finish);
+  expect(note).toHaveFocus();
+  expect(note).toHaveAccessibleDescription("Enter a completion note.");
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await user.type(note, "Finished my own work");
+  expect(within(form).queryByText("Enter a completion note.")).toBeNull();
+  await user.click(finish);
   expect(await screen.findByText("Action confirmed.")).toBeInTheDocument();
   const write = fetch.mock.calls.find(([url]) => new URL(url).pathname.endsWith("lifecycle"));
-  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ action: "complete", note: "Finished my own work", basis: "Checked the requested result", attachment_ids: [] });
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ action: "complete", note: "Finished my own work", attachment_ids: [] });
+  expect(JSON.parse(String(write?.[1]?.body))).not.toHaveProperty("basis");
   expect(fetch.mock.calls.some(([url]) => new URL(url).pathname.endsWith("handoffs"))).toBe(false);
+});
+
+it("restores shared files and records the selected completion status and legacy basis", async () => {
+  const api = new ApiClient("https://server.example");
+  setApiInstance(api);
+  const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };
+  const scope = collaborationScope(id);
+  const draft = newCollaborationDeliveryForm({ ...scope, context: { kind: "issue", issueId: id, sourceWorkspaceId: id } }, "result");
+  saveCollaborationDeliveryRecord({ ...draft, content: "Finished", basis: "Checked", selectedAttachmentIds: [recipientId] });
+  vi.spyOn(api, "getCollaborationDraftAttachments").mockResolvedValue({ draft_id: draft.draftId, attachments: [] });
+  vi.spyOn(api, "getCollaborationAttachments").mockResolvedValue({ issue_id: id, attachments: [{
+    id: recipientId, draft_id: recipientId, issue_id: id, intended_issue_id: id, source_workspace_id: id, uploader_user_id: id,
+    name: "Shared report.txt", content_type: "text/plain", size_bytes: 5, version: "1", created_at: submission.created_at, delivered_at: submission.created_at,
+  }] });
+  const fetcher = vi.fn(async (url: string, _init?: RequestInit) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
+    ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [
+      { key: "done", name: "Done", category: "done" }, { key: "verified", name: "Verified", category: "done" }] }
+    : { code: "completed", collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [recipientId] } })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={source} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Record result and complete" }));
+  const form = within(screen.getByRole("form", { name: "Record result and complete" }));
+  const attachment = await form.findByRole("checkbox", { name: "Shared report.txt" });
+  expect(attachment).toBeVisible();
+  expect(attachment).toBeChecked();
+  await user.click(form.getByRole("combobox", { name: "Status after this action" }));
+  await user.click(await screen.findByRole("option", { name: "Verified" }));
+  await user.click(form.getByRole("button", { name: "Complete task" }));
+  expect(await screen.findByText("Action confirmed.")).toBeVisible();
+  const write = fetcher.mock.calls.find(([url]) => new URL(url).pathname.endsWith("lifecycle"));
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "verified", note: "Finished", basis: "Checked", attachment_ids: [recipientId] });
 });
 
 it("shows the current-viewer context beside Participants and opens the scoped list by keyboard in Chinese", async () => {
@@ -616,7 +668,7 @@ it("embeds the source action in its existing dialog without creating another mod
   expect(dismissed).toHaveBeenCalledOnce();
 });
 
-it("S2 shows stored stage blockers while keeping completion result and basis editable", async () => {
+it("S2 shows stored stage blockers while keeping the completion note editable", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(new URL(url).pathname.endsWith("status-options")
@@ -626,11 +678,11 @@ it("S2 shows stored stage blockers while keeping completion result and basis edi
   renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Record result and complete" }));
   const form = await screen.findByRole("form", { name: "Record result and complete" });
-  await userEvent.type(within(form).getByLabelText("Result"), "Keep my result");await userEvent.type(within(form).getByLabelText("Basis"), "Keep my basis");
-  await userEvent.click(within(form).getByRole("button", { name: "Record result and complete" }));
+  await userEvent.type(within(form).getByLabelText("Completion note"), "Keep my result");
+  await userEvent.click(within(form).getByRole("button", { name: "Complete task" }));
   expect(await within(form).findByText(/CI evidence is missing for this code version/)).toBeVisible();
   expect(within(form).getByText(/HTTP 409.*stage_incomplete/)).toBeVisible();
-  expect(within(form).getByLabelText("Result")).toHaveValue("Keep my result");expect(within(form).getByLabelText("Basis")).toHaveValue("Keep my basis");
+  expect(within(form).getByLabelText("Completion note")).toHaveValue("Keep my result");
   expect(screen.queryByText("Action confirmed.")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });

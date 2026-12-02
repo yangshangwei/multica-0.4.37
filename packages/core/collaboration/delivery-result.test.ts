@@ -49,6 +49,17 @@ describe("formal delivery contract", () => {
     expect(CollaborationActionSchema.safeParse({ ...action, basis: "界".repeat(21846) }).success).toBe(false);
   });
 
+  it("accepts an empty separate basis only for an available self-accepted completion note", () => {
+    const decision = { kind: "accepted", actor_user_id: submission.author_user_id, actor: null,
+      submission_id: submission.id, event_seq: "9007199254740994", created_at: submission.created_at, reason: null, target_user_id: null };
+    const completed = { ...submission, basis: "", decision };
+    expect(CollaborationSubmissionSchema.parse(completed)).toEqual(completed);
+    for (const patch of [{ decision: null }, { decision: { ...decision, actor_user_id: id(4) } },
+      { decision: { ...decision, kind: "cancelled" } }, { basis: null }, { basis: " " }, { result: " " }]) {
+      expect(CollaborationSubmissionSchema.safeParse({ ...completed, ...patch }).success).toBe(false);
+    }
+  });
+
   it("accepts exact revision and refuses retired policy intents", () => {
     expect(CollaborationActionSchema.safeParse({ ...base, ...directed, action: "return_acceptance", submissionId: id(2), targetUserId: id(3), note: "Please amend" }).success).toBe(true);
     expect(CollaborationActionSchema.safeParse({ ...base, action: "change_ai_policy", aiPolicy: "manual" }).success).toBe(false);

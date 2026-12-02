@@ -31,7 +31,7 @@ const collaborationActorFields = { expected_participant_epoch: positiveVersion, 
 const collaborationSubmissionTarget = z.strictObject({ ...collaborationTargetFields, ...collaborationActorFields,
   kind: z.literal("collaboration_submission"), submission_id: completionUUID, acceptance_note: completionProse(false) });
 const collaborationSelfTarget = z.strictObject({ ...collaborationTargetFields, ...collaborationActorFields,
-  kind: z.literal("collaboration_self"), result: completionProse(true), basis: completionProse(true), draft_id: completionUUID.nullable(),
+  kind: z.literal("collaboration_self"), result: completionProse(true), basis: completionProse(true).or(z.literal("")).default(""), draft_id: completionUUID.nullable(),
   attachment_ids: z.array(completionUUID).max(64).refine((v) => new Set(v).size === v.length), source_comment_id: completionUUID.nullable() });
 const collaborationAdminTarget = z.strictObject({ ...collaborationTargetFields,
   kind: z.literal("collaboration_admin"), submission_id: completionUUID.nullable(), administration_reason: completionReason });

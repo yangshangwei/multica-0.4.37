@@ -234,7 +234,7 @@ test("retains seven additional lifecycle and permission samples with real UI and
 
     const self = await createFourRoleIssue(pages.product, "self-complete", title("产品自行完成需求核对"), actors.product);
     await showIssue(pages.product, web, self);
-    await submitFourRoleResult(pages.product, self.id, "【产品】已核对并完善样例验收条件。", "合成需求清单中的字段、边界、交付责任均已列明。", undefined, true);
+    await submitFourRoleResult(pages.product, self.id, "【产品】已核对并完善样例验收条件，字段、边界和交付责任均已列明。", "", undefined, true);
     expect((await readIssue(actors.product, self.id)).delivery?.latest?.decision?.kind).toBe("accepted");
     retainFourRoleIssue("self-complete", self, "done: creator self-result");
 

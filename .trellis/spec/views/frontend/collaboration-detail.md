@@ -142,7 +142,12 @@ separate editable result draft only on an explicit user action. Require basis an
 an explicit formal submit; no ordinary comment or preparation performs a handoff.
 Exact acceptance pins the displayed current submission. Revision requires a
 reason and explicit eligible recipient, defaulting to that submission's author.
-The initiator's own completion requires result/basis in the same request.
+For an initiator completing their own task, show one required completion note.
+Preserve a separate basis from an older draft and allow edits to it. Use the sole
+valid default completion status automatically and expose the picker for multiple
+choices or an unavailable selection. Group optional files under one disclosure
+and reveal completion authorization when required or being recovered. An empty
+submit focuses the note and explains what is missing.
 
 Render legacy/unavailable data factually. Missing decision actor/reason/basis
 does not become inferred acceptance. Completed status plus a result without a
@@ -335,7 +340,7 @@ snapshot/revision and permission guards when resizing the form.
 | --- | --- |
 | Stale input during ordinary preflight | Keep draft; no publish |
 | Explicit AI targeting | Show impact/target confirmation before send |
-| Missing basis/result or revision reason | Local validation; no write |
+| Missing completion note, formal submission result/basis or revision reason | Local validation; no write |
 | Exact submission/authority changed | Keep original/refused intent and show current revalidation path |
 | Completed result without initiator decision | Factual unaccepted-record caption; no Accepted label |
 | Current-only history page with another page | Keep More; no premature absence claim |
@@ -419,5 +424,4 @@ forced-open thread until the request settles.
 Wrong: duplicate Server stage logic in Views or automatically submit prepared
 comment text as a result.
 
-Correct: consume Core's facts/permissions and require explicit result/basis
-confirmation through the existing workflow owner.
+Correct: use Core's facts and permissions to distinguish a self-completion note from a formal submission with result and basis.

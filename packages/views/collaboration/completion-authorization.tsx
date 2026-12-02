@@ -15,8 +15,8 @@ import { StageBlockers } from "./stage-blockers";
 
 
 export interface CompletionAuthorizationSelection { active: boolean; binding: DeliveryCompletionBinding | null }
-export function CollaborationCompletionAuthorization({ scope, sourceChildren, makeTarget, targetStatus, disabled, onChange, onBusyChange, required = false, collapsible = false }: {
-  targetStatus: string; required?: boolean; collapsible?: boolean;
+export function CollaborationCompletionAuthorization({ scope, sourceChildren, makeTarget, targetStatus, disabled, onChange, onBusyChange, required = false, collapsible = false, hideUntilRequired = false }: {
+  targetStatus: string; required?: boolean; collapsible?: boolean; hideUntilRequired?: boolean;
   scope: CollaborationCompletionScope; sourceChildren?: { id: string; title: string; can_open: boolean }[];
   makeTarget(revision: number, context?: CollaborationCompletionCandidates["target_context"]): CollaborationCompletionTarget | null;
   disabled: boolean; onChange(value: CompletionAuthorizationSelection): void; onBusyChange?(busy: boolean): void;
@@ -25,7 +25,6 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
   const id = useId(), client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [now, setNow] = useState(Date.now);
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const [active, setActive] = useState(false), [sourceId, setSource] = useState(""), [approvalId, setApproval] = useState("");
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [reason, setReason] = useState(""), [expires, setExpires] = useState(""), [revocationReason, setRevocationReason] = useState("");
@@ -35,6 +34,12 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
   let draft: CompletionDraft | undefined, storageFailed = false;
   try { draft = readCompletionDrafts(scope)[0]; } catch { storageFailed = true; }
   const effectiveActive = active || draft !== undefined;
+  useEffect(() => {
+    if (!effectiveActive) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [effectiveActive]);
   const restored = useRef("");
   useEffect(() => {
     if (!draft || restored.current === draft.requestKey) return;
@@ -73,6 +78,7 @@ export function CollaborationCompletionAuthorization({ scope, sourceChildren, ma
   const canRetire = result && (result.outcome === "consumed" || result.outcome === "revoked" || result.outcome === "refused" && result.draft.authorizationId === null);
   const mustShow = effectiveActive || required || storageFailed || mutation.isPending || mutation.isError || result !== undefined;
   const open = !collapsible || expanded || mustShow;
+  if (hideUntilRequired && !mustShow) return null;
   return <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3 rounded-md border border-input p-3">
     {collapsible ? <Button id={`${id}-title`} type="button" variant="ghost" aria-expanded={open} aria-controls={`${id}-content`} aria-disabled={mustShow}
       className="h-auto min-h-8 max-w-full whitespace-normal px-0 py-1 text-body font-medium pointer-coarse:min-h-11" onClick={() => { if (!mustShow) setExpanded(!expanded); }}>{open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}{t(($) => $.completion.title)}</Button> : <p id={`${id}-title`} className="text-body font-medium">{t(($) => $.completion.title)}</p>}

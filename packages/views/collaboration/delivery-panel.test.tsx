@@ -126,6 +126,18 @@ it("keeps the current result readable when earlier history is unavailable and re
   expect(fetch.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
 });
 
+it("shows the accepted completion note without an empty basis section", () => {
+  const accepted: CollaborationSubmission = { ...current, basis: "", decision: {
+    kind: "accepted", submission_id: current.id, event_seq: "9", actor_user_id: current.author_user_id,
+    actor: current.author, created_at: current.created_at, reason: null, target_user_id: null,
+  } };
+  mount(detail(accepted, true));
+  const panel = screen.getByRole("region", { name: "Delivered result" });
+  expect(within(panel).getByText(current.result!)).toBeVisible();
+  expect(within(panel).getByText("Accepted", { exact: true })).toBeVisible();
+  expect(within(panel).queryByRole("heading", { name: "Basis" })).not.toBeInTheDocument();
+});
+
 it("shows unavailable legacy basis and author without inventing an acceptance", () => {
   const legacy: CollaborationSubmission = { ...current, lifecycle_epoch: null, author: null, basis: null, source_comment_id: null, evidence_state: "legacy" };
   mount(detail(legacy));

@@ -53,7 +53,6 @@ func TestDeliveryCompletionCollaborationRequiresAuthorization(t *testing.T) {
 			body := completionCollaborationBody(t, h, issue, actor)
 			if kind == "self" {
 				body["note"] = "Explicit self result"
-				body["basis"] = "Verified checks"
 			} else {
 				var id string
 				fx.QueryRow(t, `SELECT id FROM issue_handoff WHERE issue_id=$1 AND purpose='acceptance' ORDER BY created_at DESC LIMIT 1`, issue).Scan(&id)
@@ -275,6 +274,10 @@ func TestDeliveryCompletionCollaborationActualSourceAndOriginalRecovery(t *testi
 		t.Run(kind, func(t *testing.T) {
 			f := newCompletionSharedFixture(t, kind)
 			req, body := f.authorization(t, kind)
+			if kind == "self" {
+				req.Target.Basis = ""
+				delete(body, "basis")
+			}
 			before := f.fx.Count(t, `SELECT count(*) FROM collaboration_event WHERE issue_id=$1`, f.issue)
 			request := f.request("POST", "/api/delivery-completion-authorizations", f.issuer, req)
 			request.Header.Set("Idempotency-Key", uuid.NewString())

@@ -43,6 +43,39 @@ func knowledgeAcceptedSourceFixture(t *testing.T, result, basis string, beforeDe
 	return f, protocol.CollaborationKnowledgeSource{Kind: "delivery", IssueID: util.UUIDToString(f.issue.Issue.ID), SubmissionID: util.UUIDToString(summary.Latest.ID), DeliveryEventSeq: strconv.FormatInt(summary.Latest.EventSeq, 10), AcceptedEventSeq: strconv.FormatInt(summary.Latest.Decision.EventSeq, 10), SHA256: protocol.CollaborationKnowledgeHash(string(canonical))}
 }
 
+func TestKnowledgeSelfDeliveryWithoutBasis(t *testing.T) {
+	f := newCollaborationHandoffFixture(t)
+	f.fx.Exec(t, `UPDATE issue SET assignee_id=$2 WHERE id=$1`, f.issue.Issue.ID, f.creator)
+	p := lifecycleParams(t, f, "complete", "done", 1, 1)
+	p.Note = "Resolved and verified the attachment issue"
+	receipt, err := f.svc.ChangeLifecycle(f.ctx, p)
+	if err != nil || receipt.DeliveryConfirmation == nil {
+		t.Fatalf("self completion without basis: %+v %v", receipt, err)
+	}
+	page, err := f.svc.ListAcceptanceSubmissions(f.ctx, f.issue.Issue.ID, CollaborationDeliveryHistoryQuery{Limit: 10})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("self completion history: %+v %v", page, err)
+	}
+	item := page.Items[0]
+	if item.EvidenceState != "available" || item.Decision == nil || item.Decision.Kind != "accepted" || item.Result == nil || *item.Result != p.Note || item.Basis == nil || *item.Basis != "" {
+		t.Fatalf("self result or decision lost: %+v", item)
+	}
+	source := protocol.CollaborationKnowledgeSource{Kind: "delivery", IssueID: util.UUIDToString(f.issue.Issue.ID), SubmissionID: util.UUIDToString(item.ID),
+		DeliveryEventSeq: strconv.FormatInt(item.EventSeq, 10), AcceptedEventSeq: strconv.FormatInt(item.Decision.EventSeq, 10),
+		SHA256: protocol.CollaborationKnowledgeHash(`{"result":"Resolved and verified the attachment issue","basis":""}`)}
+	available, err := f.svc.KnowledgeSourceAvailability(f.ctx, f.svc.Queries, f.issue.Issue.ID, []protocol.CollaborationKnowledgeSource{source})
+	if err != nil || !available {
+		t.Fatalf("accepted self result unavailable as a knowledge source: %v", err)
+	}
+
+	// A version-1 self delivery always had a recorded basis. Losing it is
+	// corruption and must not acquire the result-only meaning retroactively.
+	f.fx.Exec(t, `UPDATE collaboration_event SET payload=jsonb_set(payload,'{delivery,version}','1') WHERE issue_id=$1 AND kind='acceptance_submitted'`, f.issue.Issue.ID)
+	if latest := deliverySummaryForTest(t, f, f.ctx).Latest; latest == nil || latest.EvidenceState != "unavailable" {
+		t.Fatal("missing historical basis was accepted as a result-only self delivery")
+	}
+}
+
 func TestKnowledgeDeliverySourceExactAcceptedSnapshot(t *testing.T) {
 	f, source := knowledgeAcceptedSourceFixture(t, "完整结果 <&>\u2028\u2029\n保留空格  ", "依据\n\"引用\" 与 \\路径")
 	available, err := f.svc.KnowledgeSourceAvailability(f.ctx, f.svc.Queries, f.issue.Issue.ID, []protocol.CollaborationKnowledgeSource{source})

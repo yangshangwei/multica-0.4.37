@@ -33,7 +33,7 @@ The Auth-only `/api/collaboration/issues/{id}` API adds:
 | --- | --- |
 | `POST /acceptance-submissions` | `note`, `basis`, `expected_status`, `status_options_version`; optional `draft_id`, `attachment_ids`, `source_comment_id` |
 | `POST /acceptance-returns` | `submission_id`, `note`, `target_user_id`, `expected_status`, `status_options_version` |
-| `POST /lifecycle` | Existing `action`, `status`, `status_options_version`; exact `submission_id` for acceptance, or result/basis/evidence for self-completion |
+| `POST /lifecycle` | Existing `action`, `status`, `status_options_version`; exact `submission_id` for acceptance, or a completion note and optional evidence for self-completion |
 | `GET /acceptance-submissions?limit=1..100&cursor=…` | Issue/actor-bound sequence cursor; descending submission pages |
 | Retired `POST /ai-policy` | Authorized requests receive `410 collaboration_ai_removed` |
 
@@ -56,7 +56,7 @@ lifecycle, basis, retained attachment IDs and optional source-comment ID.
 source workspace and retained evidence together; timestamps or current comment
 text cannot reconstruct missing links.
 
-Each result and basis is nonblank valid UTF-8, at most 65,536 bytes. Text-only
+Formal submissions require nonblank result and basis fields, each at most 65,536 UTF-8 bytes. An initiator completing their own task supplies a nonblank result and may omit the basis. Result-only self-completion writes a version-2 delivery event. Text-only
 delivery needs no file. Optional files use the existing draft/source/uploader
 authorization and atomic binding. Reusing already delivered files omits their
 old draft ID. Editing/deleting the source comment preserves the submitted prose
@@ -89,7 +89,7 @@ type Submission = {
 
 `current` is undecided evidence in the current open lifecycle; an information
 request does not replace it. `latest` survives revision, completion and reopen.
-Available evidence requires its exact lifecycle, result and basis. Legacy or
+Available evidence requires its exact lifecycle and result. Version 1 requires a basis. Version 2 may expose an empty basis for a self-completion with a linked acceptance. Legacy or
 malformed facts never authorize acceptance; replacement is explicit. Missing
 detail fields on an older Server remain unknown. Completed status without a
 linked initiator decision remains distinct from recorded acceptance.
@@ -98,7 +98,7 @@ Only the initiator may accept/return through the ordinary workflow. Acceptance
 rechecks the exact current submission, current initiator responsibility, review
 status and absence of an open information request. External work requires a
 delivery. An initiator currently handling their own work with no pending result
-may provide result/basis and complete in one transaction, without a self-transfer.
+may provide a completion note and complete in one transaction, without a self-transfer.
 Self-result and decision roll back together, advance collaboration revision once,
 and retain original-key recovery. Return requires a nonblank bounded reason and
 explicit eligible recipient; UI defaults to the real submission author, and the
@@ -198,8 +198,7 @@ Wrong: `ChangeLifecycle(action: "complete")` accepts external work without a
 submission, or a test sets review and treats it as delivered evidence.
 
 Correct: submit immutable result/basis first, then complete with that exact
-`submission_id` and current observations; self-handled work supplies its own
-result/basis in the atomic lifecycle request.
+`submission_id` and current observations; self-handled work supplies its completion note in the atomic lifecycle request.
 
 Wrong: clear input/grants or force a run settled to implement manual mode; restore
 assisted and silently Resume.

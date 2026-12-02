@@ -537,7 +537,7 @@ func (t *collaborationWorkflowTx) prepareCompletionMode(ctx context.Context, p C
 	if t.handler() != t.actor || t.access.InformationRequestID.Valid {
 		return refuse("delivery_required", http.StatusConflict)
 	}
-	input := collaborationDeliveryInput{note: p.Note, basis: p.Basis, draft: p.DraftID, attachments: p.AttachmentIDs, sourceComment: p.SourceCommentID}
+	input := collaborationDeliveryInput{selfCompletion: true, note: p.Note, basis: p.Basis, draft: p.DraftID, attachments: p.AttachmentIDs, sourceComment: p.SourceCommentID}
 	if refusal, err := t.prepareDeliveryMode(ctx, input, write); refusal != nil || err != nil {
 		return refusal, err
 	}

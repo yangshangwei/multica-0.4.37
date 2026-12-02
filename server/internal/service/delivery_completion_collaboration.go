@@ -296,7 +296,7 @@ func completionCollaborationIntentInTx(ctx context.Context, tx pgx.Tx, issue db.
 	return a, current, digest, err
 }
 func completionSelfInput(t DeliveryCompletionTarget) collaborationDeliveryInput {
-	in := collaborationDeliveryInput{note: t.Result, basis: t.Basis}
+	in := collaborationDeliveryInput{selfCompletion: true, note: t.Result, basis: t.Basis}
 	if t.DraftID != nil {
 		x := completionUUIDPG(*t.DraftID)
 		in.draft = &x

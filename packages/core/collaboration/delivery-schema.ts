@@ -26,8 +26,13 @@ export const CollaborationSubmissionSchema = z.object({
   attachment_ids: collaborationAttachmentIds, source_comment_id: uuid.nullable(),
   evidence_state: z.enum(["available", "legacy", "unavailable"]), decision: CollaborationDeliveryDecisionSchema.nullable(),
 }).refine((value) => (value.author === null || value.author.user_id.toLowerCase() === value.author_user_id) &&
-  (value.evidence_state !== "available" || value.lifecycle_epoch !== null && value.result !== null && value.result.trim().length > 0 && value.basis !== null && value.basis.trim().length > 0) &&
-  (value.decision === null || value.decision.submission_id === value.id && BigInt(value.decision.event_seq) > BigInt(value.event_seq)));
+  (value.decision === null || value.decision.submission_id === value.id && BigInt(value.decision.event_seq) > BigInt(value.event_seq)))
+  .refine((value) => {
+    if (value.evidence_state !== "available") return true;
+    const selfAccepted = value.decision?.kind === "accepted" && value.decision.actor_user_id === value.author_user_id;
+    return value.lifecycle_epoch !== null && !!value.result?.trim() &&
+      (!!value.basis?.trim() || value.basis === "" && selfAccepted);
+  });
 
 export const CollaborationDeliverySummarySchema = z.object({
   current: CollaborationSubmissionSchema.nullable(), latest: CollaborationSubmissionSchema.nullable(), has_history: z.boolean(),

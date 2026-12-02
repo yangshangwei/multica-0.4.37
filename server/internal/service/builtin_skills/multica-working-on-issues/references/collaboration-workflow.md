@@ -32,7 +32,7 @@ The current handler submits a nonblank result and basis, each at most 65,536 UTF
 bytes, with optional retained issue files and source comment. The initiator accepts
 the exact pending submission or returns it to an explicitly chosen recipient with
 a reason. An initiator handling their own task records and accepts a result
-atomically. Earlier results survive comment edits, resubmission and reopening.
+atomically, with an optional basis. Earlier results survive comment edits, resubmission and reopening.
 Human delivery requires neither shared-run reports nor managed collaboration-stage
 execution. Ordinary project/child completion contracts remain in force.
 

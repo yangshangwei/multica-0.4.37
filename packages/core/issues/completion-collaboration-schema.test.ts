@@ -43,7 +43,11 @@ describe("M1 collaboration target contract", () => {
   });
   it("retains explicit nullable self fields and rejects mixed submission/self/admin variants", () => {
     const self = completionCollaborationRequestFixture("collaboration_self");
-    for (const target of [{ ...self.target, draft_id: undefined }, { ...self.target, source_comment_id: undefined }, { ...self.target, result: " " },
+    for (const basis of [undefined, ""]) {
+      expect(CompletionAuthorizationRequestSchema.parse({ ...self, target: { ...self.target, basis } }).target)
+        .toEqual({ ...self.target, basis: "" });
+    }
+    for (const target of [{ ...self.target, basis: " " }, { ...self.target, basis: null }, { ...self.target, draft_id: undefined }, { ...self.target, source_comment_id: undefined }, { ...self.target, result: " " },
       { ...self.target, submission_id: completionIds.authorization }, { ...self.target, attachment_ids: [completionIds.approval, completionIds.approval] }]) {
       expect(CompletionAuthorizationRequestSchema.safeParse({ ...self, target }).success).toBe(false);
     }
