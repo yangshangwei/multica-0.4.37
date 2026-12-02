@@ -593,6 +593,20 @@ describe("ContentEditor", () => {
     expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it("flushes the latest edit on pagehide even if React never unmounts", () => {
+    vi.useFakeTimers();
+    const onUpdate = vi.fn();
+    editorState.markdown = "published";
+    render(<ContentEditor value="published" onUpdate={onUpdate} debounceMs={1500} flushPendingOnUnmount />);
+    editorState.markdown = "as yet unsent";
+    act(() => {
+      latestEditorOptions.current?.onUpdate?.({ editor: editorRef.current });
+      window.dispatchEvent(new Event("pagehide"));
+      vi.advanceTimersByTime(1500);
+    });
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith("as yet unsent", "published");
+  });
+
   it("drops a pending debounced update on unmount by default", () => {
     // Regression guard for draft resurrection: composers like comment edit
     // cancel `clearDraft()` and then unmount this editor. A default unmount

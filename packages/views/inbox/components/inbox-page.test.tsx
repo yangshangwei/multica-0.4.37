@@ -62,12 +62,17 @@ vi.mock("@multica/core/inbox/queries", () => ({
   deduplicateInboxItems: (items: InboxItem[]) => items.filter((i) => !i.archived),
   deduplicateArchivedInboxItems: (items: InboxItem[]) => items.filter((i) => i.archived),
   deduplicateSnoozedInboxItems: (items: InboxItem[]) => items.filter((i) => !i.archived),
-  useInboxUnreadCount: () => 2,
+  useInboxUnreadCount: () => listData.active.filter((item) => !item.read && !item.archived).length,
 }));
 
 // Stable spies: the auto-mark-read effect keys on the mutate identity, so a
 // fresh `vi.fn()` per render would make the effect's deps churn.
 const markReadMutate = vi.fn();
+const batchArchiveMutate = vi.fn();
+
+vi.mock("@multica/core/issue-statuses/hooks", () => ({
+  useIssueStatuses: () => ({ isLoaded: true, categoryOf: (key: string) => key }),
+}));
 const markUnreadMutate = vi.fn();
 const archiveMutate = vi.fn();
 const unarchiveMutate = vi.fn();
@@ -89,9 +94,7 @@ vi.mock("@multica/core/inbox/mutations", () => {
     useArchiveInbox: () => ({ mutate: archiveMutate }),
     useUnarchiveInbox: () => ({ mutate: unarchiveMutate }),
     useMarkAllInboxRead: mutation,
-    useArchiveAllInbox: mutation,
-    useArchiveAllReadInbox: mutation,
-    useArchiveCompletedInbox: mutation,
+    useInboxBatchArchive: () => ({ mutate: batchArchiveMutate, isPending: false }),
     useRetrySourceContextQuickCreate: () => ({
       mutateAsync: retrySourceContextMutateAsync,
       isPending: false,
@@ -206,9 +209,10 @@ vi.mock("./inbox-detail-label", () => ({ useTypeLabels: () => ({}) }));
 // Existing page copy stays compact; snooze tests observe the selected key so
 // they distinguish undo conflict feedback from a generic request failure.
 vi.mock("../../i18n", () => ({ useT: () => ({
-  t: (selector: unknown) => {
+  t: (selector: unknown, options?: { count?: number }) => {
     const key = keyOf(selector);
-    return key.startsWith("snooze.") ? key : "Inbox";
+    return key.startsWith("menu.") ? [key, options?.count].filter((v) => v !== undefined).join(" ")
+      : key.startsWith("snooze.") ? key : "Inbox";
   },
   i18n: { language: "en" },
 }) }));
@@ -269,6 +273,27 @@ function reset() {
 }
 
 describe("InboxPage", () => {
+  it("includes filtered-out groups in bulk counts and undoes the returned batch", async () => {
+    reset();
+    listData.active = [item({ read: false }), item({ id: "hidden", issue_id: "issue-2", issue_status: "done" })];
+    useInboxFilterStore.getState().toggleUnreadOnly("workspace-1");
+    batchArchiveMutate.mockImplementationOnce((_action, options) => {
+      options.onSuccess({ count: 2, undo_token: "batch-token" });
+    });
+    render(<InboxPage />);
+    expect(screen.getAllByTestId("row")).toHaveLength(1);
+    fireEvent.keyDown(screen.getByRole("button", { name: "menu.actions_aria" }), { key: "ArrowDown" });
+    expect(await screen.findByText("menu.entire_inbox")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "menu.archive_completed 1" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "menu.archive_all 2" }));
+    expect(batchArchiveMutate.mock.calls[0]?.[0]).toBe("archive-all");
+    const action = vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.action;
+    if (!action || typeof action !== "object" || !("onClick" in action)) throw new Error("Missing undo action");
+    render(<button type="button" onClick={action.onClick}>Undo batch</button>);
+    fireEvent.click(screen.getByRole("button", { name: "Undo batch" }));
+    expect(batchArchiveMutate.mock.calls.at(-1)?.[0]).toEqual({ undoToken: "batch-token", workspaceId: "workspace-1" });
+  });
+
   it("restores a snoozed URL and keeps its successful empty view available", () => {
     reset();
     searchParams = new URLSearchParams("view=snoozed");
@@ -442,6 +467,7 @@ describe("InboxPage", () => {
 
   it("keeps the title unread count static", () => {
     reset();
+    listData.active = [item({ read: false }), item({ id: "inbox-2", issue_id: "issue-2", read: false })];
     const { container } = render(<InboxPage />);
     const titleCount = container.querySelector("h1")?.parentElement?.querySelector(
       "number-flow-react",

@@ -36,7 +36,7 @@ func (q *Queries) CompleteIterationNotification(ctx context.Context, arg Complet
 const createIterationInbox = `-- name: CreateIterationInbox :one
 INSERT INTO inbox_item(id,workspace_id,recipient_type,recipient_id,type,severity,title,body,actor_type,details)
 VALUES($1,$2,'member',$3,'iteration','info',$4,'','system',$5)
-ON CONFLICT(id) DO NOTHING RETURNING id, workspace_id, recipient_type, recipient_id, type, severity, issue_id, title, body, read, archived, created_at, actor_type, actor_id, details
+ON CONFLICT(id) DO NOTHING RETURNING id, workspace_id, recipient_type, recipient_id, type, severity, issue_id, title, body, read, archived, created_at, actor_type, actor_id, details, archive_batch_id
 `
 
 type CreateIterationInboxParams struct {
@@ -72,6 +72,7 @@ func (q *Queries) CreateIterationInbox(ctx context.Context, arg CreateIterationI
 		&i.ActorType,
 		&i.ActorID,
 		&i.Details,
+		&i.ArchiveBatchID,
 	)
 	return i, err
 }

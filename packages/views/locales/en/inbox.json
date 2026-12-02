@@ -4,11 +4,12 @@
     "back": "Inbox"
   },
   "menu": {
-    "mark_all_read": "Mark all as read",
-    "archive_all": "Archive all",
-    "archive_all_read": "Archive all read",
-    "archive_completed": "Archive completed",
-    "actions_aria": "Inbox bulk actions"
+    "mark_all_read": "Mark as read ({{count}})",
+    "archive_all": "Archive all ({{count}})",
+    "archive_all_read": "Archive read ({{count}})",
+    "archive_completed": "Archive completed ({{count}})",
+    "actions_aria": "Inbox bulk actions",
+    "entire_inbox": "Entire inbox · counts include hidden list items"
   },
   "filters": {
     "tooltip": "Filter inbox",
@@ -141,7 +142,12 @@
   "toasts": {
     "source_context_retry_started": "Retry started with the original context",
     "archived": "Notification archived",
-    "unarchived": "Notification restored"
+    "unarchived": "Notification restored",
+    "nothing_to_archive": "No notifications to archive",
+    "batch_archived_one": "{{count}} notification archived",
+    "batch_archived_other": "{{count}} notifications archived",
+    "batch_restored_one": "{{count}} notification restored",
+    "batch_restored_other": "{{count}} notifications restored"
   },
   "errors": {
     "load_failed": "Could not load notifications",
@@ -160,7 +166,8 @@
     "unarchive_failed": "Failed to unarchive",
     "archived_load_failed": "Failed to load archived notifications",
     "snoozed_load_failed": "Could not load snoozed notifications",
-    "source_context_retry_autonomy": "Retrying will not help: this agent's autonomy level does not allow it to create issues. Use \"Edit as advanced form\" to create the issue yourself and assign it to the agent."
+    "source_context_retry_autonomy": "Retrying will not help: this agent's autonomy level does not allow it to create issues. Use \"Edit as advanced form\" to create the issue yourself and assign it to the agent.",
+    "restore_batch_failed": "Could not restore this batch. Check the archive."
   },
   "welcome": {
     "title": "Updates that matter to you, in one place",

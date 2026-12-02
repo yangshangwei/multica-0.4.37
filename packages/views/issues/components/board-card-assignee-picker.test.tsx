@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Issue, IssueAssigneeType } from "@multica/core/types";
-import { AppLink, NavigationProvider, type NavigationAdapter } from "../../navigation";
+import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import {
   IssueSurfaceActionsProvider,
   type IssueSurfaceActions,
@@ -70,6 +70,7 @@ vi.mock("@multica/core/workspace/hooks", () => ({
 
 vi.mock("../../i18n", () => ({
   useT: () => ({ t: (selector: (value: typeof enIssues) => unknown) => selector(enIssues) }),
+  useLocale: () => "zh-Hans",
   useTimeAgo: () => () => "now",
 }));
 
@@ -186,17 +187,17 @@ describe("BoardCardContent assignee picker", () => {
       const { container } = render(
         <NavigationProvider value={navigation}>
           <IssueSurfaceActionsProvider actions={actions}>
-            <AppLink href={`/acme/issues/${issue.id}`}>
-              <BoardCardContent issue={issue} editable />
-            </AppLink>
+            <BoardCardContent href={`/acme/issues/${issue.id}`} issue={issue} editable />
           </IssueSurfaceActionsProvider>
         </NavigationProvider>,
       );
       const avatar = container.querySelector('[data-slot="avatar"]');
 
       expect(avatar).not.toBeNull();
-      expect(avatar!.closest('[role="link"]')).toBeNull();
-      expect(fireEvent.click(avatar!)).toBe(false);
+      expect(avatar!.closest("a")).toBeNull();
+      expect(screen.getByRole("link", { name: `${issue.identifier} ${issue.title}` })).toHaveAttribute("href", `/acme/issues/${issue.id}`);
+      expect(container.querySelector("time")).toHaveTextContent("8月12日");
+      fireEvent.click(avatar!);
       expect(screen.getByRole("textbox")).toBeInTheDocument();
       expect(navigation.push).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("option", { name: "Unassigned" }));

@@ -43,7 +43,7 @@ import { Button } from "@multica/ui/components/ui/button";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@multica/ui/components/ui/resizable";
 import { Sheet, SheetContent, SheetTitle } from "@multica/ui/components/ui/sheet";
 import { useIsMobile } from "@multica/ui/hooks/use-mobile";
-import { ContentEditor, type ContentEditorRef, TitleEditor, type TitleEditorRef, useFileDropZone, FileDropOverlay, useLazyEditor, useEditorUpload, ImageSequenceProvider } from "../../editor";
+import { type ContentEditorRef, TitleEditor, type TitleEditorRef, useFileDropZone, FileDropOverlay, useLazyEditor, useEditorUpload, ImageSequenceProvider } from "../../editor";
 import { collectImageSequence, type ImageSequenceBlock } from "@multica/core/attachments/image-sequence";
 import { FileUploadButton } from "@multica/ui/components/common/file-upload-button";
 import {
@@ -66,12 +66,14 @@ import { ActorAvatar } from "../../common/actor-avatar";
 import { PropRow } from "../../common/prop-row";
 import { PropertyIcon } from "../../common/property-icon";
 import type { Attachment, Issue, IssueProperty, IssueStatus, IssueStatusCategory, IssuePriority, TimelineEntry, UpdateIssueRequest } from "@multica/core/types";
-import { contentReferencesAttachment } from "@multica/core/types";
+import { IssueCalendarDate } from "./issue-calendar-date";
+import { issueDescriptionDraftKey } from "@multica/core/issues/stores/description-draft-store";
+import { IssueDescriptionEditor } from "./issue-description-editor";
 import { STATUS_CONFIG } from "@multica/core/issues/config";
 import { formatDateOnly, isPastDateOnly } from "@multica/core/issues/date";
 import { useUpdateIssue, withObservedIssueFieldRevision } from "@multica/core/issues/mutations";
 import { toast } from "sonner";
-import { ApiError, errorCode } from "@multica/core/api";
+import { api, ApiError, errorCode } from "@multica/core/api";
 import { StatusIcon, PriorityIcon, StatusPicker, PriorityPicker, StagePicker, StartDatePicker, DueDatePicker, AssigneePicker, LabelPicker } from ".";
 import { maxSiblingStage } from "./pickers/stage-picker";
 import { CustomPropertyValueEditor, CustomPropertyValueDisplay } from "./pickers/custom-property-picker";
@@ -131,7 +133,7 @@ import { useIssueTimeline } from "../hooks/use-issue-timeline";
 import { useIssueReactions } from "../hooks/use-issue-reactions";
 import { useIssueSubscribers } from "../hooks/use-issue-subscribers";
 import { ReactionBar } from "@multica/ui/components/common/reaction-bar";
-import { useTimeAgo } from "../../i18n";
+import { useLocale, useTimeAgo } from "../../i18n";
 import {
   useRestoredScrollOffset,
   useRestoredScrollRef,
@@ -268,11 +270,6 @@ function SubscriberPopoverContent({
   );
 }
 
-function shortDate(date: string | null): string {
-  if (!date) return "—";
-  return formatDateOnly(date, { month: "short", day: "numeric" }, "en-US");
-}
-
 type ActivityT = ReturnType<typeof useT<"issues">>["t"];
 
 /**
@@ -296,6 +293,7 @@ function statusLabel(
 function formatActivity(
   entry: TimelineEntry,
   t: ActivityT,
+  locale: string,
   resolveActorName?: (type: string, id: string) => string,
   resolveStatusLabel?: (statusKey: string) => string,
 ): string {
@@ -325,12 +323,12 @@ function formatActivity(
     }
     case "start_date_changed": {
       if (!details.to) return t(($) => $.activity.start_date_removed);
-      const formatted = formatDateOnly(details.to, { month: "short", day: "numeric" }, "en-US");
+      const formatted = formatDateOnly(details.to, undefined, locale);
       return t(($) => $.activity.start_date_set, { date: formatted });
     }
     case "due_date_changed": {
       if (!details.to) return t(($) => $.activity.due_date_removed);
-      const formatted = formatDateOnly(details.to, { month: "short", day: "numeric" }, "en-US");
+      const formatted = formatDateOnly(details.to, undefined, locale);
       return t(($) => $.activity.due_date_set, { date: formatted });
     }
     case "title_changed":
@@ -558,6 +556,7 @@ function ActivityBlock({
   timeAgo: (dateStr: string) => string;
 }) {
   const contentId = useId();
+  const locale = useLocale();
   if (!expanded) {
     const count = entries.length;
     return (
@@ -650,7 +649,7 @@ function ActivityBlock({
             </div>
             <div className="flex min-w-0 flex-1 items-center gap-1">
               <span className="shrink-0 font-medium">{getActorName(entry.actor_type, entry.actor_id)}</span>
-              <span className="truncate">{formatActivity(entry, t, getActorName, resolveStatusLabel)}</span>
+              <span className="truncate">{formatActivity(entry, t, locale, getActorName, resolveStatusLabel)}</span>
               {(entry.coalesced_count ?? 1) > 1 &&
                 entry.action !== "task_completed" &&
                 entry.action !== "task_failed" && (
@@ -716,7 +715,7 @@ function SubIssueRow({
   const dueDateLabel = child.due_date ? <span className={cn(
     "flex shrink-0 items-center gap-1 text-caption tabular-nums",
     !isDone && isPastDateOnly(child.due_date) ? "text-destructive" : "text-muted-foreground",
-  )}><CalendarDays className="size-3" />{shortDate(child.due_date)}</span> : null;
+  )}><CalendarDays className="size-3" /><IssueCalendarDate value={child.due_date} /></span> : null;
 
   const handleUpdate = useCallback(
     (updates: Partial<UpdateIssueRequest>) => {
@@ -2086,16 +2085,6 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
   }, [highlightCommentId, highlightRequestToken, id, writeViewState, items, targetIdx, scrollContainerEl, replyToRoot, expandedResolved, timelineView, toggleResolvedExpand]);
 
   const descEditorRef = useRef<ContentEditorRef>(null);
-  const descriptionEditingRef = useRef(false);
-  const [descriptionConflictDraft, setDescriptionConflictDraft] = useState<string | null>(null);
-  const descriptionAttachmentIdsRef = useRef<string[]>([]);
-  const descriptionSaveInFlightRef = useRef(false);
-  const descriptionSaveIssueIdRef = useRef(id);
-  const pendingDescriptionSaveRef = useRef<{
-    markdown: string;
-    baseMarkdown: string;
-    attachmentIds: string[];
-  } | null>(null);
   // Keep the description editor mounted from the start. Unlike the empty
   // composer shells, a long rendered description cannot swap between
   // react-markdown and ProseMirror without small per-block height differences
@@ -2110,12 +2099,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
   const [titleResetToken, setTitleResetToken] = useState(0);
   useEffect(() => {
     setTitleConflictDraft(null);
-    setDescriptionConflictDraft(null);
     titleBaseRef.current = undefined;
-    descriptionAttachmentIdsRef.current = [];
-    descriptionSaveInFlightRef.current = false;
-    descriptionSaveIssueIdRef.current = id;
-    pendingDescriptionSaveRef.current = null;
   }, [id]);
   const titleLazy = useLazyEditor({ editorRef: titleEditorRef, resetKey: id });
   const { isDragOver: descDragOver, dropZoneProps: descDropZoneProps } = useFileDropZone({
@@ -2359,60 +2343,8 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
     return <IssueNotFound showBackLink={!onDelete} leading={leadingAction} />;
   }
 
-  const persistDescriptionSave = (
-    draft: { markdown: string; baseMarkdown: string; attachmentIds: string[] },
-  ) => {
-    descriptionSaveInFlightRef.current = true;
-    handleUpdateField(
-      {
-        description: draft.markdown,
-        description_base: draft.baseMarkdown,
-        attachment_ids:
-          draft.attachmentIds.length > 0 ? draft.attachmentIds : undefined,
-      },
-      {
-        onSuccess: (serverIssue) => {
-          if (descriptionSaveIssueIdRef.current !== id) return;
-          setDescriptionConflictDraft(null);
-          descriptionSaveInFlightRef.current = false;
-          const pending = pendingDescriptionSaveRef.current;
-          pendingDescriptionSaveRef.current = null;
-          if (pending) {
-            // Usually the accepted document is exactly what we submitted. If
-            // the server appended late channel media, keep the submitted body
-            // as the next editor baseline: the server can recognize that the
-            // only delta is media the editor never saw and preserve it again.
-            const nextBase = serverIssue.description === draft.markdown
-              ? serverIssue.description
-              : draft.markdown;
-            persistDescriptionSave({ ...pending, baseMarkdown: nextBase });
-          }
-        },
-        onError: (error) => {
-          if (descriptionSaveIssueIdRef.current !== id) return;
-          descriptionSaveInFlightRef.current = false;
-          const pending = pendingDescriptionSaveRef.current;
-          pendingDescriptionSaveRef.current = null;
-          if (errorCode(error) === "revision_conflict") {
-            const latest = pending ?? draft;
-            descriptionAttachmentIdsRef.current = latest.attachmentIds;
-            setDescriptionConflictDraft(latest.markdown);
-          }
-        },
-      },
-    );
-  };
-
-  const queueDescriptionSave = (
-    draft: { markdown: string; baseMarkdown: string; attachmentIds: string[] },
-  ) => {
-    descriptionAttachmentIdsRef.current = draft.attachmentIds;
-    if (descriptionSaveInFlightRef.current) {
-      pendingDescriptionSaveRef.current = draft;
-      return;
-    }
-    persistDescriptionSave(draft);
-  };
+  const descriptionServer = api.getBaseUrl();
+  const descriptionDraftKey = issueDescriptionDraftKey(descriptionServer, user?.id ?? "", wsId, issue.id);
 
   const sidebarContent = (
     <div className="space-y-5">
@@ -2714,10 +2646,10 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
             <span className="cursor-pointer truncate">{getActorName(issue.creator_type, issue.creator_id)}</span>
           </PropRow>
           <PropRow label={t(($) => $.detail.prop_created)}>
-            <span className="text-muted-foreground">{shortDate(issue.created_at)}</span>
+            <span className="text-muted-foreground"><IssueCalendarDate value={issue.created_at} /></span>
           </PropRow>
           <PropRow label={t(($) => $.detail.prop_updated)}>
-            <span className="text-muted-foreground">{shortDate(issue.updated_at)}</span>
+            <span className="text-muted-foreground"><IssueCalendarDate value={issue.updated_at} /></span>
           </PropRow>
         </div>}
         {!detailsOpen && <div id={`${disclosureId}-details`} hidden />}
@@ -3209,117 +3141,20 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
           <div
             {...descDropZoneProps}
             className="relative mt-5 rounded-lg"
-            onFocusCapture={() => {
-              if (!descriptionEditingRef.current) {
-                descriptionEditingRef.current = true;
-              }
-            }}
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                descriptionEditingRef.current = false;
-              }
-            }}
           >
-            <ContentEditor
-              ref={descEditorRef}
-              key={id}
-              value={descriptionConflictDraft ?? issue.description ?? ""}
-              placeholder={t(($) => $.detail.desc_placeholder)}
-              aria-label={t(($) => $.detail.description_label)}
-              onUpdate={(md, baseMarkdown) => {
-                // Bind any pending uploads still referenced in the markdown
-                // so they appear in `issueAttachments` after refresh and the
-                // editor's text/code preview keeps working past reload.
-                //
-                // Match with `contentReferencesAttachment`, NOT `md.includes(a.url)`:
-                // the editor persists the durable `markdownLink`
-                // (`/api/attachments/<id>/download` / `markdown_url`) into the
-                // body, never the raw storage `a.url`. A bare `md.includes(a.url)`
-                // therefore never matches, so the upload is never linked via
-                // `attachment_ids`. After reload it's absent from
-                // `issueAttachments`, the renderer can't resolve it to a
-                // freshly-signed `download_url`, and the persisted auth-gated
-                // download endpoint fails to load as a native image element on clients
-                // whose origin isn't the API host (Desktop/Electron, mobile
-                // webview) — while still working on web via the cookie/proxy.
-                // This mirrors the comment/reply/chat composers, which already
-                // bind via `contentReferencesAttachment` (MUL-3130 / MUL-3192).
-                const ids = descPendingAttachmentsRef.current
-                  .filter((a) => contentReferencesAttachment(md, a))
-                  .map((a) => a.id);
-                queueDescriptionSave({
-                  markdown: md,
-                  baseMarkdown,
-                  attachmentIds: ids,
-                });
-              }}
+            <IssueDescriptionEditor
+              key={descriptionDraftKey}
+              draftKey={descriptionDraftKey}
+              server={descriptionServer}
+              userId={user?.id ?? ""}
+              issueId={issue.id}
+              editorRef={descEditorRef}
+              pendingAttachments={descPendingAttachmentsRef}
+              description={issue.description ?? ""}
               onUploadFile={handleDescriptionUpload}
-              debounceMs={1500}
-              // Closing the issue modal must save what the user last saw —
-              // without the flush, a paste followed by a quick close loses
-              // the image markdown and its attachment_ids bind (MUL-3254).
-              flushPendingOnUnmount
               currentIssueId={executionAllowed ? id : undefined}
               attachments={descEditorAttachments}
             />
-
-            {descriptionConflictDraft !== null ? (
-              <RevisionConflictCompare
-                className="mt-3"
-                title={t(($) => $.revision.compare_description)}
-                serverLabel={t(($) => $.revision.server_version)}
-                localLabel={t(($) => $.revision.local_version)}
-                serverValue={issue.description || ""}
-                localValue={descriptionConflictDraft}
-                serverAction={(
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      // The editor is dirty — that is why this conflict
-                      // exists — so the `value` prop cannot land: ContentEditor
-                      // deliberately refuses to clobber unsaved bytes.
-                      // adoptContent is the explicit "take this content"
-                      // channel and applies without emitting an update, so
-                      // discarding never writes.
-                      descEditorRef.current?.adoptContent(issue.description || "");
-                      descriptionAttachmentIdsRef.current = [];
-                      pendingDescriptionSaveRef.current = null;
-                      setDescriptionConflictDraft(null);
-                    }}
-                  >
-                    {t(($) => $.revision.use_server)}
-                  </Button>
-                )}
-                localAction={(
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      handleUpdateField(
-                        {
-                          description: descriptionConflictDraft,
-                          description_base: issue.description || "",
-                          attachment_ids:
-                            descriptionAttachmentIdsRef.current.length > 0
-                              ? descriptionAttachmentIdsRef.current
-                              : undefined,
-                        },
-                        {
-                          onSuccess: () => {
-                            setDescriptionConflictDraft(null);
-                          },
-                        },
-                      );
-                    }}
-                  >
-                    {t(($) => $.revision.keep_local)}
-                  </Button>
-                )}
-              />
-            ) : null}
 
             <div className="flex items-center gap-1 mt-3">
               <ReactionBar

@@ -1418,7 +1418,7 @@ const SearchIssueResultSchema = IssueSchema.extend({
 }).loose();
 
 export const SearchIssuesResponseSchema = z.object({
-  issues: z.array(SearchIssueResultSchema).default([]),
+  issues: z.array(SearchIssueResultSchema),
   total: z.number().default(0),
 }).loose();
 
@@ -1523,7 +1523,7 @@ const SearchProjectResultSchema = ProjectObjectSchema.extend({
 }).loose().transform(normalizeProjectSquads);
 
 export const SearchProjectsResponseSchema = z.object({
-  projects: z.array(SearchProjectResultSchema).default([]),
+  projects: z.array(SearchProjectResultSchema),
   total: z.number().default(0),
 }).loose();
 

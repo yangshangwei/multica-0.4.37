@@ -42,7 +42,8 @@ for (const channel of ["daemon:start", "daemon:restart", "daemon:retry-install"]
     throw new Error("Agent execution is outside this acceptance fixture");
   });
 }
-ipcMain.handle("updater:get-preferences", () => ({ automaticUpdatesEnabled: false }));
+ipcMain.handle("updater:get-preferences", () => ({ automaticUpdates: false }));
+ipcMain.handle("updater:get-status", () => ({ status: "idle" }));
 ipcMain.handle("updater:install", () => { globalThis.changelogAcceptance.installCalls += 1; });
 ipcMain.handle("shell:openExternal", (_event, url) => { globalThis.changelogAcceptance.externalLinks.push(url); });
 

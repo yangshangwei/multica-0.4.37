@@ -11,6 +11,7 @@ import {
 import { useDefaultLayout } from "react-resizable-panels";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
+import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { ApiError, errorCode } from "@multica/core/api";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { useModalStore } from "@multica/core/modals";
@@ -37,9 +38,7 @@ import {
   useArchiveInbox,
   useUnarchiveInbox,
   useMarkAllInboxRead,
-  useArchiveAllInbox,
-  useArchiveAllReadInbox,
-  useArchiveCompletedInbox,
+  useInboxBatchArchive,
   useRetrySourceContextQuickCreate,
   useSnoozeInboxItem,
   useUnsnoozeInboxItem,
@@ -87,6 +86,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@multica/ui/components/ui/dropdown-menu";
 import { useIsCompact } from "@multica/ui/hooks/use-mobile";
@@ -342,9 +343,15 @@ export function InboxPage() {
   const archiveMutation = useArchiveInbox();
   const unarchiveMutation = useUnarchiveInbox();
   const markAllReadMutation = useMarkAllInboxRead();
-  const archiveAllMutation = useArchiveAllInbox();
-  const archiveAllReadMutation = useArchiveAllReadInbox();
-  const archiveCompletedMutation = useArchiveCompletedInbox();
+  const batchArchive = useInboxBatchArchive(wsId);
+  const statuses = useIssueStatuses(wsId);
+  const readCount = items.length - unreadCount;
+  const completedCount = items.filter((item) => {
+    if (!item.issue_status) return false;
+    const category = statuses.categoryOf(item.issue_status);
+    return category === "done" || category === "cancelled";
+  }).length;
+  const batchDisabled = inboxQuery.isError || !viewHasData || batchArchive.isPending || markAllReadMutation.isPending;
   const retrySourceContextMutation = useRetrySourceContextQuickCreate();
   const snoozeMutation = useSnoozeInboxItem(wsId);
   const unsnoozeMutation = useUnsnoozeInboxItem(wsId);
@@ -657,40 +664,27 @@ export function InboxPage() {
     });
   };
 
-  const handleArchiveAll = () => {
-    setSelectedKey("");
-    archiveAllMutation.mutate(undefined, {
-      onError: (err) =>
-        toast.error(
-          err instanceof Error && err.message
-            ? err.message
-            : t(($) => $.errors.archive_all_failed),
-        ),
-    });
-  };
-
-  const handleArchiveAllRead = () => {
-    const readKeys = items.filter((i) => i.read).map((i) => i.issue_id ?? i.id);
-    if (readKeys.includes(selectedKey)) setSelectedKey("");
-    archiveAllReadMutation.mutate(undefined, {
-      onError: (err) =>
-        toast.error(
-          err instanceof Error && err.message
-            ? err.message
-            : t(($) => $.errors.archive_all_read_failed),
-        ),
-    });
-  };
-
-  const handleArchiveCompleted = () => {
-    setSelectedKey("");
-    archiveCompletedMutation.mutate(undefined, {
-      onError: (err) =>
-        toast.error(
-          err instanceof Error && err.message
-            ? err.message
-            : t(($) => $.errors.archive_completed_failed),
-        ),
+  const handleBatchArchive = (action: "archive-all" | "archive-all-read" | "archive-completed") => {
+    batchArchive.mutate(action, {
+      onSuccess: ({ count, undo_token: token }) => {
+        if (count === 0) {
+          toast.success(t(($) => $.toasts.nothing_to_archive));
+          return;
+        }
+        toast.success(t(($) => $.toasts.batch_archived, { count }), token ? {
+          duration: 10000,
+          action: {
+            label: t(($) => $.snooze.undo),
+            onClick: () => {
+              batchArchive.mutate({ undoToken: token, workspaceId: wsId }, {
+                onSuccess: ({ count: restored }) => toast.success(t(($) => $.toasts.batch_restored, { count: restored })),
+                onError: () => toast.error(t(($) => $.errors.restore_batch_failed)),
+              });
+            },
+          },
+        } : undefined);
+      },
+      onError: () => toast.error(t(($) => $.errors.archive_all_failed)),
     });
   };
 
@@ -733,23 +727,26 @@ export function InboxPage() {
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          <DropdownMenuItem onClick={handleMarkAllRead}>
-            <CheckCheck className="h-4 w-4" />
-            {t(($) => $.menu.mark_all_read)}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleArchiveAll}>
-            <Archive className="h-4 w-4" />
-            {t(($) => $.menu.archive_all)}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleArchiveAllRead}>
-            <BookCheck className="h-4 w-4" />
-            {t(($) => $.menu.archive_all_read)}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleArchiveCompleted}>
-            <ListChecks className="h-4 w-4" />
-            {t(($) => $.menu.archive_completed)}
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t(($) => $.menu.entire_inbox)}</DropdownMenuLabel>
+            <DropdownMenuItem disabled={batchDisabled || unreadCount === 0} onClick={handleMarkAllRead}>
+              <CheckCheck className="h-4 w-4" />
+              {t(($) => $.menu.mark_all_read, { count: unreadCount })}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={batchDisabled || items.length === 0} onClick={() => handleBatchArchive("archive-all")}>
+              <Archive className="h-4 w-4" />
+              {t(($) => $.menu.archive_all, { count: items.length })}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={batchDisabled || readCount === 0} onClick={() => handleBatchArchive("archive-all-read")}>
+              <BookCheck className="h-4 w-4" />
+              {t(($) => $.menu.archive_all_read, { count: readCount })}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={batchDisabled || !statuses.isLoaded || completedCount === 0} onClick={() => handleBatchArchive("archive-completed")}>
+              <ListChecks className="h-4 w-4" />
+              {t(($) => $.menu.archive_completed, { count: completedCount })}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       )}

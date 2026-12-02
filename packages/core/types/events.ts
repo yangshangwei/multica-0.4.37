@@ -50,6 +50,7 @@ export type WSEventType =
   | "inbox:unarchived"
   | "inbox:batch-read"
   | "inbox:batch-archived"
+  | "inbox:batch-unarchived"
   | "workspace:updated"
   | "workspace:deleted"
   | "member:added"
@@ -234,7 +235,7 @@ export interface InboxBatchReadPayload {
   count: number;
 }
 
-export interface InboxBatchArchivedPayload {
+export interface InboxBatchArchivePayload {
   recipient_id: string;
   count: number;
 }
@@ -611,7 +612,8 @@ export interface WSEventPayloadMap {
   "inbox:archived": InboxArchivedPayload;
   "inbox:unarchived": InboxUnarchivedPayload;
   "inbox:batch-read": InboxBatchReadPayload;
-  "inbox:batch-archived": InboxBatchArchivedPayload;
+  "inbox:batch-archived": InboxBatchArchivePayload;
+  "inbox:batch-unarchived": InboxBatchArchivePayload & { workspace_id: string };
   "workspace:updated": WorkspaceUpdatedPayload;
   "workspace:deleted": WorkspaceDeletedPayload;
   "member:added": MemberAddedPayload;

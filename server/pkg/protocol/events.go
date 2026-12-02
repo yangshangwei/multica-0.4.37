@@ -44,14 +44,15 @@ const (
 	EventTaskCancelled             = "task:cancelled" // * → cancelled
 
 	// Inbox events
-	EventInboxNew           = "inbox:new"
-	EventInboxRead          = "inbox:read"
-	EventInboxUnread        = "inbox:unread"
-	EventInboxUpdated       = "inbox:updated"
-	EventInboxArchived      = "inbox:archived"
-	EventInboxUnarchived    = "inbox:unarchived"
-	EventInboxBatchRead     = "inbox:batch-read"
-	EventInboxBatchArchived = "inbox:batch-archived"
+	EventInboxNew             = "inbox:new"
+	EventInboxRead            = "inbox:read"
+	EventInboxUnread          = "inbox:unread"
+	EventInboxUpdated         = "inbox:updated"
+	EventInboxArchived        = "inbox:archived"
+	EventInboxUnarchived      = "inbox:unarchived"
+	EventInboxBatchRead       = "inbox:batch-read"
+	EventInboxBatchArchived   = "inbox:batch-archived"
+	EventInboxBatchUnarchived = "inbox:batch-unarchived"
 
 	// Workspace events
 	EventWorkspaceUpdated               = "workspace:updated"

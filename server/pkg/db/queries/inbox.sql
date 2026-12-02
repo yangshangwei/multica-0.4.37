@@ -176,19 +176,19 @@ WHERE id = $1
 RETURNING *;
 
 -- name: ArchiveInboxItem :one
-UPDATE inbox_item SET archived = true
+UPDATE inbox_item SET archived = true, archive_batch_id = NULL
 WHERE id = $1
 RETURNING *;
 
 -- name: ArchiveInboxByIssue :execrows
-UPDATE inbox_item SET archived = true
+UPDATE inbox_item SET archived = true, archive_batch_id = NULL
 WHERE workspace_id = $1 AND recipient_type = $2 AND recipient_id = $3 AND issue_id = $4 AND archived = false;
 
 -- name: UnarchiveInboxItem :one
 -- Deliberately does not touch `read`: unarchiving restores an item to the main
 -- inbox in the exact read/unread state it was archived in, so restoring an
 -- unread item legitimately raises the unread badge again (MUL-3736).
-UPDATE inbox_item SET archived = false
+UPDATE inbox_item SET archived = false, archive_batch_id = NULL
 WHERE id = $1
 RETURNING *;
 
@@ -196,11 +196,11 @@ RETURNING *;
 -- Issue-level restore, mirroring ArchiveInboxByIssue: archiving one item
 -- archives every sibling for the same issue, so unarchiving must bring the
 -- whole group back. Leaves `read` untouched for the same reason as above.
-UPDATE inbox_item SET archived = false
+UPDATE inbox_item SET archived = false, archive_batch_id = NULL
 WHERE workspace_id = $1 AND recipient_type = $2 AND recipient_id = $3 AND issue_id = $4 AND archived = true;
 
 -- name: ArchiveInboxByIssueAndType :many
-UPDATE inbox_item SET archived = true
+UPDATE inbox_item SET archived = true, archive_batch_id = NULL
 WHERE workspace_id = $1 AND issue_id = $2 AND type = $3 AND archived = false
 RETURNING recipient_type, recipient_id;
 
@@ -259,7 +259,7 @@ WITH selected_groups AS (SELECT DISTINCT ON (CASE WHEN i.issue_id IS NULL THEN '
  WHERE i.workspace_id=$1 AND i.recipient_type='member' AND i.recipient_id=$2 AND i.archived=false AND (s.snoozed_until IS NULL OR s.snoozed_until<=now())
  ORDER BY CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END,COALESCE(i.issue_id,i.id),i.created_at DESC,i.id DESC), changed_state AS (UPDATE inbox_snooze s SET revision=s.revision+1,snoozed_until=NULL,undo_token=NULL,undo_snapshot=NULL,reminded_at=NULL,reminder_reason=NULL
  FROM selected_groups g WHERE s.workspace_id=$1 AND s.recipient_type='member' AND s.recipient_id=$2 AND s.group_kind=g.group_kind AND s.group_id=g.group_id)
-UPDATE inbox_item i SET archived=true FROM selected_groups g
+UPDATE inbox_item i SET archived=true, archive_batch_id=sqlc.arg(archive_batch_id)::uuid FROM selected_groups g
 WHERE i.workspace_id=$1 AND i.recipient_type='member' AND i.recipient_id=$2 AND i.archived=false
  AND CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END=g.group_kind AND COALESCE(i.issue_id,i.id)=g.group_id;
 
@@ -276,7 +276,7 @@ WITH active_groups AS (SELECT DISTINCT ON (CASE WHEN i.issue_id IS NULL THEN 'it
  SELECT * FROM active_groups WHERE effective_read=true
 ),changed_state AS (UPDATE inbox_snooze s SET revision=s.revision+1,snoozed_until=NULL,undo_token=NULL,undo_snapshot=NULL,reminded_at=NULL,reminder_reason=NULL
  FROM selected_groups g WHERE s.workspace_id=$1 AND s.recipient_type='member' AND s.recipient_id=$2 AND s.group_kind=g.group_kind AND s.group_id=g.group_id)
-UPDATE inbox_item i SET archived=true FROM selected_groups g
+UPDATE inbox_item i SET archived=true, archive_batch_id=sqlc.arg(archive_batch_id)::uuid FROM selected_groups g
 WHERE i.workspace_id=$1 AND i.recipient_type='member' AND i.recipient_id=$2 AND i.archived=false
  AND CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END=g.group_kind AND COALESCE(i.issue_id,i.id)=g.group_id;
 
@@ -290,6 +290,11 @@ WITH selected_groups AS (SELECT DISTINCT ON (CASE WHEN i.issue_id IS NULL THEN '
  WHERE i.workspace_id=$1 AND i.recipient_type='member' AND i.recipient_id=$2 AND i.archived=false AND i.issue_id IN (SELECT iss.id FROM issue iss WHERE iss.workspace_id=$1 AND iss.status=ANY(sqlc.arg('terminal_status_keys')::text[])) AND (s.snoozed_until IS NULL OR s.snoozed_until<=now())
  ORDER BY CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END,COALESCE(i.issue_id,i.id),i.created_at DESC,i.id DESC),changed_state AS (UPDATE inbox_snooze s SET revision=s.revision+1,snoozed_until=NULL,undo_token=NULL,undo_snapshot=NULL,reminded_at=NULL,reminder_reason=NULL
  FROM selected_groups g WHERE s.workspace_id=$1 AND s.recipient_type='member' AND s.recipient_id=$2 AND s.group_kind=g.group_kind AND s.group_id=g.group_id)
-UPDATE inbox_item i SET archived=true FROM selected_groups g
+UPDATE inbox_item i SET archived=true, archive_batch_id=sqlc.arg(archive_batch_id)::uuid FROM selected_groups g
 WHERE i.workspace_id=$1 AND i.recipient_type='member' AND i.recipient_id=$2 AND i.archived=false
  AND CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END=g.group_kind AND COALESCE(i.issue_id,i.id)=g.group_id;
+
+-- name: UndoInboxBatchArchive :execrows
+UPDATE inbox_item SET archived = false, archive_batch_id = NULL
+WHERE workspace_id = $1 AND recipient_type = 'member' AND recipient_id = $2
+  AND archived AND archive_batch_id = $3;

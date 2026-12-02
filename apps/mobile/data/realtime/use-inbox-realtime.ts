@@ -54,6 +54,7 @@ export function useInboxRealtime() {
         ws.on("inbox:unarchived", invalidate),
         ws.on("inbox:batch-read", invalidate),
         ws.on("inbox:batch-archived", invalidate),
+        ws.on("inbox:batch-unarchived", invalidate),
 
         // Cross-cutting: issue events that need to patch inbox state.
         ws.on("issue:updated", (payload) => {

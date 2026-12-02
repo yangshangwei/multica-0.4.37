@@ -4,11 +4,12 @@
     "back": "收件箱"
   },
   "menu": {
-    "mark_all_read": "全部标为已读",
-    "archive_all": "归档全部",
-    "archive_all_read": "归档全部已读",
-    "archive_completed": "归档已完成",
-    "actions_aria": "收件箱批量操作"
+    "mark_all_read": "标为已读（{{count}}）",
+    "archive_all": "归档全部（{{count}}）",
+    "archive_all_read": "归档已读（{{count}}）",
+    "archive_completed": "归档已结束任务（{{count}}）",
+    "actions_aria": "收件箱批量操作",
+    "entire_inbox": "整个收件箱 · 按列表项计数，含筛选隐藏项"
   },
   "filters": {
     "tooltip": "筛选收件箱",
@@ -139,7 +140,10 @@
   "toasts": {
     "source_context_retry_started": "已使用原始上下文开始重试",
     "archived": "已归档通知",
-    "unarchived": "已恢复通知"
+    "unarchived": "已恢复通知",
+    "nothing_to_archive": "没有可归档的通知",
+    "batch_archived_other": "已归档 {{count}} 条通知",
+    "batch_restored_other": "已恢复 {{count}} 条通知"
   },
   "errors": {
     "load_failed": "无法加载通知",
@@ -158,7 +162,8 @@
     "unarchive_failed": "取消归档失败",
     "archived_load_failed": "无法加载已归档通知",
     "snoozed_load_failed": "无法加载已延后通知",
-    "source_context_retry_autonomy": "重试也会失败：该智能体的自治等级不允许它创建任务。请点击\"在完整表单中编辑\"手动创建任务，并分配给该智能体。"
+    "source_context_retry_autonomy": "重试也会失败：该智能体的自治等级不允许它创建任务。请点击\"在完整表单中编辑\"手动创建任务，并分配给该智能体。",
+    "restore_batch_failed": "无法撤销这次归档，请查看已归档通知。"
   },
   "welcome": {
     "title": "与你有关的动态，都在这里",

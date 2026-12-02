@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@multica/core/i18n/react";
 import type { ChatSession } from "@multica/core/types";
+import zhChat from "../../locales/zh-Hans/chat.json";
 import enChat from "../../locales/en/chat.json";
 
 const updateMutate = vi.hoisted(() => vi.fn());
@@ -66,6 +67,13 @@ function startRename(): HTMLInputElement {
 describe("ChatSessionHeader rename keyboard behavior", () => {
   beforeEach(() => {
     updateMutate.mockReset();
+  });
+
+  it.each([["zh-Hans", zhChat], ["en", enChat]] as const)("names the conversation menu in %s", (locale, chat) => {
+    render(<I18nProvider locale={locale} resources={{ [locale]: { chat } }}>
+      <ChatSessionHeader session={session} agent={null} />
+    </I18nProvider>);
+    expect(screen.getByRole("button", { name: chat.header.actions })).toHaveAttribute("aria-haspopup", "menu");
   });
 
   it.each([

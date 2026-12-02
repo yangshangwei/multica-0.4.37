@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, memo } from "react";
+import { IssueCalendarDate } from "./issue-calendar-date";
 import { AppLink } from "../../navigation";
 import { useSortable, defaultAnimateLayoutChanges } from "@dnd-kit/sortable";
 import type { AnimateLayoutChanges } from "@dnd-kit/sortable";
@@ -11,7 +12,7 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { propertyListOptions } from "@multica/core/properties";
 import { CustomPropertyValueDisplay } from "./pickers/custom-property-picker";
 import { descriptionPreview } from "./description-preview";
-import { formatDateOnly, isPastDateOnly } from "@multica/core/issues/date";
+import { isPastDateOnly } from "@multica/core/issues/date";
 import { withObservedIssueFieldRevision } from "@multica/core/issues/mutations";
 import { CalendarClock, CalendarDays } from "lucide-react";
 import { ActorAvatar } from "../../common/actor-avatar";
@@ -34,15 +35,10 @@ import { useIssueSurfaceActionsOptional } from "../surface/actions-context";
 import { useT } from "../../i18n";
 import { ReorderControls, type ReorderOptions } from "./reorder-controls";
 
-function formatDate(date: string): string {
-  return formatDateOnly(date, { month: "short", day: "numeric" }, "en-US");
-}
-
-/** Stops event from bubbling to Link/drag handlers */
+/** Keep picker gestures out of the card drag sensor */
 function PickerWrapper({ children, className }: { children: React.ReactNode; className?: string }) {
   const stop = (e: React.SyntheticEvent) => {
     e.stopPropagation();
-    e.preventDefault();
   };
   return (
     <div onClick={stop} onMouseDown={stop} onPointerDown={stop} className={className}>
@@ -54,11 +50,13 @@ function PickerWrapper({ children, className }: { children: React.ReactNode; cla
 export const BoardCardContent = memo(function BoardCardContent({
   issue,
   editable = false,
+  href,
   childProgress,
   project,
 }: {
   issue: Issue;
   editable?: boolean;
+  href?: string;
   childProgress?: ChildProgress;
   project?: Project;
 }) {
@@ -190,7 +188,16 @@ export const BoardCardContent = memo(function BoardCardContent({
 
       {/* Row 2: Title */}
       <p className="mt-1 text-body font-medium leading-snug line-clamp-2">
-        {issue.title}
+        {href ? (
+          <AppLink
+            href={href}
+            newTabTitle={issue.identifier}
+            aria-label={`${issue.identifier} ${issue.title}`}
+            className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {issue.title}
+          </AppLink>
+        ) : issue.title}
       </p>
 
       {showDescription && (() => {
@@ -249,7 +256,7 @@ export const BoardCardContent = memo(function BoardCardContent({
                       trigger={
                         <span className="flex items-center gap-1 text-caption text-muted-foreground">
                           <CalendarClock className="size-3" />
-                          {formatDate(issue.start_date!)}
+                          <IssueCalendarDate value={issue.start_date!} />
                         </span>
                       }
                     />
@@ -257,7 +264,7 @@ export const BoardCardContent = memo(function BoardCardContent({
                 ) : (
                   <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
                     <CalendarClock className="size-3" />
-                    {formatDate(issue.start_date!)}
+                    <IssueCalendarDate value={issue.start_date!} />
                   </span>
                 )
               )}
@@ -276,7 +283,7 @@ export const BoardCardContent = memo(function BoardCardContent({
                           }`}
                         >
                           <CalendarDays className="size-3" />
-                          {formatDate(issue.due_date!)}
+                          <IssueCalendarDate value={issue.due_date!} />
                         </span>
                       }
                     />
@@ -290,7 +297,7 @@ export const BoardCardContent = memo(function BoardCardContent({
                     }`}
                   >
                     <CalendarDays className="size-3" />
-                    {formatDate(issue.due_date!)}
+                    <IssueCalendarDate value={issue.due_date!} />
                   </span>
                 )
               )}
@@ -362,18 +369,13 @@ export const DraggableBoardCard = memo(function DraggableBoardCard({
         {...listeners}
         className={`group/card relative ${isDragging ? "opacity-30" : ""}`}
       >
-        <AppLink
+        <BoardCardContent
           href={p.issueDetail(issue.id)}
-          newTabTitle={issue.identifier}
-          className={`group block transition-colors ${isDragging ? "pointer-events-none" : ""}`}
-        >
-          <BoardCardContent
-            issue={issue}
-            editable
-            childProgress={childProgress}
-            project={project}
-          />
-        </AppLink>
+          issue={issue}
+          editable
+          childProgress={childProgress}
+          project={project}
+        />
         {reorder && (
           <div className="absolute right-1 top-1 rounded-md bg-surface opacity-100 [@media(hover:hover)]:opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100">
             <ReorderControls id={issue.id} name={issue.identifier} {...reorder} />

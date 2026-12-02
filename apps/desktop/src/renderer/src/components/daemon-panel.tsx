@@ -3,6 +3,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
 import {
   ArrowDown,
   Copy as CopyIcon,
+  ChevronRight,
   Search,
   Server,
   Trash2,
@@ -457,6 +459,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 text-caption transition-colors hover:bg-accent",
         active
@@ -503,6 +506,8 @@ function LogLineRow({
   onToggle: () => void;
   search: string;
 }) {
+  const fieldsId = useId();
+  const { t } = useT("desktop");
   const fieldEntries = Object.entries(line.fields);
   const hasFields = fieldEntries.length > 0;
 
@@ -517,20 +522,26 @@ function LogLineRow({
   }
 
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-2 rounded px-2 py-0.5 hover:bg-accent/30",
-        hasFields && "cursor-pointer",
-      )}
-      onClick={hasFields ? onToggle : undefined}
-    >
+    <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-2 rounded px-2 py-0.5 hover:bg-accent/30">
       <span className="shrink-0 tabular-nums text-muted-foreground">
         {line.timestamp}
       </span>
       <LevelBadge level={line.level} />
       <div className="min-w-0">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="break-words">{highlight(line.message, search)}</span>
+          {hasFields ? (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-controls={fieldsId}
+              aria-label={t(($) => $.daemon_logs.fields, { message: line.message })}
+              className="inline-flex min-w-0 items-baseline gap-1 rounded-sm text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight aria-hidden className={cn("size-3 shrink-0 self-center", expanded && "rotate-90")} />
+              <span className="min-w-0 break-words">{highlight(line.message, search)}</span>
+            </button>
+          ) : <span className="break-words">{highlight(line.message, search)}</span>}
           {hasFields && !expanded && (
             <span className="min-w-0 truncate text-muted-foreground">
               {fieldEntries
@@ -539,11 +550,11 @@ function LogLineRow({
             </span>
           )}
         </div>
-        {expanded && hasFields && (
-          <div className="ml-1 mt-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-muted-foreground">
+        {hasFields && (
+          <div id={fieldsId} hidden={!expanded} className={cn("ml-1 mt-1 grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-muted-foreground", expanded && "grid")}>
             {fieldEntries.map(([k, v]) => (
               <Fragment key={k}>
-                <span className="text-muted-foreground">{k}</span>
+                <span className="break-all text-muted-foreground">{k}</span>
                 <span className="break-all text-foreground">{v}</span>
               </Fragment>
             ))}
@@ -588,6 +599,7 @@ function GroupRows({
         <button
           type="button"
           onClick={onToggle}
+          aria-expanded={false}
           className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 bg-muted/30 px-2 py-0.5 text-micro italic text-muted-foreground hover:bg-muted/60 hover:text-foreground"
         >
           <span>···</span>
@@ -624,6 +636,7 @@ function GroupRows({
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded
         className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 px-2 py-0.5 text-micro italic text-muted-foreground hover:text-foreground"
       >
         <span>···</span>

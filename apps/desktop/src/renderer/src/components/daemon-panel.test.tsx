@@ -99,6 +99,21 @@ describe("DaemonPanel language selection", () => {
     expect(screen.getByText("显示 0 行，共 0 行")).toBeInTheDocument();
   });
 
+  it("exposes filter state and associates a focusable disclosure with full log fields", () => {
+    render(panel());
+    act(() => receiveLog("12:00:00.000 INF task completed component=daemon"));
+    const toggle = screen.getByRole("button", { name: "Log fields for task completed", expanded: false });
+    toggle.focus();
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toHaveTextContent("componentdaemon");
+    const level = screen.getByRole("button", { name: "INFO1", pressed: true });
+    fireEvent.click(level);
+    expect(level).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).not.toBeInTheDocument();
+  });
+
   it("localizes the search empty state", () => {
     render(panel("zh-Hans"));
     act(() => receiveLog("12:00:00.000 INF task completed"));

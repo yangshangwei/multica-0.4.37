@@ -27,6 +27,12 @@
     "link_copied": "Link copied",
     "copied_identifier": "Copied {{identifier}}"
   },
+  "failure": {
+    "both": "Issue and project search failed.",
+    "issues": "Issue search failed.",
+    "projects": "Project search failed.",
+    "retry": "Retry"
+  },
   "empty": {
     "no_results": "No results found.",
     "type_to_search": "Type to search issues and projects"

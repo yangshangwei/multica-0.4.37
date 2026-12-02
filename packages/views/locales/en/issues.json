@@ -554,6 +554,10 @@
       "submit": "Submit completion",
       "authorize": "Authorize this version"
     },
+    "description_saving": "Saving…",
+    "description_only_in_window": "This draft is only in this window. Save or copy it before closing or reloading.",
+    "description_unsaved": "Changes not saved",
+    "description_saved": "Saved",
     "description_label": "Issue description"
   },
   "timeline": {

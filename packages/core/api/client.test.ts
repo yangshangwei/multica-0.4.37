@@ -2,6 +2,7 @@ import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthStore } from "../auth";
 import { configStore } from "../config";
+import { setCurrentWorkspace } from "../platform/workspace-storage";
 import type { StorageAdapter, User } from "../types";
 import { ApiClient, ApiError, CHAT_DRAFT_RESTORE_CAPABILITY, clientErrorMessage } from "./client";
 import { EMPTY_AUTOPILOT, EMPTY_PLUGIN_PACKAGE_LIST, EMPTY_PLUGIN_PREVIEW, EMPTY_PLUGIN_SURFACE_LAUNCH } from "./schemas";
@@ -98,6 +99,22 @@ describe("ApiClient edit guards", () => {
       content: "Latest",
       content_base: "Original",
     });
+  });
+
+  it("pins a queued issue write to its original workspace after navigation", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _options?: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetchMock));
+    const client = new ApiClient("https://api.example.test");
+    setCurrentWorkspace("new-workspace", "new-id");
+    try {
+      await client.updateIssue("issue-1", { description: "saved text", description_base: "" }, { workspaceId: "original-workspace" });
+    } finally {
+      setCurrentWorkspace(null, null);
+    }
+    const request = fetchMock.mock.calls[0]?.[1];
+    const headers = new Headers(request?.headers);
+    expect(headers.get("X-Workspace-ID")).toBe("original-workspace");
+    expect(headers.get("X-Workspace-Slug")).toBe("");
   });
 
   it("accepts an older issue response without revision and rejects a malformed revision", async () => {

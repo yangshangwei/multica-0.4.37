@@ -5,6 +5,7 @@
     "reorder_hint": "按 Alt+Shift+左方向键或 Alt+Shift+右方向键移动此标签页，也可以使用右键菜单中的向左移动或向右移动。",
     "open_new_window": "在新窗口打开",
     "pin": "固定标签页",
+    "pinned_title": "{{title}}（已固定）",
     "unpin": "取消固定标签页",
     "close": "关闭标签页",
     "close_others": "关闭其他标签页"
@@ -54,6 +55,7 @@
     "copy": "复制",
     "clear": "清空",
     "copied_other": "已复制 {{count}} 行日志",
+    "fields": "日志字段：{{message}}",
     "copy_failed": "复制失败",
     "showing": "显示 {{visible}} 行，共 {{total}} 行",
     "buffer_full": "（缓冲区已满）",

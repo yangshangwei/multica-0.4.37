@@ -77,7 +77,7 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "使用文档", exact: true })).toBeFocused();
-    for (const name of ["变更说明", "意见反馈", "桌面端版本 0.4.40-test"]) {
+    for (const name of ["变更说明", "意见反馈", "侧边栏宽度", "桌面端版本 0.4.40-test"]) {
       await page.keyboard.press("ArrowDown");
       await expect(menu.getByRole("menuitem", { name, exact: true })).toBeFocused();
     }

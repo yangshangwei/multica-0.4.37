@@ -5,6 +5,7 @@
     "reorder_hint": "Press Alt+Shift+Left Arrow or Alt+Shift+Right Arrow to move this tab. You can also use Move left or Move right in its context menu.",
     "open_new_window": "Open as new window",
     "pin": "Pin tab",
+    "pinned_title": "{{title}} (pinned)",
     "unpin": "Unpin tab",
     "close": "Close tab",
     "close_others": "Close other tabs"
@@ -57,6 +58,7 @@
     "clear": "Clear",
     "copied_one": "Copied {{count}} line",
     "copied_other": "Copied {{count}} lines",
+    "fields": "Log fields for {{message}}",
     "copy_failed": "Failed to copy",
     "showing": "Showing {{visible}} of {{total}}",
     "buffer_full": "(buffer full)",

@@ -220,3 +220,21 @@ return <RetainedRows projects={query.data ?? []} refreshError={query.isError} />
 Keep the recovery notice outside retained row/editor identity; don't key it by
 revision/error state. Use existing collection primitives rather than inventing
 the illustrative components above.
+
+### Desktop core audit recovery contracts
+
+- Keep issue description drafts until the server accepts the submitted body.
+  Scope each stored record by endpoint, viewer, workspace and issue. A quota
+  error still allows online saves; label a memory-only draft before the user
+  closes or refreshes the window. Fence late completions across session cleanup.
+- Treat malformed search responses as category failures. Keep successful
+  categories on retry and disable stale rows when the keyword changes.
+- Preview inbox batch counts in visible-list units before applying filters.
+  Report affected notification rows after the write. Undo uses the server's
+  receipt scoped to the viewer and workspace, never a replay of group restores.
+- A desktop update's status, progress, ready notification and explicit install
+  must belong to the current feed. Reopening settings reads the main-process
+  snapshot. Editing an endpoint invalidates its pending connection test.
+- Use sibling actions for a board title and its pickers, and for desktop tab
+  navigation, pin and close. Format issue calendar days in UTC using the
+  active UI locale. Keyboard focus must expose the full tab title and controls.

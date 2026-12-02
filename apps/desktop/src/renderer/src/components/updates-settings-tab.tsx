@@ -5,25 +5,30 @@ import { Switch } from "@multica/ui/components/ui/switch";
 import { useT } from "@multica/views/i18n";
 import { SettingsCard, SettingsRow, SettingsTab } from "@multica/views/settings";
 import { toast } from "sonner";
-
-type CheckState =
-  | { status: "idle" }
-  | { status: "checking" }
-  | { status: "up-to-date" }
-  | { status: "available"; latestVersion: string }
-  | { status: "error"; message: string };
+import type { UpdateStatus } from "../../../shared/updater-types";
 
 export function UpdatesSettingsTab() {
   const { t } = useT("settings");
-  const [state, setState] = useState<CheckState>({ status: "idle" });
+  const [state, setState] = useState<UpdateStatus>({ status: "idle" });
   const [automaticUpdates, setAutomaticUpdates] = useState(true);
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
   const checkingRef = useRef(false);
+  const statusRevision = useRef(0);
   const currentVersion = window.desktopAPI.appInfo.version;
 
   useEffect(() => {
     let mounted = true;
+    const revision = statusRevision.current;
+    const unsubscribe = window.updater.onStatus((snapshot) => {
+      statusRevision.current += 1;
+      setState(snapshot);
+    });
+    void window.updater.getStatus().then((snapshot) => {
+      if (mounted && revision === statusRevision.current) setState(snapshot);
+    }).catch(() => {
+      // A manual check can still recover if this initial IPC request fails.
+    });
     void window.updater
       .getPreferences()
       .then((preferences) => {
@@ -39,6 +44,7 @@ export function UpdatesSettingsTab() {
 
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -62,26 +68,38 @@ export function UpdatesSettingsTab() {
 
   const handleCheck = useCallback(async () => {
     // aria-disabled preserves native focus, so also guard synchronous activation.
-    if (checkingRef.current) return;
+    if (checkingRef.current || state.status === "checking" || state.status === "downloading") return;
+    if (state.status === "ready") {
+      try {
+        await window.updater.installUpdate();
+      } catch {
+        toast.error(t(($) => $.desktop.updates.restart_failed));
+      }
+      return;
+    }
     checkingRef.current = true;
+    statusRevision.current += 1;
     setState({ status: "checking" });
     try {
       const result = await window.updater.checkForUpdates();
       if (!result.ok) {
-        setState({ status: "error", message: result.error });
+        setState((current) => current.status === "checking" ? { status: "error", message: result.error } : current);
         return;
       }
-      setState(
-        result.available
-          ? { status: "available", latestVersion: result.latestVersion }
-          : { status: "up-to-date" },
-      );
+      setState((current) => {
+        if (current.status !== "checking") return current;
+        return result.available
+          ? { status: "downloading", version: result.latestVersion }
+          : { status: "up-to-date" };
+      });
     } catch {
-      setState({ status: "error", message: t(($) => $.desktop.updates.check_failed) });
+      setState((current) => current.status === "checking"
+        ? { status: "error", message: t(($) => $.desktop.updates.check_failed) }
+        : current);
     } finally {
       checkingRef.current = false;
     }
-  }, [t]);
+  }, [state, t]);
 
   return (
     <SettingsTab
@@ -114,26 +132,30 @@ export function UpdatesSettingsTab() {
             <>
               <p>{t(($) => $.desktop.updates.check_section_description)}</p>
               <div role="status" aria-live="polite" aria-atomic="true">
-              {state.status === "up-to-date" && (
-                <p className="mt-2 inline-flex items-center gap-1.5">
-                  <Check className="size-3.5 text-success" />
-                  {t(($) => $.desktop.updates.up_to_date)}
-                </p>
-              )}
-              {state.status === "available" && (
-                <p className="mt-2 inline-flex items-center gap-1.5">
-                  <ArrowDownToLine className="size-3.5 text-primary" />
-                  {t(($) => $.desktop.updates.downloading, {
-                    version: state.latestVersion,
-                  })}
-                </p>
-              )}
-              {state.status === "error" && (
-                <p className="mt-2 inline-flex items-center gap-1.5 text-destructive">
-                  <AlertCircle className="size-3.5" />
-                  {state.message}
-                </p>
-              )}
+                {state.status === "up-to-date" && (
+                  <p className="mt-2 inline-flex items-center gap-1.5">
+                    <Check className="size-3.5 text-success" />
+                    {t(($) => $.desktop.updates.up_to_date)}
+                  </p>
+                )}
+                {state.status === "downloading" && (
+                  <p className="mt-2 inline-flex items-center gap-1.5">
+                    <ArrowDownToLine className="size-3.5 text-primary" />
+                    {t(($) => $.desktop.updates.downloading, {
+                      version: state.version,
+                    })}
+                    {state.percent !== undefined && <span className="tabular-nums">{state.percent}%</span>}
+                  </p>
+                )}
+                {state.status === "ready" && (
+                  <p className="mt-2">{t(($) => $.desktop.updates.ready, { version: state.version })}</p>
+                )}
+                {state.status === "error" && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-destructive">
+                    <AlertCircle className="size-3.5" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{state.message}</span>
+                  </p>
+                )}
               </div>
             </>
           }
@@ -143,7 +165,7 @@ export function UpdatesSettingsTab() {
             size="sm"
             className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={handleCheck}
-            aria-disabled={state.status === "checking"}
+            aria-disabled={state.status === "checking" || state.status === "downloading"}
           >
             {state.status === "checking" ? (
               <>
@@ -151,7 +173,9 @@ export function UpdatesSettingsTab() {
                 {t(($) => $.desktop.updates.checking)}
               </>
             ) : (
-              t(($) => $.desktop.updates.check_now)
+              state.status === "ready" ? t(($) => $.desktop.updates.restart)
+              : state.status === "error" ? t(($) => $.desktop.updates.retry)
+              : t(($) => $.desktop.updates.check_now)
             )}
           </Button>
         </SettingsRow>

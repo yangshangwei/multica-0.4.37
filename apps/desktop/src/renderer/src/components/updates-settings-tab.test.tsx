@@ -3,6 +3,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 const mocks = vi.hoisted(() => ({
   getPreferences: vi.fn(),
+  getStatus: vi.fn(),
+  onStatus: vi.fn(),
+  installUpdate: vi.fn(),
   setAutomaticUpdates: vi.fn(),
   checkForUpdates: vi.fn(),
   toastSuccess: vi.fn(),
@@ -24,6 +27,9 @@ const translations = {
       up_to_date: "Up to date",
       downloading: "Downloading v{{version}}",
       check_now: "Check now",
+      retry: "Retry",
+      restart: "Restart and install",
+      ready: "v{{version}} is ready to install.",
       checking: "Checking",
       check_failed: "Could not check for updates. Try again.",
     },
@@ -61,6 +67,9 @@ describe("UpdatesSettingsTab", () => {
     });
     mocks.setAutomaticUpdates.mockReset();
     mocks.checkForUpdates.mockReset();
+    mocks.getStatus.mockReset().mockResolvedValue({ status: "idle" });
+    mocks.onStatus.mockReset().mockReturnValue(vi.fn());
+    mocks.installUpdate.mockReset();
     mocks.toastSuccess.mockReset();
     mocks.toastError.mockReset();
 
@@ -72,6 +81,9 @@ describe("UpdatesSettingsTab", () => {
       configurable: true,
       value: {
         getPreferences: mocks.getPreferences,
+        getStatus: mocks.getStatus,
+        onStatus: mocks.onStatus,
+        installUpdate: mocks.installUpdate,
         setAutomaticUpdates: mocks.setAutomaticUpdates,
         checkForUpdates: mocks.checkForUpdates,
       },
@@ -163,6 +175,31 @@ describe("UpdatesSettingsTab", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Up to date");
     expect(nextAction).toHaveFocus();
+  });
+
+  it("keeps a newer download event over a delayed snapshot and manual response, then retries and recovers ready on reopen", async () => {
+    let snapshot!: (value: unknown) => void;
+    let checked!: (value: unknown) => void;
+    mocks.getStatus.mockReturnValueOnce(new Promise((resolve) => { snapshot = resolve; }));
+    mocks.checkForUpdates.mockReturnValueOnce(new Promise((resolve) => { checked = resolve; }));
+    const { unmount } = render(<UpdatesSettingsTab />);
+    const send = mocks.onStatus.mock.calls[0][0];
+    fireEvent.click(screen.getByRole("button", { name: "Check now" }));
+    act(() => send({ status: "downloading", version: "2", percent: 45 }));
+    await act(async () => snapshot({ status: "idle" }));
+    expect(screen.getByRole("status")).toHaveTextContent("45%");
+    act(() => send({ status: "error", message: "Connection lost" }));
+    await act(async () => checked({ ok: true, available: true, latestVersion: "2" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Connection lost");
+    mocks.checkForUpdates.mockResolvedValueOnce({ ok: true, available: true, latestVersion: "2" });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloading v2"));
+    unmount();
+
+    mocks.getStatus.mockResolvedValueOnce({ status: "ready", version: "2" });
+    render(<UpdatesSettingsTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Restart and install" }));
+    expect(mocks.installUpdate).toHaveBeenCalledOnce();
   });
 
   it("announces an IPC failure and enables another manual check", async () => {

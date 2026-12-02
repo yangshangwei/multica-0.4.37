@@ -3,6 +3,7 @@ import { app, type BrowserWindow, ipcMain } from "electron";
 import type {
   ManualUpdateCheckResult,
   UpdaterPreferences,
+  UpdateStatus,
 } from "../shared/updater-types";
 import {
   DEFAULT_UPDATER_PREFERENCES,
@@ -73,6 +74,7 @@ const STARTUP_CHECK_DELAY_MS = 5_000;
 const PERIODIC_CHECK_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
 type RendererChannel =
+  | "updater:status"
   | "updater:update-available"
   | "updater:download-progress"
   | "updater:update-downloaded";
@@ -98,58 +100,6 @@ function sendToLiveRenderer(
   }
 }
 
-// Single-flight guard around checkForUpdates(). With autoDownload=true the
-// startup, periodic, and manual triggers can all kick off downloads, and
-// overlapping calls have caused duplicate download warnings in the past
-// (see electronjs.org/docs/latest/api/auto-updater). Coalesce concurrent
-// callers onto the same in-flight promise.
-let inFlightCheck: Promise<unknown> | null = null;
-let inFlightUpdateUrl: string | undefined;
-let inFlightDownload: { updateUrl: string | undefined; promise: Promise<unknown> } | null = null;
-function checkForUpdatesOnce(
-  updateUrl: string | undefined,
-  shouldCheck: () => boolean = () => true,
-): Promise<unknown> {
-  if (!shouldCheck()) return Promise.resolve(null);
-  if (inFlightCheck) {
-    if (inFlightUpdateUrl === updateUrl) return inFlightCheck;
-    return inFlightCheck.catch(() => {}).then(() => checkForUpdatesOnce(updateUrl, shouldCheck));
-  }
-  // electron-updater also coalesces downloads. Finish the old source before
-  // changing its provider so a new-source check cannot reuse an old download.
-  if (inFlightDownload && inFlightDownload.updateUrl !== updateUrl) {
-    return inFlightDownload.promise.then(() => checkForUpdatesOnce(updateUrl, shouldCheck));
-  }
-  if (updateUrl) autoUpdater.setFeedURL({ provider: "generic", url: updateUrl });
-  inFlightUpdateUrl = updateUrl;
-  const p = autoUpdater
-    .checkForUpdates()
-    .then((result) => {
-      // checkForUpdates resolves as soon as metadata is fetched; the actual
-      // download (when autoDownload=true) is exposed on result.downloadPromise.
-      // Without a handler a download failure becomes an unhandled rejection
-      // in the main process — Node may terminate it on future versions.
-      const downloadPromise = (result as { downloadPromise?: Promise<unknown> } | null)?.downloadPromise;
-      if (downloadPromise) {
-        const download = {
-          updateUrl,
-          promise: downloadPromise.catch((err) => {
-            console.error("Failed to download update:", err);
-          }).finally(() => {
-            if (inFlightDownload === download) inFlightDownload = null;
-          }),
-        };
-        inFlightDownload = download;
-      }
-      return result;
-    })
-    .finally(() => {
-      if (inFlightCheck === p) inFlightCheck = null;
-    });
-  inFlightCheck = p;
-  return p;
-}
-
 export interface AutoUpdaterOptions {
   // Read the current config before every check so first-time setup applies
   // without restarting. An undefined result blocks checks until setup succeeds.
@@ -161,10 +111,75 @@ export function setupAutoUpdater(
   options: AutoUpdaterOptions = {},
 ): void {
   const initialUpdateUrl = options.getUpdateUrl?.();
+  let status: UpdateStatus = { status: "idle" };
+  let statusUpdateUrl = initialUpdateUrl;
+  const currentStatus = (): UpdateStatus =>
+    statusUpdateUrl === options.getUpdateUrl?.() ? status : { status: "idle" };
+  const publish = (next: UpdateStatus) => {
+    status = next;
+    statusUpdateUrl = options.getUpdateUrl?.();
+    sendToLiveRenderer(getMainWindow(), "updater:status", next);
+  };
+  ipcMain.handle("updater:get-status", currentStatus);
   if (initialUpdateUrl) {
     // Generic feeds retain the architecture-specific channel chosen above.
     autoUpdater.setFeedURL({ provider: "generic", url: initialUpdateUrl });
   }
+  // Single-flight guard around checkForUpdates(). With autoDownload=true the
+  // startup, periodic, and manual triggers can all kick off downloads, and
+  // overlapping calls have caused duplicate download warnings in the past
+  // (see electronjs.org/docs/latest/api/auto-updater). Coalesce concurrent
+  // callers onto the same in-flight promise.
+  let inFlightCheck: Promise<unknown> | null = null;
+  let inFlightUpdateUrl = initialUpdateUrl;
+  let inFlightDownload: { updateUrl: string | undefined; promise: Promise<unknown> } | null = null;
+  function checkForUpdatesOnce(
+    updateUrl: string | undefined,
+    shouldCheck: () => boolean = () => true,
+  ): Promise<unknown> {
+    if (!shouldCheck()) return Promise.resolve(null);
+    if (inFlightCheck) {
+      if (inFlightUpdateUrl === updateUrl) return inFlightCheck;
+      return inFlightCheck.catch(() => {}).then(() => checkForUpdatesOnce(updateUrl, shouldCheck));
+    }
+    // electron-updater also coalesces downloads. Finish the old source before
+    // changing its provider so a new-source check cannot reuse an old download.
+    if (inFlightDownload && inFlightDownload.updateUrl !== updateUrl) {
+      return inFlightDownload.promise.then(() => checkForUpdatesOnce(updateUrl, shouldCheck));
+    }
+    if (updateUrl) autoUpdater.setFeedURL({ provider: "generic", url: updateUrl });
+    inFlightUpdateUrl = updateUrl;
+    const p = autoUpdater
+      .checkForUpdates()
+      .then((result) => {
+        // checkForUpdates resolves as soon as metadata is fetched; the actual
+        // download (when autoDownload=true) is exposed on result.downloadPromise.
+        // Without a handler a download failure becomes an unhandled rejection
+        // in the main process — Node may terminate it on future versions.
+        const downloadPromise = (result as { downloadPromise?: Promise<unknown> } | null)?.downloadPromise;
+        if (downloadPromise) {
+          const download = {
+            updateUrl,
+            promise: downloadPromise.catch((err) => {
+              if (updateUrl === options.getUpdateUrl?.() && currentStatus().status === "downloading") {
+                publish({ status: "error", message: err instanceof Error ? err.message : String(err) });
+              }
+              console.error("Failed to download update:", err);
+            }).finally(() => {
+              if (inFlightDownload === download) inFlightDownload = null;
+            }),
+          };
+          inFlightDownload = download;
+        }
+        return result;
+      })
+      .finally(() => {
+        if (inFlightCheck === p) inFlightCheck = null;
+      });
+    inFlightCheck = p;
+    return p;
+  }
+
   const preferencesFilePath = updaterPreferencesPath(app.getPath("userData"));
   let automaticUpdatesEnabled =
     DEFAULT_UPDATER_PREFERENCES.automaticUpdates;
@@ -228,9 +243,24 @@ export function setupAutoUpdater(
     }
   };
 
+  // electron-updater events carry no feed URL. A new provider is selected only
+  // after the previous check and download settle, so its events belong to the
+  // source actually used for the check, even if the configured server changed.
+  const isCurrentFeed = () => inFlightUpdateUrl === options.getUpdateUrl?.();
+  autoUpdater.on("checking-for-update", () => {
+    if (!isCurrentFeed()) return;
+    if (!["ready", "downloading"].includes(currentStatus().status)) publish({ status: "checking" });
+  });
+  autoUpdater.on("update-not-available", () => {
+    if (!isCurrentFeed()) return;
+    if (!["ready", "downloading"].includes(currentStatus().status)) publish({ status: "up-to-date" });
+  });
   autoUpdater.on("update-available", (info) => {
-    // Forwarded for renderer-side state tracking only; the notification UI
-    // does not render an "available" affordance with autoDownload=true.
+    if (!isCurrentFeed()) return;
+    const previous = currentStatus();
+    if (previous.status !== "ready" || previous.version !== info.version) {
+      publish({ status: "downloading", version: info.version });
+    }
     sendToLiveRenderer(getMainWindow(), "updater:update-available", {
       version: info.version,
       releaseNotes: info.releaseNotes,
@@ -238,30 +268,44 @@ export function setupAutoUpdater(
   });
 
   autoUpdater.on("download-progress", (progress) => {
+    if (!isCurrentFeed()) return;
+    const previous = currentStatus();
+    if (previous.status === "downloading" && Number.isFinite(progress.percent)) {
+      const percent = Math.max(0, Math.min(100, Math.floor(progress.percent)));
+      if (previous.percent !== percent) publish({ ...previous, percent });
+    }
     sendToLiveRenderer(getMainWindow(), "updater:download-progress", {
       percent: progress.percent,
     });
   });
 
   autoUpdater.on("update-downloaded", (info: UpdateDownloadedEvent) => {
+    if (!isCurrentFeed()) return;
+    publish({ status: "ready", version: info.version });
     sendToLiveRenderer(getMainWindow(), "updater:update-downloaded", {
       version: info.version,
       releaseNotes: info.releaseNotes,
     });
   });
 
+  autoUpdater.on("update-cancelled", () => {
+    if (isCurrentFeed()) publish({ status: "idle" });
+  });
   autoUpdater.on("error", (err) => {
+    if (!isCurrentFeed()) return;
+    if (currentStatus().status !== "ready") publish({ status: "error", message: err.message });
     console.error("Auto-updater error:", err);
   });
 
   // Retained for IPC back-compat with older renderer bundles. With
   // autoDownload=true the renderer no longer triggers this path.
   ipcMain.handle("updater:download", () => {
+    if (!isCurrentFeed()) return;
     return autoUpdater.downloadUpdate();
   });
 
   ipcMain.handle("updater:install", () => {
-    autoUpdater.quitAndInstall(false, true);
+    if (isCurrentFeed() && currentStatus().status === "ready") autoUpdater.quitAndInstall(false, true);
   });
 
   ipcMain.handle(
@@ -301,15 +345,20 @@ export function setupAutoUpdater(
   );
 
   ipcMain.handle("updater:check", async (): Promise<ManualUpdateCheckResult> => {
+    const updateUrl = options.getUpdateUrl?.();
     try {
-      const updateUrl = options.getUpdateUrl?.();
       if (options.getUpdateUrl && !updateUrl) {
         throw new Error("Configure a server before checking for updates");
       }
-      const result = (await checkForUpdatesOnce(updateUrl)) as
+      const result = (await checkForUpdatesOnce(updateUrl, () => options.getUpdateUrl?.() === updateUrl)) as
         | { updateInfo: { version: string }; isUpdateAvailable?: boolean }
         | null;
+      if (updateUrl !== options.getUpdateUrl?.()) return { ok: false, error: "Update source changed" };
       const currentVersion = app.getVersion();
+      const previous = currentStatus();
+      if (!result && previous.status !== "ready" && previous.status !== "downloading") {
+        publish({ status: "up-to-date" });
+      }
       // Trust electron-updater's own decision rather than re-deriving it from
       // a version-string compare. The two diverge for pre-release channels,
       // staged rollouts, downgrades, and minimum-system-version gates — in
@@ -323,10 +372,12 @@ export function setupAutoUpdater(
         available: result?.isUpdateAvailable ?? false,
       };
     } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
+      const message = err instanceof Error ? err.message : String(err);
+      const previous = currentStatus();
+      if (updateUrl === options.getUpdateUrl?.() && previous.status !== "ready" && (previous.status !== "error" || previous.message !== message)) {
+        publish({ status: "error", message });
+      }
+      return { ok: false, error: message };
     }
   });
 

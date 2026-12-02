@@ -653,7 +653,7 @@ describe("useUpdateIssue — optimistic move keeps every bucketed board in sync"
       expect(updateIssue).toHaveBeenCalledWith("issue-1", {
         description: "local edit",
         description_base: "base",
-      });
+      }, { workspaceId: WS_ID });
     });
     const optimistic = qc.getQueryData<Issue & { description_base?: string }>(detailKey);
     expect(optimistic?.description).toBe("base");

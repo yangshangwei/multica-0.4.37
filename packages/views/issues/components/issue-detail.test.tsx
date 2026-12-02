@@ -8,6 +8,7 @@ import { ApiError } from "@multica/core/api";
 import { issueKeys } from "@multica/core/issues/queries";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { toast } from "sonner";
+import { clearIssueDescriptionDrafts, issueDescriptionDraftKey } from "@multica/core/issues/stores/description-draft-store";
 import { useResolvedExpandStore } from "@multica/core/issues/stores/resolved-expand-store";
 import { createIterationParticipationStore } from "@multica/core/issues/stores/iteration-participation-store";
 import {
@@ -221,6 +222,7 @@ vi.mock("../../editor", async () => ({
     }, [syncedValue]);
     useImperativeHandle(ref, () => ({
       getMarkdown: () => valueRef.current,
+      flushPendingUpdate: () => null,
       clearContent: () => {
         valueRef.current = "";
         dirtyRef.current = false;
@@ -309,6 +311,7 @@ vi.mock("../../projects/components/project-picker", () => ({
 
 // Mock api
 const mockApiObj = vi.hoisted(() => ({
+  getBaseUrl: () => "https://test.invalid",
   getIssue: vi.fn(),
   getIterationCapabilities: vi.fn().mockResolvedValue(null),
   listTimeline: vi.fn().mockResolvedValue([]),
@@ -718,6 +721,7 @@ function hasHighlightedCommentBackground(root: ParentNode | null): boolean {
 describe("IssueDetail (shared)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearIssueDescriptionDrafts();
     navigationState.pathname = "/issues/issue-1";
     navigationState.hash = "";
     navigationParticipation.store = null;
@@ -2150,8 +2154,66 @@ describe("IssueDetail (shared)", () => {
           description: "",
           description_base: "Add JWT auth to the backend",
         }),
+        { workspaceId: "ws-1" },
       );
     });
+  });
+
+  it("retains a draft in this window when disk and network fail and still retries online", async () => {
+    const first = renderIssueDetail();
+    const editor = await screen.findByRole("textbox", { name: "Issue description" });
+    const original = Storage.prototype.setItem;
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (key.startsWith("multica_issue_description_draft:")) throw new DOMException("Storage is full", "QuotaExceededError");
+      original.call(this, key, value);
+    });
+    try {
+      mockApiObj.updateIssue.mockRejectedValueOnce(new Error("Offline"));
+      fireEvent.change(editor, { target: { value: "Window-only text" } });
+      expect(await screen.findByText("Changes not saved")).toBeVisible();
+      expect(mockApiObj.updateIssue).toHaveBeenCalledTimes(1);
+      first.unmount();
+      renderIssueDetail();
+      expect(await screen.findByRole("textbox", { name: "Issue description" })).toHaveValue("Window-only text");
+      expect(screen.getByText(enIssues.detail.description_only_in_window)).toBeVisible();
+      mockApiObj.updateIssue.mockResolvedValueOnce({ ...mockIssue, description: "Window-only text", revision: 4 });
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText("Saved")).toBeVisible();
+      expect(screen.queryByText(enIssues.detail.description_only_in_window)).toBeNull();
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
+  it("restores an unacknowledged description only for its author and clears it after retry", async () => {
+    mockApiObj.updateIssue.mockRejectedValueOnce(new Error("Connection lost"));
+    const first = renderIssueDetail();
+    const editor = await screen.findByRole("textbox", { name: "Issue description" });
+    fireEvent.change(editor, { target: { value: "Offline edits" } });
+    expect(await screen.findByText("Changes not saved")).toBeVisible();
+    first.unmount();
+    const key = issueDescriptionDraftKey(mockApiObj.getBaseUrl(), "user-1", "ws-1", "issue-1");
+    const stored = localStorage.getItem(key);
+    expect(stored).toContain("Offline edits");
+    mockAuthUser.id = "other-user";
+    try {
+      const other = renderIssueDetail();
+      expect(await screen.findByRole("textbox", { name: "Issue description" })).toHaveValue(mockIssue.description);
+      expect(screen.queryByText("Changes not saved")).toBeNull();
+      other.unmount();
+    } finally {
+      mockAuthUser.id = "user-1";
+    }
+
+    renderIssueDetail();
+    expect(await screen.findByRole("textbox", { name: "Issue description" })).toHaveValue("Offline edits");
+    mockApiObj.updateIssue.mockResolvedValueOnce({ ...mockIssue, description: "Offline edits", revision: 4 });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Saved")).toBeVisible();
+    expect(mockApiObj.updateIssue).toHaveBeenLastCalledWith("issue-1", expect.objectContaining({
+      description: "Offline edits", description_base: mockIssue.description,
+    }), { workspaceId: "ws-1" });
+    expect(localStorage.getItem(key)).toBeNull();
   });
 
   it("keeps a description draft visible when its captured content conflicts", async () => {
@@ -2171,6 +2233,7 @@ describe("IssueDetail (shared)", () => {
           description: "My local description",
           description_base: "Add JWT auth to the backend",
         }),
+        { workspaceId: "ws-1" },
       ),
     );
     expect(
@@ -2243,6 +2306,7 @@ describe("IssueDetail (shared)", () => {
         description: "Second local description",
         description_base: "First local description",
       }),
+      { workspaceId: "ws-1" },
     );
   });
 
@@ -2321,6 +2385,7 @@ describe("IssueDetail (shared)", () => {
       2,
       "issue-2",
       expect.objectContaining({ description_base: "Second issue description" }),
+      { workspaceId: "ws-1" },
     );
 
     await act(async () => {
@@ -2496,7 +2561,7 @@ describe("IssueDetail (shared)", () => {
       // Nested own-children progress for child-1 only (header shows 0/2).
       expect(await screen.findByText("1/3")).toBeInTheDocument();
       // Overdue open issue renders its due date in the destructive tone.
-      const due = screen.getByText("Jan 1");
+      const due = screen.getByText("Jan 1, 2020");
       expect(due.closest("span")?.className).toContain("text-destructive");
       // Bare row shows no due date / no progress chip of its own.
       const bareRow = screen.getByText("Ship dashboards").closest("a");
@@ -2528,7 +2593,7 @@ describe("IssueDetail (shared)", () => {
 
       await screen.findByText("Fix login flow");
       expect(screen.queryByText("backend")).not.toBeInTheDocument();
-      expect(screen.queryByText("Jan 1")).not.toBeInTheDocument();
+      expect(screen.queryByText("Jan 1, 2020")).not.toBeInTheDocument();
     });
 
     it("renders opted-in custom property chips on rows that carry a value", async () => {
@@ -2591,7 +2656,7 @@ describe("IssueDetail (shared)", () => {
       renderIssueDetail();
 
       await screen.findByText("Wrapped up");
-      const due = screen.getByText("Jan 1");
+      const due = screen.getByText("Jan 1, 2020");
       expect(due.closest("span")?.className).not.toContain("text-destructive");
       expect(due.closest("span")?.className).toContain("text-muted-foreground");
     });
