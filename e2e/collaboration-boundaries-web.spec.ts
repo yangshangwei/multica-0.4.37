@@ -298,8 +298,9 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     // exists yet, so the external creator cannot accept or self-complete it.
     await openIssuePage(pages.creator!.page, fixture, "source");
     await revealCollaborationDisclosure(pages.creator!.page, "More actions");
-    const creatorActions = ["Comments", "Transfer", "Change status", "Add participant", "Cancel issue", "Edit issue"];
+    const creatorActions = ["Comments", "Transfer", "Change status", "Add participant", "Edit issue"];
     if ((await readIssue(creator, issueId)).source_structure !== undefined) creatorActions.push("Edit source fields", "Change iteration");
+    creatorActions.push("Cancel issue");
     await expect.poll(() => renderedActions(pages.creator!.page)).toEqual(creatorActions);
     await openIssuePage(pages.handler!.page, fixture, "account");
     await revealCollaborationDisclosure(pages.handler!.page, "More actions");

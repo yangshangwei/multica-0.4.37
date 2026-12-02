@@ -1,5 +1,6 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Check, ChevronDown, CircleDot, CornerUpRight, FolderTree, LogOut, MessageSquare, Pencil, Reply, RotateCcw, Send, Undo2, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
 import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition, collaborationKeys, executeCollaborationAction, isCollaborationDenied, parseCollaborationActionDraft, prepareCollaborationAction, useCollaborationPendingDrafts, useCollaborationStatusOptions,
   deriveCollaborationDetailState, collaborationCompletionTarget, useCollaborationDeliveryForm, collaborationCommentWithinByteLimit, collaborationDraftAttachmentsOptions, collaborationAttachmentsOptions,
   CollaborationInformationEstimateSchema, collaborationInformationTextValid,
@@ -8,7 +9,7 @@ import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition,
 import { Button } from "@multica/ui/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@multica/ui/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@multica/ui/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@multica/ui/components/ui/dropdown-menu";
 import { Input } from "@multica/ui/components/ui/input";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Textarea } from "@multica/ui/components/ui/textarea";
@@ -34,6 +35,13 @@ import { CollaborationCompletionAuthorization, type CompletionAuthorizationSelec
 import { CollaborationInformationBlock, CollaborationInformationFields, CollaborationInformationRepairBasis as InformationRepairBasisFields } from "./information-block";
 
 type ActionName = CollaborationAction["action"];
+type SecondaryAction = Exclude<ActionName, "remove" | "cancel">;
+const secondaryIcons: Record<SecondaryAction, LucideIcon> = {
+  request_information: MessageSquare, transfer: CornerUpRight, invite: UserRoundPlus,
+  return_information: Reply, repair_information: Wrench, submit_acceptance: Send, return_acceptance: Undo2,
+  change_status: CircleDot, complete: Check, reopen: RotateCcw, leave: LogOut,
+  edit: Pencil, edit_source_structure: FolderTree, change_iteration: CalendarDays,
+};
 type RepairObservation = Pick<CollaborationInformationRepairContext, "context_version" | "active_request_id"> & { status_options_version: string };
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
@@ -85,19 +93,37 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const busy = apply.isPending || formBusy;
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
-  const actions: [ActionName, boolean][] = [["invite", issue.capabilities.invite], ["transfer", issue.capabilities.transfer],
-    ["request_information", issue.capabilities.request_information], ["return_information", issue.capabilities.return_information], ["submit_acceptance", issue.capabilities.submit_acceptance],
-    ["repair_information", state.primary === "repair_information" || state.secondary.includes("repair_information")],
-    ["return_acceptance", issue.capabilities.return_acceptance === true],
-    ["change_status", issue.capabilities.change_status], ["complete", issue.capabilities.complete && (state.canAccept || state.canSelfComplete)], ["cancel", issue.capabilities.cancel], ["reopen", issue.capabilities.reopen],
-    ["leave", issue.capabilities.leave], ["edit", issue.capabilities.edit],
-    ["edit_source_structure", issue.capabilities.edit_source_structure && issue.source_structure !== undefined],
-    ["change_iteration", issue.capabilities.edit_source_structure && issue.source_structure !== undefined]];
+  const actionGroups: [ActionName, boolean][][] = [
+    [
+      ["invite", issue.capabilities.invite],
+      ["transfer", issue.capabilities.transfer],
+      ["request_information", issue.capabilities.request_information],
+      ["return_information", issue.capabilities.return_information],
+      ["submit_acceptance", issue.capabilities.submit_acceptance],
+      ["repair_information", state.primary === "repair_information" || state.secondary.includes("repair_information")],
+      ["return_acceptance", issue.capabilities.return_acceptance === true],
+      ["complete", issue.capabilities.complete && (state.canAccept || state.canSelfComplete)],
+      ["leave", issue.capabilities.leave],
+    ],
+    [
+      ["edit", issue.capabilities.edit],
+      ["edit_source_structure", issue.capabilities.edit_source_structure && issue.source_structure !== undefined],
+      ["change_iteration", issue.capabilities.edit_source_structure && issue.source_structure !== undefined],
+      ["change_status", issue.capabilities.change_status],
+      ["reopen", issue.capabilities.reopen],
+    ],
+    [["cancel", issue.capabilities.cancel]],
+  ];
   const allowed = new Set([state.primary, ...state.secondary]);
-  const available = actions.filter(([action, permitted]) => permitted === true && issue.write_context && allowed.has(action)).map(([action]) => action);
+  const availableGroups = actionGroups.map((group) => group
+    .filter(([action, permitted]) => permitted === true && issue.write_context && allowed.has(action))
+    .map(([action]) => action));
+  const available = availableGroups.flat();
   const primary = state.primary !== "discuss" && state.primary !== null && available.includes(state.primary) ? state.primary : null;
-  const secondary = state.secondary.filter((action): action is ActionName => action !== "discuss" && available.includes(action)).slice(0, 2);
-  const more = available.filter((action) => action !== primary && !secondary.includes(action));
+  const secondary = state.secondary.filter((action): action is SecondaryAction =>
+    action !== "discuss" && action !== "remove" && action !== "cancel" && available.includes(action)).slice(0, 2);
+  const inlineActions = new Set<ActionName | null>([primary, ...secondary]);
+  const moreGroups = availableGroups.map((group) => group.filter((action) => !inlineActions.has(action))).filter((group) => group.length > 0);
   const formLocked = apply.isPending || drafts.actions.length > 0 || drafts.error;
   const locked = formLocked || formBusy;
   const startingWork = selected === "change_status" && state.primary === "change_status" && ["backlog", "todo"].includes(issue.status_category) && initialAction === undefined;
@@ -178,17 +204,31 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
           </AlertDialogContent>
         </AlertDialog>;
   return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className="space-y-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
-    <div className="flex min-w-0 flex-wrap items-start gap-2">
-      {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
-      {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
-      {secondary.map((action) => <Button key={action} variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(action, event.currentTarget)}>{actionLabel(action)}</Button>)}
-      {more.length > 0 && <DropdownMenu>
-        <DropdownMenuTrigger ref={menuTrigger} disabled={locked} render={<Button variant="ghost" className="pointer-coarse:min-h-11" />}>{t(($) => $.delivery.more)}</DropdownMenuTrigger>
-        <DropdownMenuContent finalFocus={() => selection ? false : menuTrigger.current}>
-          {more.map((action) => <DropdownMenuItem key={action} disabled={locked} className="max-w-80 whitespace-normal pointer-coarse:min-h-11" onClick={() => select(action, menuTrigger.current)}>{actionLabel(action)}</DropdownMenuItem>)}
-        </DropdownMenuContent>
-      </DropdownMenu>}
+    <div className="@container/workflow min-w-0 rounded-lg border border-surface-border bg-muted/50">
+      <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
+        <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
+        {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
+        {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
+      </div>
+      {(secondary.length > 0 || moreGroups.length > 0) && <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-surface-border px-2 py-1">
+        {secondary.map((action) => {
+          const Icon = secondaryIcons[action];
+          return <Button key={action} variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(action, event.currentTarget)}>
+            <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />{actionLabel(action)}
+          </Button>;
+        })}
+        {moreGroups.length > 0 && <DropdownMenu>
+          <DropdownMenuTrigger ref={menuTrigger} disabled={locked} render={<Button variant="ghost" className="ms-auto pointer-coarse:min-h-11" />}>
+            {t(($) => $.delivery.more)}<ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" finalFocus={() => selection ? false : menuTrigger.current}>
+            {moreGroups.map((group, index) => <Fragment key={group[0]}>
+              {index > 0 && <DropdownMenuSeparator />}
+              {group.map((action) => <DropdownMenuItem key={action} disabled={locked} variant={action === "cancel" ? "destructive" : "default"} className="max-w-80 whitespace-normal pointer-coarse:min-h-11" onClick={() => select(action, menuTrigger.current)}>{actionLabel(action)}</DropdownMenuItem>)}
+            </Fragment>)}
+          </DropdownMenuContent>
+        </DropdownMenu>}
+      </div>}
     </div>
     {discussion && <CollaborationDiscussionNotice summary={discussion} />}
     <CollaborationParticipants key={issue.id} scope={scope} issue={issue} locked={locked} submit={async (draft) => {

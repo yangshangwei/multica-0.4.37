@@ -545,6 +545,19 @@ it("localizes the information return fallback and selection in Chinese", async (
 });
 
 
+it("keeps cancellation in More actions when it is the only secondary action", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
+  const source = { ...issue, capabilities: { ...issue.capabilities, change_status: false, transfer: false, invite: false, edit: false, remove_participants: false } };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
+  expect(screen.queryByRole("button", { name: "Cancel issue" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem")).toHaveLength(1);
+  expect(within(menu).getByRole("menuitem", { name: "Cancel issue" })).toBeVisible();
+  expect(within(menu).queryByRole("separator")).not.toBeInTheDocument();
+});
+
 it("opens a menu action in one dialog and restores the persistent menu trigger on Escape", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
@@ -553,6 +566,9 @@ it("opens a menu action in one dialog and restores the persistent menu trigger o
   const trigger = screen.getByRole("button", { name: "More actions" });
   trigger.focus();
   await user.keyboard("{Enter}");
+  const items = await screen.findAllByRole("menuitem");
+  expect(items.at(-1)).toHaveAccessibleName("Cancel issue");
+  expect(items.at(-1)?.previousElementSibling).toHaveAttribute("role", "separator");
   await user.click(await screen.findByRole("menuitem", { name: "Edit issue" }));
   expect(await screen.findByRole("dialog", { name: "Edit issue" })).toBeVisible();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
