@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCommentDraftStore } from "./comment-draft-store";
 import { setCurrentWorkspace } from "../../platform/workspace-storage";
 import type { Attachment } from "../../types";
@@ -50,6 +50,61 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 describe("comment draft store — attachments in the draft", () => {
   beforeEach(() => {
     useCommentDraftStore.setState({ drafts: {} });
+  });
+
+  it("persists returned-feedback application with its text and keeps it through edits and rehydration", async () => {
+    setCurrentWorkspace("personal-work-markers", "ws-marker"); await flush();
+    const key = "new:personal-work" as const;
+    const transferId = "00000000-0000-4000-8000-000000000007";
+    useCommentDraftStore.getState().setDraftWithPersonalWorkTransfer(key, "Original\n\nReturned feedback", transferId);
+    expect(useCommentDraftStore.getState().hasPersonalWorkTransfer(key, transferId)).toBe(true);
+    useCommentDraftStore.getState().setDraft(key, "Edited after append");
+    await useCommentDraftStore.persist.rehydrate();
+    expect(useCommentDraftStore.getState().getDraft(key)).toBe("Edited after append");
+    expect(useCommentDraftStore.getState().hasPersonalWorkTransfer(key, transferId)).toBe(true);
+    setCurrentWorkspace(null, null); await flush();
+  });
+
+  it("does not acknowledge an applied transfer when persistence fails", async () => {
+    setCurrentWorkspace("personal-work-storage-failure", "ws-marker"); await flush();
+    const key = "new:personal-work" as const;
+    const transferId = "00000000-0000-4000-8000-000000000008";
+    useCommentDraftStore.getState().setDraft(key, "Original question");
+    const fail = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Full storage"); });
+    try {
+      expect(() => useCommentDraftStore.getState().setDraftWithPersonalWorkTransfer(key, "Original question\n\nFeedback", transferId)).toThrow();
+      expect(useCommentDraftStore.getState().getDraft(key)).toBe("Original question");
+      expect(useCommentDraftStore.getState().hasPersonalWorkTransfer(key, transferId)).toBe(false);
+    } finally { fail.mockRestore(); setCurrentWorkspace(null, null); await flush(); }
+  });
+
+  it("reads the durable draft without overwriting another tab and rejects stale return previews", async () => {
+    setCurrentWorkspace("personal-work-cross-tab", "ws-marker"); await flush();
+    const key = "new:personal-work" as const;
+    const store = useCommentDraftStore.getState();
+    store.setDraft(key, "Original local question");
+    const before = store.getPersonalWorkDraftSnapshot(key);
+    const storageKey = "multica_comment_drafts:personal-work-cross-tab";
+    const remote = JSON.parse(localStorage.getItem(storageKey)!);
+    remote.state.drafts[key].content = "A newer saved question in another tab";
+    localStorage.setItem(storageKey, JSON.stringify(remote));
+    const remoteBytes = localStorage.getItem(storageKey);
+    expect(store.getPersonalWorkDraftSnapshot(key).content).toBe("A newer saved question in another tab");
+    expect(localStorage.getItem(storageKey)).toBe(remoteBytes);
+    expect(() => store.setDraftWithPersonalWorkTransfer(key, "Local question\n\nFeedback", "transfer-id", before.version)).toThrow("changed");
+    expect(localStorage.getItem(storageKey)).toBe(remoteBytes);
+    expect(store.getDraft(key)).toBe("Original local question");
+    setCurrentWorkspace(null, null); await flush();
+  });
+
+  it("fences return append to its captured workspace even if both namespaces have no draft", async () => {
+    setCurrentWorkspace("personal-work-original", "ws-original"); await flush();
+    const key = "new:personal-work" as const;
+    const before = useCommentDraftStore.getState().getPersonalWorkDraftSnapshot(key);
+    setCurrentWorkspace("personal-work-other", "ws-other"); await flush();
+    expect(() => useCommentDraftStore.getState().setDraftWithPersonalWorkTransfer(key, "Feedback", "transfer-id", before.version)).toThrow("changed");
+    expect(useCommentDraftStore.getState().getDraft(key)).toBeUndefined();
+    setCurrentWorkspace(null, null); await flush();
   });
 
   it("persists attachments alongside content under the same key", () => {

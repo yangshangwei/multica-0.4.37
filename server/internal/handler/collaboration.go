@@ -41,16 +41,17 @@ type CollaborationOrdinaryChildren struct {
 
 type CollaborationIssueResponse struct {
 	service.CollaborationIssueFields
-	HumanDeliveryVersion int     `json:"human_delivery_version"`
-	ID                   string  `json:"id"`
-	Title                string  `json:"title"`
-	Description          string  `json:"description"`
-	Status               string  `json:"status"`
-	StatusCategory       string  `json:"status_category"`
-	Priority             string  `json:"priority"`
-	StartDate            *string `json:"start_date"`
-	DueDate              *string `json:"due_date"`
-	SourceWorkspace      struct {
+	PersonalWorkIssueVersion int     `json:"personal_work_issue_version"`
+	HumanDeliveryVersion     int     `json:"human_delivery_version"`
+	ID                       string  `json:"id"`
+	Title                    string  `json:"title"`
+	Description              string  `json:"description"`
+	Status                   string  `json:"status"`
+	StatusCategory           string  `json:"status_category"`
+	Priority                 string  `json:"priority"`
+	StartDate                *string `json:"start_date"`
+	DueDate                  *string `json:"due_date"`
+	SourceWorkspace          struct {
 		ID         string `json:"id"`
 		Name       string `json:"name"`
 		Identifier string `json:"identifier"`
@@ -160,6 +161,7 @@ func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, acce
 		return out, err
 	}
 	out.HumanDeliveryVersion = 1
+	out.PersonalWorkIssueVersion = 1
 	out.ID, out.Title, out.Description = uuidToString(i.ID), i.Title, i.Description.String
 	out.Status, out.StatusCategory, out.Priority = i.Status, access.StatusCategory, i.Priority
 	out.StartDate, out.DueDate = dateToPtr(i.StartDate), dateToPtr(i.DueDate)

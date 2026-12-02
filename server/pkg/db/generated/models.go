@@ -1592,6 +1592,17 @@ type CollaborationTestSubject struct {
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 }
 
+type CollaborationWorkIssue struct {
+	CollaborationIssueID pgtype.UUID        `json:"collaboration_issue_id"`
+	SourceWorkspaceID    pgtype.UUID        `json:"source_workspace_id"`
+	ActorUserID          pgtype.UUID        `json:"actor_user_id"`
+	TargetWorkspaceID    pgtype.UUID        `json:"target_workspace_id"`
+	WorkIssueID          pgtype.UUID        `json:"work_issue_id"`
+	RequestID            string             `json:"request_id"`
+	PayloadHash          string             `json:"payload_hash"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+}
+
 type Comment struct {
 	ID               pgtype.UUID        `json:"id"`
 	IssueID          pgtype.UUID        `json:"issue_id"`

@@ -1,5 +1,10 @@
 "use client";
 
+import { PersonalWorkRevision, PersonalWorkDraftConflict } from "../../collaboration/personal-work-revision";
+import { retireAppliedPersonalWorkTransfers } from "@multica/core/collaboration";
+import { useAuthStore } from "@multica/core/auth";
+import { api } from "@multica/core/api";
+import { useWorkspaceId } from "@multica/core/hooks";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { cn } from "@multica/ui/lib/utils";
 import { ContentEditor, type ContentEditorRef, useFileDropZone, FileDropOverlay, useLazyEditor, useUploadGate, useComposerSubmit } from "../../editor";
@@ -28,9 +33,14 @@ interface CommentInputProps {
 
 function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }: CommentInputProps) {
   const { t } = useT("issues");
+  const workspaceId = useWorkspaceId();
   const { t: tEditor } = useT("editor");
+  const { t: tCollaboration } = useT("collaboration");
   const sendShortcut = useShortcut("send");
   const editorRef = useRef<ContentEditorRef>(null);
+  const [personalWorkConflict, setPersonalWorkConflict] = useState(false);
+  const [retirementFailed, setRetirementFailed] = useState(false);
+  const personalWorkDraftVersion = useRef<string | undefined>(undefined);
   // Sending mid-upload would strip the pending image's blob URL out of the
   // markdown and bind no attachment id — the comment posts without the file.
   const uploadGate = useUploadGate(editorRef);
@@ -42,7 +52,7 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
   // body so the user can edit before sending, instead of firing immediately.
   const quickActionMenu = useQuickActionMenu(issueId);
   const draftKey = `new:${issueId}` as const;
-  const [initialDraft] = useState(() =>
+  const [initialDraft, setInitialDraft] = useState(() =>
     useCommentDraftStore.getState().getDraft(draftKey),
   );
   const [content, setContent] = useState(initialDraft ?? "");
@@ -85,6 +95,7 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
   const setDraft = useCommentDraftStore((s) => s.setDraft);
   useEffect(() => {
     const flush = () => {
+      if (personalWorkConflict) return;
       const md = editorRef.current?.getMarkdown();
       if (md && md.trim().length > 0) setDraft(draftKey, md);
     };
@@ -95,7 +106,7 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pagehide", flush);
     };
-  }, [draftKey, setDraft]);
+  }, [draftKey, setDraft, personalWorkConflict]);
 
   useEffect(() => {
     setSuppressedAgentIds(new Set());
@@ -148,6 +159,12 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
     // posted above it. Thread replies are the opposite — see ReplyInput.
     afterAccepted: () => (editorScrubbedRef.current ? "blur" : "none"),
     onSubmit: (content) => {
+      if (personalWorkConflict) return Promise.resolve(false);
+      try {
+        const applied = useCommentDraftStore.getState().drafts[draftKey]?.personalWorkTransferIds ?? [];
+        if (applied.length > 0) retireAppliedPersonalWorkTransfers({ server: api.getBaseUrl(), userId: useAuthStore.getState().user?.id ?? "" }, applied);
+        setRetirementFailed(false);
+      } catch { setRetirementFailed(true); return Promise.resolve(false); }
       editorScrubbedRef.current = false;
       // Flush the editor's pending debounce before snapshotting — a late flush
       // of pre-submit typing must not read as an edit made during the request.
@@ -200,6 +217,41 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
       {...dropZoneProps}
       className="relative flex flex-col rounded-lg bg-card pb-8 ring-1 ring-border"
     >
+      {retirementFailed && <p role="alert" className="px-3 pt-3 text-caption">{tCollaboration(($) => $.personalWork.storageError)}</p>}
+      {personalWorkConflict && <p role="alert" className="px-3 pt-3 text-caption">{tCollaboration(($) => $.personalWork.draftChanged)}</p>}
+      <PersonalWorkRevision workspaceId={workspaceId} issueId={issueId} busy={submitting || gate.uploading} readDraft={() => {
+        const current = editorRef.current?.getMarkdown() ?? content;
+        const store = useCommentDraftStore.getState();
+        const saved = store.getPersonalWorkDraftSnapshot(draftKey);
+        if (saved.content !== (store.getDraft(draftKey) ?? "")) {
+          setPersonalWorkConflict(true);
+          throw new PersonalWorkDraftConflict(current, saved.content);
+        }
+        personalWorkDraftVersion.current = saved.version;
+        return current;
+      }} append={(text, transferId) => {
+        if (submitting || gate.isBlocked()) return false;
+        const store = useCommentDraftStore.getState();
+        if (store.hasPersonalWorkTransfer(draftKey, transferId)) return true;
+        const current = editorRef.current?.getMarkdown() ?? content;
+        if (lazy.active && !editorRef.current?.insertMarkdownAtEnd(text)) return false;
+        const merged = lazy.active ? editorRef.current?.getMarkdown() ?? "" : current ? `${current}\n\n${text}` : text;
+        try { store.setDraftWithPersonalWorkTransfer(draftKey, merged, transferId, personalWorkDraftVersion.current); }
+        catch (error) {
+          // Roll back the live editor too: a later ordinary flush must not
+          // preserve copied text without its durable once-only marker.
+          if (lazy.active) { editorRef.current?.clearContent(); if (current) editorRef.current?.insertMarkdownAtEnd(current); }
+          setContent(current); setIsEmpty(!current.trim());
+          if (error instanceof Error && error.message.includes("changed")) {
+            setPersonalWorkConflict(true);
+            throw new PersonalWorkDraftConflict(current, store.getPersonalWorkDraftSnapshot(draftKey).content);
+          }
+          throw error;
+        }
+        setContent(merged); setIsEmpty(!merged.trim());
+        if (!lazy.active) { setInitialDraft(merged); lazy.activate(); }
+        return true;
+      }} />
       {/* Lock the editor while the send is in flight. ContentEditor can't
           toggle Tiptap's `editable` post-mount (see its docstring), so the
           documented way to make it non-interactive is a pointer-events-none +
@@ -231,7 +283,7 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
             // reload or scroll-out-of-viewport restores work to the keystroke.
             // setDraft keeps any pending attachments and drops the entry only
             // when text AND attachments are both empty.
-            setDraft(draftKey, md);
+            if (!personalWorkConflict) setDraft(draftKey, md);
           }}
           onSubmit={submit}
           onUploadFile={handleUpload}
@@ -288,7 +340,7 @@ function CommentInput({ issueId, onSubmit, onAccepted, executionAllowed = true }
         />
         <SubmitButton
           onClick={submit}
-          disabled={isEmpty}
+          disabled={isEmpty || personalWorkConflict}
           loading={submitting}
           busy={gate.uploading}
           tooltip={gate.uploading

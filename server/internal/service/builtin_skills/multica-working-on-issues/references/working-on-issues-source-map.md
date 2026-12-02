@@ -8,6 +8,12 @@ line movement into a misleading contract.
 
 ## Triage admission and human decisions
 
+Personal development associations: `server/internal/service/collaboration_work_issue.go`
+and `server/internal/handler/collaboration_work_issue.go` own human-only atomic
+creation, current authority and no-dispatch recovery; `packages/core/collaboration/personal-work*.ts`
+and `packages/views/collaboration/personal-work-*.tsx` own private queries and reviewed
+draft transfer. The ordinary issue receives no collaboration execution authority.
+
 Collaboration overrides for protected objects:
 
 | Delivery/policy behavior | Source |

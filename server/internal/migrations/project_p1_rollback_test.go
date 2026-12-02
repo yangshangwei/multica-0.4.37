@@ -492,7 +492,8 @@ func TestProjectP1WorkspaceDeletionClearsAllNewTables(t *testing.T) {
 	for _, table := range []string{"channel_chat_context_generation", "channel_outbound_card_message", "chat_draft_restore"} {
 		projectP1Exec(t, f, "CREATE TABLE "+pgx.Identifier{table}.Sanitize()+"(chat_session_id uuid)")
 	}
-	projectP1Exec(t, f, `CREATE TABLE channel_chat_session_binding(installation_id uuid,chat_session_id uuid);
+	projectP1Exec(t, f, `CREATE TABLE collaboration_work_issue(source_workspace_id uuid);
+CREATE TABLE channel_chat_session_binding(installation_id uuid,chat_session_id uuid);
 CREATE TABLE agent_to_label(agent_id uuid); CREATE TABLE skill_to_label(skill_id uuid);
 CREATE TABLE agent_mcp_server(server_id uuid,agent_id uuid); CREATE TABLE github_pull_request_check_run(pr_id uuid);
 CREATE TABLE issue_vcs_pull_request(pull_request_id uuid); CREATE TABLE vcs_commit_status(connection_id uuid);

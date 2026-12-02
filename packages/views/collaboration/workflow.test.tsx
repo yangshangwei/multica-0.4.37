@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
+import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, preparePersonalWorkTransfer, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationWorkflow } from "./workflow";
 import { afterEach } from "vitest";
@@ -764,4 +764,26 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
     expect(url).toContain(`/operations/${original!.requestId}`);
     expect(init?.method ?? "GET").toBe("GET");
   }
+});
+
+it("keeps the formal result until an applied transfer is retired, then allows retry", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(id);
+  const proposal = preparePersonalWorkTransfer({ ...scope, issueId: issue.id }, { kind: "delivery", target: { workspaceId: id, issueId: id }, result: "Selected fix", basis: "" });
+  const form = { ...newCollaborationDeliveryForm({ ...scope, context: { kind: "issue", issueId: issue.id, sourceWorkspaceId: issue.source_workspace.id } }, "result"), content: "Reviewed completion note", personalWorkTransferIds: [proposal.transferId] };
+  saveCollaborationDeliveryRecord(form);
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { code: "completed", status: 200, collaboration_revision: "9007199254740994" } : new URL(url).pathname.endsWith("status-options") ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] } : { attachments: [] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const remove = Storage.prototype.removeItem;
+  const failure = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function(this: Storage, key: string) { if (key.startsWith("multica_personal_work:")) throw new Error("storage unavailable"); remove.call(this, key); });
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Record result and complete" }));
+  const dialog = await screen.findByRole("form", { name: "Record result and complete" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Complete task" }));
+  expect(await within(dialog).findByText("Your draft could not be saved. Keep this page open and retry.")).toBeVisible();
+  expect(within(dialog).getByLabelText("Completion note")).toHaveValue("Reviewed completion note");
+  expect(fetcher.mock.calls.filter((call) => call[1]?.method === "POST")).toHaveLength(0);
+  failure.mockRestore();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Complete task" }));
+  await waitFor(() => expect(fetcher.mock.calls.filter((call) => call[1]?.method === "POST")).toHaveLength(1));
 });

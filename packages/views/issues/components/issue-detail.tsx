@@ -1,4 +1,6 @@
 "use client";
+import { PersonalWorkSource } from "../../collaboration/personal-work-source";
+
 import { IterationParticipation } from "../../iterations/iteration-participation";
 import { IterationAssignment } from "../../iterations/iteration-assignment";
 
@@ -3120,6 +3122,8 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
               })()}
             </AppLink>
           )}
+
+          <PersonalWorkSource workspaceId={wsId} issueId={issue.id} />
 
           {issue.source_context && (
             <SourceContextBadge

@@ -1,6 +1,7 @@
 import { hasBatchIssueMutation, isBatchUpdateComplete, parseBatchUpdateOutcome, validBatchCompletionOptions } from "./issue-batch-update";
 import { parseIteration, IterationCapabilitiesSchema, IterationSettingsSchema, IterationListSchema, IterationDetailSchema, IterationIssuesSchema, IterationEventsSchema, IterationPreviewSchema, IterationWriteResultSchema, type IterationCreateInput, type IterationDraft, type IterationWriteInput } from "./iteration-schemas";
 import { z } from "zod";
+import { PersonalWorkCreationInputSchema, parsePersonalWorkIssue, parsePersonalWorkSource, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
 import {
   CompletionAuthorizationSchema, CompletionAuthorizationRequestSchema, CompletionBindingSchema,
   CompletionCandidatesSchema, CompletionPreviewInputSchema, CompletionPreviewSchema, CompletionReceiptSchema,
@@ -1030,6 +1031,34 @@ export class ApiClient {
     );
     const issue = parseCollaborationIssue(raw);
     return issue && sameResourceIdentity(issue.id, id) ? issue : null;
+  }
+
+  async getPersonalWorkIssue(id: string, options?: { signal?: AbortSignal }) {
+    return parsePersonalWorkIssue(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/my-work-issue`, options));
+  }
+
+  async getPersonalWorkCreation(id: string, requestId: string, options?: { signal?: AbortSignal }) {
+    const result = parsePersonalWorkIssue(await this.fetchCollaborationRecovery(`/api/collaboration/issues/${encodeURIComponent(id)}/my-work-issue/operations/${encodeURIComponent(requestId)}`, options));
+    return result && result.state !== "create" && result.request_id === requestId.toLowerCase() ? result : null;
+  }
+
+  async getPersonalWorkSource(workspaceId: string, issueId: string, options?: { signal?: AbortSignal }) {
+    return parsePersonalWorkSource(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/my-collaboration`, workspaceRequestInit({ workspaceId, ...options })));
+  }
+
+  async createPersonalWorkIssue(id: string, value: PersonalWorkCreationInput) {
+    const input = PersonalWorkCreationInputSchema.parse(value);
+    const session = this.getSessionScope();
+    const issue = await this.getCollaborationIssue(id);
+    if (session !== this.getSessionScope()) throw new DOMException("Collaboration session changed", "AbortError");
+    if (issue?.human_delivery_version !== 1 || issue.personal_work_issue_version !== 1) {
+      throw new ApiError("Server upgrade required for personal work issues", 409, "Conflict", { code: "personal_work_issue_upgrade_required" });
+    }
+    const result = parsePersonalWorkIssue(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/my-work-issue`, {
+      method: "POST", body: JSON.stringify(input),
+    }));
+    return result && result.state !== "create" && result.request_id === input.request_id &&
+      (result.state !== "available" || result.work_issue.workspace_id === input.target_workspace_id) ? result : null;
   }
 
   async getCollaborationCreation(sourceWorkspaceId: string, requestId: string, options?: { signal?: AbortSignal }) {
@@ -3395,8 +3424,9 @@ export class ApiClient {
    *  (create / single assign / single status / batch). Returns the runs that
    *  would start; no side effect. The four entry points consult this instead
    *  of re-implementing the rule (MUL-3375). */
-  async previewIssueTrigger(params: IssueTriggerPreviewParams): Promise<IssueTriggerPreview> {
+  async previewIssueTrigger(params: IssueTriggerPreviewParams, options?: { workspaceId: string; signal?: AbortSignal }): Promise<IssueTriggerPreview> {
     const raw = await this.fetch<unknown>("/api/issues/preview-trigger", {
+      ...(options ? workspaceRequestInit(options) : {}),
       method: "POST",
       body: JSON.stringify({
         ...(params.issueIds?.length ? { issue_ids: params.issueIds } : {}),

@@ -1,0 +1,104 @@
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import { ApiError, getApi } from "../api";
+import type { StorageAdapter } from "../types/storage";
+import { collaborationAccessEpoch, collaborationKeys, CollaborationUnavailableError, isCollaborationScopeCurrent, type CollaborationScope } from "./access";
+import type { CollaborationIssue } from "./schema";
+import type { PersonalWorkCreationInput } from "./personal-work-schema";
+import { PersonalWorkCreationDraftSchema, readPersonalWorkCreations, removePersonalWorkCreation, savePersonalWorkCreation, type PersonalWorkCreationDraft } from "./personal-work-draft";
+import { issueKeys } from "../issues/queries";
+
+export const personalWorkKeys = {
+  issue: (scope: CollaborationScope, issueId: string) => [...collaborationKeys.issue(scope, issueId), "personal-work"] as const,
+  source: (scope: CollaborationScope, workspaceId: string, issueId: string) => [...collaborationKeys.scope(scope), "personal-work-source", workspaceId.toLowerCase(), issueId.toLowerCase()] as const,
+};
+const fresh = { staleTime: 0, retry: false, refetchOnMount: "always" as const, refetchOnWindowFocus: "always" as const, refetchOnReconnect: "always" as const, refetchInterval: 15_000 };
+
+async function readPersonalWork<T>(client: QueryClient, scope: CollaborationScope, issueId: string | null, load: () => Promise<T>) {
+  const epoch = issueId ? collaborationAccessEpoch(client, scope, issueId) : null;
+  const current = () => {
+    if (!isCollaborationScopeCurrent(scope) || issueId && collaborationAccessEpoch(client, scope, issueId) !== epoch) throw new DOMException("Personal work access changed", "AbortError");
+  };
+  current();
+  try { const result = await load(); current(); return result; }
+  catch (error) {
+    current();
+    // Missing capability / private association never revokes ordinary human delivery.
+    if (error instanceof ApiError && !error.isStaleAuthResponse && [403, 404, 410].includes(error.status)) return null;
+    throw error;
+  }
+}
+export function personalWorkIssueOptions(client: QueryClient, scope: CollaborationScope, issueId: string) {
+  return queryOptions({ queryKey: personalWorkKeys.issue(scope, issueId), ...fresh, enabled: scope.userId !== "",
+    queryFn: ({ signal }) => readPersonalWork(client, scope, issueId, () => getApi().getPersonalWorkIssue(issueId, { signal })),
+  });
+}
+export function personalWorkSourceOptions(client: QueryClient, scope: CollaborationScope, workspaceId: string, issueId: string) {
+  return queryOptions({ queryKey: personalWorkKeys.source(scope, workspaceId, issueId), ...fresh, enabled: scope.userId !== "" && workspaceId !== "",
+    queryFn: ({ signal }) => readPersonalWork(client, scope, null, () => getApi().getPersonalWorkSource(workspaceId, issueId, { signal })),
+  });
+}
+
+export function preparePersonalWorkCreation(scope: CollaborationScope, issue: CollaborationIssue,
+  selection: Pick<PersonalWorkCreationInput, "target_workspace_id" | "agent_id" | "title" | "description" | "status" | "priority" | "allow_duplicate">,
+  requestId = crypto.randomUUID()): PersonalWorkCreationDraft {
+  if (issue.personal_work_issue_version !== 1 || issue.human_delivery_version !== 1 || issue.handler.user_id !== scope.userId || !issue.write_context) throw new CollaborationUnavailableError();
+  return PersonalWorkCreationDraftSchema.parse({ kind: "request", scope: { server: scope.server, userId: scope.userId, issueId: issue.id }, createdAt: Date.now(), input: {
+    ...selection, request_id: requestId, expected_collaboration_revision: issue.collaboration_revision,
+    expected_lifecycle_epoch: issue.lifecycle_epoch, expected_participant_epoch: issue.write_context.participant_epoch,
+    expected_account_epoch: issue.write_context.account_epoch,
+  } });
+}
+
+/** Persist the exact intent before transport. An absent GET is still unknown. */
+export async function executePersonalWorkCreation(client: QueryClient, scope: CollaborationScope, value: PersonalWorkCreationDraft, recovery = false, storage?: StorageAdapter) {
+  const draft = PersonalWorkCreationDraftSchema.parse(value);
+  const assertCurrent = () => {
+    if (draft.scope.server !== scope.server || draft.scope.userId !== scope.userId.toLowerCase() || !isCollaborationScopeCurrent(scope)) throw new DOMException("Personal work session changed", "AbortError");
+  };
+  assertCurrent();
+  if (!recovery && readPersonalWorkCreations(draft.scope, storage).some((other) => other.input.request_id !== draft.input.request_id)) throw new CollaborationUnavailableError();
+  savePersonalWorkCreation(draft, storage);
+  let result;
+  try {
+    result = recovery ? await getApi().getPersonalWorkCreation(draft.scope.issueId, draft.input.request_id)
+      : await getApi().createPersonalWorkIssue(draft.scope.issueId, draft.input);
+  } catch (error) {
+    assertCurrent();
+    // These are explicit pre-commit refusals, not network failures or absent receipts.
+    const rejection = error instanceof ApiError && !error.isStaleAuthResponse && z.object({ code: z.enum(["active_duplicate_issue", "work_issue_exists", "personal_work_issue_upgrade_required"]) }).safeParse(error.body).success;
+    if (!recovery && rejection) removePersonalWorkCreation(draft, storage);
+    const stale = error instanceof ApiError && !error.isStaleAuthResponse && z.object({ code: z.enum(["stale_revision", "stale_authority"]) }).safeParse(error.body).success;
+    if (!recovery && stale) {
+      const original = await getApi().getPersonalWorkCreation(draft.scope.issueId, draft.input.request_id);
+      assertCurrent();
+      if (original) {
+        removePersonalWorkCreation(draft, storage);
+        void client.invalidateQueries({ queryKey: personalWorkKeys.issue(scope, draft.scope.issueId) });
+        return original;
+      }
+      // A locked monotonic stale-version refusal prevents all delayed copies
+      // from committing. The current authorized create state proves no prior
+      // association survived; a malformed/empty recovery alone proves nothing.
+      const current = await getApi().getPersonalWorkIssue(draft.scope.issueId);
+      assertCurrent();
+      if (current?.state === "create") removePersonalWorkCreation(draft, storage);
+    }
+    throw error;
+  }
+  assertCurrent();
+  if (!result || result.request_id !== draft.input.request_id) throw new CollaborationUnavailableError();
+  removePersonalWorkCreation(draft, storage);
+  void client.invalidateQueries({ queryKey: personalWorkKeys.issue(scope, draft.scope.issueId) });
+  if (result.state === "available") void client.invalidateQueries({ queryKey: issueKeys.all(result.work_issue.workspace_id) });
+  return result;
+}
+
+/** Mapping projections are private. Hide them immediately while authority refreshes. */
+export function invalidatePersonalWorkQueries(client: QueryClient, scope: CollaborationScope) {
+  const predicate = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === "collaboration" && query.queryKey[1] === scope.apiScope && query.queryKey[2] === scope.userId &&
+    (query.queryKey[3] === "personal-work-source" || query.queryKey[5] === "personal-work");
+  void client.cancelQueries({ predicate }, { revert: false });
+  for (const query of client.getQueryCache().findAll({ predicate })) query.setState({ data: undefined, dataUpdatedAt: 0 });
+  void client.invalidateQueries({ predicate });
+}

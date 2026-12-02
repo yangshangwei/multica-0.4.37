@@ -1,6 +1,7 @@
 import { create } from "zustand";
+import { z } from "zod";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { createWorkspaceAwareStorage, registerForWorkspaceRehydration } from "../../platform/workspace-storage";
+import { createWorkspaceAwareStorage, getCurrentSlug, registerForWorkspaceRehydration } from "../../platform/workspace-storage";
 import { defaultStorage } from "../../platform/storage";
 import { registerDraftCleanup } from "../../drafts/cleanup-registry";
 import {
@@ -40,6 +41,7 @@ export type CommentDraftKey =
 
 interface CommentDraft {
   content: string;
+  personalWorkTransferIds?: string[];
   /** Uploads (placeholders + completed) for this composer session. */
   attachments: DraftUpload[];
   updatedAt: number;
@@ -53,6 +55,9 @@ interface CommentDraftStore {
   /** Every upload for this draft (placeholders included) — for status chips. */
   getUploads: (key: CommentDraftKey) => DraftUpload[];
   setDraft: (key: CommentDraftKey, content: string) => void;
+  hasPersonalWorkTransfer: (key: CommentDraftKey, transferId: string) => boolean;
+  getPersonalWorkDraftSnapshot: (key: CommentDraftKey) => { content: string; version: string };
+  setDraftWithPersonalWorkTransfer: (key: CommentDraftKey, content: string, transferId: string, expectedVersion?: string) => void;
   /**
    * Append a markdown fragment to the draft body (upload write-back,
    * MUL-5181): an upload that finished after its composer unmounted has no
@@ -130,7 +135,7 @@ function writeDraft(
   if (existing && existing.content === content && existing.attachments === uploads) {
     return drafts;
   }
-  return { ...drafts, [key]: { content, attachments: uploads, updatedAt: Date.now() } };
+  return { ...drafts, [key]: { ...drafts[key], content, attachments: uploads, updatedAt: Date.now() } };
 }
 
 function uploadsOf(drafts: Record<string, CommentDraft>, key: string): DraftUpload[] {
@@ -152,6 +157,25 @@ function pruneStaleDrafts(drafts: Record<string, CommentDraft>): Record<string, 
   return out;
 }
 
+const commentDraftStorage = createWorkspaceAwareStorage(defaultStorage);
+const commentDraftStorageKey = "multica_comment_drafts";
+const storedTransfersSchema = z.object({ state: z.object({ drafts: z.record(z.string(), z.object({ content: z.string(), personalWorkTransferIds: z.array(z.string()).optional() })) }) });
+function personalWorkDraftSnapshot(key: CommentDraftKey) {
+  const raw = commentDraftStorage.getItem(commentDraftStorageKey);
+  if (raw !== null && typeof raw !== "string") throw new Error("Comment draft storage must be synchronous");
+  const parsed = raw === null ? null : storedTransfersSchema.parse(JSON.parse(raw));
+  return { content: parsed?.state.drafts[key]?.content ?? "", version: JSON.stringify([getCurrentSlug(), raw]) };
+}
+function storedTransfer(key: CommentDraftKey, transferId: string) {
+  const raw = commentDraftStorage.getItem(commentDraftStorageKey);
+  if (raw === null) return undefined;
+  if (typeof raw !== "string") throw new Error("Comment draft storage must be synchronous");
+  const parsed = storedTransfersSchema.safeParse(JSON.parse(raw));
+  if (!parsed.success) throw new Error("Comment draft could not be preserved");
+  const draft = parsed.data.state.drafts[key];
+  return draft?.personalWorkTransferIds?.includes(transferId) ? draft : undefined;
+}
+
 export const useCommentDraftStore = create<CommentDraftStore>()(
   persist(
     (set, get) => ({
@@ -163,6 +187,32 @@ export const useCommentDraftStore = create<CommentDraftStore>()(
         set((s) => ({
           drafts: writeDraft(s.drafts, key, content, uploadsOf(s.drafts, key)),
         })),
+      hasPersonalWorkTransfer: (key, transferId) => storedTransfer(key, transferId) !== undefined,
+      getPersonalWorkDraftSnapshot: personalWorkDraftSnapshot,
+      setDraftWithPersonalWorkTransfer: (key, content, transferId, expectedVersion) => {
+        if (expectedVersion !== undefined && personalWorkDraftSnapshot(key).version !== expectedVersion) {
+          throw new Error("Comment draft changed in another window");
+        }
+        // A persist write replaces the whole workspace store. Refuse stale
+        // memory rather than silently overwriting another tab's other drafts.
+        if (expectedVersion !== undefined) {
+          const raw = commentDraftStorage.getItem(commentDraftStorageKey);
+          const durableDrafts: unknown = typeof raw === "string" ? JSON.parse(raw).state?.drafts : {};
+          if (JSON.stringify(durableDrafts) !== JSON.stringify(get().drafts)) throw new Error("Comment drafts changed in another window");
+        }
+        const before = get().drafts;
+        const next = writeDraft(before, key, content, uploadsOf(before, key));
+        const draft = next[key];
+        if (!draft) throw new Error("Cannot append an empty personal work transfer");
+        const ids = [...new Set([...(draft.personalWorkTransferIds ?? []), transferId])];
+        try {
+          set({ drafts: { ...next, [key]: { ...draft, personalWorkTransferIds: ids } } });
+          if (storedTransfer(key, transferId)?.content !== content) throw new Error("Comment draft could not be preserved");
+        } catch (error) {
+          try { set({ drafts: before }); } catch { /* Restore memory even when storage remains unavailable. */ }
+          throw error;
+        }
+      },
       appendToDraftContent: (key, markdown) =>
         set((s) => {
           const existing = s.drafts[key]?.content ?? "";
@@ -237,8 +287,8 @@ export const useCommentDraftStore = create<CommentDraftStore>()(
         }),
     }),
     {
-      name: "multica_comment_drafts",
-      storage: createJSONStorage(() => createWorkspaceAwareStorage(defaultStorage)),
+      name: commentDraftStorageKey,
+      storage: createJSONStorage(() => commentDraftStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.drafts = pruneStaleDrafts(state.drafts);

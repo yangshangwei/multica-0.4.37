@@ -10,6 +10,12 @@ import { renderWithI18n } from "../../test/i18n";
 import { CommentInput } from "./comment-input";
 import { ReplyInput } from "./reply-input";
 
+// Association authorization and returned-feedback confirmation have their own
+// canonical coverage in collaboration/personal-work-revision.test.tsx.
+vi.mock("../../collaboration/personal-work-revision", () => ({ PersonalWorkRevision: () => null }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+
+
 /** Shape of ContentEditor's `quickActionMenu` prop, as the composers pass it. */
 type QuickActionMenuProp = {
   getQuickActions?: () => { id: string; name: string; description?: string }[];
@@ -20,6 +26,12 @@ type QuickActionMenuProp = {
 // Uploads now flow through the module-level coordinator, which calls
 // `api.uploadFile(file, ctx, signal)` (MUL-5181). Tests drive uploads by
 // mocking that call directly rather than the old `uploadWithToast` hook.
+vi.mock("@multica/core/auth", () => {
+  const state = { user: null };
+  return { useAuthStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) };
+});
+const retireTransfers = vi.hoisted(() => vi.fn());
+vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), retireAppliedPersonalWorkTransfers: retireTransfers }));
 const apiUploadFile = vi.hoisted(() => vi.fn());
 const apiListWorkspaces = vi.hoisted(() => vi.fn());
 const apiListQuickActions = vi.hoisted(() => vi.fn());
@@ -55,6 +67,7 @@ let mockUploadIdSeq = 0;
 
 vi.mock("@multica/core/api", () => ({
   api: {
+    getBaseUrl: () => "https://test.example",
     uploadFile: apiUploadFile,
     listWorkspaces: apiListWorkspaces,
     listQuickActions: apiListQuickActions,
@@ -264,6 +277,7 @@ function getSubmitButton(container: HTMLElement): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  retireTransfers.mockReset();
   uploadWithToast.mockReset();
   apiUploadFile.mockReset();
   apiListWorkspaces.mockReset();
@@ -1148,4 +1162,20 @@ describe("sticky composer preference", () => {
     activateComposer("comment-composer-shell");
     expect(screen.getByTestId("editor").parentElement?.className).not.toContain("max-h-[40vh]");
   });
+});
+
+it("blocks comment send until an already-applied transfer can be retired", async () => {
+  useCommentDraftStore.getState().setDraft("new:issue-1", "Original draft plus reviewed feedback");
+  const entry = useCommentDraftStore.getState().drafts["new:issue-1"]!;
+  useCommentDraftStore.setState({ drafts: { "new:issue-1": { ...entry, personalWorkTransferIds: ["transfer-1"] } } });
+  retireTransfers.mockImplementationOnce(() => { throw new Error("storage unavailable"); });
+  const { container, onSubmit } = renderCommentInput();
+  fireEvent.click(getSubmitButton(container));
+  await screen.findByText("Your draft could not be saved. Keep this page open and retry.");
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(useCommentDraftStore.getState().getDraft("new:issue-1")).toBe("Original draft plus reviewed feedback");
+  await waitFor(() => expect(getSubmitButton(container)).not.toBeDisabled());
+  fireEvent.click(getSubmitButton(container));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  expect(retireTransfers).toHaveBeenCalledTimes(2);
 });

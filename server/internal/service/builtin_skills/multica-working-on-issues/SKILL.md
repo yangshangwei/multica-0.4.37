@@ -20,6 +20,9 @@ Before collaboration delivery, files, recovery or knowledge proposals, read
 recovery and retained history. Shared AI execution is removed. Old collaboration
 credentials cannot fall back to ordinary execution or human credentials.
 
+For a person's associated development issue, use ordinary issue commands; the person selects and submits results.
+Read [Personal development](references/collaboration-workflow.md#personal-development) before treating the private association as permission to read or deliver elsewhere.
+
 Project acceptance may trigger independent server-side knowledge adoption. Read
 [Managed knowledge](references/collaboration-workflow.md#managed-knowledge) for
 source authority, historical manual exclusion and reopen validity.

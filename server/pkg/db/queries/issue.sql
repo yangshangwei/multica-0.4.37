@@ -352,6 +352,9 @@ cleared_inbox_snoozes AS (
 cleared_inbox_critical_sources AS (
  DELETE FROM inbox_critical_source WHERE inbox_critical_source.workspace_id=$2 AND inbox_critical_source.group_kind='issue' AND inbox_critical_source.group_id IN (SELECT target.id FROM target)
 ),
+cleared_personal_work_sources AS (
+    DELETE FROM collaboration_work_issue WHERE source_workspace_id=$2 AND collaboration_issue_id IN (SELECT target.id FROM target)
+),
 cleared_report_snapshots AS (
     DELETE FROM report_snapshot WHERE workspace_id=$2 AND report_issue_id IN (SELECT target.id FROM target)
 ),

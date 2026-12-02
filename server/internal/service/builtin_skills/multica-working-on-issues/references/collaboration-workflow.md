@@ -41,6 +41,25 @@ Only source membership does not grant transfer, acceptance or participant contro
 Active participants may edit shared context while the task is open. Historical
 context versions preserve their original authors, including old Agent authors.
 
+## Personal development
+
+A current human handler can use the Web/Desktop personal Agent entry to create
+one ordinary issue in an authorized workspace. The private association is not
+an execution credential, a parent relationship or shared collaboration content.
+Agents work on that ordinary issue using its existing permissions, comments and
+execution rules. Do not infer or query a private collaboration source from it.
+
+The human reviews selected result text and links, confirms any draft append,
+and submits the collaboration delivery. An Agent reply or ordinary issue
+completion never performs that submission. Returned feedback enters an editable
+ordinary comment draft; only the human's explicit send can continue execution.
+Handoffs retain the same collaboration, and each handler uses their own ordinary
+issue. The original initiator remains responsible for acceptance.
+
+The human-only association API uses exact request recovery and current authority
+checks on both sides. Replays cannot enqueue again. Missing/deleted targets retain
+their original identity and do not authorize replacement work.
+
 ## Original request recovery
 
 Keep the exact request identity and payload while its outcome is unknown. Use the
