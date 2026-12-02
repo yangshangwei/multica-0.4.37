@@ -1,0 +1,856 @@
+[
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/backfill_codex_usage_cache",
+    "database": "personal_full_bb940f8eb38e_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 11
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-backfill_codex_usage_cache.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/backfill_issue_last_activity",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-backfill_issue_last_activity.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/backfill_task_usage_hourly",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-backfill_task_usage_hourly.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/migrate",
+    "database": "personal_full_f9a6f66e94fe_1202",
+    "exit_code": 1,
+    "test_events": {
+      "pass": 169,
+      "skip": 1,
+      "fail": 1
+    },
+    "failed_tests": [
+      "TestEveryConcurrentUpBuildHasCleanup"
+    ],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-migrate.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/multica",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2067
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-multica.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/cmd/server",
+    "database": "personal_full_6f87875654d8_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2265,
+      "skip": 3
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-cmd-server.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/admission",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-admission.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/agentconfig",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-agentconfig.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/analytics",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 8
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-analytics.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/artifact",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 78
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-artifact.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/attribution",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 31
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-attribution.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/attributionbackfill",
+    "database": "personal_full_d642fc7111ff_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 4
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-attributionbackfill.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/auth",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 103,
+      "skip": 14
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-auth.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/budget",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 112
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-budget.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/changelog",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 56
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-changelog.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/channelmedia",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 3
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-channelmedia.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/chatoriginbackfill",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-chatoriginbackfill.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/chattitle",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-chattitle.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/cli",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 275,
+      "skip": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-cli.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/cloudruntime",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 3
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-cloudruntime.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/collaboration",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 17
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-collaboration.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemon",
+    "database": "personal_full_7a21f045e560_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2030,
+      "skip": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemon.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemon/collaborationrun",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 139
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemon-collaborationrun.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemon/execenv",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 1349
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemon-execenv.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemon/processtree",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemon-processtree.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemon/repocache",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 61
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemon-repocache.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/daemonws",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 30
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-daemonws.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/dbstartup",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 33
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-dbstartup.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/dispatch",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-dispatch.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/docs",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 16
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-docs.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/entitlement",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 33
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-entitlement.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/entitlement/entitlementtest",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-entitlement-entitlementtest.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/events",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 8
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-events.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/featureflags",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 7
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-featureflags.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/handler",
+    "database": "personal_full_199d57419d78_1202",
+    "exit_code": 1,
+    "test_events": {
+      "pass": 6072,
+      "skip": 53,
+      "fail": 1
+    },
+    "failed_tests": [
+      "TestWorkspaceDeletionManifestCoversPublicSchema"
+    ],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-handler.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/inboxstate",
+    "database": "personal_full_e0f785088ae2_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 22
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-inboxstate.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/installation",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 8
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-installation.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/channel",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 22
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-channel.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/channel/engine",
+    "database": "personal_full_d01cb786d08e_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 211
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-channel-engine.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/composio",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 42
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-composio.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/dingtalk",
+    "database": "personal_full_33991a652421_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 212
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-dingtalk.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/ghsnapshot",
+    "database": "personal_full_a384d9e70280_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 42
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-ghsnapshot.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/lark",
+    "database": "personal_full_36f5a604ea4d_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 426
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-lark.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/slack",
+    "database": "personal_full_a57e8d23d980_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 188
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-slack.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/telegram",
+    "database": "personal_full_72398aa1f6d0_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 114
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-telegram.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/vcs",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 15
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-vcs.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/integrations/wecom",
+    "database": "personal_full_549757f027eb_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 613,
+      "skip": 3
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-integrations-wecom.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/issueactivitybackfill",
+    "database": "personal_full_6bdd179505c2_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-issueactivitybackfill.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/issueguard",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-issueguard.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/issueposition",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-issueposition.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/issuestatus",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 26
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-issuestatus.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/iteration",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 122
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-iteration.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/logger",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-logger.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/metrics",
+    "database": "personal_full_734f4abb7b12_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 88
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-metrics.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/middleware",
+    "database": "personal_full_919b30f55bea_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 133,
+      "skip": 10
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-middleware.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/migrations",
+    "database": "personal_full_33c023a139ab_1202",
+    "exit_code": 1,
+    "test_events": {
+      "pass": 577,
+      "fail": 1
+    },
+    "failed_tests": [
+      "TestProjectP1WorkspaceDeletionClearsAllNewTables"
+    ],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-migrations.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/profiling",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-profiling.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/projecthealth",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 25
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-projecthealth.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/realtime",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 87
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-realtime.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/reportsnapshot",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 28
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-reportsnapshot.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/runtimeapps",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {},
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-runtimeapps.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/scheduler",
+    "database": "personal_full_b41f457af4f5_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 31
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-scheduler.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/seatcapacity",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 23
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-seatcapacity.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/selfexec",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 10
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-selfexec.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/service",
+    "database": "personal_full_986dfe9cbf73_1202",
+    "exit_code": 1,
+    "test_events": {
+      "pass": 3593,
+      "fail": 2,
+      "skip": 18
+    },
+    "failed_tests": [
+      "TestBuiltinSkillsConformToTemplate/multica-working-on-issues",
+      "TestBuiltinSkillsConformToTemplate"
+    ],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-service.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/skill",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 66
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-skill.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/storage",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 99
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-storage.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/taskusagebackfill",
+    "database": "personal_full_0548817c3f9d_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-taskusagebackfill.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/testutil",
+    "database": "personal_full_8c57f41cf87d_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 18
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-testutil.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/triagecsv",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 15
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-triagecsv.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/util",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 115
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-util.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/internal/util/secretbox",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 10
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-internal-util-secretbox.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/composio",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 39
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-composio.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/db/generated",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 13
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-db-generated.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/dbid",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 35
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-dbid.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/featureflag",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 51
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-featureflag.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/llm",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 56
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-llm.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/plugincontract",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 99
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-plugincontract.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/protocol",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 451
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-protocol.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/publicapi/v1",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 5
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-publicapi-v1.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/redact",
+    "database": "personal_full_4f0dde5e8035_1202",
+    "exit_code": 0,
+    "test_events": {
+      "pass": 77
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-redact.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/remotemcp",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 8
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-remotemcp.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/remotemcp/remotemcptest",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 1
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-remotemcp-remotemcptest.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/skillbundle",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 2
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-skillbundle.jsonl"
+  },
+  {
+    "package": "github.com/multica-ai/multica/server/pkg/taskfailure",
+    "database": null,
+    "exit_code": 0,
+    "test_events": {
+      "pass": 222
+    },
+    "failed_tests": [],
+    "private_log": "/Users/artisan/.multica/dev/personal-work-20261202/logs/full-pkg-taskfailure.jsonl"
+  }
+]

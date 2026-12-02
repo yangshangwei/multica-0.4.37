@@ -1,0 +1,13 @@
+{
+  "command": "make check (third run), Go package stage",
+  "packages": 85,
+  "failed_packages": [],
+  "test_and_subtest_events": {
+    "pass": 23037,
+    "fail": 0,
+    "skip": 104
+  },
+  "raw_inventory": "/Users/artisan/.multica/dev/personal-work-20261202/check-logs/full-inventory.jsonl",
+  "guarded_agent_package": "passed (401.960 s)",
+  "go_vet": "passed"
+}

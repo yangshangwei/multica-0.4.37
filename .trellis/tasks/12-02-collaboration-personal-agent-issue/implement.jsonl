@@ -1,0 +1,5 @@
+{"file":".trellis/spec/server/collaboration-human-delivery.md","reason":"人工权限、既有交付、共享执行退役边界"}
+{"file":".trellis/spec/views/frontend/collaboration-detail.md","reason":"协作详情的动作派生、草稿与交付入口"}
+{"file":".trellis/spec/core/frontend/state-management.md","reason":"区分服务端数据与客户端草稿"}
+{"file":".trellis/spec/desktop/frontend/account-navigation.md","reason":"账号级入口与跨空间导航"}
+{"file": ".trellis/spec/server/collaboration-personal-work.md", "reason": "Private mapping, exact request recovery, durable draft transfer and retained rollback contract"}

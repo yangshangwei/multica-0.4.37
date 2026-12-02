@@ -1,0 +1,392 @@
+  1) [chromium] › e2e/collaboration-account-desktop.spec.ts:379:1 › Desktop child links, recorded pages and result notifications survive popouts and restart
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('menuitem', { name: 'Remove parent issue', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByRole('menuitem', { name: 'Remove parent issue', exact: true })[22m
+
+
+       at fixtures/collaboration-records.ts:140
+
+      138 |   await page.getByRole("menuitem", { name: "Relations", exact: true }).hover();
+      139 |   const removeParent = page.getByRole("menuitem", { name: "Remove parent issue", exact: true });
+    > 140 |   await expect(removeParent).toBeVisible();
+          |                              ^
+      141 |   await removeParent.click();
+      142 | }
+      143 |
+        at detachRecordedChild (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-records.ts:140:30)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-account-desktop.spec.ts:398:5
+
+    attachment #1: desktop-account-failure (image/png) ─────────────────────────────────────────────
+    test-results/collaboration-account-desk-fcee6-survive-popouts-and-restart-chromium/attachments/desktop-account-failure-fcf5b26d2b7aca671ff2cc0bd743db486ab5308a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: desktop-account-failure-text (text/plain) ───────────────────────────────────────
+    Toggle left sidebar
+    R
+    Record source workspace
+    Search...
+    K
+    New Issue
+    C
+    AI Chat
+    Inbox
+    My Issues
+    Work
+    Workspace issues
+    Projects
+    Iterations
+    Triage
+    AI Team
+    Collaboration
+    Beta
+    Resources & connections
+    Analytics
+    Settings
+    S
+    Source member outside collaboration
+    RECO-2: Ordinary child e24757e2-7
+    RECO-1
+    RECO-2 O...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/collaboration-boundaries-web.spec.ts:261:1 › Gap 7: hidden manager actions POSTed by the wrong role are refused and change nothing; source members discuss without execution authority
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })[22m
+
+
+       at fixtures/collaboration-disclosures.ts:35
+
+      33 |   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+      34 |   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    > 35 |   await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
+         |                                                                                                     ^
+      36 | }
+      37 |
+        at revealCollaborationMentions (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-disclosures.ts:35:101)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-boundaries-web.spec.ts:328:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/test-failed-5.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/test-failed-4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/collaboration-boundaries-w-4aaf2-without-execution-authority-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › e2e/collaboration-mention-journeys-desktop.spec.ts:97:1 › Desktop offline mentions survive a fresh profile and edits notify only newly added people
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })[22m
+
+
+       at fixtures/collaboration-disclosures.ts:35
+
+      33 |   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+      34 |   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    > 35 |   await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
+         |                                                                                                     ^
+      36 | }
+      37 |
+        at revealCollaborationMentions (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-disclosures.ts:35:101)
+        at sendOfflineHumanMention (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-mention-journeys.ts:141:3)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-mention-journeys-desktop.spec.ts:101:21
+        at withNativeJourney (/Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-mention-journeys-desktop.spec.ts:74:22)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-mention-journeys-desktop.spec.ts:98:3
+
+    attachment #1: desktop-mention-failure-0 (image/png) ───────────────────────────────────────────
+    test-results/collaboration-mention-jour-fc623-ify-only-newly-added-people-chromium/attachments/desktop-mention-failure-0-695b1492a69eb8d39f5d48600349dcd4191fcc8b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: desktop-mention-page-0 (text/plain) ─────────────────────────────────────────────
+    Toggle left sidebar
+    M
+    Mention source
+    New Issue
+    AI Chat
+    Inbox
+    My Issues
+    Work
+    Workspace issues
+    Projects
+    AI Team
+    Collaboration
+    Beta
+    Current handling
+    Participating
+    Collaboration notifications
+    Resume last view
+    Resources & connections
+    Analytics
+    Settings
+    M
+    Mention creator 1d1bbbc7
+    Collaboration
+    Participati...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/collaboration-mention-jour-fc623-ify-only-newly-added-people-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/collaboration-mention-jour-fc623-ify-only-newly-added-people-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › e2e/collaboration-mention-journeys-web.spec.ts:41:1 › Web offline mentions survive a fresh context and edits notify only newly added people
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })[22m
+
+
+       at fixtures/collaboration-disclosures.ts:35
+
+      33 |   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+      34 |   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    > 35 |   await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
+         |                                                                                                     ^
+      36 | }
+      37 |
+        at revealCollaborationMentions (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-disclosures.ts:35:101)
+        at sendOfflineHumanMention (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-mention-journeys.ts:141:3)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-mention-journeys-web.spec.ts:59:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-mention-jour-cf0df-ify-only-newly-added-people-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-mention-jour-cf0df-ify-only-newly-added-people-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/collaboration-mention-jour-cf0df-ify-only-newly-added-people-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/collaboration-mention-jour-cf0df-ify-only-newly-added-people-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/collaboration-mention-jour-cf0df-ify-only-newly-added-people-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › e2e/collaboration-notifications-page.spec.ts:24:3 › Web collaboration notifications: complete filters, exact targets, processing and restored list/detail
+
+    Error: Notification fixture database differs from its allocation
+
+       at fixtures/collaboration-notifications.ts:58
+
+      56 |   if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.0.0.1"].includes(url.hostname)
+      57 |     || url.hash !== "" || ["host", "hostaddr", "port", "dbname", "service"].some((key) => url.searchParams.has(key))
+    > 58 |     || decodeURIComponent(url.pathname.slice(1)) !== expected) throw new Error("Notification fixture database differs from its allocation");
+         |                                                                      ^
+      59 |   const apiUrl = process.env.COLLABORATION_E2E_API_URL;
+      60 |   if (!apiUrl || new URL(apiUrl).origin !== new URL(process.env.NEXT_PUBLIC_API_URL ?? "").origin) {
+      61 |     throw new Error("Notification fixture API differs from TestApiClient's configured origin");
+        at notificationDatabase (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-notifications.ts:58:70)
+        at seedCollaborationNotifications (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-notifications.ts:79:20)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-notifications-page.spec.ts:32:27
+
+  6) [chromium] › e2e/collaboration-notifications-page.spec.ts:24:3 › Desktop collaboration notifications: complete filters, exact targets, processing and restored list/detail
+
+    Error: Notification fixture database differs from its allocation
+
+       at fixtures/collaboration-notifications.ts:58
+
+      56 |   if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.0.0.1"].includes(url.hostname)
+      57 |     || url.hash !== "" || ["host", "hostaddr", "port", "dbname", "service"].some((key) => url.searchParams.has(key))
+    > 58 |     || decodeURIComponent(url.pathname.slice(1)) !== expected) throw new Error("Notification fixture database differs from its allocation");
+         |                                                                      ^
+      59 |   const apiUrl = process.env.COLLABORATION_E2E_API_URL;
+      60 |   if (!apiUrl || new URL(apiUrl).origin !== new URL(process.env.NEXT_PUBLIC_API_URL ?? "").origin) {
+      61 |     throw new Error("Notification fixture API differs from TestApiClient's configured origin");
+        at notificationDatabase (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-notifications.ts:58:70)
+        at seedCollaborationNotifications (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-notifications.ts:79:20)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-notifications-page.spec.ts:32:27
+
+  7) [chromium] › e2e/collaboration-workbench-web.spec.ts:27:1 › Web workbench keeps account scope through comments, handoff and revocation
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByRole('form', { name: 'Comments', exact: true }).getByRole('group', { name: 'Issue participants and AI targets', exact: true })[22m
+
+
+       at fixtures/collaboration-disclosures.ts:35
+
+      33 |   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
+      34 |   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    > 35 |   await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
+         |                                                                                                     ^
+      36 | }
+      37 |
+        at revealCollaborationMentions (/Volumes/artisan/code/2026/multica-0.4.37/e2e/fixtures/collaboration-disclosures.ts:35:101)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/collaboration-workbench-web.spec.ts:97:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/collaboration-workbench-we-38de1-ents-handoff-and-revocation-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/collaboration-workbench-we-38de1-ents-handoff-and-revocation-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/collaboration-workbench-we-38de1-ents-handoff-and-revocation-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/collaboration-workbench-we-38de1-ents-handoff-and-revocation-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [chromium] › e2e/core-business-workflow.spec.ts:159:1 › G-E1 assigning a teammate notifies them live; inbox bulk read/archive clear the badge until they are reassigned away
+
+    [31mTest timeout of 150000ms exceeded.[39m
+
+    Error: page.waitForResponse: Test ended.
+
+      227 |     await expect(row(first)).toContainText(`Assigned to ${member.name}`);
+      228 |     const bulk = async (label: string, path: string) => {
+    > 229 |       const done = inbox.waitForResponse((r) => pathOf(r.url()) === path && r.request().method() === "POST");
+          |                          ^
+      230 |       await inbox.getByRole("button", { name: "Inbox bulk actions", exact: true }).click();
+      231 |       await inbox.getByRole("menuitem", { name: label, exact: true }).click();
+      232 |       const response = await done;
+        at bulk (/Volumes/artisan/code/2026/multica-0.4.37/e2e/core-business-workflow.spec.ts:229:26)
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/core-business-workflow.spec.ts:237:18
+
+    Error: browserContext.close: Target page, context or browser has been closed
+
+      278 |     await expect(inbox.getByText(first.title, { exact: true })).toHaveCount(0);
+      279 |   } finally {
+    > 280 |     await ownerSide.context.close();
+          |     ^
+      281 |     await memberSide.context.close();
+      282 |   }
+      283 | });
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/core-business-workflow.spec.ts:280:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/core-business-workflow-G-E-aa272-il-they-are-reassigned-away-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/core-business-workflow-G-E-aa272-il-they-are-reassigned-away-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/core-business-workflow-G-E-aa272-il-they-are-reassigned-away-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/core-business-workflow-G-E-aa272-il-they-are-reassigned-away-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/core-business-workflow-G-E-aa272-il-they-are-reassigned-away-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [chromium] › e2e/settings-preferences.spec.ts:59:1 › grouped settings remain reachable from the sidebar and floating chat survives navigation and reload
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByText('Pick a conversation, or start a new one with +', { exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByText('Pick a conversation, or start a new one with +', { exact: true })[22m
+
+
+      102 |   await expect(launcher).toHaveCount(0);
+      103 |   await expect(page.getByRole("heading", { name: "AI Chat", exact: true })).toBeVisible();
+    > 104 |   await expect(page.getByText("Pick a conversation, or start a new one with +", { exact: true })).toBeVisible();
+          |                                                                                                   ^
+      105 |   await expect(page.getByText("Chat with your agents", { exact: true })).toHaveCount(0);
+      106 | });
+      107 |
+        at /Volumes/artisan/code/2026/multica-0.4.37/e2e/settings-preferences.spec.ts:104:99
+
+    Error Context: test-results/settings-preferences-group-067fd-vives-navigation-and-reload-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/settings-preferences-group-067fd-vives-navigation-and-reload-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/settings-preferences-group-067fd-vives-navigation-and-reload-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9 failed
+    [chromium] › e2e/collaboration-account-desktop.spec.ts:379:1 › Desktop child links, recorded pages and result notifications survive popouts and restart
+    [chromium] › e2e/collaboration-boundaries-web.spec.ts:261:1 › Gap 7: hidden manager actions POSTed by the wrong role are refused and change nothing; source members discuss without execution authority
+    [chromium] › e2e/collaboration-mention-journeys-desktop.spec.ts:97:1 › Desktop offline mentions survive a fresh profile and edits notify only newly added people
+    [chromium] › e2e/collaboration-mention-journeys-web.spec.ts:41:1 › Web offline mentions survive a fresh context and edits notify only newly added people
+    [chromium] › e2e/collaboration-notifications-page.spec.ts:24:3 › Web collaboration notifications: complete filters, exact targets, processing and restored list/detail
+    [chromium] › e2e/collaboration-notifications-page.spec.ts:24:3 › Desktop collaboration notifications: complete filters, exact targets, processing and restored list/detail
+    [chromium] › e2e/collaboration-workbench-web.spec.ts:27:1 › Web workbench keeps account scope through comments, handoff and revocation
+    [chromium] › e2e/core-business-workflow.spec.ts:159:1 › G-E1 assigning a teammate notifies them live; inbox bulk read/archive clear the badge until they are reassigned away
+    [chromium] › e2e/settings-preferences.spec.ts:59:1 › grouped settings remain reachable from the sidebar and floating chat survives navigation and reload
+  124 skipped
+  366 passed (26.0m)
+    ✓ desktop-renderer stopped (pid 68474)
+    ✓ web stopped (pid 68843)
+    ✓ api stopped (pid 68067)
+    Dropping isolated Go database multica_check_20261202131940_42227_go
+✗ Checks FAILED (exit 1).
+make: *** [check] Error 1

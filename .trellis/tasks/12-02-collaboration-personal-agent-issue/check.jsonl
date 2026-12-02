@@ -1,0 +1,5 @@
+{"file":".trellis/spec/server/collaboration-human-delivery.md","reason":"验证生命周期、人工交付与普通 Agent 隔离"}
+{"file":".trellis/spec/server/collaboration-content.md","reason":"检查受限内容与附件引用边界"}
+{"file":".trellis/spec/web/frontend/collaboration-closure-qa.md","reason":"跨账号交付的端到端验收参考，人工合同优先"}
+{"file":".trellis/spec/desktop/frontend/account-navigation.md","reason":"验证 Electron 跨空间导航和身份切换"}
+{"file": ".trellis/spec/server/collaboration-personal-work.md", "reason": "Private mapping, exact request recovery, durable draft transfer and retained rollback contract"}
