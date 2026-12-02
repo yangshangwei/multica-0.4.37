@@ -268,3 +268,41 @@ func TestInboxNewActivityRisesPastOldReminder(t *testing.T) {
 		t.Fatal("an old reminder timestamp pinned newer notification activity below another group")
 	}
 }
+
+// Old and new archived siblings of the same issue must stay archived after undo.
+func TestInboxBatchArchiveUndoOnlyRestoresOriginalRows(t *testing.T) {
+	f := newSnoozeFixture(t, false)
+	insert := func(archived bool) string {
+		return dbfx.Insert(t, "inbox_item", testutil.Cols{"workspace_id": f.workspace, "recipient_type": "member", "recipient_id": testUserID, "issue_id": f.issue, "type": "new_comment", "severity": "info", "title": "Sibling", "archived": archived})
+	}
+	previous := insert(true)
+	sibling := insert(false)
+	archive := func(wantCount int) string {
+		var receipt struct {
+			Count int
+			Token string `json:"undo_token"`
+		}
+		testutil.Call(t, inboxWorkspaceHandler(testHandler.ArchiveAllInbox), inboxRequest(http.MethodPost, "/api/inbox/archive-all", f.workspace)).Want(200).JSON(&receipt)
+		if receipt.Token == "" || receipt.Count != wantCount {
+			t.Fatalf("wrong archive receipt: %+v", receipt)
+		}
+		return receipt.Token
+	}
+	first := archive(2)
+	later := insert(false)
+	archive(1)
+	undo := func(user string, status int) {
+		req := testutil.WithHeaders(inboxRequest(http.MethodPost, "/api/inbox/archive-batches/"+first+"/undo", f.workspace), "X-User-ID", user)
+		testutil.Call(t, inboxWorkspaceHandler(testHandler.UndoInboxBatchArchive), testutil.WithURLParams(req, "batch", first)).Want(status)
+	}
+	other := dbfx.User(t, "Other recipient", "archive-undo-"+uuid.NewString()+"@example.test")
+	dbfx.Member(t, f.workspace, other, "member")
+	undo(other, 409)
+	undo(testUserID, 200)
+	undo(testUserID, 409)
+	for id, archived := range map[string]bool{f.item: false, sibling: false, previous: true, later: true} {
+		if dbfx.Count(t, "SELECT count(*) FROM inbox_item WHERE id=$1 AND archived=$2", id, archived) != 1 {
+			t.Fatalf("unexpected archived value for %s, expected %v", id, archived)
+		}
+	}
+}

@@ -415,8 +415,6 @@ import {
   EMPTY_ISSUE_TABLE_GROUPS_RESPONSE,
   EMPTY_ISSUE_TABLE_ROWS_RESPONSE,
   EMPTY_LIST_ISSUES_RESPONSE,
-  EMPTY_SEARCH_ISSUES_RESPONSE,
-  EMPTY_SEARCH_PROJECTS_RESPONSE,
   EMPTY_SQUAD,
   EMPTY_AGENT_APPROVAL,
   EMPTY_AGENT_APPROVAL_LIST,
@@ -916,6 +914,11 @@ function dingTalkGroupSearch(params: ListDingTalkGroupsParams): string {
   const encoded = search.toString();
   return encoded ? `?${encoded}` : "";
 }
+
+const InboxBatchReceiptSchema = z.object({
+  count: z.number().int().nonnegative(),
+  undo_token: z.string().uuid().optional(),
+});
 
 export class ApiClient {
   private baseUrl: string;
@@ -2712,9 +2715,11 @@ export class ApiClient {
       `/api/issues/search?${search}`,
       params.signal ? { signal: params.signal } : undefined,
     );
-    return parseWithFallback(raw, SearchIssuesResponseSchema, EMPTY_SEARCH_ISSUES_RESPONSE, {
+    const result = parseWithFallback<SearchIssuesResponse | null>(raw, SearchIssuesResponseSchema, null, {
       endpoint: "GET /api/issues/search", redact: true,
     });
+    if (!result) throw new Error("Invalid issues search response");
+    return result;
   }
 
   async searchProjects(params: { q: string; limit?: number; offset?: number; include_closed?: boolean; signal?: AbortSignal }): Promise<SearchProjectsResponse> {
@@ -2726,9 +2731,11 @@ export class ApiClient {
       `/api/projects/search?${search}`,
       params.signal ? { signal: params.signal } : undefined,
     );
-    return parseWithFallback(raw, SearchProjectsResponseSchema, EMPTY_SEARCH_PROJECTS_RESPONSE, {
-      endpoint: "GET /api/projects/search",
+    const result = parseWithFallback<SearchProjectsResponse | null>(raw, SearchProjectsResponseSchema, null, {
+      endpoint: "GET /api/projects/search", redact: true,
     });
+    if (!result) throw new Error("Invalid projects search response");
+    return result;
   }
 
   // Triage commands require an explicit workspace, including retries after navigation.
@@ -3111,8 +3118,9 @@ export class ApiClient {
     });
   }
 
-  async updateIssue(id: string, data: UpdateIssueRequest): Promise<Issue> {
+  async updateIssue(id: string, data: UpdateIssueRequest, options?: { workspaceId: string }): Promise<Issue> {
     return this.fetch(`/api/issues/${id}`, {
+      ...workspaceRequestInit(options),
       method: "PUT",
       body: JSON.stringify(data),
     });
@@ -4765,20 +4773,30 @@ export class ApiClient {
     });
   }
 
-  async markAllInboxRead(): Promise<{ count: number }> {
-    return this.fetch("/api/inbox/mark-all-read", { method: "POST" });
+  async markAllInboxRead(options?: { workspaceId: string }): Promise<{ count: number }> {
+    return this.fetch("/api/inbox/mark-all-read", { ...workspaceRequestInit(options), method: "POST" });
   }
 
-  async archiveAllInbox(): Promise<{ count: number }> {
-    return this.fetch("/api/inbox/archive-all", { method: "POST" });
+  async archiveInboxBatch(
+    action: "archive-all" | "archive-all-read" | "archive-completed",
+    workspaceId: string,
+  ) {
+    return this.writeInboxBatch(action, workspaceId);
   }
 
-  async archiveAllReadInbox(): Promise<{ count: number }> {
-    return this.fetch("/api/inbox/archive-all-read", { method: "POST" });
+  async undoInboxBatchArchive(token: string, workspaceId: string) {
+    return this.writeInboxBatch(`archive-batches/${encodeURIComponent(token)}/undo`, workspaceId);
   }
 
-  async archiveCompletedInbox(): Promise<{ count: number }> {
-    return this.fetch("/api/inbox/archive-completed", { method: "POST" });
+  private async writeInboxBatch(action: string, workspaceId: string) {
+    const raw = await this.fetch<unknown>(`/api/inbox/${action}`, {
+      ...workspaceRequestInit({ workspaceId }), method: "POST",
+    });
+    const receipt = parseWithFallback<{ count: number; undo_token?: string } | null>(
+      raw, InboxBatchReceiptSchema, null, { endpoint: "POST /api/inbox/:batch-action", redact: true },
+    );
+    if (!receipt) throw new Error("Invalid inbox batch response");
+    return receipt;
   }
 
   // Notification preferences

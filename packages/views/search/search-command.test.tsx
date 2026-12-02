@@ -1339,6 +1339,33 @@ describe("SearchCommand", () => {
         (_, el) => el?.textContent === "Alpha result" && el?.tagName === "SPAN",
       );
 
+    it("keeps matching issues and retries only failed project search with the same query", async () => {
+      mockSearchIssues.mockResolvedValue({ issues: [alphaIssue] });
+      mockSearchProjects.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ projects: [] });
+      renderSearch();
+      const input = screen.getByPlaceholderText("Type a command or search...");
+      fireEvent.change(input, { target: { value: "alpha" } });
+      expect(await screen.findByText("Project search failed.")).toBeVisible();
+      expect(alphaRowTitle()).toBeVisible();
+      expect(screen.queryByText(enSearch.empty.no_results)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(screen.queryByText("Project search failed.")).toBeNull());
+      expect(mockSearchProjects).toHaveBeenLastCalledWith(expect.objectContaining({ q: "alpha" }));
+      expect(mockSearchIssues).toHaveBeenCalledTimes(1);
+      expect(alphaRowTitle()).toBeVisible();
+    });
+
+    it("distinguishes both searches failing from a successful empty retry", async () => {
+      mockSearchIssues.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ issues: [] });
+      mockSearchProjects.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ projects: [] });
+      renderSearch();
+      fireEvent.change(screen.getByPlaceholderText("Type a command or search..."), { target: { value: "xzq" } });
+      expect(await screen.findByText("Issue and project search failed.")).toBeVisible();
+      expect(screen.queryByText(enSearch.empty.no_results)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText(enSearch.empty.no_results)).toBeVisible();
+    });
+
     /** Resolve the first query; hang on everything after it. */
     const answerOnlyAlpha = () => {
       mockSearchIssues.mockImplementation(({ q }: { q: string }) =>

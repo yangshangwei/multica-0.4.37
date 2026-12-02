@@ -27,6 +27,12 @@
     "link_copied": "已复制链接",
     "copied_identifier": "已复制 {{identifier}}"
   },
+  "failure": {
+    "both": "暂时无法搜索任务和项目。",
+    "issues": "暂时无法搜索任务。",
+    "projects": "暂时无法搜索项目。",
+    "retry": "重试"
+  },
   "empty": {
     "no_results": "未找到结果。",
     "type_to_search": "输入关键词搜索任务和项目"

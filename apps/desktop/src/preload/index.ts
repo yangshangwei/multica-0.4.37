@@ -8,6 +8,7 @@ import type { FreezeBreadcrumb } from "../shared/freeze-breadcrumb";
 import type {
   ManualUpdateCheckResult,
   UpdaterPreferences,
+  UpdateStatus,
 } from "../shared/updater-types";
 import {
   RENDERER_ROUTE_CONTEXT_CHANNEL,
@@ -339,6 +340,12 @@ const daemonAPI = {
 };
 
 const updaterAPI = {
+  getStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke("updater:get-status"),
+  onStatus: (callback: (status: UpdateStatus) => void) => {
+    const handler = (_: unknown, status: UpdateStatus) => callback(status);
+    ipcRenderer.on("updater:status", handler);
+    return () => ipcRenderer.removeListener("updater:status", handler);
+  },
   onUpdateAvailable: (callback: (info: { version: string; releaseNotes?: string }) => void) => {
     const handler = (_: unknown, info: { version: string; releaseNotes?: string }) => callback(info);
     ipcRenderer.on("updater:update-available", handler);

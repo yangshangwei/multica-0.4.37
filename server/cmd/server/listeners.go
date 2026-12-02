@@ -132,6 +132,7 @@ func registerListeners(bus *events.Bus, b realtime.Broadcaster) {
 		protocol.EventInboxUnarchived:        true,
 		protocol.EventInboxBatchRead:         true,
 		protocol.EventInboxBatchArchived:     true,
+		protocol.EventInboxBatchUnarchived:   true,
 		protocol.EventInvitationCreated:      true,
 		protocol.EventInvitationRevoked:      true,
 		protocol.EventChatSessionCreated:     true,
@@ -169,7 +170,7 @@ func registerListeners(bus *events.Bus, b realtime.Broadcaster) {
 	// inbox:batch-archived — extract recipient from top-level payload
 	for _, eventType := range []string{
 		protocol.EventInboxRead, protocol.EventInboxUnread, protocol.EventInboxUpdated, protocol.EventInboxArchived, protocol.EventInboxUnarchived,
-		protocol.EventInboxBatchRead, protocol.EventInboxBatchArchived,
+		protocol.EventInboxBatchRead, protocol.EventInboxBatchArchived, protocol.EventInboxBatchUnarchived,
 	} {
 		bus.Subscribe(eventType, func(e events.Event) {
 			payload, ok := e.Payload.(map[string]any)

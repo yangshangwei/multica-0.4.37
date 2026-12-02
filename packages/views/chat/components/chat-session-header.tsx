@@ -209,7 +209,7 @@ export function ChatSessionHeader({
 
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t(($) => $.header.actions)} title={t(($) => $.header.actions)} className="text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />}
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>

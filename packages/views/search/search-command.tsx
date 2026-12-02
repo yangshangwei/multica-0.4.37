@@ -305,9 +305,11 @@ interface SearchResults {
   query: string;
   issues: SearchIssueResult[];
   projects: SearchProjectResult[];
+  issuesFailed: boolean;
+  projectsFailed: boolean;
 }
 
-const NO_RESULTS: SearchResults = { query: "", issues: [], projects: [] };
+const NO_RESULTS: SearchResults = { query: "", issues: [], projects: [], issuesFailed: false, projectsFailed: false };
 
 // One heading treatment for every group. Headings go through cmdk's `heading`
 // prop rather than a hand-rolled div: cmdk renders it into a
@@ -626,13 +628,15 @@ export function SearchCommand() {
   // Reset state when dialog closes
   useEffect(() => {
     if (!open) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      abortRef.current?.abort();
       setQuery("");
       setResults(NO_RESULTS);
       setIsLoading(false);
     }
   }, [open]);
 
-  const search = useCallback((q: string) => {
+  const search = useCallback((q: string, retry?: SearchResults) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (abortRef.current) abortRef.current.abort();
 
@@ -646,38 +650,24 @@ export function SearchCommand() {
     debounceRef.current = setTimeout(async () => {
       const controller = new AbortController();
       abortRef.current = controller;
-      try {
-        const [issueRes, projectRes] = await Promise.all([
-          api.searchIssues({
-            q: q.trim(),
-            limit: 20,
-            include_closed: true,
-            signal: controller.signal,
-          }),
-          api.searchProjects({
-            q: q.trim(),
-            limit: 10,
-            include_closed: true,
-            signal: controller.signal,
-          }),
-        ]);
-        if (!controller.signal.aborted) {
-          setResults({
-            query: q.trim(),
-            issues: issueRes.issues,
-            projects: projectRes.projects,
-          });
-          setIsLoading(false);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          // Drop the previous query's rows rather than leaving them on screen
-          // permanently greyed out: the request that would have replaced them
-          // is never coming. The list falls through to the empty state.
-          setResults({ query: q.trim(), issues: [], projects: [] });
-          setIsLoading(false);
-        }
-      }
+      const params = { q: q.trim(), include_closed: true, signal: controller.signal };
+      const [issues, projects] = await Promise.allSettled([
+        retry && !retry.issuesFailed
+          ? retry.issues
+          : api.searchIssues({ ...params, limit: 20 }).then((response) => response.issues),
+        retry && !retry.projectsFailed
+          ? retry.projects
+          : api.searchProjects({ ...params, limit: 10 }).then((response) => response.projects),
+      ]);
+      if (controller.signal.aborted) return;
+      setResults({
+        query: params.q,
+        issues: issues.status === "fulfilled" ? issues.value : [],
+        projects: projects.status === "fulfilled" ? projects.value : [],
+        issuesFailed: issues.status === "rejected",
+        projectsFailed: projects.status === "rejected",
+      });
+      setIsLoading(false);
     }, 300);
   }, []);
 
@@ -768,6 +758,24 @@ export function SearchCommand() {
             />
           </div>
 
+          {!resultsAreStale && (results.issuesFailed || results.projectsFailed) && (
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-2 text-caption">
+              <span role="status">
+                {results.issuesFailed && results.projectsFailed
+                  ? t(($) => $.failure.both)
+                  : results.issuesFailed ? t(($) => $.failure.issues) : t(($) => $.failure.projects)}
+              </span>
+              <button
+                type="button"
+                disabled={isLoading}
+                onKeyDown={(event) => event.stopPropagation()}
+                onClick={() => search(query, results)}
+                className="shrink-0 rounded px-2 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                {t(($) => $.failure.retry)}
+              </button>
+            </div>
+          )}
           {/* Results list */}
           <CommandPrimitive.List className="max-h-[min(400px,50vh)] overflow-y-auto overflow-x-hidden">
             {/* Pages section — only shown when query matches */}
@@ -865,6 +873,7 @@ export function SearchCommand() {
 
             {!isLoading &&
               query.trim() &&
+              !results.issuesFailed && !results.projectsFailed &&
               !hasResults &&
               filteredPages.length === 0 &&
               filteredCommands.length === 0 && (

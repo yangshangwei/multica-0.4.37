@@ -12,7 +12,6 @@ import {
 import {
   toDateOnly,
   dateOnlyToLocalDate,
-  formatDateOnly,
 } from "@multica/core/issues/date";
 import { Calendar } from "@multica/ui/components/ui/calendar";
 import {
@@ -22,6 +21,7 @@ import {
 } from "@multica/ui/components/ui/popover";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
+import { IssueCalendarDate } from "../issue-calendar-date";
 import { useT } from "../../../i18n";
 import { PropertyPicker, PickerItem, PickerEmpty } from "./property-picker";
 import { ActorPropertyPicker, ActorPropertyDisplay } from "./actor-property-picker";
@@ -555,7 +555,7 @@ export function CustomPropertyValueDisplay({
         <span className="flex items-center gap-1.5">
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
           {typeof value === "string"
-            ? formatDateOnly(value, { month: "short", day: "numeric" }, "en-US")
+            ? <IssueCalendarDate value={value} />
             : String(value)}
         </span>
       );

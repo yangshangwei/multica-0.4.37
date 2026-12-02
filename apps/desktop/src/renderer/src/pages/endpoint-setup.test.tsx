@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesktopEndpointSetupPage } from "./endpoint-setup";
 
@@ -15,6 +15,25 @@ describe("DesktopEndpointSetupPage locale", () => {
     expect(screen.getByRole("heading", { name: "Connect to your Multica server" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     expect(testRuntimeConfig).toHaveBeenCalledWith("http://localhost:18080");
+  });
+
+  it("ignores the first address's late success while the second test is still pending", async () => {
+    let first!: (result: unknown) => void;
+    let second!: (result: unknown) => void;
+    const testRuntimeConfig = vi.fn()
+      .mockReturnValueOnce(new Promise((resolve) => { first = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { second = resolve; }));
+    Object.defineProperty(window, "desktopAPI", { configurable: true, value: { systemLocale: "en", testRuntimeConfig } });
+    render(<DesktopEndpointSetupPage initialApiUrl="https://first.test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "https://second.test" } });
+    expect(screen.getByRole("status")).toHaveTextContent("Test the connection again");
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await act(async () => first({ ok: true, latencyMs: 42 }));
+    expect(screen.queryByText("Connected in 42 ms")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Testing..." })).toBeDisabled();
+    await act(async () => second({ ok: true, latencyMs: 3 }));
+    expect(screen.getByText("Connected in 3 ms")).toBeVisible();
   });
 
   it("retains Chinese connection controls and invalid-address protection", () => {

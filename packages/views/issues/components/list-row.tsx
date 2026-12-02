@@ -4,11 +4,11 @@ import { memo, type Ref } from "react";
 import { useSortable, defaultAnimateLayoutChanges } from "@dnd-kit/sortable";
 import type { AnimateLayoutChanges } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { IssueCalendarDate } from "./issue-calendar-date";
 import { AppLink } from "../../navigation";
 import type { Issue, Project,
   IssueProperty,
 } from "@multica/core/types";
-import { formatDateOnly } from "@multica/core/issues/date";
 import { ActorAvatar } from "../../common/actor-avatar";
 import { SourceCollaborationAccount } from "../../collaboration/source-bridge";
 import { PropertyIcon } from "../../common/property-icon";
@@ -33,10 +33,6 @@ import { ReorderControls, type ReorderOptions } from "./reorder-controls";
 export interface ChildProgress {
   done: number;
   total: number;
-}
-
-function formatDate(date: string): string {
-  return formatDateOnly(date, { month: "short", day: "numeric" }, "en-US");
 }
 
 function ListRowContent({
@@ -165,12 +161,12 @@ function ListRowContent({
           )}
           {showStartDate && (
             <span className="shrink-0 text-caption text-muted-foreground">
-              {formatDate(issue.start_date!)}
+              <IssueCalendarDate value={issue.start_date!} />
             </span>
           )}
           {showDueDate && (
             <span className="shrink-0 text-caption text-muted-foreground">
-              {formatDate(issue.due_date!)}
+              <IssueCalendarDate value={issue.due_date!} />
             </span>
           )}
           {showAssignee && (

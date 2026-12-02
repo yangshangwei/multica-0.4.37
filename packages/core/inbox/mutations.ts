@@ -170,7 +170,7 @@ export function useMarkAllInboxRead() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
   return useMutation({
-    mutationFn: () => api.markAllInboxRead(),
+    mutationFn: () => api.markAllInboxRead({ workspaceId: wsId }),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: inboxKeys.list(wsId) });
       const prev = qc.getQueryData<InboxItem[]>(inboxKeys.list(wsId));
@@ -191,41 +191,17 @@ export function useMarkAllInboxRead() {
   });
 }
 
-// The three batch-archive mutations below all move items into the archive, so
-// each invalidates all list views and the unread summary on settle.
-export function useArchiveAllInbox() {
+export function useInboxBatchArchive(wsId: string) {
   const qc = useQueryClient();
-  const wsId = useWorkspaceId();
   return useMutation({
-    mutationFn: () => api.archiveAllInbox(),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: inboxKeys.all(wsId) });
-      qc.invalidateQueries({ queryKey: inboxKeys.unreadSummary() });
-    },
-  });
-}
-
-export function useArchiveAllReadInbox() {
-  const qc = useQueryClient();
-  const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: () => api.archiveAllReadInbox(),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: inboxKeys.all(wsId) });
-      qc.invalidateQueries({ queryKey: inboxKeys.unreadSummary() });
-    },
-  });
-}
-
-export function useArchiveCompletedInbox() {
-  const qc = useQueryClient();
-  const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: () => api.archiveCompletedInbox(),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: inboxKeys.all(wsId) });
-      qc.invalidateQueries({ queryKey: inboxKeys.unreadSummary() });
-    },
+    mutationFn: (action: "archive-all" | "archive-all-read" | "archive-completed" | { undoToken: string; workspaceId: string }) =>
+      typeof action === "string"
+        ? api.archiveInboxBatch(action, wsId)
+        : api.undoInboxBatchArchive(action.undoToken, action.workspaceId),
+    onSettled: (_data, _err, action) => Promise.all([
+      qc.invalidateQueries({ queryKey: inboxKeys.all(typeof action === "string" ? wsId : action.workspaceId) }),
+      qc.invalidateQueries({ queryKey: inboxKeys.unreadSummary() }),
+    ]),
   });
 }
 

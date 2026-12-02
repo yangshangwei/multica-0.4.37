@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/inboxstate"
 	"github.com/multica-ai/multica/server/internal/logger"
@@ -467,10 +468,12 @@ func (h *Handler) ArchiveAllInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	batchID := uuidToPG(uuid.New())
 	count, err := h.runInboxBulk(r.Context(), wsUUID, parseUUID(userID), func(q *db.Queries) (int64, error) {
 		return q.ArchiveAllInbox(r.Context(), db.ArchiveAllInboxParams{
-			WorkspaceID: wsUUID,
-			RecipientID: parseUUID(userID),
+			WorkspaceID:    wsUUID,
+			ArchiveBatchID: batchID,
+			RecipientID:    parseUUID(userID),
 		})
 	})
 	if err != nil {
@@ -485,7 +488,7 @@ func (h *Handler) ArchiveAllInbox(w http.ResponseWriter, r *http.Request) {
 		"count":        count,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{"count": count})
+	writeJSON(w, http.StatusOK, map[string]any{"count": count, "undo_token": uuidToString(batchID)})
 }
 
 func (h *Handler) ArchiveAllReadInbox(w http.ResponseWriter, r *http.Request) {
@@ -499,10 +502,12 @@ func (h *Handler) ArchiveAllReadInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	batchID := uuidToPG(uuid.New())
 	count, err := h.runInboxBulk(r.Context(), wsUUID, parseUUID(userID), func(q *db.Queries) (int64, error) {
 		return q.ArchiveAllReadInbox(r.Context(), db.ArchiveAllReadInboxParams{
-			WorkspaceID: wsUUID,
-			RecipientID: parseUUID(userID),
+			WorkspaceID:    wsUUID,
+			ArchiveBatchID: batchID,
+			RecipientID:    parseUUID(userID),
 		})
 	})
 	if err != nil {
@@ -517,7 +522,7 @@ func (h *Handler) ArchiveAllReadInbox(w http.ResponseWriter, r *http.Request) {
 		"count":        count,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{"count": count})
+	writeJSON(w, http.StatusOK, map[string]any{"count": count, "undo_token": uuidToString(batchID)})
 }
 
 func (h *Handler) ArchiveCompletedInbox(w http.ResponseWriter, r *http.Request) {
@@ -536,9 +541,11 @@ func (h *Handler) ArchiveCompletedInbox(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, "failed to resolve status categories")
 		return
 	}
+	batchID := uuidToPG(uuid.New())
 	count, err := h.runInboxBulk(r.Context(), wsUUID, parseUUID(userID), func(q *db.Queries) (int64, error) {
 		return q.ArchiveCompletedInbox(r.Context(), db.ArchiveCompletedInboxParams{
 			WorkspaceID:        wsUUID,
+			ArchiveBatchID:     batchID,
 			RecipientID:        parseUUID(userID),
 			TerminalStatusKeys: terminalStatusKeys,
 		})
@@ -555,5 +562,39 @@ func (h *Handler) ArchiveCompletedInbox(w http.ResponseWriter, r *http.Request) 
 		"count":        count,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{"count": count})
+	writeJSON(w, http.StatusOK, map[string]any{"count": count, "undo_token": uuidToString(batchID)})
+}
+
+// UndoInboxBatchArchive only restores rows still owned by the original batch.
+// A newer archive operation gets its own token, even for the same issue.
+func (h *Handler) UndoInboxBatchArchive(w http.ResponseWriter, r *http.Request) {
+	userID, ok := requireUserID(w, r)
+	if !ok {
+		return
+	}
+	workspaceID := ctxWorkspaceID(r.Context())
+	ws, ok := parseUUIDOrBadRequest(w, workspaceID, "workspace id")
+	if !ok {
+		return
+	}
+	batch, ok := parseUUIDOrBadRequest(w, chi.URLParam(r, "batch"), "archive batch")
+	if !ok {
+		return
+	}
+	recipient := parseUUID(userID)
+	count, err := h.runInboxBulk(r.Context(), ws, recipient, func(q *db.Queries) (int64, error) {
+		return q.UndoInboxBatchArchive(r.Context(), db.UndoInboxBatchArchiveParams{
+			WorkspaceID: ws, RecipientID: recipient, ArchiveBatchID: batch,
+		})
+	})
+	if err != nil {
+		writeError(w, 500, "failed to restore archived notifications")
+		return
+	}
+	if count == 0 {
+		writeError(w, 409, "archive batch no longer available")
+		return
+	}
+	h.publish(protocol.EventInboxBatchUnarchived, workspaceID, "member", userID, map[string]any{"workspace_id": workspaceID, "recipient_id": userID, "count": count})
+	writeJSON(w, 200, map[string]any{"count": count})
 }

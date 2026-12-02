@@ -13,6 +13,7 @@ import type {
 import type {
   ManualUpdateCheckResult,
   UpdaterPreferences,
+  UpdateStatus,
 } from "../shared/updater-types";
 import type {
   DaemonStatus,
@@ -173,6 +174,8 @@ interface DaemonAPI {
 }
 
 interface UpdaterAPI {
+  getStatus: () => Promise<UpdateStatus>;
+  onStatus: (callback: (status: UpdateStatus) => void) => () => void;
   onUpdateAvailable: (callback: (info: { version: string; releaseNotes?: string }) => void) => () => void;
   onDownloadProgress: (callback: (progress: { percent: number }) => void) => () => void;
   onUpdateDownloaded: (

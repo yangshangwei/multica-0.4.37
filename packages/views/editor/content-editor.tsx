@@ -761,7 +761,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
     // owner opted in, emit the markdown cached at `onUpdate` time so a long
     // debounce can't swallow the last edit when the surrounding modal closes.
     useEffect(() => {
-      return () => {
+      const finishPendingUpdate = () => {
         if (!debounceRef.current) return;
         clearTimeout(debounceRef.current);
         debounceRef.current = undefined;
@@ -773,6 +773,16 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
         if (pending === null || pending === lastEmittedRef.current) return;
         lastEmittedRef.current = pending;
         onUpdateRef.current?.(pending, base);
+      };
+      // A reload or window close may skip React unmount entirely. Let hosts
+      // which preserve edits write the same cached bytes to their draft store.
+      const onPageHide = () => {
+        if (flushPendingOnUnmountRef.current) finishPendingUpdate();
+      };
+      window.addEventListener("pagehide", onPageHide);
+      return () => {
+        window.removeEventListener("pagehide", onPageHide);
+        finishPendingUpdate();
       };
     }, []);
 

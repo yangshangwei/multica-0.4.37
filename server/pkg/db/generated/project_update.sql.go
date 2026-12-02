@@ -99,7 +99,7 @@ func (q *Queries) CreateProjectUpdate(ctx context.Context, arg CreateProjectUpda
 const createProjectUpdateInbox = `-- name: CreateProjectUpdateInbox :one
 INSERT INTO inbox_item(id,workspace_id,recipient_type,recipient_id,type,severity,title,body,actor_type,actor_id,details)
 VALUES($1,$2,'member',$3,'project_update','info',$4,'','member',$5,$6)
-ON CONFLICT(id) DO NOTHING RETURNING id, workspace_id, recipient_type, recipient_id, type, severity, issue_id, title, body, read, archived, created_at, actor_type, actor_id, details
+ON CONFLICT(id) DO NOTHING RETURNING id, workspace_id, recipient_type, recipient_id, type, severity, issue_id, title, body, read, archived, created_at, actor_type, actor_id, details, archive_batch_id
 `
 
 type CreateProjectUpdateInboxParams struct {
@@ -137,6 +137,7 @@ func (q *Queries) CreateProjectUpdateInbox(ctx context.Context, arg CreateProjec
 		&i.ActorType,
 		&i.ActorID,
 		&i.Details,
+		&i.ArchiveBatchID,
 	)
 	return i, err
 }

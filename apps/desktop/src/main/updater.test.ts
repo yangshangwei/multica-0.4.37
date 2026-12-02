@@ -295,8 +295,8 @@ describe("setupAutoUpdater", () => {
       expect(ctx.setFeedURL).toHaveBeenLastCalledWith({ provider: "generic", url: "http://old.example.com:18080/desktop" });
 
       finishCheck(oldResult);
-      await expect(oldCheck).resolves.toMatchObject({ latestVersion: "0.3.19" });
-      await expect(sameSourceCheck).resolves.toMatchObject({ latestVersion: "0.3.19" });
+      await expect(oldCheck).resolves.toMatchObject({ ok: false });
+      await expect(sameSourceCheck).resolves.toMatchObject({ ok: false });
       expect(ctx.checkForUpdates).toHaveBeenCalledTimes(1);
 
       finishDownload();
@@ -395,6 +395,60 @@ describe("setupAutoUpdater", () => {
     });
 
     expect(ctx.checkForUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it("retains download progress, failure and ready status when the settings page is closed", async () => {
+    setupAutoUpdater(() => null);
+    await invokeIpc("updater:get-preferences");
+    emitUpdater("update-available", { version: "2.0" });
+    emitUpdater("download-progress", { percent: 44.7 });
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "downloading", version: "2.0", percent: 44 });
+    emitUpdater("error", new Error("Download interrupted"));
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "error", message: "Download interrupted" });
+    emitUpdater("update-available", { version: "2.0" });
+    emitUpdater("update-downloaded", { version: "2.0" });
+    emitUpdater("checking-for-update", {});
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "ready", version: "2.0" });
+  });
+
+  it("recovers when only the download promise reports a failure", async () => {
+    let failDownload!: (reason: Error) => void;
+    const downloadPromise = new Promise<void>((_, reject) => { failDownload = reject; });
+    const result = { updateInfo: { version: "2.0" }, isUpdateAvailable: true, downloadPromise };
+    ctx.checkForUpdates.mockResolvedValueOnce(result);
+    setupAutoUpdater(() => null);
+    await invokeIpc("updater:check");
+    emitUpdater("update-available", { version: "2.0" });
+    failDownload(new Error("Download interrupted"));
+    await Promise.resolve();
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "error", message: "Download interrupted" });
+  });
+
+  it("isolates ready updates and late download events when the server changes", async () => {
+    let feed = "https://old.example/desktop";
+    const { win, send } = makeWindow();
+    setupAutoUpdater(() => win, { getUpdateUrl: () => feed });
+    await invokeIpc("updater:get-preferences");
+    await invokeIpc("updater:check");
+    emitUpdater("update-downloaded", { version: "2.0" });
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "ready", version: "2.0" });
+    feed = "https://new.example/desktop";
+    send.mockClear();
+    emitUpdater("download-progress", { percent: 88 });
+    emitUpdater("update-downloaded", { version: "2.0" });
+    expect(send).not.toHaveBeenCalled();
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "idle" });
+    await invokeIpc("updater:install");
+    expect(ctx.quitAndInstall).not.toHaveBeenCalled();
+
+    await invokeIpc("updater:check");
+    emitUpdater("update-not-available", {});
+    await expect(invokeIpc("updater:get-status")).resolves.toEqual({ status: "up-to-date" });
+    emitUpdater("update-available", { version: "2.0" });
+    emitUpdater("update-downloaded", { version: "2.0" });
+    expect(send).toHaveBeenCalledWith("updater:update-downloaded", expect.objectContaining({ version: "2.0" }));
+    await invokeIpc("updater:install");
+    expect(ctx.quitAndInstall).toHaveBeenCalledOnce();
   });
 
   it("forwards update progress to a live renderer", () => {

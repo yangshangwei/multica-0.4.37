@@ -239,6 +239,7 @@
     "row_actions_aria": "聊天操作"
   },
   "header": {
+    "actions": "对话操作",
     "view_profile": "查看智能体资料",
     "rename": "重命名会话",
     "delete": "删除会话",

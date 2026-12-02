@@ -33,6 +33,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@multica/ui/components/ui/context-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@multica/ui/components/ui/tooltip";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { SIDEBAR_WRAPPER_FILL_CLASS } from "@multica/ui/components/ui/sidebar";
 import { cn } from "@multica/ui/lib/utils";
@@ -275,10 +276,6 @@ function SortableTabItem({
     togglePin(tab.id);
   };
 
-  const stopDragOnAction = (e: React.PointerEvent) => {
-    e.stopPropagation();
-  };
-
   const handleOpenAsWindow = () => {
     if (!issueWindowPath) return;
     void window.desktopAPI.openIssueWindow({
@@ -302,6 +299,7 @@ function SortableTabItem({
     setShowAddedHighlight(false);
   }, [isDragging]);
 
+  const tabLabel = tab.pinned ? t(($) => $.tabs.pinned_title, { title }) : title;
   const tabButton = (
     <button
       type="button"
@@ -322,16 +320,15 @@ function SortableTabItem({
         e.preventDefault();
         handleClose(e);
       }}
-      aria-label={tab.pinned ? `${title} (pinned)` : title}
+      aria-label={tabLabel}
       aria-current={isActive ? "page" : undefined}
       aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
       data-tab-active={isActive ? "true" : undefined}
       data-tab-entering={isEntering ? "true" : undefined}
-      title={tab.pinned ? `${title} (pinned)` : undefined}
       style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
       className={cn(
-        "group relative flex size-full min-w-0 items-center gap-1.5 px-2.5 text-caption transition-colors",
-        "select-none cursor-default",
+        "relative flex h-full min-w-0 flex-1 items-center gap-1.5 px-2.5 text-caption transition-colors",
+        "select-none cursor-default rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         isActive
           ? "font-medium text-foreground"
           : "text-muted-foreground hover:text-sidebar-accent-foreground",
@@ -348,27 +345,6 @@ function SortableTabItem({
       >
         {title}
       </span>
-      <span
-        onClick={handleTogglePin}
-        onPointerDown={stopDragOnAction}
-        role="button"
-        aria-label={tab.pinned ? t(($) => $.tabs.unpin) : t(($) => $.tabs.pin)}
-        title={tab.pinned ? t(($) => $.tabs.unpin) : t(($) => $.tabs.pin)}
-        className="hidden size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover:flex hover:bg-muted-foreground/20 hover:text-foreground"
-      >
-        {tab.pinned ? <PinOff className="size-2.5" /> : <Pin className="size-2.5" />}
-      </span>
-      {showCloseButton && (
-        <span
-          onClick={handleClose}
-          onPointerDown={stopDragOnAction}
-          role="button"
-          aria-label={t(($) => $.tabs.close)}
-          className="hidden size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover:flex hover:bg-muted-foreground/20 hover:text-foreground"
-        >
-          <X className="size-2.5" />
-        </span>
-      )}
     </button>
   );
 
@@ -381,7 +357,7 @@ function SortableTabItem({
       className={cn("h-9 w-40 min-w-32", isActive && "z-10")}
     >
       <motion.div
-        className="group/tab relative size-full"
+        className="group/tab relative flex size-full items-center"
         initial={isEntering ? { opacity: 0, x: 8 } : false}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: isEntering ? 0.18 : 0, ease: TAB_ENTRY_EASE }}
@@ -428,7 +404,10 @@ function SortableTabItem({
           />
         )}
         <ContextMenu>
-          <ContextMenuTrigger render={tabButton} />
+          <Tooltip>
+            <ContextMenuTrigger render={<TooltipTrigger render={tabButton} />} />
+            <TooltipContent role="tooltip" side="bottom" className="max-w-[min(28rem,90vw)] break-all">{tabLabel}</TooltipContent>
+          </Tooltip>
           <ContextMenuContent>
             {issueWindowPath && (
               <>
@@ -479,6 +458,28 @@ function SortableTabItem({
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
+        <div className="relative hidden shrink-0 items-center gap-0.5 pr-1 group-hover/tab:flex group-focus-within/tab:flex [@media(hover:none)]:flex">
+          <button
+            onClick={handleTogglePin}
+            type="button"
+            aria-label={tab.pinned ? t(($) => $.tabs.unpin) : t(($) => $.tabs.pin)}
+            title={tab.pinned ? t(($) => $.tabs.unpin) : t(($) => $.tabs.pin)}
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring hover:bg-muted-foreground/20 hover:text-foreground"
+          >
+            {tab.pinned ? <PinOff className="size-2.5" /> : <Pin className="size-2.5" />}
+          </button>
+          {showCloseButton && (
+            <button
+              onClick={handleClose}
+              type="button"
+              title={t(($) => $.tabs.close)}
+              aria-label={t(($) => $.tabs.close)}
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring hover:bg-muted-foreground/20 hover:text-foreground"
+            >
+              <X className="size-2.5" />
+            </button>
+          )}
+        </div>
         {showAddedHighlight && (
           <motion.span
             aria-hidden

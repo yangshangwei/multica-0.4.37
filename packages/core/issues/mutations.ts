@@ -137,10 +137,11 @@ export function useCreateCommentSubIssue() {
   }) => api.createCommentSubIssue(anchorCommentId, data));
 }
 
-export function useUpdateIssue() {
+export function useUpdateIssue(networkMode: "online" | "always" = "online") {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
   return useMutation({
+    networkMode,
     mutationFn: ({ id, move_intent: moveIntent, ...data }: UpdateIssueMutationInput) => {
       if (!moveIntent && data.completion) {
         if (typeof data.status !== "string" || Object.keys(data).some(key => key !== "status" && key !== "completion")) {
@@ -148,6 +149,9 @@ export function useUpdateIssue() {
         }
         return api.submitDeliveryCompletion(id, { status: data.status, completion: data.completion }, { workspaceId: wsId }).then(result => result.issue);
       }
+      // A description queue can finish after its editor has unmounted. Keep
+      // its workspace header bound to the mutation's original route.
+      if (data.description !== undefined && !moveIntent) return api.updateIssue(id, data, { workspaceId: wsId });
       if (!moveIntent) return api.updateIssue(id, data);
       const { position: _optimisticPosition, ...target } = data;
       return api.moveIssue(id, { ...target, ...moveIntent });

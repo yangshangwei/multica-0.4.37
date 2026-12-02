@@ -171,3 +171,17 @@ describe("Inbox snooze API boundary", () => {
       .rejects.toThrow(/invalid snoozed inbox response/i);
   });
 });
+
+describe("Inbox batch archive receipts", () => {
+  it("accepts count-only older responses and rejects malformed batch receipts", async () => {
+    const client = new ApiClient("https://api.example.test");
+    respond({ count: 3 });
+    await expect(client.archiveInboxBatch("archive-all", workspaceId)).resolves.toEqual({ count: 3 });
+    respond({ count: -1, undo_token: "bad" });
+    await expect(client.archiveInboxBatch("archive-all-read", workspaceId)).rejects.toThrow("Invalid inbox batch");
+    const request = respond({ count: 3 });
+    await client.undoInboxBatchArchive(itemId, workspaceId);
+    expect(request.mock.calls[0]?.[0]).toBe(`https://api.example.test/api/inbox/archive-batches/${itemId}/undo`);
+    expect(new Headers(request.mock.calls[0]?.[1]?.headers).get("X-Workspace-ID")).toBe(workspaceId);
+  });
+});

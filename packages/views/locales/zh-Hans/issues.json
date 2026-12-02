@@ -548,6 +548,10 @@
       "submit": "提交完成",
       "authorize": "授权此版本完成"
     },
+    "description_saving": "正在保存…",
+    "description_only_in_window": "草稿仅保留在当前窗口。请在关闭或刷新前保存或复制内容。",
+    "description_unsaved": "更改未保存",
+    "description_saved": "已保存",
     "description_label": "任务描述"
   },
   "timeline": {
