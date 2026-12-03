@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 210
-- **Last Active**: 2026-12-02
+- **Total Sessions**: 211
+- **Last Active**: 2026-12-03
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1018 | Active |
+| `journal-4.md` | ~1052 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 211 | 2026-12-03 | 精简导航与常用入口：实现与双端验收 | `132f09e63` | `codex/simple-navigation` |
 | 210 | 2026-12-02 | Personal collaboration Agent development implemented and verified | `2a0e74e32` | `main` |
 | 209 | 2026-12-02 | 桌面核心体验审计整改与复审 | `54db076e2` | `codex/desktop-core-audit-fixes` |
 | 208 | 2026-12-01 | 按用户决定归档小队路线图与迭代欢迎页 | - | `main` |

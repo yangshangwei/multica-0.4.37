@@ -1016,3 +1016,37 @@ D1–D5 implemented; feature Web/Electron journeys passed. Final static, 14,459 
 ### Next Steps
 
 - Review task validation.md and address four stale E2E selectors plus three remaining older browser failures before archival.
+
+
+## Session 211: 精简导航与常用入口：实现与双端验收
+<!-- trellis-session: v=2 fp=6e684325439b30a0 -->
+
+**Date**: 2026-12-03
+**Task**: 精简导航与常用入口：实现与双端验收
+**Branch**: `codex/simple-navigation`
+
+### Summary
+
+完成 W0–W7 共享精简导航、自由固定、更多搜索和本机服务器账号隔离。10 项生产 Web/实际 Electron 验收通过，零跳过；全量静态、14512 TS 测试通过。完整 make check 在 Go artifact 临时路径准入失败；安全目录 artifact 补测通过，完整 Go 未重跑。任务已归档，其他修改保留，未推送发布。
+
+### Main Changes
+
+- 复用共享侧栏、通知和创建流程，新增双模式与常用入口目录
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `132f09e63` | feat(navigation): keep everyday work within a personal menu |
+
+### Testing
+
+- [OK] 10/10 production Web/native cases; 14512 TS; lint/typecheck; secure-path artifact follow-up
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Broader repository Go validation requires trusted TMPDIR/GOTMPDIR; installed Main/installer remains outside scope
