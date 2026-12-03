@@ -109,7 +109,7 @@ export async function createCollaborationWithInitialFields(page: Page, fixture: 
   await selectCollaborationRecipient(page, dialog, { id: fixture.recipientId, name: fixture.recipientName });
   // The recipient trigger repeats this text; the status line is the announced outcome.
   await expect(dialog.getByText(`Assigned to ${fixture.recipientName}`, { exact: true }).and(dialog.getByRole("status"))).toBeVisible();
-  await dialog.getByText("Initial fields", { exact: true }).click();
+  await dialog.getByText("Advanced settings", { exact: true }).click();
   await dialog.getByLabel("Status", { exact: true }).selectOption("todo");
   await dialog.getByLabel("Priority", { exact: true }).selectOption("high");
   await toggleLabel(page, dialog, fixture.labels[0].name);

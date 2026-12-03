@@ -201,8 +201,8 @@
     "invalidSelection": "部分所选值已不可用，请检查后再保存。",
     "changed": "任务在打开表单后有了更新，你的输入已保留。",
     "useCurrentVersion": "保留输入并使用当前版本",
-    "initial": "初始字段",
-    "clearInitial": "清空初始字段",
+    "initial": "高级设置",
+    "clearInitial": "清空高级设置",
     "configured_other": "已设置 {{count}} 项"
   },
   "beta": {
@@ -534,6 +534,11 @@
     "title": "附件",
     "add": "添加文件",
     "help": "文件保持私有，提交时仅共享选中的文件。",
+    "multipleHint": "支持一次选择多个文件，每份草稿最多 32 个，单个文件不超过 100 MiB。",
+    "delete": "删除 {{name}}",
+    "deleting": "正在删除文件...",
+    "deleteFailed": "尚未确认 {{name}} 是否删除成功，请重试以完成删除。",
+    "retryDelete": "重试删除",
     "empty": "尚无已交付文件。",
     "loading": "正在加载文件...",
     "size": "{{size}} 字节",

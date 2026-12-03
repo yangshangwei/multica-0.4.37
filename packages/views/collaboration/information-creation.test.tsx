@@ -55,7 +55,7 @@ it("reads the persisted project and preserves the form while the next project's 
   const submit = screen.getByRole("button", { name: "Create collaboration issue" });
   expect(submit).toBeDisabled();
   const user = userEvent.setup();
-  const fields = screen.getByRole("button", { name: /Initial fields/ });
+  const fields = screen.getByRole("button", { name: /Advanced settings/ });
   if (fields.getAttribute("aria-expanded") !== "true") await user.click(fields);
   const project = screen.getByLabelText("Project");
   await user.selectOptions(project, unmanagedProject);

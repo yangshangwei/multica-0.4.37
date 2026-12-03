@@ -73,3 +73,17 @@ it.each([false, true].flatMap((compact) => ["cancel", "unmount", "finish", "move
   }
   if (action === "move-focus") expect(screen.getByRole("button", { name: "Another control" })).toHaveFocus();
 });
+
+it("uploads multiple selected files with a separate operation for each", async () => {
+  const form = newCollaborationDeliveryForm({ ...scope, context: { kind: "creation", sourceWorkspaceId: scope.userId } }, "creation");
+  upload.stage.mockImplementation(async (_client, _scope, _form, requestId: string, file: File) => ({ scope: form.scope, draftId: form.draftId,
+    kind: "upload", requestId, createdAt: Date.now(), file: { name: file.name, type: file.type, size: file.size, sha256: "0".repeat(64) } }));
+  upload.execute.mockResolvedValue({});
+  const client = new QueryClient(); clients.push(client);
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationAttachmentPicker scope={scope} form={form} update={vi.fn()} uploads={[]} /></QueryClientProvider>);
+  const files = [new File(["first"], "first.txt", { type: "text/plain" }), new File(["second"], "second.txt", { type: "text/plain" })];
+  await userEvent.setup().upload(screen.getByLabelText("Attach files"), files);
+  await waitFor(() => expect(upload.execute).toHaveBeenCalledTimes(2));
+  expect(upload.execute.mock.calls.map((call) => call[3])).toEqual(files);
+  expect(new Set(upload.stage.mock.calls.map((call) => call[3])).size).toBe(2);
+});

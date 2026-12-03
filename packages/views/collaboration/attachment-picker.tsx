@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Paperclip } from "lucide-react";
+import { Paperclip, Trash2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { collaborationDeliveryKey, collaborationDraftAttachmentsOptions, CollaborationAttachmentError, executeCollaborationUpload,
+import { collaborationDeliveryKey, collaborationDraftAttachmentsOptions, CollaborationAttachmentError, deleteCollaborationDraftAttachment, executeCollaborationUpload,
   stageCollaborationUpload, type CollaborationDeliveryForm, type CollaborationScope, type CollaborationUploadDraft } from "@multica/core/collaboration";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
@@ -65,10 +65,20 @@ export function CollaborationAttachmentPicker({ scope, form, update, uploads, di
     // Cancel and the recovery buttons disappear when the attempt ends.
     onSettled: () => { recoverFocus(() => renderComposer ? triggerButton.current : input.current); },
   });
-  useEffect(() => { onBusyChange?.(upload.isPending); return () => { onBusyChange?.(false); }; }, [onBusyChange, upload.isPending]);
+  const remove = useMutation({ mutationKey: [...collaborationDeliveryKey(scope, form.scope.context), "delete-attachment", form.draftId], retry: false, networkMode: "always",
+    mutationFn: (file: { id: string; name: string }) => deleteCollaborationDraftAttachment(client, scope, form, file.id),
+    onSuccess: () => { onChange?.(); },
+    onSettled: () => { recoverFocus(() => renderComposer ? triggerButton.current : input.current); },
+  });
+  const busy = upload.isPending || remove.isPending;
+  const pendingDeletions = form.pendingAttachmentDeletions ?? [];
+  const submissionBlocked = busy || pendingDeletions.length > 0;
+  useEffect(() => { onBusyChange?.(submissionBlocked); return () => { onBusyChange?.(false); }; }, [onBusyChange, submissionBlocked]);
   useEffect(() => { const files = originals.current; return () => { controller.current?.abort(); files.clear(); }; }, []);
-  const locked = disabled || upload.isPending;
-  const addDisabled = locked || uploads.length > 0;
+  const locked = disabled || busy;
+  const addDisabled = locked || uploads.length > 0 || pendingDeletions.length > 0;
+  const deletionNotices = remove.error && remove.variables && !pendingDeletions.some((file) => file.id === remove.variables.id)
+    ? [...pendingDeletions, remove.variables] : pendingDeletions;
   const fileInput = <Input ref={input} id={inputId} type="file" multiple disabled={addDisabled}
     aria-label={renderComposer ? triggerLabel ?? t(($) => $.attachments.add) : undefined} hidden={Boolean(renderComposer)}
     className={renderComposer ? "hidden" : "h-auto min-h-11 min-w-0 py-2 text-caption"}
@@ -82,22 +92,35 @@ export function CollaborationAttachmentPicker({ scope, form, update, uploads, di
     {fileInput}
   </>;
   const emptyComposer = Boolean(renderComposer) && form.selectedAttachmentIds.length === 0 && uploads.length === 0
-    && !query.data?.attachments.length && !query.isFetching && !query.error && !upload.isPending && !upload.error;
+    && !query.data?.attachments.length && !query.isFetching && !query.error && !submissionBlocked && !upload.error && !remove.error;
   const details = <fieldset className={emptyComposer ? "min-w-0" : "min-w-0 space-y-3"}>
     <legend className={emptyComposer ? "sr-only" : "mb-2 text-body font-medium"}>{t(($) => $.attachments.title)}</legend>
     <p className="text-caption text-muted-foreground">{t(($) => $.attachments.help)}</p>
+    <p className="text-caption text-muted-foreground">{t(($) => $.attachments.multipleHint)}</p>
     {!renderComposer && <>
       <label htmlFor={inputId} className="block text-caption font-medium">{t(($) => $.attachments.add)}</label>
       {fileInput}
     </>}
     {query.isFetching && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.attachments.loading)}</p>}
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
-    {query.data && <ul className="space-y-2">{query.data.attachments.map((file) => <li key={file.id} className="min-w-0">
-      <label className="flex min-h-11 items-start gap-3 py-1"><Checkbox disabled={locked}
+    {query.data && <ul className="space-y-2">{query.data.attachments.map((file) => <li key={file.id} className="flex min-w-0 items-start gap-2">
+      <label className="flex min-h-11 min-w-0 flex-1 items-start gap-3 py-1"><Checkbox disabled={locked || pendingDeletions.some((pending) => pending.id === file.id)}
         checked={form.selectedAttachmentIds.includes(file.id)} onCheckedChange={(checked) => {
           update({ selectedAttachmentIds: checked === true ? [...new Set([...form.selectedAttachmentIds, file.id])] : form.selectedAttachmentIds.filter((id) => id !== file.id) }); onChange?.();
         }} /><span className="sr-only">{t(($) => $.attachments.selected, { name: file.name })}</span><span aria-hidden="true" className="min-w-0 text-body [overflow-wrap:anywhere]">{file.name}<span className="block text-caption text-muted-foreground">{t(($) => $.attachments.size, { size: file.size_bytes.toLocaleString() })}</span></span></label>
+      {file.issue_id === null && <Button type="button" size="icon" variant="ghost" disabled={locked || uploads.length > 0 || pendingDeletions.some((pending) => pending.id === file.id)}
+        className="shrink-0 text-muted-foreground hover:text-destructive max-sm:size-11 pointer-coarse:size-11"
+        aria-label={t(($) => $.attachments.delete, { name: file.name })} title={t(($) => $.attachments.delete, { name: file.name })}
+        aria-busy={remove.isPending && remove.variables?.id === file.id || undefined} onClick={() => remove.mutate({ id: file.id, name: file.name })}>
+        <Trash2 aria-hidden className="size-4" />
+      </Button>}
     </li>)}</ul>}
+    {remove.isPending && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.attachments.deleting)}</p>}
+    {deletionNotices.filter((file) => !remove.isPending || remove.variables?.id !== file.id).map((file) => <div key={file.id} className="space-y-2">
+      <p role="alert" className="text-caption text-muted-foreground [overflow-wrap:anywhere]">{t(($) => $.attachments.deleteFailed, { name: file.name })}</p>
+      <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked || uploads.length > 0}
+        onClick={() => remove.mutate(file)}>{t(($) => $.attachments.retryDelete)}</Button>
+    </div>)}
     {uploads.map((draft) => <div key={draft.requestId} className="min-w-0 space-y-2 text-caption">
       <p role="status" className="[overflow-wrap:anywhere]">{t(($) => $.attachments.unknown, { name: draft.file.name })}</p>
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => upload.mutate({ draft })}>{t(($) => $.attachments.recover)}</Button>

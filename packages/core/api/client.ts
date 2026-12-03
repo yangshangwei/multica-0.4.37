@@ -1161,6 +1161,27 @@ export class ApiClient {
     return result && sameResourceIdentity(result.draft_id, draftId) ? result : null;
   }
 
+  async deleteCollaborationDraftAttachment(draftId: string, attachmentId: string, options?: { signal?: AbortSignal }) {
+    z.uuid().parse(draftId);
+    z.uuid().parse(attachmentId);
+    const scope = this.getSessionScope();
+    const authEpoch = this.authEpoch;
+    let response: Response;
+    try {
+      response = await this.fetchRaw(`/api/collaboration/attachments/drafts/${encodeURIComponent(draftId)}/${encodeURIComponent(attachmentId)}`, {
+        method: "DELETE", signal: options?.signal,
+      });
+    } catch (error) {
+      if (scope !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Collaboration deletion superseded", "AbortError");
+      options?.signal?.throwIfAborted();
+      throw error;
+    }
+    if (scope !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Collaboration deletion superseded", "AbortError");
+    options?.signal?.throwIfAborted();
+    // This endpoint has no JSON receipt. Only its documented 204 confirms deletion.
+    return response.status === 204 ? true : null;
+  }
+
   async getCollaborationAttachments(issueId: string, options?: { signal?: AbortSignal }) {
     const result = parseCollaborationAttachments(await this.fetchCollaborationOptionalHistory(`/api/collaboration/issues/${encodeURIComponent(issueId)}/attachments`, { signal: options?.signal }));
     return result && sameResourceIdentity(result.issue_id, issueId) ? result : null;

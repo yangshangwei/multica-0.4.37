@@ -44,7 +44,7 @@ export * from "./content-schema";
 export * from "./creation-schema";
 export * from "./attachment-schema";
 export { collaborationCreationOptions, collaborationCreationRecipientOptions, prepareCollaborationCreation, executeCollaborationCreation, CollaborationCreationRejectedError } from "./creation";
-export { collaborationAttachmentsOptions, collaborationDraftAttachmentsOptions, prepareCollaborationUpload, stageCollaborationUpload, executeCollaborationUpload,
+export { collaborationAttachmentsOptions, collaborationDraftAttachmentsOptions, deleteCollaborationDraftAttachment, prepareCollaborationUpload, stageCollaborationUpload, executeCollaborationUpload,
   prepareCollaborationAttachmentDelivery, executeCollaborationAttachmentDelivery, loadCollaborationAttachmentPreview, loadCollaborationAttachmentDownload, CollaborationAttachmentError } from "./attachment";
 export { collaborationDeliveryKey } from "./delivery-access";
 export { readCollaborationDeliveryRecords, saveCollaborationDeliveryRecord, finishCollaborationDeliveryDraft, newCollaborationDeliveryForm,

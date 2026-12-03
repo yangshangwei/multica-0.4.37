@@ -277,7 +277,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       await selectCollaborationRecipient(product.page, dialog, fixture.actors.developer);
       await expect(dialog.getByRole("status").filter({ hasText: `Assigned to ${fixture.actors.developer.name}` })).toBeVisible();
       await expect(dialog.getByLabel("AI participation", { exact: true })).toHaveCount(0);
-      await dialog.getByRole("button", { name: "Initial fields", exact: true }).click();
+      await dialog.getByRole("button", { name: "Advanced settings", exact: true }).click();
       await dialog.getByLabel("Status", { exact: true }).selectOption("todo");
       await dialog.getByLabel("Priority", { exact: true }).selectOption("high");
       await dialog.getByLabel("Start date", { exact: true }).fill(fixture.start); await dialog.getByLabel("Due date", { exact: true }).fill(fixture.due);

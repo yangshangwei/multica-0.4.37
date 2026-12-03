@@ -4,7 +4,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { ApiError, getApi } from "../api";
 import type { StorageAdapter } from "../types/storage";
 import { collaborationKeys, CollaborationUnavailableError, protectCollaborationRead, type CollaborationScope } from "./access";
-import { CollaborationUploadDraftSchema, CollaborationDeliveryRequestSchema, finishCollaborationDeliveryDraft, readCollaborationDeliveryRecords,
+import { CollaborationUploadDraftSchema, CollaborationDeliveryRequestSchema, CollaborationDeliveryFormSchema, finishCollaborationDeliveryDraft, readCollaborationDeliveryRecords,
   removeCollaborationDeliveryRecord, saveCollaborationDeliveryRecord, type CollaborationDeliveryForm, type CollaborationDeliveryRequest,
   type CollaborationDeliveryScope, type CollaborationUploadDraft } from "./delivery-draft";
 import { collaborationDeliveryKey, protectCollaborationDelivery } from "./delivery-access";
@@ -37,6 +37,56 @@ export function collaborationDraftAttachmentsOptions(client: QueryClient, scope:
       const result = await attachmentRequest(() => getApi().getCollaborationDraftAttachments(form.draftId, { signal }));
       return result && result.attachments.every((file) => matchesDraft(file, form.scope, form.draftId)) ? result : null;
     }) });
+}
+
+export async function deleteCollaborationDraftAttachment(client: QueryClient, scope: CollaborationScope, value: CollaborationDeliveryForm, attachmentId: string, storage?: StorageAdapter) {
+  const form = CollaborationDeliveryFormSchema.parse(value);
+  const id = z.uuid().parse(attachmentId).toLowerCase();
+  if (form.scope.server !== scope.server || form.scope.userId !== scope.userId.toLowerCase()) throw new CollaborationUnavailableError();
+  const context = form.scope.context;
+  const options = collaborationDraftAttachmentsOptions(client, scope, form);
+  return protectCollaborationDelivery(client, scope, context, async (assertCurrent) => {
+    const records = readCollaborationDeliveryRecords(form.scope, storage).filter((record) => record.draftId === form.draftId);
+    const current = records.find((record): record is CollaborationDeliveryForm => record.kind === "form" && record.purpose === form.purpose);
+    if (!current || records.some((record) => record.kind !== "form")) {
+      throw new CollaborationUnavailableError();
+    }
+    const pending = current.pendingAttachmentDeletions ?? [];
+    const intent = pending.find((file) => file.id === id);
+    if (!intent) {
+      const file = client.getQueryData(options.queryKey)?.attachments.find((file) => file.id === id);
+      if (!file || file.issue_id !== null || !matchesDraft(file, form.scope, form.draftId)) throw new CollaborationUnavailableError();
+      // A server can discard the row before storage cleanup fails. Keep the
+      // retry identity even when a later list no longer contains this file.
+      saveCollaborationDeliveryRecord({ ...current, pendingAttachmentDeletions: [...pending, { id, name: file.name }] }, storage);
+    }
+    let deleted: boolean | null;
+    try { deleted = await attachmentRequest(() => getApi().deleteCollaborationDraftAttachment(form.draftId, id)); }
+    catch (error) {
+      assertCurrent();
+      if (!(error instanceof ApiError) || ![403, 404, 410].includes(error.status)) throw error;
+      // Missing/foreign files and old servers do not prove parent access loss.
+      const authority = context.kind === "creation" ? await getApi().getCollaborationCreationOptions(context.sourceWorkspaceId)
+        : await getApi().getCollaborationIssue(context.issueId);
+      if (authority === null) throw new CollaborationUnavailableError();
+      throw new CollaborationAttachmentError("attachment_not_found");
+    }
+    assertCurrent();
+    if (deleted !== true) return null;
+    // Cancel an older list read before publishing the confirmed removal.
+    await client.cancelQueries({ queryKey: options.queryKey, exact: true });
+    assertCurrent();
+    const latest = readCollaborationDeliveryRecords(form.scope, storage).find((record): record is CollaborationDeliveryForm =>
+      record.kind === "form" && record.draftId === form.draftId && record.purpose === form.purpose);
+    if (latest) {
+      const remaining = latest.pendingAttachmentDeletions?.filter((file) => file.id !== id);
+      saveCollaborationDeliveryRecord({ ...latest, selectedAttachmentIds: latest.selectedAttachmentIds.filter((selected) => selected !== id),
+        pendingAttachmentDeletions: remaining?.length ? remaining : undefined }, storage);
+    }
+    client.setQueryData(options.queryKey, (previous) => previous ? { ...previous, attachments: previous.attachments.filter((file) => file.id !== id) } : previous);
+    void client.invalidateQueries({ queryKey: options.queryKey, exact: true });
+    return true;
+  }, false, storage);
 }
 async function fingerprint(file: File, signal?: AbortSignal) {
   signal?.throwIfAborted();
