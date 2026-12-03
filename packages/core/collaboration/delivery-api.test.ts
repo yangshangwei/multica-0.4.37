@@ -41,6 +41,33 @@ it("uploads a private multipart draft and keeps the original key without a JSON 
   expect(init.body.has("issue_id")).toBe(false);
 });
 
+it("accepts only the documented no-content response when deleting a private draft file", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const api = new ApiClient("https://server.example");
+  await expect(api.deleteCollaborationDraftAttachment(draft, fileId)).resolves.toBe(true);
+  expect(fetch.mock.calls[0]?.[0]).toBe(`https://server.example/api/collaboration/attachments/drafts/${draft}/${fileId}`);
+  expect(fetch.mock.calls[0]?.[1].method).toBe("DELETE");
+  for (const response of [json({ deleted: true }), json({ deleted: true }, 202), new Response(null, { status: 200 })]) {
+    fetch.mockResolvedValueOnce(response);
+    await expect(api.deleteCollaborationDraftAttachment(draft, fileId)).resolves.toBeNull();
+  }
+  fetch.mockResolvedValueOnce(json({ code: "not_found" }, 404));
+  await expect(api.deleteCollaborationDraftAttachment(draft, fileId)).rejects.toMatchObject({ status: 404 });
+});
+
+it("rejects draft deletion responses after credentials change", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }))));
+  const api = new ApiClient("https://server.example");
+  api.setToken("first-test-credential");
+  const pending = api.deleteCollaborationDraftAttachment(draft, fileId);
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  api.setToken("second-test-credential");
+  finish(new Response(null, { status: 204 }));
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});
+
 it("requires explicit pre-issue intention and binds existing-issue upload responses to that exact issue", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));

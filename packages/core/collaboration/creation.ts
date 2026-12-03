@@ -53,7 +53,7 @@ export function collaborationCreationRecipientOptions(client: QueryClient, scope
   });
 }
 export function prepareCollaborationCreation(form: CollaborationDeliveryForm, requestId: string): CollaborationCreationDraft {
-  if (form.scope.context.kind !== "creation" || form.purpose !== "creation") throw new CollaborationUnavailableError();
+  if (form.scope.context.kind !== "creation" || form.purpose !== "creation" || form.pendingAttachmentDeletions?.length) throw new CollaborationUnavailableError();
   return CollaborationCreationDraftSchema.parse({ kind: "creation", scope: form.scope, draftId: form.draftId, requestId, createdAt: Date.now(),
     input: { source_workspace_id: form.scope.context.sourceWorkspaceId, title: form.title, description: form.content,
       ...form.initialFields,

@@ -21,6 +21,8 @@ const formSchema = z.strictObject({
   // Unused since the shared recipient picker; kept so saved strict drafts still parse. New forms write "".
   recipientQuery: z.string().max(1000),
   recipient: CollaborationAccountSummarySchema.nullable(), selectedAttachmentIds: collaborationAttachmentIds,
+  pendingAttachmentDeletions: z.array(z.strictObject({ id: uuid, name: z.string().min(1).max(1024) })).max(32)
+    .refine((files) => new Set(files.map((file) => file.id)).size === files.length).optional(),
   parentCommentId: uuid.nullable().optional(),
   // A mutable form retains an unfinished numeric value; immutable requests
   // still use the stricter creation schema before any transport begins.

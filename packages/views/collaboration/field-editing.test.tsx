@@ -148,14 +148,14 @@ it("creates initial fields once and keeps the source choices after remounting th
   const view = renderWithI18n(ui());
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText("Title", { exact: true }), "Initial collaboration");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   await user.selectOptions(screen.getByLabelText("Status", { exact: true }), "scheduled");
   await user.selectOptions(screen.getByLabelText("Priority", { exact: true }), "urgent");
   await user.selectOptions(screen.getByLabelText("Project", { exact: true }), projectId);
   await user.selectOptions(screen.getByLabelText("Iteration", { exact: true }), iterationId);
   view.unmount();
   renderWithI18n(ui());
-  await user.click(await screen.findByText("Initial fields", { exact: true }));
+  await user.click(await screen.findByText("Advanced settings", { exact: true }));
   expect(screen.getByLabelText("Project", { exact: true })).toHaveValue(projectId);
   expect(screen.getByLabelText("Iteration", { exact: true })).toHaveValue(iterationId);
   await user.click(screen.getByRole("button", { name: "Create collaboration issue" }));
@@ -175,7 +175,7 @@ it("allows clearing obsolete initial choices when the source changes", async () 
   renderWithI18n(<QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} onCreated={vi.fn()} /></QueryClientProvider>);
   const user = userEvent.setup();
   // An invalid retained selection opens the section without a click.
-  await waitFor(() => expect(screen.getByText("Initial fields").closest("button")).toHaveAttribute("aria-expanded", "true"));
+  await waitFor(() => expect(screen.getByText("Advanced settings").closest("button")).toHaveAttribute("aria-expanded", "true"));
   expect(screen.getByRole("button", { name: "Create collaboration issue" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Clear" }));
   await user.selectOptions(screen.getByLabelText("Iteration"), "");

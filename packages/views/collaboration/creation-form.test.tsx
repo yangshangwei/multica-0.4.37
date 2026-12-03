@@ -394,7 +394,7 @@ it("opens real source-option candidates and ignores a late previous search witho
   const { onCreated } = mount();
   await user.type(await screen.findByLabelText("Title"), "Keep this creation title");
   await user.type(screen.getByLabelText("Description"), "Keep the description");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   const trigger = screen.getByRole("button", { name: "Parent issue" });
   await user.click(trigger);
   expect(await screen.findByRole("button", { name: "SRC-12 Prepare the release" })).toBeVisible();
@@ -432,7 +432,7 @@ it("keeps the parent picker and draft mounted after a failed search and retries 
   const user = userEvent.setup();
   mount();
   await user.type(await screen.findByLabelText("Title"), "Keep this draft through retry");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   await user.click(screen.getByRole("button", { name: "Parent issue" }));
   const search = await screen.findByPlaceholderText("Find source issues by title or number");
   fireEvent.change(search, { target: { value: "release" } });
@@ -460,7 +460,7 @@ it("does not reuse retained parent options after authoritative source-access den
   const user = userEvent.setup();
   mount();
   await user.type(await screen.findByLabelText("Title"), "Private source draft");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   await user.click(screen.getByRole("button", { name: "Parent issue" }));
   fireEvent.change(await screen.findByPlaceholderText("Find source issues by title or number"), { target: { value: "release" } });
   await waitFor(() => expect(screen.queryByLabelText("Title")).not.toBeInTheDocument());
@@ -525,7 +525,7 @@ it("keeps parent input immediate but waits 250ms and blocks Enter on previous ca
   const user = userEvent.setup();
   const { onCreated } = mount();
   await screen.findByLabelText("Title");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   const trigger = screen.getByRole("button", { name: "Parent issue" });
   await user.click(trigger);
   await screen.findByRole("button", { name: "SRC-12 Prepare the release" });
@@ -561,7 +561,7 @@ it("cancels a queued parent search when the source changes before debounce", asy
   const user = userEvent.setup();
   mount(vi.fn(), source);
   await screen.findByLabelText("Title");
-  await user.click(screen.getByText("Initial fields", { exact: true }));
+  await user.click(screen.getByText("Advanced settings", { exact: true }));
   await user.click(screen.getByRole("button", { name: "Parent issue" }));
   const input = screen.getByPlaceholderText("Find source issues by title or number");
   vi.useFakeTimers();
@@ -710,7 +710,7 @@ it("summarizes retained non-default fields on the collapsed toolbar toggle", asy
   const user = userEvent.setup();
   let view = mount(vi.fn(), source, "en", true);
   await screen.findByLabelText("Title");
-  await user.click(screen.getByText("Initial fields"));
+  await user.click(screen.getByText("Advanced settings"));
   await user.selectOptions(screen.getByLabelText("Priority"), "high");
   await user.type(screen.getByLabelText("Due date"), "2026-12-01");
   view.unmount();
@@ -960,4 +960,55 @@ it("restores the opener when creation closes before its initial focus frame", as
     expect(dialog).not.toHaveFocus();
     expect(trigger).toHaveFocus();
   });
+});
+
+it.each(["en", "zh-Hans"] as const)("deletes a draft attachment with retry and keeps it removed after reopening (%s)", async (locale) => {
+  const saved = saveInitialFields({ priority: "high" });
+  saveCollaborationDeliveryRecord({ ...saved, selectedAttachmentIds: [fileId] });
+  const attachment = { id: fileId, draft_id: saved.draftId, issue_id: null, intended_issue_id: null, source_workspace_id: source,
+    uploader_user_id: actor, name: "wrong-file.pdf", content_type: "application/pdf", size_bytes: 123, version: "1",
+    created_at: "2026-10-18T00:00:00Z", delivered_at: null };
+  let deleted = false;
+  let finishDelete!: (value: Response) => void;
+  const writes: Record<string, unknown>[] = [];
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("creation-options")) return json(url.searchParams.has("source_workspace_id") ? parentOptions() : options);
+    if (init?.method === "DELETE") return new Promise<Response>((resolve) => { finishDelete = resolve; });
+    if (url.pathname.includes("/attachments/drafts/")) return json({ draft_id: saved.draftId, attachments: deleted ? [] : [attachment] });
+    if (url.pathname === "/api/collaboration/issues") { writes.push(JSON.parse(String(init?.body))); return json(created); }
+    throw new Error(`Unexpected test path ${url.pathname}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const user = userEvent.setup();
+  const initial = mount(vi.fn(), source, locale);
+  const removeLabel = locale === "en" ? "Delete wrong-file.pdf" : "删除 wrong-file.pdf";
+  const submitLabel = locale === "en" ? "Create collaboration issue" : "创建协作任务";
+  expect(await screen.findByText(locale === "en" ? "Advanced settings" : "高级设置", { exact: true })).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: removeLabel }));
+  await waitFor(() => expect(finishDelete).toBeDefined());
+  expect(screen.getByRole("button", { name: submitLabel })).toBeDisabled();
+  expect(screen.getByRole("button", { name: removeLabel })).toBeDisabled();
+  expect(screen.getByText("wrong-file.pdf")).toBeVisible();
+  deleted = true;
+  finishDelete(new Response(JSON.stringify({ error: "storage_unavailable" }), { status: 503 }));
+  const retryLabel = locale === "en" ? "Retry deletion" : "重试删除";
+  await screen.findByRole("button", { name: retryLabel });
+  initial.unmount();
+  const failedReopened = mount(vi.fn(), source, locale);
+  const retry = await screen.findByRole("button", { name: retryLabel });
+  await waitFor(() => expect(screen.queryByText("wrong-file.pdf", { exact: true })).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: submitLabel })).toBeDisabled();
+  await user.click(retry);
+  finishDelete(new Response(null, { status: 204 }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: retryLabel })).not.toBeInTheDocument());
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(2);
+  failedReopened.unmount();
+  const reopened = mount(vi.fn(), source, locale);
+  await screen.findByRole("button", { name: submitLabel });
+  expect(screen.queryByText("wrong-file.pdf")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: submitLabel }));
+  await waitFor(() => expect(reopened.onCreated).toHaveBeenCalledOnce());
+  expect(writes).toEqual([expect.objectContaining({ title: saved.title, description: saved.content, priority: "high" })]);
+  expect(writes[0]).not.toHaveProperty("attachment_ids");
 });
