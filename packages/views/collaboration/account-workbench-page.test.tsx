@@ -39,15 +39,73 @@ function mount(view: "current" | "participating" = "current", locale: "en" | "zh
   </ScrollRestorationProvider></NavigationProvider></QueryClientProvider>, { locale });
 }
 
-it("lets the full sidebar own account navigation and creation without duplicating controls", async () => {
+it("keeps sidebar navigation separate while the participating welcome offers creation", async () => {
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ items: [], total: 0, next_cursor: null })))));
   mount("participating", "en", null, { get: () => undefined }, true);
   expect(await screen.findByRole("heading", { name: "Participating" })).toBeInTheDocument();
   expect(screen.getByText("For cross-workspace collaboration. This feature is in Beta, and some functionality is still being developed.")).toBeVisible();
   expect(screen.queryByRole("navigation", { name: "Collaboration" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "New collaboration issue" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "New collaboration issue" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Notifications/ })).not.toBeInTheDocument();
   expect(await screen.findByText("No participating issues yet.")).toBeInTheDocument();
+});
+
+it("offers an account-safe guide and participating entry only after the current queue is confirmed empty", async () => {
+  const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ items: [], total: 0, next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount("current", "en", null, { get: () => undefined }, true);
+  const welcome = await screen.findByRole("region", { name: "What needs your attention next" });
+  expect(within(welcome).getByRole("link", { name: "View participating issues" })).toHaveAttribute("href", accountPath({ view: "participating" }));
+  expect(screen.queryByText("Select an issue to see its shared history.")).not.toBeInTheDocument();
+  const guide = within(welcome).getByText("Read collaboration guide").closest("details")!;
+  expect(guide).not.toHaveAttribute("open");
+  await userEvent.click(within(guide).getByText("Read collaboration guide"));
+  expect(guide).toHaveAttribute("open");
+  expect(within(guide).getByText("You can handle issues shared with you without joining their source workspace.")).toBeVisible();
+  expect(fetch.mock.calls.every(([url]) => String(url).includes("/api/me/workbench"))).toBe(true);
+});
+
+it("keeps saved search recovery on an empty queue instead of replacing it with a welcome", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ items: [], total: 0, next_cursor: null })))));
+  mount("current", "en", null, { get: () => undefined, getViewState: (key) => key === "account-search" ? "old search" : undefined }, true);
+  expect(await screen.findByText("No issues need your handling.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "What needs your attention next" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(await screen.findByRole("region", { name: "What needs your attention next" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("link", { name: "View participating issues" })).toHaveFocus());
+});
+
+it("opens the existing collaboration creation flow from the participating welcome", async () => {
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("creation-options")
+    ? { human_delivery_version: 1, creation_enabled: true, sources: [], source: null, max_attachment_bytes: 104857600 }
+    : { items: [], total: 0, next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount("participating", "zh-Hans", null, { get: () => undefined }, true);
+  const welcome = await screen.findByRole("region", { name: "一起推进，始终有迹可循" });
+  expect(within(welcome).getByText("官网发布前的协作")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url.includes("creation-options"))).toBe(false);
+  await userEvent.click(within(welcome).getByRole("button", { name: "新建协作任务" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(await screen.findByText("需要先拥有可创建任务的工作空间。已共享的任务仍可在此访问。")).toBeInTheDocument();
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.includes("creation-options"))).toBe(true));
+});
+
+it("keeps an open welcome creation dialog when the first participating issue arrives", async () => {
+  let populated = false;
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("creation-options")
+    ? { human_delivery_version: 1, creation_enabled: true, sources: [], source: null, max_attachment_bytes: 104857600 }
+    : { items: populated ? [{ ...issue, updated_at: "2026-12-03T10:00:00Z" }] : [], total: populated ? 1 : 0, next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount("participating", "en", null, { get: () => undefined }, true);
+  await userEvent.click(await screen.findByRole("button", { name: "New collaboration issue" }));
+  const dialog = await screen.findByRole("dialog");
+  populated = true;
+  await act(async () => { await clients.at(-1)!.invalidateQueries(); });
+  await waitFor(() => expect(screen.getByText("Outside current list")).toBeInTheDocument());
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Search loaded issues" })).toHaveFocus());
 });
 
 it("dispatches notifications before ordinary workbench reads", async () => {
@@ -75,6 +133,7 @@ it("opens selected detail independently of an empty current list without workspa
   mount();
   expect(await screen.findByRole("heading", { name: "Outside current list" })).toBeInTheDocument();
   expect(screen.getByText("No issues need your handling.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "What needs your attention next" })).not.toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Collaboration issues" })).getByRole("link", { name: "View participating issues" }))
     .toHaveAttribute("href", accountPath({ view: "participating", issueId: id }));
   expect(screen.getByText("This issue is outside the current list. You can continue viewing it here.")).toBeInTheDocument();
@@ -129,11 +188,13 @@ it("keeps the initial count unknown and does not call an incomplete empty page a
   mount("current", "en", null);
   const list = screen.getByRole("region", { name: "Collaboration issues" });
   expect(within(list).getByText("Loading collaboration...")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "What needs your attention next" })).not.toBeInTheDocument();
   expect(within(list).queryByText("0 issues")).not.toBeInTheDocument();
   await act(async () => resolve(new Response(JSON.stringify({ items: [], total: 1, next_cursor: "next-page" }))));
   expect(await within(list).findByText("0 of 1 issues loaded")).toBeInTheDocument();
   expect(within(list).queryByText("No issues need your handling.")).not.toBeInTheDocument();
   expect(within(list).getByRole("button", { name: "Load more" })).toBeEnabled();
+  expect(screen.queryByRole("region", { name: "What needs your attention next" })).not.toBeInTheDocument();
 });
 
 it("does not hide selected detail or filter rows for whitespace-only Chinese search", async () => {
