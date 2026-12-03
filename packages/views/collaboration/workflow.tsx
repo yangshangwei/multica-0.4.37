@@ -48,9 +48,10 @@ type RepairObservation = Pick<CollaborationInformationRepairContext, "context_ve
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
+  personalWork?: ReactNode;
   embedded?: boolean; constrained?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
   const { t } = useT("collaboration");
@@ -217,12 +218,13 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
           </AlertDialogContent>
         </AlertDialog>;
   return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
-    <div className="@container/workflow min-w-0 shrink-0 rounded-lg border border-surface-border bg-muted/50">
+    <div className={`@container/workflow min-w-0 shrink-0 rounded-lg border border-surface-border ${personalWork ? "bg-background" : "bg-muted/50"}`}>
       <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
         {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
         {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
       </div>
+      {personalWork && <div className="mx-4 space-y-4 border-t border-surface-border py-3 empty:hidden">{personalWork}</div>}
       {(secondary.length > 0 || moreGroups.length > 0) && <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-surface-border px-2 py-1">
         {secondary.map((action) => {
           const Icon = secondaryIcons[action];

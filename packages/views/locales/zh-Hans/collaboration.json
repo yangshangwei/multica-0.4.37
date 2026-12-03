@@ -1138,7 +1138,11 @@
     "previewFailed": "暂时无法确认执行预览，请刷新后再创建。",
     "refresh": "刷新",
     "storageError": "草稿未能保存，请保留当前页面并重试。",
-    "reviewDelivery": "审阅带回的成果",
+    "reviewDelivery": "核对交付草稿",
+    "deliveryDraft": "交付草稿",
+    "deliveryDraftNumber": "交付草稿 {{number}}",
+    "pendingReview": "待核对",
+    "draftSource": "来自我的开发任务，尚未提交",
     "draftChanged": "另一窗口修改了评论草稿，下方保留了两个版本。请先复制需要保留的文字，再重新打开任务查看已保存的草稿。"
   }
 }

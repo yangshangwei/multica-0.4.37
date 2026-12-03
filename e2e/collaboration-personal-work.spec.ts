@@ -129,7 +129,7 @@ for (const platform of ["Web", "Electron"] as const) {
       await selection.getByLabel("Evidence", { exact: true }).fill("Synthetic fixture: export regression passed. https://git.example.invalid/pull/42");
       await capture(page, info.outputPath("delivery-selection.png"));
       await selection.getByRole("button", { name: "Bring back to delivery draft", exact: true }).click();
-      await page.getByRole("button", { name: "Review brought-back result", exact: true }).click();
+      await page.getByRole("button", { name: "Review delivery draft", exact: true }).click();
       const form = page.getByRole("form", { name: "Submit result", exact: true });
       await expect(form.getByLabel("Result", { exact: true })).toHaveValue("Existing result draft");
       await expect(form.getByLabel("Basis", { exact: true })).toHaveValue("Existing evidence draft");

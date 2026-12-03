@@ -14,6 +14,7 @@ import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { ArrowUpRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@multica/ui/components/ui/select";
 import { StatusPicker } from "../issues/components/pickers/status-picker";
 import { useNavigation } from "../navigation";
@@ -56,10 +57,11 @@ function PersonalWorkIssueContent({ scope, issue }: { scope: CollaborationScope;
   return <div className="space-y-2">
     {retained.length > 0 && !open && retained.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
     {conflict && <p role="status">{t(($) => $.personalWork.existing)}</p>}
-    {query.data.state === "create" && <Button variant="outline" onClick={() => setOpen(true)}>{t(($) => $.personalWork.useAgent)}</Button>}
+    {query.data.state === "create" && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" onClick={() => setOpen(true)}>{t(($) => $.personalWork.useAgent)}</Button>}
     {query.data.state === "unavailable" && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.unavailable)}</p>}
-    {query.data.state === "available" && <div className="flex flex-wrap items-center gap-3"><span className="text-caption">{t(($) => $.personalWork.linked, { identifier: query.data.work_issue.identifier })}</span><Button variant="outline" disabled={busy} onClick={() => void continueWork(false)}>{t(($) => $.personalWork.continue)}</Button>
-      {decision?.kind === "returned" && decision.target_user_id === scope.userId && decision.reason && <Button variant="outline" disabled={busy} onClick={() => void continueWork(true)}>{t(($) => $.personalWork.revision)}</Button>}
+    {query.data.state === "available" && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2"><span className="min-w-0 text-body [overflow-wrap:anywhere]">{t(($) => $.personalWork.linked, { identifier: query.data.work_issue.identifier })}</span><div className="flex min-w-0 flex-wrap items-center gap-2"><Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(false)}>{t(($) => $.personalWork.continue)}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Button>
+      {decision?.kind === "returned" && decision.target_user_id === scope.userId && decision.reason && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(true)}>{t(($) => $.personalWork.revision)}</Button>}
+      </div>
     </div>}
     {failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
     <Dialog open={open} onOpenChange={setOpen}>{open && <PersonalWorkCreation scope={scope} issue={issue} close={() => setOpen(false)} navigate={navigate} onConflict={() => { setConflict(true); setOpen(false); }} />}</Dialog>

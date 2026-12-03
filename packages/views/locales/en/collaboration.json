@@ -1142,7 +1142,11 @@
     "previewFailed": "Execution preview is unavailable. Refresh before creating.",
     "refresh": "Refresh",
     "storageError": "Your draft could not be saved. Keep this page open and retry.",
-    "reviewDelivery": "Review brought-back result",
+    "reviewDelivery": "Review delivery draft",
+    "deliveryDraft": "Delivery draft",
+    "deliveryDraftNumber": "Delivery draft {{number}}",
+    "pendingReview": "Needs review",
+    "draftSource": "From my development issue, not yet submitted",
     "draftChanged": "This comment draft changed in another window. Both versions are shown below. Copy any text you want to keep before reopening this issue to review the saved draft."
   }
 }
