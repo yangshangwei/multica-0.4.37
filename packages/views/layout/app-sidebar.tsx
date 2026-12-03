@@ -1187,8 +1187,16 @@ function NavigationSurfacesContent({ workspace, panel, setPanel, editorOpen, set
     const href = sidebarEntryHref(entry.id, workspace?.slug ?? null);
     if (!href) return [];
     const Icon = routeIconForPath(href);
+    const pinned = preferences.pinnedEntryIds.includes(entry.id);
     return [{ id: entry.id, label: t(($) => $.nav[entry.labelKey]), group: t(($) => $.navigation.groups[entry.group]), href,
-      active: entry.id === current, keywords: entry.keywords, icon: <Icon aria-hidden className="size-4 shrink-0" /> }];
+      active: entry.id === current, keywords: entry.keywords, icon: <Icon aria-hidden className="size-4 shrink-0" />,
+      pin: {
+        pinned, disabled: !preferences.ready || entry.id === "myIssues",
+        disabledReason: entry.id === "myIssues" ? t(($) => $.navigation.required) : undefined,
+        onToggle: () => preferences.setPinnedEntryIds(pinned
+          ? preferences.pinnedEntryIds.filter((id) => id !== entry.id)
+          : [...preferences.pinnedEntryIds, entry.id]),
+      } }];
   });
   entries.push(...(["current", "participating"] as const).map((view) => ({ id: view,
     label: view === "current" ? collaboration(($) => $.page.current) : collaboration(($) => $.page.participating),
