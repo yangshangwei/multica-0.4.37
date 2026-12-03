@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { cloneElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@multica/core/api";
+import { getCurrentSlug, getCurrentWsId, setCurrentWorkspace } from "@multica/core/platform";
 import { SidebarProvider, useSidebar } from "@multica/ui/components/ui/sidebar";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { useSidebarPreferences } from "@multica/core/navigation";
@@ -12,12 +13,13 @@ import { openCreateIssueWithPreference } from "@multica/core/issues/stores/creat
 import { AppSidebar } from "./app-sidebar";
 import { renderWithI18n } from "../test/i18n";
 
-const { authState, eventCallbacks, invalidateQueries, logout, queryLog, iterationCapability, triageSettings, appForeground, chatSessions, chatStore, detail, deletePin, inboxItems, menuState, navigation, navigationPush, notificationUnread, pins, sidebarState, summary, workspaces } = vi.hoisted(() => ({
+const { authState, eventCallbacks, invalidateQueries, logout, queryLog, enabledQueryLog, iterationCapability, triageSettings, appForeground, chatSessions, chatStore, detail, deletePin, inboxItems, menuState, navigation, navigationPush, notificationUnread, pins, sidebarState, summary, workspaces } = vi.hoisted(() => ({
   authState: { user: { id: "user-1", name: "Alex", email: "alex@example.test" }, status: "authenticated" },
   eventCallbacks: new Map<string, () => void>(),
   invalidateQueries: vi.fn(),
   logout: vi.fn(),
   queryLog: [] as string[],
+  enabledQueryLog: [] as string[],
   appForeground: { current: true },
   iterationCapability: { current: { supported: true, manual: true, enabled: false } },
   triageSettings: { current: { enabled: false } },
@@ -151,6 +153,8 @@ vi.mock("@multica/ui/components/ui/dropdown-menu", async (importOriginal) => {
   }
   return {
     DropdownMenu: choose(mocks.DropdownMenu, actual.DropdownMenu),
+    DropdownMenuRadioGroup: choose(({children}: {children: React.ReactNode}) => <>{children}</>, actual.DropdownMenuRadioGroup),
+    DropdownMenuRadioItem: choose(({children}: React.ComponentProps<typeof actual.DropdownMenuRadioItem>) => <button role="menuitemradio" aria-checked="false">{children}</button>, actual.DropdownMenuRadioItem),
     DropdownMenuContent: choose(mocks.DropdownMenuContent, actual.DropdownMenuContent),
     DropdownMenuGroup: choose(mocks.DropdownMenuGroup, actual.DropdownMenuGroup),
     DropdownMenuItem: choose(mocks.DropdownMenuItem, actual.DropdownMenuItem),
@@ -291,7 +295,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useMutation: () => ({ isPending: false, mutate: vi.fn() }),
   useInfiniteQuery: () => ({ data: notificationUnread.current === undefined ? undefined : { pages: [{ unread_count: notificationUnread.current }] } }),
-  useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+  useQuery: ({ queryKey, enabled }: { queryKey: readonly unknown[]; enabled?: boolean }) => {
+    if (enabled !== false) enabledQueryLog.push(String(queryKey[0]));
     queryLog.push(String(queryKey[0]));
     if (queryKey[0] === "iterations") return { data: iterationCapability.current };
     if (queryKey[0] === "triage" && queryKey[2] === "settings") return { data: triageSettings.current };
@@ -309,7 +314,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 beforeEach(() => {
   useModalStore.getState().close();
   vi.mocked(openCreateIssueWithPreference).mockClear();
-  useSidebarPreferences.setState({ groups: { work: true, ai: false, resources: false, collaboration: false } });
+  useSidebarPreferences.setState({ navigationByOwner: {}, groups: { work: true, ai: false, resources: false, collaboration: false } });
   navigation.current = { pathname: "/acme/issues" };
   navigationPush.mockClear();
   notificationUnread.current = undefined;
@@ -363,6 +368,20 @@ describe("collaboration draft across responsive sidebar branches", () => {
     window.matchMedia = originalMatchMedia;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth, writable: true });
     listeners.clear();
+  });
+
+  it("keeps a business draft and URL while navigation mode changes", async () => {
+    renderWithI18n(shell());
+    fireEvent.click(screen.getByRole("button", { name: "Start collaboration" }));
+    const input = await screen.findByRole("textbox", { name: "Draft title" });
+    fireEvent.change(input, { target: { value: "Keep this draft across modes" } });
+    act(() => useSidebarPreferences.getState().setNavigationMode(JSON.stringify(["http://127.0.0.1:8080", "user-1"]), "simple"));
+    expect(screen.getByRole("textbox", { name: "Draft title" })).toBe(input);
+    expect(input).toHaveValue("Keep this draft across modes");
+    expect(navigationPush).not.toHaveBeenCalled();
+    expect(navigation.current.pathname).toBe("/account");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel draft" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "More" })).toHaveFocus());
   });
 
   it("retains the open draft instance when resizing into a closed compact sheet and back", async () => {
@@ -449,7 +468,7 @@ describe("common icon navigation", () => {
   });
 
   it("keeps common actions independent of collapsed directory preferences", () => {
-    useSidebarPreferences.setState({ groups: { work: false, ai: false, resources: false, collaboration: false } });
+    useSidebarPreferences.setState({ navigationByOwner: {}, groups: { work: false, ai: false, resources: false, collaboration: false } });
     renderWithI18n(<AppSidebar />);
     for (const [name, href] of [["My Issues", "/acme/my-issues"], ["Workspace issues", "/acme/issues"], ["Projects", "/acme/projects"], ["Agents", "/acme/agents"]]) {
       const link = screen.getByRole("link", { name });
@@ -1437,4 +1456,75 @@ it("keeps the Chinese resume action inert in the current account view", () => {
   expect(button).toBeDisabled();
   fireEvent.click(button);
   expect(resume).not.toHaveBeenCalled();
+});
+
+// Core normalization/owner matrices live in core/navigation/sidebar-navigation.test.ts.
+describe("simple navigation presentation", () => {
+  it("switches without navigation, preserves full groups, and keeps separate reminders", () => {
+    notificationUnread.current = 3;
+    inboxItems.current = [{id:"unread",read:false}];
+    renderWithI18n(<AppSidebar />);
+    const before = useSidebarPreferences.getState().groups;
+    fireEvent.click(screen.getByRole("button", {name:"Simple"}));
+    expect(screen.getByRole("link", {name:"My Issues"})).toBeInTheDocument();
+    expect(screen.queryByRole("link", {name:"Workspace issues"})).not.toBeInTheDocument();
+    expect(screen.getByRole("link", {name:/^Inbox/})).toBeInTheDocument();
+    expect(screen.getByRole("link", {name:"Collaboration notifications"})).toBeInTheDocument();
+    expect(screen.getByRole("button", {name:"More"})).toHaveAttribute("aria-current","location");
+    expect(navigationPush).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:"Full"}));
+    expect(screen.getByRole("link", {name:"Workspace issues"})).toBeInTheDocument();
+    expect(useSidebarPreferences.getState().groups).toEqual(before);
+  });
+  it("finds Chinese navigation entries using stable English module names", async () => {
+    renderWithI18n(<AppSidebar />, { locale: "zh-Hans" });
+    const owner = JSON.stringify(["http://127.0.0.1:8080", "user-1"]);
+    act(() => useSidebarPreferences.getState().setNavigationMode(owner, "simple"));
+    const nav = screen.getByRole("navigation");
+    fireEvent.click(within(nav).getByRole("button", { name: "更多功能" }));
+    const input = await screen.findByRole("textbox", { name: "搜索功能" });
+    fireEvent.change(input, { target: { value: "analytics" } });
+    expect(screen.getByRole("link", { name: "统计" })).toHaveAttribute("href", "/acme/usage");
+    fireEvent.change(input, { target: { value: "my issues" } });
+    const panel = input.closest('[data-slot="popover-content"]')!;
+    expect(within(panel as HTMLElement).getByRole("link", { name: "我的任务" })).toHaveAttribute("href", "/acme/my-issues");
+  });
+
+  it.each([false, true])("keeps simple account discovery and editing free of workspace requests (preview: %s)", async (preview) => {
+    const workspace: Workspace = {
+      id: "ws-2", name: "Other workspace", slug: "other", description: null, context: null,
+      settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
+      created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
+    };
+    navigation.current = { pathname: "/account", search: "view=participating" };
+    setCurrentWorkspace(null, null);
+    enabledQueryLog.length = 0;
+    renderWithI18n(<AppSidebar navigationWorkspace={preview ? workspace : null} onAccountResume={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    const more = screen.getByRole("button", { name: "More" });
+    fireEvent.click(more);
+    await screen.findByRole("textbox", { name: "Search features" });
+    expect(screen.getByRole("link", { name: "Participating" })).toHaveAttribute("aria-current", "page");
+    if (preview) expect(screen.getByRole("link", { name: "Issues" })).toHaveAttribute("href", "/other/issues");
+    else expect(screen.queryByRole("link", { name: "Issues" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Search features" })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Customize navigation" }));
+    const dialog = await screen.findByRole("dialog", { name: "Customize navigation" });
+    expect(within(dialog).getByRole("checkbox", { name: /^My Issues/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByRole("checkbox", { name: /^Collaboration$/ })).toBeChecked();
+    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+    expect(getCurrentWsId()).toBeNull();
+    expect(getCurrentSlug()).toBeNull();
+    expect(navigationPush).not.toHaveBeenCalled();
+  });
+
+  it("keeps chat unread observation when the chat favorite is removed", () => {
+    chatSessions.current = [{id:"chat-unread",unread_count:4}];
+    renderWithI18n(<AppSidebar />);
+    const owner=JSON.stringify(["http://127.0.0.1:8080","user-1"]);
+    act(() => { useSidebarPreferences.getState().setPinnedNavigation(owner,["myIssues"]); useSidebarPreferences.getState().setNavigationMode(owner,"simple"); });
+    expect(screen.queryByRole("link", {name:"AI Chat"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button", {name:"More"})).toHaveAccessibleDescription("AI Chat has 4 unread messages");
+  });
 });

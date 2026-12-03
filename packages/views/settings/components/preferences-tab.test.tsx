@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   describe,
@@ -14,6 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../../locales/en/common.json";
 import enAuth from "../../locales/en/auth.json";
+import enLayout from "../../locales/en/layout.json";
 import enSettings from "../../locales/en/settings.json";
 
 const mockPersist = vi.hoisted(() => vi.fn());
@@ -27,6 +29,23 @@ const mockSetUser = vi.hoisted(() => vi.fn());
 const userRef = vi.hoisted(() => ({
   current: null as { id: string; timezone?: string | null } | null,
 }));
+
+vi.mock("@multica/core/paths", async () => ({
+  ...await vi.importActual<typeof import("@multica/core/paths")>("@multica/core/paths"),
+  useCurrentWorkspace: () => ({ id: "workspace-1", slug: "acme" }),
+}));
+vi.mock("../../layout/use-sidebar-navigation-preferences", async () => {
+  const { useSidebarPreferences, DEFAULT_SIDEBAR_NAVIGATION } = await import("@multica/core/navigation");
+  return { useSidebarNavigationPreferences: () => {
+    const owner = "test-owner";
+    const value = useSidebarPreferences((state) => state.navigationByOwner[owner] ?? DEFAULT_SIDEBAR_NAVIGATION);
+    return { ...value, owner, ready: true,
+      setMode: (mode: "simple" | "full") => useSidebarPreferences.getState().setNavigationMode(owner, mode),
+      setPinnedEntryIds: (ids: import("@multica/core/navigation").SidebarEntryId[]) => useSidebarPreferences.getState().setPinnedNavigation(owner, ids),
+      resetPinnedEntryIds: () => useSidebarPreferences.getState().resetPinnedNavigation(owner),
+    };
+  } };
+});
 
 vi.mock("@multica/ui/components/common/theme-provider", () => ({
   useTheme: () => ({ theme: "light", setTheme: mockSetTheme }),
@@ -105,13 +124,14 @@ import {
 } from "@multica/core/issues/stores/issue-create-settings-store";
 
 const TEST_RESOURCES = {
-  en: { common: enCommon, auth: enAuth, settings: enSettings },
+  en: { common: enCommon, auth: enAuth, settings: enSettings, layout: enLayout },
 };
 
+const navigationQueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 function I18nWrapper({ children }: { children: ReactNode }) {
   return (
     <I18nProvider locale="en" resources={TEST_RESOURCES}>
-      {children}
+      <QueryClientProvider client={navigationQueryClient}>{children}</QueryClientProvider>
     </I18nProvider>
   );
 }
@@ -497,5 +517,23 @@ describe("PreferencesTab — Floating chat", () => {
 
     expect(chatState.floatingChatEnabled).toBe(true);
     expect(mockToastSuccess).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe("PreferencesTab — Navigation", () => {
+  afterEach(cleanup);
+  it("shares mode and favorites with the sidebar store and resets favorites without changing mode", async () => {
+    const { useSidebarPreferences } = await import("@multica/core/navigation");
+    useSidebarPreferences.setState({ navigationByOwner: {} });
+    const user = userEvent.setup();
+    render(<PreferencesTab />, { wrapper: I18nWrapper });
+    await user.click(screen.getByRole("button", { name: "Simple" }));
+    expect(useSidebarPreferences.getState().navigationByOwner["test-owner"]?.mode).toBe("simple");
+    await user.click(screen.getByRole("button", { name: "Customize navigation" }));
+    await user.click(screen.getByRole("checkbox", { name: "AI Chat" }));
+    expect(useSidebarPreferences.getState().navigationByOwner["test-owner"]?.pinnedEntryIds).not.toContain("chat");
+    await user.click(screen.getByRole("button", { name: "Reset favorites" }));
+    expect(useSidebarPreferences.getState().navigationByOwner["test-owner"]).toEqual({ mode: "simple", pinnedEntryIds: ["chat", "myIssues", "projects", "agents", "collaboration"] });
   });
 });

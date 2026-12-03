@@ -20,7 +20,8 @@
     "settings": "Settings",
     "changelog": "Changelog",
     "triage": "Triage",
-    "iterations": "Iterations"
+    "iterations": "Iterations",
+    "collaboration": "Collaboration"
   },
   "marketplace": {
     "type_label": "Capability type",
@@ -141,6 +142,31 @@
     "version": {
       "label": "Desktop version {{version}}",
       "tooltip": "Desktop version {{version}} — check for updates"
+    }
+  },
+  "navigation": {
+    "mode": "Navigation mode",
+    "simple": "Simple",
+    "full": "Full",
+    "favorites": "Favorites",
+    "more": "More",
+    "edit": "Customize navigation",
+    "current_page": "Current page is not in favorites",
+    "chat_unread": "AI Chat has {{count}} unread messages",
+    "search": "Search features",
+    "no_results": "No features match your search.",
+    "reset": "Reset favorites",
+    "description": "Choose the entries shown in simple navigation. Changes apply immediately on this device for this server and account.",
+    "required": "Always shown",
+    "unavailable": "Unavailable in this workspace",
+    "unknown": "Open the workspace to confirm availability",
+    "close": "Close navigation panel",
+    "groups": {
+      "daily": "Daily work",
+      "ai": "AI center",
+      "resources": "Resources & connections",
+      "collaboration": "Cross-workspace collaboration",
+      "analytics": "Analytics"
     }
   }
 }

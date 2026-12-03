@@ -13,7 +13,7 @@ must remain available with zero, pending or unavailable workspaces.
   they do not render a separate fixed scope-switch row.
 - `AppSidebar` uses `<Sidebar variant="inset" collapsible="icon">`. Icon
   presentation is `state === "collapsed" && !isCompact`; compact Sheets always
-  use complete navigation. `SIDEBAR_WIDTH_INSET_ICON` from the generic primitive
+  use complete labels for the selected content mode. `SIDEBAR_WIDTH_INSET_ICON` from the generic primitive
   owns both the painted/reserved 64px width and Desktop's remaining clearance.
 - `AppSidebar({ navigationWorkspace?, onWorkspaceSelect?, onAccountResume?,
   workspaceListUnavailable?, onRetryWorkspaces?,
@@ -30,8 +30,8 @@ must remain available with zero, pending or unavailable workspaces.
   the current target context consumes the same slot. Context supplies `api`,
   `sessionScope`, nullable authenticated `userId`, full `path`, and optional
   workspace UUID/slug admitted by the real provider and API mirror.
-- Core `useSidebarPreferences` persists only `groups.work`, `groups.ai`,
-  `groups.resources` and `groups.collaboration` booleans through
+- Core `useSidebarPreferences` persists `groups.work`, `groups.ai`,
+  `groups.resources` and `groups.collaboration` booleans plus `navigationByOwner` through
   `StorageAdapter`. `useNavigationGroupDisclosure(group, active)` shares
   active-route reveal and path-local manual collapse between `NavigationGroup`
   and the collaboration directory; it returns `{ open, onOpenChange }`.
@@ -343,7 +343,7 @@ Web/Electron sidebar and recipient-picker browser assertions.
 | AI Chat entered from account | Navigate to the displayed workspace's native chat route without preview requests |
 | Named AI Chat link has positive unread messages | Keep its action name stable; announce the workspace and message count in its description |
 | Large-screen navigation collapses | Keep the 64px common rail and More; retain stored expanded width |
-| Compact Sheet opens with parked collapsed desktop state | Show complete labeled navigation and its original actions |
+| Compact Sheet opens with parked collapsed desktop state | Show labeled navigation for the selected simple/full mode and its original actions |
 | Compact header and footer exceed available directory height | Scroll header and directory together; keep the footer reachable |
 | Sidebar folds while a resize preview is active | Cancel preview styles; do not write the pending width |
 | Web account/workspace shell provider remounts | Preserve stored expanded width; open state follows the new provider |
@@ -520,3 +520,60 @@ mirror agree. Session teardown and superseding destinations cancel the request.
 Wrong: setting a stable `aria-label="AI Chat"` while leaving its unread count
 only in name-from-content children. Correct: retain that action name and include
 the localized positive unread-message count in the link's accessible description.
+
+
+## Simple navigation and favorites
+
+The content mode (`simple`/`full`) is independent of Sidebar width, collapsed state
+and compact Sheet presentation. Full is the SSR/client-first default. It retains
+the existing complete directory and common icon rail. Simple shows the ordered
+personal favorites, More, independent Inbox and collaboration notifications,
+existing entity pins and the original footer tools. Content mode does not key or
+remount route content or the source-owned collaboration creation dialog.
+
+`sidebar-navigation.ts` owns stable entry IDs and normalization. The shared
+sidebar preference store keeps its existing key/version and groups, adding
+`navigationByOwner[JSON.stringify([getApi().getBaseUrl(), user.id])]`. An empty
+Web base URL is valid. Workspace ID and session epoch must not enter this key.
+The shared hook requires authenticated identity, hydrates in an effect, and
+rejects stale-identity writes. Setters hydrate before writing; blocked/corrupt
+storage keeps in-memory operation available without a persistence-success claim.
+Missing/invalid arrays use the recommended five entries; a valid empty array
+keeps only mandatory `myIssues`. Unknown/duplicate IDs are removed. Reset changes
+only the current owner's favorites; logout retains these non-sensitive choices.
+Separate windows/devices do not have a synchronization guarantee.
+
+`sidebar-navigation-model.ts` owns the catalog, destinations and current-parent
+matching. More includes pinned destinations too and exposes searchable one-level
+collaboration actions. An unpinned current module marks More without changing
+favorites. Account notifications and administration do not select Collaboration.
+Workspace capability eligibility is unchanged; disabled and unknown choices stay
+stored and are explained in the editor. More/editor never install a workspace
+identity or initiate workspace reads from account previews. Cache-only capability
+observers subscribe with `enabled: false`.
+
+The actual workspace query holder retains chat unread observation even when Chat
+is unpinned; More announces only known positive Chat messages. Inbox and account
+notifications are never summed. The collaboration directory retains one account
+notification observer across mode changes. Entity pins keep their original API,
+ordering and recovery behavior and a stable node key across directory layouts.
+Manual group disclosure state stays mounted even when its content is omitted.
+
+Temporary navigation panels close on mode/owner/route changes. They live outside
+the responsive Sidebar subtree. Compact navigation closes before a new panel
+opens so only one modal focus trap owns input. Focus returns to the actual visible
+opener, otherwise visible More or a platform sidebar trigger. Business creation
+suppresses the outgoing panel's final focus and keeps its existing owner key.
+Panel rows and controls honor `(any-pointer: coarse)` 44px sizing, including
+hybrid devices whose primary pointer is fine.
+
+Canonical verification: Core sidebar-navigation/preferences tests own parsing,
+owner and storage matrices; the shared hook tests own hydration and stale writes;
+model tests own route/capability mapping; panel/editor and settings tests own
+native primitive interactions. AppSidebar tests cover query boundaries, stable
+business drafts and disclosure state. `e2e/sidebar-display-mode.spec.ts` adds
+production Web and actual Electron journeys for persisted choices, unsent comment
+node identity, More/current location, compact focus transfer and 200% native zoom.
+The existing global-scope/icon-rail/pin recovery suites remain required regressions.
+Actual run status belongs in task validation; authored tests alone are not
+acceptance evidence or proof of packaged Electron Main/installer behavior.

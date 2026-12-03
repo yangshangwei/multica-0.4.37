@@ -1,0 +1,286 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { TestApiClient } from "./fixtures";
+import { nativeScreenshot, openDesktop } from "./fixtures/collaboration-native";
+import { openSidebarNavigation } from "./fixtures/sidebar-navigation";
+
+const apiUrl = process.env.COLLABORATION_E2E_API_URL;
+const databaseUrl = process.env.DATABASE_URL;
+type Workspace = { id: string; slug: string; name: string };
+type Native = Awaited<ReturnType<typeof openDesktop>>;
+const nav = (page: Page) => page.getByRole("navigation", { name: /^(Application navigation|应用导航)$/ });
+const visibleToggle = (page: Page) => page.locator('[data-slot="sidebar-trigger"]:visible').first();
+const moreButton = (page: Page) => nav(page).getByRole("button", { name: "More", exact: true });
+const editorDialog = (page: Page) => page.getByRole("dialog", { name: "Customize navigation", exact: true });
+const moreDialog = (page: Page) => page.getByRole("dialog", { name: "More", exact: true });
+
+async function seed() {
+  const api = new TestApiClient();
+  const key = randomUUID().slice(0, 8);
+  const username = process.env.E2E_PASSWORD_AUTH === "1" ? `nav${key}` : null;
+  if (username) await api.registerPassword(username, `Navigation-${key}!`, "Navigation viewer");
+  else await api.login(`navigation-${key}@example.invalid`, "Navigation viewer");
+  const first = await api.ensureWorkspace(`Navigation first ${key}`, `navigation-first-${key}`);
+  const second = await api.requestJSON<Workspace>("/api/workspaces", { method: "POST", body: { name: `Navigation second ${key}`, slug: `navigation-second-${key}` } });
+  if (username) {
+    await api.requestJSON("/api/me/onboarding", { method: "PATCH", body: { questionnaire: { source: ["friends_colleagues"] } } });
+    await api.requestJSON("/api/me/onboarding/complete", { method: "POST", body: {} });
+  } else await api.markUserOnboarded();
+  await api.requestJSON("/api/me", { method: "PATCH", body: { language: "en" } });
+  api.setWorkspaceId(first.id);
+  api.setWorkspaceSlug(first.slug);
+  const viewer = await api.requestJSON<{ id: string }>("/api/me");
+  const issue: { id: string; title: string } = await api.createIssue(`Navigation draft source ${key}`, { assignee_type: "member", assignee_id: viewer.id });
+  return { api, key, username, first, second, issue, viewer };
+}
+
+async function resize(page: Page, native: Native | undefined, width: number, height: number, zoom = 1) {
+  if (native) {
+    const window = await native.app.browserWindow(page);
+    try {
+      await window.evaluate((target, size) => { target.webContents.setZoomFactor(size.zoom); target.setContentSize(size.width, size.height); }, { width, height, zoom });
+    } finally { await window.dispose(); }
+  } else await page.setViewportSize({ width, height });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width / zoom);
+}
+
+async function capture(page: Page, native: Native | undefined, info: TestInfo, name: string) {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    (animation.playState === "running" || animation.pending) && animation.effect?.getComputedTiming().endTime !== Infinity).length)).toBe(0);
+  await page.evaluate(async () => { await document.fonts.ready; await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
+  const path = info.outputPath(`${name}.png`);
+  if (native) await nativeScreenshot(native.app, page, path);
+  else await page.screenshot({ path, fullPage: false });
+  await info.attach(name, { path, contentType: "image/png" });
+}
+
+async function painted(control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await expect(control).toBeVisible();
+  await expect.poll(() => control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return box.width > 0 && box.height >= 44 && box.left >= 0 && box.top >= 0 && box.right <= innerWidth + 1
+      && box.bottom <= innerHeight + 1 && hit !== null && element.contains(hit);
+  }), { message: "Compact controls must have painted, clickable 44px targets" }).toBe(true);
+}
+
+async function mode(page: Page, value: "Simple" | "Full") {
+  const group = nav(page).getByRole("group", { name: "Navigation mode", exact: true });
+  if (await group.isVisible()) await group.getByRole("button", { name: value, exact: true }).click();
+  else {
+    await nav(page).getByRole("button", { name: "Navigation mode", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: value, exact: true }).click();
+  }
+}
+
+async function preferences(page: Page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem("multica_sidebar_preferences") ?? "null"));
+}
+
+async function openEditor(page: Page) {
+  await nav(page).getByRole("button", { name: "Customize navigation", exact: true }).click();
+  await expect(editorDialog(page)).toBeVisible();
+  return editorDialog(page);
+}
+
+for (const platform of ["Web", "Desktop"] as const) {
+  test(`${platform} simple navigation preserves work, favorites, discovery and compact focus`, async ({ page: webPage }, info) => {
+    test.setTimeout(180_000);
+    test.skip(!apiUrl || !databaseUrl || platform === "Desktop" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL,
+      "Requires the task-owned API/database, production Web and built Electron renderer/preload");
+    for (const value of [apiUrl!, databaseUrl!]) expect(["localhost", "127.0.0.1"]).toContain(new URL(value).hostname);
+    const fixture = await seed();
+    const profile = platform === "Desktop" ? mkdtempSync(join(tmpdir(), "multica-simple-navigation-")) : null;
+    let native: Native | undefined;
+    let page = webPage;
+    const errors: string[] = [];
+    try {
+      if (profile) { native = await openDesktop(profile, { token: fixture.api.getToken()! }); page = native.page; }
+      page.setDefaultTimeout(15_000);
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript(({ token, key }) => {
+        localStorage.setItem("multica_token", token);
+        localStorage.setItem("multica:chat:isOpen", "false");
+        if (localStorage.getItem("simple-navigation-test-seed") === key) return;
+        localStorage.setItem("simple-navigation-test-seed", key);
+        localStorage.setItem("multica-locale", "en");
+        localStorage.setItem("theme", "light");
+        localStorage.setItem("sidebar_width", "300");
+        // Upgrade input: a real version-zero record with no navigation field.
+        localStorage.setItem("multica_sidebar_preferences", JSON.stringify({ version: 0, state: { groups: { work: false, ai: true, resources: false, collaboration: false } } }));
+      }, { token: fixture.api.getToken()!, key: fixture.key });
+      const path = `/${fixture.first.slug}/issues/${fixture.issue.id}`;
+      if (native) {
+        await native.start();
+        await resize(page, native, 1440, 960);
+        await expect(nav(page)).toBeVisible();
+        await page.evaluate((target) => window.dispatchEvent(new CustomEvent("multica:navigate", { detail: { path: target } })), path);
+      } else { await resize(page, native, 1440, 960); await page.goto(path); }
+      await expect(page.getByText(fixture.issue.title, { exact: true }).last()).toBeVisible();
+      await expect(nav(page).getByRole("group", { name: "Navigation mode" }).getByRole("button", { name: "Full", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const legacyGroups = (await preferences(page)).state.groups;
+
+      // Keep a real Tiptap node and unsent text alive through both content modes.
+      await page.getByTestId("comment-composer-shell").click();
+      const comment = page.locator('[contenteditable="true"][aria-label="Comment"]');
+      await expect(comment).toBeVisible();
+      const draft = `Unsent navigation draft ${fixture.key}`;
+      await comment.fill(draft);
+      const commentNode = await comment.elementHandle();
+      const originalUrl = page.url();
+      await mode(page, "Simple");
+      await expect(moreButton(page)).toHaveAttribute("aria-current", "location");
+      await expect(comment).toHaveText(draft);
+      expect(await commentNode!.evaluate((node) => node.isConnected)).toBe(true);
+      expect(page.url()).toBe(originalUrl);
+      await mode(page, "Full");
+      await expect(comment).toHaveText(draft);
+      expect(await commentNode!.evaluate((node) => node.isConnected)).toBe(true);
+      expect(page.url()).toBe(originalUrl);
+      expect((await preferences(page)).state.groups).toEqual(legacyGroups);
+      await commentNode!.dispose();
+      await mode(page, "Simple");
+      await capture(page, native, info, `${platform}-simple-en-light`);
+
+      const editor = await openEditor(page);
+      await expect(editor.getByRole("checkbox", { name: "My Issues", exact: true })).toBeDisabled();
+      await editor.getByRole("checkbox", { name: "Projects", exact: true }).uncheck();
+      await editor.getByRole("checkbox", { name: "MCP", exact: true }).check();
+      await editor.getByRole("button", { name: "Close navigation panel", exact: true }).click();
+      await expect(editor).toBeHidden();
+      await expect(nav(page).getByRole("button", { name: "Customize navigation", exact: true })).toBeFocused();
+      await expect(nav(page).getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
+      const mcp = nav(page).getByRole("link", { name: "MCP", exact: true });
+      await mcp.click();
+      await expect(mcp).toHaveAttribute("aria-current", "page");
+      const mcpUrl = page.url();
+      await openEditor(page);
+      await editor.getByRole("checkbox", { name: "MCP", exact: true }).uncheck();
+      await editor.getByRole("button", { name: "Close navigation panel", exact: true }).click();
+      expect(page.url()).toBe(mcpUrl);
+      await expect(moreButton(page)).toHaveAttribute("aria-current", "location");
+      await moreButton(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(moreDialog(page)).toBeVisible();
+      const search = moreDialog(page).getByRole("textbox", { name: "Search features", exact: true });
+      await expect(search).toBeFocused();
+      await search.fill("no-such-feature");
+      await expect(moreDialog(page).getByRole("status")).toBeVisible();
+      await search.fill("mcp");
+      await expect(moreDialog(page).getByRole("link", { name: "MCP", exact: true })).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Escape");
+      await expect(moreButton(page)).toBeFocused();
+      await moreButton(page).click();
+      await expect(moreDialog(page).getByRole("textbox", { name: "Search features", exact: true })).toHaveValue("");
+      const pointerSession = await page.context().newCDPSession(page);
+      try {
+        await pointerSession.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+        await painted(moreDialog(page).getByRole("link", { name: "Projects", exact: true }));
+      } finally {
+        await pointerSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await pointerSession.detach();
+      }
+      await moreDialog(page).getByRole("link", { name: "Projects", exact: true }).click();
+      await expect(moreDialog(page)).toBeHidden();
+      await expect(moreButton(page)).toHaveAttribute("aria-current", "location");
+      await openEditor(page);
+      await editor.getByRole("button", { name: "Reset favorites", exact: true }).click();
+      await editor.getByRole("button", { name: "Close navigation panel", exact: true }).click();
+      await expect(nav(page).getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav(page).getByRole("group", { name: "Navigation mode" }).getByRole("button", { name: "Simple", exact: true })).toHaveAttribute("aria-pressed", "true");
+      expect((await preferences(page)).state.groups).toEqual(legacyGroups);
+      const stored = await preferences(page);
+      expect(Object.keys(stored.state.navigationByOwner)).toHaveLength(1);
+      const owner = Object.keys(stored.state.navigationByOwner)[0]!;
+      expect(JSON.parse(owner)).toEqual([platform === "Desktop" ? apiUrl : (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, ""), fixture.viewer.id]);
+      expect(stored.state.navigationByOwner[owner]).toEqual({ mode: "simple", pinnedEntryIds: ["chat", "myIssues", "projects", "agents", "collaboration"] });
+      await page.reload();
+      await expect(moreButton(page)).toBeVisible();
+      expect((await preferences(page)).state.navigationByOwner[owner]).toEqual(stored.state.navigationByOwner[owner]);
+      await nav(page).getByRole("button", { name: "Switch workspace", exact: true }).click();
+      await page.getByRole("menuitem").filter({ hasText: fixture.second.name }).click();
+      await expect(nav(page).getByRole("link", { name: "My Issues", exact: true })).toHaveAttribute("href", new RegExp(`/${fixture.second.slug}/my-issues$`));
+      expect((await preferences(page)).state.navigationByOwner).toEqual(stored.state.navigationByOwner);
+
+      // Both modes remain reachable in a rail without changing stored width.
+      await resize(page, native, 1100, 960);
+      await expect(page.locator('[data-slot="sidebar"][data-collapsible="icon"]')).toBeVisible();
+      await mode(page, "Full");
+      await mode(page, "Simple");
+      expect(await page.evaluate(() => localStorage.getItem("sidebar_width"))).toBe("300");
+      await capture(page, native, info, `${platform}-simple-rail`);
+
+      // Native uses the actual Electron compositor at 200% zoom: 450×500 CSS px.
+      await resize(page, native, native ? 900 : 390, native ? 1000 : 844, native ? 2 : 1);
+      await openSidebarNavigation(page);
+      await painted(nav(page).getByRole("button", { name: "Customize navigation", exact: true }));
+      await openEditor(page);
+      await expect(page.locator('[data-slot="sidebar"][data-mobile="true"]')).toBeHidden();
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await painted(editor.getByRole("button", { name: "Reset favorites", exact: true }));
+      await capture(page, native, info, `${platform}-simple-compact-editor`);
+      await page.keyboard.press("Escape");
+      await expect(editor).toBeHidden();
+      await expect(visibleToggle(page)).toBeFocused();
+      await openSidebarNavigation(page);
+      await painted(moreButton(page));
+      await moreButton(page).click();
+      await expect(moreDialog(page)).toBeVisible();
+      await expect(page.locator('[data-slot="sidebar"][data-mobile="true"]')).toBeHidden();
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(moreDialog(page).getByRole("textbox", { name: "Search features", exact: true })).toBeFocused();
+      await painted(moreDialog(page).getByRole("button", { name: "Start collaboration", exact: true }));
+      await moreDialog(page).getByRole("button", { name: "Start collaboration", exact: true }).click();
+      const creation = page.getByRole("dialog", { name: "New collaboration issue", exact: true });
+      await expect(creation).toBeVisible();
+      await expect(creation.getByRole("combobox", { name: "Source workspace", exact: true })).toHaveValue(fixture.second.id);
+      await creation.getByRole("textbox", { name: "Title", exact: true }).fill(draft);
+      await resize(page, native, 1440, 960);
+      await expect(creation.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(draft);
+      await creation.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(moreButton(page)).toBeFocused();
+
+      await fixture.api.requestJSON("/api/me", { method: "PATCH", body: { language: "zh-Hans" } });
+      await page.addInitScript(() => {
+        localStorage.setItem("multica-locale", "zh-Hans");
+        localStorage.setItem("theme", "dark");
+        document.cookie = "multica-locale=zh-Hans; path=/; SameSite=Lax";
+      });
+      await page.reload();
+      await expect(nav(page).getByRole("button", { name: "更多功能", exact: true })).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+      await capture(page, native, info, `${platform}-simple-zh-dark`);
+      await nav(page).getByRole("button", { name: "更多功能", exact: true }).click();
+      const chinesePanel = page.getByRole("dialog", { name: "更多功能", exact: true });
+      await chinesePanel.getByRole("textbox", { name: "搜索功能", exact: true }).fill("projects");
+      await expect(chinesePanel.getByRole("link", { name: "项目", exact: true })).toBeVisible();
+      await chinesePanel.getByRole("textbox", { name: "搜索功能", exact: true }).fill("analytics");
+      await expect(chinesePanel.getByRole("link", { name: "统计", exact: true })).toBeVisible();
+      await chinesePanel.getByRole("textbox", { name: "搜索功能", exact: true }).fill("my issues");
+      await expect(chinesePanel.getByRole("link", { name: "我的任务", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+      if (native) expect(native.errors).toEqual([]);
+    } catch (error) {
+      await info.attach("simple-navigation-error", { body: String(error), contentType: "text/plain" }).catch(() => undefined);
+      await info.attach("simple-navigation-state", { body: `${page.url()}\n${await page.locator("body").innerText().catch(() => "Unavailable")}`, contentType: "text/plain" }).catch(() => undefined);
+      await capture(page, native, info, `${platform}-simple-failure`).catch(() => undefined);
+      throw error;
+    } finally {
+      await native?.app.close();
+      if (profile) rmSync(profile, { recursive: true, force: true });
+      for (const workspace of [fixture.second, fixture.first]) {
+        fixture.api.setWorkspaceId(workspace.id);
+        fixture.api.setWorkspaceSlug(workspace.slug);
+        await fixture.api.deleteFeatureWorkspace(workspace.id);
+      }
+      if (fixture.username) await fixture.api.deletePasswordAccount(fixture.username);
+    }
+  });
+}
