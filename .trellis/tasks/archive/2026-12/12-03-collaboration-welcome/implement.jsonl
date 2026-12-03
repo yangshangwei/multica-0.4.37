@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/views/frontend/index.md", "reason": "Shared view conventions"}
+{"file": ".trellis/spec/core/frontend/collaboration-workbench.md", "reason": "Account scope, list and detail independence"}
+{"file": ".trellis/spec/core/frontend/collaboration-notifications.md", "reason": "Notification filtering, focus and scroll"}
+{"file": "apps/docs/content/docs/developers/conventions.zh.mdx", "reason": "Chinese terminology and voice"}
