@@ -83,6 +83,7 @@ it("dispatches the unread page with named filters and an unknown loading count",
   expect(screen.getByRole("status", { name: "Loading notifications..." })).toBeInTheDocument();
   expect(screen.queryByText("0 unread")).not.toBeInTheDocument();
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Keep up with your collaboration" })).not.toBeInTheDocument();
   await act(async () => resolve(page([notification()])));
   expect(await screen.findByRole("link", { name: "Shared issue" })).toBeInTheDocument();
   expect(screen.getByText("1 unread")).toBeInTheDocument();
@@ -99,6 +100,42 @@ it.each([
   expect(await screen.findByText(empty)).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Notification views" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  const welcome = screen.getByRole("region", { name: "Keep up with your collaboration" });
+  expect(within(welcome).getByRole("link", { name: "View current issues" })).toHaveAttribute("href", accountPath({ view: "current" }));
+  expect(within(welcome).getByText("Read collaboration guide")).toBeInTheDocument();
+  expect(within(welcome).getByText("Example")).toBeInTheDocument();
+  expect(screen.queryByText("Select a notification to view its collaboration issue.")).not.toBeInTheDocument();
+});
+
+it("keeps the notification list root and keyboard focus when archiving the final unselected row reveals the welcome", async () => {
+  let archived = false;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
+    if (options?.method === "POST") {
+      archived = true;
+      return new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp }));
+    }
+    return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
+  })));
+  mount(destination({ notificationView: "all" }));
+  await screen.findByRole("link", { name: "Shared issue" });
+  const root = screen.getByRole("region", { name: "Notifications" });
+  const archive = row(firstId).getByRole("button", { name: "Archive" });
+  archive.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByRole("region", { name: "Keep up with your collaboration" })).toBeInTheDocument();
+  expect(document.querySelector("[data-tab-scroll-root=account-notifications-list]")).toBe(root);
+  await waitFor(() => expect(root).toHaveFocus());
+});
+
+it("shows a refresh failure instead of a welcome after a previously empty read", async () => {
+  let fail = false;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => fail ? new Response("{}", { status: 503 }) : page([], "unread", null, 0))));
+  mount();
+  expect(await screen.findByRole("region", { name: "Keep up with your collaboration" })).toBeInTheDocument();
+  fail = true;
+  await userEvent.click(screen.getByRole("button", { name: "Refresh notifications" }));
+  expect(await screen.findByText("Could not load collaboration. Try again.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Keep up with your collaboration" })).not.toBeInTheDocument();
 });
 
 it.each(["unread", "all", "archived"] as const)("opens the exact %s notification from its description, date and card padding", async (notificationView) => {
@@ -287,6 +324,7 @@ it("keeps an empty intermediate page recoverable rather than declaring the view 
   mount();
   const more = await screen.findByRole("button", { name: "Load more" });
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Keep up with your collaboration" })).not.toBeInTheDocument();
   await userEvent.click(more);
   expect(await screen.findByRole("link", { name: "Shared issue" })).toBeInTheDocument();
 });
@@ -518,6 +556,7 @@ it("shows an unavailable filtered read instead of a false empty view on an older
   mount();
   expect(await screen.findByText("This collaboration response is unavailable. Refresh to check again.")).toBeInTheDocument();
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Keep up with your collaboration" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
   expect(screen.getByRole("navigation", { name: "Notification views" })).toBeInTheDocument();
 });

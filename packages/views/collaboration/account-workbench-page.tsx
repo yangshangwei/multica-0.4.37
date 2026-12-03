@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Plus, UsersRound, X } from "lucide-react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationWorkbenchOptions, useCollaborationScope } from "@multica/core/collaboration";
 import { useCollaborationRealtime } from "@multica/core/realtime";
 import { accountPath, accountRouteKey, type AccountDestination, type AccountWorkbenchDestination } from "@multica/core/paths";
-import { Button } from "@multica/ui/components/ui/button";
+import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { AppLink } from "../navigation";
 import { useT } from "../i18n";
@@ -15,6 +15,9 @@ import { CollaborationDetail } from "./collaboration-detail";
 import { CollaborationNotifications } from "./notifications";
 import { CollaborationNotificationsPage } from "./notifications-page";
 import { CollaborationCreationEntry } from "./creation-form";
+import { CollaborationWelcome } from "./collaboration-welcome";
+import { recoverFocus } from "./focus";
+import { cn } from "@multica/ui/lib/utils";
 import { useRestoredScrollRef, useRestoredViewState, useViewStateWriter } from "../platform";
 import { AdminCollaborationPage, AdminCollaborationEntry } from "../admin/collaboration/collaboration-page";
 import adminStyles from "../admin/admin-visual.module.css";
@@ -69,6 +72,8 @@ function WorkbenchBody({ scope, destination }: { scope: ReturnType<typeof useCol
   const savedSort = useRestoredViewState("account-sort");
   const [search, setSearch] = useState(savedSearch ?? "");
   const searchInput = useRef<HTMLInputElement>(null);
+  const welcomeAction = useRef<HTMLElement>(null);
+  const [creationOpen, setCreationOpen] = useState(false);
   const [sort, setSort] = useState(savedSort === "title" ? "title" : "updated");
   const writeView = useViewStateWriter();
   const restoreList = useRestoredScrollRef("account-list");
@@ -86,13 +91,24 @@ function WorkbenchBody({ scope, destination }: { scope: ReturnType<typeof useCol
     .sort((a, b) => sort === "title" ? a.title.localeCompare(b.title) : b.updated_at.localeCompare(a.updated_at));
   const total = list.data?.pages[0]?.total;
   const selectedOutside = list.isSuccess && !list.hasNextPage && destination.issueId !== null && !rows.some((item) => item.id === destination.issueId);
-  return <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+  const showWelcome = list.isSuccess && !list.hasNextPage && rows.length === 0 && total === 0 && destination.issueId === null && searchTerm === "";
+  return <>
+    {destination.view === "participating" && <CollaborationCreationEntry scope={scope} hideTrigger open={creationOpen} onOpenChange={setCreationOpen}
+      returnFocus={welcomeAction} onDismiss={() => recoverFocus(() => welcomeAction.current, () => searchInput.current)} />}
+    {showWelcome ? <CollaborationWelcome view={destination.view}
+    emptyMessage={destination.view === "current" ? t(($) => $.page.emptyCurrent) : t(($) => $.page.emptyParticipating)}
+    action={destination.view === "current"
+      ? <AppLink ref={(node) => { welcomeAction.current = node; }} href={accountPath({ view: "participating" })} className={cn(buttonVariants(), "h-auto min-h-11 gap-2 whitespace-normal px-4")}>
+        <UsersRound aria-hidden="true" className="size-4" />{t(($) => $.page.openParticipating)}
+      </AppLink>
+      : <Button ref={(node) => { welcomeAction.current = node; }} type="button" className="h-auto min-h-11 gap-2 whitespace-normal px-4" onClick={() => setCreationOpen(true)}><Plus aria-hidden="true" className="size-4" />{t(($) => $.creation.entry)}</Button>} />
+    : <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
     <section aria-label={t(($) => $.page.list)} className={`${destination.issueId ? "hidden md:flex" : "flex"} min-h-0 min-w-0 flex-col border-r border-border`}>
       <div className="space-y-3 px-4 pb-4">
         <div className="flex min-w-0 items-center gap-2">
           <Input ref={searchInput} aria-label={t(($) => $.page.search)} placeholder={t(($) => $.page.search)} value={search} onChange={(event) => { setSearch(event.target.value); writeView("account-search", event.target.value); }} className="min-w-0 pointer-coarse:min-h-11" />
           {search !== "" && <Button type="button" size="icon" variant="ghost" aria-label={t(($) => $.page.clearSearch)} title={t(($) => $.page.clearSearch)}
-            className="shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => { setSearch(""); writeView("account-search", ""); searchInput.current?.focus(); }}><X aria-hidden="true" /></Button>}
+            className="shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => { setSearch(""); writeView("account-search", ""); searchInput.current?.focus(); recoverFocus(() => searchInput.current, () => welcomeAction.current); }}><X aria-hidden="true" /></Button>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
           <div role="status" className="min-w-0 space-y-1 tabular-nums">
@@ -137,5 +153,6 @@ function WorkbenchBody({ scope, destination }: { scope: ReturnType<typeof useCol
         <CollaborationDetail key={`${scope.apiScope}:${scope.userId}:${destination.issueId}`} scope={scope} destination={destination} />
       </> : <p className="m-auto max-w-prose py-16 text-body text-muted-foreground">{t(($) => $.page.select)}</p>}
     </section>
-  </div>;
+  </div>}
+  </>;
 }

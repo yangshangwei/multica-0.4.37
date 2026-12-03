@@ -1148,5 +1148,121 @@
     "pendingReview": "Needs review",
     "draftSource": "From my development issue, not yet submitted",
     "draftChanged": "This comment draft changed in another window. Both versions are shown below. Copy any text you want to keep before reopening this issue to review the saved draft."
+  },
+  "welcome": {
+    "guide": {
+      "title": "Read collaboration guide",
+      "access": "You can handle issues shared with you without joining their source workspace.",
+      "first": "Create an issue from a workspace where you can create issues. Describe the goal and acceptance criteria, then choose a recipient.",
+      "second": "The current handler moves the work forward. Request information or hand it over when someone else needs to act.",
+      "third": "Submit the result and supporting evidence. The initiator accepts it or returns it for revision; comments do not replace delivery."
+    },
+    "example": {
+      "title": "Website release readiness",
+      "label": "Example"
+    },
+    "openCurrent": "View current issues",
+    "current": {
+      "title": "What needs your attention next",
+      "description": "Issues waiting for your handling come together here, across workspaces. Open one to see what needs to happen next.",
+      "steps": {
+        "first": {
+          "title": "Pick up your next issue",
+          "description": "Find the requirements, current handler and shared files in one place."
+        },
+        "second": {
+          "title": "Ask for missing information",
+          "description": "Ask a participant to fill in the gaps, then continue when they return the information."
+        },
+        "third": {
+          "title": "Deliver a result for review",
+          "description": "Submit your result and evidence for the initiator to accept."
+        }
+      },
+      "exampleDescription": "From a release check to a result ready for acceptance.",
+      "example": {
+        "first": {
+          "title": "The release check is assigned to you",
+          "description": "Confirm the scope: navigation, links and the sign-up flow."
+        },
+        "second": {
+          "title": "Clarify the release copy",
+          "description": "Request the final wording from the product owner before continuing."
+        },
+        "third": {
+          "title": "Submit the check results",
+          "description": "Share the findings and evidence for the initiator to review."
+        }
+      },
+      "caption": "Illustrative workflow. When handling passes to you, the issue appears here."
+    },
+    "participating": {
+      "title": "Move work forward, together",
+      "description": "Follow the issues you participate in, even after someone else takes over. Keep the conversation, handoffs and results in view.",
+      "steps": {
+        "first": {
+          "title": "Start or join a collaboration",
+          "description": "Describe the work and choose who will handle it, or join as a participant."
+        },
+        "second": {
+          "title": "Follow every handoff",
+          "description": "See who is handling the issue and what has already been discussed."
+        },
+        "third": {
+          "title": "Review the outcome",
+          "description": "Return to submitted results and acceptance records when you need them."
+        }
+      },
+      "exampleDescription": "One shared issue, with a clear record as people take turns.",
+      "example": {
+        "first": {
+          "title": "You start the website release check",
+          "description": "The development owner takes responsibility for checking the release."
+        },
+        "second": {
+          "title": "The product owner supplies the final copy",
+          "description": "The information returns to the handler so the check can continue."
+        },
+        "third": {
+          "title": "You review the delivered results",
+          "description": "Accept the result or explain what needs to change."
+        }
+      },
+      "caption": "Illustrative workflow. Handing work over does not remove it from your participating list."
+    },
+    "notifications": {
+      "title": "Keep up with your collaboration",
+      "description": "Assignments, mentions and delivery updates come together here. Open a notification to return to the relevant issue or discussion.",
+      "steps": {
+        "first": {
+          "title": "Know when work reaches you",
+          "description": "Assignment notifications help you find issues that need your handling."
+        },
+        "second": {
+          "title": "Return to the conversation",
+          "description": "Mentions take you back to the discussion that needs your input."
+        },
+        "third": {
+          "title": "Keep the list manageable",
+          "description": "Mark notifications as read or archive them when you have reviewed them."
+        }
+      },
+      "exampleDescription": "The updates you might receive during the same release check.",
+      "example": {
+        "first": {
+          "title": "The release check is assigned to you",
+          "description": "A new assignment brings the shared issue to your attention."
+        },
+        "second": {
+          "title": "You are mentioned in a discussion",
+          "description": "The product owner asks you to confirm the sign-up wording."
+        },
+        "third": {
+          "title": "A result is submitted for acceptance",
+          "description": "Open the issue to review the result and its supporting evidence."
+        }
+      },
+      "caption": "Example notifications only. Reading or archiving a notification does not complete the issue."
+    }
   }
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, type RefObject } from "react";
-import { Archive, ArrowLeft, Bell, Check, RefreshCw } from "lucide-react";
+import { Archive, ArrowLeft, Bell, Check, Inbox, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ApiClient } from "@multica/core/api";
 import { COLLABORATION_NOTIFICATION_VIEWS, collaborationNotificationsOptions, isCollaborationDenied, useCollaborationScope, useUpdateCollaborationNotification, type CollaborationNotification, type CollaborationScope } from "@multica/core/collaboration";
 import { useCollaborationRealtime } from "@multica/core/realtime";
 import { accountPath, parseAccountPath, type AccountNotificationsDestination } from "@multica/core/paths";
-import { Button } from "@multica/ui/components/ui/button";
+import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { useIsCompact } from "@multica/ui/hooks/use-mobile";
 import { AppLink, currentPath, rowLinkInteractiveProps, useNavigation, useRowLink } from "../navigation";
@@ -18,6 +18,8 @@ import { CollaborationDetail } from "./collaboration-detail";
 import { recoverFocus } from "./focus";
 import { useCollaborationNotificationLabel } from "./notifications";
 import { CollaborationQueryState } from "./query-state";
+import { CollaborationWelcome } from "./collaboration-welcome";
+import { cn } from "@multica/ui/lib/utils";
 
 type NotificationPage = NonNullable<Awaited<ReturnType<ApiClient["getCollaborationNotifications"]>>>;
 type NotificationsQuery = UseInfiniteQueryResult<InfiniteData<NotificationPage>>;
@@ -59,6 +61,7 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
   const unread = query.data?.pages[0]?.unread_count;
   const selectedOutside = query.isSuccess && !query.hasNextPage && !selected && readableIssueId !== null;
   const notificationLabel = useCollaborationNotificationLabel();
+  const showWelcome = query.isSuccess && !query.hasNextPage && items.length === 0 && !hasSelection && destination.issueId === null;
   const backHref = accountPath({ view: "notifications", notificationView: destination.notificationView });
   function restoreActionFocus(row: HTMLElement | null) {
     recoverFocus(() => row?.querySelector<HTMLElement>("a, button:not(:disabled)"), () => listRoot.current, () => backLink.current, () => detailRoot.current);
@@ -81,11 +84,11 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
         </AppLink>)}
       </nav>
     </div>
-    <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+    <div className={cn("grid min-h-0 flex-1 grid-cols-1 grid-rows-1", !showWelcome && "lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]")}>
       <NotificationsList key={`${identity}:${destination.notificationView}`} scope={scope} query={query} items={items} destination={destination}
-        root={listRoot} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
+        root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
       {/* Overlapping compact cells retain real list geometry and its scroll offset. */}
-      <section key={`${identity}:${destination.issueId ?? "notification"}`} ref={detailRoot}
+      {!showWelcome && <section key={`${identity}:${destination.issueId ?? "notification"}`} ref={detailRoot}
         data-tab-scroll-root="account-detail" tabIndex={-1} aria-label={t(($) => $.detail.title)} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
         className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] px-4 pb-10 pt-4 outline-none lg:col-start-2 lg:px-8`}>
         {hasSelection ? <>
@@ -96,14 +99,14 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
               : query.error && !query.data ? <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />
                 : <p className="py-8 text-body text-muted-foreground">{selected?.kind === "removed" ? notificationLabel("removed") : t(($) => $.page.notificationUnavailable)}</p>}
         </> : <p className="mx-auto max-w-prose py-16 text-body text-muted-foreground">{t(($) => $.notifications.select)}</p>}
-      </section>
+      </section>}
     </div>
   </main>;
 }
 
-function NotificationsList({ scope, query, items, destination, root, hidden, returnRestorationKey, onActionSettled }: {
+function NotificationsList({ scope, query, items, destination, root, hidden, showWelcome, returnRestorationKey, onActionSettled }: {
   scope: CollaborationScope; query: NotificationsQuery; items: CollaborationNotification[]; destination: AccountNotificationsDestination;
-  root: RefObject<HTMLElement | null>; hidden: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
+  root: RefObject<HTMLElement | null>; hidden: boolean; showWelcome: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
   const restoration = useScrollRestorationAdapter();
@@ -119,13 +122,18 @@ function NotificationsList({ scope, query, items, destination, root, hidden, ret
   }, [query.data, restoration, root, returnRestorationKey]);
   return <section ref={root} data-tab-scroll-root="account-notifications-list" tabIndex={-1} aria-label={t(($) => $.notifications.list)}
     aria-hidden={hidden || undefined} inert={hidden}
-    className={`${destination.notificationId ? "invisible lg:visible" : "visible"} col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto px-2 pb-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:border-r lg:border-border`}>
+    className={cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", !showWelcome && "px-2 pb-6 lg:border-r lg:border-border")}>
     {query.isPending && <div role="status" aria-label={t(($) => $.notifications.loading)} className="space-y-4 px-3 py-4">
       <span className="sr-only">{t(($) => $.notifications.loading)}</span>
       {[0, 1, 2].map((key) => <div key={key} aria-hidden="true" className="space-y-2"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-2/3" /></div>)}
     </div>}
     {query.error && <div className="px-3"><CollaborationQueryState error={query.error} retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} /></div>}
-    {query.isSuccess && !query.hasNextPage && items.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{t(($) => $.notifications.empty[destination.notificationView])}</p>}
+    {showWelcome && <CollaborationWelcome view="notifications" embedded
+      emptyMessage={t(($) => $.notifications.empty[destination.notificationView])}
+      action={<AppLink href={accountPath({ view: "current" })} className={cn(buttonVariants(), "h-auto min-h-11 gap-2 whitespace-normal px-4")}>
+        <Inbox aria-hidden="true" className="size-4" />{t(($) => $.welcome.openCurrent)}
+      </AppLink>} />}
+    {!showWelcome && query.isSuccess && !query.hasNextPage && items.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{t(($) => $.notifications.empty[destination.notificationView])}</p>}
     <ul className="space-y-1">{items.map((item) => <NotificationRow key={item.id} scope={scope} item={item} query={query} destination={destination} onActionSettled={onActionSettled} />)}</ul>
     {query.hasNextPage && <Button type="button" variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetchingNextPage}
       onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? t(($) => $.notifications.loading) : t(($) => $.page.more)}</Button>}
