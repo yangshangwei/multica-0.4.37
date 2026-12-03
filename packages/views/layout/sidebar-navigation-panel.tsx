@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
+import { Pin, PinOff } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@multica/ui/components/ui/popover";
@@ -19,6 +20,12 @@ export interface SidebarNavigationPanelEntry {
   description?: string;
   keywords?: readonly string[];
   icon?: ReactNode;
+  pin?: {
+    pinned: boolean;
+    disabled?: boolean;
+    disabledReason?: string;
+    onToggle: () => void;
+  };
 }
 
 interface SidebarNavigationPanelProps {
@@ -48,11 +55,21 @@ export function SidebarNavigationPanel({ open, onOpenChange, entries, compact = 
         <h3 className="px-2 py-1 text-caption font-medium text-muted-foreground">{group}</h3>
         <ul className="space-y-0.5">
           {visible.filter((entry) => entry.group === group).map((entry) => {
-            const className = "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11 " + (entry.active ? "bg-accent font-medium text-foreground" : "text-muted-foreground");
+            const className = "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-body hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11 " + (entry.active ? "bg-accent font-medium text-foreground" : "text-muted-foreground");
             const content = <>{entry.icon}<span className="min-w-0 flex-1 break-words">{entry.label}{entry.description && <span className="block text-caption font-normal text-muted-foreground">{entry.description}</span>}</span></>;
-            return <li key={entry.id}>{entry.href && !entry.disabled
+            const pinLabel = entry.pin?.disabledReason
+              ? `${entry.label}: ${entry.pin.disabledReason}`
+              : entry.pin?.pinned
+                ? t(($) => $.navigation.unpin, { name: entry.label })
+                : t(($) => $.navigation.pin, { name: entry.label });
+            return <li key={entry.id} className="flex items-center gap-1">{entry.href && !entry.disabled
               ? <AppLink href={entry.href} aria-current={entry.active ? "page" : undefined} className={className} onClick={() => changeOpen(false)} onAuxClick={() => changeOpen(false)}>{content}</AppLink>
               : <button type="button" className={className + " disabled:cursor-not-allowed disabled:opacity-50"} disabled={entry.disabled} aria-current={entry.active ? "page" : undefined} onClick={() => { changeOpen(false); entry.onSelect?.(); }}>{content}</button>}
+              {entry.pin && <span title={pinLabel} className="shrink-0"><Button type="button" variant="ghost" size="icon" aria-label={pinLabel}
+                aria-pressed={entry.pin.pinned} disabled={entry.pin.disabled} onClick={entry.pin.onToggle}
+                className="size-9 text-muted-foreground aria-pressed:text-foreground max-lg:size-11 [@media(any-pointer:coarse)]:size-11">
+                {entry.pin.pinned ? <Pin aria-hidden className="fill-current" /> : <PinOff aria-hidden />}
+              </Button></span>}
             </li>;
           })}
         </ul>

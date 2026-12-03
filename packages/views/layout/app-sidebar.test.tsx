@@ -456,15 +456,16 @@ describe("collaboration draft across responsive sidebar branches", () => {
   });
 
   it("hands compact account-menu editing to one dialog and returns to the visible sidebar opener", async () => {
+    const user = userEvent.setup();
     resize(375);
     menuState.real = true;
     renderWithI18n(shell());
     const opener = screen.getByRole("button", { name: "Open navigation sheet" });
-    fireEvent.click(opener);
-    fireEvent.click(await screen.findByRole("button", { name: "Alex" }));
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    await user.click(opener);
+    await user.click(await screen.findByRole("button", { name: "Alex" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     expect(screen.getByRole("menuitemradio", { name: "Simple" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
     const editor = await screen.findByRole("dialog", { name: "Customize navigation" });
     await waitFor(() => expect(editor).toContainElement(document.activeElement as HTMLElement));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -1481,6 +1482,33 @@ it("keeps the Chinese resume action inert in the current account view", () => {
 // Core normalization/owner matrices live in core/navigation/sidebar-navigation.test.ts.
 describe("simple navigation presentation", () => {
   beforeEach(() => { menuState.real = true; });
+  it("pins and unpins favorites in More without closing discovery or navigating", async () => {
+    const user = userEvent.setup();
+    const owner = JSON.stringify(["http://127.0.0.1:8080", "user-1"]);
+    useSidebarPreferences.getState().setNavigationMode(owner, "simple");
+    useSidebarPreferences.getState().setPinnedNavigation(owner, ["myIssues", "projects"]);
+    const view = renderWithI18n(<AppSidebar />);
+    const nav = screen.getByRole("navigation");
+    await user.click(within(nav).getByRole("button", { name: "More" }));
+    const input = await screen.findByRole("textbox", { name: "Search features" });
+    const required = screen.getByRole("button", { name: "My Issues: Always shown" });
+    expect(required).toBeDisabled();
+    expect(required).toHaveAttribute("aria-pressed", "true");
+    await user.type(input, "skills");
+    await user.click(screen.getByRole("button", { name: "Pin Skills to favorites" }));
+    expect(input).toHaveValue("skills");
+    expect(within(nav).getByRole("link", { name: "Skills" })).toBeVisible();
+    expect(useSidebarPreferences.getState().navigationByOwner[owner]?.pinnedEntryIds).toEqual(["myIssues", "projects", "skills"]);
+    await user.click(screen.getByRole("button", { name: "Unpin Skills from favorites" }));
+    expect(within(nav).queryByRole("link", { name: "Skills" })).not.toBeInTheDocument();
+    expect(input).toHaveValue("skills");
+    expect(navigationPush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Pin Skills to favorites" }));
+    await user.keyboard("{Escape}");
+    view.unmount();
+    renderWithI18n(<AppSidebar />);
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Skills" })).toBeVisible();
+  });
   it("switches without navigation, preserves full groups, and keeps separate reminders", async () => {
     notificationUnread.current = 3;
     inboxItems.current = [{id:"unread",read:false}];
@@ -1635,12 +1663,13 @@ describe("account-menu navigation preferences", () => {
   });
 
   it.each(["expanded", "collapsed"] as const)("returns %s editor focus to the account trigger after closing the menu", async (state) => {
+    const user = userEvent.setup();
     sidebarState.state = state;
     renderWithI18n(<AppSidebar />);
     const account = screen.getByRole("button", { name: "Alex" });
-    fireEvent.click(account);
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
+    await user.click(account);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
     const editor = await screen.findByRole("dialog", { name: "Customize navigation" });
     await waitFor(() => expect(editor).toContainElement(document.activeElement as HTMLElement));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();

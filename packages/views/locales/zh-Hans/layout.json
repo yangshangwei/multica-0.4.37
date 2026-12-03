@@ -151,6 +151,8 @@
     "full_description": "显示全部可用的导航分组和功能入口。",
     "edit_simple": "编辑精简导航",
     "favorites": "常用入口",
+    "pin": "将{{name}}固定到常用入口",
+    "unpin": "将{{name}}从常用入口移除",
     "more": "更多功能",
     "edit": "编辑导航",
     "current_page": "当前页面未固定到常用入口",

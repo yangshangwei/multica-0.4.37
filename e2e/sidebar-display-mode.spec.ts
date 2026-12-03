@@ -101,6 +101,81 @@ async function openEditor(page: Page) {
   return editorDialog(page);
 }
 
+test("Desktop More toggles favorites and account editing remains usable", async ({}, info) => {
+  test.setTimeout(120_000);
+  test.skip(!apiUrl || !databaseUrl || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,
+    "Requires the isolated API/database and Electron renderer");
+  const fixture = await seed();
+  const profile = mkdtempSync(join(tmpdir(), "multica-navigation-pins-"));
+  let native: Native | undefined;
+  try {
+    native = await openDesktop(profile, { token: fixture.api.getToken()! });
+    const { page } = native;
+    page.setDefaultTimeout(15_000);
+    await native.start();
+    await resize(page, native, 1440, 960);
+    await expect(nav(page)).toBeVisible();
+    await mode(page, "Simple");
+    const editor = await openEditor(page);
+    await expect(editor.getByRole("checkbox", { name: "My Issues", exact: true })).toBeChecked();
+    await capture(page, native, info, "editor-open");
+    await page.keyboard.press("Escape");
+    await expect(accountButton(page)).toBeFocused();
+    const currentUrl = page.url();
+    await moreButton(page).click();
+    const panel = moreDialog(page);
+    const search = panel.getByRole("textbox", { name: "Search features" });
+    await search.fill("skills");
+    await panel.getByRole("button", { name: "Pin Skills to favorites", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Unpin Skills from favorites" })).toHaveAttribute("aria-pressed", "true");
+    await expect(nav(page).getByRole("link", { name: "Skills", exact: true })).toBeVisible();
+    await expect(search).toHaveValue("skills");
+    expect(page.url()).toBe(currentUrl);
+    await panel.getByRole("button", { name: "Unpin Skills from favorites" }).click();
+    await expect(nav(page).getByRole("link", { name: "Skills", exact: true })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Pin Skills to favorites", exact: true }).click();
+    await search.clear();
+    await capture(page, native, info, "more-pins");
+    await page.keyboard.press("Escape");
+    await fixture.api.requestJSON("/api/me", { method: "PATCH", body: { language: "zh-Hans" } });
+    await page.reload();
+    await expect(nav(page)).toBeVisible();
+    await expect(nav(page).getByRole("link", { name: "Skill", exact: true })).toBeVisible();
+    await nav(page).getByRole("button", { name: "更多功能", exact: true }).click();
+    await capture(page, native, info, "more-pins-zh");
+    await page.keyboard.press("Escape");
+    await resize(page, native, 600, 900);
+    await openSidebarNavigation(page);
+    await accountButton(page).click();
+    await page.getByRole("menuitem", { name: "编辑精简导航", exact: true }).click();
+    const compactEditor = page.getByRole("dialog", { name: "编辑导航", exact: true });
+    await expect(compactEditor).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await expect(compactEditor.getByRole("checkbox", { name: "Skill", exact: true })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(visibleToggle(page)).toBeFocused();
+    await openSidebarNavigation(page);
+    await nav(page).getByRole("button", { name: "更多功能", exact: true }).click();
+    const compactMore = page.getByRole("dialog", { name: "更多功能", exact: true });
+    await compactMore.getByRole("textbox", { name: "搜索功能" }).fill("skills");
+    const unpin = compactMore.getByRole("button", { name: "将Skill从常用入口移除", exact: true });
+    await painted(unpin);
+    await unpin.click();
+    await expect(compactMore.getByRole("button", { name: "将Skill固定到常用入口", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await capture(page, native, info, "compact-more-pins-zh");
+    expect(native.errors).toEqual([]);
+  } finally {
+    if (native) await native.app.close();
+    rmSync(profile, { recursive: true, force: true });
+    for (const workspace of [fixture.second, fixture.first]) {
+      fixture.api.setWorkspaceId(workspace.id);
+      fixture.api.setWorkspaceSlug(workspace.slug);
+      await fixture.api.deleteFeatureWorkspace(workspace.id);
+    }
+    if (fixture.username) await fixture.api.deletePasswordAccount(fixture.username);
+  }
+});
+
 test("Web account menu keeps both modes, editor focus and compact controls", async ({ page }, info) => {
   test.skip(!apiUrl || !databaseUrl, "Requires the isolated API/database and production Web");
   const fixture = await seed();
