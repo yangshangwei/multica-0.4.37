@@ -12,7 +12,18 @@ const apiUrl = process.env.COLLABORATION_E2E_API_URL;
 const databaseUrl = process.env.DATABASE_URL;
 type Native = Awaited<ReturnType<typeof openDesktop>>;
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Application navigation", exact: true });
-const mode = (page: Page, name: "Simple" | "Full") => navigation(page).getByRole("group", { name: "Navigation mode", exact: true }).getByRole("button", { name, exact: true });
+async function mode(page: Page, value: "Simple" | "Full") {
+  await openAccountMenu(page);
+  const item = page.getByRole("menuitemradio", { name: value, exact: true });
+  await item.click();
+  await expect(item).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+}
+async function expectMode(page: Page, value: "Simple" | "Full") {
+  await openAccountMenu(page);
+  await expect(page.getByRole("menuitemradio", { name: value, exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+}
 
 async function actor(label: string) {
   const api = new TestApiClient();
@@ -36,7 +47,7 @@ type Actor = Awaited<ReturnType<typeof actor>>;
 async function login(page: Page, account: Actor) {
   if (process.env.E2E_PASSWORD_AUTH === "1") {
     await page.locator("#password-username").fill(account.username);
-    await page.locator("#password-password").fill(account.password);
+    await page.getByLabel("Password", { exact: true }).fill(account.password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   } else {
     await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
@@ -72,8 +83,9 @@ async function logout(page: Page) {
 }
 
 async function customize(page: Page) {
-  await mode(page, "Simple").click();
-  await navigation(page).getByRole("button", { name: "Customize navigation", exact: true }).click();
+  await mode(page, "Simple");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Edit simple navigation", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Customize navigation", exact: true });
   await editor.getByRole("checkbox", { name: "Projects", exact: true }).uncheck();
   await editor.getByRole("checkbox", { name: "MCP", exact: true }).check();
@@ -81,7 +93,7 @@ async function customize(page: Page) {
   await expect(editor).toBeHidden();
 }
 async function expectCustomized(page: Page) {
-  await expect(mode(page, "Simple")).toHaveAttribute("aria-pressed", "true");
+  await expectMode(page, "Simple");
   await expect(navigation(page).getByRole("link", { name: "MCP", exact: true })).toBeVisible();
   await expect(navigation(page).getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
 }
@@ -115,7 +127,7 @@ for (const platform of ["Web", "Desktop"] as const) {
       }, { token: first.api.getToken()!, marker: first.viewer.id });
       if (native) await native.start();
       else { await page.setViewportSize({ width: 1440, height: 960 }); await page.goto(`/${first.workspace.slug}/issues`); }
-      await expect(mode(page, "Full")).toHaveAttribute("aria-pressed", "true");
+      await expectMode(page, "Full");
       await customize(page);
       await expectCustomized(page);
       const before = await readPreferences(page);
@@ -124,11 +136,11 @@ for (const platform of ["Web", "Desktop"] as const) {
       await logout(page);
       expect(await readPreferences(page)).toEqual(before);
       await login(page, second);
-      await expect(mode(page, "Full")).toHaveAttribute("aria-pressed", "true");
-      await mode(page, "Simple").click();
+      await expectMode(page, "Full");
+      await mode(page, "Simple");
       await expect(navigation(page).getByRole("link", { name: "Projects", exact: true })).toBeVisible();
       await expect(navigation(page).getByRole("link", { name: "MCP", exact: true })).toHaveCount(0);
-      await mode(page, "Full").click();
+      await mode(page, "Full");
       const withSecond = await readPreferences(page);
       expect(withSecond[originalOwner]).toEqual(before[originalOwner]);
       expect(Object.keys(withSecond)).toHaveLength(2);
@@ -150,8 +162,8 @@ for (const platform of ["Web", "Desktop"] as const) {
         native = await openDesktop(profile, { token: first.api.getToken()!, serverUrl: alternate.origin });
         page = native.page;
         await native.start();
-        await expect(mode(page, "Full")).toHaveAttribute("aria-pressed", "true");
-        await mode(page, "Simple").click();
+        await expectMode(page, "Full");
+        await mode(page, "Simple");
         await expect(navigation(page).getByRole("link", { name: "Projects", exact: true })).toBeVisible();
         await expect(navigation(page).getByRole("link", { name: "MCP", exact: true })).toHaveCount(0);
         const differentServer = await readPreferences(page);

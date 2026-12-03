@@ -344,7 +344,7 @@ describe("collaboration draft across responsive sidebar branches", () => {
   };
   function SheetControls() {
     const { openMobile, setOpenMobile } = useSidebar();
-    return <><button type="button" onClick={() => setOpenMobile(true)}>Open navigation sheet</button>
+    return <><button type="button" data-slot="sidebar-trigger" onClick={() => setOpenMobile(true)}>Open navigation sheet</button>
       <output data-testid="sheet-open">{String(openMobile)}</output></>;
   }
   function shell(workspace: Workspace | null = null) {
@@ -454,6 +454,26 @@ describe("collaboration draft across responsive sidebar branches", () => {
     expect(screen.getByTestId("sheet-open")).toHaveTextContent("false");
     await waitFor(() => expect(screen.queryByRole("navigation", { name: "Application navigation" })).not.toBeInTheDocument());
   });
+
+  it("hands compact account-menu editing to one dialog and returns to the visible sidebar opener", async () => {
+    resize(375);
+    menuState.real = true;
+    renderWithI18n(shell());
+    const opener = screen.getByRole("button", { name: "Open navigation sheet" });
+    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole("button", { name: "Alex" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    expect(screen.getByRole("menuitemradio", { name: "Simple" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
+    const editor = await screen.findByRole("dialog", { name: "Customize navigation" });
+    await waitFor(() => expect(editor).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByTestId("sheet-open")).toHaveTextContent("false");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
 });
 
 describe("common icon navigation", () => {
@@ -1460,19 +1480,24 @@ it("keeps the Chinese resume action inert in the current account view", () => {
 
 // Core normalization/owner matrices live in core/navigation/sidebar-navigation.test.ts.
 describe("simple navigation presentation", () => {
-  it("switches without navigation, preserves full groups, and keeps separate reminders", () => {
+  beforeEach(() => { menuState.real = true; });
+  it("switches without navigation, preserves full groups, and keeps separate reminders", async () => {
     notificationUnread.current = 3;
     inboxItems.current = [{id:"unread",read:false}];
     renderWithI18n(<AppSidebar />);
     const before = useSidebarPreferences.getState().groups;
-    fireEvent.click(screen.getByRole("button", {name:"Simple"}));
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("link", {name:"My Issues"})).toBeInTheDocument();
     expect(screen.queryByRole("link", {name:"Workspace issues"})).not.toBeInTheDocument();
     expect(screen.getByRole("link", {name:/^Inbox/})).toBeInTheDocument();
     expect(screen.getByRole("link", {name:"Collaboration notifications"})).toBeInTheDocument();
     expect(screen.getByRole("button", {name:"More"})).toHaveAttribute("aria-current","location");
     expect(navigationPush).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", {name:"Full"}));
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Full" }));
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("link", {name:"Workspace issues"})).toBeInTheDocument();
     expect(useSidebarPreferences.getState().groups).toEqual(before);
   });
@@ -1500,7 +1525,9 @@ describe("simple navigation presentation", () => {
     setCurrentWorkspace(null, null);
     enabledQueryLog.length = 0;
     renderWithI18n(<AppSidebar navigationWorkspace={preview ? workspace : null} onAccountResume={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    await userEvent.keyboard("{Escape}");
     const more = screen.getByRole("button", { name: "More" });
     fireEvent.click(more);
     await screen.findByRole("textbox", { name: "Search features" });
@@ -1509,7 +1536,8 @@ describe("simple navigation presentation", () => {
     else expect(screen.queryByRole("link", { name: "Issues" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Search features" })).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Customize navigation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit simple navigation" }));
     const dialog = await screen.findByRole("dialog", { name: "Customize navigation" });
     expect(within(dialog).getByRole("checkbox", { name: /^My Issues/ })).toHaveAttribute("aria-disabled", "true");
     expect(within(dialog).getByRole("checkbox", { name: /^Collaboration$/ })).toBeChecked();
@@ -1526,5 +1554,112 @@ describe("simple navigation presentation", () => {
     act(() => { useSidebarPreferences.getState().setPinnedNavigation(owner,["myIssues"]); useSidebarPreferences.getState().setNavigationMode(owner,"simple"); });
     expect(screen.queryByRole("link", {name:"AI Chat"})).not.toBeInTheDocument();
     expect(screen.getByRole("button", {name:"More"})).toHaveAccessibleDescription("AI Chat has 4 unread messages");
+  });
+});
+
+
+describe("account-menu navigation preferences", () => {
+  beforeEach(() => { menuState.real = true; });
+
+  it.each(["expanded", "collapsed", "compact"] as const)("switches modes in place from the %s account menu", async (presentation) => {
+    sidebarState.state = presentation === "expanded" ? "expanded" : "collapsed";
+    sidebarState.isCompact = presentation === "compact";
+    const owner = JSON.stringify(["http://127.0.0.1:8080", "user-1"]);
+    useSidebarPreferences.getState().setPinnedNavigation(owner, ["myIssues", "agents"]);
+    const beforeGroups = useSidebarPreferences.getState().groups;
+    const beforePins = pins.current;
+    renderWithI18n(<AppSidebar />);
+    expect(screen.queryByRole("button", { name: "Simple" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Full" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Customize navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Navigation mode" })).not.toBeInTheDocument();
+    const account = screen.getByRole("button", { name: "Alex" });
+    fireEvent.click(account);
+    const full = await screen.findByRole("menuitemradio", { name: "Full" });
+    expect(full).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("menuitem", { name: "Edit simple navigation" })).not.toBeInTheDocument();
+    expect(screen.getByText("Show all available navigation groups and features.")).toBeVisible();
+    const simple = screen.getByRole("menuitemradio", { name: "Simple" });
+    await userEvent.click(simple);
+    expect(simple).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitem", { name: "Edit simple navigation" })).toBeVisible();
+    expect(screen.getByText("Show your favorites. Find every feature in More.")).toBeVisible();
+    expect(useSidebarPreferences.getState().navigationByOwner[owner]).toEqual({ mode: "simple", pinnedEntryIds: ["myIssues", "agents"] });
+    expect(sidebarState.state).toBe(presentation === "expanded" ? "expanded" : "collapsed");
+    expect(useSidebarPreferences.getState().groups).toBe(beforeGroups);
+    expect(pins.current).toBe(beforePins);
+    expect(navigationPush).not.toHaveBeenCalled();
+    simple.focus();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(full).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menu")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+
+  it("returns Escape focus to the account trigger after editing a comment and pointer switching modes", async () => {
+    renderWithI18n(<><div contentEditable suppressContentEditableWarning role="textbox" aria-label="Comment draft" /><AppSidebar /></>);
+    const draft = screen.getByRole("textbox", { name: "Comment draft" });
+    await userEvent.click(draft);
+    await userEvent.keyboard("Keep this comment");
+    expect(draft).toHaveFocus();
+    const account = screen.getByRole("button", { name: "Alex" });
+    await userEvent.click(account);
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(account).toHaveFocus());
+    expect(draft).toHaveTextContent("Keep this comment");
+  });
+
+  it("returns Escape focus before the selected menu row is removed", async () => {
+    renderWithI18n(<AppSidebar />);
+    const account = screen.getByRole("button", { name: "Alex" });
+    await userEvent.click(account);
+    const simple = await screen.findByRole("menuitemradio", { name: "Simple" });
+    await userEvent.click(simple);
+    let selectedRowStillConnected = false;
+    account.addEventListener("focus", () => { selectedRowStillConnected = simple.isConnected; }, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(account).toHaveFocus());
+    expect(selectedRowStillConnected).toBe(true);
+  });
+
+  it("preserves an outside pointer focus target when the account menu closes", async () => {
+    renderWithI18n(<><input aria-label="Outside field" /><AppSidebar /></>);
+    await userEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    const outside = screen.getByRole("textbox", { name: "Outside field" });
+    await userEvent.click(outside);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(outside).toHaveFocus();
+  });
+
+  it.each(["expanded", "collapsed"] as const)("returns %s editor focus to the account trigger after closing the menu", async (state) => {
+    sidebarState.state = state;
+    renderWithI18n(<AppSidebar />);
+    const account = screen.getByRole("button", { name: "Alex" });
+    fireEvent.click(account);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
+    const editor = await screen.findByRole("dialog", { name: "Customize navigation" });
+    await waitFor(() => expect(editor).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+
+  it("closes an open account menu when the viewer or route changes", async () => {
+    const view = renderWithI18n(<AppSidebar />);
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await screen.findByRole("menu");
+    navigation.current = { pathname: "/acme/projects" };
+    view.rerender(<AppSidebar />);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await screen.findByRole("menu");
+    authState.user.id = "user-2";
+    view.rerender(<AppSidebar />);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    authState.user.id = "user-1";
   });
 });

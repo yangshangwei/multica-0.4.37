@@ -57,6 +57,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuSub,
@@ -124,7 +126,6 @@ const PRODUCT_NAME = "Multica";
 import { personalNav, workNav, aiTeamNav, resourceNav, bottomNav, commonNav, SIDEBAR_NAVIGATION_ENTRIES, sidebarEntryAvailability, sidebarEntryHref, currentSidebarEntry, sidebarMoreIsActive, type SidebarCapabilitySnapshot, type NavItem } from "./sidebar-navigation-model";
 
 import { useSidebarNavigationPreferences } from "./use-sidebar-navigation-preferences";
-import { SidebarNavigationModeControl } from "./sidebar-navigation-mode-control";
 import { SidebarNavigationPanel, type SidebarNavigationPanelEntry } from "./sidebar-navigation-panel";
 import { SidebarNavigationEditor } from "./sidebar-navigation-editor";
 
@@ -132,7 +133,6 @@ interface SidebarOverflowProps {
   simple: boolean;
   pinnedEntryIds: readonly SidebarEntryId[];
   onOpenPanel: (kind: "all" | "collaboration", opener: HTMLElement) => void;
-  onEditNavigation: (opener: HTMLElement) => void;
 
   onStartCollaboration: () => void;
   moreTrigger: React.RefObject<HTMLButtonElement | null>;
@@ -442,6 +442,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const [editorOpen, setEditorOpen] = useState(false);
   const navigationOpener = useRef<HTMLElement | null>(null);
   const creationOpener = useRef<HTMLElement | null>(null);
+  const accountTrigger = useRef<HTMLButtonElement>(null);
   const navigation = useNavigation();
   const routeWorkspace = useCurrentWorkspace();
   const workspace = navigationWorkspace === undefined ? routeWorkspace : navigationWorkspace;
@@ -496,7 +497,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
       setOpenMobile(true);
     }
   };
-  const overflow = { onStartCollaboration, moreTrigger, collaborationOpen, simple, pinnedEntryIds: preferences.pinnedEntryIds, onOpenPanel: openPanel, onEditNavigation: openEditor };
+  const overflow = { onStartCollaboration, moreTrigger, collaborationOpen, simple, pinnedEntryIds: preferences.pinnedEntryIds, onOpenPanel: openPanel };
   useEffect(() => { setPanel(null); setEditorOpen(false); }, [preferences.mode, preferences.owner, fullPath]);
   useEffect(() => { restoreCollaborationFocus.current = false; setOpenMobile(false); }, [fullPath, creationKey, setOpenMobile]);
   useEffect(() => { if (!useSidebarPreferences.persist.hasHydrated()) void useSidebarPreferences.persist.rehydrate(); }, []);
@@ -562,12 +563,10 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
           const href = paths.workspace(workspace.slug)[item.key]();
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
-        {!simple && <button type="button" aria-label={t(($) => $.navigation.edit)} title={t(($) => $.navigation.edit)} onClick={(event) => openEditor(event.currentTarget)} disabled={!preferences.ready}
-          className="flex min-h-8 items-center justify-center gap-2 rounded-md px-2 text-caption text-muted-foreground hover:bg-sidebar-accent max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11"><SlidersHorizontal aria-hidden className="size-4" />{!iconCollapsed && t(($) => $.navigation.edit)}</button>}
-        <SidebarNavigationModeControl mode={preferences.mode} onModeChange={preferences.setMode} disabled={!preferences.ready} compact={iconCollapsed} />
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
           <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} />
-          <SidebarAccountMenu />
+          <SidebarAccountMenu preferences={preferences} triggerRef={accountTrigger} editorOpen={editorOpen}
+            onEditNavigation={() => { if (accountTrigger.current) openEditor(accountTrigger.current); }} />
         </div>
       </SidebarFooter>
     </nav>
@@ -575,22 +574,33 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   </Sidebar>
     <NavigationSurfaces workspace={workspace} panel={panel} setPanel={setPanel} editorOpen={editorOpen} setEditorOpen={setEditorOpen}
       preferences={preferences} compact={isCompact} anchor={navigationOpener} finalFocus={collaborationOpen ? false : () => visibleFocusTarget(navigationOpener.current)}
-      onStartCollaboration={onStartCollaboration} onAccountResume={onAccountResume} />
+      onStartCollaboration={onStartCollaboration} onAccountResume={onAccountResume} editorFinalFocus={() => visibleFocusTarget(accountTrigger.current)} />
     {/* Sidebar replaces its children when it switches to a compact Sheet. */}
     <CollaborationCreationEntry key={creationKey} scope={scope} sourceWorkspaceId={workspace?.id} open={collaborationOpen} onOpenChange={setCollaborationOpen} onDismiss={onCollaborationDismiss} hideTrigger returnFocus={collaborationReturnFocus} />
   </>;
 }
 
-function SidebarAccountMenu() {
+function SidebarAccountMenu({ preferences, triggerRef, editorOpen, onEditNavigation }: {
+  preferences: ReturnType<typeof useSidebarNavigationPreferences>;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  editorOpen: boolean;
+  onEditNavigation: () => void;
+}) {
   const { t } = useT("layout");
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
+  const [open, setOpen] = useState(false);
+  const navigation = useNavigation();
+  const fullPath = currentPath(navigation);
+  const modeLabelId = React.useId();
+  const modeDescriptionId = React.useId();
+  useEffect(() => { setOpen(false); }, [preferences.owner, fullPath]);
   const name = user?.name || user?.email || PRODUCT_NAME;
   const initials = (user?.name || user?.email || "U").charAt(0).toUpperCase();
   const avatarUrl = resolvePublicFileUrl(user?.avatar_url);
   const { state, isCompact } = useSidebar();
   const iconCollapsed = state === "collapsed" && !isCompact;
-  const trigger = <DropdownMenuTrigger
+  const trigger = <DropdownMenuTrigger ref={triggerRef}
       render={iconCollapsed ? <TooltipTrigger data-slot="dropdown-menu-trigger" /> : undefined}
       aria-label={name}
       title={name}
@@ -600,12 +610,34 @@ function SidebarAccountMenu() {
       {!iconCollapsed && <><span className="min-w-0 truncate">{name}</span>
         <ChevronUp aria-hidden className="size-3 shrink-0 text-muted-foreground" /></>}
     </DropdownMenuTrigger>;
-  return <DropdownMenu key={iconCollapsed ? "icon" : "full"}>
+  return <DropdownMenu key={iconCollapsed ? "icon" : "full"} open={open} onOpenChange={(next, details) => {
+    // Return Escape focus before popup removal; Base UI can otherwise restore
+    // its removed radio row after an in-place content-mode change.
+    if (!next && details.reason === "escape-key" && !editorOpen) triggerRef.current?.focus({ preventScroll: true });
+    setOpen(next);
+  }}>
     {iconCollapsed ? <Tooltip>{trigger}<TooltipContent side="right">{name}</TooltipContent></Tooltip> : trigger}
-    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
+    <DropdownMenuContent align="end" side="top" sideOffset={8} finalFocus={editorOpen ? false : triggerRef} className="w-64 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
       <div className="flex items-center gap-2.5 px-2 py-2"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="lg" />
         <div className="min-w-0"><p className="truncate text-body font-medium">{user?.name}</p><p className="truncate text-caption text-muted-foreground">{user?.email}</p></div>
       </div>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel id={modeLabelId}>{t(($) => $.navigation.mode)}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={preferences.mode} onValueChange={(value) => {
+          if (value === "simple" || value === "full") preferences.setMode(value);
+        }} aria-labelledby={modeLabelId} aria-describedby={modeDescriptionId} className="mx-1 flex gap-1 rounded-md bg-muted p-1">
+          {(["simple", "full"] as const).map((mode) => <DropdownMenuRadioItem key={mode} value={mode} closeOnClick={false} disabled={!preferences.ready}
+            className="min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
+            {t(($) => $.navigation[mode])}
+          </DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+        <p id={modeDescriptionId} className="px-2 py-2 text-caption text-muted-foreground">{preferences.mode === "simple"
+          ? t(($) => $.navigation.simple_description) : t(($) => $.navigation.full_description)}</p>
+        {preferences.mode === "simple" && <DropdownMenuItem disabled={!preferences.ready} onClick={() => { setOpen(false); onEditNavigation(); }}>
+          <SlidersHorizontal aria-hidden />{t(($) => $.navigation.edit_simple)}
+        </DropdownMenuItem>}
+      </DropdownMenuGroup>
       <DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onClick={logout}><LogOut aria-hidden />{t(($) => $.sidebar.log_out)}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>;
@@ -1110,8 +1142,7 @@ function SimpleNavigation({ workspace, overflow, iterationEnabled, triageEnabled
         onClick={(event) => overflow.onOpenPanel("all", event.currentTarget)}><MoreHorizontal aria-hidden />{!iconCollapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.navigation.more)}</span>}
         {moreUnread && <span className={iconCollapsed ? "absolute right-0 top-0 rounded bg-sidebar px-0.5" : "ml-auto"}><CappedNumberFlow value={moreUnread} animated={false} className="text-caption" /></span>}
       </SidebarMenuButton></SidebarMenuItem>
-      <SidebarMenuItem><SidebarMenuButton aria-label={t(($) => $.navigation.edit)} tooltip={iconCollapsed ? t(($) => $.navigation.edit) : undefined}
-        className={cn("text-muted-foreground", iconCollapsed && "mx-auto")} onClick={(event) => overflow.onEditNavigation(event.currentTarget)}><SlidersHorizontal aria-hidden />{!iconCollapsed && <span>{t(($) => $.navigation.edit)}</span>}</SidebarMenuButton></SidebarMenuItem>
+
     </SidebarMenu></SidebarGroupContent>
   </SidebarGroup>;
 }
@@ -1126,6 +1157,7 @@ type NavigationSurfacesProps = {
   compact: boolean;
   anchor: React.RefObject<HTMLElement | null>;
   finalFocus: false | (() => HTMLElement | null);
+  editorFinalFocus: () => HTMLElement | null;
   onStartCollaboration: () => void;
   onAccountResume?: () => void;
 };
@@ -1142,7 +1174,7 @@ function WorkspaceNavigationSurfaces(props: NavigationSurfacesProps & { workspac
     iterationEnabled: iteration ? iteration.supported === true && iteration.manual === true && iteration.enabled === true : undefined,
     triageEnabled: triage ? triage.enabled === true : undefined }} />;
 }
-function NavigationSurfacesContent({ workspace, panel, setPanel, editorOpen, setEditorOpen, preferences, compact, anchor, finalFocus,
+function NavigationSurfacesContent({ workspace, panel, setPanel, editorOpen, setEditorOpen, preferences, compact, anchor, finalFocus, editorFinalFocus,
   onStartCollaboration, onAccountResume, capabilities }: NavigationSurfacesProps & { capabilities: SidebarCapabilitySnapshot }) {
   const { t } = useT("layout");
   const { t: collaboration } = useT("collaboration");
@@ -1169,7 +1201,7 @@ function NavigationSurfacesContent({ workspace, panel, setPanel, editorOpen, set
     <SidebarNavigationPanel open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }} entries={entries} compact={compact} anchor={anchor}
       title={panel === "collaboration" ? t(($) => $.nav.collaboration) : undefined} finalFocus={finalFocus} />
     <SidebarNavigationEditor open={editorOpen} onOpenChange={setEditorOpen} pinnedEntryIds={preferences.pinnedEntryIds}
-      onPinnedEntryIdsChange={preferences.setPinnedEntryIds} onReset={preferences.resetPinnedEntryIds} disabled={!preferences.ready} finalFocus={finalFocus}
+      onPinnedEntryIdsChange={preferences.setPinnedEntryIds} onReset={preferences.resetPinnedEntryIds} disabled={!preferences.ready} finalFocus={editorFinalFocus}
       entries={Object.values(SIDEBAR_NAVIGATION_ENTRIES).map((entry) => ({ id: entry.id, label: t(($) => $.nav[entry.labelKey]), availability: sidebarEntryAvailability(entry.id, capabilities) }))} />
   </>;
 }

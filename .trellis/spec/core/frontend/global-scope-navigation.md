@@ -531,6 +531,20 @@ personal favorites, More, independent Inbox and collaboration notifications,
 existing entity pins and the original footer tools. Content mode does not key or
 remount route content or the source-owned collaboration creation dialog.
 
+Navigation mode lives directly in the bottom account menu, beside the user
+identity. Simple/Full are native menu radio items styled as a segmented choice,
+with `closeOnClick={false}` so selection previews the directory while keeping the
+menu open. The current mode has a localized explanation. Only Simple exposes
+Edit simple navigation. There is no standalone sidebar mode or editor control;
+Settings retains the existing preference controls. Mode changes never discard
+favorites, change routes, remount drafts or change sidebar width.
+
+Opening the editor closes the account menu and suppresses its final focus. The
+editor returns focus to the visible account trigger, or the platform sidebar
+trigger after the compact drawer has unmounted. Use real menu radio semantics
+for arrow/Enter navigation, not ordinary buttons inside a menu. Escape and outside
+click dismiss the account menu normally; coarse targets remain at least 44px.
+
 `sidebar-navigation.ts` owns stable entry IDs and normalization. The shared
 sidebar preference store keeps its existing key/version and groups, adding
 `navigationByOwner[JSON.stringify([getApi().getBaseUrl(), user.id])]`. An empty
