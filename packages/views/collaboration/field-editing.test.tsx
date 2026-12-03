@@ -38,6 +38,28 @@ function context() {
   return { scope, client };
 }
 
+it("retains the issue description and form identity while maximizing and restoring before submission", async () => {
+  const { scope, client } = context();
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => input.includes("field-options") ? json(options)
+    : init?.method === "PATCH" ? json({ code: "issue_edited", collaboration_revision: "9007199254740994" }) : json(issue));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} initialAction="edit" /></QueryClientProvider>);
+  const user = userEvent.setup();
+  const form = screen.getByRole("form", { name: "Edit issue" });
+  const description = screen.getByRole("textbox", { name: "Description" });
+  fireEvent.change(description, { target: { value: "A complete specification\nwith unchanged draft identity." } });
+  await user.click(screen.getByRole("button", { name: "Maximize" }));
+  expect(screen.getByRole("form", { name: "Edit issue" })).toBe(form);
+  expect(screen.getByRole("textbox", { name: "Description" })).toBe(description);
+  await user.click(screen.getByRole("button", { name: "Restore" }));
+  expect(description).toHaveValue("A complete specification\nwith unchanged draft identity.");
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  expect(JSON.parse(String(fetcher.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]?.body))).toMatchObject({ description: "A complete specification\nwith unchanged draft identity." });
+});
+
 it("restores selected labels and false property input after a lost response and recovered refusal", async () => {
   const { scope, client } = context();
   const fetch = vi.fn(async (input: string, init?: RequestInit) => input.includes("field-options") ? json(options)

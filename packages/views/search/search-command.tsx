@@ -737,7 +737,7 @@ export function SearchCommand() {
           className="flex size-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground"
         >
           {/* Search input */}
-          <div className="flex items-center gap-3 border-b px-4 py-3">
+          <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3 pr-16">
             <SearchIcon className="size-5 shrink-0 text-muted-foreground" />
             <CommandPrimitive.Input
               placeholder={t(($) => $.placeholder)}
@@ -777,7 +777,7 @@ export function SearchCommand() {
             </div>
           )}
           {/* Results list */}
-          <CommandPrimitive.List className="max-h-[min(400px,50vh)] overflow-y-auto overflow-x-hidden">
+          <CommandPrimitive.List className="min-h-0 max-h-[min(400px,50vh)] overflow-y-auto overflow-x-hidden group-data-[maximized=true]/popup:max-h-none group-data-[maximized=true]/popup:flex-1">
             {/* Pages section — only shown when query matches */}
             {filteredPages.length > 0 && (
               <CommandPrimitive.Group

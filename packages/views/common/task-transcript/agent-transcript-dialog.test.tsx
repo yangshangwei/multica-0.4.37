@@ -51,6 +51,8 @@ vi.mock("../actor-avatar", () => ({
 }));
 
 vi.mock("@multica/ui/components/ui/dialog", () => ({
+  // Popup sizing/identity is covered by common/popup-maximize.test.tsx.
+  DialogMaximize: () => null,
   Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
     open ? <>{children}</> : null,
   DialogContent: ({ children }: { children: ReactNode }) => (

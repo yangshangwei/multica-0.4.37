@@ -202,6 +202,9 @@ export function SourceContextBadge({
       <Dialog open={viewerOpen} onOpenChange={setViewerOpen}>
         <DialogContent
           showCloseButton={false}
+          showMaximizeButton={false}
+          maximized={viewerExpanded}
+          onMaximizedChange={setViewerExpanded}
           className={cn(
             "flex w-full max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 transition-[height,max-width] motion-reduce:transition-none",
             viewerExpanded

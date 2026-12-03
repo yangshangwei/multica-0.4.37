@@ -46,21 +46,31 @@ function mountAI({ modal = false, optimize = async () => json({ text: "Improved 
 }
 
 it("expands without remounting the draft and resets its size after reopening", async () => {
-  mountAI({ modal: true });
+  const { creations } = mountAI({ modal: true });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "New collaboration issue" }));
   const title = await screen.findByLabelText("Title");
+  const dialog = screen.getByRole("dialog");
+  const description = screen.getByLabelText("Description");
+  fireEvent.change(description, { target: { value: "Keep this long description\nwhile switching sizes." } });
   fireEvent.change(title, { target: { value: "Keep this draft" } });
-  const expand = screen.getByRole("button", { name: "Expand" });
+  const expand = screen.getByRole("button", { name: "Maximize" });
   expect(expand).toHaveAttribute("aria-pressed", "false");
   await user.click(expand);
-  expect(screen.getByRole("button", { name: "Collapse" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Restore" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByLabelText("Title")).toBe(title);
   expect(title).toHaveValue("Keep this draft");
+  expect(screen.getByRole("dialog")).toBe(dialog);
+  expect(dialog).toHaveAttribute("data-maximized", "true");
+  expect(screen.getByLabelText("Description")).toBe(description);
+  await user.click(screen.getByRole("button", { name: "Restore" }));
+  expect(dialog).toHaveAttribute("data-maximized", "false");
+  expect(description).toHaveValue("Keep this long description\nwhile switching sizes.");
+  expect(creations).toHaveLength(0);
   await user.click(screen.getByRole("button", { name: "Close" }));
   await user.click(screen.getByRole("button", { name: "New collaboration issue" }));
   expect(await screen.findByLabelText("Title")).toHaveValue("Keep this draft");
-  expect(screen.getByRole("button", { name: "Expand" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Maximize" })).toHaveAttribute("aria-pressed", "false");
 });
 
 it("uses the selected source, adopts into the real textarea and restores exact whitespace on undo", async () => {
@@ -138,7 +148,7 @@ it("keeps streaming fragments out of native creation and preserves the stream th
   await user.click(screen.getByRole("button", { name: "Help me improve" }));
   await act(async () => stream.enqueue(new TextEncoder().encode('event: text_delta\ndata: {"text":"Provisional fragment"}\n\n')));
   await screen.findByText("Provisional fragment");
-  await user.click(screen.getByRole("button", { name: "Expand" }));
+  await user.click(screen.getByRole("button", { name: "Maximize" }));
   expect(screen.getByLabelText("Description")).toBe(description);
   expect(screen.getByText("Provisional fragment")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Create collaboration issue" }));
@@ -266,7 +276,7 @@ it.each([false, true])("keeps the popup interactive over desktop drag regions an
   const description = await screen.findByLabelText("Description");
   fireEvent.change(description, { target: { value: "Preserve the closing draft" } });
   await user.click(screen.getByRole("button", { name: "Help me improve" }));
-  if (expanded) await user.click(screen.getByRole("button", { name: "Expand" }));
+  if (expanded) await user.click(screen.getByRole("button", { name: "Maximize" }));
   const popup = screen.getByRole("dialog");
   // Electron consumes its drag-region property before DOM events; keep the
   // owning popup excluded in every size. Native hit testing is browser QA.

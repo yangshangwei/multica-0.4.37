@@ -3,8 +3,8 @@
     "back": "Back",
     "close": "Close",
     "cancel": "Cancel",
-    "expand_tooltip": "Expand",
-    "collapse_tooltip": "Collapse"
+    "expand_tooltip": "Maximize",
+    "collapse_tooltip": "Restore"
   },
   "create_workspace": {
     "title": "Create a new workspace",

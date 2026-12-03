@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Globe, Lock, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ModelDropdown } from "./model-dropdown";
@@ -34,6 +34,7 @@ import {
 import { Button } from "@multica/ui/components/ui/button";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Input } from "@multica/ui/components/ui/input";
+import { Textarea } from "@multica/ui/components/ui/textarea";
 import { Label } from "@multica/ui/components/ui/label";
 import { toast } from "sonner";
 import {
@@ -81,6 +82,7 @@ export function CreateAgentDialog({
   onCreate: (data: CreateAgentRequest) => Promise<Agent | void>;
 }) {
   const { t } = useT("agents");
+  const descriptionId = useId();
   const isDuplicate = !!template;
   const queryClient = useQueryClient();
   const wsId = useWorkspaceId();
@@ -295,8 +297,8 @@ export function CreateAgentDialog({
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="p-0 gap-0 flex flex-col overflow-hidden !top-1/2 !left-1/2 !-translate-x-1/2 !-translate-y-1/2 !w-full !max-w-2xl !h-[85vh]">
-        <DialogHeader className="border-b px-5 py-3 space-y-0">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <DialogHeader className="shrink-0 space-y-0 border-b px-5 py-3 pr-24">
           <DialogTitle className="text-title-sm font-semibold">{headerTitle}</DialogTitle>
           {isDuplicate && template && (
             <DialogDescription className="mt-1 text-caption">
@@ -310,7 +312,7 @@ export function CreateAgentDialog({
           )}
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
           <div className="space-y-4 min-w-0">
             {/* Identity row: avatar (left) + name & description stack
                 (right). The avatar visually anchors the identity of
@@ -346,14 +348,16 @@ export function CreateAgentDialog({
                 </div>
 
                 <div>
-                  <Label className="text-caption text-muted-foreground">{t(($) => $.create_dialog.description_label)}</Label>
-                  <Input
-                    type="text"
+                  <Label htmlFor={descriptionId} className="text-caption text-muted-foreground">{t(($) => $.create_dialog.description_label)}</Label>
+                  <Textarea
+                    id={descriptionId}
+                    name="description"
+                    rows={3}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder={t(($) => $.create_dialog.description_placeholder)}
                     maxLength={AGENT_DESCRIPTION_MAX_LENGTH}
-                    className="mt-1"
+                    className="mt-1 min-h-24 resize-y"
                   />
                   <div className="mt-1">
                     <CharCounter
@@ -466,7 +470,7 @@ export function CreateAgentDialog({
             `p-0`, so those negative margins push the footer outside
             the dialog. A plain flex row anchored by `border-t` keeps
             the visual rhythm without the overflow bug. */}
-        <div className="flex items-center justify-end gap-2 border-t bg-background px-5 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t bg-background px-5 py-3">
           <Button variant="ghost" onClick={onClose}>
             {t(($) => $.create_dialog.cancel)}
           </Button>

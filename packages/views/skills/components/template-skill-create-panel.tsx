@@ -351,7 +351,7 @@ export function TemplateSkillCreatePanel({ workspaceId, workspaceSlug, active = 
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="template-skill-description" className="text-caption text-muted-foreground">{t(($) => $.create.manual.description_label)}</Label>
-              <Textarea id="template-skill-description" rows={3} value={draft.description} disabled={disabled} className="resize-none"
+              <Textarea id="template-skill-description" rows={4} value={draft.description} disabled={disabled} className="min-h-32 resize-y"
                 onChange={(event) => session.updateDraft("description", event.target.value)} />
             </div>
           </div>
@@ -402,7 +402,7 @@ export function TemplateSkillCreatePanel({ workspaceId, workspaceSlug, active = 
               <div className="min-h-56 rounded-md border p-4"><RichContent content={draft.body} density="document" phase="settled" /></div>
             ) : (
               <Textarea id="template-skill-body" aria-label={t(($) => $.create.template.body_label)} rows={12} value={draft.body} disabled={disabled}
-                onChange={(event) => session.updateDraft("body", event.target.value)} className="min-h-56 resize-y font-mono text-body leading-relaxed" />
+                onChange={(event) => session.updateDraft("body", event.target.value)} className="min-h-80 resize-y font-mono text-body leading-relaxed group-data-[maximized=true]/popup:min-h-[50dvh]" />
             )}
             {!draft.body.trim() && <p className="text-caption text-destructive">{t(($) => $.create.template.body_required)}</p>}
           </div>

@@ -170,7 +170,7 @@ function MemoryPanel({ scope, issue, destination, isScopeResume = false, navigat
     {editor ? <form aria-label={t(($) => $.memory.edit)} className="space-y-3" onSubmit={event => {
       event.preventDefault(); if (canEdit && !stale && !overLimit) submit({ action: "update", baseVersion: editor.baseVersion, content: editor.content });
     }}>
-      <Textarea ref={editorField} id={fieldId} aria-label={t(($) => $.memory.editLabel)} aria-invalid={overLimit || undefined} aria-describedby={overLimit ? `${fieldId}-hint ${fieldId}-limit` : `${fieldId}-hint`} value={editor.content} disabled={locked || !canEdit} onChange={event => setEditor({ ...editor, content: event.target.value })} className="min-h-48 font-mono text-body" />
+      <Textarea ref={editorField} id={fieldId} aria-label={t(($) => $.memory.editLabel)} aria-invalid={overLimit || undefined} aria-describedby={overLimit ? `${fieldId}-hint ${fieldId}-limit` : `${fieldId}-hint`} value={editor.content} disabled={locked || !canEdit} onChange={event => setEditor({ ...editor, content: event.target.value })} className="min-h-60 font-mono text-body group-data-[maximized=true]/popup:min-h-[55dvh]" />
       <p id={`${fieldId}-hint`} className="text-caption text-muted-foreground">{t(($) => $.memory.editHint)}</p>
       {overLimit && <p id={`${fieldId}-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.memory.tooLong, { max: memory.max_bytes })}</p>}
       {stale && <div className="space-y-3"><p role="alert" className="text-body">{t(($) => $.memory.conflict)}</p>
@@ -204,14 +204,15 @@ function MemoryPanel({ scope, issue, destination, isScopeResume = false, navigat
       </CollapsibleContent>
     </Collapsible>
     <Dialog open={active && selectedVersion !== null} onOpenChange={open => { if (!open) setSelectedVersion(null); }}>
-      <DialogContent closeLabel={t(($) => $.memory.close)} finalFocus={() => active ? root.current : false} className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
-        <DialogTitle className="pointer-coarse:pr-11">{t(($) => $.memory.viewTitle, { version: selectedVersion ?? "" })}</DialogTitle>
-        <DialogDescription>{selected?.purged ? t(($) => $.memory.viewPurged) : t(($) => $.memory.description)}</DialogDescription>
+      <DialogContent closeLabel={t(($) => $.memory.close)} finalFocus={() => active ? root.current : false} className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
+        <div className="shrink-0 space-y-2 pr-24"><DialogTitle>{t(($) => $.memory.viewTitle, { version: selectedVersion ?? "" })}</DialogTitle>
+          <DialogDescription>{selected?.purged ? t(($) => $.memory.viewPurged) : t(($) => $.memory.description)}</DialogDescription></div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
         {selectedQuery.isPending && <p role="status">{t(($) => $.memory.loading)}</p>}
         {selectedQuery.isError && <CollaborationQueryState error={selectedQuery.error} retry={() => void selectedQuery.refetch()} />}
-        {selected && <><p className="text-caption text-muted-foreground">{t(($) => $.memory.bytes, { used: selected.bytes, max: selected.max_bytes })}</p>{selected.content !== null && <RichContent content={selected.content} resourcePolicy="restricted" />}<MemoryAttribution author={selected.author} createdAt={selected.created_at} issueId={issue.id} />
-          <div className="flex flex-wrap gap-2">{canEdit && selected.version !== memory.version && !selected.purged && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => openConfirmation("restore", selected.version)}>{t(($) => $.memory.restore, { version: selected.version })}</Button>}{memory.can_purge && selected.version !== memory.version && !selected.purged && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => openConfirmation("purge", selected.version)}>{t(($) => $.memory.purge, { version: selected.version })}</Button>}</div>
-        </>}
+        {selected && <><p className="text-caption text-muted-foreground">{t(($) => $.memory.bytes, { used: selected.bytes, max: selected.max_bytes })}</p>{selected.content !== null && <RichContent content={selected.content} resourcePolicy="restricted" />}<MemoryAttribution author={selected.author} createdAt={selected.created_at} issueId={issue.id} /></>}
+        </div>
+        {selected && <div className="flex shrink-0 flex-wrap gap-2">{canEdit && selected.version !== memory.version && !selected.purged && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => openConfirmation("restore", selected.version)}>{t(($) => $.memory.restore, { version: selected.version })}</Button>}{memory.can_purge && selected.version !== memory.version && !selected.purged && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => openConfirmation("purge", selected.version)}>{t(($) => $.memory.purge, { version: selected.version })}</Button>}</div>}
       </DialogContent>
     </Dialog>
     <AlertDialog open={active && confirmation !== null} onOpenChange={open => { if (!open && !send.isPending) { setConfirmation(null); setFeedback(null); } }}>

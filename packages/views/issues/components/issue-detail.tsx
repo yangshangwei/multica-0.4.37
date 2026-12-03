@@ -2683,7 +2683,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
             </span>
           </button>
           <Dialog open={metadataOpen} onOpenChange={setMetadataOpen}>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>{t(($) => $.detail.section_metadata)}</DialogTitle>
               </DialogHeader>
@@ -3564,7 +3564,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
       <div className="flex flex-1 min-h-0">
         {detailContent}
         <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-          <SheetContent side="right" showCloseButton={false} className="w-[320px] overflow-y-auto p-4">
+          <SheetContent side="right" className="w-[320px] overflow-y-auto p-4 pt-16">
             <SheetTitle className="sr-only">{t(($) => $.detail.section_properties)}</SheetTitle>
             {sidebarContent}
           </SheetContent>

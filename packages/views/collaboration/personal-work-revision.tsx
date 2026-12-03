@@ -29,14 +29,16 @@ export function PersonalWorkRevision({ workspaceId, issueId, busy, readDraft, ap
   return <div className="p-3">
     <Button type="button" variant="outline" disabled={busy} onClick={() => { setFailed(false); try { setPreview({ proposal, original: readDraft() }); } catch (error) { reportError(error); } }}>{t(($) => $.personalWork.revisionTitle)}</Button>
     <Dialog open={livePreview !== null || conflict !== null} onOpenChange={(open) => { if (!open && !applying) { setPreview(null); setConflict(null); } }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
-        <DialogTitle>{t(($) => $.personalWork.revisionTitle)}</DialogTitle>
+      <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
+        <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.revisionTitle)}</DialogTitle>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
         {livePreview?.original && <div><p className="text-caption text-muted-foreground">{t(($) => $.personalWork.existingDraft)}</p><p className="whitespace-pre-wrap break-words">{livePreview.original}</p></div>}
         <div><p className="text-caption text-muted-foreground">{t(($) => $.personalWork.incoming)}</p><p className="whitespace-pre-wrap break-words">{proposal.content}</p></div>
         <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.sendLater)}</p>
         {conflict && <section className="space-y-2" role="alert"><p>{t(($) => $.personalWork.draftChanged)}</p><p className="text-caption">{t(($) => $.personalWork.existingDraft)}</p><pre className="whitespace-pre-wrap break-words">{conflict.saved}</pre><p className="text-caption">{t(($) => $.personalWork.incoming)}</p><pre className="whitespace-pre-wrap break-words">{conflict.local}</pre></section>}
         {failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={applying} onClick={() => { setPreview(null); setConflict(null); }}>{t(($) => $.personalWork.cancel)}</Button><Button type="button" disabled={busy || applying || conflict !== null} onClick={async () => {
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border pt-4"><Button type="button" variant="outline" disabled={applying} onClick={() => { setPreview(null); setConflict(null); }}>{t(($) => $.personalWork.cancel)}</Button><Button type="button" disabled={busy || applying || conflict !== null} onClick={async () => {
           if (!livePreview) return;
           setApplying(true); setFailed(false);
           try {

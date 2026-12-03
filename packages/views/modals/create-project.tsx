@@ -452,12 +452,15 @@ export function CreateProjectModal({ onClose, data }: {
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent
         showCloseButton={false}
+        showMaximizeButton={false}
+        maximized={isExpanded}
+        onMaximizedChange={setIsExpanded}
         className={cn(
           "p-0 gap-0 flex flex-col overflow-hidden",
           "!top-1/2 !left-1/2 !-translate-x-1/2",
           "!transition-[width,height,max-width] !duration-200 !ease-out motion-reduce:!transition-none",
           isExpanded
-            ? "!max-w-4xl !w-[calc(100%-2rem)] !h-5/6 !-translate-y-1/2"
+            ? "!max-w-[calc(100vw-2rem)] !w-[calc(100%-2rem)] !h-[calc(100dvh-2rem)] !-translate-y-1/2"
             : "!max-w-2xl !w-[calc(100%-2rem)] !h-auto !max-h-[90dvh] !-translate-y-1/2",
         )}
       >
@@ -473,8 +476,9 @@ export function CreateProjectModal({ onClose, data }: {
                   <button
                     type="button"
                     onClick={() => setIsExpanded(!isExpanded)}
+                    aria-pressed={isExpanded}
                     aria-label={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
-                    className="rounded-sm p-1.5 opacity-70 hover:opacity-100 hover:bg-accent/60 transition-all cursor-pointer"
+                    className="flex size-8 items-center justify-center rounded-sm opacity-70 hover:opacity-100 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11"
                   >
                     {isExpanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                   </button>
@@ -493,7 +497,7 @@ export function CreateProjectModal({ onClose, data }: {
                     type="button"
                     onClick={onClose}
                     aria-label={t(($) => $.common.close)}
-                    className="rounded-sm p-1.5 opacity-70 hover:opacity-100 hover:bg-accent/60 transition-all cursor-pointer"
+                    className="flex size-8 items-center justify-center rounded-sm opacity-70 hover:opacity-100 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11"
                   >
                     <XIcon className="size-4" />
                   </button>
@@ -504,7 +508,7 @@ export function CreateProjectModal({ onClose, data }: {
           </div>
         </div>
 
-        <div className="flex-auto min-h-0 overflow-y-auto px-5 pb-5">
+        <div className="flex min-h-0 flex-auto flex-col overflow-y-auto px-5 pb-5 [&>div]:shrink-0">
           <div className="mb-4 space-y-2">
             <p className="text-body font-medium">{t(($) => $.create_project.name_label)}</p>
             <div className="flex items-center gap-3 rounded-lg border px-3 py-2 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
@@ -543,7 +547,7 @@ export function CreateProjectModal({ onClose, data }: {
           <div className="mb-2 flex items-center gap-2 text-body font-medium">
             <span>{t(($) => $.create_project.description_label)}</span>
           </div>
-          <div className={cn("overflow-y-auto rounded-lg border px-3 py-2 focus-within:border-ring", isExpanded ? "h-40" : "h-20")}>
+          <div className="flex min-h-60 flex-auto flex-col rounded-lg border px-3 py-2 focus-within:border-ring [&>div]:flex-1">
             <ContentEditor
               ref={descEditorRef}
               defaultValue={draft.description}

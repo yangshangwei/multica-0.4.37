@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import type { Agent, MemberWithUser, RuntimeDevice } from "@multica/core/types";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
@@ -10,6 +10,7 @@ import { configStore } from "@multica/core/config";
 import { COMPOSIO_MCP_APPS_FLAG } from "@multica/core/feature-flags";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import enCommon from "../../locales/en/common.json";
+import enUi from "../../locales/en/ui.json";
 import enAgents from "../../locales/en/agents.json";
 
 const navigationStub: NavigationAdapter = {
@@ -22,7 +23,7 @@ const navigationStub: NavigationAdapter = {
   getShareableUrl: (path: string) => path,
 };
 
-const TEST_RESOURCES = { en: { common: enCommon, agents: enAgents } };
+const TEST_RESOURCES = { en: { common: enCommon, agents: enAgents, ui: enUi } };
 
 vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-1",
@@ -161,6 +162,26 @@ describe("CreateAgentDialog runtime visibility gate", () => {
   afterEach(() => {
     cleanup();
     document.body.innerHTML = "";
+  });
+
+  it("keeps a multiline description through maximize and submits it unchanged", async () => {
+    const { onCreate, onClose } = renderDialog([makeRuntime({ id: "mine" })], makeDuplicateSource("mine"));
+    const description = screen.getByRole("textbox", { name: "Description" });
+    const value = "Handles release planning.\nKeeps the deployment checklist current.";
+    expect(description.tagName).toBe("TEXTAREA");
+    fireEvent.change(description, { target: { value } });
+    fireEvent.keyDown(description, { key: "Enter" });
+    expect(onCreate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Maximize" }));
+    expect(screen.getByRole("textbox", { name: "Description" })).toBe(description);
+    expect(description).toHaveValue(value);
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(description).toHaveValue(value);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ description: value })));
   });
 
   it("disables another member's private runtime in the picker", () => {

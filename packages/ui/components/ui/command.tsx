@@ -56,6 +56,8 @@ function CommandDialog({
       <DialogContent
         className={cn(
           "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+          "[&_[data-slot=command]]:min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0 [&_[data-slot=command-input-wrapper]]:min-h-[calc(var(--popup-controls-height,1.75rem)+0.5rem)] [&_[data-slot=command-input-wrapper]]:pr-[var(--popup-controls-width)]",
+          "data-[maximized=true]:[&_[data-slot=command-list]]:min-h-0 data-[maximized=true]:[&_[data-slot=command-list]]:max-h-none data-[maximized=true]:[&_[data-slot=command-list]]:flex-1",
           className
         )}
         showCloseButton={showCloseButton}

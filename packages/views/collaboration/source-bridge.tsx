@@ -56,9 +56,9 @@ export function SourceCollaborationActionDialog({ action, close }: { action: Sou
   const [busy, setBusy] = useState(false);
   const dismissWorkflow = useRef<(() => void) | null>(null);
   return <Dialog open={action !== null} onOpenChange={(open) => { if (!open && !busy) { if (dismissWorkflow.current) dismissWorkflow.current(); else close(); } }}>
-    <DialogContent showCloseButton={!busy} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11" closeLabel={t(($) => $.creation.close)}>
-      <DialogTitle className="pr-12">{t(($) => $.workflow.title)}</DialogTitle>
-      <DialogDescription>{action?.action === "lifecycle" ? t(($) => $.source.lifecycle) : t(($) => $.source.workflow)}</DialogDescription>
+    <DialogContent showCloseButton={!busy} className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11" closeLabel={t(($) => $.creation.close)}>
+      <div className="shrink-0 space-y-2 pr-24"><DialogTitle>{t(($) => $.workflow.title)}</DialogTitle>
+        <DialogDescription>{action?.action === "lifecycle" ? t(($) => $.source.lifecycle) : t(($) => $.source.workflow)}</DialogDescription></div>
       {scope && action && <SourceAction key={`${scope.apiScope}:${scope.userId}:${action.issueId}:${action.action}:${action.status ?? ""}`} scope={scope} action={action} close={close} onBusyChange={setBusy} dismissRef={dismissWorkflow} />}
     </DialogContent>
   </Dialog>;
@@ -75,6 +75,6 @@ function SourceAction({ scope, action, close, onBusyChange, dismissRef }: { scop
   if (allowed !== true || !issue.write_context) return <p role="alert" className="text-body">{t(($) => $.source.notAllowed)}</p>;
   return <>
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
-    <CollaborationWorkflow scope={scope} issue={issue} embedded dismissRef={dismissRef} onDismiss={close} onApplied={() => toast.success(t(($) => $.workflow.success))} onBusyChange={onBusyChange} initialAction={action.action === "lifecycle" ? undefined : action.action} initialStatus={action.status} />
+    <CollaborationWorkflow scope={scope} issue={issue} embedded constrained dismissRef={dismissRef} onDismiss={close} onApplied={() => toast.success(t(($) => $.workflow.success))} onBusyChange={onBusyChange} initialAction={action.action === "lifecycle" ? undefined : action.action} initialStatus={action.status} />
   </>;
 }

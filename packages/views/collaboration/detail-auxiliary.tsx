@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef,
 import { deriveCollaborationDetailState, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
 import type { AccountDestination } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogMaximize, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { cn } from "@multica/ui/lib/utils";
 import { BookOpen, FileText, GitBranch, History, Info, Paperclip, X } from "lucide-react";
 import { useT } from "../i18n";
@@ -84,7 +84,7 @@ export const CollaborationDetailAuxiliary = forwardRef<CollaborationDetailAuxili
     <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => {
       if (!next && afterClose.current) { const callback = afterClose.current; afterClose.current = null; requestAnimationFrame(callback); }
     }}>
-      <DialogContent id={id} keepMounted showCloseButton={false}
+      <DialogContent id={id} keepMounted showCloseButton={false} showMaximizeButton={false}
         style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
         initialFocus={() => !destination.memoryVersion && destination.anchor === "memory" && selected === "memory" ? content.current?.querySelector<HTMLElement>("#memory") ?? heading.current : heading.current}
         finalFocus={() => navigating.current ? false : opener.current?.isConnected ? opener.current : toolbar.current?.querySelector<HTMLButtonElement>("button")}
@@ -93,7 +93,10 @@ export const CollaborationDetailAuxiliary = forwardRef<CollaborationDetailAuxili
           <div className="flex min-w-0 items-start gap-3">
             <div className="min-w-0 flex-1 space-y-2"><DialogTitle ref={heading} tabIndex={-1} className="text-title font-semibold outline-none [overflow-wrap:anywhere]">{names[selected]}</DialogTitle>
               <DialogDescription className="line-clamp-2 text-caption [overflow-wrap:anywhere]">{issue.title}</DialogDescription></div>
-            <DialogClose render={<Button variant="ghost" size="icon" className="shrink-0 pointer-coarse:size-11" />} aria-label={t(($) => $.auxiliary.close)}><X className="size-4" aria-hidden="true" /></DialogClose>
+            <div className="flex shrink-0 items-center gap-1">
+              <DialogMaximize className="pointer-coarse:size-11" />
+              <DialogClose render={<Button variant="ghost" size="icon" className="shrink-0 pointer-coarse:size-11" />} aria-label={t(($) => $.auxiliary.close)}><X className="size-4" aria-hidden="true" /></DialogClose>
+            </div>
           </div>
           <div role="group" aria-label={t(($) => $.auxiliary.navigation)} className="-mx-2 flex min-w-0 flex-wrap gap-1">{panels.map((panel) => <Button key={panel} variant="ghost" size="sm" aria-label={count(panel) !== undefined ? `${names[panel]} ${count(panel)}` : names[panel]} aria-pressed={selected === panel}
             className={cn("h-auto min-h-9 min-w-0 max-w-full gap-2 whitespace-normal text-caption text-muted-foreground pointer-coarse:min-h-11", selected === panel && "bg-muted font-semibold text-foreground hover:bg-muted")}

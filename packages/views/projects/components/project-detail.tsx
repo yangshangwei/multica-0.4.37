@@ -672,7 +672,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
         )}
         {isMobile && (
           <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-            <SheetContent side="right" showCloseButton={false} className="w-[320px] overflow-y-auto p-4">
+            <SheetContent side="right" className="w-[320px] overflow-y-auto p-4 pt-16">
               <SheetTitle className="sr-only">{t(($) => $.detail.properties_title, { title: project.title })}</SheetTitle>
               {sidebarContent}
             </SheetContent>

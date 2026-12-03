@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAdminAccess, type AdminIdentity } from "@multica/core/admin";
 import { Button } from "@multica/ui/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@multica/ui/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetMaximize, SheetTitle, SheetTrigger } from "@multica/ui/components/ui/sheet";
 import { useIsMobile } from "@multica/ui/hooks/use-mobile";
 import { cn } from "@multica/ui/lib/utils";
 import {
@@ -163,13 +163,13 @@ export function AdminShell({ children }: { children?: ReactNode }) {
               <SheetTrigger render={<Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t(($) => $.shell.open_navigation)} />}>
                 <Menu className="size-5" aria-hidden="true" />
               </SheetTrigger>
-              <SheetContent side="left" showCloseButton={false} initialFocus={selectedLink} aria-describedby={undefined}
+              <SheetContent side="left" showCloseButton={false} showMaximizeButton={false} initialFocus={selectedLink} aria-describedby={undefined}
                 className={cn(styles.theme, styles.sidebar, "gap-0 text-sidebar-foreground data-[side=left]:w-72 data-[side=left]:max-w-full")}>
                 <SheetHeader className="min-h-16 flex-row items-center justify-between gap-2 px-5">
                   <SheetTitle className="text-body-lg">{t(($) => $.shell.navigation)}</SheetTitle>
-                  <SheetClose render={<Button variant="ghost" size="icon" className="size-11" aria-label={t(($) => $.shell.close_navigation)} />}>
+                  <div className="flex shrink-0 items-center gap-1"><SheetMaximize /><SheetClose render={<Button variant="ghost" size="icon" className="size-11" aria-label={t(($) => $.shell.close_navigation)} />}>
                     <X className="size-4" aria-hidden="true" />
-                  </SheetClose>
+                  </SheetClose></div>
                 </SheetHeader>
                 {navigation}
                 {footer}

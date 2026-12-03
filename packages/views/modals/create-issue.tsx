@@ -946,6 +946,7 @@ export function ManualCreatePanel({
                 <button
                   type="button"
                   onClick={() => setIsExpanded(!isExpanded)}
+                  aria-pressed={isExpanded}
                   aria-label={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
                   title={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
                   className="flex size-8 items-center justify-center rounded-sm opacity-70 hover:opacity-100 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11"
@@ -1515,7 +1516,7 @@ export function manualDialogContentClass(isExpanded: boolean, needsAssistSpace =
     "!transition-all !duration-300 !ease-out motion-reduce:!transition-none",
     "!w-full !max-w-[calc(100vw-1.5rem)] !max-h-[85dvh]",
     isExpanded
-      ? "!h-5/6 sm:!max-w-[min(56rem,calc(100vw-1.5rem))]"
+      ? "!h-[calc(100dvh-2rem)] sm:!max-w-[calc(100vw-2rem)]"
       : cn(needsAssistSpace ? "!h-[600px]" : "!h-[440px]", "max-sm:!h-[640px] sm:!max-w-[min(42rem,calc(100vw-1.5rem))]"),
   );
 }
@@ -1536,6 +1537,9 @@ export function CreateIssueModal(props: {
       <DialogContent
         finalFocus={false}
         showCloseButton={false}
+        showMaximizeButton={false}
+        maximized={isExpanded}
+        onMaximizedChange={setIsExpanded}
         className={manualDialogContentClass(isExpanded, needsAssistSpace)}
       >
         <ManualCreatePanel

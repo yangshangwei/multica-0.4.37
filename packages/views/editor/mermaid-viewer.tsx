@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@multica/ui/lib/utils";
 import { copyText } from "@multica/ui/lib/clipboard";
-import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Dialog, DialogContent, DialogMaximize, DialogTitle } from "@multica/ui/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,6 +108,7 @@ export function MermaidViewer({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        showMaximizeButton={false}
         initialFocus={canvasRef}
         finalFocus={finalFocusRef}
         // Dynamic viewport units: on mobile Safari and in narrow Electron
@@ -253,6 +254,7 @@ function MermaidViewerContent({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <DialogMaximize />
             <ToolbarButton
               onClick={onClose}
               label={t(($) => $.mermaid.close_viewer)}

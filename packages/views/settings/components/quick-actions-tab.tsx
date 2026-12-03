@@ -488,8 +488,8 @@ function QuickActionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl">
+        <DialogHeader className="shrink-0 pr-24">
           <DialogTitle>
             {action ? t(($) => $.quick_actions.edit_title) : t(($) => $.quick_actions.create_title)}
           </DialogTitle>
@@ -499,7 +499,7 @@ function QuickActionDialog({
         {/* space-y-5 against space-y-1.5 inside each group: the gap BETWEEN
             fields has to clearly beat the gap between a label and its own
             control, or the four groups read as one continuous block of text. */}
-        <div className="space-y-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
           <div className="space-y-1.5">
             <FieldLabel htmlFor="qa-name">{t(($) => $.quick_actions.field_name)}</FieldLabel>
             <Input
@@ -574,6 +574,7 @@ function QuickActionDialog({
             <FieldLabel htmlFor="qa-prompt">{t(($) => $.quick_actions.field_prompt)}</FieldLabel>
             <Textarea
               id="qa-prompt"
+              className="min-h-64 resize-y leading-6 group-data-[maximized=true]/popup:min-h-[50dvh]"
               value={form.prompt}
               rows={5}
               placeholder={t(($) => $.quick_actions.field_prompt_placeholder)}
@@ -592,7 +593,7 @@ function QuickActionDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t(($) => $.quick_actions.cancel)}
           </Button>
