@@ -10,9 +10,9 @@ beforeEach(() => {
   useSidebarPreferences.setState({ groups: { work: true, ai: false, resources: false, collaboration: false } });
 });
 
-function content(pathname: string, active = false) {
+function content(pathname: string, active = false, visible = true) {
   const navigation: NavigationAdapter = { pathname, searchParams: new URLSearchParams(), hash: "", push: vi.fn(), replace: vi.fn(), back: vi.fn(), getShareableUrl: (value) => value };
-  return <NavigationProvider value={navigation}><NavigationGroup group="ai" label="AI Team" active={active}><a href="/acme/agents">Agents</a></NavigationGroup></NavigationProvider>;
+  return <NavigationProvider value={navigation}><NavigationGroup group="ai" label="AI Team" active={active} visible={visible}><a href="/acme/agents">Agents</a></NavigationGroup></NavigationProvider>;
 }
 
 it("offers a real keyboard disclosure and remembers manual choices after remount", async () => {
@@ -42,4 +42,14 @@ it("reveals a newly entered active child without persisting an automatic prefere
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(useSidebarPreferences.getState().groups.ai).toBe(false);
   act(() => useSidebarPreferences.setState({ groups: { work: true, ai: false, resources: false, collaboration: false } }));
+});
+
+it("preserves an explicitly collapsed active group while its presentation is absent", async () => {
+  const view = renderWithI18n(content("/acme/agents", true));
+  await userEvent.click(screen.getByRole("button", {name:"AI Team"}));
+  view.rerender(content("/acme/agents", true, false));
+  expect(screen.queryByRole("button", {name:"AI Team"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", {name:"Agents"})).not.toBeInTheDocument();
+  view.rerender(content("/acme/agents", true));
+  expect(screen.getByRole("button", {name:"AI Team"})).toHaveAttribute("aria-expanded", "false");
 });

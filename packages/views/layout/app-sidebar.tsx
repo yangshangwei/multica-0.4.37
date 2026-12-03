@@ -26,6 +26,7 @@ import { Layers,
   RefreshCw,
   MoreHorizontal,
   Undo2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { WorkspaceAvatar } from "../workspace/workspace-avatar";
 import { ActorAvatar } from "@multica/ui/components/common/actor-avatar";
@@ -97,7 +98,7 @@ import { ShortcutKeycaps } from "../common/shortcut-keycaps";
 import { useAppForeground } from "../common/use-app-foreground";
 import { collaborationKeys, collaborationNotificationsOptions, isCollaborationScopeCurrent, useCollaborationScope, type CollaborationScope } from "@multica/core/collaboration";
 import { useWSEvent, useWSReconnect } from "@multica/core/realtime";
-import { useSidebarPreferences } from "@multica/core/navigation";
+import { useSidebarPreferences, type SidebarEntryId } from "@multica/core/navigation";
 import { CollaborationCreationEntry } from "../collaboration/creation-form";
 
 // Top-level nav items stay active when the user is on a child route
@@ -120,90 +121,19 @@ const EMPTY_INBOX: Awaited<ReturnType<typeof api.listInbox>> = [];
 const EMPTY_INBOX_SUMMARY: Awaited<ReturnType<typeof api.getInboxUnreadSummary>> = [];
 const PRODUCT_NAME = "Multica";
 
-// Nav items reference WorkspacePaths method names so they can be resolved
-// against the current workspace slug at render time (see AppSidebar body).
-// Only parameterless paths are valid nav destinations.
-type NavKey =
-  | "iterations"
-  | "triage"
-  | "inbox"
-  | "myIssues"
-  | "issues"
-  | "projects"
-  | "autopilots"
-  | "agents"
-  | "squads"
-  | "usage"
-  | "runtimes"
-  | "skills"
-  | "marketplace"
-  | "mcp"
-  | "settings";
+import { personalNav, workNav, aiTeamNav, resourceNav, bottomNav, commonNav, SIDEBAR_NAVIGATION_ENTRIES, sidebarEntryAvailability, sidebarEntryHref, currentSidebarEntry, sidebarMoreIsActive, type SidebarCapabilitySnapshot, type NavItem } from "./sidebar-navigation-model";
 
-// Static schema (key only) — labels resolved at render via useT("layout"),
-// icons derived from the destination path via routeIconForPath.
-type NavLabelKey =
-  | "iterations"
-  | "triage"
-  | "inbox"
-  | "my_issues"
-  | "issues"
-  | "projects"
-  | "autopilots"
-  | "agents"
-  | "squads"
-  | "usage"
-  | "runtimes"
-  | "skills"
-  | "marketplace"
-  | "mcp"
-  | "settings";
-
-// Nav icons are NOT declared here: they are derived from each item's
-// destination path at render time, so the sidebar and the desktop tab bar
-// always agree. See route-icon-components.tsx.
-type NavItem = { key: NavKey; labelKey: NavLabelKey };
-
-const personalNav: NavItem[] = [
-  { key: "inbox", labelKey: "inbox" },
-  { key: "myIssues", labelKey: "my_issues" },
-];
-
-const workNav: NavItem[] = [
-  { key: "issues", labelKey: "issues" },
-  { key: "projects", labelKey: "projects" },
-  { key: "iterations", labelKey: "iterations" },
-  { key: "triage", labelKey: "triage" },
-];
-
-const aiTeamNav: NavItem[] = [
-  { key: "agents", labelKey: "agents" },
-  { key: "squads", labelKey: "squads" },
-  { key: "autopilots", labelKey: "autopilots" },
-];
-
-const resourceNav: NavItem[] = [
-  { key: "skills", labelKey: "skills" },
-  { key: "mcp", labelKey: "mcp" },
-  { key: "runtimes", labelKey: "runtimes" },
-  { key: "marketplace", labelKey: "marketplace" },
-];
-
-// Analytics and Settings live in the footer, outside SidebarContent's scroll
-// area: enough pins overflow the nav, and Settings has to stay one click away
-// instead of being scrolled off the bottom.
-const bottomNav: NavItem[] = [
-  { key: "usage", labelKey: "usage" },
-  { key: "settings", labelKey: "settings" },
-];
-
-const commonNav = [
-  ...personalNav.filter((item) => item.key === "myIssues"),
-  ...workNav.filter((item) => item.key === "issues" || item.key === "projects"),
-  ...aiTeamNav.filter((item) => item.key === "agents"),
-];
+import { useSidebarNavigationPreferences } from "./use-sidebar-navigation-preferences";
+import { SidebarNavigationModeControl } from "./sidebar-navigation-mode-control";
+import { SidebarNavigationPanel, type SidebarNavigationPanelEntry } from "./sidebar-navigation-panel";
+import { SidebarNavigationEditor } from "./sidebar-navigation-editor";
 
 interface SidebarOverflowProps {
+  simple: boolean;
+  pinnedEntryIds: readonly SidebarEntryId[];
+  onOpenPanel: (kind: "all" | "collaboration", opener: HTMLElement) => void;
+  onEditNavigation: (opener: HTMLElement) => void;
+
   onStartCollaboration: () => void;
   moreTrigger: React.RefObject<HTMLButtonElement | null>;
   collaborationOpen: boolean;
@@ -506,6 +436,12 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable = false, onRetryWorkspaces }: AppSidebarProps = {}) {
   const { t } = useT("layout");
   const { t: ui } = useT("ui");
+  const preferences = useSidebarNavigationPreferences();
+  const simple = preferences.mode === "simple";
+  const [panel, setPanel] = useState<"all" | "collaboration" | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const navigationOpener = useRef<HTMLElement | null>(null);
+  const creationOpener = useRef<HTMLElement | null>(null);
   const navigation = useNavigation();
   const routeWorkspace = useCurrentWorkspace();
   const workspace = navigationWorkspace === undefined ? routeWorkspace : navigationWorkspace;
@@ -528,10 +464,27 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const fullPath = currentPath(navigation);
   const creationKey = `${scope.apiScope}:${scope.userId}:${workspace?.id ?? "account"}`;
   const restoreCollaborationFocus = useRef(false);
+  const visibleFocusTarget = useCallback((preferred?: HTMLElement | null) => {
+    const candidates = [preferred, moreTrigger.current, collaborationTrigger.current, ...document.querySelectorAll<HTMLElement>('[data-slot="sidebar-trigger"]')];
+    return candidates.find((element) => element?.isConnected && element !== document.body && (element.checkVisibility ? element.checkVisibility({ checkVisibilityCSS: true }) : !element.closest("[hidden]") && getComputedStyle(element).display !== "none" && getComputedStyle(element).visibility !== "hidden")) ?? null;
+  }, []);
   const collaborationReturnFocus = React.useMemo(() => ({
-    get current() { return iconCollapsed ? moreTrigger.current : collaborationTrigger.current; },
-  }), [iconCollapsed]);
+    get current() { return visibleFocusTarget(creationOpener.current); },
+  }), [visibleFocusTarget]);
+  const openPanel = (kind: "all" | "collaboration", opener: HTMLElement) => {
+    navigationOpener.current = opener;
+    setOpenMobile(false);
+    setPanel(kind);
+  };
+  const openEditor = (opener: HTMLElement) => {
+    navigationOpener.current = opener;
+    setOpenMobile(false);
+    setPanel(null);
+    setEditorOpen(true);
+  };
   const onStartCollaboration = () => {
+    creationOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPanel(null);
     useModalStore.getState().cancelWorkspaceIssueCreation();
     restoreCollaborationFocus.current = false;
     setOpenMobile(false);
@@ -543,9 +496,10 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
       setOpenMobile(true);
     }
   };
-  const overflow = { onStartCollaboration, moreTrigger, collaborationOpen };
+  const overflow = { onStartCollaboration, moreTrigger, collaborationOpen, simple, pinnedEntryIds: preferences.pinnedEntryIds, onOpenPanel: openPanel, onEditNavigation: openEditor };
+  useEffect(() => { setPanel(null); setEditorOpen(false); }, [preferences.mode, preferences.owner, fullPath]);
   useEffect(() => { restoreCollaborationFocus.current = false; setOpenMobile(false); }, [fullPath, creationKey, setOpenMobile]);
-  useEffect(() => { void useSidebarPreferences.persist.rehydrate(); }, []);
+  useEffect(() => { if (!useSidebarPreferences.persist.hasHydrated()) void useSidebarPreferences.persist.rehydrate(); }, []);
   const scroll = useRef<HTMLDivElement>(null);
   const fade = useScrollFade(scroll, 24);
   const header = (
@@ -569,18 +523,19 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
       </div>
     </SidebarHeader>
   );
-  const collaborationNavigation = <CollaborationNavigation key="collaboration" workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
+  const collaborationNavigation = <CollaborationNavigation key="collaboration" simple={simple} workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
   const directory = <>
     <div data-sidebar-scope="workspace" className="min-w-0">
       {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
-        <SidebarWorkspaceLinks workspace={workspace} workspaceActive={false} />
+        {!simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive={false} />}
         {workspace && <WorkspacePreview workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} />}
       </>}
       {!workspace && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}><SidebarGroupContent>
         {workspaceListUnavailable ? <SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={onRetryWorkspaces}>
           <RefreshCw aria-hidden /><span className={iconCollapsed ? "sr-only" : undefined}>{t(($) => $.sidebar.retry_workspaces)}</span>
         </SidebarMenuButton></SidebarMenuItem></SidebarMenu> : !iconCollapsed && <p className="px-2 py-2 text-caption text-muted-foreground">{t(($) => $.sidebar.no_workspace_selected)}</p>}
-        {iconCollapsed && <SidebarMore {...overflow} />}
+        {!simple && iconCollapsed && <SidebarMore {...overflow} />}
+        {simple && <SimpleNavigation overflow={overflow} />}
       </SidebarGroupContent></SidebarGroup>}
     </div>
     {!workspace && collaborationNavigation}
@@ -588,7 +543,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   return <><Sidebar variant="inset" collapsible="icon" compactInitialFocus={() => {
     const requested = restoreCollaborationFocus.current;
     restoreCollaborationFocus.current = false;
-    return requested ? collaborationTrigger.current : true;
+    return requested ? visibleFocusTarget(simple ? moreTrigger.current : collaborationTrigger.current) : true;
   }}>
     {topSlot}
     <nav aria-label={t(($) => $.global_navigation.label)} className="flex min-h-0 flex-1 flex-col" onClickCapture={(event) => {
@@ -603,10 +558,13 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
         <SidebarContent ref={scroll} style={fade}>{directory}</SidebarContent>
       </>}
       <SidebarFooter className={cn("p-2", iconCollapsed && "items-center px-0")}>
-        {workspace && <SidebarMenu className="gap-0.5">{bottomNav.filter((item) => !iconCollapsed || item.key === "settings").map((item) => {
+        {workspace && <SidebarMenu className="gap-0.5">{bottomNav.filter((item) => (!iconCollapsed && !simple) || item.key === "settings").map((item) => {
           const href = paths.workspace(workspace.slug)[item.key]();
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
+        {!simple && <button type="button" aria-label={t(($) => $.navigation.edit)} title={t(($) => $.navigation.edit)} onClick={(event) => openEditor(event.currentTarget)} disabled={!preferences.ready}
+          className="flex min-h-8 items-center justify-center gap-2 rounded-md px-2 text-caption text-muted-foreground hover:bg-sidebar-accent max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11"><SlidersHorizontal aria-hidden className="size-4" />{!iconCollapsed && t(($) => $.navigation.edit)}</button>}
+        <SidebarNavigationModeControl mode={preferences.mode} onModeChange={preferences.setMode} disabled={!preferences.ready} compact={iconCollapsed} />
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
           <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} />
           <SidebarAccountMenu />
@@ -615,6 +573,9 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
     </nav>
     <SidebarRail />
   </Sidebar>
+    <NavigationSurfaces workspace={workspace} panel={panel} setPanel={setPanel} editorOpen={editorOpen} setEditorOpen={setEditorOpen}
+      preferences={preferences} compact={isCompact} anchor={navigationOpener} finalFocus={collaborationOpen ? false : () => visibleFocusTarget(navigationOpener.current)}
+      onStartCollaboration={onStartCollaboration} onAccountResume={onAccountResume} />
     {/* Sidebar replaces its children when it switches to a compact Sheet. */}
     <CollaborationCreationEntry key={creationKey} scope={scope} sourceWorkspaceId={workspace?.id} open={collaborationOpen} onOpenChange={setCollaborationOpen} onDismiss={onCollaborationDismiss} hideTrigger returnFocus={collaborationReturnFocus} />
   </>;
@@ -710,10 +671,11 @@ function SidebarCreateIssue({ workspace, workspaceActive }: {
         </SidebarMenuButton></SidebarMenuItem>;
 }
 
-function SidebarWorkspaceLinks({ workspace, workspaceActive, inboxUnread }: {
+function SidebarWorkspaceLinks({ workspace, workspaceActive, inboxUnread, chatUnread }: {
   workspace: Workspace | null;
   workspaceActive: boolean;
   inboxUnread?: number;
+  chatUnread?: number;
 }) {
   const { t } = useT("layout");
   const navigation = useNavigation();
@@ -721,7 +683,7 @@ function SidebarWorkspaceLinks({ workspace, workspaceActive, inboxUnread }: {
   const iconCollapsed = state === "collapsed" && !isCompact;
   return <SidebarGroup className={cn("py-1", iconCollapsed && "items-center px-0")}>
       <SidebarMenu className="gap-0.5">
-        {workspace ? workspaceActive ? <ActiveWorkspaceChatLink workspace={workspace} /> : <WorkspaceChatLink workspace={workspace} />
+        {workspace ? workspaceActive ? <WorkspaceChatLink workspace={workspace} unread={chatUnread} /> : <WorkspaceChatLink workspace={workspace} />
           : <SidebarMenuItem className="min-w-0"><SidebarMenuButton disabled aria-label={t(($) => $.nav.chat)}
             aria-description={t(($) => $.sidebar.open_workspace_to_chat)} title={t(($) => $.sidebar.open_workspace_to_chat)}
             className={cn("text-muted-foreground", iconCollapsed && "mx-auto")}>
@@ -753,7 +715,7 @@ function WorkspaceChatLink({ workspace, unread }: { workspace: Workspace; unread
 }
 
 /** Only a real workspace route observes its unread messages and live selection. */
-function ActiveWorkspaceChatLink({ workspace }: { workspace: Workspace }) {
+function useWorkspaceChatUnread(workspace: Workspace) {
   const { pathname } = useNavigation();
   const { data: chatSessions } = useQuery(chatSessionsOptions(workspace.id));
   const activeSessionId = useChatStore((state) => state.activeSessionId);
@@ -764,7 +726,7 @@ function ActiveWorkspaceChatLink({ workspace }: { workspace: Workspace }) {
   const viewedSessionId = appForeground && (floatingChatOpen || isNavActive(pathname, href)) ? activeSessionId : null;
   const unread = React.useMemo(() => chatSessions ? countUnreadChatMessages(chatSessions, viewedSessionId) : undefined,
     [chatSessions, viewedSessionId]);
-  return <WorkspaceChatLink workspace={workspace} unread={unread} />;
+  return unread;
 }
 
 function WorkspaceNotificationRealtime({ scope }: { scope: CollaborationScope }) {
@@ -777,7 +739,8 @@ function WorkspaceNotificationRealtime({ scope }: { scope: CollaborationScope })
   return null;
 }
 
-function CollaborationNavigation({ workspaceActive, onAccountResume, onStartCollaboration, collaborationTrigger }: {
+function CollaborationNavigation({ simple, workspaceActive, onAccountResume, onStartCollaboration, collaborationTrigger }: {
+  simple: boolean;
   workspaceActive: boolean;
   onAccountResume?: () => void;
   onStartCollaboration: () => void;
@@ -805,7 +768,7 @@ function CollaborationNavigation({ workspaceActive, onAccountResume, onStartColl
   </SidebarMenuButton></SidebarMenuItem>;
   return <SidebarGroup data-sidebar-scope="collaboration" className={iconCollapsed ? "items-center px-0 py-0" : undefined}>
     {workspaceActive && <WorkspaceNotificationRealtime scope={scope} />}
-    {iconCollapsed ? <SidebarGroupContent><SidebarMenu>{notificationLink}</SidebarMenu></SidebarGroupContent> : <Collapsible {...disclosure}>
+    {simple || iconCollapsed ? <SidebarGroupContent><SidebarMenu>{notificationLink}</SidebarMenu></SidebarGroupContent> : <Collapsible {...disclosure}>
       <div className="flex min-w-0 items-center gap-1">
       <Tooltip>
         <SidebarGroupLabel aria-label={disclosure.open ? collaboration(($) => $.page.collapseNavigation) : collaboration(($) => $.page.expandNavigation)} aria-description={collaboration(($) => $.beta.description)} render={<TooltipTrigger render={<CollapsibleTrigger />} />} className="h-auto min-h-8 min-w-0 flex-1 shrink cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
@@ -995,9 +958,9 @@ function SidebarMore({ workspace, personalCounts, pinned, iterationEnabled = fal
   </DropdownMenu></SidebarMenuItem></SidebarMenu>;
 }
 
-function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute = false, iterationEnabled = false, triageEnabled = false, triageCount, overflow, collaborationNavigation }: {
+function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute = false, iterationEnabled = false, triageEnabled = false, triageCount, chatUnread, overflow, collaborationNavigation }: {
   workspace: Workspace; personalCounts?: { inbox: number }; pinned?: React.ReactNode; isActivePinnedRoute?: boolean;
-  iterationEnabled?: boolean; triageEnabled?: boolean; triageCount?: number;
+  iterationEnabled?: boolean; triageEnabled?: boolean; triageCount?: number; chatUnread?: number;
   overflow: SidebarOverflowProps;
   collaborationNavigation: React.ReactNode;
 }) {
@@ -1014,18 +977,21 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
       isActive={!(!iconCollapsed && isActivePinnedRoute && (item.key === "issues" || item.key === "projects")) && isNavActive(pathname, href)}
       trailing={count !== undefined && (count > 0 || item.key === "triage") ? <CappedNumberFlow value={count} animated={false} className="ml-auto text-caption" /> : undefined} />;
   })}</SidebarMenu>;
-  if (iconCollapsed) return <><SidebarGroup className="items-center px-0"><SidebarGroupContent>
-    {renderRows(commonNav)}
-    <SidebarMore {...overflow} workspace={workspace} personalCounts={personalCounts} pinned={pinned} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} triageCount={triageCount} />
-  </SidebarGroupContent></SidebarGroup>{collaborationNavigation}</>;
   return <>
-    {pinned}
-    <NavigationGroup group="work" label={t(($) => $.sidebar.work_group)} active={workNav.some((item) => isNavActive(pathname, p[item.key]()))}>
+    {overflow.simple && <SimpleNavigation workspace={workspace} overflow={overflow} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} chatUnread={chatUnread} />}
+    {!overflow.simple && iconCollapsed && <SidebarGroup className="items-center px-0"><SidebarGroupContent>
+      {renderRows(commonNav)}
+      <SidebarMore {...overflow} workspace={workspace} personalCounts={personalCounts} pinned={pinned} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} triageCount={triageCount} />
+    </SidebarGroupContent></SidebarGroup>}
+    {overflow.simple && iconCollapsed && pinned && <SidebarGroup className="items-center px-0"><DropdownMenu><DropdownMenuTrigger render={<SidebarMenuButton aria-label={t(($) => $.sidebar.pinned_label)} tooltip={t(($) => $.sidebar.pinned_label)} className="mx-auto"><Layers aria-hidden /></SidebarMenuButton>} /><DropdownMenuContent side="right" align="start" className="min-w-56">{pinned}</DropdownMenuContent></DropdownMenu></SidebarGroup>}
+    {!iconCollapsed && pinned}
+    {overflow.simple && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}>{renderRows(personalNav.filter((item) => item.key === "inbox"))}</SidebarGroup>}
+    <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="work" label={t(($) => $.sidebar.work_group)} active={workNav.some((item) => isNavActive(pathname, p[item.key]()))}>
       {renderRows(workNav.filter((item) => (item.key !== "iterations" || iterationEnabled) && (item.key !== "triage" || triageEnabled)))}
     </NavigationGroup>
-    <NavigationGroup group="ai" label={t(($) => $.sidebar.ai_team_group)} active={aiTeamNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(aiTeamNav)}</NavigationGroup>
+    <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="ai" label={t(($) => $.sidebar.ai_team_group)} active={aiTeamNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(aiTeamNav)}</NavigationGroup>
     {collaborationNavigation}
-    <NavigationGroup group="resources" label={t(($) => $.sidebar.resources_group)} active={resourceNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(resourceNav)}</NavigationGroup>
+    <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="resources" label={t(($) => $.sidebar.resources_group)} active={resourceNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(resourceNav)}</NavigationGroup>
   </>;
 }
 
@@ -1047,6 +1013,7 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
   const { state, isCompact } = useSidebar();
   const iconCollapsed = state === "collapsed" && !isCompact;
   const wsId = workspace.id;
+  const chatUnread = useWorkspaceChatUnread(workspace);
   const { data: iterationCapability } = useQuery({ ...iterationCapabilitiesOptions(wsId ?? ""), enabled: !!wsId });
   const { data: triageSettings } = useQuery({ ...triageSettingsOptions(wsId ?? ""), enabled: !!wsId });
   const { data: triageCounts } = useQuery({ ...triageCountsOptions(wsId ?? ""), enabled: !!wsId && triageSettings?.enabled === true });
@@ -1081,7 +1048,7 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
   const isActivePinnedRoute = pinnedItems.some((pin) => pathname === getPinHref(pin));
   const pinned = pinnedItems.length > 0 ? (iconCollapsed ? pinnedItems.map((pin) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
     onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} inMenu />) : (
-    <Collapsible defaultOpen>
+    <Collapsible key="entity-pins" defaultOpen>
       <SidebarGroup className="group/pinned">
         <SidebarGroupLabel render={<CollapsibleTrigger />} data-pin-disclosure
           className="group/trigger cursor-pointer hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
@@ -1099,9 +1066,110 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
     </Collapsible>
   )) : null;
   return <>
-    <SidebarWorkspaceLinks workspace={workspace} workspaceActive inboxUnread={unreadCount} />
-    <WorkspaceLinks workspace={workspace} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
+    {!overflow.simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive inboxUnread={unreadCount} chatUnread={chatUnread} />}
+    <WorkspaceLinks workspace={workspace} chatUnread={chatUnread} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
       iterationEnabled={iterationCapability?.supported === true && iterationCapability.manual === true && iterationCapability.enabled === true}
       triageEnabled={triageSettings?.enabled === true} triageCount={triageCounts?.ready} />
+  </>;
+}
+
+function SimpleNavigation({ workspace, overflow, iterationEnabled, triageEnabled, chatUnread }: {
+  workspace?: Workspace;
+  overflow: SidebarOverflowProps;
+  iterationEnabled?: boolean;
+  triageEnabled?: boolean;
+  chatUnread?: number;
+}) {
+  const { t } = useT("layout");
+  const navigation = useNavigation();
+  const { state, isCompact } = useSidebar();
+  const iconCollapsed = state === "collapsed" && !isCompact;
+  const fullPath = currentPath(navigation);
+  const current = currentSidebarEntry(fullPath, workspace?.slug ?? null);
+  const moreActive = sidebarMoreIsActive(fullPath, workspace?.slug ?? null, overflow.pinnedEntryIds);
+  const moreUnread = !overflow.pinnedEntryIds.includes("chat") && chatUnread !== undefined && chatUnread > 0 ? chatUnread : undefined;
+  const description = moreUnread ? t(($) => $.navigation.chat_unread, { count: moreUnread }) : moreActive ? t(($) => $.navigation.current_page) : undefined;
+  const capabilities = { hasWorkspace: !!workspace, iterationEnabled, triageEnabled };
+  return <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}>
+    {!iconCollapsed && <SidebarGroupLabel>{t(($) => $.navigation.favorites)}</SidebarGroupLabel>}
+    <SidebarGroupContent><SidebarMenu className="gap-0.5">
+      {overflow.pinnedEntryIds.filter((id) => sidebarEntryAvailability(id, capabilities) === "available").map((id) => {
+        if (id === "collaboration") return <SidebarMenuItem key={id}><SidebarMenuButton aria-label={t(($) => $.nav.collaboration)}
+          aria-description={t(($) => $.sidebar.cross_workspace)} tooltip={iconCollapsed ? t(($) => $.nav.collaboration) : undefined}
+          isActive={current === id} aria-current={current === id ? "location" : undefined}
+          className={cn("text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent", iconCollapsed && "mx-auto")}
+          onClick={(event) => overflow.onOpenPanel("collaboration", event.currentTarget)}><UsersRound aria-hidden />{!iconCollapsed && <span>{t(($) => $.nav.collaboration)}</span>}</SidebarMenuButton></SidebarMenuItem>;
+        if (!workspace) return null;
+        if (id === "chat") return <WorkspaceChatLink key={id} workspace={workspace} unread={chatUnread} />;
+        return <NavRow key={id} href={paths.workspace(workspace.slug)[id]()} label={t(($) => $.nav[SIDEBAR_NAVIGATION_ENTRIES[id].labelKey])}
+          scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={current === id} />;
+      })}
+      <SidebarMenuItem><SidebarMenuButton ref={overflow.moreTrigger} aria-label={t(($) => $.navigation.more)} aria-description={description}
+        tooltip={iconCollapsed ? `${t(($) => $.navigation.more)}${description ? ` · ${description}` : ""}` : undefined}
+        aria-current={moreActive ? "location" : undefined} isActive={moreActive} className={iconCollapsed ? "relative mx-auto" : undefined}
+        onClick={(event) => overflow.onOpenPanel("all", event.currentTarget)}><MoreHorizontal aria-hidden />{!iconCollapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.navigation.more)}</span>}
+        {moreUnread && <span className={iconCollapsed ? "absolute right-0 top-0 rounded bg-sidebar px-0.5" : "ml-auto"}><CappedNumberFlow value={moreUnread} animated={false} className="text-caption" /></span>}
+      </SidebarMenuButton></SidebarMenuItem>
+      <SidebarMenuItem><SidebarMenuButton aria-label={t(($) => $.navigation.edit)} tooltip={iconCollapsed ? t(($) => $.navigation.edit) : undefined}
+        className={cn("text-muted-foreground", iconCollapsed && "mx-auto")} onClick={(event) => overflow.onEditNavigation(event.currentTarget)}><SlidersHorizontal aria-hidden />{!iconCollapsed && <span>{t(($) => $.navigation.edit)}</span>}</SidebarMenuButton></SidebarMenuItem>
+    </SidebarMenu></SidebarGroupContent>
+  </SidebarGroup>;
+}
+
+type NavigationSurfacesProps = {
+  workspace: Workspace | null;
+  panel: "all" | "collaboration" | null;
+  setPanel: (panel: "all" | "collaboration" | null) => void;
+  editorOpen: boolean;
+  setEditorOpen: (open: boolean) => void;
+  preferences: ReturnType<typeof useSidebarNavigationPreferences>;
+  compact: boolean;
+  anchor: React.RefObject<HTMLElement | null>;
+  finalFocus: false | (() => HTMLElement | null);
+  onStartCollaboration: () => void;
+  onAccountResume?: () => void;
+};
+
+function NavigationSurfaces(props: NavigationSurfacesProps) {
+  // The popup is outside Sidebar so closing its compact Sheet does not unmount it.
+  // Only an existing workspace gets cache observers; this never issues a request.
+  return props.workspace ? <WorkspaceNavigationSurfaces {...props} workspace={props.workspace} /> : <NavigationSurfacesContent {...props} capabilities={{ hasWorkspace: false }} />;
+}
+function WorkspaceNavigationSurfaces(props: NavigationSurfacesProps & { workspace: Workspace }) {
+  const { data: iteration } = useQuery({ ...iterationCapabilitiesOptions(props.workspace.id), enabled: false });
+  const { data: triage } = useQuery({ ...triageSettingsOptions(props.workspace.id), enabled: false });
+  return <NavigationSurfacesContent {...props} capabilities={{ hasWorkspace: true,
+    iterationEnabled: iteration ? iteration.supported === true && iteration.manual === true && iteration.enabled === true : undefined,
+    triageEnabled: triage ? triage.enabled === true : undefined }} />;
+}
+function NavigationSurfacesContent({ workspace, panel, setPanel, editorOpen, setEditorOpen, preferences, compact, anchor, finalFocus,
+  onStartCollaboration, onAccountResume, capabilities }: NavigationSurfacesProps & { capabilities: SidebarCapabilitySnapshot }) {
+  const { t } = useT("layout");
+  const { t: collaboration } = useT("collaboration");
+  const navigation = useNavigation();
+  const fullPath = currentPath(navigation);
+  const destination = parseAccountPath(fullPath);
+  const current = currentSidebarEntry(fullPath, workspace?.slug ?? null);
+  const entries: SidebarNavigationPanelEntry[] = Object.values(SIDEBAR_NAVIGATION_ENTRIES).flatMap((entry) => {
+    if (entry.id === "collaboration" || panel === "collaboration" || sidebarEntryAvailability(entry.id, capabilities) !== "available") return [];
+    const href = sidebarEntryHref(entry.id, workspace?.slug ?? null);
+    if (!href) return [];
+    const Icon = routeIconForPath(href);
+    return [{ id: entry.id, label: t(($) => $.nav[entry.labelKey]), group: t(($) => $.navigation.groups[entry.group]), href,
+      active: entry.id === current, keywords: entry.keywords, icon: <Icon aria-hidden className="size-4 shrink-0" /> }];
+  });
+  entries.push(...(["current", "participating"] as const).map((view) => ({ id: view,
+    label: view === "current" ? collaboration(($) => $.page.current) : collaboration(($) => $.page.participating),
+    group: t(($) => $.sidebar.cross_workspace), href: accountPath({ view }), active: destination !== null && !destination.administration && destination.view === view,
+    keywords: ["collaboration", view], icon: <UsersRound aria-hidden className="size-4 shrink-0" /> })),
+    { id: "startCollaboration", label: t(($) => $.sidebar.start_collaboration), group: t(($) => $.sidebar.cross_workspace), onSelect: onStartCollaboration, keywords: ["collaboration", "create"], icon: <Plus aria-hidden className="size-4 shrink-0" /> });
+  if (onAccountResume) entries.push({ id: "resumeCollaboration", label: collaboration(($) => $.page.resume), group: t(($) => $.sidebar.cross_workspace),
+    onSelect: onAccountResume, disabled: destination !== null, keywords: ["collaboration", "resume"], icon: <Undo2 aria-hidden className="size-4 shrink-0" /> });
+  return <>
+    <SidebarNavigationPanel open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }} entries={entries} compact={compact} anchor={anchor}
+      title={panel === "collaboration" ? t(($) => $.nav.collaboration) : undefined} finalFocus={finalFocus} />
+    <SidebarNavigationEditor open={editorOpen} onOpenChange={setEditorOpen} pinnedEntryIds={preferences.pinnedEntryIds}
+      onPinnedEntryIdsChange={preferences.setPinnedEntryIds} onReset={preferences.resetPinnedEntryIds} disabled={!preferences.ready} finalFocus={finalFocus}
+      entries={Object.values(SIDEBAR_NAVIGATION_ENTRIES).map((entry) => ({ id: entry.id, label: t(($) => $.nav[entry.labelKey]), availability: sidebarEntryAvailability(entry.id, capabilities) }))} />
   </>;
 }

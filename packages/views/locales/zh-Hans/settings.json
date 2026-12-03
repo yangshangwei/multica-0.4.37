@@ -133,6 +133,10 @@
     "sticky_comment_bar": {
       "title": "固定评论栏",
       "hint": "滚动任务页面时，评论栏始终固定在底部。"
+    },
+    "navigation": {
+      "title": "导航",
+      "hint": "选择精简导航或保留完整目录。常用入口仅在本机按服务器和账号保存。"
     }
   },
   "shortcuts": {

@@ -133,6 +133,10 @@
     "sticky_comment_bar": {
       "title": "Sticky comment bar",
       "hint": "Keep the comment bar pinned to the bottom while scrolling an issue page."
+    },
+    "navigation": {
+      "title": "Navigation",
+      "hint": "Choose simple navigation or keep the full directory. Favorites are saved on this device for this server and account."
     }
   },
   "shortcuts": {
