@@ -5,10 +5,11 @@ import { I18nProvider } from "@multica/core/i18n/react";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
 import { NavigationProvider } from "../../navigation";
 import enCommon from "../../locales/en/common.json";
+import enUi from "../../locales/en/ui.json";
 import enSkills from "../../locales/en/skills.json";
 
 const TEST_RESOURCES = {
-  en: { common: enCommon, skills: enSkills },
+  en: { common: enCommon, skills: enSkills, ui: enUi },
 };
 
 const mockImportSkillArchive = vi.hoisted(() => vi.fn());
@@ -428,6 +429,23 @@ describe("CreateSkillDialog manual presentation", () => {
     if (!card) throw new Error("manual card missing");
     fireEvent.click(card);
   }
+
+  it("preserves the manual draft when using its single maximize control", () => {
+    const { onClose } = renderDialog();
+    openManual();
+    const name = screen.getByLabelText("Name");
+    const description = screen.getByLabelText("Description");
+    fireEvent.change(name, { target: { value: "release-helper" } });
+    fireEvent.change(description, { target: { value: "Review the release.\nReport unresolved checks." } });
+    expect(screen.getAllByRole("button", { name: "Maximize" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Maximize" }));
+    expect(screen.getByLabelText("Description")).toBe(description);
+    expect(description).toHaveValue("Review the release.\nReport unresolved checks.");
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(name).toHaveValue("release-helper");
+    expect(mockCreateSkill).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 
   it("omits config when the presentation is untouched", async () => {
     renderDialog();

@@ -138,14 +138,15 @@ export function TriageBatchDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0 pr-24">
           <DialogTitle>{t(($) => $.batch)}</DialogTitle>
           <DialogDescription>
             {t(($) => $.batch_hint)}{" "}
             {t(($) => $.selected, { count: selection.length })}
           </DialogDescription>
         </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
         {!preview && (
           <>
             <TriageSelect
@@ -169,6 +170,7 @@ export function TriageBatchDialog({
                 aria-label={t(($) => $.reason)}
                 value={reason}
                 maxLength={2000}
+                className="min-h-64 resize-y leading-6 group-data-[maximized=true]/popup:min-h-[50dvh]"
                 onChange={(e) => setReason(e.target.value)}
               />
             )}
@@ -248,7 +250,8 @@ export function TriageBatchDialog({
             {error}
           </p>
         )}
-        <DialogFooter>
+        </div>
+        <DialogFooter className="shrink-0">
           <Button
             variant="outline"
             className={TRIAGE_CONTROL}

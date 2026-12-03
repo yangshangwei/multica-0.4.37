@@ -29,6 +29,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogMaximize,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -113,12 +114,13 @@ export function RuntimeProfilesDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className={cn(
-          "flex max-h-[88vh] flex-col gap-0 overscroll-contain p-0",
+          "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden overscroll-contain p-0",
           intent === "manage" ? "sm:max-w-3xl" : "sm:max-w-2xl",
         )}
         showCloseButton={false}
+        showMaximizeButton={false}
       >
-        <DialogHeader className="border-b px-6 py-5">
+        <DialogHeader className="shrink-0 border-b px-6 py-5">
           <div className="flex items-start justify-between gap-3">
             <DialogTitle className="flex min-w-0 items-center gap-2 text-title-sm">
               <Server
@@ -145,13 +147,14 @@ export function RuntimeProfilesDialog({
                   {t(($) => $.profiles.add_new)}
                 </Button>
               )}
+              <DialogMaximize />
               <DialogClose
                 render={
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    className="shrink-0"
+                    className="shrink-0 max-sm:size-11 pointer-coarse:size-11"
                     aria-label={t(($) => $.profiles.close)}
                   />
                 }
@@ -983,7 +986,7 @@ function ProfileDetailsForm({
             value={values.description}
             onChange={(e) => setField("description", e.target.value)}
             placeholder={t(($) => $.profiles.form.description_placeholder)}
-            className="min-h-16 text-body"
+            className="min-h-40 resize-y text-body leading-6 group-data-[maximized=true]/popup:min-h-64"
           />
         </div>
 

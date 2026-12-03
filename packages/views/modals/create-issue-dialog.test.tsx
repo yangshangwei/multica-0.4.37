@@ -54,12 +54,14 @@ vi.mock("@multica/ui/components/ui/dialog", () => ({
   Dialog: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogContent: ({
     className,
+    maximized,
     children,
   }: {
     className?: string;
+    maximized?: boolean;
     children: ReactNode;
   }) => (
-    <div data-testid="dialog-content" className={className}>
+    <div data-testid="dialog-content" data-maximized={maximized} className={className}>
       {children}
     </div>
   ),
@@ -148,6 +150,7 @@ describe("CreateIssueDialog sizing", () => {
     fireEvent.click(screen.getByRole("button", { name: "expand dialog" }));
     fireEvent.click(screen.getByRole("button", { name: "request assist space" }));
     expect(contentClass()).toContain("size-expanded");
+    expect(screen.getByTestId("dialog-content")).toHaveAttribute("data-maximized", "true");
   });
 
   it("leaves ordinary create outside the isolated source-context path", () => {

@@ -8,5 +8,7 @@
   "sidebar_width": "Sidebar width",
   "sidebar_width_value": "{{width}} pixels",
   "copy_code": "Copy code",
-  "plain_text": "plain text"
+  "plain_text": "plain text",
+  "maximize_popup": "Maximize",
+  "restore_popup": "Restore"
 }

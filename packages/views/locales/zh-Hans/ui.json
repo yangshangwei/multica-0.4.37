@@ -8,5 +8,7 @@
   "sidebar_width": "侧边栏宽度",
   "sidebar_width_value": "{{width}} 像素",
   "copy_code": "复制代码",
-  "plain_text": "纯文本"
+  "plain_text": "纯文本",
+  "maximize_popup": "最大化",
+  "restore_popup": "还原"
 }

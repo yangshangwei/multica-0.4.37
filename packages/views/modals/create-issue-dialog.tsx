@@ -148,6 +148,9 @@ function CreateIssueDialogBody({
       <DialogContent
         finalFocus={false}
         showCloseButton={false}
+        showMaximizeButton={false}
+        maximized={isExpanded}
+        onMaximizedChange={setIsExpanded}
         className={className}
       >
         {mode === "agent" && !scopedIteration ? (

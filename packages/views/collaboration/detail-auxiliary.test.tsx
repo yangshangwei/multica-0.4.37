@@ -35,6 +35,23 @@ function setup(props: Partial<Parameters<typeof CollaborationDetailAuxiliary>[0]
   return <CollaborationDetailAuxiliary scope={collaborationScope(issue.creator.user_id)} issue={issue} destination={destination} {...props} />;
 }
 
+it("keeps the active resource editor and draft when maximizing and restoring the drawer", async () => {
+  const user = userEvent.setup();
+  renderWithI18n(setup());
+  await user.click(within(resources()).getByRole("button", { name: "Attachments" }));
+  const drawer = screen.getByRole("dialog", { name: "Attachments" });
+  const editor = screen.getByRole("textbox", { name: "File note" });
+  await user.type(editor, "Keep this draft while resizing");
+  await user.click(within(drawer).getByRole("button", { name: "Maximize" }));
+  expect(screen.getByRole("dialog", { name: "Attachments" })).toBe(drawer);
+  expect(screen.getByRole("textbox", { name: "File note" })).toBe(editor);
+  expect(editor).toHaveValue("Keep this draft while resizing");
+  await user.click(within(drawer).getByRole("button", { name: "Restore" }));
+  expect(screen.getByRole("textbox", { name: "File note" })).toBe(editor);
+  expect(editor).toHaveValue("Keep this draft while resizing");
+  expect(fileState.mounts).toBe(1);
+});
+
 it("keeps one editor mounted through category switches and close, with inactive content hidden", async () => {
   const user = userEvent.setup();
   renderWithI18n(setup());

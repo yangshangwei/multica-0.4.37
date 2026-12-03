@@ -24,6 +24,7 @@ import { Button } from "@multica/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogMaximize,
   DialogTitle,
 } from "@multica/ui/components/ui/dialog";
 import { toast } from "sonner";
@@ -248,6 +249,7 @@ export function DaemonPanel({
       <DialogContent
         className="flex h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
         showCloseButton={false}
+        showMaximizeButton={false}
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
@@ -258,14 +260,17 @@ export function DaemonPanel({
             </DialogTitle>
             <ContextBadge status={status} runtimeCount={runtimeCount} />
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label={t(($) => $.daemon_logs.close)}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <DialogMaximize />
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label={t(($) => $.daemon_logs.close)}
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
 
         {/* Toolbar */}

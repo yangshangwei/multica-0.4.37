@@ -756,7 +756,7 @@ describe("CreateIssueModal", () => {
     renderModal(<CreateIssueModal onClose={vi.fn()} />);
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-required", "true");
     expect(screen.getByRole("textbox", { name: "Description (optional)" })).not.toHaveAttribute("aria-required", "true");
-    expect(screen.getByRole("button", { name: "Expand" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Maximize" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
@@ -2047,7 +2047,7 @@ describe("CreateIssueModal", () => {
         // DialogContent's own `max-w-[calc(100%-2rem)]` and the card runs
         // edge to edge on a phone.
         expect(className).toContain("!max-w-[calc(100vw-1.5rem)]");
-        expect(className).toContain(isExpanded ? "sm:!max-w-[min(56rem,calc(100vw-1.5rem))]" : "sm:!max-w-[min(42rem,calc(100vw-1.5rem))]");
+        expect(className).toContain(isExpanded ? "sm:!max-w-[calc(100vw-2rem)]" : "sm:!max-w-[min(42rem,calc(100vw-1.5rem))]");
       }
     });
 

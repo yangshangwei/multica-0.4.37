@@ -14,7 +14,7 @@ import type { ConfigureProjectSquadRequest, Project, ProjectExecutionSquad } fro
 import { agentListOptions, memberListOptions, squadListOptions, squadMemberStatusOptions } from "@multica/core/workspace/queries";
 import { Button } from "@multica/ui/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@multica/ui/components/ui/dropdown-menu";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@multica/ui/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetMaximize, SheetTitle, SheetTrigger } from "@multica/ui/components/ui/sheet";
 import { cn } from "@multica/ui/lib/utils";
 import { templateLanguageFor, useSquadTemplates } from "../../agents/create/use-role-templates";
 import { useLocale, useT } from "../../i18n";
@@ -103,14 +103,17 @@ export function ProjectSquadSection({ project }: { project: Project }) {
         </div>
         {defaultWarning && <p role="status" className="mt-2 text-caption text-muted-foreground">{defaultWarning}</p>}
 
-        <SheetContent showCloseButton={false} className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-          <SheetHeader className="shrink-0 gap-2 p-5 pr-12">
+        <SheetContent showCloseButton={false} showMaximizeButton={false} className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+          <SheetHeader className="shrink-0 gap-2 p-5 pr-28">
             <SheetTitle>{t(($) => $.execution_squad.manage)}</SheetTitle>
             <SheetDescription>{t(($) => $.execution_squad.manage_description)}</SheetDescription>
           </SheetHeader>
-          <SheetClose render={<Button size="icon-sm" variant="ghost" className="absolute right-3 top-3" aria-label={tModals(($) => $.common.close)} />}>
-            <X className="size-4" aria-hidden="true" />
-          </SheetClose>
+          <div className="absolute right-3 top-3 flex items-center gap-1">
+            <SheetMaximize />
+            <SheetClose render={<Button size="icon-sm" variant="ghost" className="max-sm:size-11 pointer-coarse:size-11" aria-label={tModals(($) => $.common.close)} />}>
+              <X className="size-4" aria-hidden="true" />
+            </SheetClose>
+          </div>
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5">
             {configs.length > 0 && !adding && <Button size="sm" variant="outline" disabled={configure.isPending} onClick={() => setAdding(true)}>
               <Plus className="size-3.5" aria-hidden="true" />{t(($) => $.execution_squad.add)}

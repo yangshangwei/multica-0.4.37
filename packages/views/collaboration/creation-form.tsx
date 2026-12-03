@@ -64,7 +64,8 @@ export function CollaborationCreationEntry({ scope, sourceWorkspaceId, renderTri
   }}>
     {!hideTrigger && <DialogTrigger ref={trigger} render={renderTrigger?.(t(($) => $.creation.entry)) ??
       <Button className="pointer-coarse:min-h-11 focus-visible:ring-faint-foreground focus-visible:border-faint-foreground">{t(($) => $.creation.entry)}</Button>} />}
-    <DialogContent ref={dialog} showCloseButton={false} data-expanded={expanded}
+    <DialogContent ref={dialog} showCloseButton={false} showMaximizeButton={false} data-expanded={expanded}
+      maximized={expanded} onMaximizedChange={(next) => { explicitlySized.current = true; setSize(next ? "expanded" : "default"); }}
       style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
       finalFocus={returnFocus ? () => returnFocus.current : undefined}
       initialFocus={() => {
@@ -79,7 +80,7 @@ export function CollaborationCreationEntry({ scope, sourceWorkspaceId, renderTri
         });
         return false;
       }}
-      className={`group/collaboration-creation flex w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden bg-background p-0 motion-reduce:animate-none ${expanded ? "h-[calc(100dvh-1.5rem)] max-h-[calc(100dvh-1.5rem)] sm:max-w-4xl" : `${size === "assist" ? "h-[min(600px,90dvh)]" : "h-[min(34rem,90dvh)]"} max-h-[90dvh] sm:max-w-2xl`} ${collaborationFocusWithinClass}`} closeLabel={t(($) => $.creation.close)}>
+      className={`group/collaboration-creation flex w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden bg-background p-0 motion-reduce:animate-none ${size === "assist" ? "h-[min(600px,90dvh)]" : "h-[min(34rem,90dvh)]"} max-h-[90dvh] sm:max-w-2xl ${collaborationFocusWithinClass}`} closeLabel={t(($) => $.creation.close)}>
       <DialogTitle className="sr-only">{t(($) => $.creation.title)}</DialogTitle>
       <DialogDescription className="sr-only">{t(($) => $.creation.help)}</DialogDescription>
       {open && <CollaborationCreationPanel scope={scope} sourceWorkspaceId={sourceWorkspaceId} constrained headerActions={headerActions}

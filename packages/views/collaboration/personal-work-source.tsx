@@ -51,19 +51,21 @@ function PersonalWorkSelection({ issueId, close, onTransfer }: { issueId: string
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const append = (old: string, next: string) => old ? `${old}\n\n${next}` : next;
-  return <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
-    <DialogTitle>{t(($) => $.personalWork.selection)}</DialogTitle>
+  return <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
+    <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.selection)}</DialogTitle>
+    <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-1">
     <p className="text-body text-muted-foreground">{t(($) => $.personalWork.comments)}</p>
     <div className="max-h-48 space-y-2 overflow-y-auto">
       {comments.data?.filter((entry) => entry.type === "comment" && entry.content).map((entry) => <Button key={entry.id} variant="outline" className="h-auto w-full justify-start whitespace-pre-wrap text-left" onClick={() => setSelectedText(personalWorkPlainText(entry.content ?? ""))}>{personalWorkPlainText(entry.content ?? "").slice(0, 240)}</Button>)}
     </div>
-    <Textarea aria-label={t(($) => $.personalWork.incoming)} value={selectedText} onChange={(event) => setSelectedText(event.target.value)} />
+    <Textarea aria-label={t(($) => $.personalWork.incoming)} value={selectedText} onChange={(event) => setSelectedText(event.target.value)} className="min-h-40" />
     <div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={!selectedText.trim()} onClick={() => { setResult(append(result, personalWorkPlainText(selectedText))); setSelectedText(""); }}>{t(($) => $.personalWork.addResult)}</Button><Button variant="secondary" disabled={!selectedText.trim()} onClick={() => { setBasis(append(basis, personalWorkPlainText(selectedText))); setSelectedText(""); }}>{t(($) => $.personalWork.addBasis)}</Button></div>
     {pullRequests.data && pullRequests.data.pull_requests.length > 0 && <fieldset className="space-y-2"><legend className="text-body">{t(($) => $.personalWork.pullRequests)}</legend>{pullRequests.data.pull_requests.map((pr) => <Button key={pr.id} variant="outline" className="h-auto max-w-full whitespace-normal" onClick={() => setBasis(append(basis, `${pr.title}\n${pr.html_url}`))}>{pr.title} #{pr.number}</Button>)}</fieldset>}
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.result)}<Textarea aria-label={t(($) => $.personalWork.result)} value={result} onChange={(event) => setResult(event.target.value)} /></label>
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.basis)}<Textarea aria-label={t(($) => $.personalWork.basis)} value={basis} onChange={(event) => setBasis(event.target.value)} /></label>
+    <label className="block space-y-2 text-body">{t(($) => $.personalWork.result)}<Textarea aria-label={t(($) => $.personalWork.result)} value={result} onChange={(event) => setResult(event.target.value)} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" /></label>
+    <label className="block space-y-2 text-body">{t(($) => $.personalWork.basis)}<Textarea aria-label={t(($) => $.personalWork.basis)} value={basis} onChange={(event) => setBasis(event.target.value)} className="min-h-40 group-data-[maximized=true]/popup:min-h-60" /></label>
     <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.deliveryAudience)}</p>
     {(failed || comments.error || pullRequests.error) && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
-    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={close}>{t(($) => $.personalWork.cancel)}</Button><Button disabled={busy || (!result.trim() && !basis.trim())} onClick={async () => { setBusy(true); setFailed(false); try { await onTransfer(result, basis); } catch { setFailed(true); } finally { setBusy(false); } }}>{t(($) => $.personalWork.bringBack)}</Button></div>
+    </div>
+    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border pt-4"><Button variant="outline" disabled={busy} onClick={close}>{t(($) => $.personalWork.cancel)}</Button><Button disabled={busy || (!result.trim() && !basis.trim())} onClick={async () => { setBusy(true); setFailed(false); try { await onTransfer(result, basis); } catch { setFailed(true); } finally { setBusy(false); } }}>{t(($) => $.personalWork.bringBack)}</Button></div>
   </DialogContent>;
 }

@@ -431,7 +431,7 @@ export function AgentDetailPage({ agentId }: AgentDetailPageProps) {
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
                 <AlertCircle className="h-5 w-5 text-destructive" />
               </div>
-              <DialogHeader className="flex-1 gap-1">
+              <DialogHeader className="flex-1 gap-1 pr-14">
                 <DialogTitle className="text-body font-semibold">
                   {t(($) => $.detail.archive_dialog_title)}
                 </DialogTitle>

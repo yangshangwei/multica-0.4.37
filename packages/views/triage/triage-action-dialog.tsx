@@ -235,13 +235,14 @@ export function TriageActionDialog({
         if (!open && !mutation.isPending) onClose();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0 pr-24">
           <DialogTitle>{t(($) => $[action])}</DialogTitle>
           <DialogDescription>
             {item.issue.identifier} · {item.issue.title}
           </DialogDescription>
         </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
         {accepts && (
           <>
             {action === "accept" && (
@@ -290,6 +291,7 @@ export function TriageActionDialog({
               aria-label={t(($) => $.reason)}
               value={reason}
               maxLength={2000}
+              className="min-h-64 resize-y leading-6 group-data-[maximized=true]/popup:min-h-[50dvh]"
               onChange={(e) => setReason(e.target.value)}
               autoFocus={needsReason}
             />
@@ -326,7 +328,8 @@ export function TriageActionDialog({
             )}
           </div>
         )}
-        <DialogFooter>
+        </div>
+        <DialogFooter className="shrink-0">
           <Button
             variant="outline"
             className={TRIAGE_CONTROL}

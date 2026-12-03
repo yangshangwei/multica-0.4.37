@@ -6,10 +6,14 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { cn } from "@multica/ui/lib/utils"
 import { usePopupVisibility, useScopedPopup } from "./popup-visibility"
 import { Button } from "@multica/ui/components/ui/button"
+import { PopupMaximize, PopupSizeContext, PopupSizeLifecycleContext, usePopupSize, usePopupSizeLifecycle, type PopupSizeProps } from "./popup-size"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   const scope = useScopedPopup(props)
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...scope} />
+  const lifecycle = usePopupSizeLifecycle(props.onOpenChangeComplete)
+  return <PopupSizeLifecycleContext.Provider value={lifecycle.closedCount}>
+    <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...scope} onOpenChangeComplete={lifecycle.onComplete} />
+  </PopupSizeLifecycleContext.Provider>
 }
 
 function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
@@ -37,7 +41,7 @@ function AlertDialogOverlay({
         className
       )}
       {...props}
-      hidden={!visible || props.hidden}
+      {...(!visible ? { hidden: true } : {})}
     />
   )
 }
@@ -45,28 +49,39 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  children,
+  maximized,
+  onMaximizedChange,
+  showMaximizeButton = true,
   ...props
-}: AlertDialogPrimitive.Popup.Props & {
+}: AlertDialogPrimitive.Popup.Props & PopupSizeProps & {
   size?: "default" | "sm"
 }) {
   const visible = usePopupVisibility()
+  const popupSize = usePopupSize({ maximized, onMaximizedChange })
   return (
-    <AlertDialogPortal>
-      <AlertDialogOverlay />
-      <AlertDialogPrimitive.Popup
-        data-slot="alert-dialog-content"
-        data-size={size}
-        className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-surface-raised p-4 text-popover-foreground shadow-[var(--floating-shadow)] ring-1 ring-surface-border duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
-        )}
-        {...props}
-        hidden={!visible || props.hidden}
-        inert={!visible || props.inert}
-        aria-hidden={!visible || props["aria-hidden"]}
-        finalFocus={visible ? props.finalFocus : false}
-      />
-    </AlertDialogPortal>
+    <PopupSizeContext.Provider value={popupSize}>
+      <AlertDialogPortal>
+        <AlertDialogOverlay />
+        <AlertDialogPrimitive.Popup
+          data-slot="alert-dialog-content"
+          data-size={size}
+          data-popup-size=""
+          data-maximized={popupSize.maximized}
+          data-popup-controls={showMaximizeButton ? "single" : undefined}
+          className={cn(
+            "group/popup group/alert-dialog-content fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-raised p-4 text-popover-foreground shadow-[var(--floating-shadow)] ring-1 ring-surface-border duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            className
+          )}
+          {...props}
+          {...(!visible ? { hidden: true, inert: true, "aria-hidden": true } : {})}
+          finalFocus={visible ? props.finalFocus : false}
+        >
+          {children}
+          {showMaximizeButton && <div data-slot="popup-controls" className="absolute top-2 right-2 z-10 flex items-center gap-1"><PopupMaximize /></div>}
+        </AlertDialogPrimitive.Popup>
+      </AlertDialogPortal>
+    </PopupSizeContext.Provider>
   )
 }
 
@@ -78,7 +93,7 @@ function AlertDialogHeader({
     <div
       data-slot="alert-dialog-header"
       className={cn(
-        "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-4 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
+        "grid shrink-0 grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-4 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
         className
       )}
       {...props}
@@ -94,7 +109,7 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-surface-border bg-surface-hover/70 p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t border-surface-border bg-surface-hover/70 p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

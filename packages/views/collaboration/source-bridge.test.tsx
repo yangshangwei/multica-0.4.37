@@ -63,6 +63,21 @@ describe("source collaboration bridge", () => {
     expect(close).toHaveBeenCalledOnce();
     expect(toast.success).not.toHaveBeenCalled();
   });
+  it("maximizes and restores the source workflow without discarding input or dismissing it", async () => {
+    const close = vi.fn(); const user = userEvent.setup();
+    renderWithI18n(<SourceCollaborationActionDialog action={{ issueId: collaborationIssueFixture.id, action: "transfer" }} close={close} />);
+    const dialog = screen.getByRole("dialog");
+    const editor = screen.getByRole("textbox", { name: "Workflow draft" });
+    await user.type(editor, "Draft for the next handler");
+    await user.click(within(dialog).getByRole("button", { name: "Maximize" }));
+    expect(screen.getByRole("textbox", { name: "Workflow draft" })).toBe(editor);
+    await user.click(within(dialog).getByRole("button", { name: "Restore" }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(editor).toHaveValue("Draft for the next handler");
+    expect(close).not.toHaveBeenCalled();
+    expect(state.dismissRequested).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
   it.each(["X", "Escape", "backdrop"])("delegates outer %s dismissal to the embedded workflow", async method => {
     state.holdDismiss = true;
     const close = vi.fn(); const user = userEvent.setup();

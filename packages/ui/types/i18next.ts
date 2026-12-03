@@ -27,6 +27,8 @@ declare global {
       sidebar_width_value: string;
       copy_code: string;
       plain_text: string;
+      maximize_popup: string;
+      restore_popup: string;
     };
   }
 }

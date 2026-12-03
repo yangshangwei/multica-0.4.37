@@ -106,7 +106,8 @@ export function InstructionsEditor({
           defaultValue={value}
           onUpdate={onChange}
           placeholder={t(($) => $.create_dialog.instructions.editor_placeholder)}
-          className="min-h-[160px] max-h-[320px] overflow-y-auto px-3 py-2.5 text-body"
+          aria-label={label}
+          className="min-h-64 px-3 py-2.5 text-body group-data-[maximized=true]/popup:min-h-[50dvh]"
           showBubbleMenu={true}
           disableMentions={true}
         />

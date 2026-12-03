@@ -876,7 +876,7 @@ function SquadDescriptionEditor({
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl">
           {open && (
             <SquadDescriptionEditorBody
               initialValue={value}
@@ -930,6 +930,7 @@ function SquadDescriptionEditorBody({
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
+        aria-label={t(($) => $.description_dialog.title)}
         placeholder={t(($) => $.description_dialog.responsibility_placeholder)}
         rows={6}
         onKeyDown={(e) => {
@@ -940,7 +941,7 @@ function SquadDescriptionEditorBody({
             void commit();
           }
         }}
-        className="w-full resize-none rounded-md border bg-transparent px-3 py-2 text-body outline-none focus-visible:border-input"
+        className="min-h-60 w-full flex-1 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring group-data-[maximized=true]/popup:resize-none"
       />
       <DialogFooter>
         <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>{t(($) => $.description_dialog.cancel)}</Button>

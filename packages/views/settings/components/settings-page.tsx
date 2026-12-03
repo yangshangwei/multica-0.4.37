@@ -7,7 +7,7 @@ import React from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import {
-  Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
+  Sheet, SheetClose, SheetContent, SheetHeader, SheetMaximize, SheetTitle, SheetTrigger,
 } from "@multica/ui/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@multica/ui/components/ui/tabs";
 import { useIsMobile } from "@multica/ui/hooks/use-mobile";
@@ -207,18 +207,18 @@ export function SettingsPage({ extraDesktopTabs }: SettingsPageProps = {}) {
             </SheetTrigger>
             <SheetContent
               side="left"
-              showCloseButton={false}
+              showCloseButton={false} showMaximizeButton={false}
               initialFocus={selectedTabRef}
               aria-describedby={undefined}
               className="gap-0 data-[side=left]:w-full data-[side=left]:max-w-sm"
             >
               <SheetHeader className="flex-row items-center justify-between gap-2">
                 <SheetTitle id={`${navigationId}-title`}>{t(($) => $.page.directory)}</SheetTitle>
-                <SheetClose render={
+                <div className="flex shrink-0 items-center gap-1"><SheetMaximize /><SheetClose render={
                   <Button variant="ghost" size="icon" className="size-11 focus-visible:ring-2 focus-visible:ring-foreground" aria-label={t(($) => $.page.close_directory)} />
                 }>
                   <X className="size-4" aria-hidden="true" />
-                </SheetClose>
+                </SheetClose></div>
               </SheetHeader>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{navList}</div>
             </SheetContent>

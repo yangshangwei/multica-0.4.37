@@ -76,8 +76,9 @@ function PersonalWorkCreation({ scope, issue, close, navigate, onConflict }: { s
   let pending: PersonalWorkCreationDraft[] = [];
   let storageFailed = false;
   try { pending = readPersonalWorkCreations(draftScope); } catch { storageFailed = true; }
-  return <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
-    <DialogTitle>{t(($) => $.personalWork.title)}</DialogTitle>
+  return <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
+    <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.title)}</DialogTitle>
+    <div className="shrink-0 space-y-4">
     {storageFailed && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
     {pending.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
     <label className="block space-y-2 text-body">{t(($) => $.personalWork.workspace)}
@@ -88,8 +89,9 @@ function PersonalWorkCreation({ scope, issue, close, navigate, onConflict }: { s
     </label>
     {workspaces.error && <p role="alert">{t(($) => $.personalWork.failed)} <Button variant="link" onClick={() => void workspaces.refetch()}>{t(($) => $.personalWork.refresh)}</Button></p>}
     {workspaces.isSuccess && workspaces.data.length === 0 && <p role="status">{t(($) => $.personalWork.noWorkspace)}</p>}
-    {workspace && <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} workspace={workspace} locked={pending.length > 0 || storageFailed} navigate={navigate} onConflict={onConflict} /></WorkspaceSlugProvider>}
-    <Button variant="outline" onClick={close}>{t(($) => $.personalWork.cancel)}</Button>
+    </div>
+    {workspace ? <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} workspace={workspace} locked={pending.length > 0 || storageFailed} navigate={navigate} onConflict={onConflict} onCancel={close} /></WorkspaceSlugProvider>
+      : <Button variant="outline" onClick={close}>{t(($) => $.personalWork.cancel)}</Button>}
   </DialogContent>;
 }
 
@@ -105,7 +107,7 @@ function PersonalWorkRecovery({ scope, draft, navigate }: { scope: Collaboration
   return <div className="space-y-2"><p role="status">{t(($) => $.personalWork.unknown)}</p><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void run(true)}>{t(($) => $.personalWork.recover)}</Button><Button variant="outline" disabled={busy} onClick={() => void run(false)}>{t(($) => $.personalWork.retry)}</Button></div>{failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}</div>;
 }
 
-function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate, onConflict }: { scope: CollaborationScope; issue: CollaborationIssue; workspace: Workspace; locked: boolean; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void }) {
+function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; workspace: Workspace; locked: boolean; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
   const { t } = useT("collaboration");
   const client = useQueryClient();
   const agents = useQuery(agentListOptions(workspace.id));
@@ -143,17 +145,22 @@ function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate,
     } finally { sending.current = false; setBusy(false); }
   }
   const disabled = busy || locked || storageError || !selectedAgent || !form.title.trim() || !preview.data || Boolean(preview.error) || preview.isFetching;
-  return <div className="space-y-4">
+  return <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-1">
     <label className="block space-y-2 text-body">{t(($) => $.personalWork.agent)}<Select value={selectedAgent?.id ?? ""} onValueChange={(value) => update({ agentId: value ?? "" })} disabled={locked || busy} items={callable.map((agent) => ({ value: agent.id, label: agent.name }))}><SelectTrigger aria-label={t(($) => $.personalWork.agent)}><SelectValue placeholder={t(($) => $.personalWork.chooseAgent)} /></SelectTrigger><SelectContent>{callable.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>)}</SelectContent></Select></label>
     {agents.isSuccess && members.isSuccess && callable.length === 0 && <p role="status">{t(($) => $.personalWork.noAgent)}</p>}
     <label className="block space-y-2 text-body">{t(($) => $.personalWork.issueTitle)}<Input aria-label={t(($) => $.personalWork.issueTitle)} disabled={locked || busy} value={form.title} onChange={(event) => update({ title: event.target.value })} /></label>
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.requirements)}<Textarea aria-label={t(($) => $.personalWork.requirements)} disabled={locked || busy} value={form.description} onChange={(event) => update({ description: event.target.value })} rows={7} /></label>
+    <label className="block space-y-2 text-body">{t(($) => $.personalWork.requirements)}<Textarea aria-label={t(($) => $.personalWork.requirements)} disabled={locked || busy} value={form.description} onChange={(event) => update({ description: event.target.value })} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" /></label>
     <div className={locked || busy ? "pointer-events-none opacity-60" : ""}><StatusPicker status={form.status} onUpdate={(patch) => { if (!locked && !busy && patch.status) update({ status: patch.status }); }} /></div>
     <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.audience, { workspace: workspace.name })}</p>
     {selectedAgent && <p role="status" className="text-caption text-muted-foreground">{preview.isFetching ? t(($) => $.personalWork.previewLoading) : preview.error ? t(($) => $.personalWork.previewFailed) : preview.data ? preview.data.total_count > 0 ? t(($) => $.personalWork.willRun) : t(($) => $.personalWork.parked) : ""}</p>}
     {(preview.error || agents.error || members.error) && <Button variant="outline" onClick={() => { void preview.refetch(); void agents.refetch(); void members.refetch(); }}>{t(($) => $.personalWork.refresh)}</Button>}
     {storageError && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
     {errorCode && <p role="alert">{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
-    <Button disabled={disabled} onClick={() => void create(errorCode === "active_duplicate_issue")}>{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.confirmDuplicate) : t(($) => $.personalWork.create)}</Button>
+    </div>
+    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border pt-4">
+      <Button variant="outline" onClick={onCancel}>{t(($) => $.personalWork.cancel)}</Button>
+      <Button disabled={disabled} onClick={() => void create(errorCode === "active_duplicate_issue")}>{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.confirmDuplicate) : t(($) => $.personalWork.create)}</Button>
+    </div>
   </div>;
 }

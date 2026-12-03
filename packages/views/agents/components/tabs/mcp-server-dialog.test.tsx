@@ -6,11 +6,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../../../locales/en/common.json";
+import enUi from "../../../locales/en/ui.json";
 import enAgents from "../../../locales/en/agents.json";
 import type { ManagedMcpServer } from "./mcp-config-model";
 import { McpServerDialog } from "./mcp-server-dialog";
 
-const TEST_RESOURCES = { en: { common: enCommon, agents: enAgents } };
+const TEST_RESOURCES = { en: { common: enCommon, agents: enAgents, ui: enUi } };
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
@@ -170,6 +171,13 @@ describe("McpServerDialog", () => {
     });
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Invalid JSON");
+    const jsonInput = screen.getByLabelText("MCP server JSON configuration");
+    await user.click(screen.getByRole("button", { name: "Maximize" }));
+    expect(screen.getByLabelText("MCP server JSON configuration")).toBe(jsonInput);
+    expect(jsonInput).toHaveValue("{invalid");
+    expect(screen.getByRole("alert")).toHaveTextContent("Invalid JSON");
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onSave).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("tab", { name: "Visual editor" }));
 

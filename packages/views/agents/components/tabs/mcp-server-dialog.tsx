@@ -403,8 +403,8 @@ export function McpServerDialog({
 
   return (
     <Dialog open={open && active} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent finalFocus={active ? finalFocus : false} className="flex max-h-[88vh] flex-col gap-0 overscroll-contain p-0 sm:max-w-2xl [&_[data-slot=dialog-close]]:top-5 [&_[data-slot=dialog-close]]:right-5 pointer-coarse:[&_[data-slot=button]]:min-h-11 pointer-coarse:[&_[data-slot=button]]:min-w-11 pointer-coarse:[&_[data-slot=input]]:min-h-11 pointer-coarse:[&_[role=tab]]:min-h-11 pointer-coarse:[&_[data-slot=tabs-list]]:h-auto pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
-            <DialogHeader className="shrink-0 border-b border-surface-border px-6 py-6 pr-14 sm:px-8 sm:pr-16">
+      <DialogContent finalFocus={active ? finalFocus : false} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden overscroll-contain p-0 sm:max-w-2xl pointer-coarse:[&_[data-slot=button]]:min-h-11 pointer-coarse:[&_[data-slot=button]]:min-w-11 pointer-coarse:[&_[data-slot=input]]:min-h-11 pointer-coarse:[&_[role=tab]]:min-h-11 pointer-coarse:[&_[data-slot=tabs-list]]:h-auto pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11">
+            <DialogHeader className="shrink-0 border-b border-surface-border px-6 py-6 pr-28 sm:px-8 sm:pr-28">
               <DialogTitle>
                 {replacementMode
                   ? t(($) => $.tab_body.mcp_config.dialog_replace_title, {
@@ -661,7 +661,7 @@ export function McpServerDialog({
                           autoComplete="off"
                           spellCheck={false}
                           rows={14}
-                          className="min-h-72 resize-none font-mono text-caption leading-5 aria-invalid:border-input aria-invalid:ring-0"
+                          className="min-h-80 resize-y font-mono text-body leading-6 group-data-[maximized=true]/popup:min-h-[50dvh] aria-invalid:border-input aria-invalid:ring-0"
                           value={jsonText}
                           onChange={(event) => setJsonText(event.target.value)}
                           aria-invalid={jsonErrorMessage ? true : undefined}

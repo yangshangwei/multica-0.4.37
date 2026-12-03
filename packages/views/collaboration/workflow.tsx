@@ -48,10 +48,10 @@ type RepairObservation = Pick<CollaborationInformationRepairContext, "context_ve
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, embedded = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
-  embedded?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
+  embedded?: boolean; constrained?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
   const { t } = useT("collaboration");
   const labels = useCollaborationLabels();
@@ -190,7 +190,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         apply.mutate({ draft, recovery: true });
       }}>{t(($) => $.workflow.recover)}</Button>)}</div>}
   </>;
-  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} resultFromWork={resultFromWork} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} feedback={feedback}
+  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} resultFromWork={resultFromWork} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} constrained={!embedded || constrained} feedback={feedback}
     discussion={discussion} onViewDiscussion={!embedded && discussion ? () => {
       if (busy) return;
       discussionNavigation.current = discussion.onView;
@@ -216,8 +216,8 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>;
-  return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className="space-y-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <div className="@container/workflow min-w-0 rounded-lg border border-surface-border bg-muted/50">
+  return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+    <div className="@container/workflow min-w-0 shrink-0 rounded-lg border border-surface-border bg-muted/50">
       <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
         {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
@@ -259,7 +259,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       <DialogContent ref={dialog} keepMounted={formOpen} hidden={reviewingDiscussion} inert={reviewingDiscussion} showCloseButton={!busy} closeLabel={t(($) => $.creation.close)}
         initialFocus={() => dialog.current?.querySelector<HTMLElement>("[data-workflow-heading]") ?? false}
         finalFocus={() => reviewingDiscussion ? false : trigger.current?.isConnected && !trigger.current.matches(':disabled, [aria-disabled="true"]') ? trigger.current : section.current?.querySelector<HTMLElement>("[data-workflow-recovery]") ?? section.current}
-        className={`max-h-[90dvh] overflow-y-auto overscroll-contain ${selected && statusOnlyActions.has(selected) ? "sm:max-w-md" : "sm:max-w-2xl"} pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11`}>
+        className={`flex max-h-[90dvh] flex-col overflow-hidden ${selected && statusOnlyActions.has(selected) ? "sm:max-w-md" : "sm:max-w-2xl"} pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11`}>
         {form}
         {discardConfirmation}
       </DialogContent>
@@ -267,9 +267,9 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   </section>;
 }
 
-function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, resultFromWork, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {
+function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, constrained, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, resultFromWork, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {
   scope: CollaborationScope; issue: CollaborationIssue; action: ActionName; initialStatus?: string; restoredAction?: CollaborationAction; locked: boolean;
-  opening: unknown; busy: boolean; modal: boolean; feedback: ReactNode; onBusyChange: (busy: boolean) => void; onInput: () => void;
+  opening: unknown; busy: boolean; modal: boolean; constrained: boolean; feedback: ReactNode; onBusyChange: (busy: boolean) => void; onInput: () => void;
   submit: (intent: CollaborationActionIntent, baseline: CollaborationIssue) => Promise<void>; close: () => void;
   startWork?: boolean; resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void;
   discussion?: CollaborationDiscussionSummary; onViewDiscussion?: () => void; authorizationRequired: boolean;
@@ -475,7 +475,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
   const resultField = needsResult && <div className="space-y-2"><label htmlFor={`${fieldId}-result`} className="text-body">{selfComplete ? t(($) => $.delivery.completionNote) : t(($) => $.delivery.result)}</label>{selfComplete && requiredMark}
     <Textarea ref={resultInput} id={`${fieldId}-result`} value={result.form.content} required disabled={resultLocked} aria-invalid={showMissingNote || resultTooLong || undefined}
       aria-describedby={[!selfComplete && `${fieldId}-result-hint`, showMissingNote && `${fieldId}-result-required`, resultTooLong && `${fieldId}-result-limit`].filter(Boolean).join(" ") || undefined}
-      onChange={(event) => result.update({ content: event.target.value })} className="min-h-28" />
+      onChange={(event) => result.update({ content: event.target.value })} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" />
     {showMissingNote && <p id={`${fieldId}-result-required`} role="alert" className="text-caption text-destructive">{t(($) => $.delivery.enterCompletionNote)}</p>}
     {resultTooLong && <p id={`${fieldId}-result-limit`} role="alert" className="text-caption text-destructive">{selfComplete ? t(($) => $.delivery.noteTooLong) : t(($) => $.delivery.tooLong)}</p>}
   </div>;
@@ -502,11 +502,14 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       catch { setRetirementFailed(true); return; }
     }
     void submit(intent(), baseline);
-  }} className="min-w-0 space-y-4">
+  }} className={`min-w-0 ${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"}`}>
+    <div className="shrink-0 space-y-2">
     {modal ? <>
-      <DialogTitle ref={heading} tabIndex={-1} data-workflow-heading className="pr-10 outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</DialogTitle>
+      <DialogTitle ref={heading} tabIndex={-1} data-workflow-heading className="pr-24 outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</DialogTitle>
       <DialogDescription className="[overflow-wrap:anywhere]">{issue.title}</DialogDescription>
     </> : <h3 ref={heading} tabIndex={-1} data-workflow-heading className="rounded-sm text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{formLabel}</h3>}
+    </div>
+    <div className={`min-w-0 space-y-4 ${constrained ? "-m-1 min-h-0 flex-1 overflow-y-auto overscroll-contain p-1" : ""}`}>
     {action === "submit_acceptance" && <p className="text-body text-muted-foreground">{t(($) => $.workflow.submitPurpose, { name: issue.creator.name })}</p>}
     {action === "return_acceptance" && <p className="text-body text-muted-foreground">{t(($) => $.workflow.returnPurpose)}</p>}
     {action === "request_information" && <p className="text-body text-muted-foreground">{t(($) => $.workflow.informationPurpose)}</p>}
@@ -572,7 +575,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       </div>}
       {["transfer", "request_information", "return_information", "repair_information", "return_acceptance"].includes(action) && <div className="space-y-2"><label htmlFor={`${fieldId}-note`} className="text-body">{action === "return_acceptance" ? t(($) => $.delivery.revisionReason) : action === "repair_information" ? t(($) => $.information.repair.reason) : simpleInformation ? t(($) => $.information.metadata.requestNote) : informationReasonRequired ? t(($) => $.information.metadata.reason) : t(($) => $.workflow.note)}</label>{action === "request_information" && informationReasonRequired && requiredMark}
         <Textarea id={`${fieldId}-note`} required={action === "return_acceptance" || informationReasonRequired} aria-invalid={reasonTooLong || informationReasonInvalid || undefined}
-          aria-describedby={[simpleInformation ? `${fieldId}-information-note-hint` : "", informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} />
+          aria-describedby={[simpleInformation ? `${fieldId}-information-note-hint` : "", informationRequest ? `${fieldId}-request` : "", reasonTooLong ? `${fieldId}-note-limit` : "", informationReasonInvalid ? `${fieldId}-note-invalid` : ""].filter(Boolean).join(" ") || undefined} value={note} onChange={(event) => setNote(event.target.value)} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" />
         {simpleInformation && <p id={`${fieldId}-information-note-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.metadata.requestNoteHint)}</p>}
         {reasonTooLong && <p id={`${fieldId}-note-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.memory.tooLong, { max: 65_536 })}</p>}
         {informationReasonInvalid && <p id={`${fieldId}-note-invalid`} role="alert" className="text-caption text-destructive">{t(($) => $.information.metadata.invalidText)}</p>}
@@ -585,7 +588,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {!selfComplete && resultField}
         {(!selfComplete || hasRestoredBasis || result.form.basis) && <div className="space-y-2"><label htmlFor={`${fieldId}-basis`} className="text-body">{t(($) => $.delivery.basis)}</label>
           <Textarea id={`${fieldId}-basis`} value={result.form.basis ?? ""} required={!selfComplete} disabled={resultLocked} aria-invalid={basisTooLong || undefined} aria-describedby={basisTooLong ? `${fieldId}-basis-limit` : undefined}
-            onChange={(event) => result.update({ basis: event.target.value })} className="min-h-24" />
+            onChange={(event) => result.update({ basis: event.target.value })} className="min-h-40 group-data-[maximized=true]/popup:min-h-60" />
           {basisTooLong && <p id={`${fieldId}-basis-limit`} role="alert" className="text-caption text-destructive">{t(($) => $.delivery.tooLong)}</p>}
         </div>}
         {preparationBlocked && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.delivery.preparationBlocked)}</p>}
@@ -603,7 +606,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       </>}
       {action === "edit" && <>
         <div className="space-y-2"><label htmlFor={`${fieldId}-title`} className="text-body">{t(($) => $.workflow.titleLabel)}</label><Input id={`${fieldId}-title`} value={title} onChange={(event) => setTitle(event.target.value)} className="pointer-coarse:min-h-11" /></div>
-        <div className="space-y-2"><label htmlFor={`${fieldId}-body`} className="text-body">{t(($) => $.workflow.descriptionLabel)}</label><Textarea id={`${fieldId}-body`} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
+        <div className="space-y-2"><label htmlFor={`${fieldId}-body`} className="text-body">{t(($) => $.workflow.descriptionLabel)}</label><Textarea id={`${fieldId}-body`} value={description} onChange={(event) => setDescription(event.target.value)} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" /></div>
         <div className="flex flex-wrap gap-4"><div className="space-y-2"><label htmlFor={`${fieldId}-start`} className="text-body">{t(($) => $.workflow.startDate)}</label><Input type="date" id={`${fieldId}-start`} value={startDate} onChange={(event) => setStartDate(event.target.value)} className="pointer-coarse:min-h-11" /></div><div className="space-y-2"><label htmlFor={`${fieldId}-due`} className="text-body">{t(($) => $.workflow.dueDate)}</label><Input type="date" id={`${fieldId}-due`} value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="pointer-coarse:min-h-11" /></div></div>
         <div className="space-y-2"><label htmlFor={`${fieldId}-priority`} className="text-body">{t(($) => $.workflow.priority)}</label><select id={`${fieldId}-priority`} value={priority} onChange={(event) => setPriority(event.target.value)} className="block min-h-11 max-w-full rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {(["none", "low", "medium", "high", "urgent"] as const).map((value) => <option key={value} value={value}>{t(($) => $.priorities[value])}</option>)}
@@ -642,7 +645,8 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         if (iterationId) setIterationRevision(sourceOptions?.iterations.find((item) => item.id === iterationId)?.revision);
       }}>{t(($) => $.fields.useCurrentVersion)}</Button></div>}
     {informationMissing.length > 0 && <p id={`${fieldId}-information-missing`} role="status" className="text-caption text-muted-foreground">{t(($) => $.information.metadata.completeFields, { fields: new Intl.ListFormat(locale).format(informationMissing) })}</p>}
-    <div className={`flex flex-wrap gap-2 ${compactStatusForm ? "justify-end pt-2" : ""}`}>
+    </div>
+    <div className={`flex shrink-0 flex-wrap gap-2 ${constrained ? "border-t border-border pt-4" : ""} ${compactStatusForm ? "justify-end pt-2" : ""}`}>
       {compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="min-h-9 pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}
       <Button disabled={!ready} type="submit" aria-describedby={informationMissing.length > 0 ? `${fieldId}-information-missing` : undefined} className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11">{selfComplete ? t(($) => $.delivery.completeTask) : action === "request_information" ? t(($) => $.workflow.sendInformationRequest) : action === "return_information" ? t(($) => $.workflow.submitInformation) : needsResult || deciding || startWork ? formLabel : t(($) => $.workflow.confirm)}</Button>
       {!compactStatusForm && <Button disabled={busy} type="button" variant="ghost" onClick={close} className="pointer-coarse:min-h-11">{t(($) => $.workflow.dismiss)}</Button>}

@@ -34,6 +34,7 @@ import { cacheSkillResponse as seedAfterCreate } from "@multica/core/workspace/q
 import {
   Dialog,
   DialogContent,
+  DialogMaximize,
   DialogTitle,
 } from "@multica/ui/components/ui/dialog";
 import {
@@ -212,8 +213,8 @@ function ManualForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t(($) => $.create.manual.description_placeholder)}
-            rows={3}
-            className="resize-none"
+            rows={6}
+            className="min-h-64 resize-y leading-6 group-data-[maximized=true]/popup:min-h-[50dvh]"
           />
         </div>
 
@@ -873,15 +874,17 @@ export function CreateSkillDialog({
         ref={dialogContentRef}
         keepMounted
         showCloseButton={false}
+        showMaximizeButton={false}
         finalFocus={finalFocus ? () => active && closed.current ? finalFocus() : false : undefined}
         className={cn(
           "flex flex-col gap-0 overflow-hidden p-0",
-          "!transition-all !duration-300 !ease-out",
+          "transition-[height,max-width] duration-200 motion-reduce:transition-none",
           fromTemplate
             ? "!h-[min(720px,85dvh)] !max-w-4xl !w-[calc(100%-2rem)]"
             : wide
               ? "!h-[min(600px,85vh)] !max-w-2xl !w-[calc(100%-2rem)]"
-              : "!h-auto !max-h-[85vh] !max-w-md !w-[calc(100%-2rem)]",
+              : "!h-auto !max-h-[calc(100dvh-2rem)] !w-[calc(100%-2rem)]",
+          !fromTemplate && !wide && (method === "manual" ? "!max-w-2xl" : "!max-w-md"),
         )}
       >
         {/* Header */}
@@ -918,22 +921,25 @@ export function CreateSkillDialog({
               </p>
             </div>
           </div>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  disabled={templateSession.busy}
-                  className="rounded-sm p-1 text-faint-foreground transition-colors hover:bg-accent/60 hover:text-muted-foreground"
-                  aria-label={t(($) => $.create.close_aria)}
-                >
-                  <XIcon className="h-3.5 w-3.5" />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">{t(($) => $.create.close)}</TooltipContent>
-          </Tooltip>
+          <div className="flex shrink-0 items-center gap-1">
+            <DialogMaximize />
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={requestClose}
+                    disabled={templateSession.busy}
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-sm text-faint-foreground transition-colors hover:bg-accent/60 hover:text-muted-foreground max-sm:size-11 pointer-coarse:size-11"
+                    aria-label={t(($) => $.create.close_aria)}
+                  >
+                    <XIcon className="h-3.5 w-3.5" />
+                  </button>
+                }
+              />
+              <TooltipContent side="bottom">{t(($) => $.create.close)}</TooltipContent>
+            </Tooltip>
+          </div>
         </div>
 
         {/* Hidden pickers stay mounted so the chooser click can open them

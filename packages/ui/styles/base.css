@@ -30,6 +30,46 @@
   bottom: calc(var(--chat-launcher-clearance) + var(--chat-launcher-inset));
 }
 
+/* Popup sizing is shared by dialogs, sheets and confirmation dialogs. The
+ * important base-layer declarations beat legacy important size utilities only
+ * while maximized. Never set display here: retained Base UI portals own hidden. */
+@layer base {
+  [data-popup-size] {
+    -webkit-app-region: no-drag;
+  }
+
+  [data-popup-size][data-maximized="true"] {
+    inset: 1rem !important;
+    width: calc(100dvw - 2rem) !important;
+    max-width: calc(100dvw - 2rem) !important;
+    min-width: 0 !important;
+    height: calc(100dvh - 2rem) !important;
+    max-height: calc(100dvh - 2rem) !important;
+    min-height: 0 !important;
+    translate: none !important;
+    transform: none !important;
+  }
+}
+
+/* Reserve space only for built-in controls. Custom headers arrange their own
+ * controls, and visually hidden titles must retain their accessible-only box. */
+[data-popup-controls="single"] { --popup-controls-width: 2.5rem; }
+[data-popup-controls="both"] { --popup-controls-width: 4.5rem; }
+[data-popup-controls] > :is(
+  [data-slot="dialog-header"], [data-slot="dialog-title"],
+  [data-slot="sheet-header"], [data-slot="sheet-title"],
+  [data-slot="alert-dialog-header"], [data-slot="alert-dialog-title"]
+):not(.sr-only) {
+  min-height: var(--popup-controls-height, 1.75rem);
+  padding-inline-end: var(--popup-controls-width);
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  [data-popup-controls] { --popup-controls-height: 2.75rem; }
+  [data-popup-controls="single"] { --popup-controls-width: 3.5rem; }
+  [data-popup-controls="both"] { --popup-controls-width: 6.5rem; }
+}
+
 /* Shiki dual themes: CSS-only light/dark switching via CSS variables */
 /* @see https://shiki.style/guide/dual-themes */
 .shiki,

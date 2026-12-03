@@ -827,6 +827,7 @@ export function AgentCreatePanel({
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
+                  aria-pressed={isExpanded}
               title={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
               aria-label={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
               className="flex size-8 items-center justify-center rounded-sm opacity-70 max-sm:size-11 pointer-coarse:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-100 hover:bg-accent/60 transition-all cursor-pointer"

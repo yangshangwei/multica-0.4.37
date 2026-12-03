@@ -44,10 +44,10 @@ export function CollaborationAttachmentList({ scope, issueId, files, active = tr
     </li>)}</ul>
     {download.error && <CollaborationAttachmentFailure error={download.error} />}
     <Dialog open={active && preview !== null} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
-      {preview && <DialogContent finalFocus={active ? undefined : false} className="flex max-h-[90dvh] flex-col overflow-y-auto sm:max-w-4xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11" closeLabel={t(($) => $.attachments.close)}>
-        <DialogTitle className="pr-8 [overflow-wrap:anywhere] pointer-coarse:pr-11">{preview.name}</DialogTitle>
-        <DialogDescription>{t(($) => $.attachments.size, { size: preview.size_bytes.toLocaleString() })}</DialogDescription>
-        <AttachmentPreview key={preview.id} scope={scope} issueId={issueId} file={preview} />
+      {preview && <DialogContent finalFocus={active ? undefined : false} className="group/collaboration-preview flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-4xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11" closeLabel={t(($) => $.attachments.close)}>
+        <div className="shrink-0 space-y-2 pr-24"><DialogTitle className="[overflow-wrap:anywhere]">{preview.name}</DialogTitle>
+          <DialogDescription>{t(($) => $.attachments.size, { size: preview.size_bytes.toLocaleString() })}</DialogDescription></div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain"><AttachmentPreview key={preview.id} scope={scope} issueId={issueId} file={preview} /></div>
       </DialogContent>}
     </Dialog>
   </>;
@@ -77,12 +77,12 @@ function AttachmentPreview({ scope, issueId, file }: { scope: CollaborationScope
   if (query.error) return <CollaborationAttachmentFailure error={query.error} />;
   const content = query.data?.content ?? "";
   switch (kind) {
-    case "html": return <HtmlPreviewBody source={{ kind: "inline", html: content }} title={file.name} className="h-[60dvh] w-full" />;
+    case "html": return <HtmlPreviewBody source={{ kind: "inline", html: content }} title={file.name} className="h-[60dvh] min-h-0 w-full group-data-[maximized=true]/collaboration-preview:h-auto group-data-[maximized=true]/collaboration-preview:flex-1" />;
     case "markdown": return <div className="min-h-0 overflow-auto"><RichContent content={content} resourcePolicy="restricted" /></div>;
     case "text": return <pre className="min-h-0 max-w-full overflow-auto whitespace-pre-wrap rounded-md bg-muted p-4 text-body [overflow-wrap:anywhere]">{content}</pre>;
-    case "image": return objectUrl ? <img src={objectUrl} alt={file.name} className="max-h-[65dvh] max-w-full object-contain" /> : null;
+    case "image": return objectUrl ? <img src={objectUrl} alt={file.name} className="min-h-0 max-h-[65dvh] max-w-full object-contain group-data-[maximized=true]/collaboration-preview:max-h-full" /> : null;
     case "audio": return objectUrl ? <audio controls src={objectUrl} aria-label={file.name} className="w-full" /> : null;
-    case "video": return objectUrl ? <video controls src={objectUrl} aria-label={file.name} className="max-h-[65dvh] max-w-full" /> : null;
+    case "video": return objectUrl ? <video controls src={objectUrl} aria-label={file.name} className="min-h-0 max-h-[65dvh] max-w-full group-data-[maximized=true]/collaboration-preview:max-h-full" /> : null;
     default: return <p>{t(($) => $.attachments.previewUnavailable)}</p>;
   }
 }

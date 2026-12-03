@@ -328,7 +328,7 @@ export function TriageCreateDialog({
         closeLabel={t(($) => $.close)}
         className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-2xl pointer-coarse:[&_[data-slot=dialog-close]]:min-h-11 pointer-coarse:[&_[data-slot=dialog-close]]:min-w-11"
       >
-        <DialogHeader className="shrink-0 pr-10">
+        <DialogHeader className="shrink-0 pr-24">
           <DialogTitle>{t(($) => $.create)}</DialogTitle>
           <DialogDescription>{t(($) => $.create_hint)}</DialogDescription>
         </DialogHeader>
@@ -387,7 +387,7 @@ export function TriageCreateDialog({
               aria-describedby={fieldErrors.description ? "triage-create-description-error" : undefined}
               aria-invalid={fieldErrors.description ? true : undefined}
               placeholder={t(($) => $.description_placeholder)}
-              className="min-h-32 rounded-lg border border-input p-2.5 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+              className="min-h-64 rounded-lg border border-input p-2.5 group-data-[maximized=true]/popup:min-h-[50dvh] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive"
               onUploadingChange={setUploading}
               onUploadFile={async (file) => {
                 const result = await uploadWithToast(file);
