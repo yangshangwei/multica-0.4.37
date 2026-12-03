@@ -1050,3 +1050,25 @@ D1–D5 implemented; feature Web/Electron journeys passed. Final static, 14,459 
 ### Next Steps
 
 - Broader repository Go validation requires trusted TMPDIR/GOTMPDIR; installed Main/installer remains outside scope
+
+
+## Session 212: 协作空间欢迎空状态
+<!-- trellis-session: v=2 fp=fe4e08afdf8ba09f -->
+
+**Date**: 2026-12-03
+**Task**: 协作空间欢迎空状态
+**Branch**: `main`
+
+### Summary
+
+Implemented three contextual welcome states with inline guide and illustrative collaboration case, preserving protected list/detail recovery and active creation dialogs. Focused tests, typecheck, lint and bilingual responsive browser verification passed; native Electron/live backend not run.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5d84f88d1` | feat(collaboration): make empty views useful before work arrives |
+
+### Status
+
+[OK] **Completed**
