@@ -1,0 +1,43 @@
+{
+  "original": "http://localhost:18616",
+  "alternate": "http://127.0.0.1:18616",
+  "user": "c47d29a8-d70a-411f-8de5-97697aa0f552",
+  "owners": [
+    "[\"http://localhost:18616\",\"c47d29a8-d70a-411f-8de5-97697aa0f552\"]",
+    "[\"http://localhost:18616\",\"7de9d56f-6026-4ca3-9a37-8bd37afbf1e9\"]",
+    "[\"http://127.0.0.1:18616\",\"c47d29a8-d70a-411f-8de5-97697aa0f552\"]"
+  ],
+  "preferences": {
+    "[\"http://localhost:18616\",\"c47d29a8-d70a-411f-8de5-97697aa0f552\"]": {
+      "mode": "simple",
+      "pinnedEntryIds": [
+        "chat",
+        "myIssues",
+        "agents",
+        "collaboration",
+        "mcp"
+      ]
+    },
+    "[\"http://localhost:18616\",\"7de9d56f-6026-4ca3-9a37-8bd37afbf1e9\"]": {
+      "mode": "full",
+      "pinnedEntryIds": [
+        "chat",
+        "myIssues",
+        "projects",
+        "agents",
+        "collaboration"
+      ]
+    },
+    "[\"http://127.0.0.1:18616\",\"c47d29a8-d70a-411f-8de5-97697aa0f552\"]": {
+      "mode": "simple",
+      "pinnedEntryIds": [
+        "chat",
+        "myIssues",
+        "projects",
+        "agents",
+        "collaboration"
+      ]
+    }
+  },
+  "mechanism": "same profile configured endpoint restart"
+}

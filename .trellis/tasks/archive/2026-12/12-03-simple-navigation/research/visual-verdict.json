@@ -1,0 +1,11 @@
+{
+  "score": 94,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [],
+  "suggestions": [],
+  "reasoning": "Production Web and native screenshots retain the established sidebar design; native 450\u00d7500 CSS px editor scrolls its body with close/reset controls reachable. Geometry and focus assertions passed. Reference is existing production UI, not a pixel-matched prototype.",
+  "next_actions": [],
+  "reference": "e2e-r3/sidebar-icon-rail-* existing full mode captures",
+  "generated": "e2e-r3/sidebar-display-mode-* captures"
+}

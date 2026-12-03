@@ -1,0 +1,6 @@
+{"file": "CLAUDE.md", "reason": "Repository contract"}
+{"file": ".trellis/spec/core/frontend/global-scope-navigation.md", "reason": "Navigation, ownership and focus invariants"}
+{"file": ".trellis/spec/views/frontend/component-guidelines.md", "reason": "Shared component patterns"}
+{"file": ".trellis/spec/web/frontend/e2e-run-environment.md", "reason": "Production web and native test setup"}
+{"file": "apps/docs/content/docs/developers/conventions.mdx", "reason": "Terminology"}
+{"file": "apps/docs/content/docs/developers/conventions.zh.mdx", "reason": "Chinese product copy"}

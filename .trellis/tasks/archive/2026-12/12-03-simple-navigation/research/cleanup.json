@@ -1,0 +1,16 @@
+{
+  "allocation": "check-20261203070155-20853",
+  "stopped": [
+    "web launcher74864/listener74965",
+    "desktop renderer33569",
+    "api launcher33086/listener33112"
+  ],
+  "ports_verified_closed": [
+    13536,
+    5710,
+    18616
+  ],
+  "database": "retained for evidence and registry TTL",
+  "unrelated_services": "not stopped",
+  "log": "/Users/artisan/.multica/simple-navigation-20261203/cleanup.log"
+}

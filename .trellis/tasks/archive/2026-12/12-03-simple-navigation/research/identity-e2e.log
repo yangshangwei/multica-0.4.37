@@ -1,0 +1,14 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+Running 2 tests using 1 worker
+
+(node:27624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+  ✓  1 [chromium] › e2e/sidebar-navigation-identity.spec.ts:93:3 › Web navigation choices survive logout and isolate a second account (4.1s)
+  ✓  2 [chromium] › e2e/sidebar-navigation-identity.spec.ts:93:3 › Desktop navigation choices survive logout and isolate a second account (7.5s)
+
+  2 passed (13.1s)

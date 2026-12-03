@@ -1,0 +1,25 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+Running 8 tests using 1 worker
+
+(node:75152) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:75152) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+  ✓  1 [chromium] › e2e/global-scope-navigation.spec.ts:207:3 › Web sidebar disclosure and navigation history preserve collaboration filters and scroll positions (22.2s)
+  ✓  2 [chromium] › e2e/global-scope-navigation.spec.ts:207:3 › Desktop sidebar disclosure and navigation history preserve collaboration filters and scroll positions (18.8s)
+  ✓  3 [chromium] › e2e/sidebar-display-mode.spec.ts:91:3 › Web simple navigation preserves work, favorites, discovery and compact focus (10.7s)
+  ✓  4 [chromium] › e2e/sidebar-display-mode.spec.ts:91:3 › Desktop simple navigation preserves work, favorites, discovery and compact focus (10.8s)
+  ✓  5 [chromium] › e2e/sidebar-icon-rail.spec.ts:274:3 › Web collapsed sidebar keeps common icons, overflow navigation and restored width (11.6s)
+  ✓  6 [chromium] › e2e/sidebar-icon-rail.spec.ts:274:3 › Desktop collapsed sidebar keeps common icons, overflow navigation and restored width (11.7s)
+(node:75390) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:75390) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+  ✓  7 [chromium] › e2e/settings-preferences.spec.ts:59:1 › grouped settings remain reachable from the sidebar and floating chat survives navigation and reload (5.4s)
+  ✓  8 [chromium] › e2e/settings-preferences.spec.ts:110:1 › hidden manual issue fields persist and remain usable through the overflow menu (7.6s)
+
+  8 passed (1.7m)

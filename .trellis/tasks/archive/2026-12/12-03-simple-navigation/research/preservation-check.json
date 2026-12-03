@@ -1,0 +1,7 @@
+{
+  "unrelated_files_checked": 454,
+  "changed_since_precommit": [],
+  "staged_before": [],
+  "staged_after": [],
+  "note": "Only explicit task files committed. Changes by concurrent sessions are not reverted."
+}

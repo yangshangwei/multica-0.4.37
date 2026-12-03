@@ -1,0 +1,31 @@
+{
+  "platform": "Web",
+  "userIds": [
+    "8af3952a-f2e2-4f66-82ea-a5f014ac0ac2",
+    "e6ed1169-3775-42d4-a6b1-8c499a1b4e3f"
+  ],
+  "preferences": {
+    "[\"http://localhost:18616\",\"8af3952a-f2e2-4f66-82ea-a5f014ac0ac2\"]": {
+      "mode": "simple",
+      "pinnedEntryIds": [
+        "chat",
+        "myIssues",
+        "agents",
+        "collaboration",
+        "mcp"
+      ]
+    },
+    "[\"http://localhost:18616\",\"e6ed1169-3775-42d4-a6b1-8c499a1b4e3f\"]": {
+      "mode": "full",
+      "pinnedEntryIds": [
+        "chat",
+        "myIssues",
+        "projects",
+        "agents",
+        "collaboration"
+      ]
+    }
+  },
+  "authMethod": "email verification code",
+  "mechanism": "actual menu logout and login form verification"
+}
