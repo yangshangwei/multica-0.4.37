@@ -149,9 +149,21 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
-      <PersonalWorkIssueEntry scope={scope} issue={issue} />
-      {canPrepareResult && workTransfers.map((proposal) => <Button key={proposal.transferId} variant="outline" onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>)}
     <CollaborationWorkflow resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+        personalWork={<>
+          <PersonalWorkIssueEntry scope={scope} issue={issue} />
+          {canPrepareResult && workTransfers.map((proposal, index) => <div key={proposal.transferId} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1 basis-48">
+              <p id={`work-draft-${proposal.transferId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
+                <span>{workTransfers.length > 1 ? t(($) => $.personalWork.deliveryDraftNumber, { number: index + 1 }) : t(($) => $.personalWork.deliveryDraft)}</span>{" "}
+                <span className="text-caption text-muted-foreground">{t(($) => $.personalWork.pendingReview)}</span>
+              </p>
+              <p className="mt-1 text-caption text-muted-foreground">{t(($) => $.personalWork.draftSource)}</p>
+              {workTransfers.length > 1 && <p className="mt-1 line-clamp-2 text-caption text-muted-foreground [overflow-wrap:anywhere]">{proposal.result || proposal.basis}</p>}
+            </div>
+            <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" aria-describedby={`work-draft-${proposal.transferId}`} onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>
+          </div>)}
+        </>}
         discussion={{ count: pendingThreads.length, coverage: comments.isSuccess ? allLoaded ? "complete" : "partial" : "unavailable", onView: () => {
           if (firstPending) focusFirstPending();
           else {

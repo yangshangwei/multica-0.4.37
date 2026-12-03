@@ -1,20 +1,21 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient } from "@tanstack/react-query";
-import { collaborationScope, clearCollaborationAccess, parseCollaborationComment, parseCollaborationIssue, type CollaborationCommentThread, type CollaborationIssue } from "@multica/core/collaboration";
+import { collaborationScope, clearCollaborationAccess, parseCollaborationComment, parseCollaborationIssue, preparePersonalWorkTransfer, readPersonalWorkTransfers, type CollaborationCommentThread, type CollaborationIssue } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationDetail } from "./collaboration-detail";
+import type { PersonalWorkResult } from "./personal-work-merge";
 
-const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, children: undefined as CollaborationIssue["ordinary_children"] }));
+const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, children: undefined as CollaborationIssue["ordinary_children"] }));
 const navigation = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), isScopeResume: false, isHistoryTraversal: false, navigationKey: 0, getShareableUrl: (path: string) => `https://detail.example${path}` }));
 const restoreScroll = vi.hoisted(() => vi.fn());
 const client = new QueryClient();
 const issue = parseCollaborationIssue(collaborationIssueFixture)!;
-vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: (_scope: unknown, id: string) => ({ data: state.available ? { ...issue, id, ordinary_children: state.children } : undefined }) }));
+vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: (_scope: unknown, id: string) => ({ data: state.available ? { ...issue, id, ordinary_children: state.children, write_context: state.personalWork ? { participant_epoch: "1", account_epoch: "1" } : issue.write_context } : undefined }) }));
 vi.mock("../navigation/context", () => ({ useNavigation: () => navigation }));
 vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof import("@tanstack/react-query")>(),
   useQueryClient: () => client,
@@ -23,7 +24,9 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: () => null }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork }: { personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null }) => <section data-testid="workflow-mount">{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section> }));
+// Entry authority, recovery and navigation are covered in personal-work-issue.test.tsx.
+vi.mock("./personal-work-issue", () => ({ PersonalWorkIssueEntry: () => state.personalWork ? <button>Development entry</button> : null }));
 // The detail composition suite isolates its sibling identities; shared-context
 // query/mutation behavior is covered by memory-panel.test.tsx.
 vi.mock("./memory-panel", () => ({ CollaborationMemoryPanel: () => <section id="memory" data-testid="memory-mount" tabIndex={-1} /> }));
@@ -42,7 +45,27 @@ vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Co
   const [value, setValue] = useState("");
   return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
 } }));
-afterEach(() => { client.clear(); state.comments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.children = undefined; navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.children = undefined; navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+
+it.each(["en", "zh-Hans"] as const)("groups private development and distinguishable drafts in the workflow without consuming a review in %s", async (locale) => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.personalWork = true;
+  const scope = collaborationScope(issue.creator.user_id);
+  const draftScope = { ...scope, issueId: issue.id };
+  const first = preparePersonalWorkTransfer(draftScope, { kind: "delivery", target: { workspaceId: issue.source_workspace.id, issueId: issue.id }, result: "First selected result", basis: "First evidence" });
+  const second = preparePersonalWorkTransfer(draftScope, { kind: "delivery", target: first.target, result: "Second selected result", basis: "Second evidence" });
+  renderWithI18n(<CollaborationDetail scope={scope} destination={{ view: "participating", issueId: issue.id, commentId: null }} />, { locale });
+  const workflow = screen.getByTestId("workflow-mount");
+  expect(within(workflow).getByRole("button", { name: "Development entry" })).toBeVisible();
+  const buttons = within(workflow).getAllByRole("button", { name: locale === "en" ? "Review delivery draft" : "核对交付草稿" });
+  expect(buttons).toHaveLength(2);
+  expect(buttons[0]).toHaveAccessibleDescription(locale === "en" ? "Delivery draft 1 Needs review" : "交付草稿 1 待核对");
+  expect(buttons[1]).toHaveAccessibleDescription(locale === "en" ? "Delivery draft 2 Needs review" : "交付草稿 2 待核对");
+  expect(within(workflow).getByText("Second selected result")).toBeVisible();
+  await userEvent.click(buttons[1]!);
+  expect(screen.getByTestId("selected-work-result")).toHaveTextContent(second.transferId);
+  expect(readPersonalWorkTransfers(draftScope)).toEqual([first, second]);
+});
 
 it.each(["en", "zh-Hans"] as const)("keeps the main journey visible and task metadata in its resource drawer in %s", async (locale) => {
   setApiInstance(new ApiClient("https://detail.example"));
