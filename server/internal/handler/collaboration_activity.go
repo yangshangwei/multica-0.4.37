@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/iteration"
 	"github.com/multica-ai/multica/server/internal/service"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 type collaborationActivityCursor struct {
@@ -60,6 +61,15 @@ func (h *Handler) ListCollaborationActivity(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		writeCollaborationError(w, err)
 		return
+	}
+	if !requestHasClientCapability(r, protocol.AppCapabilityCollaborationDiscussionActivityV1) {
+		for i, entry := range page.Items {
+			switch entry.Kind {
+			case "discussion_comment_resolve", "discussion_comment_unresolve", "discussion_comment_add_reaction", "discussion_comment_remove_reaction", "discussion_issue_add_reaction", "discussion_issue_remove_reaction":
+				page.Items[i] = service.CollaborationActivityEntry{ID: entry.ID, IssueID: entry.IssueID, EventSeq: entry.EventSeq,
+					Kind: "other", Actor: entry.Actor, CreatedAt: entry.CreatedAt, Changes: make([]service.CollaborationActivityChange, 0)}
+			}
+		}
 	}
 	var next *string
 	if page.HasMore && len(page.Items) > 0 {
