@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/server/database-test-isolation.md", "reason": "Default signing keys are refused; never run tests against live data."}
+{"file": ".trellis/spec/server/collaboration-information-recovery.md", "reason": "History signing and integrity contract."}
+{"file": ".trellis/spec/views/frontend/quality-guidelines.md", "reason": "Shared UI verification and boundaries."}
+{"file": "apps/docs/content/docs/developers/conventions.zh.mdx", "reason": "Chinese product language conventions."}

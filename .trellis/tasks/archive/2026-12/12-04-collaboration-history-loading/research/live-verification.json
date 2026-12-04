@@ -1,0 +1,51 @@
+{
+  "before": {
+    "status": 503,
+    "code": "information_context_unavailable",
+    "pid": 40636
+  },
+  "after": [
+    {
+      "issue_id": "01a24137-aa0d-707d-a998-d4384bb31421",
+      "status": 200,
+      "code": null,
+      "protocol_version": 1,
+      "items_count": 0,
+      "next_cursor": null
+    },
+    {
+      "issue_id": "01a23eb4-d029-75bc-ac14-ddf2a889ce40",
+      "status": 200,
+      "code": null,
+      "protocol_version": 1,
+      "items_count": 4,
+      "next_cursor": null
+    }
+  ],
+  "health": {
+    "status": "ok",
+    "pid": 26169,
+    "commit": "1896a7181",
+    "started_at": "2026-12-04T15:40:46Z"
+  },
+  "final_after": [
+    {
+      "issue_id": "01a24137-aa0d-707d-a998-d4384bb31421",
+      "status": 200,
+      "items_count": 0,
+      "complete": true
+    },
+    {
+      "issue_id": "01a23eb4-d029-75bc-ac14-ddf2a889ce40",
+      "status": 200,
+      "items_count": 4,
+      "complete": true
+    }
+  ],
+  "final_health": {
+    "status": "ok",
+    "pid": 49293,
+    "commit": "1896a7181",
+    "started_at": "2026-12-04T15:59:47Z"
+  }
+}
