@@ -418,6 +418,26 @@
     "mentionAll": "@all · 全体参与者"
   },
   "activity": {
+    "filterLabel": "筛选操作记录",
+    "filters": {
+      "all": "全部",
+      "handoffs": "交接",
+      "status": "状态",
+      "discussion": "讨论"
+    },
+    "order": {
+      "newest": "最新在前",
+      "oldest": "最早在前"
+    },
+    "loadedCount": "已加载 {{loaded}} 条，当前显示 {{shown}} 条",
+    "recordCount_other": "{{count}} 条记录",
+    "partialHistory": "筛选和排序仅针对已加载记录，可加载更多以查看更早的操作。",
+    "noLoadedMatches": "已加载记录中没有符合筛选条件的操作。",
+    "noMatches": "没有符合筛选条件的操作记录。",
+    "clearFilter": "显示全部记录",
+    "unknownDate": "日期不可用",
+    "unknownTime": "时间不可用",
+    "handoffTo": "交接给",
     "title": "操作记录",
     "empty": "暂无操作记录。",
     "detailsUnavailable": "此事件的详细记录暂不可用。",

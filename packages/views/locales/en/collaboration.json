@@ -422,6 +422,27 @@
     "mentionAll": "@all · All participants"
   },
   "activity": {
+    "filterLabel": "Filter activity",
+    "filters": {
+      "all": "All",
+      "handoffs": "Handoffs",
+      "status": "Status",
+      "discussion": "Discussion"
+    },
+    "order": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "loadedCount": "Showing {{shown}} of {{loaded}} loaded records",
+    "recordCount_one": "{{count}} record",
+    "recordCount_other": "{{count}} records",
+    "partialHistory": "Filtering and sorting apply to loaded records. Load more to include earlier activity.",
+    "noLoadedMatches": "No matching records in the loaded activity.",
+    "noMatches": "No records match this filter.",
+    "clearFilter": "Show all activity",
+    "unknownDate": "Date unavailable",
+    "unknownTime": "Time unavailable",
+    "handoffTo": "to",
     "title": "Activity",
     "empty": "No activity yet.",
     "detailsUnavailable": "Detailed records are unavailable for this event.",

@@ -82,3 +82,115 @@ it.each([
   </NavigationProvider></QueryClientProvider>);
   expect(await screen.findByRole("link", { name: "Open comment" })).toHaveAttribute("href", href);
 });
+
+function activityEvent(sequence: number, overrides: Record<string, unknown> = {}) {
+  return {
+    id: `00000000-0000-4000-8000-${String(sequence + 20).padStart(12, "0")}`,
+    issue_id: id, event_seq: String(sequence), kind: "created",
+    actor: { user_id: id, name: "杨尚伟", avatar_url: "", external: false },
+    created_at: "2026-12-04T10:00:00Z", details_available: true,
+    target: null, handoff: null, comment_id: null, changes: [], ...overrides,
+  };
+}
+
+function renderActivity(locale: "en" | "zh-Hans" = "en") {
+  return renderWithI18n(<QueryClientProvider client={client}><NavigationProvider value={{ pathname: "/account", searchParams: new URLSearchParams(), hash: "", push: vi.fn(), replace: vi.fn(), back: vi.fn(), getShareableUrl: path => path }}>
+    <CollaborationActivity scope={collaborationScope(id)} destination={{ view: "participating", issueId: id, commentId: null }} />
+  </NavigationProvider></QueryClientProvider>, { locale });
+}
+
+// activity-presentation.test.ts owns timezone, ordering, filtering and identity matrices.
+it.each([
+  { locale: "en" as const, before: "In review", after: "Done", heading: "December 4, 2026", time: "December 4, 2026" },
+  { locale: "zh-Hans" as const, before: "审核中", after: "已完成", heading: "2026年12月4日", time: "2026年12月4日" },
+])("renders compact status changes, full accessible times and original handoff notes in $locale", async ({ locale, before, after, heading, time }) => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const items = [
+    activityEvent(3, { kind: "completed", changes: [{ field: "status", before: "in_review", after: "done" }] }),
+    activityEvent(2, { kind: "information_returned", handoff: { id, purpose: "information_return", from: { user_id: id, name: "杨尚伟", avatar_url: "", external: false }, to: { user_id: id, name: "yanfa1", avatar_url: "", external: false }, note: "原始备注 **保留加粗**" } }),
+    activityEvent(1, { created_at: "2026-12-03T10:00:00Z", kind: "status_changed", changes: [{ field: "status", before: "waiting_for_release", after: "in_progress" }] }),
+  ];
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: id, items, next_cursor: null })))));
+  const { container } = renderActivity(locale);
+  await screen.findByRole("heading", { name: heading });
+  const rows = container.querySelectorAll<HTMLElement>("[data-activity-id]");
+  expect(rows).toHaveLength(3);
+  expect(within(rows[0]!).getByText(before)).toBeVisible();
+  expect(within(rows[0]!).getByText(after)).toBeVisible();
+  expect(rows[0]?.querySelector("time")).toHaveAttribute("datetime", "2026-12-04T10:00:00Z");
+  expect(rows[0]?.querySelector("time .sr-only")).toHaveTextContent(time);
+  expect(rows[0]?.querySelector("time")?.getAttribute("title")).toMatch(/\d{2}:\d{2}:\d{2}/);
+  expect(within(rows[1]!).getByText("yanfa1")).toBeVisible();
+  expect(within(rows[1]!).getByText("保留加粗").tagName).toBe("STRONG");
+  expect(within(rows[2]!).getByText("waiting_for_release")).toBeVisible();
+  expect(screen.queryByText("in_review")).toBeNull();
+  expect(screen.queryByText("done", { exact: true })).toBeNull();
+});
+
+it("filters only loaded records, keeps pagination for no matches, and orders the loaded set without fetching everything", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const newest = activityEvent(3, { kind: "completed", changes: [{ field: "status", before: "in_review", after: "done" }] });
+  const older = activityEvent(2, { kind: "status_changed", changes: [{ field: "status", before: "todo", after: "in_progress" }] });
+  const comment = activityEvent(1, { kind: "comment_created", comment_id: id });
+  const fetch = vi.fn(async (input: string) => {
+    const cursor = new URL(input).searchParams.get("cursor");
+    return new Response(JSON.stringify({ issue_id: id, items: cursor ? [comment] : [newest, older], next_cursor: cursor ? null : "older-events" }));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const { container } = renderActivity();
+  await screen.findByText("Showing 2 of 2 loaded records");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Discussion" }));
+  expect(screen.getByRole("button", { name: "Discussion" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("No matching records in the loaded activity.")).toBeVisible();
+  expect(screen.getByText("Filtering and sorting apply to loaded records. Load more to include earlier activity.")).toBeVisible();
+  expect(screen.getByText("Information handoff history", { selector: "summary" })).toBeVisible();
+  expect(screen.queryByText("No activity yet.")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await screen.findByRole("link", { name: "Open comment" });
+  expect(screen.getByText("1 record")).toBeVisible();
+  expect(screen.queryByText("Filtering and sorting apply to loaded records. Load more to include earlier activity.")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "All" }));
+  expect([...container.querySelectorAll("[data-activity-id]")].map(row => row.getAttribute("data-activity-id"))).toEqual([newest.id, older.id, comment.id]);
+  await user.click(screen.getByRole("button", { name: "Newest first" }));
+  expect(screen.getByRole("button", { name: "Oldest first" })).toBeVisible();
+  expect([...container.querySelectorAll("[data-activity-id]")].map(row => row.getAttribute("data-activity-id"))).toEqual([comment.id, older.id, newest.id]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await user.click(screen.getByRole("button", { name: "Handoffs" }));
+  expect(screen.getByText("No records match this filter.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Show all activity" }));
+  expect(container.querySelectorAll("[data-activity-id]")).toHaveLength(3);
+});
+
+it("does not claim an empty history when an empty loaded page has a cursor", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: id, items: [], next_cursor: "older" })))));
+  renderActivity();
+  await screen.findByText("Showing 0 of 0 loaded records");
+  expect(screen.queryByText("No activity yet.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
+});
+
+it("retains stage, repair, edited-field and unavailable-event evidence in the default timeline", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const items = [
+    activityEvent(4, { kind: "stage_roles_configured", stage: { role_revision: "123" } }),
+    activityEvent(3, { kind: "information_repaired", information_repair: { handoff_id: id, previous_status: "blocked", restored_status: "todo", target_user_id: id, basis: { kind: "human_selected" } } }),
+    activityEvent(2, { kind: "issue_edited", changes: [{ field: "description", before: "Original description", after: "Updated **description**" }, { field: "title", before: "Old title", after: "New title" }] }),
+    activityEvent(1, { kind: "other", actor: null, details_available: false }),
+  ];
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: id, items, next_cursor: null })))));
+  const { container } = renderActivity();
+  await screen.findByText("Stage roles configured");
+  const rows = container.querySelectorAll<HTMLElement>("[data-activity-id]");
+  expect(within(rows[0]!).getByText("123")).toBeVisible();
+  expect(within(rows[1]!).getByText("Blocked")).toBeVisible();
+  expect(within(rows[1]!).getByText("Todo")).toBeVisible();
+  expect(within(rows[1]!).getByText("Choose a working status")).toBeVisible();
+  expect(within(rows[2]!).getByText("Original description")).toBeVisible();
+  expect(within(rows[2]!).getByText("description").tagName).toBe("STRONG");
+  expect(within(rows[2]!).getByText("Old title")).toBeVisible();
+  expect(within(rows[2]!).getByText("New title")).toBeVisible();
+  expect(within(rows[3]!).getByText("Detailed records are unavailable for this event.")).toBeVisible();
+});

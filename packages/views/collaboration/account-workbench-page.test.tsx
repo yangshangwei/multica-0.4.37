@@ -246,7 +246,10 @@ it.each(["en", "zh-Hans"] as const)("renders persisted activity in %s with the o
   expect(await screen.findByText("Original editor")).toBeInTheDocument();
   expect(screen.getByText("Previous title")).toBeInTheDocument();
   expect(screen.getByText("Updated title")).toBeInTheDocument();
-  expect(screen.getByText(new Date("2026-10-18T00:00:00Z").toLocaleString(locale))).toHaveAttribute("datetime", "2026-10-18T00:00:00Z");
+  const fullTime = new Date("2026-10-18T00:00:00Z").toLocaleString(locale, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
+  const time = screen.getByTitle(fullTime);
+  expect(time).toHaveAttribute("datetime", "2026-10-18T00:00:00Z");
+  expect(within(time).getByText(fullTime)).toHaveClass("sr-only");
 });
 
 it("keeps account administration on dedicated metadata reads and administration links", async () => {
