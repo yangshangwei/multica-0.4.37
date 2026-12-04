@@ -1,0 +1,41 @@
+{
+  "id": "collaboration-activity-timeline",
+  "name": "collaboration-activity-timeline",
+  "title": "将协作操作记录改为紧凑时间轴",
+  "description": "落实用户已选定的方案一：按日期分组展示协作操作记录，收紧事件层级、交接备注与状态变化，保留评论定位、分页及历史读取能力。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": "2026-12-05",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "b4cf6cc74fe364d31cfb00a77c2773140f893924",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "packages/views/collaboration/activity.tsx",
+    "packages/views/collaboration/activity.test.tsx",
+    "packages/views/collaboration/activity-presentation.ts",
+    "packages/views/collaboration/activity-presentation.test.ts",
+    "packages/views/locales/en/collaboration.json",
+    "packages/views/locales/zh-Hans/collaboration.json",
+    ".trellis/spec/views/frontend/collaboration-activity.md",
+    "packages/views/collaboration/activity-event.tsx",
+    "packages/views/collaboration/account-workbench-page.test.tsx",
+    ".trellis/spec/views/frontend/index.md"
+  ],
+  "notes": "Approved compact timeline design from prior interactive proposal. Local shared checkout task, not PR-backed; leave unrelated dirty work and human runtime intact.",
+  "meta": {
+    "design_approval": "User selected Compact timeline from rendered proposals and explicitly authorized task creation and execution on 2026-12-05.",
+    "verification_strategy": "Focused tests plus actual compiled shared drawer visual verification; no unrelated production environment adoption.",
+    "verification_scope": "111 tests, scoped lint, Views typecheck, actual shared component Chromium/Electron fixture with synthetic transport; full production integration not run."
+  }
+}

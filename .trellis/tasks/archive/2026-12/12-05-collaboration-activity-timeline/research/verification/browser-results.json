@@ -1,0 +1,139 @@
+{
+  "scope": "Actual shared activity component and shared Dialog with synthetic read-only API transport; fixture header matches drawer geometry. Not production shell/API integration.",
+  "results": [
+    {
+      "name": "paper-wide",
+      "viewport": {
+        "width": 1280,
+        "height": 1100
+      },
+      "drawer": {
+        "width": 704,
+        "height": 935,
+        "scrollWidth": 704,
+        "scrollHeight": 980
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "interactions",
+      "filterCounts": [
+        3,
+        2,
+        4
+      ],
+      "keyboard": true,
+      "reverseSort": true,
+      "pagination": true,
+      "fullTime": true,
+      "exactCommentDestination": true,
+      "retainedFilterOnReopen": true
+    },
+    {
+      "name": "normal-wide",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "drawer": {
+        "width": 704,
+        "height": 835,
+        "scrollWidth": 704,
+        "scrollHeight": 980
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "paper-dark",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "drawer": {
+        "width": 704,
+        "height": 835,
+        "scrollWidth": 704,
+        "scrollHeight": 980
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "narrow-long",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "drawer": {
+        "width": 390,
+        "height": 643,
+        "scrollWidth": 390,
+        "scrollHeight": 2694
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "coarse-pointer",
+      "heights": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "name": "electron-paper-dark",
+      "viewport": {
+        "width": 1180,
+        "height": 968
+      },
+      "drawer": {
+        "width": 693,
+        "height": 803,
+        "scrollWidth": 693,
+        "scrollHeight": 980
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "electron-narrow",
+      "viewport": {
+        "width": 430,
+        "height": 900
+      },
+      "drawer": {
+        "width": 419,
+        "height": 735,
+        "scrollWidth": 419,
+        "scrollHeight": 1188
+      },
+      "documentOverflow": false,
+      "overflow": false,
+      "bottomPaginationReachable": true
+    },
+    {
+      "name": "native-scope",
+      "actualElectron": true,
+      "compositorCapture": true,
+      "productionMain": false,
+      "productionPreload": false
+    }
+  ],
+  "errors": [],
+  "sourceHashes": {
+    "packages/views/collaboration/activity.tsx": "eb36fadbdeffd9bfa536b1811f9970fbbeb46b53de6025495b29f812a56ee593",
+    "packages/views/collaboration/activity-event.tsx": "efa893d381792ce9a8a785140372801080307b943c21775bd02f9f5f31f1094c",
+    "packages/views/collaboration/activity-presentation.ts": "a60d8403907e68d93fcbde108c76ac4a9166dbcb9d74f3fea2a9d34b10c6cbed",
+    "packages/ui/styles/tokens.css": "c0c5365f288b36a2139e3906a0b502e8a5234e48c89120cad12798e617e12b54",
+    "packages/ui/styles/desktop-skins.css": "2a34e584ce437396e76246da886343e0a2397ca9b78f9643837bbe66c6145a02"
+  }
+}
