@@ -1,5 +1,5 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,6 +12,7 @@ import { NavigationProvider } from "../navigation";
 import { ScrollRestorationProvider, type ScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationNotificationsPage } from "./notifications-page";
+import type { CollaborationInformationActions } from "./workflow";
 
 const fixture = collaborationExecutionIssueFixture;
 const execution = fixture.execution;
@@ -31,7 +32,13 @@ vi.mock("@multica/core/auth", () => {
 });
 vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: () => ({ data: issue }) }));
 vi.mock("../rich-content", () => ({ RichContent: ({ content }: { content: string }) => <p>{content}</p> }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: () => null }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ information }: { information?: (actions: CollaborationInformationActions) => ReactNode }) => information?.({ disabled: true }) ?? null }));
+// These notifications have no information exchange; the dedicated panel suite
+// owns pending/available reads and the detail suite owns geometry readiness.
+vi.mock("./information-panel", () => ({ CollaborationInformationPanel: ({ onReady }: { onReady?: (element: HTMLElement | null) => void }) => {
+  useEffect(() => { onReady?.(null); }, [onReady]);
+  return null;
+} }));
 vi.mock("./activity", () => ({ CollaborationActivity: () => null }));
 vi.mock("./discussion-actions", () => ({ CollaborationIssueReactions: () => null }));
 vi.mock("./attachment-panel", () => ({ CollaborationAttachmentPanel: () => null, CollaborationCommentAttachments: () => null }));

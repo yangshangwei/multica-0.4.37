@@ -1,0 +1,112 @@
+{
+  "product_files": [
+    {
+      "path": "packages/core/api/client.ts",
+      "worktree_sha256": "53de7e9ae98a31990ae1421553d42f88cc874333a0102ea73132dce38026e8a9",
+      "partial": true
+    },
+    {
+      "path": "packages/core/collaboration/information-exchange.ts",
+      "worktree_sha256": "4ea0abe270cdd8b15d0cbe44ec64d3de63c4834790f7a952cb051214e72ddeac",
+      "partial": false
+    },
+    {
+      "path": "packages/core/collaboration/information-schema.ts",
+      "worktree_sha256": "5db790a4e5db653c0dc5047ee215a1bf5f5ef8e4eabed031651c9efc2de2d8d7",
+      "partial": false
+    },
+    {
+      "path": "packages/core/collaboration/information-queries.ts",
+      "worktree_sha256": "fdedb402be812db06c7b1d679c8796591f41159d5db0613716f5f968fedef323",
+      "partial": false
+    },
+    {
+      "path": "packages/core/collaboration/content-schema.ts",
+      "worktree_sha256": "9901c65c7717af8490a84a80588630f9aef7b943ee806461b3d61c020680e341",
+      "partial": false
+    },
+    {
+      "path": "packages/core/collaboration/index.ts",
+      "worktree_sha256": "d73aeda68c150ce6076b001bd7f691af2051516c946ce42fde76aa736c65ab5c",
+      "partial": false
+    },
+    {
+      "path": "packages/core/paths/account.ts",
+      "worktree_sha256": "476d184b0c8410aec306a4ef858a240f17d61237787f6be72fa17f0cd11cfcdc",
+      "partial": false
+    },
+    {
+      "path": "packages/views/collaboration/information-panel.tsx",
+      "worktree_sha256": "6fe6369c6fc656d32458bf7f3f2efa9dab84a8a7ae68cae7475d8de0c999b443",
+      "partial": false
+    },
+    {
+      "path": "packages/views/collaboration/workflow.tsx",
+      "worktree_sha256": "3a6fee294a4a4c4f1500ed4154113a5341826f941cf15b2bcee40ec18a5d37a4",
+      "partial": false
+    },
+    {
+      "path": "packages/views/collaboration/collaboration-detail.tsx",
+      "worktree_sha256": "de621201d6fdc20533a269b91f5bf33695094a24b0f0099df27bab4df72f46e1",
+      "partial": false
+    },
+    {
+      "path": "packages/views/collaboration/notifications-page.tsx",
+      "worktree_sha256": "a20ddfa22e79fb9e4afc7c82496cc9d70b6cde5c9254c95016bd06f0fc89dc8c",
+      "partial": false
+    },
+    {
+      "path": "packages/views/collaboration/activity.tsx",
+      "worktree_sha256": "bea56274cf64748806fe2813a640143540eb9ab508384519644eb5d1553a9c6a",
+      "partial": true
+    },
+    {
+      "path": "packages/views/locales/en/collaboration.json",
+      "worktree_sha256": "39e2106e5b7a862383f52ab38c69b696406ccb4a8809e3b8f6e86a78a2e7f772",
+      "partial": true
+    },
+    {
+      "path": "packages/views/locales/zh-Hans/collaboration.json",
+      "worktree_sha256": "0f789fbcfe4d822fb455d29e9ef3b61a47d5c39dabeba5e1649886ce989dee3a",
+      "partial": true
+    },
+    {
+      "path": "server/internal/service/collaboration_information_exchange.go",
+      "worktree_sha256": "c064063ac1060fd64ae70450bbbbff6d3bf110336673e3d8295e84099b94ef27",
+      "partial": false
+    },
+    {
+      "path": "server/internal/service/collaboration_information_notification.go",
+      "worktree_sha256": "d44eedffe906aba343b0871281e2e69ffeeb1f2dd6a1ce370db2631957a1c415",
+      "partial": false
+    },
+    {
+      "path": "server/internal/service/collaboration_notifications.go",
+      "worktree_sha256": "fc2bb40385f5c048c4c3016ad6611340e1a455736f1994f9f8bb403a208c3bf0",
+      "partial": false
+    },
+    {
+      "path": "server/internal/handler/collaboration_information_exchange.go",
+      "worktree_sha256": "93183d78c7c9bd974d2112b5546eaa338c0fb63346193400386d607be44b6005",
+      "partial": false
+    },
+    {
+      "path": "server/cmd/server/router.go",
+      "worktree_sha256": "b7208a130527dffb3de822114062d00a5b7a0f27c2e8e3bfa1d78ff5d8a1c085",
+      "partial": false
+    },
+    {
+      "path": "server/pkg/db/queries/collaboration_information.sql",
+      "worktree_sha256": "ac1c7a89a4736745c1a9381f8af0c0aaaba5f321eacfdb8d2986742ce4655cb4",
+      "partial": false
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_information.sql.go",
+      "worktree_sha256": "2387fab22de56e5e21fd798c6b674a7aa9daf4bbe4b31e3d82181932171ad111",
+      "partial": false
+    }
+  ],
+  "web_build_id": "PJblaCk-1YUUeMMHzdczh",
+  "desktop_index_sha256": "bdf7369704f0bc0ff0b663eaf2c483ee058f4078902c29ca7e773e3d4cb7b2ea",
+  "final_journey_log": "browser-v5.log"
+}

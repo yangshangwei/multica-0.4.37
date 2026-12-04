@@ -63,6 +63,19 @@ WHERE h.issue_id = sqlc.arg(issue_id)::uuid AND h.id = sqlc.arg(handoff_id)::uui
             SELECT 1 FROM collaboration_event e WHERE e.issue_id = h.issue_id
                 AND e.kind = 'information_repaired' AND e.payload->>'handoff_id' = h.id::text)));
 
+-- A second row proves ambiguity; never pick a return by recency or prose.
+-- name: ListCollaborationInformationReturns :many
+SELECT * FROM issue_handoff
+WHERE issue_id = sqlc.arg(issue_id)::uuid AND purpose = 'information_return'
+    AND parent_request_id = sqlc.arg(request_id)::uuid
+ORDER BY created_at, id LIMIT 2;
+
+-- Retained notifications already identify their original business event.
+-- name: GetCollaborationInformationNotificationEvent :one
+SELECT * FROM collaboration_event
+WHERE issue_id = sqlc.arg(issue_id)::uuid AND event_seq = sqlc.arg(event_seq)::bigint
+    AND kind IN ('information_requested', 'information_returned');
+
 -- name: CountCollaborationInformationOpenRepairLinks :one
 SELECT count(*)::bigint FROM issue_handoff WHERE issue_id = $1
     AND purpose = 'information' AND resolution = 'open'

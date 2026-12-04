@@ -6,9 +6,10 @@ import { ApiClient, setApiInstance } from "../api";
 import { collaborationIssueAccessDenied, collaborationKeys, collaborationScope, clearCollaborationAccess } from "./access";
 import { collaborationCreationOptions } from "./creation";
 import { collaborationInformationHistoryOptions, collaborationInformationHandoffOptions,
-  collaborationInformationAffectedOptions,
+  collaborationInformationAffectedOptions, collaborationInformationExchangeOptions,
   shareCollaborationInformationPages, shareCollaborationInformationAffectedPages } from "./information-queries";
 import { CollaborationInformationAffectedSchema, CollaborationInformationHistorySchema } from "./information-schema";
+import { CollaborationInformationExchangeSchema } from "./information-exchange";
 import { collaborationIssueFixture } from "./test-fixtures";
 
 const auth = vi.hoisted(() => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }));
@@ -102,4 +103,54 @@ it("rejects oversized history responses and malformed identities without fabrica
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   await expect(api.getCollaborationInformationHistory(id)).resolves.toBeNull();
   await expect(api.getCollaborationInformationHistory(id)).resolves.toBeNull();
+});
+
+const exchange = () => CollaborationInformationExchangeSchema.parse({ protocol_version: 1, issue_id: id, collaboration_revision: "2", lifecycle_epoch: "1", state: "available",
+  selected_handoff_id: uuid(2), request: item(2), response: null,
+  accounts: [{ user_id: id, name: "Request recipient", avatar_url: "", external: false }] });
+
+it("keys exchanges by exact selection and current revision/lifecycle observations", async () => {
+  setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
+  const observed = { ...collaborationIssueFixture, collaboration_revision: "2", lifecycle_epoch: "1" };
+  const current = collaborationInformationExchangeOptions(client, scope, id, null, observed);
+  const selected = collaborationInformationExchangeOptions(client, scope, id, uuid(2), observed);
+  expect(current.queryKey.slice(0, 5)).toEqual(collaborationKeys.issue(scope, id));
+  expect(current.queryKey).not.toEqual(selected.queryKey);
+  expect(current.queryKey).not.toEqual(collaborationInformationExchangeOptions(client, scope, id, null, { ...observed, collaboration_revision: "3" }).queryKey);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockImplementation(() => response(exchange()))));
+  expect(await client.fetchQuery(selected)).toEqual(exchange());
+  await expect(client.fetchQuery(collaborationInformationExchangeOptions(client, scope, id, uuid(2), { ...observed, lifecycle_epoch: "2" }))).rejects.toMatchObject({ name: "CollaborationUnavailableError" });
+  expect(collaborationIssueAccessDenied(client, scope, id)).toBe(false);
+});
+
+it("isolates a missing exchange from a still-readable parent task", async () => {
+  setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
+  client.setQueryData(collaborationKeys.issue(scope, id), collaborationIssueFixture);
+  const fetch = vi.fn().mockResolvedValueOnce(response({ code: "not_found" }, 404)).mockResolvedValueOnce(response(collaborationIssueFixture));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  await expect(client.fetchQuery(collaborationInformationExchangeOptions(client, scope, id, uuid(8)))).rejects.toMatchObject({ name: "CollaborationUnavailableError" });
+  expect(collaborationIssueAccessDenied(client, scope, id)).toBe(false);
+  expect(client.getQueryData(collaborationKeys.issue(scope, id))).toEqual(collaborationIssueFixture);
+});
+
+it("erases exchanges after authoritative parent denial", async () => {
+  setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
+  const options = collaborationInformationExchangeOptions(client, scope, id, uuid(2));
+  client.setQueryData(options.queryKey, exchange());
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(response({ code: "not_found" }, 404))
+    .mockResolvedValueOnce(response({ code: "forbidden" }, 403))));
+  await expect(client.fetchQuery(options)).rejects.toThrow();
+  expect(collaborationIssueAccessDenied(client, scope, id)).toBe(true);
+  expect(client.getQueryData(options.queryKey)).toBeUndefined();
+});
+
+it("rejects late exchange content when access changes during its read", async () => {
+  setApiInstance(new ApiClient("https://server.example")); const scope = collaborationScope(id);
+  let finish!: (value: Response) => void;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockReturnValue(new Promise<Response>((resolve) => { finish = resolve; }))));
+  const options = collaborationInformationExchangeOptions(client, scope, id, uuid(2));
+  if (typeof options.queryFn !== "function") throw new Error("The protected exchange query is required");
+  const pending = expect(options.queryFn({ client, queryKey: options.queryKey, signal: new AbortController().signal, meta: undefined })).rejects.toMatchObject({ name: "AbortError" });
+  clearCollaborationAccess(client, scope, id); finish(response(exchange())); await pending;
+  expect(client.getQueryData(options.queryKey)).toBeUndefined();
 });

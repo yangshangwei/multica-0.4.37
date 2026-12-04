@@ -16,6 +16,7 @@ import { collaborationDeliveryRefusalStatus, parseCollaborationDeliveryHistory }
 import { CollaborationInformationCursorSchema, CollaborationInformationMetadataSchema, CollaborationInformationRepairSelectionSchema,
   CollaborationInformationTextSchema, parseCollaborationInformationHistory, parseCollaborationInformationDetail,
   parseCollaborationInformationAffected, type CollaborationInformationRepairSelection } from "../collaboration/information-schema";
+import { parseCollaborationInformationExchange } from "../collaboration/information-exchange";
 import { parseCollaborationRunRecords } from "../collaboration/run-records-schema";
 import {
   CollaborationKnowledgeApproveRequestSchema, CollaborationKnowledgeDecisionRequestSchema, CollaborationKnowledgeProposalSchema,
@@ -1776,6 +1777,17 @@ export class ApiClient {
   async getCollaborationInformationHandoff(id: string, handoffId: string, options?: { signal?: AbortSignal }) {
     const detail = parseCollaborationInformationDetail(await this.fetchCollaborationInformationHistory(`/api/collaboration/issues/${encodeURIComponent(id)}/handoffs/${encodeURIComponent(handoffId)}`, options));
     return detail && sameResourceIdentity(detail.issue_id, id) && sameResourceIdentity(detail.item.handoff_id, handoffId) ? detail : null;
+  }
+
+  async getCollaborationInformationExchange(id: string, handoffId?: string | null, options?: { signal?: AbortSignal }) {
+    const query = new URLSearchParams();
+    if (handoffId != null) query.set("handoff_id", handoffId);
+    const path = `/api/collaboration/issues/${encodeURIComponent(id)}/information-exchange${query.size ? `?${query}` : ""}`;
+    const data = await withRequestDeadline({ ...options, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS }, this.endpointController.signal,
+      (signal) => this.fetchCollaborationOptionalHistory(path, { signal, cache: "no-store" }, 262_144));
+    const exchange = parseCollaborationInformationExchange(data);
+    return exchange && sameResourceIdentity(exchange.issue_id, id) &&
+      (handoffId == null || exchange.selected_handoff_id !== null && sameResourceIdentity(exchange.selected_handoff_id, handoffId)) ? exchange : null;
   }
 
   async getCollaborationInformationRepairAffected(id: string, repairId: string, params: { limit?: number; cursor?: string } = {}, options?: { signal?: AbortSignal }) {

@@ -1,0 +1,4 @@
+{"file":".trellis/spec/server/collaboration-information-recovery.md","reason":"Verify immutable pair and privacy constraints"}
+{"file":".trellis/spec/core/frontend/collaboration-notifications.md","reason":"Verify exact targets and explicit notification state"}
+{"file":".trellis/spec/views/frontend/collaboration-detail.md","reason":"Verify workflow reuse, locale and focus"}
+{"file":".trellis/spec/server/database-test-isolation.md","reason":"Verification database ownership and no implicit fixture access"}

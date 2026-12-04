@@ -1,0 +1,4 @@
+{"file":".trellis/spec/server/collaboration-information-recovery.md","reason":"Exact information history, authority, and retained linkage"}
+{"file":".trellis/spec/core/frontend/collaboration-notifications.md","reason":"Notification privacy, read/archive semantics, navigation restoration"}
+{"file":".trellis/spec/views/frontend/collaboration-detail.md","reason":"Shared workflow, form recovery and detail focus"}
+{"file":".trellis/tasks/12-04-collaboration-information-visibility/research/ui.md","reason":"Investigated shared UI and route integration"}

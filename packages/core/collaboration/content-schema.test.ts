@@ -193,3 +193,34 @@ describe("notification view envelopes", () => {
     expect(parseCollaborationNotifications({ ...envelope, items: [{ ...item, kind: "removed", can_open: false, issue_title: null }] })).not.toBeNull();
   });
 });
+
+describe("optional information notification targets", () => {
+  const item = { id: id(1), issue_id: id(3), event_seq: "7", kind: "information_returned", is_mention: false,
+    source_kind: "issue", source_id: null, issue_title: "Shared issue", can_open: true,
+    created_at: timestamp, read_at: null, archived_at: null };
+  const parse = (patch: Record<string, unknown>) => parseCollaborationNotifications({ items: [{ ...item, ...patch }], unread_count: 1, next_cursor: null })?.items[0];
+
+  it.each(["information_requested", "information_returned"])("retains a safe exact %s target and Unicode preview", (kind) => {
+    const addition = { kind, information_handoff_id: "ABCDEFAB-0000-4000-8000-000000000005", information_preview: "😀".repeat(240) };
+    expect(parse(addition)).toEqual({ ...item, ...addition, information_handoff_id: addition.information_handoff_id.toLowerCase() });
+  });
+
+  it.each([undefined, null, "invalid", 3, {}, "00000000-0000-0000-0000-000000000000"])("drops a malformed target and its preview without losing the notification: %j", (information_handoff_id) => {
+    expect(parse({ information_handoff_id, information_preview: "PRIVATE_SENTINEL" })).toEqual(item);
+  });
+
+  it.each([undefined, null, {}, 7, "😀".repeat(241)])("drops a malformed preview but keeps a verified exact target: %j", (information_preview) => {
+    expect(parse({ information_handoff_id: id(5), information_preview })).toEqual({ ...item, information_handoff_id: id(5) });
+  });
+
+  it.each([
+    { can_open: false, issue_title: null },
+    { can_open: false, issue_title: null, kind: "removed" },
+    { kind: "future_kind" },
+    { kind: "comment_created", source_kind: "comment", source_id: id(2) },
+    { source_kind: "body", source_id: id(2) },
+    { is_mention: true },
+  ])("strips private exchange metadata outside readable information events: %j", (patch) => {
+    expect(parse({ ...patch, information_handoff_id: id(5), information_preview: "PRIVATE_SENTINEL" })).toEqual({ ...item, ...patch });
+  });
+});

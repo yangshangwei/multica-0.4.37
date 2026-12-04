@@ -48,10 +48,17 @@ type RepairObservation = Pick<CollaborationInformationRepairContext, "context_ve
 const successful = new Set(["participant_added", "already_participant", "transferred", "already_handler", "participant_left", "participant_removed", "information_requested", "information_returned", "information_repaired", "acceptance_submitted", "acceptance_returned", "status_changed", "status_unchanged", "completed", "cancelled", "reopened", "issue_edited", "iteration_changed", "unchanged"]);
 const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reopen"]);
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
+export interface CollaborationInformationActions {
+  disabled: boolean;
+  requestInformation?: (opener: HTMLElement) => void;
+  returnInformation?: (opener: HTMLElement) => void;
+}
+
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
   personalWork?: ReactNode;
+  information?: (actions: CollaborationInformationActions) => ReactNode;
   embedded?: boolean; constrained?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
   const { t } = useT("collaboration");
@@ -245,6 +252,9 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         </DropdownMenu>}
       </div>}
     </div>
+    {information?.({ disabled: locked,
+      requestInformation: available.includes("request_information") ? opener => { if (!locked) select("request_information", opener); } : undefined,
+      returnInformation: available.includes("return_information") ? opener => { if (!locked) select("return_information", opener); } : undefined })}
     {discussion && <CollaborationDiscussionNotice summary={discussion} />}
     <CollaborationParticipants key={issue.id} scope={scope} issue={issue} locked={locked} submit={async (draft) => {
       if (submitting.current) return;

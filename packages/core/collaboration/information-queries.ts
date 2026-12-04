@@ -98,6 +98,18 @@ export function collaborationInformationHandoffOptions(client: QueryClient, scop
   });
 }
 
+export function collaborationInformationExchangeOptions(client: QueryClient, scope: CollaborationScope, issueId: string,
+  handoffId?: string | null, observation?: Observation) {
+  return queryOptions({
+    queryKey: [...collaborationKeys.issue(scope, issueId), "information-exchange", handoffId ?? null, ...observationKey(observation)], ...freshness,
+    queryFn: ({ signal }) => protectCollaborationRead(client, scope, issueId, async () => {
+      const value = await readInformation(issueId, signal, () => getApi().getCollaborationInformationExchange(issueId, handoffId, { signal }));
+      if (value !== null && !matchesObservation(value, observation)) throw new CollaborationUnavailableError();
+      return value;
+    }),
+  });
+}
+
 export function collaborationInformationAffectedOptions(client: QueryClient, scope: CollaborationScope, issueId: string, repairId: string, observation?: Observation, expectedCount?: string) {
   return infiniteQueryOptions({
     queryKey: [...collaborationKeys.issue(scope, issueId), "information-affected", repairId, ...observationKey(observation), expectedCount ?? null], ...freshness,

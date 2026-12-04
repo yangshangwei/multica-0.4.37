@@ -136,11 +136,18 @@ export const CollaborationNotificationSchema = z.object({
   source_kind: z.enum(["issue", "comment", "body"]), source_id: uuid.nullable(), issue_title: z.string().nullable(),
   // Additive so installed clients can keep opening the issue without run support.
   run_id: uuid.optional(),
+  information_handoff_id: uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000").nullish().catch(undefined),
+  information_preview: z.string().refine((value) => Array.from(value).length <= 240).nullish().catch(undefined),
   can_open: z.boolean(), created_at: timestamp, read_at: timestamp.nullable(), archived_at: timestamp.nullable(),
 }).refine((value) => value.kind !== "removed" || value.can_open === false)
   .refine((value) => value.can_open ? value.issue_title !== null && (value.source_kind !== "comment" || value.source_id !== null) : value.issue_title === null && value.source_kind === "issue" && value.source_id === null)
   .refine((value) => value.run_id === undefined || (value.can_open && !value.is_mention &&
-    value.source_kind === "issue" && value.source_id === null && ["ai_completed", "ai_failed", "ai_stopped"].includes(value.kind)));
+    value.source_kind === "issue" && value.source_id === null && ["ai_completed", "ai_failed", "ai_stopped"].includes(value.kind)))
+  .transform(({ information_handoff_id, information_preview, ...value }) => ({ ...value,
+    ...(information_handoff_id && value.can_open && !value.is_mention && value.source_kind === "issue" && value.source_id === null &&
+      value.run_id === undefined && ["information_requested", "information_returned"].includes(value.kind)
+      ? { information_handoff_id, ...(information_preview != null ? { information_preview } : {}) } : {}),
+  }));
 function notificationMatchesView(item: { read_at: string | null; archived_at: string | null }, view: CollaborationNotificationView | undefined): boolean {
   switch (view) {
     case "unread": return item.archived_at === null && item.read_at === null;

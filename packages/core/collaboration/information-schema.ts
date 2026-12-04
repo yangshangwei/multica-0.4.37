@@ -108,6 +108,8 @@ const request = z.strictObject({ ...common, kind: z.literal("information_request
     collaborationInformationTextValid(value.note) && value.to_user_id !== null);
 const returned = z.strictObject({ ...common, kind: z.literal("information_return"), consumed_request_id: uuid.nullable(),
   restored_status: status.nullable(), return_status_fallback: z.boolean().nullable() });
+export const CollaborationInformationRequestHistorySchema = request;
+export const CollaborationInformationReturnHistorySchema = returned;
 const repaired = z.strictObject({ ...common, kind: z.literal("information_repair"),
   provenance: CollaborationInformationProvenanceSchema.options[0], prior_active_request_id: uuid.nullable(),
   restored_status: status, target_user_id: uuid, basis: CollaborationInformationRepairBasisSchema,

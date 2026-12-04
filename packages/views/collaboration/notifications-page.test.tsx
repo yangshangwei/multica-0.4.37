@@ -32,7 +32,7 @@ vi.mock("@multica/core/auth", () => {
 vi.mock("@multica/core/realtime", async (original) => ({ ...await original<typeof import("@multica/core/realtime")>(), useCollaborationRealtime: realtime }));
 vi.mock("./collaboration-detail", () => ({ CollaborationDetail: ({ destination }: { destination: AccountDestination }) => {
   useEffect(() => { detailMount(destination.issueId); }, [destination.issueId]);
-  return <div data-testid="collaboration-preview"><p>{destination.issueId}</p><p data-testid="preview-target">{destination.runId ?? destination.commentId ?? destination.anchor ?? "issue"}</p><input aria-label="Preview draft" defaultValue="" /></div>;
+  return <div data-testid="collaboration-preview"><p>{destination.issueId}</p><p data-testid="preview-target">{destination.informationHandoffId ?? destination.runId ?? destination.commentId ?? destination.anchor ?? "issue"}</p><input aria-label="Preview draft" defaultValue="" /></div>;
 } }));
 const clients: QueryClient[] = [];
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -69,6 +69,22 @@ function row(id: string) {
   if (!element) throw new Error(`Missing notification row ${id}`);
   return within(element);
 }
+
+it("opens the exact information exchange from its preview without marking the notification read", async () => {
+  const item = notification({ kind: "information_returned", information_handoff_id: bodyId, information_preview: "Only numeric codes are needed." });
+  const fetch = vi.fn(async (_input: string, _options?: RequestInit) => page([item], "all"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = mount(destination({ notificationView: "all" }));
+  const preview = await screen.findByText("Only numeric codes are needed.");
+  const href = accountPath({ view: "notifications", notificationView: "all", notificationId: firstId, issueId, informationHandoffId: bodyId });
+  expect(screen.getByRole("link", { name: "Shared issue" })).toHaveAttribute("href", href);
+  await userEvent.click(preview);
+  expect(view.push).toHaveBeenLastCalledWith(href);
+  view.navigate(destination({ notificationView: "all", notificationId: firstId, issueId, informationHandoffId: bodyId }));
+  expect(screen.getByTestId("preview-target")).toHaveTextContent(bodyId);
+  expect(row(firstId).getByRole("button", { name: "Mark read" })).toBeVisible();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
 
 it("dispatches the unread page with named filters and an unknown loading count", async () => {
   let resolve!: (response: Response) => void;
