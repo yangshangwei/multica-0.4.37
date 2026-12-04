@@ -3401,6 +3401,9 @@ func TestExecuteAndDrain_ContextCancelled_ReportsCancelled(t *testing.T) {
 	if result.Status != "cancelled" {
 		t.Fatalf("expected status=cancelled when parent ctx is cancelled, got %q (err=%q)", result.Status, result.Error)
 	}
+	if want := "Task execution was interrupted. The cancellation source could not be determined."; result.Error != want {
+		t.Fatalf("cancellation message = %q, want %q", result.Error, want)
+	}
 }
 
 // idleWatchdogBackend simulates the MUL-2225 hang: emit one message to mark
@@ -4724,6 +4727,90 @@ func TestHandleTask_BareErrorReportsFailureWithCancelledParent(t *testing.T) {
 	}
 }
 
+func TestHandleTask_CancellationMessage(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		shutdown    bool
+		result      TaskResult
+		wantMessage string
+		wantReason  string
+	}{
+		{
+			name:        "local service stopped",
+			shutdown:    true,
+			result:      TaskResult{Status: "cancelled", Comment: "Task execution was interrupted. The cancellation source could not be determined."},
+			wantMessage: "Task execution was interrupted. The execution service is stopping or has stopped. Start the service and run the task again.",
+			wantReason:  "cancelled",
+		},
+		{
+			name:        "unknown cancellation source",
+			result:      TaskResult{Status: "cancelled", Comment: "Task execution was interrupted. The cancellation source could not be determined."},
+			wantMessage: "Task execution was interrupted. The cancellation source could not be determined.",
+			wantReason:  "cancelled",
+		},
+		{
+			name:        "timeout remains timeout during shutdown",
+			shutdown:    true,
+			result:      TaskResult{Status: "timeout", Comment: "agent did not produce result within drain timeout", FailureReason: "timeout"},
+			wantMessage: "agent did not produce result within drain timeout",
+			wantReason:  "timeout",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &reportTaskResultRecorder{}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/fail"):
+					rec.handler(t)(w, r)
+				case strings.HasSuffix(r.URL.Path, "/status"):
+					_, _ = w.Write([]byte(`{"status":"running"}`))
+				case strings.HasSuffix(r.URL.Path, "/progress"):
+					w.WriteHeader(http.StatusOK)
+				default:
+					t.Errorf("unexpected daemon call: %s %s", r.Method, r.URL.Path)
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			}))
+			t.Cleanup(srv.Close)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			d := &Daemon{
+				client:             NewClient(srv.URL),
+				logger:             slog.New(slog.NewTextHandler(io.Discard, nil)),
+				runtimeIndex:       map[string]Runtime{"rt-1": {ID: "rt-1", Provider: "claude"}},
+				cancelPollInterval: time.Hour,
+			}
+			d.runner = taskRunnerFunc(func(context.Context, Task, string, int, *slog.Logger) (TaskResult, error) {
+				if tc.shutdown {
+					cancel()
+				}
+				result := tc.result
+				result.SessionID, result.BranchName = "session-interrupted", "agent/retained-work"
+				return result, nil
+			})
+			d.handleTask(ctx, Task{ID: "task-interrupted", RuntimeID: "rt-1"}, 0)
+
+			rec.mu.Lock()
+			defer rec.mu.Unlock()
+			if rec.path != "/api/daemon/tasks/task-interrupted/fail" {
+				t.Fatalf("terminal path = %q, want fail", rec.path)
+			}
+			if got := rec.payload["error"]; got != tc.wantMessage {
+				t.Errorf("error = %q, want %q", got, tc.wantMessage)
+			}
+			if got := rec.payload["failure_reason"]; got != tc.wantReason {
+				t.Errorf("failure_reason = %q, want %q", got, tc.wantReason)
+			}
+			if rec.payload["session_id"] != "session-interrupted" || rec.payload["branch_name"] != "agent/retained-work" {
+				t.Errorf("interrupted work metadata lost: %v", rec.payload)
+			}
+		})
+	}
+}
+
 // TestHandleTask_UntrackedRuntimeFailsBackForRetry covers the window between a
 // batch claim leaving with a runtime ID and the claimed task arriving here.
 //
@@ -5556,6 +5643,9 @@ func TestHandleTask_AcksCancelAfterPollCancelled(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/cancel-ack"):
 			recordCall("cancel-ack")
 			w.WriteHeader(http.StatusOK)
+		case strings.HasSuffix(r.URL.Path, "/fail"), strings.HasSuffix(r.URL.Path, "/complete"):
+			t.Errorf("must not overwrite server cancellation: %s", r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
 		case strings.HasSuffix(r.URL.Path, "/status"):
 			if statusCallCount.Add(1) == 1 {
 				recordCall("poll-status")
@@ -5583,7 +5673,7 @@ func TestHandleTask_AcksCancelAfterPollCancelled(t *testing.T) {
 
 	d.runner = taskRunnerFunc(func(runCtx context.Context, _ Task, _ string, _ int, _ *slog.Logger) (TaskResult, error) {
 		<-runCtx.Done()
-		return TaskResult{Status: "aborted"}, nil
+		return TaskResult{Status: "cancelled"}, nil
 	})
 
 	task := Task{
@@ -5633,6 +5723,9 @@ func TestHandleTask_AcksCancelOnPostRunStatusCheck(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/cancel-ack"):
 			ackCalls.Add(1)
 			w.WriteHeader(http.StatusOK)
+		case strings.HasSuffix(r.URL.Path, "/fail"), strings.HasSuffix(r.URL.Path, "/complete"):
+			t.Errorf("must not overwrite server cancellation: %s", r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
 		case strings.HasSuffix(r.URL.Path, "/status"):
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
