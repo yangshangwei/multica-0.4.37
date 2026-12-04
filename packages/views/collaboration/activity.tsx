@@ -34,6 +34,7 @@ export function CollaborationActivity({ scope, destination, issue, active = true
         <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(locale)}</time>
       </div>
       {!item.details_available && <p className="text-caption text-muted-foreground">{t(($) => $.activity.detailsUnavailable)}</p>}
+      {item.details_available && item.emoji && <p className="text-body [overflow-wrap:anywhere]">{item.emoji}</p>}
       {item.details_available && item.stage && <dl className="space-y-2 text-caption [overflow-wrap:anywhere]">{Object.entries(item.stage).map(([field, value]) => value !== null && <div key={field}>
         <dt className="text-muted-foreground">{t(($) => $.activity.stageFields[field as keyof typeof $.activity.stageFields])}</dt>
         <dd>{field === "current" ? stageLabels.stage(value) : field === "step" ? stageLabels.codeStep(value) : value}</dd>

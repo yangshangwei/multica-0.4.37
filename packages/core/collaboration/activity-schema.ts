@@ -3,6 +3,7 @@ import { parseWithFallback } from "../api/schema";
 import { CollaborationAccountSummarySchema } from "./schema";
 import { positiveVersion } from "./version";
 import { CollaborationInformationRepairBasisSchema } from "./information-schema";
+import { CollaborationReactionEmojiSchema } from "./discussion-schema";
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 const stageId = uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000");
@@ -23,6 +24,8 @@ function stageKind(value: string): value is keyof typeof stageMetadata { return 
 const kind = z.enum(["created", "participant_added", "participant_removed", "participant_left", "transferred", "information_requested",
   "information_returned", "information_repaired", "acceptance_submitted", "status_changed", "completed", "cancelled", "reopened", "issue_edited",
   "iteration_changed", "comment_created", "comment_edited", "comment_deleted", "other",
+  "discussion_comment_resolve", "discussion_comment_unresolve", "discussion_comment_add_reaction", "discussion_comment_remove_reaction",
+  "discussion_issue_add_reaction", "discussion_issue_remove_reaction",
   "stage_roles_configured", "stage_roles_unchanged", "stage_proposal_created", "stage_proposal_revised", "stage_proposal_accepted", "stage_proposal_rejected",
   "stage_scope_confirmed", "stage_code_candidate_created", "stage_decision_recorded", "stage_decision_revoked", "stage_advanced", "stage_execution_admitted", "stage_execution_observed", "stage_rollback_observed"]);
 const change = z.object({
@@ -43,6 +46,7 @@ export const CollaborationActivityEntrySchema = z.object({
   details_available: z.boolean(), target: CollaborationAccountSummarySchema.nullable(),
   note: z.string().max(2000).optional(),
   handoff: handoff.nullable(), comment_id: uuid.nullable(), changes: z.array(change),
+  emoji: CollaborationReactionEmojiSchema.optional(),
   stage: z.unknown().optional(), information_repair: z.unknown().optional(),
 }).transform((entry) => {
   if (stageKind(entry.kind) || entry.kind === "stage_execution_admitted" || entry.kind === "stage_execution_observed" || entry.kind === "stage_rollback_observed") {
@@ -61,13 +65,20 @@ export const CollaborationActivityEntrySchema = z.object({
   }
   return { ...entry, stage: undefined, information_repair: undefined };
 }).refine((entry) => {
-  if (!entry.details_available) return entry.target === null && entry.handoff === null && entry.comment_id === null && entry.changes.length === 0 && !entry.note;
+  if (!entry.details_available) return entry.target === null && entry.handoff === null && entry.comment_id === null && entry.changes.length === 0 && !entry.note && entry.emoji === undefined;
   if (entry.note !== undefined && entry.kind !== "iteration_changed") return false;
+  const reaction = entry.kind === "discussion_comment_add_reaction" || entry.kind === "discussion_comment_remove_reaction" ||
+    entry.kind === "discussion_issue_add_reaction" || entry.kind === "discussion_issue_remove_reaction";
+  if (reaction !== (entry.emoji !== undefined)) return false;
   if (new Set(entry.changes.map((item) => item.field)).size !== entry.changes.length) return false;
   switch (entry.kind) {
     case "other": return false;
     case "comment_created": case "comment_edited": case "comment_deleted":
+    case "discussion_comment_resolve": case "discussion_comment_unresolve":
+    case "discussion_comment_add_reaction": case "discussion_comment_remove_reaction":
       return entry.comment_id !== null && entry.target === null && entry.handoff === null && entry.changes.length === 0;
+    case "discussion_issue_add_reaction": case "discussion_issue_remove_reaction":
+      return entry.comment_id === null && entry.target === null && entry.handoff === null && entry.changes.length === 0;
     case "transferred": case "information_requested": case "information_returned": case "acceptance_submitted":
       return entry.handoff !== null && entry.comment_id === null && entry.changes.length === 0;
     case "status_changed": case "completed": case "cancelled": case "reopened":
