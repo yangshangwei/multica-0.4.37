@@ -24,11 +24,12 @@ import (
 const CollaborationContentProtocolVersion = 2
 
 type CollaborationCommentInput struct {
-	Content             string
-	ParentID            pgtype.UUID
-	SuppressedTargetIDs []pgtype.UUID
-	DraftID             *pgtype.UUID  `json:",omitempty"`
-	AttachmentIDs       []pgtype.UUID `json:",omitempty"`
+	InformationRequestID *pgtype.UUID `json:",omitempty"`
+	Content              string
+	ParentID             pgtype.UUID
+	SuppressedTargetIDs  []pgtype.UUID
+	DraftID              *pgtype.UUID  `json:",omitempty"`
+	AttachmentIDs        []pgtype.UUID `json:",omitempty"`
 }
 
 type CollaborationCommentTargetVersion struct {
@@ -74,19 +75,20 @@ type CollaborationCommentTargetResult struct {
 
 // A saved receipt contains identity and outcomes, never a replay of old content.
 type CollaborationCommentReceipt struct {
-	RequestID       string                             `json:"request_id,omitempty"`
-	Action          string                             `json:"action,omitempty"`
-	Emoji           json.RawMessage                    `json:"emoji,omitempty"`
-	Status          int                                `json:"status"`
-	Code            string                             `json:"code"`
-	ProtocolVersion int                                `json:"protocol_version"`
-	IssueID         pgtype.UUID                        `json:"issue_id"`
-	CommentID       pgtype.UUID                        `json:"comment_id"`
-	CommentRevision int64                              `json:"comment_revision,string,omitempty"`
-	EventID         pgtype.UUID                        `json:"event_id"`
-	EventSeq        int64                              `json:"event_seq,string,omitempty"`
-	Targets         []CollaborationCommentTargetResult `json:"targets"`
-	AttachmentIDs   []pgtype.UUID                      `json:"attachment_ids,omitempty"`
+	InformationRequestID *pgtype.UUID                       `json:"information_request_id,omitempty"`
+	RequestID            string                             `json:"request_id,omitempty"`
+	Action               string                             `json:"action,omitempty"`
+	Emoji                json.RawMessage                    `json:"emoji,omitempty"`
+	Status               int                                `json:"status"`
+	Code                 string                             `json:"code"`
+	ProtocolVersion      int                                `json:"protocol_version"`
+	IssueID              pgtype.UUID                        `json:"issue_id"`
+	CommentID            pgtype.UUID                        `json:"comment_id"`
+	CommentRevision      int64                              `json:"comment_revision,string,omitempty"`
+	EventID              pgtype.UUID                        `json:"event_id"`
+	EventSeq             int64                              `json:"event_seq,string,omitempty"`
+	Targets              []CollaborationCommentTargetResult `json:"targets"`
+	AttachmentIDs        []pgtype.UUID                      `json:"attachment_ids,omitempty"`
 }
 
 type collaborationContentTx struct {

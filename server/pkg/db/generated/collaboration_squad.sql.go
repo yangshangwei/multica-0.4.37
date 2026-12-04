@@ -221,7 +221,7 @@ func (q *Queries) CreateCollaborationDerivedRun(ctx context.Context, arg CreateC
 
 const createCollaborationRuntimeComment = `-- name: CreateCollaborationRuntimeComment :one
 INSERT INTO comment(id,issue_id,workspace_id,author_type,author_id,parent_id,content,dispatch_eligible)
-VALUES($1,$2,$3,'agent',$4,$5,$6,false) RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at
+VALUES($1,$2,$3,'agent',$4,$5,$6,false) RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
 type CreateCollaborationRuntimeCommentParams struct {
@@ -263,6 +263,7 @@ func (q *Queries) CreateCollaborationRuntimeComment(ctx context.Context, arg Cre
 		&i.Revision,
 		&i.DispatchEligible,
 		&i.DeletedAt,
+		&i.InformationRequestID,
 	)
 	return i, err
 }

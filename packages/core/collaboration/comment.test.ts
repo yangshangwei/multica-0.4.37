@@ -20,7 +20,7 @@ const values = new Map<string, string>();
 const storage = { keys: () => [...values.keys()], getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
 const client = new QueryClient();
 afterEach(() => { client.clear(); values.clear(); vi.unstubAllGlobals(); });
-const json = (data: unknown) => new Response(JSON.stringify(data));
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const receipt = { status: 201, code: "comment_created", protocol_version: 2, issue_id: actor, comment_id: other, comment_revision: "1", event_id: key, event_seq: "1", targets: [] };
 
 it("freezes human authority without execution intent", () => {
@@ -28,6 +28,47 @@ it("freezes human authority without execution intent", () => {
   const draft = prepareCollaborationComment(collaborationScope(actor), humanIssue, key, "Original comment");
   expect(parseCollaborationCommentDraft(draft)).not.toHaveProperty("execution_view_version");
   expect(parseCollaborationCommentDraft(draft).target_versions).toEqual([]);
+  expect(parseCollaborationCommentDraft(draft)).not.toHaveProperty("information_request_id");
+});
+
+it("retains a request binding through an unknown send and original-key recovery", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(actor);
+  const deliveryScope = { ...scope, context: { kind: "issue" as const, issueId: actor, sourceWorkspaceId: other } };
+  const requestId = "00000000-0000-4000-8000-000000000010";
+  const first = { ...newCollaborationDeliveryForm(deliveryScope, "comment", { informationRequestId: requestId }), content: "Six digits" };
+  const ordinary = { ...newCollaborationDeliveryForm(deliveryScope, "comment"), content: "Other discussion" };
+  saveCollaborationDeliveryRecord(first, storage);
+  saveCollaborationDeliveryRecord(ordinary, storage);
+  const draft = prepareCollaborationComment(scope, humanIssue, key, first.content,
+    { draftId: first.draftId, attachmentIds: [], informationRequestId: first.informationRequestId });
+  const fetcher = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(json({ ...receipt, information_request_id: requestId }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
+  const stored = readCollaborationDrafts(draft.scope, storage)[0]!;
+  expect(parseCollaborationCommentDraft(stored)).toMatchObject({ information_request_id: requestId, parent_id: null, content: "Six digits" });
+  expect(JSON.parse(fetcher.mock.calls[0]?.[1].body)).toMatchObject({ information_request_id: requestId });
+  await executeCollaborationComment(client, scope, stored, true, storage);
+  expect(fetcher.mock.calls[1]?.[0]).toContain(`/comments/operations/${key}`);
+  expect(fetcher.mock.calls[1]?.[1].method ?? "GET").toBe("GET");
+  expect(readCollaborationDeliveryRecords(scope, storage)).toEqual([ordinary]);
+});
+
+it.each(["", "not-a-uuid", "00000000-0000-0000-0000-000000000000"])("refuses malformed information binding %s before transport", (informationRequestId) => {
+  setApiInstance(new ApiClient("https://server.example"));
+  expect(() => prepareCollaborationComment(collaborationScope(actor), humanIssue, key, "Reply", { attachmentIds: [], informationRequestId })).toThrow();
+});
+
+it.each([undefined, null, key])("does not retire a bound reply without its exact receipt association (%s)", async (receivedBinding) => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(actor);
+  const draft = prepareCollaborationComment(scope, humanIssue, key, "Bound reply", { attachmentIds: [], informationRequestId: other });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json({ ...receipt, information_request_id: receivedBinding }))
+    .mockResolvedValueOnce(json({ ...receipt, information_request_id: other }))));
+  await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
+  await expect(executeCollaborationComment(client, scope, draft, true, storage)).resolves.toMatchObject({ information_request_id: other });
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
 });
 
 it("sends an authorized source member's human comment without inventing participant epochs", async () => {
@@ -151,6 +192,26 @@ it("clears the protected issue when comment recovery receives a fresh denial", a
   expect(collaborationIssueAccessDenied(client, scope, actor)).toBe(true);
   expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
   expect(fetch.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET"]);
+});
+
+it.each([false, true])("rechecks issue access when a bound question is missing (issue denied: %s)", async denied => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(actor);
+  const draft = prepareCollaborationComment(scope, humanIssue, key, "Keep my answer", { attachmentIds: [], informationRequestId: other });
+  const queryKey = collaborationKeys.issue(scope, actor);
+  client.setQueryData(queryKey, humanIssue);
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ code: "information_request_not_found" }, 404))
+    .mockResolvedValueOnce(denied ? json({ code: "forbidden" }, 403) : json(humanIssue));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+
+  await expect(executeCollaborationComment(client, scope, draft, false, storage)).rejects.toThrow();
+
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls[1]?.[0]).toContain(`/collaboration/issues/${actor}`);
+  expect(fetcher.mock.calls[1]?.[1].method ?? "GET").toBe("GET");
+  expect(collaborationIssueAccessDenied(client, scope, actor)).toBe(denied);
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual(denied ? [] : [draft]);
+  expect(client.getQueryData(queryKey)).toEqual(denied ? undefined : humanIssue);
 });
 
 

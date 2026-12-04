@@ -89,6 +89,41 @@ it("keeps an unavailable status localized and refuses submission until a valid c
   expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "in_progress" });
 });
 
+it("preserves a board drop's selected status while its status options arrive asynchronously", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  let resolveOptions!: (response: Response) => void;
+  const pendingOptions = new Promise<Response>((resolve) => { resolveOptions = resolve; });
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PATCH"
+    ? new Response(JSON.stringify({ code: "status_changed", status: 200, collaboration_revision: "9007199254740994" }))
+    : pendingOptions);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue}
+    embedded initialAction="change_status" initialStatus="in_progress" /></QueryClientProvider>);
+  const form = screen.getByRole("form", { name: "Change status" });
+  const picker = within(form).getByRole("combobox", { name: "Status" });
+  const confirm = within(form).getByRole("button", { name: "Confirm" });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+  expect(picker).toHaveTextContent("In progress");
+  expect(picker).toBeDisabled();
+  expect(confirm).toBeDisabled();
+
+  await act(async () => resolveOptions(new Response(JSON.stringify({ action: "change_status", status_options_version: "a".repeat(64),
+    default_status: "backlog", options: [
+      { key: "backlog", name: "Backlog", category: "backlog" },
+      { key: "in_progress", name: "In Progress", category: "in_progress" },
+      { key: "todo", name: "Todo", category: "todo" },
+    ] }))));
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(picker).toHaveTextContent("In progress");
+  expect(picker).not.toHaveTextContent("Backlog");
+  expect(fetcher.mock.calls.every(([, init]) => init?.method !== "PATCH")).toBe(true);
+
+  await userEvent.setup().click(confirm);
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "in_progress", status_options_version: "a".repeat(64) });
+});
+
 it("opens comment preparation in a named modal without scrolling, preserves focus through refetch, and returns to its opener", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   const source = { ...issue, ai_policy: "manual" as const, delivery: { current: null, latest: null, has_history: false } };

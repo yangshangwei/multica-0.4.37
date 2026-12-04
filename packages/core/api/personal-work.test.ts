@@ -2,13 +2,26 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { collaborationIssueFixture } from "../collaboration/test-fixtures";
-import { PersonalWorkCreationInputSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
+import { PersonalWorkCreationInputSchema, PersonalWorkSourceSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const input: PersonalWorkCreationInput = { request_id: id(5), target_workspace_id: id(3), agent_id: id(6), title: "Confirmed", description: "Selected text", status: "backlog", priority: "none", allow_duplicate: false,
   expected_collaboration_revision: "1", expected_lifecycle_epoch: "1", expected_participant_epoch: "1", expected_account_epoch: "1" };
 const available = { personal_work_issue_version: 1, state: "available", request_id: id(5), work_issue: { id: id(4), workspace_id: id(3), workspace_slug: "development", identifier: "DEV-142", title: "Confirmed" } };
 afterEach(() => vi.unstubAllGlobals());
+
+it("accepts an authorized empty reverse lookup as a valid null response", async () => {
+  expect(PersonalWorkSourceSchema.safeParse(null).success).toBe(true);
+  const fetcher = vi.fn().mockResolvedValue(json(null)); vi.stubGlobal("fetch", fetcher);
+  expect(await new ApiClient("https://server.example").getPersonalWorkSource(id(3), id(4))).toBeNull();
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
+it.each([{ personal_work_issue_version: 2 }, { personal_work_issue_version: 1, collaboration_issue_id: "invalid", identifier: "COL-28" }])("rejects malformed reverse references without exposing them", async (value) => {
+  expect(PersonalWorkSourceSchema.safeParse(value).success).toBe(false);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(value)));
+  expect(await new ApiClient("https://server.example").getPersonalWorkSource(id(3), id(4))).toBeNull();
+});
 
 it("validates Go UTF-8 limits and encoded JSON size before any request is sent", async () => {
   expect(PersonalWorkCreationInputSchema.safeParse({ ...input, title: "修".repeat(341) }).success).toBe(true);

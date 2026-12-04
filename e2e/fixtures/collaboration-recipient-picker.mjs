@@ -15,5 +15,10 @@ export async function selectCollaborationRecipient(page, form, recipient) {
   await expect(exactResult.getByText(recipient.name, { exact: true })).toBeVisible();
   await expect(exactResult.getByText(`Account ID: ${recipient.id.toLowerCase()}`, { exact: true })).toBeVisible();
   await useAccount.click();
-  await expect(form.getByText(`Selected account: ${recipient.name}`, { exact: true })).toBeVisible();
+  const informationRequest = await form.getByRole("heading", { name: "Request information", exact: true }).count() === 1;
+  const confirmation = informationRequest
+    ? `${recipient.name} will handle the information request after it is sent.`
+    : `Selected account: ${recipient.name}`;
+  await expect(form.getByRole("status").filter({ hasText: confirmation })).toHaveText(confirmation);
+  await expect(form.getByRole("button", { name: "Recipient", exact: true })).toContainText(`Account ID: ${recipient.id.toLowerCase()}`);
 }

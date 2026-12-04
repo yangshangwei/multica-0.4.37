@@ -1,6 +1,6 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { collaborationAttachmentsOptions, collaborationCommentOptions, collaborationCommentWithinByteLimit, collaborationKeys, deriveCollaborationCommentThreads, executeCollaborationCommentChange, parseCollaborationCommentChangeDraft,
+import { collaborationAttachmentsOptions, collaborationCommentOptions, collaborationCommentWithinByteLimit, collaborationKeys, deriveCollaborationCommentThreads, executeCollaborationCommentChange, parseCollaborationCommentChangeDraft, parseCollaborationCommentDraft,
   parseCollaborationDiscussionDraft, prepareCollaborationCommentChange, useCollaborationPendingDrafts,
   type CollaborationComment, type CollaborationCommentThread, type CollaborationDraft, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
 import { accountPath } from "@multica/core/paths";
@@ -27,18 +27,20 @@ type CommentProps = { scope: CollaborationScope; issue: CollaborationIssue; comm
 type Editor = { action: "edit" | "delete"; revision: string; content: string; attachmentIds: string[] };
 // Thread position of one row. The list stays flat, so indentation, the rail
 // and folding are row attributes rather than nested lists.
-type Placement = { depth: number; pending: boolean; start: boolean; hidden: boolean; parentLoaded: boolean; resolveHost: boolean };
+type Placement = { depth: number; pending: boolean; start: boolean; hidden: boolean; compact?: boolean; parentLoaded: boolean; resolveHost: boolean };
 const standalone: Placement = { depth: 0, pending: false, start: true, hidden: false, parentLoaded: false, resolveHost: true };
 const indent = ["pl-3", "pl-8", "pl-12", "pl-16"];
-const rowClass = (placement: Placement) => `min-w-0 border-l-2 ${placement.pending ? "border-muted-foreground" : "border-border"} ${indent[Math.min(placement.depth, 3)]} ${placement.start ? "mt-6 first:mt-0" : ""}`;
+const rowClass = (placement: Placement) => `min-w-0 ${placement.compact ? "border-l" : "border-l-2"} ${placement.pending ? "border-muted-foreground" : "border-border"} ${indent[Math.min(placement.depth, 3)]} ${placement.start ? "mt-6 first:mt-0" : ""}`;
 const week = 7 * 24 * 60 * 60 * 1000;
 
-export function CollaborationCommentList({ scope, issue, comments, threads: suppliedThreads, allLoaded = false, revealCommentId = null, revealKey, onReply, onPrepareResult }: Omit<CommentProps, "comment"> & {
+export function CollaborationCommentList({ scope, issue, comments, threads: suppliedThreads, allLoaded = false, restorePending = true, revealCommentId = null, revealKey, onReply, onPrepareResult }: Omit<CommentProps, "comment"> & {
   comments: CollaborationComment[];
   /** Threads derived from `comments` by the owner that also needs them; derived here when omitted. */
   threads?: CollaborationCommentThread[];
   /** True only when every comment page is loaded; thread sizes are stated only then. */
   allLoaded?: boolean;
+  /** Detail restores missing comment identities before routing them to Q&A or general discussion. */
+  restorePending?: boolean;
   /** Explicit navigation target; its folded thread opens before the owner focuses it. */
   revealCommentId?: string | null; revealKey?: number | string;
 }) {
@@ -46,7 +48,7 @@ export function CollaborationCommentList({ scope, issue, comments, threads: supp
   const drafts = useCollaborationPendingDrafts({ ...scope, issueId: issue.id });
   const draftIds = [...new Set([...drafts.commentChanges.map((draft) => parseCollaborationCommentChangeDraft(draft).commentId),
     ...drafts.discussion.flatMap((draft) => { const id = parseCollaborationDiscussionDraft(draft).commentId; return id ? [id] : []; })])];
-  const pendingIds = draftIds.filter((id) => !comments.some((comment) => comment.id === id));
+  const pendingIds = (restorePending ? draftIds : []).filter((id) => !comments.some((comment) => comment.id === id));
   // A confirmed refusal retires its request, but its editor still owns the
   // user's unsent input. Keep restored comments visible beyond that receipt.
   const [restoredIds, setRestoredIds] = useState(pendingIds);
@@ -115,6 +117,20 @@ export function CollaborationCommentList({ scope, issue, comments, threads: supp
           resolveHost: thread.resolveTarget?.id === comment.id || comment.resolved_at !== null }} />)];
     })]}
   </ol>;
+}
+
+/** Information replies share comment controls but keep one chronological conversation. */
+export function CollaborationInformationReplies({ scope, issue, comments, response, onReply, onPrepareResult }: Omit<CommentProps, "comment"> & {
+  comments: CollaborationComment[]; response?: { id: string; createdAt: string; content: ReactNode };
+}) {
+  const timestamp = (value: string) => BigInt(Date.parse(value)) * 1_000_000n +
+    BigInt((value.match(/\.(\d+)(?:Z|[+-])/i)?.[1] ?? "").padEnd(9, "0").slice(3, 9));
+  const entries = [
+    ...comments.map(comment => ({ id: comment.id, createdAt: comment.created_at, content: <CommentItem key={comment.id} scope={scope} issue={issue} commentId={comment.id} comment={comment}
+      onReply={onReply} onPrepareResult={onPrepareResult} placement={{ ...standalone, compact: true, start: false, parentLoaded: comments.some(parent => parent.id === comment.parent_id) }} /> })),
+    ...(response ? [{ ...response, content: <li key={response.id} className="min-w-0 border-l border-border pl-3">{response.content}</li> }] : []),
+  ].sort((a, b) => timestamp(a.createdAt) < timestamp(b.createdAt) ? -1 : timestamp(a.createdAt) > timestamp(b.createdAt) ? 1 : a.id.localeCompare(b.id));
+  return <ol className="min-w-0 space-y-4">{entries.map(entry => entry.content)}</ol>;
 }
 
 // Keep one component identity when an individually restored comment joins a
@@ -196,7 +212,7 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
   // Only an edit moves updated_at on a comment that is not deleted.
   const edited = !deleted && new Date(comment.updated_at).getTime() > created.getTime();
   const canReply = issue.capabilities.comment === true;
-  const replyDisabled = drafts.comments.length > 0 || drafts.error;
+  const replyDisabled = drafts.comments.some(draft => (parseCollaborationCommentDraft(draft).information_request_id ?? null) === (comment.information_request_id ?? null)) || drafts.error;
   const resolveVisible = discussion.canResolve && placement.resolveHost;
   const itemClass = "max-w-80 whitespace-normal pointer-coarse:min-h-11";
   const menu = <DropdownMenu>
@@ -236,7 +252,7 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
         </DropdownMenuLabel></DropdownMenuGroup></>}
     </DropdownMenuContent>
   </DropdownMenu>;
-  return <li ref={item} id={`comment-${comment.id}`} tabIndex={-1} hidden={placement.hidden} data-depth={placement.depth} className={`${rowClass(placement)} space-y-2 rounded-r-md ${deleted ? "py-1.5" : "py-3"} outline-none focus-visible:ring-2 focus-visible:ring-ring target:bg-accent`}>
+  return <li ref={item} id={`comment-${comment.id}`} tabIndex={-1} hidden={placement.hidden} data-depth={placement.depth} className={`${rowClass(placement)} space-y-2 rounded-r-md ${deleted || placement.compact ? "py-1.5" : "py-3"} outline-none focus-visible:ring-2 focus-visible:ring-ring target:bg-accent`}>
     <div className="flex min-w-0 items-start gap-2">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
         <Avatar className={deleted ? "size-5" : "size-6"}><AvatarImage src={comment.author?.avatar_url || undefined} alt="" /><AvatarFallback>{author.name.slice(0, 1)}</AvatarFallback></Avatar>

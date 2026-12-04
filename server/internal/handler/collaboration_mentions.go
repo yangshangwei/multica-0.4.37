@@ -10,6 +10,7 @@ import (
 )
 
 type collaborationCommentInputBody struct {
+	InformationRequestID *string         `json:"information_request_id,omitempty"`
 	ExecutionViewVersion json.RawMessage `json:"execution_view_version,omitempty"`
 	Content              string          `json:"content"`
 	ParentID             *string         `json:"parent_id"`
@@ -20,6 +21,13 @@ type collaborationCommentInputBody struct {
 
 func collaborationCommentInput(w http.ResponseWriter, body collaborationCommentInputBody) (service.CollaborationCommentInput, bool) {
 	input := service.CollaborationCommentInput{Content: body.Content, SuppressedTargetIDs: make([]pgtype.UUID, 0, len(body.SuppressedTargetIDs))}
+	if body.InformationRequestID != nil {
+		id, ok := parseUUIDOrBadRequest(w, *body.InformationRequestID, "information_request_id")
+		if !ok {
+			return input, false
+		}
+		input.InformationRequestID = &id
+	}
 	if body.ParentID != nil {
 		id, ok := parseUUIDOrBadRequest(w, *body.ParentID, "parent_id")
 		if !ok {

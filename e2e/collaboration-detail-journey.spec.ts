@@ -76,9 +76,14 @@ for (const platform of ["web", "desktop"] as const) {
             resultBeforeDiscussion: !!(delivery.compareDocumentPosition(discussion) & Node.DOCUMENT_POSITION_FOLLOWING) };
         });
         expect(order).toEqual({ requirementsBeforeResult: true, resultBeforeDiscussion: true });
+        const title = handler.page.getByRole("heading", { name: fixture.shared.issue.title, exact: true });
         captures.push(await captureJourney(handler, info, "manual-before-wide", 1280, {
-          description: "manual task title, responsibility, actions and participants",
-          anchors: [handler.page.getByRole("heading", { name: fixture.shared.issue.title, exact: true }).locator("..").locator("..")],
+          description: "manual task title and current responsibility",
+          anchors: [title, title.locator("..").locator("..").locator(":scope > dl")],
+        }));
+        captures.push(await captureJourney(handler, info, "manual-actions-wide", 1280, {
+          description: "manual task actions and expanded participants",
+          anchors: [handler.page.getByRole("region", { name: copy.workflow, exact: true })],
         }));
       });
 
@@ -98,7 +103,7 @@ for (const platform of ["web", "desktop"] as const) {
         const form = await openJourneyAction(handler, id, "request_information");
         await chooseJourneyRecipient(form, fixture.creator);
         const note = "Confirm the expected retry behavior before I deliver the result.";
-        await form.form.getByLabel(copy.note, { exact: true }).fill(note);
+        await form.form.getByLabel(copy.informationNote, { exact: true }).fill(note);
         const requested = await submitJourneyAction(form);
         expect(requested.receipt.code).toBe("information_requested");
         expect(requested.input).toMatchObject({ purpose: "information", target_user_id: fixture.creator.id, note, expected_status: form.options.default_status });

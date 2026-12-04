@@ -34,6 +34,7 @@ type CollaborationCommentAgent struct {
 }
 
 type CollaborationCommentView struct {
+	InformationRequestID *pgtype.UUID `json:"information_request_id,omitempty"`
 	protocol.CollaborationCommentContent
 	ID              pgtype.UUID                    `json:"id"`
 	IssueID         pgtype.UUID                    `json:"issue_id"`
@@ -192,6 +193,10 @@ func collaborationCommentViews(ctx context.Context, q *db.Queries, access Collab
 			CanEdit:    access.Capabilities.Comment && row.AuthorType == "member" && row.AuthorID == viewer && row.Type == "comment" && !row.DeletedAt.Valid,
 			CanResolve: access.Capabilities.Comment && (!row.DeletedAt.Valid || row.ResolvedAt.Valid),
 			Reactions:  make([]CollaborationCommentReaction, 0), AttachmentIDs: make([]pgtype.UUID, 0)}
+		if row.InformationRequestID.Valid {
+			requestID := row.InformationRequestID
+			item.InformationRequestID = &requestID
+		}
 		if row.AuthorType == "member" {
 			item.Author = accounts[row.AuthorID]
 		}

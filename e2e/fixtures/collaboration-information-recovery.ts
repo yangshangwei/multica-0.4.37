@@ -173,7 +173,15 @@ async function refresh(session: RecoverySession, fixture: InformationFixture) {
   session.page.on("framenavigated", navigation); session.page.on("request", request);
   try {
     const response = await actionResponse(session, (value) => requests.has(value.request()) && value.status() === 200, () => session.page.reload());
-    const raw: unknown = await response.json();
+    // Navigation can invalidate the CDP response body. Read the same issue
+    // through the renderer's current identity after its successful reload.
+    const current = await session.page.evaluate(async (url) => {
+      const token = localStorage.getItem("multica_token");
+      const result = await fetch(url, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      return { status: result.status, body: result.ok ? await result.json() : null };
+    }, response.url());
+    expect(current.status).toBe(200);
+    const raw: unknown = current.body;
     fixture.evidence.checkpoint("actual_renderer_issue_read", { actor_id: session.actor.id, raw });
     const issue = CollaborationIssueSchema.parse(raw);
     expect(issue.id).toBe(fixture.issueId);
@@ -182,7 +190,7 @@ async function refresh(session: RecoverySession, fixture: InformationFixture) {
   } finally { session.page.off("framenavigated", navigation); session.page.off("request", request); }
 }
 
-const actionNames = { request_information: "Request information", return_information: "Return information",
+const actionNames = { request_information: "Request information", return_information: "Submit information",
   repair_information: "Repair information block", submit_acceptance: "Submit result" } as const;
 
 async function openForm(session: RecoverySession, fixture: InformationFixture, action: InformationForm["action"]): Promise<InformationForm> {
@@ -232,7 +240,9 @@ async function submitForm(fixture: InformationFixture, opened: InformationForm, 
   await held.install();
   let original: OriginalOperation;
   try {
-    const name = opened.action === "submit_acceptance" ? "Submit result" : "Confirm";
+    const name = opened.action === "submit_acceptance" ? "Submit result"
+      : opened.action === "request_information" ? "Send information request"
+      : opened.action === "return_information" ? "Submit information" : "Confirm";
     const button = opened.form.getByRole("button", { name, exact: true }); await expect(button).toBeEnabled(); await button.click();
     const fact = await held.captured(); fixture.evidence.checkpoint("original_ui_request_built", { fact });
     expect(fact.request_id).toMatch(/^[a-f0-9-]{36}$/); expect(fact.body).toMatchObject(observations(opened.baseline));
@@ -268,7 +278,7 @@ async function requestInformation(fixture: InformationFixture, session: Recovery
     return { input, instant: date.toISOString(), stored: date.toISOString().replace(".000Z", ".000000Z") };
   });
   const reason = `Information ${label}: verify the recorded recovery decision.`, condition = `Provide the signed answer for ${label}.`;
-  const confirm = opened.form.getByRole("button", { name: "Confirm", exact: true });
+  const confirm = opened.form.getByRole("button", { name: "Send information request", exact: true });
   await Promise.allSettled([...session.pendingReads]); const priorWrites = session.writes.length;
   if (settings.requiredFieldsControl) await expect(confirm).toBeDisabled();
   await selectHandoffRecipient(session.page, opened.form, target);

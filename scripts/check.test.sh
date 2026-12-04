@@ -19,6 +19,7 @@ COLLABORATION_ELECTRON_WS_URL=ws://localhost:19998/ws
 COLLABORATION_ELECTRON_SOURCE_ROOT=/stale/checkout
 MULTICA_E2E_DESKTOP_OUTPUT_DIR=/stale/build
 DESKTOP_RENDERER_PORT=19996
+TASK_DATABASE_NAME=stale_task_database
 ENV
 
 cat > "$test_dir/fixture.sh" <<'FIXTURE'
@@ -125,6 +126,7 @@ prepare_check_environment "$fixture_dir/source.env"
 [ "$MULTICA_KNOWLEDGE_CONTEXT_ENABLED" = false ]
 [ "$MULTICA_PLATFORM_ADMIN_ENABLED" = false ]
 [ "$DATABASE_URL" != "$CHECK_GO_DATABASE_URL" ]
+[ "$TASK_DATABASE_NAME" = "$DB_NAME" ] || { echo "Copied environment retained a stale fixture database"; exit 1; }
 [ "$WEB_MODE" = production ]
 [ "$DESKTOP_RENDERER_PORT" = "$(renderer_port_for_offset "$OFFSET")" ] || {
   echo 'Reloading copied env restored a stale source-file renderer port'; exit 1;
@@ -139,6 +141,7 @@ prepare_check_environment "$fixture_dir/source.env"
 grep -Fxq 'COLLABORATION_E2E_API_URL=http://localhost:19998' "$fixture_dir/source.env"
 grep -Fxq 'COLLABORATION_ELECTRON_SOURCE_ROOT=/stale/checkout' "$fixture_dir/source.env"
 grep -Fxq 'MULTICA_E2E_DESKTOP_OUTPUT_DIR=/stale/build' "$fixture_dir/source.env"
+grep -Fxq 'TASK_DATABASE_NAME=stale_task_database' "$fixture_dir/source.env"
 grep -Fxq 'DESKTOP_RENDERER_PORT=19996' "$fixture_dir/source.env"
 grep -Fxq "DESKTOP_RENDERER_PORT=$DESKTOP_RENDERER_PORT" "$STATE_DIR/manifest.env"
 grep -Fxq 'CORS_ALLOWED_ORIGINS=http://localhost:13000' "$fixture_dir/source.env"

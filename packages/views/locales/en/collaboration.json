@@ -123,6 +123,32 @@
       "description": "The recipient, note and unblock details you have entered will be cleared.",
       "continue": "Continue editing",
       "confirm": "Discard and close"
+    },
+    "threads": {
+      "title": "Information Q&A",
+      "topic": "Information · {{question}}",
+      "fallbackTopic": "Information request",
+      "replied": "Replied",
+      "ended": "Round ended",
+      "waiting": "Waiting for {{name}}",
+      "needsYou": "Your reply is needed",
+      "view": "View Q&A",
+      "viewReply": "View reply",
+      "reply": "Reply",
+      "replyLabel": "Reply to this Q&A",
+      "replyHint": "Replies continue the discussion. They do not hand the task back.",
+      "history": "View this round’s handoff",
+      "handBack": "Submit information and return to {{name}}",
+      "formalReply": "Submitted information",
+      "more": "Load earlier Q&A",
+      "partial": "More discussion may be available. Load earlier discussion below to see it.",
+      "ordinary": "General discussion",
+      "empty": "No information requests yet.",
+      "all": "All",
+      "filter": "Information",
+      "threadOnly": "Replies stay with this question.",
+      "restoredDraft": "Unsent reply",
+      "loading": "Loading Q&A..."
     }
   },
   "auxiliary": {
