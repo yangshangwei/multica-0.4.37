@@ -1,4 +1,5 @@
 "use client";
+import { openConversion, useCollaborationScope } from "@multica/core/collaboration";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@multica/core/api";
@@ -120,6 +121,8 @@ export function TriagePage() {
 
 function TriageWorkspacePage({ wsId }: { wsId: string }) {
   const { t, i18n } = useT("triage");
+  const { t: tc } = useT("collaboration");
+  const scope = useCollaborationScope();
   const paths = useWorkspacePaths();
   const navigation = useNavigation();
   const { params, changeParams, replaceParams } = useTriageRoute(
@@ -789,6 +792,7 @@ function TriageWorkspacePage({ wsId }: { wsId: string }) {
                     >
                       {t(($) => $.accept_and_execute)}
                     </DropdownMenuItem>
+                    <DropdownMenuItem className={TRIAGE_CONTROL} onClick={() => openConversion(scope, wsId, item.issue.id)}>{tc(($) => $.conversion.triageEntry)}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>

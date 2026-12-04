@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useModalStore } from "@multica/core/modals";
 import { FeedbackModalHost } from "./registry";
 
+// Conversion recovery is exercised with its real owner in conversion-form.test.tsx.
+vi.mock("../collaboration/conversion-overlay-host", () => ({ CollaborationConversionOverlayHost: () => null }));
+
 vi.mock("./feedback", () => ({
   FeedbackModal: ({ data, onClose }: { data?: Record<string, unknown> | null; onClose: () => void }) => (
     <div data-testid="feedback-modal" data-message={String(data?.initialMessage ?? "")}>

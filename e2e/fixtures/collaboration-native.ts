@@ -22,7 +22,7 @@ export async function openDesktop(profile: string, options: { token?: string; de
     ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
     COLLABORATION_ELECTRON_PROFILE: profile,
     COLLABORATION_E2E_API_URL: options.serverUrl ?? apiUrl!,
-    COLLABORATION_ELECTRON_WS_URL: `${apiUrl!.replace("http", "ws")}/ws`,
+    COLLABORATION_ELECTRON_WS_URL: `${(options.serverUrl ?? apiUrl!).replace("http", "ws")}/ws`,
     COLLABORATION_ELECTRON_DEEP_LINK: options.deepLink ?? "" };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ executablePath, args: [join(root, "e2e/fixtures/collaboration-account-electron.mjs")], env, timeout: 20_000 });

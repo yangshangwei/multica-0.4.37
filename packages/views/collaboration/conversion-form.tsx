@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  collaborationConversionOptions, collaborationConversionMaterialsOptions, collaborationConversionPreparationOptions,
+  ConversionAcceptanceValuesSchema, conversionOperationRevision, subscribeConversionOperations,
+  readConversionOperation, readConversionCheckpoint, readConversionForm, saveConversionForm, prepareConversionOperation, executeConversionOperation,
+  readConversionFile, isCollaborationScopeCurrent, conversionContentAccessDenied, type CollaborationScope, type CollaborationRecipientAccount,
+  type ConversionAcceptanceValues, type ConversionOptions, type ConversionRequest, type ConversionResult, type ConversionSection,
+} from "@multica/core/collaboration";
+import { ApiError } from "@multica/core/api";
+import { accountPath } from "@multica/core/paths";
+import { Button } from "@multica/ui/components/ui/button";
+import { Input } from "@multica/ui/components/ui/input";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@multica/ui/components/ui/dialog";
+import { useT } from "../i18n";
+import { useNavigation } from "../navigation";
+import { CollaborationAccountPicker } from "./account-picker";
+import { CollaborationIterationInput, CollaborationLabelInput, collaborationSelectClass } from "./field-inputs";
+
+export function CollaborationConversionEntry({ scope, sourceId, issueId, open, onOpenChange, hideTrigger = true, renderTrigger }: {
+  scope: CollaborationScope; sourceId: string; issueId: string; open: boolean; onOpenChange: (open: boolean) => void;
+  hideTrigger?: boolean; renderTrigger?: (label: string) => ReactElement;
+}) {
+  const { t } = useT("collaboration");
+  const [visited, setVisited] = useState(open);
+  useEffect(() => { if (open) setVisited(true); }, [open]);
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    {!hideTrigger && <DialogTrigger render={renderTrigger?.(t(($) => $.conversion.entry)) ?? <Button variant="outline">{t(($) => $.conversion.entry)}</Button>} />}
+    <DialogContent keepMounted showCloseButton={false} showMaximizeButton={false}
+      style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
+      className="flex h-[min(48rem,90dvh)] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden bg-background p-0 sm:max-w-2xl">
+      <header className="shrink-0 px-5 pb-3 pt-5"><DialogTitle>{t(($) => $.conversion.title)}</DialogTitle><DialogDescription className="mt-2 text-caption text-muted-foreground">{t(($) => $.conversion.help)}</DialogDescription></header>
+      {(open || visited) && <CollaborationConversionPanel key={`${scope.userId}:${scope.apiScope}:${sourceId}:${issueId}`} scope={scope} sourceId={sourceId} issueId={issueId} open={open} onOpenChange={onOpenChange} />}
+    </DialogContent>
+  </Dialog>;
+}
+
+export function CollaborationConversionPanel({ scope, sourceId, issueId, open, onOpenChange }: {
+  scope: CollaborationScope; sourceId: string; issueId: string; open: boolean; onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useT("collaboration"); const client = useQueryClient(); const navigation = useNavigation();
+  const live = useRef(open); live.current = open;
+  useSyncExternalStore(subscribeConversionOperations, conversionOperationRevision, () => 0);
+  let storageError = false;
+  let pending: ReturnType<typeof readConversionOperation> = null;
+  let checkpoint: ReturnType<typeof readConversionCheckpoint> = null;
+  let savedForm: ReturnType<typeof readConversionForm> = null;
+  try { pending = readConversionOperation(scope, sourceId, issueId); checkpoint = readConversionCheckpoint(scope, sourceId, issueId); savedForm = readConversionForm(scope, sourceId, issueId); } catch { storageError = true; }
+  const [formStorageError, setFormStorageError] = useState(false);
+  const [restored] = useState(savedForm);
+  const [recipient, setRecipient] = useState<CollaborationRecipientAccount | null>(() => restored?.recipientId ? { user_id: restored.recipientId, name: restored.recipientId, avatar_url: "", external: null } : null);
+  const [fields, setFields] = useState<ConversionAcceptanceValues | null>(restored?.fields ?? null);
+  const saveForm = (nextRecipient: CollaborationRecipientAccount | null, nextFields: ConversionAcceptanceValues | null) => {
+    try { saveConversionForm(scope, sourceId, issueId, { recipientId: nextRecipient?.user_id ?? null, fields: nextFields }); setFormStorageError(false); }
+    catch { setFormStorageError(true); }
+  };
+  const changeRecipient = (value: CollaborationRecipientAccount | null) => { setRecipient(value); saveForm(value, fields); };
+  const changeFields = (value: ConversionAcceptanceValues) => { setFields(value); if (ConversionAcceptanceValuesSchema.safeParse(value).success) saveForm(recipient, value); };
+  const [preparedId, setPreparedId] = useState<string | null>(() => checkpoint && "preparation_id" in checkpoint.result && "outcome" in checkpoint.result && !["converted", "preparation_cancelled"].includes(checkpoint.result.outcome) ? checkpoint.result.preparation_id : null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<ConversionResult | null>(() => checkpoint?.result ?? null);
+  const [manualReview, setManualReview] = useState(false);
+  const options = useQuery({ ...collaborationConversionOptions(client, scope, sourceId, issueId), enabled: open, refetchOnWindowFocus: true });
+  const preparation = useQuery({ ...collaborationConversionPreparationOptions(client, scope, sourceId, issueId, preparedId ?? ""), enabled: open && preparedId !== null });
+  const available = options.data;
+  const finished = lastResult && "outcome" in lastResult && lastResult.outcome === "converted";
+  const contentDenied = conversionContentAccessDenied(client, scope, sourceId, issueId);
+  const accessReady = !contentDenied && !options.isError && Boolean(available);
+  useEffect(() => { if (options.isError || contentDenied) setConfirmed(null); }, [options.isError, contentDenied]);
+  useEffect(() => { if (contentDenied) { setFields(null); setRecipient(null); } }, [contentDenied]);
+  const changed = manualReview || Boolean(preparation.data && available && preparation.data.expected_issue_revision !== available.expected_issue_revision) || preparation.data?.state === "stale";
+  const ready = accessReady && !changed && preparation.data?.state === "ready" && preparation.data.confirmed_snapshot_token !== null;
+  const snapshotToken = (ready ? preparation.data?.confirmed_snapshot_token : available?.snapshot_token) ?? "";
+  const markStale = useCallback(() => { setManualReview(true); setConfirmed(null); }, []);
+  const [materialCompletion, setMaterialCompletion] = useState<Record<string, boolean>>({});
+  const sections: ConversionSection[] = ["description", "comments", "files", "child_summaries"];
+  const allMaterials = sections.every(section => materialCompletion[`${snapshotToken}:${section}`] === true);
+  useEffect(() => { if (!options.isError && !fields && available?.acceptance_context) setFields(available.acceptance_context.defaults); }, [fields, available, options.isError]);
+  const mutate = useMutation({ mutationKey: ["collaboration", scope.apiScope, scope.userId, "issue", issueId, "conversion-write"], retry: false,
+    mutationFn: ({ request, action }: { request?: ConversionRequest; action: "send" | "recover" | "continue" }) => {
+      const record = action === "send" && request ? prepareConversionOperation(scope, sourceId, issueId, crypto.randomUUID(), request) : readConversionOperation(scope, sourceId, issueId);
+      if (!record) throw new Error("Missing original conversion request");
+      return executeConversionOperation(client, scope, record, action);
+    },
+    onSuccess: result => {
+      if (!isCollaborationScopeCurrent(scope)) return;
+      setLastResult(result);
+      if ("outcome" in result) {
+        setConfirmed(null);
+        if (result.outcome === "preparation_created" || result.outcome === "preparation_advanced") { setPreparedId(result.preparation_id); if (preparedId === result.preparation_id) void preparation.refetch(); }
+        if (result.outcome === "preparation_cancelled") setPreparedId(null);
+        if (result.outcome === "rejected" && ["preparation_stale", "revision_conflict"].includes(result.code)) setManualReview(true);
+        void options.refetch();
+      }
+    },
+  });
+  const locked = storageError || formStorageError || Boolean(pending) || mutate.isPending;
+  const valuesValid = available?.mode !== "accept_and_convert" || Boolean(fields && ConversionAcceptanceValuesSchema.safeParse(fields).success &&
+    (!available.acceptance_context?.settings.require_priority || fields.priority !== "none") &&
+    available.acceptance_context?.fields.statuses.some(item => item.key === fields.status) &&
+    (!fields.project_id || available.acceptance_context?.fields.source_options.projects.some(item => item.id === fields.project_id)) &&
+    fields.label_ids.every(id => available.acceptance_context?.fields.labels.some(item => item.id === id)) &&
+    (!fields.current_iteration_id || available.acceptance_context?.fields.source_options.iterations.some(item => item.id === fields.current_iteration_id && item.revision === fields.expected_iteration_revision)));
+  const send = (request: ConversionRequest) => mutate.mutate({ request, action: "send" });
+  const refresh = () => { setConfirmed(null); setPreparedId(null); setManualReview(false); setMaterialCompletion({}); setLastResult(null); void options.refetch(); };
+  const decision = lastResult && "outcome" in lastResult ? lastResult.outcome : lastResult?.code;
+  const selectedTriageIterationName = available?.mode === "accept_and_convert" && fields?.current_iteration_id
+    ? available.acceptance_context?.fields.source_options.iterations.find(item => item.id === fields.current_iteration_id)?.name ?? null
+    : null;
+  const committedAcceptanceIterationId = checkpoint?.record.request.kind === "conversion_commit"
+    ? checkpoint.record.request.input.acceptance_fields?.current_iteration_id ?? null
+    : null;
+  const committedIterationName = available?.source_structure.iteration?.name
+    ?? (finished && lastResult.mode === "accept_and_convert" && committedAcceptanceIterationId
+      ? available?.acceptance_context?.fields.source_options.iterations.find(item => item.id === committedAcceptanceIterationId)?.name ?? null
+      : null);
+  return <>
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-3 [overflow-wrap:anywhere]">
+      {(storageError || formStorageError) && <p role="alert">{t(($) => $.workflow.storageError)}</p>}
+      {options.isPending && !contentDenied && <p role="status">{t(($) => $.page.loading)}</p>}
+      {(options.isError || contentDenied) && <div role="alert" className="space-y-2"><p>{contentDenied ? t(($) => $.conversion.denied) : t(($) => $.conversion.unavailable)}</p><Button variant="outline" onClick={() => void options.refetch()}>{t(($) => $.conversion.refresh)}</Button></div>}
+      {mutate.error && <p role="alert">{t(($) => $.conversion.unknown)}</p>}
+      {pending && <section className="space-y-3" aria-label={t(($) => $.conversion.oldRequest)}>
+        <p role="status">{decision === "operation_incomplete" ? t(($) => $.conversion.incomplete) : decision === "operation_not_found" ? t(($) => $.conversion.absent) : t(($) => $.conversion.unknown)}</p>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "recover" })}>{t(($) => $.conversion.recover)}</Button>
+          {decision === "operation_not_found" && accessReady && available?.eligible && <Button disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "continue" })}>{t(($) => $.conversion.continueOriginal)}</Button>}</div>
+      </section>}
+      {finished ? <section className="space-y-3" role="status"><h2 className="text-title font-semibold">{t(($) => $.conversion.success)}</h2>
+        <p>{lastResult.mode === "convert"
+          ? (committedIterationName ? t(($) => $.conversion.preservedWithIteration, { name: committedIterationName }) : t(($) => $.conversion.preservedNoIteration))
+          : (committedIterationName ? t(($) => $.conversion.acceptedWithIteration, { name: committedIterationName }) : t(($) => $.conversion.acceptedNoIteration))}</p>
+        <p>{(checkpoint?.record.request.kind === "conversion_commit" ? checkpoint.record.request.input.handler_user_id : recipient?.user_id ?? scope.userId) === scope.userId ? t(($) => $.conversion.self) : t(($) => $.conversion.other)}</p>
+        <Button disabled={!accessReady} onClick={() => { if (live.current && accessReady && isCollaborationScopeCurrent(scope)) { onOpenChange(false); navigation.push(accountPath({ view: "participating", issueId })); } }}>{t(($) => $.conversion.open)}</Button>
+      </section> : accessReady && available && <>
+        <div className="space-y-2"><p className="text-caption text-muted-foreground">{available.source.name}</p><p>{t(($) => $.conversion.responsibility)}</p><p className="text-caption text-muted-foreground">{t(($) => $.conversion.originalAuthor, { name: available.original_creator.name ?? available.original_creator.id })}</p>
+          <p className="text-caption text-muted-foreground">{available.mode === "accept_and_convert"
+            ? (selectedTriageIterationName ? t(($) => $.conversion.willJoinIteration, { name: selectedTriageIterationName }) : t(($) => $.conversion.noIteration))
+            : (available.source_structure.iteration ? t(($) => $.conversion.inIteration, { name: available.source_structure.iteration.name }) : t(($) => $.conversion.noIteration))}</p></div>
+        {!available.eligible && <div role="status" className="space-y-2"><p>{t(($) => $.conversion.unavailable)}</p>{available.blockers.filter(code => code !== "collaboration_unavailable").map(code => <p key={code}>{t(($) => $.conversion.reasons[code])}</p>)}{available.blockers.includes("issue_already_collaboration") && <Button variant="outline" onClick={() => { if (live.current && isCollaborationScopeCurrent(scope)) { onOpenChange(false); navigation.push(accountPath({ view: "participating", issueId })); } }}>{t(($) => $.conversion.openTransfer)}</Button>}</div>}
+        {decision === "rejected" && lastResult && "outcome" in lastResult && lastResult.outcome === "rejected" && <ConversionRejection result={lastResult} />}
+        {decision === "preparation_cancelled" && <p role="status">{t(($) => $.conversion.cancelled)}</p>}
+        {available.eligible && <>
+          <CollaborationAccountPicker scope={scope} context={{ kind: "creation", sourceWorkspaceId: sourceId }} selected={recipient} onSelect={changeRecipient} label={t(($) => $.conversion.recipient)} disabled={locked} allowSelf />
+          <p role="status" className="text-caption text-muted-foreground">{!recipient || recipient.user_id === scope.userId ? t(($) => $.conversion.self) : t(($) => $.conversion.other)}</p>
+          {available.acceptance_context && fields && <AcceptanceFields options={available} value={fields} onChange={changeFields} disabled={locked} />}
+          {!valuesValid && <p role="alert">{t(($) => $.conversion.invalid)}</p>}
+          <section className="space-y-4"><p>{t(($) => $.conversion.sharing)}</p>
+            {changed && <div role="alert" className="space-y-2"><p>{t(($) => $.conversion.changed)}</p><Button variant="outline" disabled={locked} onClick={refresh}>{t(($) => $.conversion.refresh)}</Button></div>}
+            {snapshotToken && sections.map(section => <MaterialSection key={`${snapshotToken}:${section}`} scope={scope} sourceId={sourceId} issueId={issueId} preparationId={ready ? preparedId : null} token={snapshotToken} section={section} enabled={open}
+              onStale={markStale} onComplete={complete => setMaterialCompletion(previous => previous[`${snapshotToken}:${section}`] === complete ? previous : { ...previous, [`${snapshotToken}:${section}`]: complete })} />)}
+          </section>
+          {(preparation.isError || preparation.data?.state === "blocked") && <div role="alert"><p>{t(($) => $.conversion.loadError)}</p><Button disabled={locked} variant="outline" onClick={refresh}>{t(($) => $.conversion.refresh)}</Button></div>}
+          {preparation.data && <p role="status">{t(($) => $.conversion.prepared, { ready: preparation.data.prepared_files, total: preparation.data.material_totals.files })}</p>}
+          {ready && <label className="flex items-start gap-3 text-body"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={confirmed === snapshotToken && allMaterials} disabled={locked || !allMaterials} onChange={event => setConfirmed(event.target.checked ? snapshotToken : null)} /><span>{t(($) => $.conversion.confirm)}</span></label>}
+        </>}
+      </>}
+    </div>
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-4">
+      <DialogClose render={<Button variant="outline" className="pointer-coarse:min-h-11" />}>{t(($) => $.conversion.close)}</DialogClose>
+      {!finished && accessReady && available?.eligible && !pending && <>
+        {preparedId && preparation.data && !["consumed", "cancelled"].includes(preparation.data.state) && !preparation.data.active_operation_request_id && <Button variant="ghost" disabled={locked} onClick={() => send({ kind: "preparation_cancel", preparationId: preparedId, input: { expected_preparation_revision: preparation.data!.preparation_revision } })}>{t(($) => $.conversion.cancelPreparation)}</Button>}
+        {!preparedId && <Button disabled={locked || !allMaterials || changed} onClick={() => send({ kind: "preparation_create", input: { expected_issue_revision: available.expected_issue_revision, snapshot_token: available.snapshot_token! } })}>{t(($) => $.conversion.prepare)}</Button>}
+        {preparedId && preparation.data?.state === "preparing" && !preparation.data.active_operation_request_id && <Button disabled={locked || changed} onClick={() => send({ kind: "preparation_advance", preparationId: preparedId, input: { expected_preparation_revision: preparation.data!.preparation_revision } })}>{t(($) => $.conversion.advance)}</Button>}
+        {ready && preparedId && <Button disabled={locked || confirmed !== snapshotToken || !allMaterials || !valuesValid} onClick={() => send({ kind: "conversion_commit", preparationId: preparedId, input: { protocol_version: 1, mode: available.mode!, expected_issue_revision: available.expected_issue_revision, preparation_id: preparedId, expected_preparation_revision: preparation.data!.preparation_revision, confirmed_snapshot_token: snapshotToken, share_scope: "whole_task", sharing_confirmed: true, handler_user_id: recipient?.user_id ?? scope.userId, ...(available.mode === "accept_and_convert" ? { acceptance_fields: fields! } : {}) } })}>{t(($) => $.conversion.dispatch)}</Button>}
+      </>}
+    </footer>
+  </>;
+}
+
+function ConversionRejection({ result }: { result: Extract<ConversionResult, { outcome: "rejected" }> }) {
+  const { t } = useT("collaboration");
+  const fields = {
+    "handler_user_id": t(($) => $.conversion.recipient),
+    "acceptance_fields.status": t(($) => $.conversion.status),
+    "acceptance_fields.priority": t(($) => $.conversion.priority),
+    "acceptance_fields.project_id": t(($) => $.conversion.project),
+    "acceptance_fields.label_ids": t(($) => $.fields.labels),
+    "acceptance_fields.start_date": t(($) => $.conversion.startDate),
+    "acceptance_fields.due_date": t(($) => $.conversion.dueDate),
+    "acceptance_fields.current_iteration_id": t(($) => $.fields.iteration),
+    "acceptance_fields.expected_iteration_revision": t(($) => $.fields.iteration),
+  };
+  return <div role="alert" className="space-y-2"><p>{t(($) => $.conversion.rejected)} {t(($) => $.conversion.reasons[result.code])}</p>
+    {result.field_errors.length > 0 && <ul className="list-disc space-y-1 pl-5">{result.field_errors.map(error => <li key={`${error.field}:${error.code}`}>
+      {fields[error.field]}: {error.code === "date_order" ? t(($) => $.conversion.dateOrder) : error.code === "revision_conflict" ? t(($) => $.conversion.reasons.revision_conflict) : error.code === "invalid" ? t(($) => $.conversion.reasons.invalid_request) : t(($) => $.conversion.missingRequired)}
+    </li>)}</ul>}
+  </div>;
+}
+
+function AcceptanceFields({ options, value, onChange, disabled }: { options: ConversionOptions; value: ConversionAcceptanceValues; onChange: (value: ConversionAcceptanceValues) => void; disabled: boolean }) {
+  const { t } = useT("collaboration"); const id = useId(); const context = options.acceptance_context!;
+  const dateInvalid = Boolean(value.start_date && value.due_date && value.start_date > value.due_date);
+  return <fieldset disabled={disabled} className="space-y-4"><legend className="mb-3 text-body font-medium">{t(($) => $.conversion.fields)}</legend>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label htmlFor={`${id}-status`} className="space-y-2"><span>{t(($) => $.conversion.status)}</span><select id={`${id}-status`} className={collaborationSelectClass} value={value.status} onChange={e => onChange({ ...value, status: e.target.value })}>{context.fields.statuses.map(status => <option key={status.key} value={status.key}>{status.name}</option>)}</select></label>
+      <label htmlFor={`${id}-priority`} className="space-y-2"><span>{t(($) => $.conversion.priority)}</span><select id={`${id}-priority`} className={collaborationSelectClass} value={value.priority} onChange={e => onChange({ ...value, priority: ConversionAcceptanceValuesSchema.shape.priority.parse(e.target.value) })}>{(["none", "low", "medium", "high", "urgent"] as const).map(priority => <option key={priority} value={priority}>{t(($) => $.conversion.priorities[priority])}</option>)}</select></label>
+      <label htmlFor={`${id}-project`} className="space-y-2"><span>{t(($) => $.conversion.project)}</span><select id={`${id}-project`} className={collaborationSelectClass} value={value.project_id ?? ""} onChange={e => onChange({ ...value, project_id: e.target.value || null })}><option value="">{t(($) => $.conversion.none)}</option>{context.fields.source_options.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+      <CollaborationIterationInput options={context.fields.source_options} selectedId={value.current_iteration_id} disabled={disabled} allowClearWhenDisabled onChange={selected => { const period = context.fields.source_options.iterations.find(item => item.id === selected); const { expected_iteration_revision: _revision, ...rest } = value; onChange({ ...rest, current_iteration_id: selected, ...(period ? { expected_iteration_revision: period.revision } : {}) }); }} />
+      <label htmlFor={`${id}-start`} className="space-y-2"><span>{t(($) => $.conversion.startDate)}</span><Input id={`${id}-start`} type="date" aria-invalid={dateInvalid} aria-describedby={dateInvalid ? `${id}-date-error` : undefined} value={value.start_date ?? ""} onChange={e => onChange({ ...value, start_date: e.target.value || null })} /></label>
+      <label htmlFor={`${id}-due`} className="space-y-2"><span>{t(($) => $.conversion.dueDate)}</span><Input id={`${id}-due`} type="date" aria-invalid={dateInvalid} aria-describedby={dateInvalid ? `${id}-date-error` : undefined} value={value.due_date ?? ""} onChange={e => onChange({ ...value, due_date: e.target.value || null })} /></label>
+    </div>
+    {dateInvalid && <p id={`${id}-date-error`} role="alert" className="text-caption text-destructive">{t(($) => $.conversion.dateOrder)}</p>}
+    <CollaborationLabelInput labels={context.fields.labels} selectedIds={value.label_ids} onChange={label_ids => onChange({ ...value, label_ids })} disabled={disabled} />
+  </fieldset>;
+}
+
+function MaterialSection({ scope, sourceId, issueId, preparationId, token, section, enabled, onComplete, onStale }: { scope: CollaborationScope; sourceId: string; issueId: string; preparationId: string | null; token: string; section: ConversionSection; enabled: boolean; onComplete: (complete: boolean) => void; onStale: () => void }) {
+  const { t } = useT("collaboration"); const client = useQueryClient(); const [fileError, setFileError] = useState(false);
+  const fileRequests = useRef(new Set<AbortController>());
+  useEffect(() => () => { for (const controller of fileRequests.current) controller.abort(); }, []);
+  useEffect(() => { if (!enabled) for (const controller of fileRequests.current) controller.abort(); }, [enabled]);
+  const query = useInfiniteQuery({ ...collaborationConversionMaterialsOptions(client, scope, sourceId, issueId, token, section), enabled });
+  const complete = Boolean(query.data?.pages.at(-1)?.complete && !query.isError);
+  useEffect(() => { onComplete(complete); }, [complete, onComplete]);
+  useEffect(() => { if (query.error instanceof ApiError && query.error.status === 409) onStale(); }, [query.error, onStale]);
+  return <details open className="min-w-0"><summary className="cursor-pointer py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t(($) => $.conversion[section])} {query.data?.pages[0]?.total ?? ""}</summary>
+    {query.isPending && <p role="status">{t(($) => $.page.loading)}</p>}
+    {query.isError && <div role="alert"><p>{t(($) => $.conversion.loadError)}</p><Button variant="outline" onClick={() => void query.refetch()}>{t(($) => $.conversion.refresh)}</Button></div>}
+    {query.data?.pages.map((page, pageIndex) => <div key={pageIndex} className="space-y-3 py-2">{page.items.map(item => {
+      if ("description" in item) return <div key={item.issue_id}><h3 className="font-medium">{item.title}</h3><p className="mt-2 whitespace-pre-wrap text-body">{item.description}</p></div>;
+      if ("content" in item) return <article key={item.id} className="space-y-1"><p className="text-caption text-muted-foreground">{item.author.name ?? item.author.id} · <time dateTime={item.created_at}>{item.created_at}</time></p><p className="whitespace-pre-wrap text-body">{item.content}</p></article>;
+      if ("filename" in item) return <div key={item.source_attachment_id} className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p>{item.filename}</p><p className="text-caption text-muted-foreground">{item.original_uploader.name ?? item.original_uploader.id} · {item.original_created_at}</p></div>{preparationId && item.prepared?.state === "prepared" && <Button variant="outline" onClick={async () => { const controller = new AbortController(); fileRequests.current.add(controller); try { const bytes = await readConversionFile(client, scope, sourceId, issueId, preparationId, item.source_attachment_id, controller.signal); controller.signal.throwIfAborted(); if (!isCollaborationScopeCurrent(scope)) return; const url = URL.createObjectURL(bytes); const link = document.createElement("a"); link.href = url; link.download = item.filename; link.click(); URL.revokeObjectURL(url); } catch { if (!controller.signal.aborted) setFileError(true); } finally { fileRequests.current.delete(controller); } }}>{t(($) => $.conversion.viewFile)}</Button>}</div>;
+      return <p key={item.id} className="text-body">{item.identifier} · {item.title}</p>;
+    })}</div>)}
+    {query.data?.pages[0]?.total === 0 && <p className="text-caption text-muted-foreground">{t(($) => $.conversion.empty)}</p>}
+    {fileError && <p role="alert">{t(($) => $.conversion.fileError)}</p>}
+    {query.hasNextPage && <Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{t(($) => $.conversion.more)}</Button>}
+  </details>;
+}

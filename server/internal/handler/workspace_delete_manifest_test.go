@@ -93,17 +93,24 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"collaboration_memory_version":       workspaceDeleteKeep,
 	"collaboration_notification":         workspaceDeleteKeep,
 	"collaboration_operation":            workspaceDeleteKeep,
-	"collaboration_resource_offer":       workspaceDeleteKeep,
-	"collaboration_run":                  workspaceDeleteKeep,
-	"collaboration_run_event":            workspaceDeleteKeep,
-	"collaboration_runtime_challenge":    workspaceDeleteKeep,
-	"collaboration_runtime_enrollment":   workspaceDeleteKeep,
-	"collaboration_runtime_reservation":  workspaceDeleteKeep,
-	"collaboration_session":              workspaceDeleteKeep,
-	"collaboration_switch_consent":       workspaceDeleteKeep,
-	"collaboration_switch_proposal":      workspaceDeleteKeep,
-	"collaboration_target":               workspaceDeleteKeep,
-	"collaboration_termination":          workspaceDeleteKeep,
+	// Original conversion receipts survive source deletion. Unconsumed file
+	// attempts stay owned by preparation cleanup; content still requires a
+	// live source issue and current membership, even while rows are retained.
+	"collaboration_conversion_operation":      workspaceDeleteKeep,
+	"collaboration_conversion_preparation":    workspaceDeleteKeep,
+	"collaboration_conversion_file":           workspaceDeleteKeep,
+	"collaboration_conversion_object_attempt": workspaceDeleteKeep,
+	"collaboration_resource_offer":            workspaceDeleteKeep,
+	"collaboration_run":                       workspaceDeleteKeep,
+	"collaboration_run_event":                 workspaceDeleteKeep,
+	"collaboration_runtime_challenge":         workspaceDeleteKeep,
+	"collaboration_runtime_enrollment":        workspaceDeleteKeep,
+	"collaboration_runtime_reservation":       workspaceDeleteKeep,
+	"collaboration_session":                   workspaceDeleteKeep,
+	"collaboration_switch_consent":            workspaceDeleteKeep,
+	"collaboration_switch_proposal":           workspaceDeleteKeep,
+	"collaboration_target":                    workspaceDeleteKeep,
+	"collaboration_termination":               workspaceDeleteKeep,
 	// Candidate versions and invalidation routing/history outlive target
 	// deletion. Only the target-owned counters are removed, after final hints
 	// are retained by DeleteKnowledgeTargetsInTx in the deletion transaction.

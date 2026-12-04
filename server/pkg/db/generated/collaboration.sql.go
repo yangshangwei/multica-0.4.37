@@ -413,11 +413,16 @@ func (q *Queries) CreateCollaborationSession(ctx context.Context, issueID pgtype
 }
 
 const createIssueCollaboration = `-- name: CreateIssueCollaboration :one
-INSERT INTO issue_collaboration (issue_id) VALUES ($1) RETURNING issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy
+INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2) RETURNING issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy, initiator_user_id
 `
 
-func (q *Queries) CreateIssueCollaboration(ctx context.Context, issueID pgtype.UUID) (IssueCollaboration, error) {
-	row := q.db.QueryRow(ctx, createIssueCollaboration, issueID)
+type CreateIssueCollaborationParams struct {
+	IssueID         pgtype.UUID `json:"issue_id"`
+	InitiatorUserID pgtype.UUID `json:"initiator_user_id"`
+}
+
+func (q *Queries) CreateIssueCollaboration(ctx context.Context, arg CreateIssueCollaborationParams) (IssueCollaboration, error) {
+	row := q.db.QueryRow(ctx, createIssueCollaboration, arg.IssueID, arg.InitiatorUserID)
 	var i IssueCollaboration
 	err := row.Scan(
 		&i.IssueID,
@@ -427,6 +432,7 @@ func (q *Queries) CreateIssueCollaboration(ctx context.Context, issueID pgtype.U
 		&i.ActiveInformationRequestID,
 		&i.CreatedAt,
 		&i.AiPolicy,
+		&i.InitiatorUserID,
 	)
 	return i, err
 }
@@ -489,7 +495,7 @@ func (q *Queries) FinishCollaborationCommand(ctx context.Context, arg FinishColl
 }
 
 const getCollaborationAccess = `-- name: GetCollaborationAccess :one
-SELECT i.id, i.workspace_id, i.title, i.description, i.status, i.priority, i.assignee_type, i.assignee_id, i.creator_type, i.creator_id, i.parent_issue_id, i.acceptance_criteria, i.context_refs, i.position, i.due_date, i.created_at, i.updated_at, i.number, i.project_id, i.origin_type, i.origin_id, i.first_executed_at, i.start_date, i.metadata, i.stage, i.properties, i.revision, i.last_activity_at, i.admission_status, i.current_iteration_id, i.iteration_rollover_count, c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, COALESCE(c.ai_policy, '')::text AS ai_policy, s.event_seq,
+SELECT i.id, i.workspace_id, i.title, i.description, i.status, i.priority, i.assignee_type, i.assignee_id, i.creator_type, i.creator_id, i.parent_issue_id, i.acceptance_criteria, i.context_refs, i.position, i.due_date, i.created_at, i.updated_at, i.number, i.project_id, i.origin_type, i.origin_id, i.first_executed_at, i.start_date, i.metadata, i.stage, i.properties, i.revision, i.last_activity_at, i.admission_status, i.current_iteration_id, i.iteration_rollover_count, c.initiator_user_id, c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, COALESCE(c.ai_policy, '')::text AS ai_policy, s.event_seq,
        s.id AS session_id, s.queue_state, s.control_version,
        participant.epoch AS participant_epoch, account_fence.epoch AS account_epoch,
        (u.disabled_at IS NULL)::boolean AS account_active, u.email AS viewer_email,
@@ -516,6 +522,7 @@ type GetCollaborationAccessParams struct {
 
 type GetCollaborationAccessRow struct {
 	Issue                  Issue       `json:"issue"`
+	InitiatorUserID        pgtype.UUID `json:"initiator_user_id"`
 	CollaborationRevision  int64       `json:"collaboration_revision"`
 	LifecycleEpoch         int64       `json:"lifecycle_epoch"`
 	AuthorityEpoch         int64       `json:"authority_epoch"`
@@ -571,6 +578,7 @@ func (q *Queries) GetCollaborationAccess(ctx context.Context, arg GetCollaborati
 		&i.Issue.AdmissionStatus,
 		&i.Issue.CurrentIterationID,
 		&i.Issue.IterationRolloverCount,
+		&i.InitiatorUserID,
 		&i.CollaborationRevision,
 		&i.LifecycleEpoch,
 		&i.AuthorityEpoch,
@@ -620,6 +628,17 @@ func (q *Queries) GetCollaborationGate(ctx context.Context) (CollaborationExecut
 		&i.HostExecutionEnabled,
 	)
 	return i, err
+}
+
+const getCollaborationInitiator = `-- name: GetCollaborationInitiator :one
+SELECT initiator_user_id FROM issue_collaboration WHERE issue_id=$1
+`
+
+func (q *Queries) GetCollaborationInitiator(ctx context.Context, issueID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getCollaborationInitiator, issueID)
+	var initiator_user_id pgtype.UUID
+	err := row.Scan(&initiator_user_id)
+	return initiator_user_id, err
 }
 
 const getCollaborationOperation = `-- name: GetCollaborationOperation :one
@@ -1110,7 +1129,7 @@ func (q *Queries) LockCollaborationUsers(ctx context.Context, userIds []pgtype.U
 }
 
 const lockIssueCollaboration = `-- name: LockIssueCollaboration :one
-SELECT issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy FROM issue_collaboration WHERE issue_id = $1 FOR UPDATE
+SELECT issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy, initiator_user_id FROM issue_collaboration WHERE issue_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockIssueCollaboration(ctx context.Context, issueID pgtype.UUID) (IssueCollaboration, error) {
@@ -1124,6 +1143,7 @@ func (q *Queries) LockIssueCollaboration(ctx context.Context, issueID pgtype.UUI
 		&i.ActiveInformationRequestID,
 		&i.CreatedAt,
 		&i.AiPolicy,
+		&i.InitiatorUserID,
 	)
 	return i, err
 }

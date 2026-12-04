@@ -34,21 +34,22 @@ var errCollaborationAttachmentCommit = errors.New("collaboration attachment comm
 // This is the only public attachment projection. Storage keys, encryption keys
 // and upload digests never cross an API boundary, even for the uploader.
 type CollaborationAttachmentView struct {
-	ID                pgtype.UUID `json:"id"`
-	DraftID           pgtype.UUID `json:"draft_id"`
-	IssueID           pgtype.UUID `json:"issue_id"`
-	IntendedIssueID   pgtype.UUID `json:"intended_issue_id"`
-	SourceWorkspaceID pgtype.UUID `json:"source_workspace_id"`
-	UploaderUserID    pgtype.UUID `json:"uploader_user_id"`
-	UploaderAgentID   pgtype.UUID `json:"uploader_agent_id,omitzero"`
-	RunID             pgtype.UUID `json:"run_id,omitzero"`
-	AttemptSeq        *string     `json:"attempt_seq,omitempty"`
-	Name              string      `json:"name"`
-	ContentType       string      `json:"content_type"`
-	SizeBytes         int64       `json:"size_bytes"`
-	Version           int64       `json:"version,string"`
-	CreatedAt         time.Time   `json:"created_at"`
-	DeliveredAt       *time.Time  `json:"delivered_at"`
+	ImportOrigin      *ConversionImportOrigin `json:"import_origin,omitempty"`
+	ID                pgtype.UUID             `json:"id"`
+	DraftID           pgtype.UUID             `json:"draft_id"`
+	IssueID           pgtype.UUID             `json:"issue_id"`
+	IntendedIssueID   pgtype.UUID             `json:"intended_issue_id"`
+	SourceWorkspaceID pgtype.UUID             `json:"source_workspace_id"`
+	UploaderUserID    pgtype.UUID             `json:"uploader_user_id"`
+	UploaderAgentID   pgtype.UUID             `json:"uploader_agent_id,omitzero"`
+	RunID             pgtype.UUID             `json:"run_id,omitzero"`
+	AttemptSeq        *string                 `json:"attempt_seq,omitempty"`
+	Name              string                  `json:"name"`
+	ContentType       string                  `json:"content_type"`
+	SizeBytes         int64                   `json:"size_bytes"`
+	Version           int64                   `json:"version,string"`
+	CreatedAt         time.Time               `json:"created_at"`
+	DeliveredAt       *time.Time              `json:"delivered_at"`
 }
 
 func CollaborationAttachmentMetadata(row db.CollaborationAttachment) CollaborationAttachmentView {
@@ -287,6 +288,11 @@ func validateCollaborationStoredAttachment(row db.CollaborationAttachment) error
 }
 
 func (s *CollaborationService) authorizeCollaborationAttachment(ctx context.Context, q *db.Queries, row db.CollaborationAttachment, actor pgtype.UUID) error {
+	if reserved, err := q.IsConversionReservedAttachment(ctx, row.ID); err != nil {
+		return err
+	} else if reserved {
+		return collaborationError(404, "not_found")
+	}
 	if row.DiscardedAt.Valid {
 		return collaborationError(http.StatusNotFound, "not_found")
 	}
@@ -362,11 +368,17 @@ func (s *CollaborationService) ListAttachments(ctx context.Context, issue pgtype
 		if err != nil {
 			return err
 		}
+		_, origins, err := conversionImportedProjection(ctx, q, access.Issue.ID)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			if err = validateCollaborationStoredAttachment(row); err != nil || row.SourceWorkspaceID != access.Issue.WorkspaceID {
 				return collaborationError(http.StatusServiceUnavailable, "attachment_unavailable")
 			}
-			out = append(out, CollaborationAttachmentMetadata(row))
+			view := CollaborationAttachmentMetadata(row)
+			view.ImportOrigin = origins[row.ID]
+			out = append(out, view)
 		}
 		return nil
 	})
@@ -411,6 +423,11 @@ func (s *CollaborationService) DiscardAttachmentDraft(ctx context.Context, draft
 		return err
 	}
 	err = s.withCollaborationAttachmentWrite(ctx, row.SourceWorkspaceID, row.IntendedIssueID, false, func(q *db.Queries, actor pgtype.UUID) error {
+		if reserved, err := q.IsConversionReservedDraft(ctx, draft); err != nil {
+			return err
+		} else if reserved {
+			return collaborationError(409, "attachment_scope_mismatch")
+		}
 		_, err := q.DiscardCollaborationDraftAttachment(ctx, db.DiscardCollaborationDraftAttachmentParams{ID: id, DraftID: draft, UploaderUserID: actor})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return collaborationError(http.StatusConflict, "attachment_already_delivered")
@@ -495,6 +512,11 @@ func sameCollaborationAttachmentIDs(a, b []pgtype.UUID) bool {
 // user-row lock. Retained delivery rows consume the entire draft permanently,
 // while discarded rows preserve its original source and intended issue.
 func checkCollaborationAttachmentDraft(ctx context.Context, q *db.Queries, actor, draft, source, intended pgtype.UUID) (int64, error) {
+	if reserved, err := q.IsConversionReservedDraft(ctx, draft); err != nil {
+		return 0, err
+	} else if reserved {
+		return 0, collaborationError(409, "attachment_scope_mismatch")
+	}
 	state, err := q.GetCollaborationAttachmentDraftState(ctx, db.GetCollaborationAttachmentDraftStateParams{
 		DraftID: draft, UploaderUserID: actor, SourceWorkspaceID: source, IntendedIssueID: intended})
 	if err != nil {

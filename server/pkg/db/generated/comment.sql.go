@@ -15,7 +15,7 @@ const bumpCommentRevision = `-- name: BumpCommentRevision :one
 UPDATE comment
 SET revision = revision + 1,
     updated_at = now()
-WHERE id = $1
+WHERE lock_ordinary_issue_write(issue_id) AND id = $1
   AND workspace_id = $2
 RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
@@ -85,7 +85,8 @@ UPDATE comment SET
     resolved_by_id = NULL,
     revision = revision + 1,
     updated_at = now()
-WHERE comment.id IN (SELECT id FROM descendants)
+WHERE lock_ordinary_issue_write(comment.issue_id)
+  AND comment.id IN (SELECT id FROM descendants)
   AND comment.id <> $1
   AND comment.resolved_at IS NOT NULL
 RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
@@ -210,6 +211,7 @@ WITH touched_issue AS (
         revision = revision + 1,
         last_activity_at = GREATEST(COALESCE(last_activity_at, updated_at), now())
     WHERE issue.id = $1 AND issue.workspace_id = $2
+      AND lock_ordinary_issue_write(issue.id)
     RETURNING issue.id, issue.workspace_id, issue.revision, issue.admission_status
 ), inserted_comment AS (
     INSERT INTO comment (issue_id, workspace_id, author_type, author_id, content, type, parent_id, source_task_id, quick_action_id, via_plugin_id, id, dispatch_eligible)
@@ -339,6 +341,8 @@ WITH locked_issue AS MATERIALIZED (
     USING issue_fence
     WHERE comment.id = $1 AND comment.workspace_id = $2
       AND issue_fence.locked_count >= 0
+      AND CASE WHEN issue_fence.locked_count > 0
+          THEN lock_ordinary_issue_write(comment.issue_id) ELSE false END
     RETURNING issue_id, workspace_id
 ), touched_issue AS (
     UPDATE issue
@@ -1887,7 +1891,7 @@ UPDATE comment SET
     resolved_by_id = COALESCE(resolved_by_id, $3),
     revision = revision + CASE WHEN resolved_at IS NULL THEN 1 ELSE 0 END,
     updated_at = CASE WHEN resolved_at IS NULL THEN now() ELSE updated_at END
-WHERE id = $1
+WHERE lock_ordinary_issue_write(issue_id) AND id = $1
 RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
@@ -1934,7 +1938,7 @@ UPDATE comment SET
     resolved_by_id = NULL,
     revision = revision + CASE WHEN resolved_at IS NOT NULL THEN 1 ELSE 0 END,
     updated_at = CASE WHEN resolved_at IS NOT NULL THEN now() ELSE updated_at END
-WHERE id = $1
+WHERE lock_ordinary_issue_write(issue_id) AND id = $1
 RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
@@ -1992,6 +1996,8 @@ WITH locked_issue AS MATERIALIZED (
     CROSS JOIN issue_fence
     WHERE comment.id = $1
       AND issue_fence.locked_count >= 0
+      AND CASE WHEN issue_fence.locked_count > 0
+          THEN lock_ordinary_issue_write(comment.issue_id) ELSE false END
       AND ($4::bigint IS NULL OR revision = $4::bigint)
       AND (
         $5::text IS NULL

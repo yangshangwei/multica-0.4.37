@@ -60,7 +60,7 @@ func collaborationCommentAuthorities(ctx context.Context, q *db.Queries, access 
 	for _, row := range rows {
 		id := util.UUIDToString(row.ID)
 		active := row.AccountActive && !auth.IsTemporarilyDisabledUser(id, row.Email.String)
-		creator := access.Issue.CreatorType == "member" && access.Issue.CreatorID == row.ID
+		creator := access.InitiatorUserID == row.ID
 		handler := access.Issue.AssigneeType.String == "member" && access.Issue.AssigneeID == row.ID
 		role := "unavailable"
 		if active {

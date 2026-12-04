@@ -7,6 +7,7 @@ import enCommon from "../../../locales/en/common.json";
 import enIssues from "../../../locales/en/issues.json";
 import enCollaboration from "../../../locales/en/collaboration.json";
 
+const conversionOpen = vi.hoisted(() => vi.fn());
 const TEST_RESOURCES = { en: { common: enCommon, issues: enIssues, collaboration: enCollaboration } };
 
 // ---------------------------------------------------------------------------
@@ -188,6 +189,7 @@ beforeEach(() => {
   copyTextMock.mockReset();
   copyTextMock.mockResolvedValue(true);
   toastSuccessMock.mockReset();
+  conversionOpen.mockReset();
   listTasksByIssueMock.mockReset();
   listTasksByIssueMock.mockResolvedValue([]);
 });
@@ -466,4 +468,22 @@ describe("IssueActionsContextMenu", () => {
     expect(screen.getByText("Open in new tab")).toBeInTheDocument();
     expect(screen.getByText("Delete issue")).toBeInTheDocument();
   });
+});
+
+vi.mock("@multica/core/collaboration", async original => ({ ...await original<typeof import("@multica/core/collaboration")>(), openConversion: conversionOpen, useCollaborationScope: () => ({ server: "test", userId: "user-1", apiScope: "test-session" }) }));
+vi.mock("../../../collaboration/conversion-form", () => ({ CollaborationConversionEntry: ({ open, sourceId, issueId }: { open: boolean; sourceId: string; issueId: string }) => open ? <div role="dialog" aria-label="Collaboration conversion">{sourceId}:{issueId}</div> : null }));
+
+it("opens conversion for the original source issue rather than changing assignee", async () => {
+  render(wrap(<IssueActionsDropdown issue={mockIssue} trigger={<button>Task menu</button>} />));
+  fireEvent.click(screen.getByRole("button", { name: "Task menu" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: enCollaboration.conversion.entry }));
+  expect(conversionOpen).toHaveBeenCalledWith({ server: "test", userId: "user-1", apiScope: "test-session" }, "ws-1", "issue-1");
+  expect(mockOpenModal).not.toHaveBeenCalled();
+});
+it("never offers repeat conversion for an existing collaboration", async () => {
+  const account = { user_id: "user-1", name: "Handler", avatar_url: "", external: false };
+  render(wrap(<IssueActionsDropdown issue={{ ...mockIssue, id: "00000000-0000-4000-8000-000000000009", collaboration: { creator: account, handler: account, has_external_collaborators: false } }} trigger={<button>Task menu</button>} />));
+  fireEvent.click(screen.getByRole("button", { name: "Task menu" }));
+  expect(await screen.findByText("Open in collaboration")).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: enCollaboration.conversion.entry })).not.toBeInTheDocument();
 });

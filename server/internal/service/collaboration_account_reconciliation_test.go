@@ -48,7 +48,7 @@ func newAccountReconciliationFixture(t *testing.T) *accountReconciliationFixture
 func (f *accountReconciliationFixture) issue(t *testing.T) pgtype.UUID {
 	t.Helper()
 	id := f.fx.Issue(t, "Retained collaboration", testutil.Cols{"assignee_type": "member", "assignee_id": f.target, "admission_status": "not_required"})
-	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": id}, "issue_id=$1", id)
+	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": id, "initiator_user_id": f.fx.UserID}, "issue_id=$1", id)
 	f.fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": id})
 	for _, user := range []pgtype.UUID{f.target, f.other, f.admin} {
 		f.fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": id, "user_id": user}, "issue_id=$1 AND user_id=$2", id, user)

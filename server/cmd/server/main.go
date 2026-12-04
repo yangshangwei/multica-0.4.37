@@ -697,6 +697,9 @@ func main() {
 	taskSvc, autopilotSvc := backgroundServices(h)
 	// Account and resource invalidations converge even while collaboration creation or
 	// execution is disabled. Reuse the router-owned database/transaction owner.
+	conversionService := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
+	conversionService.Storage = h.Storage
+	go conversionService.RunConversionRecovery(sweepCtx)
 	go h.CollaborationAccountReconciler.Run(sweepCtx)
 	go h.CollaborationConfigReconciler.Run(sweepCtx)
 	go (&service.CollaborationRealtime{Queries: queries, TxStarter: pool, Publisher: broadcaster}).Run(sweepCtx)

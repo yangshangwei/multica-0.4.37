@@ -211,7 +211,7 @@ func (s *CollaborationService) GetCollaborationCompletionPreviewInTx(ctx context
 	if err != nil {
 		return out, err
 	}
-	consumer := DeliveryCompletionConsumer{Kind: "human", UserID: util.UUIDToString(issue.CreatorID)}
+	consumer := DeliveryCompletionConsumer{Kind: "human", UserID: util.UUIDToString(access.InitiatorUserID)}
 	if org.Valid {
 		consumer = DeliveryCompletionConsumer{Kind: "admin", UserID: credential.Principal.UserID, OrganizationID: util.UUIDToString(org)}
 	}

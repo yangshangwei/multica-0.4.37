@@ -60,7 +60,7 @@ export function CollaborationInformationDiscussion({ scope, issue, destination, 
     setSelection(current => ({ ...current, opened: new Set([...current.opened, ...newlyRestored]) }));
   }
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const latestComment = comments.filter(comment => comment.information_request_id === requestId && comment.author?.user_id !== scope.userId && !comment.deleted_at).at(-1);
+  const latestComment = requestId ? comments.filter(comment => comment.information_request_id === requestId && comment.author?.user_id !== scope.userId && !comment.deleted_at).at(-1) : undefined;
   const latestReply = latestComment && (!exchange?.response || Date.parse(latestComment.created_at) > Date.parse(exchange.response.created_at)) ? latestComment : undefined;
   const noticeId = issue.current_information_request?.id ?? latestReply?.id ?? exchange?.response?.handoff_id ?? null;
   const activeId = issue.current_information_request?.id;

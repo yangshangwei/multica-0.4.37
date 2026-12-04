@@ -188,7 +188,7 @@ func TestCollaborationChildCompletionPreservesParentGuards(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			shared, parent, agent := collaborationParentWakeupFixture(t, tc.assignee, tc.parentStatus)
 			if tc.sharedParent {
-				dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent}, "issue_id=$1", parent)
+				dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent, "initiator_user_id": dbfx.UserID}, "issue_id=$1", parent)
 			}
 			if tc.stage != 0 {
 				dbfx.Exec(t, `UPDATE issue SET stage=$2 WHERE id=$1`, shared, tc.stage)
@@ -269,7 +269,7 @@ func TestCollaborationChildWakeupRechecksParentBeforePublishing(t *testing.T) {
 			case "human":
 				dbfx.Exec(t, `UPDATE issue SET assignee_type='member', assignee_id=$2 WHERE id=$1`, parentID, testUserID)
 			case "shared":
-				dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parentID}, "issue_id=$1", parentID)
+				dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parentID, "initiator_user_id": dbfx.UserID}, "issue_id=$1", parentID)
 			}
 			testHandler.postChildDoneComment(t.Context(), parent, completed, []db.Issue{completed}, false, 0, false)
 			if countSystemCommentsOn(t, parentID) != 0 || countPendingTasksForAgent(t, parentID, agent) != 0 {

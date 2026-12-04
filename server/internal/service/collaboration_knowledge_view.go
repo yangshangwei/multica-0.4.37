@@ -364,7 +364,7 @@ func (v *knowledgeViewBuilder) candidate(ctx context.Context, row db.Collaborati
 	target.SourceWorkspace = row.TargetKind == "workspace" && row.TargetWorkspaceID == a.Issue.WorkspaceID
 	target.CurrentSourceProject = row.TargetKind == "project" && row.TargetProjectID == a.Issue.ProjectID
 	target.SourceProjectVisible = a.Issue.ProjectID.Valid
-	out.Capabilities = collaboration.KnowledgeCapabilitiesFor(v.principal, collaboration.AccessState{AccountActive: true, SourceMember: a.SourceMember, Participant: a.ParticipantEpoch.Valid, Creator: a.Issue.CreatorType == "member" && a.Issue.CreatorID == v.viewer, Handler: a.Issue.AssigneeType.String == "member" && a.Issue.AssigneeID == v.viewer}, target, row.State, available, row.ExpiresAt.Valid && !row.ExpiresAt.Time.After(time.Now()))
+	out.Capabilities = collaboration.KnowledgeCapabilitiesFor(v.principal, collaboration.AccessState{AccountActive: true, SourceMember: a.SourceMember, Participant: a.ParticipantEpoch.Valid, Creator: a.InitiatorUserID == v.viewer, Handler: a.Issue.AssigneeType.String == "member" && a.Issue.AssigneeID == v.viewer}, target, row.State, available, row.ExpiresAt.Valid && !row.ExpiresAt.Time.After(time.Now()))
 	out.Availability = "source_unavailable"
 	if !available && out.Decision != nil {
 		out.Decision.Reason = nil
@@ -400,7 +400,7 @@ func (s *CollaborationService) ListKnowledgeCandidates(ctx context.Context, issu
 				return err
 			}
 		}
-		out.Capabilities.CanPropose = knowledgeManager(a.Issue, v.viewer, true)
+		out.Capabilities.CanPropose = knowledgeManager(a.Issue, a.InitiatorUserID, v.viewer, true)
 		scope := "source:" + out.IssueID
 		p, cursor, err := knowledgeParsePage(p, scope, v.viewer, out.ProtocolVersion)
 		if err != nil {

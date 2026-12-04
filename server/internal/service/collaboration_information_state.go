@@ -299,7 +299,7 @@ func informationChain(ctx context.Context, q *db.Queries, state *informationStat
 		if !available || !found || entry.Category == "blocked" {
 			return "information_repair_required", nil, nil
 		}
-		if state.Pending != nil && (entry.Category != "in_review" || fallback || row.RequesterUserID != state.Access.Issue.CreatorID) {
+		if state.Pending != nil && (entry.Category != "in_review" || fallback || row.RequesterUserID != state.Access.InitiatorUserID) {
 			return "information_repair_required", nil, nil
 		}
 		if !fallback {

@@ -19,6 +19,7 @@ Before collaboration delivery, files, recovery or knowledge proposals, read
 `references/collaboration-workflow.md`: human responsibility, exact-request
 recovery and retained history. Shared AI execution is removed. Old collaboration
 credentials cannot fall back to ordinary execution or human credentials.
+Before working on a converted issue, read [Conversion](references/collaboration-workflow.md#conversion): a human can dispatch the same ordinary or triage issue as collaboration; the dispatcher owns acceptance while original authorship remains. Recheck current classification before ordinary writes or execution.
 
 For a person's associated development issue, use ordinary issue commands; the person selects and submits results.
 Read [Personal development](references/collaboration-workflow.md#personal-development) before treating the private association as permission to read or deliver elsewhere.

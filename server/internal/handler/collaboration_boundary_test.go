@@ -20,7 +20,7 @@ import (
 func collaborationBoundaryIssue(t *testing.T, workspaceID string) string {
 	t.Helper()
 	issueID := dbfx.Issue(t, "Protected collaboration", testutil.Cols{"workspace_id": workspaceID, "assignee_type": "member", "assignee_id": testUserID})
-	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issueID}, "issue_id=$1", issueID)
+	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issueID, "initiator_user_id": dbfx.UserID}, "issue_id=$1", issueID)
 	dbfx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issueID})
 	dbfx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issueID, "user_id": testUserID}, "issue_id=$1 AND user_id=$2", issueID, testUserID)
 	return issueID

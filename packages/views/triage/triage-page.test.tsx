@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import type { TriageHistoryEntry } from "@multica/core/triage";
 import { beforeEach, expect, it, vi } from "vitest";
 import en from "../locales/en/triage.json";
+import collaboration from "../locales/en/collaboration.json";
 import { TriagePage } from "./triage-page";
 
 const state = vi.hoisted(() => ({
+  conversionOpen: vi.fn(),
   enabled: true,
   compact: false,
   role: "member" as string | null,
@@ -20,12 +22,12 @@ const state = vi.hoisted(() => ({
   historyTotal: 0,
 }));
 vi.mock("../i18n", () => ({
-  useT: () => ({
+  useT: (namespace: string) => ({
     t: (
-      selector: (value: typeof en) => string,
+      selector: (value: typeof en | typeof collaboration) => string,
       values?: Record<string, string | number>,
     ) =>
-      selector(en).replace(/{{(\w+)}}/g, (_, key: string) =>
+      selector(namespace === "collaboration" ? collaboration : en).replace(/{{(\w+)}}/g, (_, key: string) =>
         String(values?.[key] ?? key),
       ),
     i18n: { language: "en" },
@@ -211,6 +213,7 @@ beforeEach(() => {
   state.historyTotal = 0;
   state.params = new URLSearchParams("issue=a");
   state.replace.mockClear();
+  state.conversionOpen.mockClear();
 });
 it("describes triage and links to its guide", () => {
   render(<TriagePage />);
@@ -574,4 +577,22 @@ it("preserves history pagination and existing import and task destinations", () 
   fireEvent.click(screen.getByRole("button", { name: "Close import" }));
   fireEvent.click(screen.getByRole("button", { name: "MUL-a Task a" }));
   expect(state.replace).toHaveBeenLastCalledWith("/acme/triage?view=history&offset=50&issue=a");
+});
+
+vi.mock("@multica/core/collaboration", async original => ({ ...await original<typeof import("@multica/core/collaboration")>(), openConversion: state.conversionOpen, useCollaborationScope: () => ({ server: "test", userId: "actor", apiScope: "test-session" }) }));
+vi.mock("../collaboration/conversion-form", () => ({ CollaborationConversionEntry: ({ open, sourceId, issueId }: { open: boolean; sourceId: string; issueId: string }) => open ? <div role="dialog" aria-label="Collaboration conversion">{sourceId}:{issueId}</div> : null }));
+
+it("keeps ordinary acceptance separate from collaboration dispatch", async () => {
+  const user = userEvent.setup();
+  const ordinary = render(<TriagePage />);
+  await user.click(screen.getByRole("button", { name: en.accept }));
+  expect(screen.getByText("Action accept")).toBeVisible();
+  expect(state.conversionOpen).not.toHaveBeenCalled();
+  ordinary.unmount();
+  render(<TriagePage />);
+  screen.getByRole("button", { name: en.accept_options }).focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(await screen.findByRole("menuitem", { name: collaboration.conversion.triageEntry }));
+  expect(state.conversionOpen).toHaveBeenCalledWith({ server: "test", userId: "actor", apiScope: "test-session" }, "ws", "a");
+  expect(screen.queryByText("Action accept")).not.toBeInTheDocument();
 });

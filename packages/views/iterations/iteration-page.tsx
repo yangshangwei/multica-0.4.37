@@ -9,6 +9,8 @@ import { copyText } from "@multica/ui/lib/clipboard";
 import { memberListOptions } from "@multica/core/workspace/queries";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useWorkspacePaths } from "@multica/core/paths";
+import { useCollaborationScope } from "@multica/core/collaboration";
+import { CollaborationCreationEntry } from "../collaboration/creation-form";
 import { useModalStore } from "@multica/core/modals";
 import { iterationCapabilitiesOptions, iterationSettingsOptions, iterationDetailOptions, iterationCatalogueOptions, iterationIsOverdue, iterationScopePhase } from "@multica/core/iterations";
 import { Button } from "@multica/ui/components/ui/button";
@@ -59,6 +61,8 @@ function IterationWorkspace({ wsId, atomicHandoff }: { wsId: string; atomicHando
     <IterationOverview wsId={wsId} enabled={settings.data.enabled} planningTimezone={settings.data.effective_timezone} />}</>;
 }
 function IterationDetail({ wsId, id, settingsRevision, enabled, atomicHandoff }: { wsId: string; id: string; settingsRevision: number; enabled: boolean; atomicHandoff: boolean }) {
+  const collaborationScope = useCollaborationScope();
+  const { t: tc } = useT("collaboration");
   const { t } = useT("projects");
   const locale = useLocale();
   const navigation = useNavigation();
@@ -99,6 +103,9 @@ function IterationDetail({ wsId, id, settingsRevision, enabled, atomicHandoff }:
   const startBlocked = assignable && iteration.status === "planned" && !operationAvailable("start");
   const emptyState = <div className="py-10"><div className="max-w-xl"><div className="mb-5 flex size-10 items-center justify-center rounded-full border-2 border-dotted border-faint-foreground text-faint-foreground"><Play className="size-4" /></div><h2 className="text-title font-semibold [overflow-wrap:anywhere]">{t(($) => $.iterations.pages.emptyLead)}</h2><p className="mt-3 text-body leading-7 text-muted-foreground">{t(($) => $.iterations.pages.emptyDescription)}</p>{assignable && <div className="mt-6 flex flex-wrap gap-2"><Button className="pointer-coarse:min-h-11" onClick={() => { setAssignmentVisited(true); setAssignmentOpen(true); }}><Plus />{t(($) => $.iterations.pages.addExisting)}</Button><Button variant="outline" className="pointer-coarse:min-h-11" onClick={createTask}>{t(($) => $.iterations.pages.newTask)}</Button></div>}{!startBlocked && <p className="mt-5 text-caption text-muted-foreground">{t(($) => $.iterations.pages.manualHint)}</p>}</div></div>;
   return <div className="@container h-full overflow-auto">
+    {assignable && <div className="px-5 pt-3 sm:px-7"><CollaborationCreationEntry scope={collaborationScope} sourceWorkspaceId={wsId}
+      initialIteration={{ sourceWorkspaceId: wsId, id: iteration.id, name: iteration.name, revision: String(iteration.revision) }}
+      renderTrigger={() => <Button variant="outline" className="pointer-coarse:min-h-11">{tc(($) => $.creation.newInIteration)}</Button>} /></div>}
     {detail.error && <IterationRefreshError error={detail.error} isFetching={detail.isFetching} onRetry={() => void detail.refetch()} />}
     <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 sm:px-7"><AppLink href={paths.iterations()} className="inline-flex items-center gap-2 text-caption text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"><ChevronLeft className="size-4" />{t(($) => $.iterations.back)}</AppLink><div className="flex flex-wrap items-center gap-2">
       {assignable && !isEmptyPlan && <Button size="sm" variant="outline" className="pointer-coarse:min-h-11" onClick={() => { setAssignmentVisited(true); setAssignmentOpen(true); }}><Plus />{t(($) => $.iterations.pages.addExisting)}</Button>}

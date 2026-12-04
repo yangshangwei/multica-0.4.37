@@ -185,9 +185,13 @@ func collaborationCommentViews(ctx context.Context, q *db.Queries, access Collab
 		entry.Count++
 		entry.ViewerReacted = entry.ViewerReacted || (reaction.ActorType == "member" && reaction.ActorID == viewer)
 	}
+	conversionLinks, _, err := conversionImportedProjection(ctx, q, access.Issue.ID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]CollaborationCommentView, 0, len(rows))
 	for _, row := range rows {
-		item := CollaborationCommentView{CollaborationCommentContent: collaborationCommentContent(row, authorities), ID: row.ID, IssueID: row.IssueID, AuthorType: row.AuthorType, Content: row.Content,
+		item := CollaborationCommentView{CollaborationCommentContent: collaborationCommentContent(row, authorities), ID: row.ID, IssueID: row.IssueID, AuthorType: row.AuthorType, Content: projectConversionMarkdown(row.Content, conversionLinks),
 			Type: row.Type, ParentID: row.ParentID, CommentRevision: row.Revision, CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time,
 			DeletedAt: collaborationContentTime(row.DeletedAt), ResolvedAt: collaborationContentTime(row.ResolvedAt),
 			CanEdit:    access.Capabilities.Comment && row.AuthorType == "member" && row.AuthorID == viewer && row.Type == "comment" && !row.DeletedAt.Valid,

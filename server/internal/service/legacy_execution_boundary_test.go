@@ -45,7 +45,7 @@ func newLegacyExecutionFixture(t *testing.T) legacyExecutionFixture {
 	runtime := fx.Runtime(t, "Boundary fake runtime")
 	agent := fx.Agent(t, "Boundary fake agent", runtime)
 	shared := fx.Issue(t, "Shared source", testutil.Cols{"assignee_type": "member", "assignee_id": fx.UserID})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": fx.UserID}, "issue_id=$1", shared)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": shared})
 	ordinary := fx.Issue(t, "Ordinary source", testutil.Cols{"assignee_type": "agent", "assignee_id": agent})
 	child := fx.Issue(t, "Ordinary child", testutil.Cols{"parent_issue_id": shared, "assignee_type": "agent", "assignee_id": agent})

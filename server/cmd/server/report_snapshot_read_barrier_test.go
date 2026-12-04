@@ -114,7 +114,7 @@ func TestF2ReportSnapshotFirstReadAuthorityBarrier(t *testing.T) {
 			f.fx.Exec(t, "UPDATE issue SET admission_status='pending' WHERE id=$1", f.issue)
 		}},
 		{"report_kind", func(t *testing.T, f targetedCapabilityFixture) {
-			f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": f.issue}, "issue_id=$1", f.issue)
+			f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": f.fx.UserID, "issue_id": f.issue}, "issue_id=$1", f.issue)
 		}},
 		{"withdrawal", func(t *testing.T, f targetedCapabilityFixture) {
 			var current string

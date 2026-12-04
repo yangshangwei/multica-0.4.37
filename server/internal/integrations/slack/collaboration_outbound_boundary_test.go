@@ -61,7 +61,7 @@ func TestCollaborationOutboundSlackRejectsSharedAndChildWithoutChannelDelivery(t
 	const attachment = "IM_PRIVATE_COLLABORATION_ATTACHMENT"
 	const record = "IM_PRIVATE_COLLABORATION_RECORD"
 	shared := fx.Issue(t, "Minimal shared reference", testutil.Cols{"description": body, "assignee_type": "member", "assignee_id": fx.UserID})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": fx.UserID}, "issue_id=$1", shared)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": shared})
 	fx.Comment(t, shared, comment)
 	child := fx.Issue(t, "Ordinary child output", testutil.Cols{"parent_issue_id": shared, "description": "Child own context", "assignee_type": "agent", "assignee_id": agent})
