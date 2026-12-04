@@ -56,6 +56,7 @@ visit(source);
 assert.equal(registrations.length, channels.size, "Every native account/issue channel must use its production registration");
 
 const imports = [
+  "./appearance",
   "./keyboard-shortcuts", "./navigation-guard", "./renderer-file-access",
   "./external-url",
   "./renderer-web-preferences", "./auth-session-coordinator",
@@ -79,6 +80,7 @@ buildSync({
       const browserLoginAttempt = { consume: () => false };
       let mainWindow = null;
       let desktopInitialized = false;
+      let appearance;
       let authSessionGeneration = 0;
       const issueWindows = new Set();
       const mainRendererMessages = new MainRendererMessageQueue();
@@ -104,9 +106,11 @@ buildSync({
         const args = context ? [encodeIssueWindowArgument(context)] : [];
         const window = new BrowserWindow({
           width: context ? 960 : 1380, height: context ? 760 : 960,
+          backgroundColor: appearance.backgroundColor(),
           show: true, titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 17 },
           webPreferences: createRendererWebPreferences(${JSON.stringify(path.join(desktop, "out/preload/index.js"))}, 'en', args),
         });
+        appearance.attachWindow(window);
         installWindowShortcutHandler(window);
         window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         return window;
@@ -151,7 +155,8 @@ buildSync({
       }
       ipcMain.handle('updater:get-preferences', () => ({ automaticUpdatesEnabled: false }));
       ipcMain.handle('shell:openExternal', (_event, url) => { evidence.externalLinks.push(url); });
-      app.whenReady().then(() => {
+      app.whenReady().then(async () => {
+        appearance = await registerAppearanceController(app.getPath('userData'));
         session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
           const url = new URL(details.url);
           callback({ cancel: ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) && !['127.0.0.1', 'localhost'].includes(url.hostname) });

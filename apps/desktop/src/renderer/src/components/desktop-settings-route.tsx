@@ -1,10 +1,11 @@
 import { SettingsPage } from "@multica/views/settings";
 import { useT } from "@multica/views/i18n";
-import { AppWindow, Cpu, Download, Network } from "lucide-react";
+import { AppWindow, Cpu, Download, Network, Palette } from "lucide-react";
 import { DaemonSettingsTab } from "./daemon-settings-tab";
 import { UpdatesSettingsTab } from "./updates-settings-tab";
 import { RuntimeConfigSettingsTab } from "./runtime-config-settings-tab";
 import { DesktopBehaviorSettingsTab } from "./desktop-behavior-settings-tab";
+import { AppearanceSettingsTab } from "./appearance-settings-tab";
 
 /**
  * Wraps `SettingsPage` so the desktop-only extra tabs can pull their labels
@@ -18,6 +19,12 @@ export function DesktopSettingsRoute() {
   return (
     <SettingsPage
       extraDesktopTabs={[
+        {
+          value: "appearance",
+          label: t(($) => $.desktop.tabs.appearance),
+          icon: Palette,
+          content: <AppearanceSettingsTab />,
+        },
         {
           value: "daemon",
           label: t(($) => $.desktop.tabs.daemon),

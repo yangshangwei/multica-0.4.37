@@ -182,6 +182,18 @@ describe("PreferencesTab — Language switcher", () => {
     expect(mockToastSuccess).toHaveBeenCalledTimes(1);
   });
 
+  it("waits for native theme persistence and does not announce a failed save", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let settle: (saved: boolean) => void = () => {};
+    mockSetTheme.mockReturnValueOnce(new Promise<boolean>((resolve) => { settle = resolve; }));
+    render(<PreferencesTab />, { wrapper: I18nWrapper });
+    await user.click(screen.getByRole("combobox", { name: "Theme" }));
+    await user.click(await screen.findByRole("option", { name: "Dark" }));
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    await act(async () => { settle(false); });
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+  });
+
   it("when not logged in: persists + reloads, no PATCH", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<PreferencesTab />, { wrapper: I18nWrapper });

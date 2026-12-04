@@ -1420,10 +1420,43 @@
   },
   "desktop": {
     "tabs": {
+      "appearance": "外观",
       "daemon": "守护进程",
       "updates": "更新",
       "server": "服务器连接",
       "behavior": "行为"
+    },
+    "appearance": {
+      "description": "选择桌面应用的外观，切换后同步应用到所有窗口。",
+      "mode": "明暗模式",
+      "mode_hint": "可选浅色、深色或跟随系统，皮肤选择保持不变。",
+      "skin": "皮肤",
+      "skin_hint": "选择一套预设，每套皮肤都支持浅色和深色。",
+      "glass_hint": "磨砂效果用于应用内的标题栏和侧栏，正文保持不透明；减少透明效果时改用实色表面。窗口不会透出桌面壁纸。",
+      "save_failed": "无法保存皮肤，请重新选择皮肤重试。",
+      "mode_save_failed": "无法保存外观设置，请重试。",
+      "skins": {
+        "graphite": {
+          "name": "石墨 Graphite",
+          "description": "冷灰与炭黑，层次利落。"
+        },
+        "paper": {
+          "name": "暖纸 Paper",
+          "description": "温暖纸色与陶土点缀，阅读舒适。"
+        },
+        "grove": {
+          "name": "松林 Grove",
+          "description": "低饱和自然绿，侧栏鲜明。"
+        },
+        "nord": {
+          "name": "北境 Nord",
+          "description": "蓝灰、雾白与冰蓝，清爽安静。"
+        },
+        "glass": {
+          "name": "磨砂 Glass",
+          "description": "通透的窗口边框，清晰的正文。"
+        }
+      }
     },
     "daemon": {
       "title": "守护进程",

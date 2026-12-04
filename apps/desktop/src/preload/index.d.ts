@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../shared/appearance";
 import type { DaemonReauthResult } from "../shared/daemon-types";
 import type { InstallationMetadataProof } from "../shared/managed-installation";
 import { ElectronAPI } from "@electron-toolkit/preload";
@@ -28,6 +29,7 @@ import type {
 } from "../shared/close-behavior";
 
 interface DesktopAPI {
+  appearance: AppearanceAPI;
   /** App version + normalized OS, captured synchronously at preload time. */
   appInfo: {
     version: string;
