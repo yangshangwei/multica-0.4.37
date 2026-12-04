@@ -1176,3 +1176,35 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 本次提交完成，其他工作区改动留给原任务
+
+
+## Session 216: 协作操作记录紧凑时间轴落地
+<!-- trellis-session: v=2 fp=9e6093164e5151b9 -->
+
+**Date**: 2026-12-05
+**Task**: 协作操作记录紧凑时间轴落地
+**Branch**: `main`
+
+### Summary
+
+已按用户选定方案实现紧凑时间轴，保留交接/评论/历史语义并新增已加载记录筛选排序。111项测试、类型检查、lint与真实组件浏览器/Electron展示验证通过。
+
+### Main Changes
+
+- 按日期分组并突出操作者与动作，压缩状态变化和交接备注。
+- 明确已加载记录的筛选排序范围，保留分页与独立信息交接历史。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b4cf6cc74` | feat(collaboration): make task history easier to scan chronologically |
+
+### Testing
+
+- [OK] 6 suites / 111 tests passed; Views typecheck and scoped ESLint passed.
+- [OK] Actual shared component Chromium and Electron fixtures passed wide/narrow/theme/keyboard/pagination checks; full production API/main/preload not exercised.
+
+### Status
+
+[OK] **Completed**
