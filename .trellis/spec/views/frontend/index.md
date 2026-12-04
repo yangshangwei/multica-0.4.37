@@ -23,6 +23,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 | [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Historical grouping protocol and retained human preview compatibility | AI preview UI retired; human comments send once |
 | [Collaboration Workbench](../../core/frontend/collaboration-workbench.md) | Shared account views, scoped human creation/files and original-intent recovery | Human workflow; v1 write contract required |
 | [Collaboration Detail](./collaboration-detail.md) | Facts-first result/decision, role action, one-action comments, auxiliary recovery and anchors | Shared production Web/Electron human journey verified |
+| [Collaboration Activity](./collaboration-activity.md) | Compact event timeline, loaded filters/order, calendar identity, historical facts and independent information history | Shared Web/Desktop presentation |
 | [Collaboration Notifications](../../core/frontend/collaboration-notifications.md) | Shared account page, exact notification targets, processing/focus and retained history mementos | Active |
 | [Collaboration Welcome](./collaboration-welcome.md) | Confirmed empty views, account-safe inline guide, passive examples and stable notification focus | Active |
 | [Collaboration Source Picker](./collaboration-source-picker.md) | Click-open recent parents, visible search/retry, selected UUID and protected Query recovery | Active |
