@@ -1,0 +1,361 @@
+{
+  "scope": "isolated HTML prototype only",
+  "date": "2026-12-04",
+  "browser": "Chromium via Playwright CLI",
+  "assertions": [
+    {
+      "name": "P01 reopen unknown",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P01 reload unknown",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P13 incomplete",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P15 absent explicit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P14 rejected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P14 preserve input",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P02 close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P02 Escape",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P04 self",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P05 no iteration",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P05 joined",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P12 full files",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P10 comments",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P12 first batch blocked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P12 full batch requires confirmation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P11 changed contents",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P11 reconsent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked deferred",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked terminal",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked unavailable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked recipient",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 blocked old",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P20 terminal history allowed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P12 zero requires consent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P12 zero allowed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P07 recipients",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P03 cancel prepare",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P03 reprepare needs consent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P03 no cancel unknown",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P16 content cleared",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P16 absent cannot resubmit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P16 no reopen receipt",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P16 receipt survives reopen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 incomplete prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 absent explicit prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 same request prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 lost data prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 lost no write prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 incomplete prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 absent explicit prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 same request prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 lost data prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 lost no write prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P18 ordinary accept",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P19 handoff",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P09 statuses",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P09 invalid dates",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P09 stale triage",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P09 date updated",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 draft kept",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 fields stay open",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 explicit current",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 stale new",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 fresh new",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P06 convert preserved",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P21 new identity",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P01 cross entry frozen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P15 original identity",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 precise receipt prep_create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P17 precise receipt prep_advance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P10 preview stays open",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P22 focus trap",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P22 dark",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P22 narrow overflow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "P22 narrow footer",
+      "pass": true,
+      "detail": {
+        "x": 11,
+        "y": 666.5,
+        "width": 298,
+        "height": 88.5
+      }
+    },
+    {
+      "name": "P22 centered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "lost absent copy",
+      "pass": true
+    },
+    {
+      "name": "draft actual iteration label",
+      "pass": true
+    },
+    {
+      "name": "accepted actual status",
+      "pass": true
+    }
+  ],
+  "passed": 70,
+  "product_tests_run": false
+}

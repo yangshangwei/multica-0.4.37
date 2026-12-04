@@ -1,0 +1,490 @@
+{
+  "date": "2026-12-04",
+  "scope": "Planning dependency candidates only; not an automatic copy list or product verification",
+  "head": "1896a718123926034c34ca1e1c38fff012854227",
+  "worktree": "/Volumes/artisan/code/2026/multica-0.4.37",
+  "requires_refresh_before_implementation": true,
+  "source_preservation": "Do not remove or reset any source changes; split mixed hunks and verify dependency closure before transplant. Re-generate DB output from selected schema/query baseline.",
+  "prototype": {
+    "path": "/Users/artisan/.codex/visualizations/2026/12/04/01a23fda-4b91-7d93-85b8-5c42cd9e6436/collaboration-dispatch-ui.html",
+    "sha256": "2e988cbb0dde3833cb025fd7ac2990ad8053fbd7c7e44f35089f2911f706d665"
+  },
+  "files": [
+    {
+      "path": ".trellis/spec/core/frontend/collaboration-workbench.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "38599f8a11cdc0f2b1244220dec4f40cbf29cad2f2d9b10eef24c1d13916ab7d",
+      "head_sha256": "b7b796ba06648a5bfa3f8b07186580a0e056e710e573a8a10c55bc44f8696636"
+    },
+    {
+      "path": ".trellis/spec/server/collaboration-information-recovery.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "e415ffe69a7e0c764d8b7c9d17c0071bfd05504475932bea486f993966a912f5",
+      "head_sha256": "09fe9c1472943c7759127bddce8cb7bf14223cd56ac507fb9d246018b1b535da"
+    },
+    {
+      "path": ".trellis/spec/server/collaboration-personal-work.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "fcfe93b802691850f11a660acdb62af830d5b5a48995ced9630e700c698e0ea2",
+      "head_sha256": "5092dc0d42526dd741b13344d4d9e840c1f55879fd10a6168e8b3aa9f74ede23"
+    },
+    {
+      "path": ".trellis/spec/server/verification-environment.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "76f6f2c2437f8875f96932c564207867ad8538daec2e2274dcdcb19f5972bfb4",
+      "head_sha256": "6db2395612bf324a42d8c1843e857647c5339006304d0848af8a19c1699592f7"
+    },
+    {
+      "path": ".trellis/spec/views/frontend/collaboration-detail.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "9b40c8c3db5e2df1a9f4994953d9718e1c576bdb9d5bf5935ad478a36bc5dab9",
+      "head_sha256": "ff24abfbb668c093c2ccae2f1d1d37a804ca4b6b284753a809c7ab1a4b67ad0d"
+    },
+    {
+      "path": ".trellis/spec/views/frontend/issue-description-assist.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "dc8fe36f97b60a423235531cbc9035832747cb955629de9f6c6c0cff0da93a60",
+      "head_sha256": "d81bcb7fe6b8be8ca1e0b73d45a13604066815b1464e65594f963fb4e7d60959"
+    },
+    {
+      "path": ".trellis/spec/web/frontend/e2e-run-environment.md",
+      "group": "current_spec_overlay",
+      "git_state": "modified",
+      "sha256": "6a36c858c9c8811dcc9b85732f3c37138cd1e188c5133139523750e322b8cf60",
+      "head_sha256": "d044af8d85f23a8d397104986cf32f70d0ba4cb0ef4de6d7b4f277da91beefe6"
+    },
+    {
+      "path": "e2e/collaboration-detail-journey.spec.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "6c3b6a0c85d2f2dc5c5a891fb443763bd967f62e289443670ccc89e5149d8c66",
+      "head_sha256": "01e4e4cce324e97015f92fdbec783f83b1c778aa03ab5802f7cb872a2ae3b385"
+    },
+    {
+      "path": "e2e/collaboration-source-surface.spec.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "95d8bfc3d255e5b6f0c031f5f5e89ad93807ed13c7b2f9a64481d7d281af9027",
+      "head_sha256": "ab57f874374ba0b75579848e601d9b60af9783ab17ef1da54039118d63110c0e"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-detail-journey.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "66bfdda604aae3699839a4c5dde15944efa8bed4e770000e9fb46b3b3f08c7a3",
+      "head_sha256": "147a6bbef5cd6b4e5060e709a0aec3a807fd32383f30370789cd1abd1d6e1dd1"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-disclosures.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "18b27514442ef97caa158d35ae04753fe6d9d86451831fd9f228b5f920bdbf99",
+      "head_sha256": "d08b379a6ed288829f5b16a49c37533ec580a96db50fba08e2358b0ca7b403bb"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-handoff-chain.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "24689ea9823b001de6c61125d71545d60bb951cc21b9e168c768587bb07d9bf5",
+      "head_sha256": "b7a2a72debb7004e308462030d037d925d8527d4b738a50fbfb7cf001f393f0a"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-information-recovery.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "f5c49d1aa89a243ca0fd2bfc0fb6e89745fc48c95627fb3404bffa8e34d2e941",
+      "head_sha256": "3b1f4970fd5c1662ca1d115f11909de14dbca74880949c67dcfd073d27c21902"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-offline-handoff.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "a69f9bcd8fc047c5bef435d5b8b30ea9ff89ba066b2e2307ca607e50f4a34070",
+      "head_sha256": "ec5ef9d0fdaf6eed3fdf0695b82ed4581daa994a7514d3f0a1f2142fec897993"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-recipient-picker.mjs",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "33a2545e9f30f4d0818d4155a7b96ea81bc712847796bbf7914b073e92227139",
+      "head_sha256": "4d2afdf33eaa5922f77dece1c32df68bcbcab31b5549077538fc4ef4501931c8"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-records.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "85190ecdfb603c514bdf7dc05088000489c3f09f114efc849027268d17497e5f",
+      "head_sha256": "752090f080a3eb2600f3d0609b9b19bfde29c011d12a94a6ceb86ddb90cb666a"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-source-surface.ts",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "0610c4ac0239be27933648c699ba0a4bfec8336e612ce90ddef006b60bb06f43",
+      "head_sha256": "73e45318206e17327a3cf53a52249a20e9114157ffd511fd04f14eb4691cc0e3"
+    },
+    {
+      "path": "packages/core/api/personal-work.test.ts",
+      "group": "personal_work_boundary",
+      "git_state": "modified",
+      "sha256": "48ff58e222b823f5ce5cfc9b71a46c0375231c0392a1921d4bf48e9a6b78f1b3",
+      "head_sha256": "e87f96e804fa28b35b91495cea6feb85b7281b5f7bdd28379d26dc34b0f51526"
+    },
+    {
+      "path": "packages/core/collaboration/comment.test.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "043ec322e753072e76006cbfeb06a06117b8f8de6e4e10f4cc29a77a86317f8d",
+      "head_sha256": "361183e81e5bc0f018d2b7b4f48374db6fa9cd323d7046673121a2c9e492336a"
+    },
+    {
+      "path": "packages/core/collaboration/comment.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "7bcfbed21316bdb134311e80a8abfa6cd5d3f8642d6a3423531daf619c7fe1b6",
+      "head_sha256": "00cbf9f4e7fd6ea4305ff170902136e1f143c2c678c8be7f96f972c4d99603a1"
+    },
+    {
+      "path": "packages/core/collaboration/content-schema.test.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "72094763c5a397a39a3d03746d202bd42771c06d5740ccc6c110c3e70519faeb",
+      "head_sha256": "4d9ca978b6a1691c86f5c2b99ef58dd6fc36fa3cfb8436a552084e52a88a551f"
+    },
+    {
+      "path": "packages/core/collaboration/content-schema.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "11f39dbb207ca47557b3a51958a4248885ba6c966cc07135c0cd59a7e15da782",
+      "head_sha256": "9901c65c7717af8490a84a80588630f9aef7b943ee806461b3d61c020680e341"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-draft.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "aa738ad5166faa967d58d40139052b150095b559ba61f3e9962fcd793e5cf937",
+      "head_sha256": "ab8f47e0fc34d6153e8643c00d92c30686df817b8f6cdc56e0d27117de4657de"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-form.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "b7aedb9c5212ac11f7e1d0bf74a1f02d69bbb9f9288d2c799bec198527b2e016",
+      "head_sha256": "a3960a4e10de19a61537209b3f21202345530e14798095c2191df1b82ddaf9de"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-form.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "81539f8bdd4a4df22494d50bdbcc7bf93ca275b5e783cfa8817663fedbb12d68",
+      "head_sha256": "23d1abcf065e5e6e8707595e20924feb9652c2a55439b72b012f932787f0854d"
+    },
+    {
+      "path": "packages/core/collaboration/delivery.test.ts",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "c62b175b66103930b0c83a654ade0586f06a83719bced9df4c1220996eae6341",
+      "head_sha256": "91cfb4b061e6a693c6cbdc55a0be05ae3b034da6e40ac2e3f0fab9c65098fb3a"
+    },
+    {
+      "path": "packages/core/collaboration/personal-work-schema.ts",
+      "group": "personal_work_boundary",
+      "git_state": "modified",
+      "sha256": "eaad51cb16d0f077f8497ecb3a1f63278e055928bac993a4b4bcee95a3c85a69",
+      "head_sha256": "659fe9b1db6e388ea083627af6af9b16647d3009361d738be5c54fa8302e9fd4"
+    },
+    {
+      "path": "packages/views/collaboration/collaboration-detail.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "3edacdfaa8069fb6561606f3725906943067b5750812e95f53dca8611edd544b",
+      "head_sha256": "b3f006a4746cd6f99b2bd67dfc29c9cb6402ce87a68ffeaa7deb5684acdf643a"
+    },
+    {
+      "path": "packages/views/collaboration/collaboration-detail.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "ef33ed28dc7c2704c48019fc54599b532ebe5737e800d2371fbd4651dc92afec",
+      "head_sha256": "de621201d6fdc20533a269b91f5bf33695094a24b0f0099df27bab4df72f46e1"
+    },
+    {
+      "path": "packages/views/collaboration/comment-composer.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "546a6611450bc7935ba51d32b366795656c900ffc9c0fd952f4046a1c169eb8d",
+      "head_sha256": "83e569c22d87ebb295f3b7c15661e0f2018156d9a160828ba324ead20a9b28ed"
+    },
+    {
+      "path": "packages/views/collaboration/comment-composer.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "d6c5f13d29124f342ad64e72ef6738c678e427c750c00ccf07da63a827a85e53",
+      "head_sha256": "b8cd1c607c1eeb8307a39e3ea145a0db87b97d36d63c020139736f73ebf9c3cf"
+    },
+    {
+      "path": "packages/views/collaboration/comment-list.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "4baef7fb1faf96e50af518933b33354823c82fef0909f3f22f8fbb91699ab9e4",
+      "head_sha256": "9753527be3346a8f5ef46eeb836fbefe62dc16709a7af39d6acea9c33d68f577"
+    },
+    {
+      "path": "packages/views/collaboration/comment-list.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "14343b555aff7fd71203885c9da78df780529dbeddccff34d9c7bc98fd3f2f57",
+      "head_sha256": "15fe88dbb1e98ce4003df43dbcba6e1a3a223c6ad6faf89f7c3db8e280bcc8c6"
+    },
+    {
+      "path": "packages/views/collaboration/information-discussion.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "untracked",
+      "sha256": "b8ce586f40942bb64910fabd1eb88825817adbc70a2a86e809bd14225ca14c66",
+      "head_sha256": null
+    },
+    {
+      "path": "packages/views/collaboration/information-discussion.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "untracked",
+      "sha256": "aa6bba744b34249709a25b1dee549aab9964b69b3a5e31d3f75b93bc73b58be8",
+      "head_sha256": null
+    },
+    {
+      "path": "packages/views/collaboration/workflow.test.tsx",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "50254271dd893fb4300344f2735741e72c212ff704553d400eb786054e85b647",
+      "head_sha256": "244c68d9d085818c4f7bd46d6d5067382788f165bd0abfdedf396cf176fca258"
+    },
+    {
+      "path": "packages/views/editor/content-editor.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "15c7fd6eeb0fbf60ffc386267cb2ea38325008a8003119b8d040f7cd26f4daf5",
+      "head_sha256": "5808da0b5be2e03555795a851967e9e5c07ead8c58dab3e31cb1ec763c251ed1"
+    },
+    {
+      "path": "packages/views/locales/en/collaboration.json",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "445c454df42ce145b79cec9250a47939518972250714a9d14048284ac3453499",
+      "head_sha256": "39e2106e5b7a862383f52ab38c69b696406ccb4a8809e3b8f6e86a78a2e7f772"
+    },
+    {
+      "path": "packages/views/locales/zh-Hans/collaboration.json",
+      "group": "shared_collaboration_ui_and_recovery",
+      "git_state": "modified",
+      "sha256": "72eab9854130ce3f708b080287bdc4b6a0ae123721a92146d0263c09a1444b3c",
+      "head_sha256": "0f789fbcfe4d822fb455d29e9ef3b61a47d5c39dabeba5e1649886ce989dee3a"
+    },
+    {
+      "path": "packages/views/modals/create-issue.test.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "57be1c0ac5d0fc77d04e5187b52563982ad3f467f2dea99c82a5ed828ce1b3a3",
+      "head_sha256": "b8114263a2915364604294abb55d344983a9f691a8ba300d2e4ccd1a607527ae"
+    },
+    {
+      "path": "packages/views/modals/create-issue.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "01441b6a623755b3f59a101576a4a98a09f6fcd8301094c753e7525b5cab3f23",
+      "head_sha256": "dea41e28e5051d217b6f1ef0ce475d1910ebea4fcf2f696ea3bef9350b6f8b9a"
+    },
+    {
+      "path": "packages/views/modals/issue-description-assist-editor.test.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "4abba8837831432ca563d46683e8efa544d11f1e20a6290fc570ef2a90bb6463",
+      "head_sha256": "6225d66fd5717101ddd2ad632beea156ad0f009e03763e3450dcdd8b4b7bbe45"
+    },
+    {
+      "path": "packages/views/modals/issue-description-assist.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "c2bfad54c961a69823a2d6137b38e1f0f0b72b59cb9cc32304305b8a2be10800",
+      "head_sha256": "21375986807eac91a02ff8c60bc3739997f21dcd3f1dd0811fb45c9b3e4096ff"
+    },
+    {
+      "path": "packages/views/modals/quick-create-issue.test.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "aefcf783ef123d0bfb78c39d8a9509d0630a3f9b59f46ee53c6f7bec01946587",
+      "head_sha256": "8f2259a8da6ae8656258b03a097018c35bbc82dc389ee8b8b70f9971f55c9fe6"
+    },
+    {
+      "path": "packages/views/modals/quick-create-issue.tsx",
+      "group": "creation_editor_reuse_review",
+      "git_state": "modified",
+      "sha256": "421ec1da9890a2da8a10371af28653a7ffbc9df078ae39c29fdeca0bf80f42ca",
+      "head_sha256": "a7c266d619f2b1ab6c4c5864f1094c3086cbbcec01faabd28b517bbb964fd1ec"
+    },
+    {
+      "path": "scripts/check.sh",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "85c3335c09af01d4f396fcf640d32fec05f40dddb1d1a20e46bdfe26f6ae3113",
+      "head_sha256": "e98caf35e31b04dcebab02fd368b32ba46f4f46c284b25e31b90c3303bd94fbf"
+    },
+    {
+      "path": "scripts/check.test.sh",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "a0827c5e1453fe7f51e6be2268976ede56d05a447f36c92b2369284123833c68",
+      "head_sha256": "2d2ad853ecd2fec48ebaff934ae03f7c106b8e9bb7e76c6520589ef3c25d983a"
+    },
+    {
+      "path": "scripts/dev-env.sh",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "3cdbf7c9e2ffe9798d4e8d03649674cc06e13c9566ef1159543f280875b8569e",
+      "head_sha256": "640191b87a13886c0ce32e107908a7eb996c7a44825b7c2803a6cdf2b99b6a9b"
+    },
+    {
+      "path": "scripts/dev-env.test.sh",
+      "group": "verification_and_runtime",
+      "git_state": "modified",
+      "sha256": "e28b85d39fe8ab2950be6e65a21a4b56cd17c6785b15ed683e60311eddb7589a",
+      "head_sha256": "055204b8e994987e68f412d564fcc02816e544db189cc4df03b1b2741a89ac93"
+    },
+    {
+      "path": "server/internal/handler/collaboration_mentions.go",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "b2bd0b79d71299853ddaa5ce865ede37fe833d9a8d306502210b9c6d9848b4d4",
+      "head_sha256": "98b2cd998115c88171ebeed02ab287828491510bb49e6a9e4a50e4f57710811e"
+    },
+    {
+      "path": "server/internal/handler/collaboration_work_issue_test.go",
+      "group": "personal_work_boundary",
+      "git_state": "modified",
+      "sha256": "2c236693dd77d4963af650f6f8be0f3b59af00df22319117bb3b1002a092957f",
+      "head_sha256": "0e18b36709c8a0ee4d3afa281900f99f83169c75811668b86b3b3dccc03b37e2"
+    },
+    {
+      "path": "server/internal/service/collaboration_comment_information.go",
+      "group": "collaboration_history",
+      "git_state": "untracked",
+      "sha256": "93c52a333187e868a7a72a193650ab4e9d6f1403470b4d7612138b93c5c5ed07",
+      "head_sha256": null
+    },
+    {
+      "path": "server/internal/service/collaboration_comment_information_test.go",
+      "group": "collaboration_history",
+      "git_state": "untracked",
+      "sha256": "d439c7e71a40368d72cc56f31483207b351cb74ff6d859d65ce2c597d3dd1ca4",
+      "head_sha256": null
+    },
+    {
+      "path": "server/internal/service/collaboration_comments.go",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "3cda13869c8f3ffd201f916b03364c353a08a5ea990523499952926b98c5d366",
+      "head_sha256": "dc21d746a60d9c5d48120ec488b5854c2cc19a07d6a3d4827d387829528e2993"
+    },
+    {
+      "path": "server/internal/service/collaboration_comments_create.go",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "8b8db50e267ba35d8b077000cf174f357803cc068b21550d7fa45a474c99a96e",
+      "head_sha256": "0ae169f60f53d0eeb3cc08e38d1738e7483cae1279c2f6852013901cabf17629"
+    },
+    {
+      "path": "server/internal/service/collaboration_comments_view.go",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "8032f11cadfc0d0b464438cdb903b699b9bbfa29e21d29625dcd7d7b6cbb64a1",
+      "head_sha256": "612d325ad9bb5ebc5842324eb8d292958c0412dd1fde21b537d22450e66b50d0"
+    },
+    {
+      "path": "server/internal/service/collaboration_mentions.go",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "3e07c4d93267912e9c051ee862dc0970cb9814a0fbb21ee76c24a0968d2266c8",
+      "head_sha256": "9c6e881154c620bb20c41e5e14e931073eddce8a1ddfbec1f9b76803cb1c6b51"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue.go",
+      "group": "personal_work_boundary",
+      "git_state": "modified",
+      "sha256": "09cfc1ecb0fae43f487856775267f91726cd2e1fadafe0476106eed4c4987550",
+      "head_sha256": "36eba1b511e9b81073c46c5132a386c350765fb04898b76bcd48acd7f5729607"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue_test.go",
+      "group": "personal_work_boundary",
+      "git_state": "modified",
+      "sha256": "cdfcb7dab89db3bba31e703bd21f49b6ce2981fe77cb6d52755407dc7d27e87a",
+      "head_sha256": "b2bfb8db8a658f627775906e2d1d4dfab08ea89a526bb806d446d4e0531b5eee"
+    },
+    {
+      "path": "server/migrations/895_collaboration_information_comments.down.sql",
+      "group": "collaboration_history",
+      "git_state": "untracked",
+      "sha256": "630da0d483ef01ca6137f0943d06a3b5c96089cc936e2544a3bcebba68e9c993",
+      "head_sha256": null
+    },
+    {
+      "path": "server/migrations/895_collaboration_information_comments.up.sql",
+      "group": "collaboration_history",
+      "git_state": "untracked",
+      "sha256": "7f52ccec1f845c51ad12af4c5e8b33c6a1f8f091f9e26bfa4389e8aeccd02b4e",
+      "head_sha256": null
+    },
+    {
+      "path": "server/pkg/db/generated/agent.sql.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "e3fd531334c42395821ab5bbc9b5a0892547ee7d01f212660605a0ecb379b019",
+      "head_sha256": "db8609535981289c7a26c7fd2699a86d5319fabc16bb9be399518e1f18e8f68e"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_comments.sql.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "56affece74240488a90cebfc61c08ec82cddd894a03dbf6e16bb3cc99634cd6f",
+      "head_sha256": "7e00b8b53b37b1fada005eada050c3c0c921251926fb0c8fcda73214d3436af7"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_recall.sql.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "e9902b8d05bb34551400e34bfd1c6af3e76d721c900aad5bee8ec539cb5491ed",
+      "head_sha256": "cdea44fb16e1d5ee3a5d7617da9b7cf59d8b750534f541b6cea475b6e552af85"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_squad.sql.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "22590b1e12ada9362dd9678a1f0dd43bc69212001e400c5f040c8bb1ddbd20fb",
+      "head_sha256": "e6306e82f07b81caffadc6d29fca8e33be04b6799adeef53ed19804c9f4ed941"
+    },
+    {
+      "path": "server/pkg/db/generated/comment.sql.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "b9eb45d0c3dc7f303712e20c56b0891d285d0c8e9b16267f587a8e70e5a4d832",
+      "head_sha256": "4cfbfaac0c0843d0a00c36f9854fde8765a67389f7b684de3036a182dc23b66a"
+    },
+    {
+      "path": "server/pkg/db/generated/models.go",
+      "group": "generated_db_regenerate_with_schema",
+      "git_state": "modified",
+      "sha256": "6fd7b70e1a94d3582bb31a271ea005ebd2e520fad0e4c90e2df5ac142c387349",
+      "head_sha256": "f0f5ff864c25ab6c6464390034ad89660833b41ad4473016cad519e4c7d5d6bf"
+    },
+    {
+      "path": "server/pkg/db/queries/collaboration_comments.sql",
+      "group": "collaboration_history",
+      "git_state": "modified",
+      "sha256": "af1fdcefc48a2d412aa9b5c8dfacbf9f258e80522f7a8683ae37d5ddb0efb15a",
+      "head_sha256": "367e12d829b345087f8e36d390723115e8e92f88ee62f1d3af870748d52f8e87"
+    }
+  ]
+}
