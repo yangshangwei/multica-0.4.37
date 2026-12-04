@@ -1,0 +1,15 @@
+Verified api database: multica_info_20261204_91c88d01_api
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+◇ injected env (1) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+Running 2 tests using 1 worker
+
+(node:89680) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:89680) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+  ✓  1 [chromium] › e2e/collaboration-information-visibility.spec.ts:88:1 › Web information exchanges stay visible and notifications open their exact round (7.7s)
+  ✓  2 [chromium] › e2e/collaboration-information-visibility.spec.ts:88:1 › Desktop information exchanges stay visible and notifications open their exact round (6.3s)
+
+  2 passed (15.5s)

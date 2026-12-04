@@ -1,0 +1,9 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+
+ RUN  v4.1.0 /Volumes/artisan/code/2026/multica-0.4.37/packages/views
+
+
+ Test Files  9 passed (9)
+      Tests  194 passed (194)
+   Start at  12:36:11
+   Duration  12.06s (transform 13.01s, setup 865ms, import 30.25s, tests 18.37s, environment 8.63s)

@@ -1072,3 +1072,38 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Status
 
 [OK] **Completed**
+
+
+## Session 213: 协作补充信息直接展示与精确通知定位
+<!-- trellis-session: v=2 fp=830aaedafc102e78 -->
+
+**Date**: 2026-12-04
+**Task**: 协作补充信息直接展示与精确通知定位
+**Branch**: `codex/collaboration-information-visibility`
+
+### Summary
+
+实现任务顶部问答卡与通知摘要/精确轮次定位；保留原有正式流转、权限和草稿；修复异步卡片加载后的滚动恢复。Core 189、Views 194、隔离 Go 检查及 Web/Electron 双账号流程通过。未部署。
+
+### Main Changes
+
+- 新增受权限保护的精确问答读取，沿用现有请求/返回关系与操作表单
+- 保留其他工作区修改，仅提交本次功能差异
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4ed6b972e` | feat(collaboration): keep requested information visible where work resumes |
+
+### Testing
+
+- [OK] Core 189, Views 194, isolated service/handler tests, production Web and real Electron 2/2 passed
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 如需上线，单独走发布与部署流程
