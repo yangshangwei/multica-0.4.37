@@ -1107,3 +1107,72 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 如需上线，单独走发布与部署流程
+
+
+## Session 214: 修复协作信息交接记录503
+<!-- trellis-session: v=2 fp=a96108007143ac16 -->
+
+**Date**: 2026-12-04
+**Task**: 修复协作信息交接记录503
+**Branch**: `main`
+
+### Summary
+
+已补齐本地开发签名密钥并重启准确API；原交接记录接口503恢复200。增加局部错误提示和开发启动密钥准备，回归测试与独立审核已通过。保留其他未提交改动，当前任务不自动提交。
+
+### Main Changes
+
+- 真实需求1读取返回200空记录，另一任务4条记录正常
+- 共享界面局部错误文案与刷新恢复回归
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 19项历史/操作记录/辅助面板测试通过；views typecheck通过；lint零错误
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 本次修复已完成；最终真实接口200，启动中断恢复及生产配置保护验证通过，代码保留待提交。
+
+
+## Session 215: 提交协作信息交接记录修复
+<!-- trellis-session: v=2 fp=5a0abd3ba3434d48 -->
+
+**Date**: 2026-12-05
+**Task**: 提交协作信息交接记录修复
+**Branch**: `main`
+
+### Summary
+
+按用户要求仅提交8个文件中的本次修复；分离并保留启动脚本和翻译文件内的其他工作。任务已归档，未推送远端，本地密钥未进入提交。
+
+### Main Changes
+
+- 生成开发签名密钥并以持久配置校验防止复用旧API进程
+- 交接记录局部错误文案及刷新恢复测试
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `eeec450a3` | fix(collaboration): keep handoff history readable in local development |
+
+### Testing
+
+- [OK] 独立提取暂存版本的完整dev-env测试和Bash语法通过
+- [OK] 19项相关界面测试、views类型检查通过，lint零错误；真实接口503恢复200
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 本次提交完成，其他工作区改动留给原任务
