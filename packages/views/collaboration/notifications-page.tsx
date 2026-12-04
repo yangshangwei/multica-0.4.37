@@ -156,10 +156,11 @@ function NotificationRow({ scope, item, query, destination, onActionSettled }: {
   const unread = (confirmed ? confirmed.read_at : item.read_at) === null;
   const archived = (confirmed ? confirmed.archived_at : item.archived_at) !== null;
   const canOpen = item.can_open === true && item.kind !== "removed";
+  const informationHandoffId = canOpen && (item.kind === "information_requested" || item.kind === "information_returned") ? item.information_handoff_id : undefined;
   const selected = destination.notificationId === item.id;
   const href = accountPath({ view: "notifications", notificationView: destination.notificationView, notificationId: item.id,
-    issueId: canOpen ? item.issue_id : null, runId: canOpen ? item.run_id : null,
-    commentId: canOpen && item.source_kind === "comment" ? item.source_id : null, anchor: canOpen && item.source_kind === "body" ? "description" : undefined });
+    issueId: canOpen ? item.issue_id : null, informationHandoffId, runId: canOpen && !informationHandoffId ? item.run_id : null,
+    commentId: canOpen && !informationHandoffId && item.source_kind === "comment" ? item.source_id : null, anchor: canOpen && !informationHandoffId && item.source_kind === "body" ? "description" : undefined });
   const date = new Date(item.created_at);
   async function change(action: "read" | "archive") {
     if (update.isPending) return;
@@ -196,6 +197,7 @@ function NotificationRow({ scope, item, query, destination, onActionSettled }: {
           className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={update.isPending} onClick={() => void change("archive")}><Archive aria-hidden="true" className="size-4" /></Button>}
       </div>
     </div>
+    {informationHandoffId && item.information_preview && <p className="mt-2 line-clamp-3 pl-3.5 text-body text-foreground [overflow-wrap:anywhere]">{item.information_preview}</p>}
     {update.isPending && <p role="status" className="mt-2 text-caption text-muted-foreground">{update.variables.action === "read" ? t(($) => $.notifications.reading) : t(($) => $.notifications.archiving)}</p>}
     {update.error && <div role="alert" className="mt-2 space-y-2 text-caption">
       <p>{update.variables?.action === "archive" ? t(($) => $.notifications.archiveError) : t(($) => $.notifications.readError)}</p>

@@ -1,7 +1,7 @@
 import { PersonalWorkIssueEntry } from "./personal-work-issue";
 import { personalWorkDraftRevision, subscribePersonalWorkDrafts, readPersonalWorkTransfers } from "@multica/core/collaboration";
 import type { PersonalWorkResult } from "./personal-work-merge";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationCommentsOptions, collaborationCommentOptions, collaborationIssueAccessDenied, deriveCollaborationCommentThreads, deriveCollaborationDetailState, isCollaborationDenied, useCollaborationIssue, type CollaborationComment, type CollaborationScope } from "@multica/core/collaboration";
 import { accountPath, type AccountDestination } from "@multica/core/paths";
@@ -19,6 +19,7 @@ import { CollaborationCommentList } from "./comment-list";
 import { CollaborationIssueReactions } from "./discussion-actions";
 import { CollaborationDetailAuxiliary, type CollaborationDetailAuxiliaryHandle } from "./detail-auxiliary";
 import { CollaborationDeliveryPanel } from "./delivery-panel";
+import { CollaborationInformationPanel } from "./information-panel";
 import { useRestoredScrollRef } from "../platform";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { useNavigation } from "../navigation";
@@ -57,8 +58,29 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const latestReturn = useRef(returnRestorationKey);
   latestReturn.current = returnRestorationKey;
   const returning = returnRestorationKey !== undefined;
+  const informationIntent = `${identity}:${navigation.navigationKey ?? 0}:${destination.informationHandoffId ?? "current"}`;
+  const informationObservation = `${informationIntent}:${query.data?.collaboration_revision}:${query.data?.lifecycle_epoch}`;
+  const [informationReady, setInformationReady] = useState<string | null>(null);
+  const consumedInformation = useRef<string | null>(null);
+  const latestInformation = useRef({ intent: informationIntent, observation: informationObservation, restore: restoringPosition || returning });
+  latestInformation.current = { intent: informationIntent, observation: informationObservation, restore: restoringPosition || returning };
+  const onInformationReady = useCallback((element: HTMLElement | null) => {
+    if (latestInformation.current.observation !== informationObservation) return;
+    setInformationReady(informationObservation);
+    if (!element || !destination.informationHandoffId || latestInformation.current.restore || consumedInformation.current === informationIntent) return;
+    consumedInformation.current = informationIntent;
+    const reveal = () => {
+      if (!element.isConnected || latestInformation.current.intent !== informationIntent || latestInformation.current.restore) return;
+      const container = element.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]');
+      if (container) container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      else element.scrollIntoView?.({ block: "start" });
+      element.focus({ preventScroll: true });
+    };
+    if (auxiliary.current) auxiliary.current.closeForNavigation(reveal); else reveal();
+  }, [informationIntent, informationObservation, destination.informationHandoffId]);
   useEffect(() => {
     if (!query.data || !comments.data) return;
+    if (informationReady !== informationObservation) return;
     if (returning) {
       if (returnRestorationKey === null || consumedReturn.current === returnRestorationKey) return;
       if (destination.commentId && !comments.data.pages.some((page) => page.items.some((comment) => comment.id === destination.commentId)) && !linkedComment.data && !linkedComment.error) return;
@@ -75,7 +97,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       return;
     }
     if (restored.current) return;
-    if (!restoringPosition && (destination.commentId || destination.runId || destination.submissionId || destination.anchor)) {
+    if (!restoringPosition && (destination.commentId || destination.runId || destination.submissionId || destination.informationHandoffId || destination.anchor)) {
       // An initial notification anchor intentionally skips its offset. It
       // must not apply another route's offset on a later ordinary row click.
       if (destination.view === "notifications") restored.current = true;
@@ -83,10 +105,11 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     }
     restoreScroll(root.current?.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]') ?? null);
     restored.current = true;
-  }, [query.data, comments.data, linkedComment.data, linkedComment.error, restoreScroll, restoration, returning, returnRestorationKey, destination.view, destination.commentId, destination.runId, destination.submissionId, destination.anchor, restoringPosition]);
+  }, [query.data, comments.data, linkedComment.data, linkedComment.error, restoreScroll, restoration, returning, returnRestorationKey, destination.view, destination.commentId, destination.runId, destination.submissionId, destination.informationHandoffId, destination.anchor, restoringPosition, informationReady, informationObservation]);
   useEffect(() => {
     const anchor = destination.runId ? "description" : destination.commentId ? `comment-${destination.commentId}` : destination.anchor;
     if (!anchor || restoringPosition || returning) { consumedAnchor.current = null; return; }
+    if (informationReady !== informationObservation) return;
     const intent = `${navigation.navigationKey ?? 0}:${anchor}`;
     if (consumedAnchor.current === intent) return;
     const element = root.current?.querySelector<HTMLElement>(`[id="${anchor}"]`);
@@ -103,7 +126,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     };
     if (auxiliary.current) auxiliary.current.closeForNavigation(focusTarget);
     else focusTarget();
-  }, [destination.commentId, destination.runId, destination.anchor, query.data, comments.data, linkedComment.data, returning, restoringPosition, navigation.navigationKey]);
+  }, [destination.commentId, destination.runId, destination.anchor, query.data, comments.data, linkedComment.data, returning, restoringPosition, navigation.navigationKey, informationReady, informationObservation]);
   const pages = comments.data?.pages;
   const linked = linkedComment.data;
   const rows = useMemo(() => [...new Map([...(linked ? [linked] : []), ...(pages?.flatMap((page) => page.items) ?? [])].map((comment) => [comment.id, comment])).values()]
@@ -150,6 +173,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
     <CollaborationWorkflow resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+        information={actions => <CollaborationInformationPanel scope={scope} issue={issue} destination={destination}
+          handoffId={destination.informationHandoffId} navigationKey={navigation.navigationKey} actions={actions} onReady={onInformationReady} />}
         personalWork={<>
           <PersonalWorkIssueEntry scope={scope} issue={issue} />
           {canPrepareResult && workTransfers.map((proposal, index) => <div key={proposal.transferId} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -185,7 +210,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       <Button variant="link" size="sm" className="h-auto max-w-full whitespace-normal px-0 py-1 text-caption text-muted-foreground underline-offset-4 pointer-coarse:min-h-11" onClick={(event) => auxiliary.current?.open("files", event.currentTarget)}>{t(($) => $.detail.referenceFiles)}</Button>
     </section>
     <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} submissionId={returning ? null : destination.submissionId}
-      navigationKey={navigation.navigationKey} isScopeResume={restoringPosition}
+      navigationKey={navigation.navigationKey} isScopeResume={restoringPosition || informationReady !== informationObservation}
       onOpenKnowledge={(opener) => auxiliary.current?.open("knowledge", opener)} onSubmissionReady={(element) => {
         if (restoringPosition || latestReturn.current !== undefined) return;
         const focus = () => {

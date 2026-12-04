@@ -28,6 +28,7 @@ describe("account destinations", () => {
     [{ commentId }, `#comment-${commentId}`],
     [{ runId }, `#run-${runId}`],
     [{ submissionId: runId }, `#delivery-${runId}`],
+    [{ informationHandoffId: runId }, `#information-${runId}`],
     [{ anchor: "description" as const }, "#description"],
     [{ anchor: "memory" as const }, "#memory"],
     [{ memoryVersion: "9007199254740993" }, "#memory-v9007199254740993"],
@@ -83,6 +84,19 @@ describe("account destinations", () => {
     expect(parseAccountPath(`/account#delivery-${runId}`)).toBeNull();
     expect(parseAccountPath(`/account?issue=${issueId}#delivery-not-a-uuid`)).toBeNull();
     expect(() => accountPath({ issueId, runId, submissionId: runId })).toThrow();
+  });
+
+  it("normalizes exact information links and rejects missing, invalid or conflicting targets", () => {
+    const path = accountPath({ view: "participating", issueId, informationHandoffId: runId.toUpperCase() });
+    expect(path).toBe(`/account?view=participating&issue=${issueId}#information-${runId}`);
+    expect(parseAccountPath(path.replace(runId, runId.toUpperCase()))?.informationHandoffId).toBe(runId);
+    expect(accountRouteKey(path)).toBe(accountPath({ view: "participating", issueId }));
+    for (const bad of [`/account#information-${runId}`, `/account?issue=${issueId}#information-invalid`,
+      `/account?issue=${issueId}#information-${runId}#comment-${commentId}`]) expect(parseAccountPath(bad)).toBeNull();
+    for (const target of [{ commentId }, { runId }, { submissionId: runId }, { anchor: "description" as const }, { memoryVersion: "1" }]) {
+      expect(() => accountPath({ issueId, informationHandoffId: runId, ...target })).toThrow(TypeError);
+    }
+    expect(() => accountPath({ informationHandoffId: runId })).toThrow(TypeError);
   });
   it("preserves the view, exact issue identity and comment anchor across platforms", () => {
     const path = accountPath({ view: "participating", issueId, commentId });

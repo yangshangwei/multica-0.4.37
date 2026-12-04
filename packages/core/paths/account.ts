@@ -8,6 +8,8 @@ export interface AccountTarget {
   runId?: string | null;
   /** Exact formal delivery; opens retained submission history when needed. */
   submissionId?: string | null;
+  /** Exact information request or return, including an earlier exchange. */
+  informationHandoffId?: string | null;
   anchor?: "description" | "memory";
   /** Exact shared-context version; implies the memory section. */
   memoryVersion?: string | null;
@@ -71,13 +73,17 @@ export function parseAccountPath(path: string): AccountDestination | null {
     const submissionId = url.hash.slice("#delivery-".length);
     return issueId && uuid.test(submissionId) ? { ...destination, submissionId: submissionId.toLowerCase() } : null;
   }
+  if (url.hash.startsWith("#information-")) {
+    const informationHandoffId = url.hash.slice("#information-".length);
+    return issueId && uuid.test(informationHandoffId) ? { ...destination, informationHandoffId: informationHandoffId.toLowerCase() } : null;
+  }
   const commentId = url.hash ? url.hash.slice("#comment-".length) : null;
   if (url.hash && (!issueId || !url.hash.startsWith("#comment-") || !uuid.test(commentId ?? ""))) return null;
   return { ...destination, commentId: commentId?.toLowerCase() ?? null };
 }
 
 export function accountPath(input: Partial<AccountDestination> = {}): string {
-  if ([input.runId, input.submissionId, input.commentId, input.anchor, input.memoryVersion].filter(Boolean).length > 1) throw new TypeError("Invalid account destination");
+  if ([input.runId, input.submissionId, input.informationHandoffId, input.commentId, input.anchor, input.memoryVersion].filter(Boolean).length > 1) throw new TypeError("Invalid account destination");
   const query = new URLSearchParams({ view: input.view ?? "current" });
   if (input.view === "notifications") {
     query.set("filter", input.notificationView ?? "unread");
@@ -85,7 +91,8 @@ export function accountPath(input: Partial<AccountDestination> = {}): string {
   }
   if (input.administration) query.set("administration", "collaboration");
   if (input.issueId) query.set("issue", input.issueId.toLowerCase());
-  const hash = input.submissionId ? `#delivery-${input.submissionId.toLowerCase()}` : input.runId ? `#run-${input.runId.toLowerCase()}`
+  const hash = input.informationHandoffId ? `#information-${input.informationHandoffId.toLowerCase()}`
+    : input.submissionId ? `#delivery-${input.submissionId.toLowerCase()}` : input.runId ? `#run-${input.runId.toLowerCase()}`
     : input.commentId ? `#comment-${input.commentId.toLowerCase()}`
       : input.memoryVersion ? `#memory-v${input.memoryVersion}` : input.anchor ? `#${input.anchor}` : "";
   const path = `/account?${query}${hash}`;

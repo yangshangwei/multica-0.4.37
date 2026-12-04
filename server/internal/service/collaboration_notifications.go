@@ -89,19 +89,21 @@ type CollaborationNotificationsQuery struct {
 }
 
 type CollaborationNotificationView struct {
-	ID         pgtype.UUID `json:"id"`
-	IssueID    pgtype.UUID `json:"issue_id"`
-	EventSeq   int64       `json:"event_seq,string"`
-	Kind       string      `json:"kind"`
-	IsMention  bool        `json:"is_mention"`
-	SourceKind string      `json:"source_kind"`
-	SourceID   pgtype.UUID `json:"source_id"`
-	RunID      *string     `json:"run_id,omitempty"`
-	IssueTitle *string     `json:"issue_title"`
-	CanOpen    bool        `json:"can_open"`
-	CreatedAt  time.Time   `json:"created_at"`
-	ReadAt     *time.Time  `json:"read_at"`
-	ArchivedAt *time.Time  `json:"archived_at"`
+	ID                   pgtype.UUID `json:"id"`
+	IssueID              pgtype.UUID `json:"issue_id"`
+	EventSeq             int64       `json:"event_seq,string"`
+	Kind                 string      `json:"kind"`
+	IsMention            bool        `json:"is_mention"`
+	SourceKind           string      `json:"source_kind"`
+	SourceID             pgtype.UUID `json:"source_id"`
+	RunID                *string     `json:"run_id,omitempty"`
+	IssueTitle           *string     `json:"issue_title"`
+	CanOpen              bool        `json:"can_open"`
+	CreatedAt            time.Time   `json:"created_at"`
+	ReadAt               *time.Time  `json:"read_at"`
+	ArchivedAt           *time.Time  `json:"archived_at"`
+	InformationHandoffID *string     `json:"information_handoff_id,omitempty"`
+	InformationPreview   *string     `json:"information_preview,omitempty"`
 }
 
 type CollaborationNotificationsPage struct {
@@ -147,6 +149,8 @@ func collaborationNotificationViewer(ctx context.Context, q *db.Queries) (pgtype
 
 func (s *CollaborationService) ListNotifications(ctx context.Context, p CollaborationNotificationsQuery) (CollaborationNotificationsPage, error) {
 	var out CollaborationNotificationsPage
+	ctx, cancel := context.WithTimeout(ctx, informationReadTimeout)
+	defer cancel()
 	switch p.View {
 	case "", "all", "unread", "archived":
 	default:
@@ -178,6 +182,7 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 		return out, err
 	}
 	out.Items = make([]CollaborationNotificationView, 0, p.Limit)
+	informationFences := make(map[pgtype.UUID]*informationState)
 	for _, row := range rows {
 		if len(out.Items) == p.Limit {
 			out.HasMore = true
@@ -193,11 +198,19 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 			if n.RunID.Valid && (n.Kind == "ai_completed" || n.Kind == "ai_failed" || n.Kind == "ai_stopped") {
 				item.RunID = util.UUIDToPtr(n.RunID)
 			}
+			if err = s.projectInformationNotification(ctx, q, n, &item, informationFences); err != nil {
+				return out, err
+			}
 		}
 		out.Items = append(out.Items, item)
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return CollaborationNotificationsPage{}, err
+	}
+	for _, fence := range informationFences {
+		if err = s.informationReadFence(ctx, fence); err != nil {
+			return CollaborationNotificationsPage{}, err
+		}
 	}
 	return out, nil
 }
