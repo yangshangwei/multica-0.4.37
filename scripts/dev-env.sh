@@ -362,6 +362,44 @@ ensure_dev_code() {
   info "Set MULTICA_DEV_VERIFICATION_CODE=$DEV_CODE_DEFAULT in $1 (ignored when APP_ENV=production)."
 }
 
+# History cursors need a private signing key even in a local development API.
+# Parse configuration as data; never source it just to decide whether to edit it.
+ensure_dev_signing_key() {
+  local generated
+  generated="$(node - "$(env_file_path "$1")" <<'JS'
+const fs = require("node:fs");
+const { randomBytes } = require("node:crypto");
+const { parseEnv } = require("node:util");
+let temporary;
+try {
+  const file = fs.realpathSync(process.argv[2]);
+  const source = fs.readFileSync(file, "utf8");
+  const config = parseEnv(source);
+  const mode = (config.APP_ENV ?? process.env.APP_ENV ?? "").trim().toLowerCase();
+  const key = (config.JWT_SECRET ?? process.env.JWT_SECRET ?? "").trim();
+  // Unknown or interpolated modes may resolve to production when Bash loads
+  // the file. Only literal local modes permit automatic key preparation.
+  if (!["", "development", "dev", "test"].includes(mode) || !["", "multica-dev-secret-change-in-production", "change-me-in-production"].includes(key)) process.exit(0);
+  const secret = randomBytes(32).toString("hex");
+  temporary = `${file}.${randomBytes(8).toString("hex")}.tmp`;
+  // Append the overriding assignment so quoted/multiline values and unrelated
+  // configuration remain intact. A subsequent run sees this generated value.
+  fs.writeFileSync(temporary, `${source}${source.endsWith("\n") ? "" : "\n"}JWT_SECRET=${secret}\n`, { flag: "wx", mode: 0o600 });
+  fs.renameSync(temporary, file);
+  process.stdout.write("generated");
+} catch {
+  console.error("Could not prepare the development signing key.");
+  process.exitCode = 1;
+} finally {
+  if (temporary) fs.rmSync(temporary, { force: true });
+}
+JS
+  )" || return 1
+  if [ "$generated" = generated ]; then
+    info "Saved a private development signing key in $1. Existing sessions need to sign in again."
+  fi
+}
+
 rewrite_env_ports() {
   local file offset=$2 backend=$3 frontend=$4 db=$5 tmp database_url escaped_database_url
   file="$(env_file_path "$1")"
@@ -559,17 +597,18 @@ health_belongs_to_api() {
 }
 
 api_identity_matches() {
-  local health=$1 expected_commit=$2 launched_at=${3:-0} reported_commit started_at
+  local health=$1 expected_commit=$2 launched_at=${3:-0} reported_commit started_at provenance
   health_belongs_to_api "$health" || return 1
   reported_commit="$(json_field "$health" commit || true)"
   started_at="$(json_field "$health" started_at || true)"
   [ -n "$started_at" ] && [ "$reported_commit" = "$expected_commit" ] || return 1
   [ "$launched_at" = 0 ] || api_started_after "$health" "$launched_at" || return 1
+  provenance="$(cat "$STATE_DIR/api.running.json" 2>/dev/null || true)"
+  # Configuration must survive an interrupted startup: a persisted key change
+  # cannot be inferred from a flag in the next invocation's process memory.
+  [ "$(json_field "$provenance" configuration_id || true)" = "$(api_configuration_id)" ] || return 1
   if [ "$WEB_MODE" = production ]; then
-    local provenance
-    provenance="$(cat "$STATE_DIR/api.running.json" 2>/dev/null || true)"
     [ "$(json_field "$provenance" source_id || true)" = "$(checkout_source_id)" ] || return 1
-    [ "$(json_field "$provenance" configuration_id || true)" = "$(api_configuration_id)" ] || return 1
     [ "$(json_field "$provenance" launcher_pid || true)" = "$(component_pid api || true)" ] || return 1
   fi
 }
@@ -668,7 +707,7 @@ const { createHash } = require("node:crypto");
 const hash = createHash("sha256");
 const keys = Object.keys(process.env).filter(key =>
   /^(MULTICA_|RATE_LIMIT_|REDIS_|CHANNEL_|REALTIME_)/.test(key) ||
-  ["APP_ENV", "DATABASE_URL", "PORT", "FRONTEND_ORIGIN"].includes(key)
+  ["APP_ENV", "JWT_SECRET", "DATABASE_URL", "PORT", "FRONTEND_ORIGIN"].includes(key)
 ).sort();
 // These runtime identity hints are deliberately removed by CLEAN_ENV at launch.
 const stripped = new Set(["MULTICA_SERVER_URL", "MULTICA_TOKEN", "MULTICA_WORKSPACE_ID", "MULTICA_DAEMON_PORT", "MULTICA_AGENT_ID", "MULTICA_AGENT_NAME", "MULTICA_TASK_ID", "MULTICA_TASK_SLOT", "MULTICA_TASK_CONFIG_ROOT", "MULTICA_TASK_WORKSPACES_ROOT", "MULTICA_WORKSPACES_ROOT"]);
@@ -1374,6 +1413,7 @@ Start the rest with 'make up C=api,web', or run 'make up C=daemon' from your own
     info "Created $ENV_FILE"
   fi
   ensure_dev_code "$ENV_FILE"
+  ensure_dev_signing_key "$ENV_FILE"
   load_env_file "$ENV_FILE"
 
   acquire_lock

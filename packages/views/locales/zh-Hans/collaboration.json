@@ -68,6 +68,9 @@
     "history": {
       "title": "信息交接记录",
       "empty": "暂无信息交接记录。",
+      "loadError": "无法加载信息交接记录，请重试。",
+      "recordLoadError": "无法加载这条信息交接记录，请重试。",
+      "affectedLoadError": "无法加载受影响请求，请重试。",
       "unavailable": "此记录的详情暂不可用，原身份仍保留。",
       "unlinked": "这条旧记录没有关联的事件身份。",
       "identity": "记录身份",

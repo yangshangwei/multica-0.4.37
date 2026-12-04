@@ -3,11 +3,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope } from "@multica/core/collaboration";
+import { ApiClient, ApiError, setApiInstance } from "@multica/core/api";
+import { collaborationScope, CollaborationUnavailableError } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationActivity } from "./activity";
+import { CollaborationQueryState } from "./query-state";
 
 // Core information-schema/queries tests own exact ordering, cursor, denial and
 // denominator matrices. This suite owns lazy shared history and paging controls.
@@ -37,6 +38,7 @@ const upper = { handoff_id: repairId, created_at: repair.created_at };
 it("loads real history pages and retains legacy or unavailable affected IDs until the full denominator is read", async () => {
   setApiInstance(new ApiClient("https://server.example"));
   let failAffected = true;
+  let failDetail = true;
   const fetch = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname.endsWith("/activity")) return json({ issue_id: id, items: [], next_cursor: null });
@@ -49,7 +51,10 @@ it("loads real history pages and retains legacy or unavailable affected IDs unti
     }
     if (url.pathname.endsWith("/handoffs")) return json({ ...envelope, upper_handoff: upper,
       items: url.searchParams.has("cursor") ? [older] : [repair, request], next_cursor: url.searchParams.has("cursor") ? null : "history-page-2" });
-    if (url.pathname.endsWith(`/handoffs/${requestId}`)) return json({ protocol_version: 1, issue_id: id, item: request });
+    if (url.pathname.endsWith(`/handoffs/${requestId}`)) {
+      if (failDetail) { failDetail = false; return json({ error: "Temporarily unavailable" }, 503); }
+      return json({ protocol_version: 1, issue_id: id, item: request });
+    }
     throw new Error(`Unexpected history test path ${url.pathname}`);
   }); vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   renderWithI18n(<QueryClientProvider client={client}><CollaborationActivity scope={collaborationScope(id)} destination={{ view: "participating", issueId: id, commentId: null }} /></QueryClientProvider>);
@@ -68,7 +73,7 @@ it("loads real history pages and retains legacy or unavailable affected IDs unti
   await within(affected).findByText("1 of 2 affected requests loaded");
   expect(within(affected).queryByText("All 2 affected request identities are loaded.")).toBeNull();
   await user.click(within(affected).getByRole("button", { name: "Load more affected requests" }));
-  await within(affected).findByRole("alert");
+  expect(await within(affected).findByRole("alert")).toHaveTextContent("Could not load affected requests. Try again.");
   expect(within(affected).getByText("1 of 2 affected requests loaded")).toBeInTheDocument();
   expect(within(affected).queryByText("All 2 affected request identities are loaded.")).toBeNull();
   await user.click(within(affected).getByRole("button", { name: "Refresh" }));
@@ -79,6 +84,47 @@ it("loads real history pages and retains legacy or unavailable affected IDs unti
   expect(affected.querySelector(`[data-information-request-id="${olderId}"]`)).toBeInTheDocument();
   await user.click(within(affected.querySelector<HTMLElement>(`[data-information-request-id="${requestId}"]`)!).getByRole("button", { name: "View the original record" }));
   const detail = within(history).getByRole("region", { name: "View the original record" });
+  expect(await within(detail).findByRole("alert")).toHaveTextContent("Could not load this information handoff. Try again.");
+  await user.click(within(detail).getByRole("button", { name: "Refresh" }));
   await within(detail).findByText("Original legacy reason");
   expect(fetch.mock.calls.some(([url]) => new URL(url).pathname.endsWith(`/handoffs/${requestId}`))).toBe(true);
+});
+
+it.each([
+  { locale: "en" as const, summary: "Information handoff history", error: "Could not load information handoff history. Try again.", empty: "No information handoffs are recorded.", refresh: "Refresh" },
+  { locale: "zh-Hans" as const, summary: "信息交接记录", error: "无法加载信息交接记录，请重试。", empty: "暂无信息交接记录。", refresh: "刷新" },
+])("keeps a history failure local and recovers to confirmed empty history in $locale", async ({ locale, summary, error, empty, refresh }) => {
+  setApiInstance(new ApiClient("https://server.example"));
+  let historyReads = 0;
+  const fetch = vi.fn(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/activity")) return json({ issue_id: id, items: [], next_cursor: null });
+    if (url.pathname.endsWith("/handoffs")) {
+      historyReads += 1;
+      return historyReads === 1 ? json({ code: "information_context_unavailable" }, 503)
+        : json({ ...envelope, upper_handoff: null, items: [], next_cursor: null });
+    }
+    throw new Error(`Unexpected history test path ${url.pathname}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationActivity scope={collaborationScope(id)} destination={{ view: "participating", issueId: id, commentId: null }} /></QueryClientProvider>, { locale });
+  const user = userEvent.setup();
+  await user.click(screen.getByText(summary, { selector: "summary" }));
+  const history = screen.getByRole("region", { name: summary });
+  expect(await within(history).findByRole("alert")).toHaveTextContent(error);
+  expect(within(history).queryByText(empty)).toBeNull();
+  await user.click(within(history).getByRole("button", { name: refresh }));
+  await within(history).findByText(empty);
+  expect(within(history).queryByRole("alert")).toBeNull();
+  expect(historyReads).toBe(2);
+});
+
+it.each([
+  { error: new ApiError("Forbidden", 403, "Forbidden"), message: "You no longer have access to this issue." },
+  { error: new ApiError("Upgrade required", 503, "Service Unavailable", { code: "collaboration_server_upgrade_required" }), message: "Upgrade the server to modify collaboration tasks. Your drafts are saved." },
+  { error: new CollaborationUnavailableError(), message: "This collaboration response is unavailable. Refresh to check again." },
+])("retains the specific query error message: $message", ({ error, message }) => {
+  renderWithI18n(<CollaborationQueryState error={error} loadError="Could not load information handoff history. Try again." />);
+  expect(screen.getByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByText("Could not load information handoff history. Try again.")).toBeNull();
 });
