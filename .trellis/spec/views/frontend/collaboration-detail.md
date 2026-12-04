@@ -80,6 +80,30 @@ across task/viewer/server changes or authoritative permission loss.
 
 ### Hierarchy and role-specific actions
 
+The task-top `CollaborationInformationPanel` displays the active request or latest
+retained exchange and the exact selected exchange for an information notification.
+Pair original question/response with actual referenced names, localized times and
+restricted rich content. Historical targets stay selected on history return;
+suppress only fresh reveal, never replace their content with the latest round.
+Unknown/legacy linkage gets factual wording. Latest does not imply unread.
+
+The existing Workflow supplies a narrow information render slot with its current
+allowed request/return callbacks and lock state. Card actions invoke its existing
+selection and dialogs using the actual opener; no second mutation/form or new
+acknowledgment step. Only the displayed active request may offer formal return.
+Older selected exchanges link to current information. Current handler guidance
+comes from the current issue, not a historic return's recipient.
+
+Report exchange geometry readiness even when a successful default read renders
+no panel (`onReady(null)`). Detail waits for that observation before restoring
+scroll or revealing existing description/comment/delivery anchors. Otherwise a
+late card expansion/removal shifts content after the memento/anchor is consumed
+in the `overflow-anchor:none` account root. Exact information reveal closes
+auxiliary overlays before focusing and checks the latest navigation intent and
+observation. Repeated links reveal again; revision-only refresh does not refocus.
+Keep same-issue drafts mounted and clear information targets in links that select
+another kind, such as activity-to-comment navigation.
+
 Workflow status controls and read-only after-action/fallback summaries resolve built-in keys through `useCollaborationLabels().status(key, customName)`. Preserve custom server names and submitted keys. Do not fetch the source workspace status catalog: external collaborators may lack workspace membership. The shared Select receives localized `items` and uses the existing category StatusIcon; it must retain loading, unavailable-selection, keyboard and original-request recovery behavior. Status-only change/cancel/reopen dialogs use a compact width and trailing secondary/primary actions; result, information and editing forms retain their wider layout.
 
 The labelled task status uses the same source status as the workbench. Present
@@ -360,6 +384,8 @@ snapshot/revision and permission guards when resizing the form.
 | Anchor to a comment inside a folded thread | Thread expands, then the existing scroll/focus runs |
 | Unresolved count while another comment page exists | "In loaded comments" wording; never presented as the issue total |
 | All comment pages loaded | No "Loaded x of y"; fold rows show their comment count |
+| Default information read pending on history/anchor navigation | Wait for settled geometry, including successful no-history |
+| Historical information target while another request is active | Retain old pair; current link; no return action for the newer request |
 
 ## 5. Good / Base / Bad Cases
 

@@ -583,6 +583,23 @@ it("shows the open information request to the person returning it", async () => 
   expect(screen.queryByText(/no longer available/)).toBeNull();
 });
 
+it("opens the same formal information form from the card action without submitting on open", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const asked = askedIssue({ note: "Which code format is required?", return_status: "in_progress", return_status_fallback: false });
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ action: "return_information", status_options_version: "a".repeat(64), default_status: "in_progress",
+    options: [{ key: "in_progress", name: "In progress", category: "in_progress" }] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={asked}
+    information={actions => <button disabled={actions.disabled || !actions.returnInformation} onClick={event => actions.returnInformation?.(event.currentTarget)}>Reply from information card</button>} /></QueryClientProvider>);
+  const button = screen.getByRole("button", { name: "Reply from information card" });
+  await userEvent.click(button);
+  expect(await screen.findByRole("form", { name: "Submit information" })).toBeVisible();
+  expect(screen.getByLabelText("Note")).toHaveAccessibleDescription(/Which code format is required/);
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
 it("says where the issue returns when the request's saved status is gone", async () => {
   await openReturnForm(askedIssue({ note: "", return_status: "in_progress", return_status_fallback: true }));
   expect(await screen.findByText("The status saved with this request is no longer available, so the issue returns to In progress.")).toBeInTheDocument();

@@ -1,5 +1,25 @@
 {
   "information": {
+    "panel": {
+      "title": "补充信息",
+      "request": "补充信息请求",
+      "reply": "补充回复",
+      "needsYou": "待你补充信息",
+      "loading": "正在加载补充信息...",
+      "unavailable": "这轮补充信息暂不可用，请刷新或查看操作记录。",
+      "question": "原问题",
+      "answer": "回复",
+      "questionUnavailable": "原问题暂不可用。",
+      "responseUnavailable": "暂未找到这次请求对应的回复。",
+      "superseded": "这次请求已不再有效。",
+      "earlier": "历史补充信息",
+      "selected": "当前查看的补充信息",
+      "waiting": "等待 {{name}} 补充信息。",
+      "handler": "当前处理人：{{name}}",
+      "askAgain": "继续补充提问",
+      "current": "查看当前补充信息",
+      "replyDetails": "回复时间与解除条件"
+    },
     "metadata": {
       "reason": "阻塞原因",
       "condition": "解除条件",

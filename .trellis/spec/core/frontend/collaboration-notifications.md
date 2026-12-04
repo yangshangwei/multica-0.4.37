@@ -56,6 +56,27 @@ null boundary result and the protected Query's unavailable state.
 
 ### Selection, privacy and processing
 
+Information-request/return notifications may include additive
+`information_handoff_id` and `information_preview` fields while retaining
+`source_kind: "issue"` and null `source_id`. Core accepts the extension only for
+readable, non-mention information events with no run target and a valid nonzero
+UUID; malformed or inapplicable extensions are removed without losing an
+otherwise valid legacy notification. Previews are limited to 240 Unicode
+characters. They must not survive denied/removed projection.
+
+`AccountTarget.informationHandoffId` builds/parses the exact
+`#information-<uuid>` fragment, mutually exclusive with every other target.
+`accountRouteKey` still omits all fragments. Notification row/title links use
+that exact identity and show the authorized preview; old servers without the
+extension keep the normal task destination. Opening content never marks read.
+
+`collaborationInformationExchangeOptions` reads the separately validated
+exchange endpoint under the protected issue query prefix, keyed by exact/default
+selection and observed revision/lifecycle/context. Validate selected identity and
+request/response relation at the API boundary; retain the existing individual
+record 404 versus parent access distinction. A response is neither a read receipt
+nor proof the original question was resolved.
+
 The sidebar item navigates to default Unread and stays active for all notification
 views and selections. Its protected All observer remains mounted while the
 Collaboration directory is collapsed. Only known positive counts render;

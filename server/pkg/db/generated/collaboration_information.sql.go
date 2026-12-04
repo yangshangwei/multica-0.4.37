@@ -126,6 +126,34 @@ func (q *Queries) GetCollaborationInformationHandoff(ctx context.Context, arg Ge
 	return i, err
 }
 
+const getCollaborationInformationNotificationEvent = `-- name: GetCollaborationInformationNotificationEvent :one
+SELECT id, issue_id, event_seq, actor_user_id, kind, payload, outbox_state, created_at FROM collaboration_event
+WHERE issue_id = $1::uuid AND event_seq = $2::bigint
+    AND kind IN ('information_requested', 'information_returned')
+`
+
+type GetCollaborationInformationNotificationEventParams struct {
+	IssueID  pgtype.UUID `json:"issue_id"`
+	EventSeq int64       `json:"event_seq"`
+}
+
+// Retained notifications already identify their original business event.
+func (q *Queries) GetCollaborationInformationNotificationEvent(ctx context.Context, arg GetCollaborationInformationNotificationEventParams) (CollaborationEvent, error) {
+	row := q.db.QueryRow(ctx, getCollaborationInformationNotificationEvent, arg.IssueID, arg.EventSeq)
+	var i CollaborationEvent
+	err := row.Scan(
+		&i.ID,
+		&i.IssueID,
+		&i.EventSeq,
+		&i.ActorUserID,
+		&i.Kind,
+		&i.Payload,
+		&i.OutboxState,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getCollaborationInformationPointer = `-- name: GetCollaborationInformationPointer :one
 SELECT active_information_request_id FROM issue_collaboration WHERE issue_id = $1
 `
@@ -351,6 +379,55 @@ func (q *Queries) ListCollaborationInformationRepairAffected(ctx context.Context
 		arg.BeforeID,
 		arg.RowLimit,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IssueHandoff{}
+	for rows.Next() {
+		var i IssueHandoff
+		if err := rows.Scan(
+			&i.ID,
+			&i.IssueID,
+			&i.ActorUserID,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.Purpose,
+			&i.Note,
+			&i.RequesterUserID,
+			&i.ParentRequestID,
+			&i.PreviousStatus,
+			&i.Resolution,
+			&i.CreatedAt,
+			&i.UnblockCondition,
+			&i.EstimatedResolutionAt,
+			&i.SupersededByRepairHandoffID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollaborationInformationReturns = `-- name: ListCollaborationInformationReturns :many
+SELECT id, issue_id, actor_user_id, from_user_id, to_user_id, purpose, note, requester_user_id, parent_request_id, previous_status, resolution, created_at, unblock_condition, estimated_resolution_at, superseded_by_repair_handoff_id FROM issue_handoff
+WHERE issue_id = $1::uuid AND purpose = 'information_return'
+    AND parent_request_id = $2::uuid
+ORDER BY created_at, id LIMIT 2
+`
+
+type ListCollaborationInformationReturnsParams struct {
+	IssueID   pgtype.UUID `json:"issue_id"`
+	RequestID pgtype.UUID `json:"request_id"`
+}
+
+// A second row proves ambiguity; never pick a return by recency or prose.
+func (q *Queries) ListCollaborationInformationReturns(ctx context.Context, arg ListCollaborationInformationReturnsParams) ([]IssueHandoff, error) {
+	rows, err := q.db.Query(ctx, listCollaborationInformationReturns, arg.IssueID, arg.RequestID)
 	if err != nil {
 		return nil, err
 	}

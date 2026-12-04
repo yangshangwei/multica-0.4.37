@@ -25,6 +25,41 @@ does not synthesize the required metadata; real external systems remain separate
 
 ## 3. Contracts
 
+### Task-top information exchanges
+
+`GET /api/collaboration/issues/{id}/information-exchange` accepts only an optional
+single nonzero UUID `handoff_id`. It returns a separate v1 exchange envelope:
+issue/revision/lifecycle, `state` (`none`, `available`, `unavailable`), selected
+handoff, nullable existing request/return history records, and bounded referenced
+account summaries. Do not add fields to the closed v1 history records/envelopes.
+
+The default chooses the raw active request pointer, otherwise the newest
+information-related handoff, including repairs. Never skip a repair, corrupt
+pointer or unavailable latest record to show an older successful response.
+Exact return selection resolves its consumed request by `parent_request_id`;
+exact request selection looks up returns by that relation with a limit of two.
+Reject duplicate, foreign, malformed or inconsistent relationships. Request
+`parent_request_id` denotes a nested ancestor, not its reply. A readable legacy
+return without a consumed-request link can retain its actual response alone.
+
+Reuse history provenance validation, the authorized repeatable-read snapshot,
+five-second deadline and final information authority fence. Resolve historical
+names through referenced account summaries, not the current participant roster.
+The exchange budget is 256 KiB including escaping; unavailable responses contain
+no private records/accounts. `none` means a successful default read with no
+information history, never a failed or explicit missing selection.
+
+Information notifications retain their persisted source kind and ID. Enrich only
+authorized request/return rows with optional `information_handoff_id` and a
+plain-text `information_preview` of at most 240 Unicode characters, using the
+exact `(issue_id,event_seq)` event and validated handoff provenance. Do not
+guess identity for legacy/missing events, add a new source-kind enum, or expose
+private extensions on revoked access. Read/archive semantics remain explicit.
+
+Tests: service/handler `collaboration_information_exchange_test.go`, Core
+exchange/API/query/notification schemas, and shared Views plus
+`e2e/collaboration-information-visibility.spec.ts` own their respective layers.
+
 A new managed request needs reason, recipient, unblock condition and estimated
 resolution instant. Validate a timezone-bearing RFC3339 timestamp with zero to
 six fractional digits, a UTC year in 1–9999 and microsecond precision. Store UTC;
@@ -72,6 +107,10 @@ pending intent and uses explicit repair actions and current permissions.
 | Pending result lacks exact supported basis | No repair side effect or automatic completion |
 | Legacy event linkage missing | Explicit unavailable/null provenance; retain real row identity |
 | Cursor key changes or full item cannot fit budget | Refuse; no fabricated empty/complete page |
+| Exact exchange request or return after later rounds | Resolve only its persisted linked pair |
+| Latest repair, dangling active pointer or ambiguous returns | Unavailable without older private question/answer fallback |
+| Legacy readable return with no consumed request | Show actual reply with no invented original question |
+| Information notification with no exact validated event | Preserve ordinary notification, omit information extension |
 
 ## 5. Good / base / bad cases
 
@@ -105,3 +144,7 @@ business fingerprints; report legitimate credential changes separately.
 Wrong: infer full S3 or external acceptance from the block suite alone. Correct:
 retain each accepted source and denominator, compose only affected recovery
 contracts and keep original failures alongside later complete rounds.
+
+Wrong: match a response to the nearest request by timestamp or extend closed v1
+history records with presentation fields. Correct: use the separate exchange
+endpoint, exact consumed-request relationship and bounded referenced accounts.

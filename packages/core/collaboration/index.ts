@@ -5,6 +5,7 @@ export * from "./knowledge-automation-queries";
 export * from "./knowledge-automation-actions";
 export { collaborationDeliveryHistoryOptions } from "./delivery-queries";
 export * from "./information-schema";
+export * from "./information-exchange";
 export * from "./information-queries";
 export { deriveCollaborationDetailState } from "./presentation";
 export type { CollaborationDetailAction, CollaborationDetailStage } from "./presentation";
