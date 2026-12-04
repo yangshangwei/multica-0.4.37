@@ -86,6 +86,35 @@ development default with HTTP 503 `information_context_unavailable`. Preserve
 that refusal; configure the isolated fixture instead of weakening the check.
 Keep the generated value only in the private environment file, never the report.
 
+### Local development signing-key preparation
+
+1. **Scope:** normal `make up` must prepare the same nondefault signing key as
+   isolated verification; a working login does not prove private history works.
+2. **Entry points:** `scripts/dev-env.sh:ensure_dev_signing_key <env-file>` runs
+   before `load_env_file`; API reuse checks recorded configuration provenance.
+3. **Contract:** parse configuration as data. For literal local modes
+   (unset/blank, development, dev or test), missing, blank and public default
+   keys receive a random 32-byte hexadecimal value in
+   an atomically replaced mode0600 file. Preserve custom values, production
+   configuration and unrelated contents; repeated preparation must not rotate.
+   Unknown or interpolated modes remain untouched because the helper must not
+   evaluate shell expressions to infer whether they resolve to production.
+4. **Errors:** preparation failure stops startup without printing secrets.
+   A changed configuration forces an owned API restart even after an interrupted
+   startup, because `auth.JWTSecret()` is cached. A foreign listener is still
+   refused, never terminated. Existing JWT
+   sessions and private history cursors need renewal after rotation.
+5. **Cases:** a fresh dev environment gets a persisted key; an existing custom
+   configuration remains byte-stable; production keeps its existing boot-time
+   validation. Do not claim empty history from a failed request.
+6. **Tests:** `scripts/dev-env.test.sh` asserts generation, randomness, secure
+   permissions, idempotence, production/custom preservation, inert parsing and
+   restart/reuse behavior. Live acceptance reads `/handoffs?limit=50` with an
+   existing authorized account and expects200 with truthful `items`/`next_cursor`.
+7. **Wrong/correct:** weakening `informationCursorKey()` or hiding503 as empty
+   history masks the configuration error. Configure and restart the exact API,
+   then preserve the specialized error meanings and scoped retry UI.
+
 The backend CI and release verification jobs initialize a fresh 32-byte random
 `JWT_SECRET` through `GITHUB_ENV` before their first Go test process. The
 initializer first registers the key with GitHub's `add-mask` command, then writes

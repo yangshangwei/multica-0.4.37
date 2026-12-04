@@ -71,6 +71,69 @@ EOF
 
 out="$tmp_dir/out"
 
+# Private history cursors refuse public defaults even in development. Prepare
+# a persisted key without evaluating config content or rotating a custom key.
+node - "$root_dir/scripts/dev-env.sh" "$tmp_dir/signing-key" <<'JS'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { parseEnv } = require("node:util");
+const [script, root] = process.argv.slice(2);
+fs.mkdirSync(root);
+const run = (file, extra = {}) => {
+  const env = { ...process.env, ...extra };
+  if (!("APP_ENV" in extra)) delete env.APP_ENV;
+  if (!("JWT_SECRET" in extra)) delete env.JWT_SECRET;
+  const result = spawnSync("bash", ["-c", 'source "$1"; ensure_dev_signing_key "$2"', "_", script, file], { env, encoding: "utf8" });
+  assert.equal(result.status, 0, "signing-key preparation failed");
+  return result.stdout + result.stderr;
+};
+const keys = new Set();
+for (const [name, setting] of [
+  ["missing", ""], ["empty", "JWT_SECRET=\n"],
+  ["default", "JWT_SECRET=multica-dev-secret-change-in-production\n"],
+  ["template", "JWT_SECRET=change-me-in-production\n"],
+  ["quoted", "export JWT_SECRET='  change-me-in-production  '\n"],
+  ["whitespace", 'JWT_SECRET="  "\n'],
+]) {
+  const file = path.join(root, `${name}.env`);
+  const original = `# Preserve the rest of the configuration\nAPP_ENV=development\n${setting}OTHER_SETTING=retained\n`;
+  fs.writeFileSync(file, original, { mode: 0o644 });
+  const output = run(file);
+  const text = fs.readFileSync(file, "utf8"), config = parseEnv(text);
+  assert.ok(/^[a-f0-9]{64}$/.test(config.JWT_SECRET), `${name}: missing secure key`);
+  assert.equal(config.OTHER_SETTING, "retained");
+  assert.ok(text.includes("# Preserve the rest of the configuration"));
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.ok(!output.includes(config.JWT_SECRET), `${name}: secret leaked`);
+  assert.ok(!keys.has(config.JWT_SECRET), `${name}: reused another environment's key`);
+  keys.add(config.JWT_SECRET);
+  run(file);
+  assert.ok(fs.readFileSync(file, "utf8") === text, `${name}: repeated preparation rotated the key`);
+}
+for (const [name, original, extra] of [
+  ["custom", 'APP_ENV=development\nJWT_SECRET="custom-key-with-$-literal"\n', {}],
+  ["production", "APP_ENV=production\nJWT_SECRET=\n", {}],
+  ["production-case", 'APP_ENV=" Production "\nJWT_SECRET=change-me-in-production\n', {}],
+  ["production-expansion", 'APP_ENV="${REVIEW_MODE}"\nJWT_SECRET=\n', { REVIEW_MODE: "production" }],
+  ["mode-command", 'APP_ENV=$(printf production)\nJWT_SECRET=\n', {}],
+  ["mode-backticks", 'APP_ENV=`printf production`\nJWT_SECRET=\n', {}],
+  ["inherited-production", "JWT_SECRET=\n", { APP_ENV: "production" }],
+  ["inherited-custom", "APP_ENV=development\n", { JWT_SECRET: "inherited-custom-secret" }],
+]) {
+  const file = path.join(root, `${name}.env`);
+  fs.writeFileSync(file, original);
+  run(file, extra);
+  assert.ok(fs.readFileSync(file, "utf8") === original, `${name}: existing configuration was changed`);
+}
+const inert = path.join(root, "inert.env"), marker = path.join(root, "unexpected-command");
+fs.writeFileSync(inert, `OTHER_SETTING=$(touch '${marker}')\nJWT_SECRET=\n`);
+run(inert);
+assert.equal(fs.existsSync(marker), false, "preparation evaluated configuration as shell code");
+assert.ok(fs.readdirSync(root).every(name => name.endsWith(".env")), "temporary key files leaked");
+JS
+
 # Linux lsof can miss a renamed next-server listener. Socket discovery must
 # still produce the actual PID, while component ownership remains separate.
 socket_probe="$tmp_dir/socket-probe.sh"
@@ -613,7 +676,8 @@ done
 
 
 # Focused production runs must rebuild an owned API after dirty source/config
-# changes even if HEAD is unchanged. Development keeps its existing reuse rule.
+# changes even if HEAD is unchanged. Development may reuse dirty source, but a
+# changed persisted configuration must restart even after an interrupted `up`.
 api_fixture="$tmp_dir/api-fixture.sh"
 cat > "$api_fixture" <<'FIXTURE'
 set -euo pipefail
@@ -656,12 +720,20 @@ fixture_source_id=source-two
 ! api_identity_matches "$fixture_health" testcommit || { echo "Unexpected match in rejection assertion" >&2; exit 1; }
 WEB_MODE=development
 api_identity_matches "$fixture_health" testcommit
+start_api
+[ "$(grep -c '^launch$' "$fixture_dir/calls")" -eq 1 ]
 WEB_MODE=production
 start_api
 [ "$(grep -c '^launch$' "$fixture_dir/calls")" -eq 2 ]
 fixture_config_id=config-two
 start_api
 [ "$(grep -c '^launch$' "$fixture_dir/calls")" -eq 3 ]
+WEB_MODE=development
+fixture_config_id=config-three
+start_api
+[ "$(grep -c '^launch$' "$fixture_dir/calls")" -eq 4 ]
+start_api
+[ "$(grep -c '^launch$' "$fixture_dir/calls")" -eq 4 ]
 FIXTURE
 for scenario in success changing-source changing-config; do
   mkdir -p "$tmp_dir/api-$scenario"
@@ -674,6 +746,20 @@ for scenario in success changing-source changing-config; do
     require_contains "$tmp_dir/api-$scenario/calls" stop
   fi
 done
+
+# An inherited signing key is also part of API configuration identity, even
+# when the file has no assignment. Only the digest may be emitted.
+printf 'APP_ENV=development\n' > "$tmp_dir/fingerprint.env"
+key_fingerprint() {
+  JWT_SECRET="$1" bash -c 'source "$1"; ENV_FILE=$2; api_configuration_id' _ \
+    "$root_dir/scripts/dev-env.sh" "$tmp_dir/fingerprint.env"
+}
+first_key_fingerprint="$(key_fingerprint synthetic-signing-key-one)"
+[ "$first_key_fingerprint" = "$(key_fingerprint synthetic-signing-key-one)" ] \
+  || fail "stable inherited signing key changed API identity"
+[ "$first_key_fingerprint" != "$(key_fingerprint synthetic-signing-key-two)" ] \
+  || fail "changed inherited signing key did not change API identity"
+[[ "$first_key_fingerprint" =~ ^[a-f0-9]{64}$ ]] || fail "API identity exposed more than its digest"
 
 
 # Two check runs can allocate distinct ports but must serialize the shared

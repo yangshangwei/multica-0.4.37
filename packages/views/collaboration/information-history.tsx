@@ -31,12 +31,12 @@ export function CollaborationInformationHistory({ scope, issueId, issue, active 
     <summary className="cursor-pointer py-2 text-body font-medium pointer-coarse:min-h-11">{t(($) => $.information.history.title)}</summary>
     <section aria-label={t(($) => $.information.history.title)} className="min-w-0 space-y-5">
       {query.isFetching && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.page.loading)}</p>}
-      {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
+      {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} loadError={t(($) => $.information.history.loadError)} />}
       {query.isSuccess && !query.hasNextPage && items.length === 0 && <p className="text-body text-muted-foreground">{t(($) => $.information.history.empty)}</p>}
       {selectedId && <section aria-label={t(($) => $.information.history.openRecord)} className="min-w-0 space-y-4 rounded-md bg-muted/30 p-4">
         <Button type="button" variant="ghost" className="pointer-coarse:min-h-11" onClick={() => setSelectedId(null)}>{t(($) => $.information.history.closeRecord)}</Button>
         {detail.isFetching && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.page.loading)}</p>}
-        {detail.error && <CollaborationQueryState error={detail.error} retry={() => void detail.refetch()} />}
+        {detail.error && <CollaborationQueryState error={detail.error} retry={() => void detail.refetch()} loadError={t(($) => $.information.history.recordLoadError)} />}
         {detail.data && <CollaborationInformationRecord scope={scope} issueId={issueId} item={detail.data.item} issue={issue} active={active && open}
           onOpen={setSelectedId} onAffectedAttention={affectedStatus} />}
       </section>}
@@ -136,7 +136,7 @@ function InformationAffected({ scope, issueId, repairId, count, issue, active, o
     <section aria-label={t(($) => $.information.history.affected)} className="min-w-0 space-y-4">
       <p role="status" className="text-caption text-muted-foreground">{complete ? t(($) => $.information.history.affectedComplete, { total: count }) : t(($) => $.information.history.affectedLoaded, { loaded: String(items.length), total: count })}</p>
       {query.isFetching && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.page.loading)}</p>}
-      {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
+      {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} loadError={t(($) => $.information.history.affectedLoadError)} />}
       <ol className="space-y-4">{items.map((item) => <li key={item.request_id} data-information-request-id={item.request_id} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
         <dl><InformationReference id={item.request_id} label={t(($) => $.information.history.requestId)} onOpen={onOpen} /></dl>
         <p className="text-caption text-muted-foreground">{t(($) => $.information.history.resolutions.superseded)}</p>

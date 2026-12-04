@@ -68,6 +68,9 @@
     "history": {
       "title": "Information handoff history",
       "empty": "No information handoffs are recorded.",
+      "loadError": "Could not load information handoff history. Try again.",
+      "recordLoadError": "Could not load this information handoff. Try again.",
+      "affectedLoadError": "Could not load affected requests. Try again.",
       "unavailable": "This record's details are unavailable. Its identity is retained.",
       "unlinked": "This older record has no linked event identity.",
       "identity": "Record identity",
