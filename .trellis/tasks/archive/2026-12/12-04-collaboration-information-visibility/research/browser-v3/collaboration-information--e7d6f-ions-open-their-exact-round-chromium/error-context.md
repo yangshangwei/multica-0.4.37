@@ -1,0 +1,253 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e4]:
+    - generic [ref=e7]:
+      - navigation "Application navigation" [ref=e8]:
+        - generic [ref=e9]:
+          - button "Toggle left sidebar" [expanded] [ref=e11]:
+            - img
+            - generic [ref=e12]: Toggle left sidebar
+          - generic [ref=e13]:
+            - generic [ref=e14]:
+              - generic [ref=e15]: Workspaces
+              - button "Switch workspace" [ref=e17]:
+                - generic [ref=e18]: Switch workspace
+                - img [ref=e19]
+            - group "Start work" [ref=e22]:
+              - list [ref=e23]:
+                - listitem [ref=e24]:
+                  - button "New Issue" [disabled]:
+                    - img
+                    - generic: New Issue
+        - generic [ref=e25]:
+          - generic [ref=e26]:
+            - list [ref=e28]:
+              - listitem [ref=e29]:
+                - button "AI Chat" [disabled]:
+                  - img
+                  - generic: AI Chat
+            - paragraph [ref=e32]: Choose a workspace to access its issues and resources.
+          - generic [ref=e34]:
+            - generic [ref=e35]:
+              - button "Collapse collaboration navigation" [expanded] [ref=e36] [cursor=pointer]:
+                - generic [ref=e37]:
+                  - generic [ref=e38]: Collaboration
+                  - generic [ref=e39]: Beta
+                - img [ref=e40]
+              - button "Start collaboration" [ref=e42]:
+                - img [ref=e43]
+            - list [ref=e46]:
+              - listitem [ref=e47]:
+                - link "Current handling" [ref=e48] [cursor=pointer]:
+                  - /url: /account?view=current
+                  - img [ref=e49]
+                  - generic [ref=e52]: Current handling
+              - listitem [ref=e53]:
+                - link "Participating" [ref=e54] [cursor=pointer]:
+                  - /url: /account?view=participating
+                  - img [ref=e55]
+                  - generic [ref=e59]: Participating
+              - listitem [ref=e60]:
+                - link "Collaboration notifications" [ref=e61] [cursor=pointer]:
+                  - /url: /account?view=notifications&filter=unread
+                  - img [ref=e62]
+                  - generic [ref=e65]: Collaboration notifications
+                  - generic "3" [ref=e67]:
+                    - generic [ref=e72]: "3"
+              - listitem [ref=e73]:
+                - button "Resume last view" [disabled]:
+                  - img
+                  - generic: Resume last view
+        - generic [ref=e75]:
+          - button "Help" [ref=e76] [cursor=pointer]:
+            - img [ref=e77]
+          - button "yanfa1" [ref=e80]:
+            - generic [ref=e82]: "Y"
+            - generic [ref=e83]: yanfa1
+            - img [ref=e84]
+      - separator "Resize sidebar" [ref=e86]
+    - main [ref=e87]:
+      - main [ref=e89]:
+        - generic [ref=e90]:
+          - img [ref=e91]
+          - heading "Collaboration notifications" [level=1] [ref=e94]
+          - generic [ref=e95]: 3 unread
+          - button "Refresh notifications" [ref=e96]:
+            - img
+        - generic [ref=e97]:
+          - paragraph [ref=e98]: Notifications from your cross-workspace collaboration.
+          - navigation "Notification views" [ref=e99]:
+            - link "Unread" [ref=e100] [cursor=pointer]:
+              - /url: /account?view=notifications&filter=unread
+            - link "All" [ref=e101] [cursor=pointer]:
+              - /url: /account?view=notifications&filter=all
+            - link "Archived" [ref=e102] [cursor=pointer]:
+              - /url: /account?view=notifications&filter=archived
+        - generic [ref=e103]:
+          - region "Notifications" [ref=e104]:
+            - list [ref=e105]:
+              - listitem [ref=e106] [cursor=pointer]:
+                - generic [ref=e107]:
+                  - generic [ref=e109]: Unread
+                  - link "增加登录的二次验证 6924d3bb" [ref=e110]:
+                    - /url: /account?view=notifications&filter=all&notification=78c6ef13-de58-4a90-bd5e-40ffb31aa719&issue=01a23f50-47b6-7027-89a8-37694562571f#information-736f9446-5ca5-457c-bf0a-f42422a8c345
+                - generic [ref=e111]:
+                  - generic [ref=e112]:
+                    - paragraph [ref=e113]: Information returned
+                    - time [ref=e114]: just now
+                  - generic [ref=e115]:
+                    - button "Mark read" [ref=e116]:
+                      - img
+                    - button "Archive" [ref=e117]:
+                      - img
+                - paragraph [ref=e118]: 使用 6 位数字验证码。
+              - listitem [ref=e119] [cursor=pointer]:
+                - generic [ref=e120]:
+                  - generic [ref=e122]: Unread
+                  - link "增加登录的二次验证 6924d3bb" [ref=e123]:
+                    - /url: /account?view=notifications&filter=all&notification=093cd0df-611c-4f73-bb2e-b122bbba9943&issue=01a23f50-47b6-7027-89a8-37694562571f#information-1e78071c-7277-40d8-aec4-dba04fa06075
+                - generic [ref=e124]:
+                  - generic [ref=e125]:
+                    - paragraph [ref=e126]: Information returned
+                    - time [ref=e127]: just now
+                  - generic [ref=e128]:
+                    - button "Mark read" [ref=e129]:
+                      - img
+                    - button "Archive" [ref=e130]:
+                      - img
+                - paragraph [ref=e131]: 只需要支持数字就可以了。
+              - listitem [ref=e132] [cursor=pointer]:
+                - generic [ref=e133]:
+                  - generic [ref=e135]: Unread
+                  - link "增加登录的二次验证 6924d3bb" [ref=e136]:
+                    - /url: /account?view=notifications&filter=all&notification=328f130a-440c-40cf-a0a4-e1a705af90e6&issue=01a23f50-47b6-7027-89a8-37694562571f
+                - generic [ref=e137]:
+                  - generic [ref=e138]:
+                    - paragraph [ref=e139]: Assigned to you
+                    - time [ref=e140]: just now
+                  - generic [ref=e141]:
+                    - button "Mark read" [ref=e142]:
+                      - img
+                    - button "Archive" [ref=e143]:
+                      - img
+          - region "Issue detail" [ref=e144]:
+            - generic [ref=e145]:
+              - generic [ref=e146]:
+                - generic [ref=e147]:
+                  - heading "增加登录的二次验证 6924d3bb" [level=2] [ref=e148]
+                  - button "Copy link" [ref=e149]:
+                    - img
+                    - text: Copy link
+                - generic [ref=e150]:
+                  - generic [ref=e151]:
+                    - term [ref=e152]: Status
+                    - definition [ref=e153]: Todo
+                  - generic [ref=e154]:
+                    - term [ref=e155]: Handler
+                    - definition [ref=e156]: yanfa1External collaborator
+                - region "Issue actions" [ref=e157]:
+                  - generic [ref=e158]:
+                    - generic [ref=e159]:
+                      - generic [ref=e160]:
+                        - paragraph [ref=e161]: Next step
+                        - paragraph [ref=e162]: Read the requirements, then submit a formal result and basis for 11052 to accept.
+                      - button "Start work" [ref=e163]
+                    - button "Use my Agent" [ref=e166]
+                    - generic [ref=e167]:
+                      - button "Submit result" [ref=e168]:
+                        - img
+                        - text: Submit result
+                      - button "Request information" [ref=e169]:
+                        - img
+                        - text: Request information
+                      - button "More actions" [ref=e170]:
+                        - text: More actions
+                        - img
+                  - region "Information reply" [active] [ref=e171]:
+                    - generic [ref=e172]:
+                      - heading "Information reply" [level=3] [ref=e173]:
+                        - img [ref=e174]
+                        - text: Information reply
+                      - generic [ref=e176]: Selected information exchange
+                    - generic [ref=e177]:
+                      - generic [ref=e178]:
+                        - generic [ref=e179]:
+                          - heading "Original question" [level=4] [ref=e180]
+                          - generic [ref=e181]: yanfa1
+                          - time [ref=e182]: 12/4/2026, 12:29:15 PM
+                        - paragraph [ref=e185]: 二次验证码是支持数字、数字和字母，还是图片？有没有具体要求？
+                      - generic [ref=e186]:
+                        - generic [ref=e187]:
+                          - heading "Reply" [level=4] [ref=e188]
+                          - generic [ref=e189]: "11052"
+                          - time [ref=e190]: 12/4/2026, 12:29:17 PM
+                        - paragraph [ref=e193]: 只需要支持数字就可以了。
+                    - generic [ref=e194]:
+                      - paragraph [ref=e195]: "Current handler: yanfa1"
+                      - generic [ref=e196]:
+                        - link "View current information" [ref=e197] [cursor=pointer]:
+                          - /url: /account?view=participating&issue=01a23f50-47b6-7027-89a8-37694562571f
+                        - button "Ask for more information" [ref=e198]
+                  - generic [ref=e200]:
+                    - button "Participants" [ref=e201]
+                    - generic [ref=e202]: "Your role: Current handler"
+                - group "Issue resources" [ref=e203]:
+                  - generic [ref=e204]:
+                    - button "Issue details" [ref=e205]:
+                      - img
+                      - generic [ref=e206]: Issue details
+                    - button "Attachments 0" [ref=e207]:
+                      - img
+                      - generic [ref=e208]: Attachments
+                      - generic [ref=e209]: "0"
+                    - button "Shared context" [ref=e210]:
+                      - img
+                      - generic [ref=e211]: Shared context
+                    - button "Knowledge candidates" [ref=e212]:
+                      - img
+                      - generic [ref=e213]: Knowledge candidates
+                    - button "Sub-issues 0" [ref=e214]:
+                      - img
+                      - generic [ref=e215]: Sub-issues
+                      - generic [ref=e216]: "0"
+                    - button "Activity" [ref=e217]:
+                      - img
+                      - generic [ref=e218]: Activity
+              - generic [ref=e219]:
+                - generic [ref=e220]:
+                  - heading "Requirements" [level=3] [ref=e221]
+                  - paragraph [ref=e224]: 增加登录的二次验证。开发过程中如有疑问，请发起补充信息请求。
+                  - button "Files and reference material" [ref=e225]
+                - region "Delivered result" [ref=e226]:
+                  - heading "Delivered result" [level=3] [ref=e227]
+                  - paragraph [ref=e228]: No result has been submitted yet.
+                - region "Issue reactions" [ref=e229]:
+                  - group "Thread and reactions" [ref=e231]:
+                    - button "Choose a reaction" [ref=e232]:
+                      - img [ref=e233]
+                - generic [ref=e237]:
+                  - generic [ref=e238]:
+                    - heading "Comments" [level=3] [ref=e239]
+                    - generic [ref=e240]: "0"
+                    - generic [ref=e241]: 0 comments
+                  - paragraph [ref=e242]: No comments yet. Use comments to discuss; submit a result for formal delivery.
+                  - list
+                  - form "Comments" [ref=e243]:
+                    - generic [ref=e244]: Add comment
+                    - textbox "Add comment" [ref=e246]:
+                      - /placeholder: Write a comment...
+                      - text: Retain this unsent discussion while reviewing both rounds.
+                    - generic [ref=e247]:
+                      - generic [ref=e248]:
+                        - button "Mention" [ref=e249]:
+                          - img
+                          - text: Mention
+                        - button "Attachments" [ref=e250]:
+                          - img
+                          - text: Attachments
+                      - button "Send comment" [ref=e251]
+  - region "Notifications alt+T"
+  - alert [ref=e252]
+```

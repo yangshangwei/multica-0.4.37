@@ -19,7 +19,7 @@
   "pr_url": null,
   "subtasks": [],
   "children": [],
-  "parent": "11-18-security-remediation-squad-v2",
+  "parent": null,
   "relatedFiles": [],
   "notes": "SDK拒绝是旧队列；官方CLI身份真实未伪造。继续不限累计预算授权。",
   "meta": {

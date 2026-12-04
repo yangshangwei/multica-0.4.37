@@ -1,0 +1,21 @@
+{
+  "source": ".env",
+  "privateDir": "/Users/artisan/.multica/dev/information-visibility-91c88d01",
+  "allocations": [
+    {
+      "lane": "service",
+      "database": "multica_info_20261204_91c88d01_service",
+      "env_file": "/Users/artisan/.multica/dev/information-visibility-91c88d01/service.env"
+    },
+    {
+      "lane": "handler",
+      "database": "multica_info_20261204_91c88d01_handler",
+      "env_file": "/Users/artisan/.multica/dev/information-visibility-91c88d01/handler.env"
+    },
+    {
+      "lane": "api",
+      "database": "multica_info_20261204_91c88d01_api",
+      "env_file": "/Users/artisan/.multica/dev/information-visibility-91c88d01/api.env"
+    }
+  ]
+}

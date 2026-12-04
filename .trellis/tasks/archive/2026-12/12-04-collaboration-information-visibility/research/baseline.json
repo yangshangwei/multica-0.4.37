@@ -1,0 +1,77 @@
+{
+  "head": "6a17d7dca1c0c0b84582c4e3aa44413b26450637",
+  "preexisting_modified_files": [
+    {
+      "path": "packages/core/collaboration/activity-schema.test.ts",
+      "sha256": "5f3498e4c7004cd574bd4a67b0bf22caaa061442aa6239c9b63670ab742df4a8"
+    },
+    {
+      "path": "packages/core/collaboration/activity-schema.ts",
+      "sha256": "00a4904cd582c43c6d4fc8d1ac6f18956daa152d630101c5d9fc5b1725a5e4ae"
+    },
+    {
+      "path": "packages/core/collaboration/discussion-schema.ts",
+      "sha256": "05b0463a9e01c09ff8a95836550c118791720b5f8525e4a69c3f19222b27c55a"
+    },
+    {
+      "path": "packages/core/collaboration/personal-work-schema.ts",
+      "sha256": "eaad51cb16d0f077f8497ecb3a1f63278e055928bac993a4b4bcee95a3c85a69"
+    },
+    {
+      "path": "packages/views/collaboration/activity.test.tsx",
+      "sha256": "e6c72dcfeeafc71e503c95be7abc40e5b847f2b041f1ebca73f43df6d6c2b0ec"
+    },
+    {
+      "path": "packages/views/collaboration/activity.tsx",
+      "sha256": "7f3ea1c2df569b517a7464566065b5452ccd8fe7d83bf1762e3d608087b38547"
+    },
+    {
+      "path": "packages/views/collaboration/workflow.test.tsx",
+      "sha256": "9755a098aabf811c45ef0a6eac131e8963e5476f93bb777d1ffab1e573ffc87c"
+    },
+    {
+      "path": "packages/views/locales/en/collaboration.json",
+      "sha256": "2dddc525749732d5d383f6babb3dc3a4e06f22e5f7460c65acab29b0b10f7665"
+    },
+    {
+      "path": "packages/views/locales/en/settings.json",
+      "sha256": "345b5ad27f4d0da3f7f9eaae215dcfe438b78a17ba5eaad1eb3bc93b2c9faf84"
+    },
+    {
+      "path": "packages/views/locales/zh-Hans/collaboration.json",
+      "sha256": "7c71caf4de29410ec213121b98de59bf3cf7f1989bd827065e441175156955bd"
+    },
+    {
+      "path": "packages/views/locales/zh-Hans/settings.json",
+      "sha256": "e46de06ed50e6ef28dd95a2e5da51325541ab7113f5678ce1c2d0002f83b3b24"
+    },
+    {
+      "path": "server/internal/handler/collaboration_activity.go",
+      "sha256": "a2db6599360548024cb2bb780b24c3eb8cb987eeb74386f942ef2a408c49913b"
+    },
+    {
+      "path": "server/internal/handler/collaboration_activity_test.go",
+      "sha256": "52f24588d316196af34b5100306f1975f9e9514cfa18fe9f2e58e42e22999330"
+    },
+    {
+      "path": "server/internal/handler/collaboration_work_issue_test.go",
+      "sha256": "2c236693dd77d4963af650f6f8be0f3b59af00df22319117bb3b1002a092957f"
+    },
+    {
+      "path": "server/internal/service/collaboration_activity.go",
+      "sha256": "70623011ca2c92d37e1e8af12fa5f7bf81ad81d6125fec646c0c7eafe7f53b3f"
+    },
+    {
+      "path": "server/internal/service/collaboration_activity_test.go",
+      "sha256": "dd46d7a2925b11e51bd7019af08fe2019884c51fdff5fed69da5f28d59b6b37d"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue.go",
+      "sha256": "09cfc1ecb0fae43f487856775267f91726cd2e1fadafe0476106eed4c4987550"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue_test.go",
+      "sha256": "cdfcb7dab89db3bba31e703bd21f49b6ce2981fe77cb6d52755407dc7d27e87a"
+    }
+  ]
+}
