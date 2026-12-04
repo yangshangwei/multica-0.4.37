@@ -5357,6 +5357,13 @@ func (d *Daemon) handleTask(ctx context.Context, task Task, slot int) {
 		return
 	}
 
+	// The daemon's parent context proves the service is stopping, but not
+	// whether shutdown preceded the cancellation or followed its result.
+	// runCtx can also be cancelled by the server watcher, whose authoritative
+	// terminal state is preserved by the checks above.
+	if result.Status == "cancelled" && errors.Is(ctx.Err(), context.Canceled) {
+		result.Comment = "Task execution was interrupted. The execution service is stopping or has stopped. Start the service and run the task again."
+	}
 	d.reportTaskResult(ctx, task.ID, result, taskLog)
 
 	// Write GC metadata after the task finishes so the periodic GC loop
@@ -8193,14 +8200,15 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			Usage:         usageEntries,
 		}, nil
 	case "cancelled":
-		// Server cancelled the task (e.g. issue reassignment, user cancel).
-		// handleTask's cancelledByPoll branch already discards this result,
-		// so this case is mainly defensive — and preserves the "cancelled"
-		// status string for the "agent finished" log line so operators can
-		// distinguish "task cancelled by server" from a real timeout.
+		// A cancelled run alone does not identify who stopped it. handleTask
+		// distinguishes daemon shutdown from an observed server terminal state.
+		comment := strings.TrimSpace(redact.Text(result.Error))
+		if comment == "" {
+			comment = "Task execution was interrupted. The cancellation source could not be determined."
+		}
 		return TaskResult{
 			Status:    "cancelled",
-			Comment:   "task cancelled by server",
+			Comment:   comment,
 			SessionID: result.SessionID,
 			WorkDir:   env.WorkDir,
 			EnvRoot:   env.RootDir,
@@ -8936,23 +8944,20 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 		waitForDrain()
 		// Idle watchdog cancels via agentCancel(), which propagates here as
 		// context.Canceled. Check this BEFORE the generic cancelled/timeout
-		// classifiers so a watchdog-induced stop isn't misreported as
-		// "task cancelled by server".
+		// classifiers so a watchdog-induced stop keeps its specific reason.
 		if idleWatchdogFired.Load() {
 			return agent.Result{
 				Status: "idle_watchdog",
 				Error:  idleWatchdogReason(time.Duration(idleWatchdogThreshold.Load())),
 			}, toolCount.Load(), nil
 		}
-		// Distinguish external cancellation (e.g. server-initiated cancel
-		// because the issue was reassigned, or the user invoked CancelTask)
-		// from genuine drain-deadline timeouts. context.Canceled means the
-		// upstream runCtx fired runCancel(); context.DeadlineExceeded is the
-		// drain deadline expiring on its own.
+		// Cancellation does not identify its source at this layer: both the
+		// server watcher and daemon shutdown cancel the upstream context.
+		// Keep it distinct from a genuine drain-deadline timeout.
 		if errors.Is(drainCtx.Err(), context.Canceled) {
 			return agent.Result{
 				Status: "cancelled",
-				Error:  "task cancelled by upstream context (server cancel or daemon shutdown)",
+				Error:  "Task execution was interrupted. The cancellation source could not be determined.",
 			}, toolCount.Load(), nil
 		}
 		return agent.Result{

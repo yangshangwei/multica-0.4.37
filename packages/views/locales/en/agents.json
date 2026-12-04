@@ -1100,7 +1100,7 @@
       "codex_resume_oversized": "Session too large to resume",
       "idle_watchdog": "Agent stopped after inactivity",
       "local_directory_error": "Local directory error",
-      "cancelled": "Cancelled by the system",
+      "cancelled": "Execution interrupted",
       "agent_error": "Agent execution error",
       "codex_semantic_inactivity": "Codex semantic inactivity timeout",
       "manual": "Cancelled by user",

@@ -112,7 +112,10 @@ describe("failureReasonLabel", () => {
       "Agent stopped after inactivity",
     );
     expect(failureReasonLabel("cancelled", enT)).toBe(
-      "Cancelled by the system",
+      "Execution interrupted",
+    );
+    expect(failureReasonLabel("cancelled", fixedT("zh-Hans"))).toBe(
+      "执行已中断",
     );
   });
 
