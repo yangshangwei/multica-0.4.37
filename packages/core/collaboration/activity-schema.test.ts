@@ -23,6 +23,58 @@ it("checks complete scoped activity, exact sequence and explicitly unavailable d
   expect(parseCollaborationActivity({ ...page, items: [entry, entry] })).toBeNull();
 });
 
+it.each([
+  { kind: "discussion_comment_resolve", comment_id: other },
+  { kind: "discussion_comment_unresolve", comment_id: other },
+  { kind: "discussion_comment_add_reaction", comment_id: other, emoji: "👍" },
+  { kind: "discussion_comment_remove_reaction", comment_id: other, emoji: "👍🏽" },
+  { kind: "discussion_issue_add_reaction", comment_id: null, emoji: "🎉" },
+  { kind: "discussion_issue_remove_reaction", comment_id: null, emoji: "❤️" },
+])("preserves readable $kind activity and its original target", (discussion) => {
+  const item = { ...entry, ...discussion, changes: [] };
+  expect(parseCollaborationActivity({ issue_id: id, items: [item], next_cursor: null })?.items[0]).toMatchObject(item);
+});
+
+it.each([
+  { kind: "discussion_comment_resolve", comment_id: null },
+  { kind: "discussion_comment_unresolve", emoji: "👍" },
+  { kind: "discussion_comment_add_reaction" },
+  { kind: "discussion_comment_add_reaction", emoji: "" },
+  { kind: "discussion_comment_add_reaction", emoji: " 👍" },
+  { kind: "discussion_comment_add_reaction", emoji: "👍".repeat(17) },
+  { kind: "discussion_comment_remove_reaction", emoji: "👍\n" },
+  { kind: "discussion_comment_remove_reaction", emoji: "/" },
+  { kind: "discussion_comment_remove_reaction", emoji: "\0" },
+  { kind: "discussion_comment_remove_reaction", comment_id: null, emoji: "👍" },
+  { kind: "discussion_issue_add_reaction", emoji: "👍" },
+  { kind: "discussion_issue_remove_reaction", emoji: "👍" },
+  { kind: "discussion_comment_add_reaction", emoji: "👍", details_available: false, comment_id: null },
+  { kind: "comment_created", emoji: "👍" },
+])("rejects malformed discussion activity %j", (patch) => {
+  const item = { ...entry, comment_id: other, changes: [], ...patch };
+  expect(parseCollaborationActivity({ issue_id: id, items: [item], next_cursor: null })).toBeNull();
+});
+
+it("retains unavailable discussion events without inventing details", () => {
+  const item = { ...entry, kind: "discussion_comment_add_reaction", details_available: false, changes: [] };
+  expect(parseCollaborationActivity({ issue_id: id, items: [item], next_cursor: null })?.items[0]).toMatchObject(item);
+});
+
+it("advertises discussion activity support while accepting legacy server records", async () => {
+  const item = { ...entry, kind: "other", details_available: false, changes: [] };
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ issue_id: id, items: [item], next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const controller = new AbortController();
+  const result = await new ApiClient("https://server.example").getCollaborationActivity(id, { cursor: "opaque+cursor", limit: 10 }, { signal: controller.signal });
+  expect(result?.items[0]).toMatchObject(item);
+  const [url, init] = fetch.mock.calls[0]!;
+  expect(new Headers(init.headers).get("X-Client-Capabilities")).toBe("collaboration-discussion-activity-v1");
+  expect(new URL(url).searchParams).toEqual(new URLSearchParams({ limit: "10", cursor: "opaque+cursor" }));
+  expect(init.signal.aborted).toBe(false);
+  controller.abort();
+  expect(init.signal.aborted).toBe(true);
+});
+
 it("does not log malformed history values or accept another issue's page", async () => {
   const warn = vi.fn();
   setSchemaLogger({ ...noopLogger, warn });

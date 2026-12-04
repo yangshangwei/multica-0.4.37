@@ -4,10 +4,10 @@ import { COLLABORATION_REACTION_MAX_BYTES, collaborationTextByteLength } from ".
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 export const CollaborationReactionSchema = z.object({ emoji: z.string().min(1), count: z.number().int().positive().safe(), viewer_reacted: z.boolean() });
-const reactionEmoji = z.string().min(1).refine((value) => collaborationTextByteLength(value) <= COLLABORATION_REACTION_MAX_BYTES && value === value.trim() && !/[\r\n/\0]/.test(value));
+export const CollaborationReactionEmojiSchema = z.string().min(1).refine((value) => collaborationTextByteLength(value) <= COLLABORATION_REACTION_MAX_BYTES && value === value.trim() && !/[\r\n/\0]/.test(value));
 export const CollaborationDiscussionSelectionSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.enum(["resolve", "unresolve"]), commentId: uuid }),
-  z.strictObject({ action: z.enum(["add_reaction", "remove_reaction"]), commentId: uuid.nullable(), emoji: reactionEmoji }),
+  z.strictObject({ action: z.enum(["add_reaction", "remove_reaction"]), commentId: uuid.nullable(), emoji: CollaborationReactionEmojiSchema }),
 ]);
 export type CollaborationDiscussionSelection = z.infer<typeof CollaborationDiscussionSelectionSchema>;
 export const CollaborationIssueReactionsSchema = z.object({ issue_id: uuid, items: z.array(CollaborationReactionSchema) })
@@ -16,7 +16,7 @@ export const CollaborationIssueReactionsSchema = z.object({ issue_id: uuid, item
 export const CollaborationDiscussionReceiptSchema = z.strictObject({
   protocol_version: z.literal(2), issue_id: uuid, comment_id: uuid.nullable(), request_id: uuid,
   action: z.enum(["resolve", "unresolve", "add_reaction", "remove_reaction"]), status: z.number().int(), code: z.string(),
-  emoji: reactionEmoji.nullable(),
+  emoji: CollaborationReactionEmojiSchema.nullable(),
 }).refine((value) => {
   const resolving = value.action === "resolve" || value.action === "unresolve";
   if (resolving ? value.comment_id === null || value.emoji !== null : value.emoji === null) return false;

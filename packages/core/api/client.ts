@@ -875,6 +875,9 @@ function skillFromImportResult(raw: unknown, endpoint: string): Skill {
  */
 export const CHAT_DRAFT_RESTORE_CAPABILITY = "chat-draft-restore-v1";
 
+// Must stay in sync with protocol.AppCapabilityCollaborationDiscussionActivityV1.
+const COLLABORATION_DISCUSSION_ACTIVITY_CAPABILITY = "collaboration-discussion-activity-v1";
+
 /**
  * Body shared by both unsubscribe endpoints: an omitted target means "the
  * caller", which the server resolves from the request actor.
@@ -1300,7 +1303,9 @@ export class ApiClient {
   async getCollaborationActivity(id: string, params: { cursor?: string; limit?: number } = {}, options?: { signal?: AbortSignal }) {
     const query = new URLSearchParams({ limit: String(params.limit ?? 50) });
     if (params.cursor) query.set("cursor", params.cursor);
-    const result = parseCollaborationActivity(await this.fetchCollaborationOptionalHistory(`/api/collaboration/issues/${encodeURIComponent(id)}/activity?${query}`, { signal: options?.signal }));
+    const result = parseCollaborationActivity(await this.fetchCollaborationOptionalHistory(`/api/collaboration/issues/${encodeURIComponent(id)}/activity?${query}`, {
+      signal: options?.signal, headers: { "X-Client-Capabilities": COLLABORATION_DISCUSSION_ACTIVITY_CAPABILITY },
+    }));
     return result && sameResourceIdentity(result.issue_id, id) ? result : null;
   }
 

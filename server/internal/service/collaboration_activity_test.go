@@ -77,3 +77,93 @@ func TestCollaborationActivityRejectsLostAuthorityAndRedactsUnknownPayloads(t *t
 		t.Fatalf("independent source member lost history: %v", err)
 	}
 }
+
+func TestCollaborationActivityRetainsDiscussionActions(t *testing.T) {
+	f := newCollaborationContentFixture(t)
+	issueID := f.issue.Issue.ID
+	commentID := util.MustParseUUID(f.fx.Comment(t, util.UUIDToString(issueID), "Discuss this", testutil.Cols{"author_id": f.creator}))
+	f.fx.Cleanup(t, `DELETE FROM comment_reaction WHERE comment_id=$1`, commentID)
+	f.fx.Cleanup(t, `DELETE FROM issue_reaction WHERE issue_id=$1`, issueID)
+	for _, action := range []struct {
+		kind, action, emoji string
+		commentID           pgtype.UUID
+	}{
+		{"discussion_comment_add_reaction", "add_reaction", "👍", commentID},
+		{"discussion_comment_remove_reaction", "remove_reaction", "👍", commentID},
+		{"discussion_issue_add_reaction", "add_reaction", "🎉", pgtype.UUID{}},
+		{"discussion_issue_remove_reaction", "remove_reaction", "🎉", pgtype.UUID{}},
+		{"discussion_comment_resolve", "resolve", "", commentID},
+		{"discussion_comment_unresolve", "unresolve", "", commentID},
+	} {
+		t.Run(action.kind, func(t *testing.T) {
+			params := CollaborationDiscussionParams{IssueID: issueID, CommentID: action.commentID, RequestID: uuid.NewString(), Action: action.action, Emoji: action.emoji}
+			if receipt, err := f.svc.ChangeDiscussion(collaborationContext(f.handler), params); err != nil || receipt.Code == "unchanged" {
+				t.Fatalf("discussion mutation: %+v %v", receipt, err)
+			}
+			page, err := f.svc.ListActivity(f.ctx, issueID, CollaborationActivityQuery{Limit: 1})
+			if err != nil || len(page.Items) != 1 {
+				t.Fatalf("activity: %+v %v", page, err)
+			}
+			entry := page.Items[0]
+			if entry.Kind != action.kind || !entry.DetailsAvailable || entry.CommentID != action.commentID || entry.Actor == nil || entry.Actor.UserID != util.MustParseUUID(f.handler) {
+				t.Fatalf("discussion action became generic or lost its comment/actor: %+v", entry)
+			}
+			encoded, err := json.Marshal(entry)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]json.RawMessage
+			if err := json.Unmarshal(encoded, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if action.emoji == "" {
+				if _, present := wire["emoji"]; present {
+					t.Fatal("resolution acquired a reaction emoji")
+				}
+			} else if string(wire["emoji"]) != `"`+action.emoji+`"` {
+				t.Fatalf("lost original reaction emoji: %s", wire["emoji"])
+			}
+		})
+	}
+}
+
+func TestCollaborationActivityValidatesStoredDiscussionPayloads(t *testing.T) {
+	f := newCollaborationContentFixture(t)
+	commentID := f.fx.Comment(t, util.UUIDToString(f.issue.Issue.ID), "Retained discussion", testutil.Cols{"author_id": f.creator})
+	for i, test := range []struct {
+		name, kind, payload string
+		available           bool
+	}{
+		{"retained comment reaction", "discussion_comment_add_reaction", `{"comment_id":"` + commentID + `","action":"add_reaction","emoji":"👍","private_body":"DO_NOT_PROJECT"}`, true},
+		{"retained issue reaction", "discussion_issue_remove_reaction", `{"comment_id":null,"action":"remove_reaction","emoji":"🎉"}`, true},
+		{"retained resolution", "discussion_comment_resolve", `{"comment_id":"` + commentID + `","action":"resolve"}`, true},
+		{"wrong action", "discussion_comment_add_reaction", `{"comment_id":"` + commentID + `","action":"remove_reaction","emoji":"👍"}`, false},
+		{"missing action", "discussion_comment_add_reaction", `{"comment_id":"` + commentID + `","emoji":"👍"}`, false},
+		{"missing comment", "discussion_comment_resolve", `{"comment_id":null,"action":"resolve"}`, false},
+		{"missing reaction comment", "discussion_comment_add_reaction", `{"comment_id":null,"action":"add_reaction","emoji":"👍"}`, false},
+		{"issue with comment", "discussion_issue_add_reaction", `{"comment_id":"` + commentID + `","action":"add_reaction","emoji":"👍"}`, false},
+		{"resolution with emoji", "discussion_comment_resolve", `{"comment_id":"` + commentID + `","action":"resolve","emoji":"👍"}`, false},
+		{"missing emoji", "discussion_comment_add_reaction", `{"comment_id":"` + commentID + `","action":"add_reaction"}`, false},
+		{"invalid emoji", "discussion_issue_add_reaction", `{"comment_id":null,"action":"add_reaction","emoji":"DO_NOT_PROJECT/"}`, false},
+		{"oversized emoji", "discussion_issue_add_reaction", `{"comment_id":null,"action":"add_reaction","emoji":"` + strings.Repeat("👍", 17) + `"}`, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f.fx.Insert(t, "collaboration_event", testutil.Cols{"issue_id": f.issue.Issue.ID, "event_seq": int64(1000 + i), "actor_user_id": f.creator, "kind": test.kind, "payload": json.RawMessage(test.payload)})
+			page, err := f.svc.ListActivity(f.ctx, f.issue.Issue.ID, CollaborationActivityQuery{Limit: 1})
+			if err != nil || len(page.Items) != 1 {
+				t.Fatalf("activity: %+v %v", page, err)
+			}
+			entry := page.Items[0]
+			if entry.Kind != test.kind || entry.DetailsAvailable != test.available {
+				t.Fatalf("stored discussion projection: %+v", entry)
+			}
+			encoded, err := json.Marshal(entry)
+			if err != nil || strings.Contains(string(encoded), "DO_NOT_PROJECT") {
+				t.Fatalf("private payload projected: %v", err)
+			}
+			if !test.available && (entry.CommentID.Valid || entry.Target != nil || entry.Handoff != nil || len(entry.Changes) != 0 || strings.Contains(string(encoded), `"emoji"`)) {
+				t.Fatalf("unavailable discussion retained details: %s", encoded)
+			}
+		})
+	}
+}
