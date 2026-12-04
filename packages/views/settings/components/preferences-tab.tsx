@@ -116,9 +116,10 @@ export function PreferencesTab() {
             <Select
               items={themeOptions}
               value={theme}
-              onValueChange={(next) => {
+              onValueChange={async (next) => {
                 if (!next || next === theme) return;
-                setTheme(next as (typeof themeOptions)[number]["value"]);
+                const saved = await setTheme(next as (typeof themeOptions)[number]["value"]);
+                if (saved === false) return;
                 toast.success(t(($) => $.auto_save.toast_saved), {
                   id: "settings-auto-save",
                 });

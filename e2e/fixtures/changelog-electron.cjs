@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, session } = require("electron");
 const path = require("node:path");
+const { registerFixtureAppearance } = require("./desktop-appearance-bootstrap.cjs");
 
 // Run the real desktop preload, renderer, router and shell. Native services
 // unrelated to reading releases are isolated so this smoke test never starts
@@ -48,18 +49,22 @@ ipcMain.handle("updater:install", () => { globalThis.changelogAcceptance.install
 ipcMain.handle("shell:openExternal", (_event, url) => { globalThis.changelogAcceptance.externalLinks.push(url); });
 
 app.whenReady().then(async () => {
+  const appearance = await registerFixtureAppearance(app.getPath("userData"));
+  globalThis.appearanceAcceptance = { appearance };
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     const url = new URL(details.url);
     callback({ cancel: ["http:", "https:", "ws:", "wss:"].includes(url.protocol) && !["localhost", "127.0.0.1"].includes(url.hostname) });
   });
   const window = new BrowserWindow({
     width: 1380, height: 1000, show: true, title: "Multica changelog acceptance",
+    backgroundColor: appearance.backgroundColor(),
     webPreferences: {
       preload: process.env.CHANGELOG_ELECTRON_PRELOAD || path.resolve(__dirname, "../../apps/desktop/out/preload/index.js"),
       contextIsolation: true, sandbox: true,
       additionalArguments: [`--multica-locale=${process.env.CHANGELOG_ELECTRON_SYSTEM_LOCALE || "zh-CN"}`],
     },
   });
+  appearance.attachWindow(window);
   await window.loadURL(rendererUrl);
 });
 app.on("window-all-closed", () => app.quit());

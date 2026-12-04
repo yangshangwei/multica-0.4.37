@@ -1,3 +1,4 @@
+import { registerAppearanceController } from "./appearance";
 import { parseAccountDeepLink, parseDesktopAccountPath } from "../shared/account-navigation";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, screen } from "electron";
 import { homedir } from "os";
@@ -88,6 +89,8 @@ import {
   resolveTrayLabels,
   type TrayHandle,
 } from "./tray";
+
+let appearance: Awaited<ReturnType<typeof registerAppearanceController>>;
 
 // Guards against registering the will-download handler more than once on the
 // same session. window.webContents.session is shared, and createWindow() can
@@ -369,6 +372,7 @@ function createWindow(): BrowserWindow {
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 16, y: 17 },
     show: false,
+    backgroundColor: appearance.backgroundColor(),
     autoHideMenuBar: true,
     // Windows/Linux pick up the window/taskbar icon from this option.
     // On macOS it's ignored (dock comes from app.dock.setIcon below).
@@ -384,6 +388,7 @@ function createWindow(): BrowserWindow {
     ),
   });
   const window = mainWindow;
+  appearance.attachWindow(window);
 
   // Persist bounds on resize/move (debounced) and on close so the next
   // launch restores size/position and max/fullscreen flags. getNormalBounds
@@ -547,6 +552,7 @@ function createIssueWindow(context: IssueWindowContext): void {
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 16, y: 17 },
     show: false,
+    backgroundColor: appearance.backgroundColor(),
     autoHideMenuBar: true,
     ...(is.dev || process.platform === "linux"
       ? { icon: BUNDLED_ICON_PATH }
@@ -558,6 +564,7 @@ function createIssueWindow(context: IssueWindowContext): void {
     ),
   });
 
+  appearance.attachWindow(window);
   issueWindows.add(window);
   authSessionCoordinator.registerIssueWindow(window);
   window.on("closed", () => {
@@ -1083,6 +1090,8 @@ if (!gotTheLock) {
       },
     );
 
+    appearance = await registerAppearanceController(app.getPath("userData"));
+    app.once("will-quit", () => appearance.dispose());
     desktopInitialized = true;
     createWindow();
 

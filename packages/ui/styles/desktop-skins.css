@@ -1,0 +1,378 @@
+/* Desktop presets are opt-in. Web never imports this sheet. Preview roots
+   redeclare aliases so they cannot inherit the currently selected palette. */
+:is(html[data-desktop-skin], [data-skin-preview]) {
+  --app-shell: var(--skin-shell);
+  --page-canvas: var(--skin-canvas);
+  --surface: var(--skin-panel);
+  --surface-foreground: var(--skin-ink);
+  --surface-raised: var(--skin-panel);
+  --surface-hover: var(--skin-hover);
+  --surface-selected: var(--skin-selection);
+  --surface-selected-foreground: var(--skin-ink);
+  --surface-border: var(--skin-line);
+  --background: var(--skin-canvas);
+  --foreground: var(--skin-ink);
+  --card: var(--skin-panel);
+  --card-foreground: var(--skin-ink);
+  --popover: var(--skin-panel);
+  --popover-foreground: var(--skin-ink);
+  --primary: var(--skin-accent);
+  --primary-foreground: var(--skin-on-accent);
+  --secondary: var(--skin-hover);
+  --secondary-foreground: var(--skin-ink);
+  --muted: var(--skin-hover);
+  --muted-foreground: var(--skin-muted-ink);
+  --faint-foreground: var(--skin-muted-ink);
+  --accent: var(--skin-selection);
+  --accent-foreground: var(--skin-ink);
+  --border: var(--skin-line);
+  /* Form boundaries remain distinct from separator and fill tones. */
+  --input: var(--skin-muted-ink);
+  --input-fill: var(--skin-line);
+  --ring: var(--skin-accent);
+  --brand: var(--skin-accent);
+  --brand-hover: var(--skin-accent-hover);
+  --brand-active: var(--skin-accent-active);
+  --brand-foreground: var(--skin-on-accent);
+  --sidebar: var(--skin-shell);
+  --sidebar-foreground: var(--skin-ink);
+  --sidebar-primary: var(--skin-accent);
+  --sidebar-primary-foreground: var(--skin-on-accent);
+  --sidebar-accent: var(--skin-selection);
+  --sidebar-accent-foreground: var(--skin-ink);
+  --sidebar-border: var(--skin-line);
+  --sidebar-ring: var(--skin-accent);
+  --chart-1: var(--skin-accent);
+  --chart-2: color-mix(in srgb, var(--skin-accent) 88%, var(--skin-panel));
+  --chart-3: color-mix(in srgb, var(--skin-accent) 75%, var(--skin-panel));
+  --chart-4: color-mix(in srgb, var(--skin-accent) 60%, var(--skin-panel));
+  --chart-5: color-mix(in srgb, var(--skin-accent) 45%, var(--skin-panel));
+  --radius: var(--skin-radius);
+  --success: #397456;
+  --success-foreground: #2e6547;
+  --warning: #c38c34;
+  --warning-foreground: #795013;
+  --info: #386ea8;
+  --info-foreground: #2b6099;
+  --destructive: #b62931;
+  --destructive-foreground: #a2232c;
+  --gantt-bar-foreground: #ffffff;
+  --gantt-warning-foreground: #272b34;
+  --surface-shadow: 0 1px 2px #1923340a, 0 1px 1px #19233408;
+  --floating-shadow: 0 16px 40px #19233424, 0 3px 10px #19233414;
+  --menu-shadow: 0 8px 24px #19233414, 0 2px 6px #1923340d;
+  --scrollbar-thumb: color-mix(in srgb, var(--skin-muted-ink) 24%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--skin-muted-ink) 40%, transparent);
+}
+
+:is(html[data-desktop-skin].dark, [data-skin-preview].dark) {
+  --success: #9bceb0;
+  --success-foreground: #a0d7b3;
+  --warning: #e8bb77;
+  --warning-foreground: #f2c77c;
+  --info: #9dc3ec;
+  --info-foreground: #abcff6;
+  --destructive: #ee939b;
+  --destructive-foreground: #ffd1d4;
+  --gantt-bar-foreground: #1b242c;
+  --gantt-warning-foreground: #1b242c;
+  --surface-shadow: 0 1px 2px #00000033, 0 1px 1px #00000029;
+  --floating-shadow: 0 20px 48px #00000075, 0 4px 12px #00000047;
+  --menu-shadow: 0 10px 28px #0000004d, 0 2px 8px #0000002e;
+}
+
+:is(html[data-desktop-skin="graphite"], [data-skin-preview="graphite"]):not(.dark) {
+  color-scheme: light;
+  --skin-shell: #eef0f3;
+  --skin-canvas: #fafbfc;
+  --skin-panel: #ffffff;
+  --skin-ink: #272b34;
+  --skin-muted-ink: #626b7b;
+  --skin-line: #e0e4eb;
+  --skin-accent: #425eb3;
+  --skin-on-accent: #ffffff;
+  --skin-selection: #e6ebfa;
+  --skin-selection-line: #d2dcf4;
+  --skin-hover: #f1f3f7;
+  --skin-accent-hover: #3d56a5;
+  --skin-accent-active: #385098;
+  --skin-radius: 0.3125rem;
+}
+
+:is(html[data-desktop-skin="graphite"], [data-skin-preview="graphite"]).dark {
+  color-scheme: dark;
+  --skin-shell: #17191e;
+  --skin-canvas: #1e2127;
+  --skin-panel: #24282f;
+  --skin-ink: #edf0f6;
+  --skin-muted-ink: #aab2c0;
+  --skin-line: #343a45;
+  --skin-accent: #afbeff;
+  --skin-on-accent: #1c284a;
+  --skin-selection: #2c3650;
+  --skin-selection-line: #3b4969;
+  --skin-hover: #272d37;
+  --skin-accent-hover: #b5c3ff;
+  --skin-accent-active: #bbc8ff;
+  --skin-radius: 0.3125rem;
+}
+
+:is(html[data-desktop-skin="paper"], [data-skin-preview="paper"]):not(.dark) {
+  color-scheme: light;
+  --skin-shell: #eae4d8;
+  --skin-canvas: #faf7f0;
+  --skin-panel: #fffdf8;
+  --skin-ink: #3d3228;
+  --skin-muted-ink: #70604f;
+  --skin-line: #e3dacc;
+  --skin-accent: #96523a;
+  --skin-on-accent: #ffffff;
+  --skin-selection: #f0e3d5;
+  --skin-selection-line: #e1cdb7;
+  --skin-hover: #f3ece1;
+  --skin-accent-hover: #8c4e37;
+  --skin-accent-active: #814833;
+  --skin-radius: 0.3125rem;
+}
+
+:is(html[data-desktop-skin="paper"], [data-skin-preview="paper"]).dark {
+  color-scheme: dark;
+  --skin-shell: #221e1a;
+  --skin-canvas: #2a251f;
+  --skin-panel: #312b24;
+  --skin-ink: #f4eade;
+  --skin-muted-ink: #c0b19e;
+  --skin-line: #4a4034;
+  --skin-accent: #e7b28e;
+  --skin-on-accent: #3f281c;
+  --skin-selection: #47392c;
+  --skin-selection-line: #66513b;
+  --skin-hover: #393027;
+  --skin-accent-hover: #e9b897;
+  --skin-accent-active: #ebbe9f;
+  --skin-radius: 0.3125rem;
+}
+
+:is(html[data-desktop-skin="grove"], [data-skin-preview="grove"]):not(.dark) {
+  color-scheme: light;
+  --skin-shell: #e0eade;
+  --skin-canvas: #f5f8f2;
+  --skin-panel: #fcfdf9;
+  --skin-ink: #283e30;
+  --skin-muted-ink: #546858;
+  --skin-line: #d6e1d2;
+  --skin-accent: #37694b;
+  --skin-on-accent: #ffffff;
+  --skin-selection: #e0eddb;
+  --skin-selection-line: #c6dbc0;
+  --skin-hover: #edf3e7;
+  --skin-accent-hover: #336145;
+  --skin-accent-active: #2f5940;
+  --skin-radius: 0.5rem;
+}
+
+:is(html[data-desktop-skin="grove"], [data-skin-preview="grove"]).dark {
+  color-scheme: dark;
+  --skin-shell: #14271e;
+  --skin-canvas: #1b3328;
+  --skin-panel: #223e30;
+  --skin-ink: #eff4e8;
+  --skin-muted-ink: #b2c6b4;
+  --skin-line: #365242;
+  --skin-accent: #bdd5a8;
+  --skin-on-accent: #203a24;
+  --skin-selection: #314d37;
+  --skin-selection-line: #4b684d;
+  --skin-hover: #294333;
+  --skin-accent-hover: #c2d8af;
+  --skin-accent-active: #c7dbb5;
+  --skin-radius: 0.5rem;
+}
+
+:is(html[data-desktop-skin="nord"], [data-skin-preview="nord"]):not(.dark) {
+  color-scheme: light;
+  --skin-shell: #e5ecf4;
+  --skin-canvas: #f8fafc;
+  --skin-panel: #ffffff;
+  --skin-ink: #293e55;
+  --skin-muted-ink: #556980;
+  --skin-line: #dbe4ee;
+  --skin-accent: #3e6791;
+  --skin-on-accent: #ffffff;
+  --skin-selection: #e4eef8;
+  --skin-selection-line: #c9dced;
+  --skin-hover: #eef3f8;
+  --skin-detail-fill: #f1f5fa;
+  --skin-accent-hover: #395f85;
+  --skin-accent-active: #35587b;
+  --skin-radius: 0.5rem;
+}
+
+:is(html[data-desktop-skin="nord"], [data-skin-preview="nord"]).dark {
+  color-scheme: dark;
+  --skin-shell: #202d3e;
+  --skin-canvas: #26364a;
+  --skin-panel: #2d4056;
+  --skin-ink: #ecf3fa;
+  --skin-muted-ink: #b9c8d9;
+  --skin-line: #445973;
+  --skin-accent: #b2d4f0;
+  --skin-on-accent: #243c54;
+  --skin-selection: #36536e;
+  --skin-selection-line: #527696;
+  --skin-hover: #30465e;
+  --skin-detail-fill: #2b3d53;
+  --skin-accent-hover: #b8d7f1;
+  --skin-accent-active: #bedaf2;
+  --skin-radius: 0.5rem;
+}
+
+:is(html[data-desktop-skin="glass"], [data-skin-preview="glass"]):not(.dark) {
+  color-scheme: light;
+  --skin-shell: #e9edf5;
+  --skin-canvas: #f9fafe;
+  --skin-panel: #ffffff;
+  --skin-ink: #30384a;
+  --skin-muted-ink: #59667d;
+  --skin-line: #e2e6ef;
+  --skin-accent: #536696;
+  --skin-on-accent: #ffffff;
+  --skin-selection: #e9edf8;
+  --skin-selection-line: #d2dcf1;
+  --skin-hover: #eff2f8;
+  --skin-glass-base: #dce4f0;
+  --skin-glass-blue: #a9c8ee;
+  --skin-glass-pink: #dcbfcd;
+  --skin-glass-shell: #f4f6fbb8;
+  --skin-accent-hover: #4c5e8a;
+  --skin-accent-active: #475780;
+  --skin-radius: 0.625rem;
+}
+
+:is(html[data-desktop-skin="glass"], [data-skin-preview="glass"]).dark {
+  color-scheme: dark;
+  --skin-shell: #252b3d;
+  --skin-canvas: #222838;
+  --skin-panel: #2a3244;
+  --skin-ink: #eff2fa;
+  --skin-muted-ink: #b4bed3;
+  --skin-line: #3f4b63;
+  --skin-accent: #c2cdef;
+  --skin-on-accent: #2c3752;
+  --skin-selection: #3a4866;
+  --skin-selection-line: #536488;
+  --skin-hover: #303d54;
+  --skin-glass-base: #1b2337;
+  --skin-glass-blue: #36568c;
+  --skin-glass-pink: #5b3f5e;
+  --skin-glass-shell: #20273775;
+  --skin-accent-hover: #c7d1f0;
+  --skin-accent-active: #cbd4f1;
+  --skin-radius: 0.625rem;
+}
+
+/* Material and typography change presentation only, never shell geometry. */
+html[data-desktop-skin] body {
+  background: var(--page-canvas);
+  color: var(--foreground);
+  caret-color: var(--brand);
+}
+html[data-desktop-skin] ::selection {
+  background: var(--surface-selected);
+  color: var(--surface-selected-foreground);
+}
+/* Existing primitives often use a half-opacity halo. A solid, offset outline
+   remains visible on every preset, including Grove's filled active item. */
+html[data-desktop-skin] :is(button, a, input, textarea, [role="combobox"], [role="radio"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+html[data-desktop-skin="paper"] :is(h1, h2.text-title-lg, .text-display-sm) {
+  font-family: "Source Serif 4 Variable", "Source Serif 4", "Iowan Old Style", "Songti SC", "Noto Serif CJK SC", serif;
+}
+html[data-desktop-skin="grove"] [data-sidebar="menu-button"][data-active],
+html[data-desktop-skin="grove"] [data-sidebar="menu-sub-button"][data-active] {
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+html[data-desktop-skin="grove"] [data-sidebar="menu-button"][data-active] :is(svg, .text-muted-foreground),
+html[data-desktop-skin="grove"] [data-sidebar="menu-sub-button"][data-active] :is(svg, .text-muted-foreground) {
+  color: inherit;
+}
+html[data-desktop-skin="paper"] [data-sidebar="menu-button"][data-active],
+html[data-desktop-skin="nord"] [data-sidebar="menu-button"][data-active] {
+  box-shadow: inset 0 0 0 1px var(--skin-selection-line);
+}
+/* Syntax ink must remain legible on the warmer/darker preset code canvases.
+   Lowlight categories reuse status ink roles, keeping their meaning and hue.
+   Shiki emits per-token colors rather than categories: mix its ink toward the
+   readable endpoint while retaining hue, including low-contrast comments. */
+html[data-desktop-skin] :is(.rich-text-editor, .transcript-code) :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-type, .hljs-title\.class_) {
+  color: var(--info-foreground);
+}
+html[data-desktop-skin] :is(.rich-text-editor, .transcript-code) :is(.hljs-string, .hljs-addition) {
+  color: var(--success-foreground);
+}
+html[data-desktop-skin] :is(.rich-text-editor, .transcript-code) :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-attribute) {
+  color: var(--warning-foreground);
+}
+html[data-desktop-skin] :is(.rich-text-editor, .transcript-code) :is(.hljs-title, .hljs-section, .hljs-title\.function_) {
+  color: var(--brand);
+}
+html[data-desktop-skin] :is(.rich-text-editor, .transcript-code) :is(.hljs-variable, .hljs-template-variable, .hljs-deletion) {
+  color: var(--destructive-foreground);
+}
+html[data-desktop-skin] pre.shiki {
+  background-color: var(--surface) !important;
+}
+html[data-desktop-skin] :is(.shiki, .shiki span) {
+  color: color-mix(in srgb, var(--shiki-light) 40%, black) !important;
+}
+html[data-desktop-skin].dark :is(.shiki, .shiki span) {
+  color: color-mix(in srgb, var(--shiki-dark) 30%, white) !important;
+}
+
+/* No native transparent window: fixed tints inside the application make the
+   two small chrome regions translucent without blurring scrolling content. */
+@supports (backdrop-filter: blur(1px)) {
+  html[data-desktop-skin="glass"] [data-desktop-shell] {
+    background: radial-gradient(ellipse at 0% 40%, var(--skin-glass-blue), transparent 65%),
+      radial-gradient(ellipse at 22% 95%, var(--skin-glass-pink), transparent 62%), var(--skin-glass-base);
+  }
+  html[data-desktop-skin="glass"] [data-desktop-shell] > [data-slot="sidebar-wrapper"] {
+    background: transparent;
+  }
+  html[data-desktop-skin="glass"] :is([data-desktop-titlebar], [data-slot="sidebar-inner"]) {
+    background: var(--skin-glass-shell);
+    backdrop-filter: blur(28px) saturate(1.15);
+  }
+}
+html[data-desktop-skin="glass"] [data-sidebar="menu-button"][data-active] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--surface-shadow);
+}
+/* Unsupported engines use the opaque semantic shell outside @supports. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-desktop-skin="glass"] [data-desktop-shell] {
+    background: var(--app-shell);
+  }
+  html[data-desktop-skin="glass"] :is([data-desktop-titlebar], [data-slot="sidebar-inner"]) {
+    background: var(--sidebar);
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  html[data-desktop-skin] [data-sidebar="menu-button"][data-active] {
+    outline: 1px solid Highlight;
+  }
+  html[data-desktop-skin="glass"] :is([data-desktop-titlebar], [data-slot="sidebar-inner"]) {
+    backdrop-filter: none;
+  }
+}
+
+/* Palette changes must not create/cancel color transitions on a popup while
+   Base UI is awaiting its exit animations before unmounting it. */
+html[data-desktop-skin] [data-slot="select-content"] {
+  transition-property: opacity, transform;
+}

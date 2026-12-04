@@ -173,6 +173,7 @@ function MainTopBar({ shouldReduceMotion }: { shouldReduceMotion: boolean }) {
 
   return (
     <motion.header
+      data-desktop-titlebar
       style={{ paddingLeft: toolbarOffset }}
       className={cn("relative shrink-0 flex items-center gap-2", TOP_BAR_HEIGHT_CLASS)}
     >
@@ -328,7 +329,7 @@ export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorks
       <WorkspaceSlugProvider slug={slug}>
         <UpdateNotificationNavigationBridge workspaceSlug={slug} />
         <DesktopInboxBridge />
-        <div className="flex h-screen min-h-0 flex-col bg-app-shell">
+        <div data-desktop-shell className="flex h-screen min-h-0 flex-col bg-app-shell">
           {/* bg-app-shell is the wrapper's non-inset fill, so it also owns the
               non-inset half of --sidebar-wrapper-fill. sidebar.tsx supplies the
               inset half of both. Anything that has to paint an opaque layer

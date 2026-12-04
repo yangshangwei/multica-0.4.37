@@ -1423,10 +1423,43 @@
   },
   "desktop": {
     "tabs": {
+      "appearance": "Appearance",
       "daemon": "Daemon",
       "updates": "Updates",
       "server": "Server connection",
       "behavior": "Behavior"
+    },
+    "appearance": {
+      "description": "Choose the look of this desktop app. Changes apply to all of its windows.",
+      "mode": "Color mode",
+      "mode_hint": "Light, dark, or follow your system. Your skin stays the same.",
+      "skin": "Skin",
+      "skin_hint": "Choose a preset. Each skin supports both light and dark mode.",
+      "glass_hint": "Glass uses a translucent title bar and sidebar within the app. Content stays opaque; reduced transparency uses solid surfaces. It does not show the desktop behind the window.",
+      "save_failed": "Could not save the skin. Select a skin to try again.",
+      "mode_save_failed": "Appearance could not be saved. Please try again.",
+      "skins": {
+        "graphite": {
+          "name": "Graphite",
+          "description": "Cool gray, charcoal, and crisp layers."
+        },
+        "paper": {
+          "name": "Paper",
+          "description": "Warm paper tones and terracotta accents."
+        },
+        "grove": {
+          "name": "Grove",
+          "description": "Natural greens and a distinct forest sidebar."
+        },
+        "nord": {
+          "name": "Nord",
+          "description": "Blue gray, mist white, and quiet ice blue."
+        },
+        "glass": {
+          "name": "Glass",
+          "description": "A translucent frame around clear content."
+        }
+      }
     },
     "daemon": {
       "title": "Daemon",

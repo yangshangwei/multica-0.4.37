@@ -14,6 +14,7 @@ vi.mock("./daemon-settings-tab", () => ({ DaemonSettingsTab: () => null }));
 vi.mock("./updates-settings-tab", () => ({ UpdatesSettingsTab: () => null }));
 vi.mock("./runtime-config-settings-tab", () => ({ RuntimeConfigSettingsTab: () => null }));
 vi.mock("./desktop-behavior-settings-tab", () => ({ DesktopBehaviorSettingsTab: () => null }));
+vi.mock("./appearance-settings-tab", () => ({ AppearanceSettingsTab: () => null }));
 
 import { DesktopSettingsRoute } from "./desktop-settings-route";
 
@@ -25,10 +26,10 @@ afterEach(() => {
 
 describe("DesktopSettingsRoute", () => {
   it.each([
-    ["macos", ["daemon", "server", "updates"]],
-    ["windows", ["daemon", "server", "updates", "behavior"]],
-    ["linux", ["daemon", "server", "updates", "behavior"]],
-    ["unknown", ["daemon", "server", "updates"]],
+    ["macos", ["appearance", "daemon", "server", "updates"]],
+    ["windows", ["appearance", "daemon", "server", "updates", "behavior"]],
+    ["linux", ["appearance", "daemon", "server", "updates", "behavior"]],
+    ["unknown", ["appearance", "daemon", "server", "updates"]],
   ])("registers only the settings supported by %s", (os, expectedTabs) => {
     vi.stubGlobal("desktopAPI", { appInfo: { os, version: "0.1.0" } });
 
@@ -43,9 +44,9 @@ describe("DesktopSettingsRoute", () => {
   });
 
   it.each([
-    ["en", "Server connection"],
-    ["zh-Hans", "服务器连接"],
-  ] as const)("names the server destination clearly in %s", (locale, label) => {
+    ["en", "Server connection", "Appearance"],
+    ["zh-Hans", "服务器连接", "外观"],
+  ] as const)("localizes desktop destinations in %s", (locale, label, appearanceLabel) => {
     vi.stubGlobal("desktopAPI", { appInfo: { os: "macos", version: "0.1.0" } });
 
     render(
@@ -56,5 +57,6 @@ describe("DesktopSettingsRoute", () => {
 
     const props = settingsPage.mock.lastCall?.[0];
     expect(props?.extraDesktopTabs?.find((tab) => tab.value === "server")?.label).toBe(label);
+    expect(props?.extraDesktopTabs?.find((tab) => tab.value === "appearance")?.label).toBe(appearanceLabel);
   });
 });

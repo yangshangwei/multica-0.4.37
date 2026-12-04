@@ -1,3 +1,4 @@
+import { APPEARANCE_CHANNELS, type AppearanceAPI, type AppearanceSnapshot } from "../shared/appearance";
 import type { DaemonReauthResult } from "../shared/daemon-types";
 import type { InstallationMetadataProof } from "../shared/managed-installation";
 import { contextBridge, ipcRenderer } from "electron";
@@ -124,7 +125,19 @@ function subscribeToMainRendererChannel<T>(
   };
 }
 
+const appearance: AppearanceAPI = {
+  get: () => ipcRenderer.sendSync(APPEARANCE_CHANNELS.get),
+  initialize: (legacy) => ipcRenderer.sendSync(APPEARANCE_CHANNELS.initialize, legacy),
+  set: (patch) => ipcRenderer.invoke(APPEARANCE_CHANNELS.set, patch),
+  onChanged: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: AppearanceSnapshot) => callback(snapshot);
+    ipcRenderer.on(APPEARANCE_CHANNELS.changed, handler);
+    return () => ipcRenderer.removeListener(APPEARANCE_CHANNELS.changed, handler);
+  },
+};
+
 const desktopAPI = {
+  appearance,
   /** App version + normalized OS. Read once at preload time so the renderer
    *  can use it synchronously when initializing the API client. */
   appInfo,

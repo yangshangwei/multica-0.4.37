@@ -13,7 +13,7 @@ import { useWorkspaceList } from "@multica/core/workspace";
 import { api } from "@multica/core/api";
 import { useHasOnboarded } from "@multica/core/paths";
 import { setCurrentWorkspace } from "@multica/core/platform";
-import { ThemeProvider } from "@multica/ui/components/common/theme-provider";
+import { DesktopAppearanceProvider } from "./platform/desktop-appearance-provider";
 import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 import { Toaster } from "@multica/ui/components/ui/sonner";
 import { DesktopLoginPage } from "./pages/login";
@@ -500,7 +500,7 @@ export default function App() {
   }, [localeAdapter, locale]);
 
   return (
-    <ThemeProvider>
+    <DesktopAppearanceProvider locale={locale}>
       <UpdateNotificationNavigationProvider>
       {runtimeConfigResult.ok ? (
         <CoreProvider
@@ -542,6 +542,6 @@ export default function App() {
       <Toaster />
       {windowContext.kind === "main" && <UpdateNotification locale={locale} />}
       </UpdateNotificationNavigationProvider>
-    </ThemeProvider>
+    </DesktopAppearanceProvider>
   );
 }

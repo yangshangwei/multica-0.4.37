@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Multica</title>
+    <script>
+      // Apply native appearance before styles/modules can paint an empty page.
+      // The one-time legacy read preserves the existing desktop color choice.
+      let legacyTheme;
+      try { legacyTheme = localStorage.getItem("theme"); } catch {}
+      const appearance = window.desktopAPI.appearance.initialize(legacyTheme);
+      const root = document.documentElement;
+      root.dataset.desktopSkin = appearance.skin;
+      root.classList.add(appearance.resolvedTheme);
+      root.style.colorScheme = appearance.resolvedTheme;
+      root.style.backgroundColor = appearance.backgroundColor;
+    </script>
   </head>
   <body class="h-full overflow-hidden antialiased font-sans">
     <div id="root" class="h-full"></div>
