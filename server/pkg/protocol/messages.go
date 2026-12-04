@@ -51,6 +51,11 @@ const (
 	// synchronous restore — a client without this capability would silently
 	// drop the user's prompt, and keeps the legacy synchronous restore instead.
 	AppCapabilityChatDraftRestoreV1 = "chat-draft-restore-v1"
+
+	// AppCapabilityCollaborationDiscussionActivityV1 is advertised through
+	// X-Client-Capabilities by clients that can read discussion activity kinds.
+	// Older clients retain the generic event shape their closed enums accept.
+	AppCapabilityCollaborationDiscussionActivityV1 = "collaboration-discussion-activity-v1"
 )
 
 // ChatQuickAction is a server-validated follow-up attached to one assistant
