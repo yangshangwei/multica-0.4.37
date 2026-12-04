@@ -10,6 +10,8 @@ The shared create panels in `packages/views/modals/` expose text-only AI assista
 - Use the existing live upload gate: an in-flight placeholder is deliberately absent from serialized Markdown and would be lost by replacement.
 - Cancel on unmount; reset between continuous creations and mode changes. Match response ownership by AbortController identity, not only an isPending flag.
 - The real-editor regression in `issue-description-assist-editor.test.tsx` covers file cards, mentions, code and focus; do not replace it with an always-successful editor stub.
+- Deferred restoration must recheck ownership at the actual animation frame. Assistant adoption uses `ContentEditor.focus({ ifFocusUnchanged: true })`: capture the active element, then focus the live ProseMirror view only if it is unchanged. Calling Tiptap focus inside a guarded outer frame queues another unguarded frame and reintroduces the race. Ordinary explicit focus retains its existing behavior.
+- Manual and agent create reveal callbacks must also check that the description content still contains the active element inside their layout frame before changing `scrollTop`. A user who moves to a clarification answer or title retains both focus and scroll position. Test the held-frame answer/title cases plus the control that still restores the editor; do not replace these with browser sleeps or retries.
 
 ## API contract
 

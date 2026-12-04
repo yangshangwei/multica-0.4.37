@@ -100,6 +100,97 @@ if [ "$(cat "$out")" != "[]" ]; then
   fail "list --json on an empty registry = $(cat "$out"), want []"
 fi
 
+# Exercise the real startup/read selectors with several records for one checkout.
+# Stub only service boundaries: no database, listener or developer config is used.
+selection_root="$tmp_dir/selection"
+mkdir -p "$selection_root/checkout/scripts" "$selection_root/other-checkout"
+cp "$root_dir/scripts/local-env.sh" "$selection_root/checkout/scripts/local-env.sh"
+cat > "$selection_root/checkout/config.env" <<'EOF'
+PORT=18981
+FRONTEND_PORT=13901
+POSTGRES_DB=multica_selector_new
+DATABASE_URL=postgres://fixture:fixture@127.0.0.1:5432/multica_selector_new
+MULTICA_DEV_VERIFICATION_CODE=888888
+EOF
+selection_probe="$selection_root/probe.sh"
+cat > "$selection_probe" <<'EOF'
+set -euo pipefail
+source "$1/scripts/dev-env.sh"
+REPO_ROOT=$2
+ENV_FILE="$REPO_ROOT/config.env"
+DEV_TMPDIR="$REPO_ROOT/tmp"
+# This fixture owns PORT; local-env.sh otherwise gives inherited aliases priority.
+# In particular, make check exports BACKEND_PORT for its separate allocation.
+unset BACKEND_PORT API_PORT SERVER_PORT
+shift 2
+cmd_gc() { :; }
+port_free() { return 0; }
+allocate_offset() { printf 901; }
+ensure_database() { printf '%s|%s|%s|%s\n' "$NAME" "$BACKEND_PORT" "$FRONTEND_PORT" "$DB_NAME" > "$REPO_ROOT/selected"; }
+migrate_database() { :; }
+start_api() { :; }
+print_handoff() { :; }
+if [ "${1:-}" = read ]; then
+  shift
+  resolve_env_for_read "${1:-}"
+  printf '%s\n' "$NAME"
+else
+  cmd_up --components api "$@"
+fi
+EOF
+original_dev_home="$MULTICA_DEV_HOME"
+export MULTICA_DEV_HOME="$selection_root/dev"
+write_manifest alpha "$selection_root/checkout" 71
+write_manifest zeta "$selection_root/checkout" 72
+write_manifest foreign "$selection_root/other-checkout" 73
+cp "$MULTICA_DEV_HOME/envs/alpha/manifest.env" "$selection_root/alpha.before"
+cp "$MULTICA_DEV_HOME/envs/foreign/manifest.env" "$selection_root/foreign.before"
+
+bash "$selection_probe" "$root_dir" "$selection_root/checkout" --name zeta > "$out" 2>&1 \
+  || { cat "$out"; fail "explicit startup could not select its named environment"; }
+[ "$(cat "$selection_root/checkout/selected")" = 'zeta|18152|13072|multica_dev_env_test_72' ] \
+  || fail "explicit startup selected another same-directory allocation"
+cmp "$selection_root/alpha.before" "$MULTICA_DEV_HOME/envs/alpha/manifest.env" \
+  || fail "named startup modified the other allocation"
+
+for selection_args in read '' '--name foreign'; do
+  rm -f "$selection_root/checkout/selected"
+  cp "$selection_root/checkout/config.env" "$selection_root/config.before"
+  status=0
+  # Word splitting here deliberately supplies the three CLI argument cases.
+  bash "$selection_probe" "$root_dir" "$selection_root/checkout" $selection_args > "$out" 2>&1 || status=$?
+  [ "$status" -ne 0 ] || fail "unsafe environment selection succeeded: $selection_args"
+  [ ! -e "$selection_root/checkout/selected" ] || fail "unsafe selection reached database setup"
+  cmp "$selection_root/config.before" "$selection_root/checkout/config.env" \
+    || fail "unsafe selection changed source configuration"
+  if [ "$selection_args" = '--name foreign' ]; then
+    require_contains "$out" 'different directory'
+  else
+    require_contains "$out" 'Multiple environments'
+    require_contains "$out" 'alpha'
+    require_contains "$out" 'zeta'
+    require_contains "$out" 'explicit'
+  fi
+done
+cmp "$selection_root/foreign.before" "$MULTICA_DEV_HOME/envs/foreign/manifest.env" \
+  || fail "foreign startup modified the other checkout's record"
+
+BACKEND_PORT=19999 API_PORT=19998 SERVER_PORT=19997 \
+  bash "$selection_probe" "$root_dir" "$selection_root/checkout" --name new > "$out" 2>&1 \
+  || { cat "$out"; fail "a new explicit name could not allocate independently"; }
+[ "$(cat "$selection_root/checkout/selected")" = 'new|18981|13901|multica_selector_new' ] \
+  || fail "a new explicit name reused an existing allocation"
+[ "$(bash "$selection_probe" "$root_dir" "$selection_root/checkout" read zeta)" = zeta ] \
+  || fail "named read did not select the exact allocation"
+rm -rf "$MULTICA_DEV_HOME/envs/alpha" "$MULTICA_DEV_HOME/envs/new"
+[ "$(bash "$selection_probe" "$root_dir" "$selection_root/checkout" read)" = zeta ] \
+  || fail "unique same-directory read stopped working"
+bash "$selection_probe" "$root_dir" "$selection_root/checkout" > "$out" 2>&1 \
+  || { cat "$out"; fail "unique same-directory startup stopped working"; }
+[ "$(cat "$selection_root/checkout/selected")" = 'zeta|18152|13072|multica_dev_env_test_72' ] \
+  || fail "unique same-directory startup changed the allocation"
+export MULTICA_DEV_HOME="$original_dev_home"
+
 # ---------------------------------------------------------------------------
 # Manifest serialization and user-provided names are safe. A manifest is
 # sourced by Bash, so values must be shell-escaped and a name must never be

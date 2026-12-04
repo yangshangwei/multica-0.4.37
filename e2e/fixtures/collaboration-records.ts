@@ -135,7 +135,10 @@ export function recordedAccountPath(fixture: CollaborationRecordFixture, withRun
 
 export async function detachRecordedChild(page: Page) {
   await page.getByRole("button", { name: "Issue actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Relations", exact: true }).hover();
+  const relations = page.getByRole("menuitem", { name: "Relations", exact: true });
+  // Keyboard opening does not depend on native-window pointer ownership.
+  await relations.press("ArrowRight");
+  await expect(relations).toHaveAttribute("aria-expanded", "true");
   const removeParent = page.getByRole("menuitem", { name: "Remove parent issue", exact: true });
   await expect(removeParent).toBeVisible();
   await removeParent.click();
@@ -143,7 +146,9 @@ export async function detachRecordedChild(page: Page) {
 
 export async function attachRecordedChild(page: Page, fixture: CollaborationRecordFixture) {
   await page.getByRole("button", { name: "Issue actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Relations", exact: true }).hover();
+  const relations = page.getByRole("menuitem", { name: "Relations", exact: true });
+  await relations.press("ArrowRight");
+  await expect(relations).toHaveAttribute("aria-expanded", "true");
   const setParent = page.getByRole("menuitem", { name: "Set parent issue...", exact: true });
   await expect(setParent).toBeVisible();
   await setParent.click();

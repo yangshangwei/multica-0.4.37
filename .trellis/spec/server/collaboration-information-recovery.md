@@ -148,3 +148,26 @@ contracts and keep original failures alongside later complete rounds.
 Wrong: match a response to the nearest request by timestamp or extend closed v1
 history records with presentation fields. Correct: use the separate exchange
 endpoint, exact consumed-request relationship and bounded referenced accounts.
+
+## Request-bound discussion replies
+
+Migration 895 adds nullable `comment.information_request_id` without a foreign key
+or index. The collaboration create-comment input may supply the exact information
+request handoff. Validate that it belongs to the same issue/workspace and that its
+request provenance is readable; a return handoff, missing record, foreign issue or
+unavailable request is not a valid parent question. Returned historical requests
+remain valid discussion targets. Replies to comments inherit their association;
+an explicitly different request is rejected. Never accept a handoff as `parent_id`.
+
+The ordinary comment transaction remains authoritative for permissions, attachments,
+notifications, revisions and immutable request receipts. A comment does not consume
+the active information request or change task handler/status. Only the existing
+formal return workflow does so. List, Recall and individual comment views expose
+the optional association, and a successful create/replay receipt echoes it. Keep
+unbound JSON fields omitted and preserve pre-upgrade idempotency hashes. Generated
+raw comment JSON hides the reserved field; collaboration views project it explicitly.
+
+Coverage: `collaboration_comment_information_test.go` exercises independent rounds,
+parent inheritance/conflict, historical replies, unchanged workflow, invalid/foreign
+bindings, view projections, replay and old hashes. Apply migration 895 before running
+the updated server against an existing database; UI-only deployment is insufficient.

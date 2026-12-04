@@ -58,6 +58,19 @@ describe("comment Agent author summaries", () => {
 });
 
 describe("private collaboration content boundaries", () => {
+  it("retains an exact information request binding while accepting older ordinary comments", () => {
+    expect(parseCollaborationComment(comment)).not.toHaveProperty("information_request_id");
+    expect(parseCollaborationComment({ ...comment, information_request_id: null })?.information_request_id).toBeNull();
+    const requestId = "ABCDEFAB-0000-4000-8000-000000000004";
+    const wire = { ...comment, information_request_id: requestId };
+    expect(parseCollaborationComment(wire)?.information_request_id).toBe(requestId.toLowerCase());
+    expect(parseCollaborationComments({ issue_id: comment.issue_id, items: [wire], next_cursor: null })?.items[0]?.information_request_id)
+      .toBe(requestId.toLowerCase());
+    for (const invalid of ["", "invalid", "00000000-0000-0000-0000-000000000000", 42, {}]) {
+      expect(parseCollaborationComment({ ...comment, information_request_id: invalid })).toBeNull();
+    }
+  });
+
   it("keeps legacy completeness unknown and validates budgeted placeholders without inventing admission", () => {
     const legacy = { issue_id: id(3), items: [comment], next_cursor: null };
     expect(parseCollaborationComments(legacy)?.total).toBeUndefined();

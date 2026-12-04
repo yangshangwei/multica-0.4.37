@@ -15,23 +15,24 @@ const createCollaborationComment = `-- name: CreateCollaborationComment :one
 WITH source AS (
     UPDATE issue SET updated_at = now(), revision = revision + 1,
         last_activity_at = GREATEST(COALESCE(last_activity_at, updated_at), now())
-    WHERE id = $5::uuid AND workspace_id = $6::uuid
+    WHERE id = $6::uuid AND workspace_id = $7::uuid
     RETURNING id, workspace_id
 )
-INSERT INTO comment (id, issue_id, workspace_id, author_type, author_id, content, type, parent_id, dispatch_eligible)
+INSERT INTO comment (id, issue_id, workspace_id, author_type, author_id, content, type, parent_id, dispatch_eligible, information_request_id)
 SELECT $1::uuid, source.id, source.workspace_id, 'member',
-       $2::uuid, $3::text, 'comment', $4::uuid, false
+       $2::uuid, $3::text, 'comment', $4::uuid, false, $5::uuid
 FROM source
-RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at
+RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
 type CreateCollaborationCommentParams struct {
-	CommentID   pgtype.UUID `json:"comment_id"`
-	AuthorID    pgtype.UUID `json:"author_id"`
-	Content     string      `json:"content"`
-	ParentID    pgtype.UUID `json:"parent_id"`
-	IssueID     pgtype.UUID `json:"issue_id"`
-	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	CommentID            pgtype.UUID `json:"comment_id"`
+	AuthorID             pgtype.UUID `json:"author_id"`
+	Content              string      `json:"content"`
+	ParentID             pgtype.UUID `json:"parent_id"`
+	InformationRequestID pgtype.UUID `json:"information_request_id"`
+	IssueID              pgtype.UUID `json:"issue_id"`
+	WorkspaceID          pgtype.UUID `json:"workspace_id"`
 }
 
 // All content writers hold the source issue lock and current actor authority.
@@ -42,6 +43,7 @@ func (q *Queries) CreateCollaborationComment(ctx context.Context, arg CreateColl
 		arg.AuthorID,
 		arg.Content,
 		arg.ParentID,
+		arg.InformationRequestID,
 		arg.IssueID,
 		arg.WorkspaceID,
 	)
@@ -66,6 +68,7 @@ func (q *Queries) CreateCollaborationComment(ctx context.Context, arg CreateColl
 		&i.Revision,
 		&i.DispatchEligible,
 		&i.DeletedAt,
+		&i.InformationRequestID,
 	)
 	return i, err
 }
@@ -115,7 +118,7 @@ WHERE id = $1::uuid AND issue_id = $2::uuid
   AND workspace_id = $3::uuid AND author_type = 'member'
   AND author_id = $4::uuid AND revision = $5::bigint
   AND deleted_at IS NULL
-RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at
+RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
 type DeleteCollaborationCommentParams struct {
@@ -155,6 +158,7 @@ func (q *Queries) DeleteCollaborationComment(ctx context.Context, arg DeleteColl
 		&i.Revision,
 		&i.DispatchEligible,
 		&i.DeletedAt,
+		&i.InformationRequestID,
 	)
 	return i, err
 }
@@ -166,7 +170,7 @@ WHERE id = $2::uuid AND issue_id = $3::uuid
   AND workspace_id = $4::uuid AND author_type = 'member'
   AND author_id = $5::uuid AND revision = $6::bigint
   AND deleted_at IS NULL
-RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at
+RETURNING id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id
 `
 
 type EditCollaborationCommentParams struct {
@@ -208,12 +212,13 @@ func (q *Queries) EditCollaborationComment(ctx context.Context, arg EditCollabor
 		&i.Revision,
 		&i.DispatchEligible,
 		&i.DeletedAt,
+		&i.InformationRequestID,
 	)
 	return i, err
 }
 
 const getCollaborationComment = `-- name: GetCollaborationComment :one
-SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at FROM comment
+SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id FROM comment
 WHERE id = $1::uuid AND issue_id = $2::uuid
   AND workspace_id = $3::uuid
 `
@@ -247,6 +252,7 @@ func (q *Queries) GetCollaborationComment(ctx context.Context, arg GetCollaborat
 		&i.Revision,
 		&i.DispatchEligible,
 		&i.DeletedAt,
+		&i.InformationRequestID,
 	)
 	return i, err
 }
@@ -294,7 +300,7 @@ func (q *Queries) ListCollaborationCommentHistory(ctx context.Context, arg ListC
 }
 
 const listCollaborationComments = `-- name: ListCollaborationComments :many
-SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at FROM comment
+SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id FROM comment
 WHERE issue_id = $1::uuid AND workspace_id = $2::uuid
   AND ($3::timestamptz IS NULL
        OR (created_at, id) < ($3::timestamptz, $4::uuid))
@@ -345,6 +351,7 @@ func (q *Queries) ListCollaborationComments(ctx context.Context, arg ListCollabo
 			&i.Revision,
 			&i.DispatchEligible,
 			&i.DeletedAt,
+			&i.InformationRequestID,
 		); err != nil {
 			return nil, err
 		}

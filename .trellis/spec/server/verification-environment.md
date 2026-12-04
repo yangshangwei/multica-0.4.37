@@ -375,3 +375,17 @@ an external-service failure into an acceptance pass.
 Verify the GitHub error classification/full failed-import tests, module graph
 identity, supported-target source and actual-binary scans, and retain every
 initial tool invocation error separately from corrected runs.
+
+## Bounded subprocess fixtures
+
+A deadline test must avoid unrelated subprocess startup in its protocol fixture.
+The two Qoder reader-drain fixtures receive compact `encoding/json` requests
+whose top-level IDs are nonnegative integers; shell parameter expansion extracts
+that numeric prefix without spawning `sed` for each initialization/session/prompt
+frame. Keep the original 25ms drain grace, three-second result deadline and
+late-output/result assertions. A blocked external parser can fail before the
+reader-drain path even starts, so inspect protocol milestones before treating
+its timeout message as a production drain failure. Retain controlled red/green
+records and verify the complete Agent package with the normal race/parallel
+settings. A reproduced dependency failure does not prove the exact OS cause of
+a historical timeout whose stage timings were not captured.

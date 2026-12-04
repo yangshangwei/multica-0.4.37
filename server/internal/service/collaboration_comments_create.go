@@ -23,7 +23,8 @@ func (s *CollaborationService) CreateComment(ctx context.Context, p Collaboratio
 		if p.TestSubject != nil || len(p.TargetVersions) != 0 || len(p.SuppressedTargetIDs) != 0 {
 			return t.result(collaborationAIRemoved, http.StatusGone), nil
 		}
-		if err := validateCollaborationCommentParent(ctx, t.q, t.access, p.ParentID); err != nil {
+		informationRequestID, err := collaborationCommentInformationRequest(ctx, t.q, t.access, p.ParentID, p.InformationRequestID)
+		if err != nil {
 			return CollaborationCommentReceipt{}, err
 		}
 		if _, err := bindCollaborationAttachments(ctx, t.q, p.IssueID, t.access.Issue.WorkspaceID, t.actor, p.DraftID, p.AttachmentIDs, false); err != nil {
@@ -31,12 +32,15 @@ func (s *CollaborationService) CreateComment(ctx context.Context, p Collaboratio
 		}
 		comment, err := t.q.CreateCollaborationComment(ctx, db.CreateCollaborationCommentParams{
 			CommentID: util.MustParseUUID(uuid.NewString()), IssueID: p.IssueID, WorkspaceID: t.access.Issue.WorkspaceID,
-			AuthorID: t.actor, ParentID: p.ParentID, Content: util.SanitizeTextForPostgres(p.Content)})
+			AuthorID: t.actor, ParentID: p.ParentID, InformationRequestID: informationRequestID, Content: util.SanitizeTextForPostgres(p.Content)})
 		if err != nil {
 			return CollaborationCommentReceipt{}, err
 		}
 		receipt := t.result("comment_created", http.StatusCreated)
 		receipt.CommentID, receipt.CommentRevision, receipt.EventID = comment.ID, comment.Revision, util.MustParseUUID(uuid.NewString())
+		if informationRequestID.Valid {
+			receipt.InformationRequestID = &informationRequestID
+		}
 		receipt.AttachmentIDs = slices.Clone(p.AttachmentIDs)
 		if err = recordCollaborationAttachmentReferences(ctx, t.q, "comment", comment.ID, comment.Revision, p.AttachmentIDs); err != nil {
 			return CollaborationCommentReceipt{}, err

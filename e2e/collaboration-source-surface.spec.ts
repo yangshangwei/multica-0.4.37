@@ -114,10 +114,25 @@ test("Web and Electron source list, board, timeline and comments preserve extern
     const statusBefore = await sourceSnapshot(fixture);
     const statusColumns = await cardColumns(current, fixture.shared.title);
     const statusWrites = observeSharedWrites(current, fixture);
+    const pointerTrace = await current.evaluateHandle(() => {
+      const events: unknown[] = [];
+      const record = (event: PointerEvent) => {
+        events.push({ type: event.type, x: event.clientX, y: event.clientY,
+          hits: document.elementsFromPoint(event.clientX, event.clientY).slice(0, 8).map((element) => ({
+            tag: element.tagName, card: element.closest("[data-board-card]")?.textContent,
+            column: element.closest('[data-tab-scroll-root^="board:"]')?.getAttribute("data-tab-scroll-root"),
+          })), live: [...document.querySelectorAll('[role="status"]')].map((element) => element.textContent) });
+      };
+      document.addEventListener("pointermove", record);
+      document.addEventListener("pointerup", record);
+      return { events, stop() { document.removeEventListener("pointermove", record); document.removeEventListener("pointerup", record); } };
+    });
     await dragBoard(current, boardCard(current, fixture.shared.title), statusColumn(current, "In Progress"), async () => {
       expect(statusWrites.writes).toEqual([]);
       expect(await cardColumns(current, fixture.shared.title)).toEqual(statusColumns);
     });
+    await info.attach(`${name}-shared-status-pointer-events`, { contentType: "application/json", body: JSON.stringify(await pointerTrace.evaluate((trace) => { trace.stop(); return trace.events; }), null, 2) });
+    await pointerTrace.dispose();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Change status", exact: true })).toBeVisible();
     await expect(dialog.getByRole("combobox", { name: "Status", exact: true }).locator('[data-slot="select-value"]')).toHaveText("In progress");

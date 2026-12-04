@@ -190,6 +190,22 @@ export async function navigateNative(page: Page, fixture: SourceSurface, path: s
   }
 }
 export async function dragBoard(page: Page, source: Locator, destination: Locator, checkWhileOver?: () => Promise<void>) {
+  const columnId = await destination.getAttribute("data-tab-scroll-root");
+  async function destinationPoint(cardOffset: number) {
+    return destination.evaluate((element, { columnId, cardOffset }) => {
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) throw new Error("Source board drag requires a visible destination");
+      if (!columnId) return { x: rect.x + rect.width / 2, y: rect.y + Math.min(cardOffset, rect.height / 2) };
+      // A status-column drop must hit its empty area. A fixed offset from the
+      // top instead hits a sortable card when this column is populated.
+      const top = Math.max(rect.top, 0);
+      const bottom = Math.min(rect.bottom, window.innerHeight);
+      const cards = [...element.querySelectorAll("[data-board-card]")].map((card) => card.getBoundingClientRect());
+      const y = Math.max(top + 35, ...cards.map((card) => card.bottom + 24));
+      if (y >= bottom - 12) throw new Error(`No visible empty drop area in ${columnId}`);
+      return { x: rect.x + rect.width / 2, y };
+    }, { columnId, cardOffset });
+  }
   await source.scrollIntoViewIfNeeded();
   const from = await source.boundingBox();
   if (!from) throw new Error("Source board drag requires a visible source");
@@ -199,16 +215,14 @@ export async function dragBoard(page: Page, source: Locator, destination: Locato
   // Reveal distant columns only after grabbing the source; scrolling first
   // can put the source offscreen and turn a terminal drop into a local reorder.
   await destination.scrollIntoViewIfNeeded();
-  const to = await destination.boundingBox();
-  if (!to) throw new Error("Source board drag requires a visible destination");
-  await page.mouse.move(to.x + to.width / 2, to.y + Math.min(35, to.height / 2), { steps: 14 });
+  const to = await destinationPoint(35);
+  await page.mouse.move(to.x, to.y, { steps: 14 });
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   // An ordinary card moves optimistically and can become the pointer's new
   // collision target during drag-over. Re-sample the actual destination after
   // layout settles before releasing so the drop observes the current column.
-  const settled = await destination.boundingBox();
-  if (!settled) throw new Error("Source board destination disappeared during drag");
-  await page.mouse.move(settled.x + settled.width / 2 + 1, settled.y + Math.min(35, settled.height / 2) + 1, { steps: 2 });
+  const settled = await destinationPoint(35);
+  await page.mouse.move(settled.x + 1, settled.y + 1, { steps: 2 });
   // Native sorting transforms can still be mid-transition. Complete the
   // user pointer path at the current destination rather than the stale box.
   await page.evaluate(async () => {
@@ -216,10 +230,14 @@ export async function dragBoard(page: Page, source: Locator, destination: Locato
     await Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
       .map((animation) => animation.finished.catch(() => undefined)));
   });
-  const final = await destination.boundingBox();
-  if (!final) throw new Error("Source board destination disappeared before drop");
-  await page.mouse.move(final.x + final.width / 2, final.y + Math.min(60, final.height / 2), { steps: 2 });
+  const final = await destinationPoint(60);
+  await page.mouse.move(final.x, final.y, { steps: 2 });
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  if (columnId) {
+    const hit = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y)
+      .find((element) => element.closest('[data-tab-scroll-root^="board:"]'))?.closest('[data-tab-scroll-root^="board:"]')?.getAttribute("data-tab-scroll-root"), final);
+    expect(hit).toBe(columnId);
+  }
   await checkWhileOver?.();
   await page.mouse.up();
 }

@@ -17,6 +17,15 @@ Apply when changing the private bridge from a human collaboration handler to an 
 
 Only the authenticated current active human handler can read/create their association while the collaboration is in backlog/todo/in_progress, without a pending information request or delivery. Reverse reads additionally require ordinary target access. Never put mappings in shared events, ordinary issue payloads, prompts or participant projections.
 
+Reverse lookup rechecks ordinary issue existence and current target membership in
+the same read snapshot before looking for the viewer's mapping. An authorized
+viewer with no personal mapping receives HTTP 200 with JSON `null`, including
+when another target member owns a mapping. These two cases must be identical so
+ordinary issue rendering neither logs expected 404 failures nor reveals another
+person's association. Missing ordinary issues, nonmembers, machine callers and
+lost source authority retain hidden-resource refusals. Core accepts null as a
+valid response while rejecting malformed non-null references.
+
 Creation locks the actor, sorted distinct workspaces, status catalogs/iteration fences and collaboration issue before rechecking authority. Ordinary `CreateInTx` and mapping insertion share one transaction. Only a successful first commit publishes and invokes ordinary assignment enqueue. Replay and recovery never enqueue. A lost commit acknowledgment can retain an ordinary issue with no execution; use ordinary retry rather than recreating it.
 
 POST contains explicit target workspace/Agent, final title/description/status/priority, `allow_duplicate`, `request_id` and all four authority observations. Reject unknown fields. Limit title to 1024 UTF-8 bytes, description to 1 MiB and encoded body to 2 MiB; client validation occurs before retaining an immutable request. Same request and normalized input replay; changed input conflicts. A different request cannot replace the actor's existing association.
@@ -31,7 +40,8 @@ Transfers carry selected plain text and explicit ordinary links, never source co
 
 | Condition | Result |
 | --- | --- |
-| Former handler, initiator-only, target-only member, machine caller | Hidden resource response; no private target/source identifiers |
+| Former handler, initiator-only, machine caller | Hidden resource response; no private target/source identifiers |
+| Reverse lookup by an authorized target member with no own mapping | 200 JSON `null`; no source identifiers or other members' mapping existence |
 | Exact retry | 200, original reference, no publish/enqueue |
 | First successful creation | 201, one ordinary issue + one mapping |
 | Same key, changed input | 409 `idempotency_conflict` |

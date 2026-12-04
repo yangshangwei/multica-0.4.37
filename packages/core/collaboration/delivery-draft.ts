@@ -24,10 +24,12 @@ const formSchema = z.strictObject({
   pendingAttachmentDeletions: z.array(z.strictObject({ id: uuid, name: z.string().min(1).max(1024) })).max(32)
     .refine((files) => new Set(files.map((file) => file.id)).size === files.length).optional(),
   parentCommentId: uuid.nullable().optional(),
+  informationRequestId: uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000").nullable().optional(),
   // A mutable form retains an unfinished numeric value; immutable requests
   // still use the stricter creation schema before any transport begins.
   initialFields: CollaborationCreationFieldsSchema.safeExtend({ stage: z.number().nullable().optional() }).optional(),
 }).refine((form) => (form.purpose === "creation") === (form.scope.context.kind === "creation") && (form.parentCommentId == null || form.purpose === "comment") &&
+  (form.informationRequestId == null || form.purpose === "comment") &&
   (form.basis === undefined || form.purpose === "result") && (form.sourceCommentId == null || form.purpose === "result") &&
   (form.personalWorkTransferIds === undefined || form.purpose === "result") &&
   (form.legacyKnowledgeExcluded === undefined || form.purpose === "creation"));
@@ -150,8 +152,9 @@ export function clearCollaborationCreationDrafts(scope: { server: string; userId
   notify();
 }
 
-export function newCollaborationDeliveryForm(scope: CollaborationDeliveryScope, purpose: CollaborationDeliveryForm["purpose"]): CollaborationDeliveryForm {
+export function newCollaborationDeliveryForm(scope: CollaborationDeliveryScope, purpose: CollaborationDeliveryForm["purpose"], selection?: { informationRequestId: string | null }): CollaborationDeliveryForm {
   return CollaborationDeliveryFormSchema.parse({ scope: { server: scope.server, userId: scope.userId, context: scope.context }, purpose, kind: "form", draftId: crypto.randomUUID(), createdAt: Date.now(),
     title: "", content: "", recipientQuery: "", recipient: null, selectedAttachmentIds: [],
+    ...(selection?.informationRequestId != null ? { informationRequestId: selection.informationRequestId } : {}),
     ...(purpose === "result" ? { basis: "", sourceCommentId: null } : {}) });
 }

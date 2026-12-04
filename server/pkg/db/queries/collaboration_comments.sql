@@ -7,9 +7,9 @@ WITH source AS (
     WHERE id = sqlc.arg(issue_id)::uuid AND workspace_id = sqlc.arg(workspace_id)::uuid
     RETURNING id, workspace_id
 )
-INSERT INTO comment (id, issue_id, workspace_id, author_type, author_id, content, type, parent_id, dispatch_eligible)
+INSERT INTO comment (id, issue_id, workspace_id, author_type, author_id, content, type, parent_id, dispatch_eligible, information_request_id)
 SELECT sqlc.arg(comment_id)::uuid, source.id, source.workspace_id, 'member',
-       sqlc.arg(author_id)::uuid, sqlc.arg(content)::text, 'comment', sqlc.narg(parent_id)::uuid, false
+       sqlc.arg(author_id)::uuid, sqlc.arg(content)::text, 'comment', sqlc.narg(parent_id)::uuid, false, sqlc.narg(information_request_id)::uuid
 FROM source
 RETURNING *;
 

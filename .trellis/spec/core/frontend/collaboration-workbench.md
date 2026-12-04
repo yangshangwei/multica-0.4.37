@@ -372,3 +372,20 @@ so handoff requests cannot consume the ordered records-pagination queue. Keep
 the actual handoff child/query boundary exercised; its dedicated suite owns the
 full matrix. Adding an independent query must not turn a later-page denial into
 an earlier, unrelated response.
+
+
+## Information Q&A reply ownership
+
+Comment input/read/receipt optionally carries `information_request_id`; absent/null
+means ordinary discussion. Explicitly bound create/recovery requires the receipt
+to echo the same request ID before retiring its original draft. An older server
+silently ignoring an additive field must not turn a Q&A reply into a successful
+ordinary comment. Keep ordinary request payloads unchanged when the field is absent.
+
+Persist `informationRequestId` on comment delivery forms. Select forms by purpose
+and exact request (default null), while uploads and retirement stay keyed by draftId.
+Multiple question drafts and ordinary discussion coexist without moving text,
+attachments or parent selection. Per-composer pending retries filter the frozen
+request association; corrupt storage remains a global blocking error. A reset
+retains the selected question identity. Canonical coverage lives in content-schema,
+comment, delivery-form and delivery tests.

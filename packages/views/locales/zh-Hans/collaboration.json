@@ -123,6 +123,32 @@
       "description": "尚未提交的接收人、说明和解除信息将被清除。",
       "continue": "继续编辑",
       "confirm": "放弃并关闭"
+    },
+    "threads": {
+      "title": "补充信息问答",
+      "topic": "补充信息 · {{question}}",
+      "fallbackTopic": "补充信息",
+      "replied": "已回复",
+      "ended": "本轮已结束",
+      "waiting": "等待 {{name}} 补充",
+      "needsYou": "待你回复",
+      "view": "查看问答",
+      "viewReply": "查看回复",
+      "reply": "回复",
+      "replyLabel": "回复到此问答",
+      "replyHint": "发送回复仅继续沟通，不会交回任务。",
+      "history": "查看本轮流转",
+      "handBack": "提交补充并交回 {{name}}",
+      "formalReply": "已提交补充",
+      "more": "加载更早的问答",
+      "partial": "可能还有更早的讨论，请在下方继续加载。",
+      "ordinary": "普通讨论",
+      "empty": "暂无补充信息问答。",
+      "all": "全部",
+      "filter": "补充信息",
+      "threadOnly": "回复始终保留在这个问题下面。",
+      "restoredDraft": "有未发送回复",
+      "loading": "正在加载问答..."
     }
   },
   "auxiliary": {

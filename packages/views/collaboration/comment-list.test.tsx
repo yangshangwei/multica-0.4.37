@@ -7,7 +7,7 @@ import { ApiClient, setApiInstance } from "@multica/core/api";
 import { collaborationScope, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationCommentChange, prepareCollaborationDiscussion, saveCollaborationDraft } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
-import { CollaborationCommentList } from "./comment-list";
+import { CollaborationCommentList, CollaborationInformationReplies } from "./comment-list";
 
 const actor = "00000000-0000-4000-8000-000000000001";
 const commentId = "00000000-0000-4000-8000-000000000002";
@@ -520,4 +520,16 @@ it("keeps visible replies open when an older page loads their resolved root", ()
   expect(row(replyId)).toBeVisible();
   expect(foldButton()).toHaveAttribute("aria-expanded", "true");
   expect(within(row(replyId)).queryByRole("link", { name: "View parent comment" })).toBeNull();
+});
+
+it("orders formal and ordinary information replies by their actual instant, preserving sub-millisecond precision", () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn()));
+  const before = { ...comment, content: "Earlier answer", created_at: "2026-12-04T13:24:00.000001+08:00" };
+  const after = { ...comment, id: eventId, content: "Later follow-up", created_at: "2026-12-04T05:24:00.000003Z" };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationInformationReplies scope={collaborationScope(actor)} issue={issue}
+    comments={[after, before]} onReply={vi.fn()} response={{ id: "formal-return", createdAt: "2026-12-04T05:24:00.000002Z", content: <p>Formal information return</p> }} /></QueryClientProvider>);
+  const items = screen.getAllByRole("listitem");
+  expect(items.map(item => ["Earlier answer", "Formal information return", "Later follow-up"].find(text => item.textContent?.includes(text))))
+    .toEqual(["Earlier answer", "Formal information return", "Later follow-up"]);
 });

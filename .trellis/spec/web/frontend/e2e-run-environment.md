@@ -66,6 +66,48 @@ Password administration requires its own production-Web run and synthetic actors
 Give independent specs distinct administrator accounts so login/reauth limits
 remain active without one shared fixture exhausting the account budget.
 
+### Exact allocation selection and database fixture identity
+
+1. **Scope:** repeated verification allocations for one checkout, and fixtures that
+   write directly to an explicitly recorded test database.
+2. **Signatures:** `make up ARGS="--name <allocation>"`, `resolve_env_for_read(name)`,
+   `env_name_for_dir(dir)`, and `prepare_check_environment(source_env)`.
+3. **Contract:** an explicit name selects exactly that manifest only when its
+   directory matches this checkout. A new explicit name allocates independently.
+   Without a name, zero matches allow creation and one match allows reuse;
+   multiple matches fail before configuration or service changes. The generated
+   check environment binds `TASK_DATABASE_NAME`, `POSTGRES_DB`, and the database
+   component of `DATABASE_URL` to its newly allocated API database.
+4. **Errors:** a foreign-directory name or ambiguous directory refuses startup;
+   unknown names refuse read operations. Fixture URL/database mismatch remains
+   a hard failure before any setup write. Never remove the fixture guard.
+5. **Cases:** requesting `zeta` with both `alpha` and `zeta` for the same directory
+   uses `zeta`; unnamed access reports both names. A source environment naming an
+   old task database remains byte-identical while the check copy names its new DB.
+6. **Verification:** `scripts/dev-env.test.sh` drives the real startup/read selector
+   with isolated registry entries and mocked service boundaries;
+   `scripts/check.test.sh` supplies a stale `TASK_DATABASE_NAME`, checks the new
+   binding and source preservation. Actual browser notification tests still
+   prove `SELECT current_database()` against the running API allocation.
+7. **Wrong / correct:** accepting the first same-directory manifest or retaining
+   the source fixture DB name can target another allocation. Select exact named
+   ownership and bind all task database fields before launching children.
+
+The selector regression fixture owns its configuration inputs. Clear inherited
+`BACKEND_PORT`, `API_PORT`, and `SERVER_PORT` in its probe before loading the
+fixture's `PORT`: `local-env.sh` intentionally gives those aliases precedence.
+The new-name case injects conflicting aliases and still asserts the exact name,
+API/Web ports and database. Run this suite both standalone and under the actual
+generated check environment; standalone success previously missed an exported
+`BACKEND_PORT` that changed the fixture allocation. Preserve production alias
+precedence and the original failed run.
+
+Workspace switcher tests locate the button by its accessible name
+`Switch workspace`; the current workspace name is its accessible description.
+Assert that description before and after selection, then retain the destination
+href/URL and subsequent business assertions. Looking up a button by workspace
+name fails before cross-workspace notification behavior is exercised.
+
 ### Native renderer origins in `make check`
 
 1. **Scope:** the default check builds Desktop and serves its renderer on the

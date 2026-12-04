@@ -9,6 +9,7 @@ import { CollaborationTestSubjectSchema } from "./stage-test-subject-schema";
 import { COLLABORATION_NOTIFICATION_VIEWS, type CollaborationNotificationView } from "./notification-view";
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
+const informationRequestId = uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000");
 const timestamp = z.iso.datetime({ offset: true });
 const targetResult = z.object({
   target_id: uuid.nullable(), kind: z.enum(["agent", "squad"]), resource_id: uuid,
@@ -36,6 +37,7 @@ export const CollaborationCommentSchema = z.object({
   id: uuid, issue_id: uuid, author_type: z.string(), author: CollaborationAccountSummarySchema.nullable(),
   author_agent: z.object({ agent_id: uuid, name: z.string() }).nullish().catch(null).transform((value) => value ?? null),
   content: z.string(), type: z.string(), parent_id: uuid.nullable(), comment_revision: positiveVersion,
+  information_request_id: informationRequestId.nullable().optional(),
   attachment_ids: collaborationAttachmentIds.nullish().transform((value) => value ?? []),
   created_at: timestamp, updated_at: timestamp, deleted_at: timestamp.nullable(), resolved_at: timestamp.nullable(),
   resolved_by: CollaborationAccountSummarySchema.nullable(), can_edit: z.boolean(), can_resolve: z.boolean(),
@@ -94,6 +96,7 @@ const commentReceipt = z.object({
   status: z.number().int(), code: z.string().min(1), protocol_version: z.literal(2),
   request_id: uuid.optional(), action: z.string().optional(),
   issue_id: uuid, comment_id: uuid, comment_revision: positiveVersion, event_id: uuid.nullish(), event_seq: positiveVersion.nullish(),
+  information_request_id: informationRequestId.nullable().optional(),
   targets: z.array(targetResult).refine(uniqueTargets),
   attachment_ids: collaborationAttachmentIds.optional(),
 }).refine((value) => {
@@ -121,6 +124,7 @@ export const CollaborationCommentReceiptSchema = z.union([removedCommentReceipt,
 
 export const CollaborationCommentInputSchema = z.object({
   execution_view_version: CollaborationExecutionViewVersionSchema.optional(),
+  information_request_id: informationRequestId.nullable().optional(),
   content: z.string().trim().min(1), parent_id: uuid.nullable(), suppressed_target_ids: z.array(uuid),
   draft_id: uuid.optional(), attachment_ids: collaborationAttachmentIds.optional(),
   expected_lifecycle_epoch: positiveVersion,
