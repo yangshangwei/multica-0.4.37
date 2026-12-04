@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,8 +9,9 @@ import { ApiClient, setApiInstance } from "@multica/core/api";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationDetail } from "./collaboration-detail";
 import type { PersonalWorkResult } from "./personal-work-merge";
+import type { CollaborationInformationActions } from "./workflow";
 
-const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, children: undefined as CollaborationIssue["ordinary_children"] }));
+const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, informationReady: true, children: undefined as CollaborationIssue["ordinary_children"] }));
 const navigation = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), isScopeResume: false, isHistoryTraversal: false, navigationKey: 0, getShareableUrl: (path: string) => `https://detail.example${path}` }));
 const restoreScroll = vi.hoisted(() => vi.fn());
 const client = new QueryClient();
@@ -24,7 +25,14 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork }: { personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null }) => <section data-testid="workflow-mount">{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section> }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information }: { personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section> }));
+// The real protected read and paired rendering are covered in information-panel.test.tsx.
+vi.mock("./information-panel", () => ({ CollaborationInformationPanel: function Panel({ handoffId, navigationKey, onReady }: { handoffId?: string | null; navigationKey?: number; onReady?: (element: HTMLElement | null) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  const ready = state.informationReady;
+  useEffect(() => { if (ready) onReady?.(ref.current); }, [handoffId, navigationKey, onReady, ready]);
+  return handoffId ? <section ref={ref} id={`information-${handoffId}`} data-testid="information-panel" tabIndex={-1}>{handoffId}</section> : null;
+} }));
 // Entry authority, recovery and navigation are covered in personal-work-issue.test.tsx.
 vi.mock("./personal-work-issue", () => ({ PersonalWorkIssueEntry: () => state.personalWork ? <button>Development entry</button> : null }));
 // The detail composition suite isolates its sibling identities; shared-context
@@ -45,7 +53,79 @@ vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Co
   const [value, setValue] = useState("");
   return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
 } }));
-afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.children = undefined; navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+
+it("reveals each exact information target while retaining the same issue draft and restores history without focus replay", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  const first = "00000000-0000-4000-8000-000000000009";
+  const second = "00000000-0000-4000-8000-000000000008";
+  const view = (informationHandoffId: string) => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null, informationHandoffId }} /></section>;
+  const mounted = renderWithI18n(view(first));
+  await waitFor(() => expect(document.getElementById(`information-${first}`)).toHaveFocus());
+  const draft = screen.getByLabelText("Composer draft");
+  await userEvent.type(draft, "Keep this draft");
+  navigation.navigationKey += 1;
+  mounted.rerender(view(second));
+  await waitFor(() => expect(document.getElementById(`information-${second}`)).toHaveFocus());
+  expect(screen.getByLabelText("Composer draft")).toBe(draft);
+  expect(draft).toHaveValue("Keep this draft");
+  draft.focus();
+  navigation.navigationKey += 1;
+  mounted.rerender(view(second));
+  await waitFor(() => expect(document.getElementById(`information-${second}`)).toHaveFocus());
+  draft.focus();
+  navigation.isHistoryTraversal = true;
+  navigation.navigationKey += 1;
+  mounted.rerender(view(first));
+  expect(screen.getByTestId("information-panel")).toHaveTextContent(first);
+  expect(draft).toHaveFocus();
+});
+
+it("closes an open auxiliary drawer before focusing a newly selected information exchange", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  const handoffId = "00000000-0000-4000-8000-000000000009";
+  const view = (informationHandoffId?: string) => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null, informationHandoffId }} /></section>;
+  const mounted = renderWithI18n(view());
+  await userEvent.click(screen.getByRole("button", { name: "Files and reference material" }));
+  expect(screen.getByRole("dialog", { name: "Attachments" })).toBeVisible();
+  navigation.navigationKey += 1;
+  mounted.rerender(view(handoffId));
+  await waitFor(() => expect(document.getElementById(`information-${handoffId}`)).toHaveFocus());
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("waits for the default information panel before restoring an ordinary task history position", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.informationReady = false;
+  state.pending = false;
+  navigation.isHistoryTraversal = true;
+  const view = () => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)}
+    destination={{ view: "participating", issueId: issue.id, commentId: null }} /></section>;
+  const mounted = renderWithI18n(view());
+  expect(restoreScroll).not.toHaveBeenCalled();
+  state.informationReady = true;
+  mounted.rerender(view());
+  await waitFor(() => expect(restoreScroll).toHaveBeenCalledOnce());
+  expect(restoreScroll).toHaveBeenCalledWith(document.querySelector('[data-tab-scroll-root="account-detail"]'));
+  mounted.rerender(view());
+  expect(restoreScroll).toHaveBeenCalledOnce();
+});
+
+it("waits for default information geometry before consuming a fresh description anchor", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.informationReady = false;
+  const view = () => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)}
+    destination={{ view: "participating", issueId: issue.id, commentId: null, anchor: "description" }} /></section>;
+  const mounted = renderWithI18n(view());
+  expect(document.getElementById("description")).not.toHaveFocus();
+  state.informationReady = true;
+  mounted.rerender(view());
+  await waitFor(() => expect(document.getElementById("description")).toHaveFocus());
+  const draft = screen.getByLabelText("Composer draft");
+  draft.focus();
+  mounted.rerender(view());
+  expect(draft).toHaveFocus();
+});
 
 it.each(["en", "zh-Hans"] as const)("groups private development and distinguishable drafts in the workflow without consuming a review in %s", async (locale) => {
   setApiInstance(new ApiClient("https://detail.example"));

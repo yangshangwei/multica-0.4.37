@@ -1,5 +1,25 @@
 {
   "information": {
+    "panel": {
+      "title": "Information exchange",
+      "request": "Information request",
+      "reply": "Information reply",
+      "needsYou": "Information needed from you",
+      "loading": "Loading information exchange...",
+      "unavailable": "This information exchange is unavailable. Refresh or view the operation history.",
+      "question": "Original question",
+      "answer": "Reply",
+      "questionUnavailable": "The original question is unavailable.",
+      "responseUnavailable": "No linked reply is available for this request.",
+      "superseded": "This request is no longer active.",
+      "earlier": "Earlier information exchange",
+      "selected": "Selected information exchange",
+      "waiting": "Waiting for {{name}} to provide information.",
+      "handler": "Current handler: {{name}}",
+      "askAgain": "Ask for more information",
+      "current": "View current information",
+      "replyDetails": "Reply time and unblock details"
+    },
     "metadata": {
       "reason": "Reason",
       "condition": "Unblock condition",

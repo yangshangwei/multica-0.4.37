@@ -1712,6 +1712,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		r.Post("/api/collaboration/issues/{id}/participants", h.InviteCollaborationParticipant)
 		r.Post("/api/collaboration/issues/{id}/handoffs", h.TransferCollaborationIssue)
 		r.Get("/api/collaboration/issues/{id}/handoffs", h.ListCollaborationInformationHistory)
+		r.Get("/api/collaboration/issues/{id}/information-exchange", h.GetCollaborationInformationExchange)
 		r.Get("/api/collaboration/issues/{id}/handoffs/{handoffID}", h.GetCollaborationInformationHandoff)
 		r.Get("/api/collaboration/issues/{id}/handoffs/{handoffID}/superseded-requests", h.ListCollaborationInformationRepairAffected)
 		r.Post("/api/collaboration/issues/{id}/information-returns", h.ReturnCollaborationInformation)

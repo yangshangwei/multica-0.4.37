@@ -34,6 +34,7 @@ it("reports activity read failures to the drawer entry and clears attention afte
 it.each([
   [{ view: "participating", issueId: id, commentId: null, runId: id }, `/account?view=participating&issue=${id}#comment-${id}`],
   [{ view: "notifications", notificationView: "archived", notificationId: id, issueId: id, commentId: null, runId: id }, `/account?view=notifications&filter=archived&notification=${id}&issue=${id}#comment-${id}`],
+  [{ view: "notifications", notificationView: "all", notificationId: id, issueId: id, commentId: null, informationHandoffId: id }, `/account?view=notifications&filter=all&notification=${id}&issue=${id}#comment-${id}`],
 ] satisfies [AccountDestination, string][])("keeps the originating page when opening a linked activity comment", async (destination, href) => {
   setApiInstance(new ApiClient("https://server.example"));
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: id, next_cursor: null, items: [{
