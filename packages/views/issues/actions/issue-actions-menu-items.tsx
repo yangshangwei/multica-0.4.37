@@ -91,6 +91,7 @@ interface IssueActionsMenuItemsProps {
    *  Decoupled this way so the same item can drive both the dropdown
    *  (3-dot button) and the context menu (right-click) wrappers. */
   onOpenAssignee: () => void;
+  onOpenConversion?: () => void;
   /** If set, leave the page after the issue is deleted (used by the detail
    *  page, which renders the issue being deleted). The delete modal goes back
    *  to the list the user came from and only falls back to this path when
@@ -103,6 +104,7 @@ export function IssueActionsMenuItems({
   actions,
   primitives: P,
   onOpenAssignee,
+  onOpenConversion,
   onDeletedFallbackPath,
 }: IssueActionsMenuItemsProps) {
   const { t } = useT("issues");
@@ -182,6 +184,7 @@ export function IssueActionsMenuItems({
 
   return (
     <>
+      {onOpenConversion && <P.Item onClick={onOpenConversion}><ExternalLink className="size-4" />{tCollaboration(($) => $.conversion.entry)}</P.Item>}
       {/* Status */}
       <P.Sub>
         <P.SubTrigger>

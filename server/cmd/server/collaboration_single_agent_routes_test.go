@@ -159,7 +159,7 @@ func newCollaborationRouteFixture(t *testing.T) *collaborationRouteFixture {
 		"runtime_mode": "local", "provider": "codex", "status": "online", "last_seen_at": time.Now()})
 	agent := f.fx.Agent(t, "Test-owned direct agent", runtimeID, testutil.Cols{"owner_id": owner, "kind": "user", "max_concurrent_tasks": 1})
 	issue := f.fx.Issue(t, "Comment to sealed proof", testutil.Cols{"assignee_type": "member", "assignee_id": owner})
-	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": owner, "issue_id": issue}, "issue_id=$1", issue)
 	session := f.fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	for _, user := range []string{owner, contributor} {
 		f.fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": user}, "issue_id=$1 AND user_id=$2", issue, user)

@@ -4,10 +4,11 @@ WITH inserted AS (
     id, workspace_id, issue_id, comment_id, chat_session_id, task_id, source_context_id,
     uploader_type, uploader_id, filename, url, content_type, size_bytes
   )
-  VALUES (
+  SELECT
     $1, $2, sqlc.narg(issue_id), sqlc.narg(comment_id), sqlc.narg(chat_session_id), sqlc.narg(task_id), sqlc.narg(source_context_id),
     $3, $4, $5, $6, $7, $8
-  )
+  WHERE lock_ordinary_issue_write(sqlc.narg(issue_id)::uuid)
+    AND lock_ordinary_issue_write((SELECT issue_id FROM comment WHERE id = sqlc.narg(comment_id)::uuid))
   RETURNING *
 ), bumped_issue AS (
   UPDATE issue
@@ -87,7 +88,7 @@ WHERE comment_id = $1;
 -- name: LinkAttachmentsToComment :exec
 UPDATE attachment
 SET comment_id = $1
-WHERE issue_id = $2
+WHERE issue_id = $2 AND lock_ordinary_issue_write(issue_id)
   AND comment_id IS NULL
   AND source_context_id IS NULL
   AND id = ANY($3::uuid[]);
@@ -98,7 +99,7 @@ SET comment_id = CASE
   WHEN id = ANY(sqlc.arg(attachment_ids)::uuid[]) THEN $1
   ELSE NULL
 END
-WHERE issue_id = $2
+WHERE issue_id = $2 AND lock_ordinary_issue_write(issue_id)
   AND source_context_id IS NULL
   AND (
     (comment_id = $1 AND NOT id = ANY(sqlc.arg(attachment_ids)::uuid[]))
@@ -191,6 +192,7 @@ WITH linked AS (
   SET issue_id = sqlc.arg(issue_id)
   WHERE attachment.workspace_id = sqlc.arg(workspace_id)
     AND attachment.issue_id IS NULL
+    AND lock_ordinary_issue_write(sqlc.arg(issue_id)::uuid)
     AND attachment.source_context_id IS NULL
     AND attachment.id = ANY(sqlc.arg(attachment_ids)::uuid[])
   RETURNING attachment.issue_id
@@ -211,6 +213,7 @@ FROM linked;
 WITH deleted AS (
   DELETE FROM attachment
   WHERE attachment.id = $1 AND attachment.workspace_id = $2
+    AND lock_ordinary_issue_write(attachment.issue_id)
     AND attachment.source_context_id IS NULL
   RETURNING issue_id, comment_id
 ), bumped_issue AS (

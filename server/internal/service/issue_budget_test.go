@@ -1166,7 +1166,7 @@ func TestIssueBudgetEnableRequiresAnOrdinaryFormalIssue(t *testing.T) {
 		requireIssueBudgetCode(t, err, IssueBudgetNotEligible, "enable on a "+status+" issue")
 	}
 	shared := f.issue(t, "Collaboration issue", "")
-	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": f.fx.UserID}, "issue_id=$1", shared)
 	_, err := f.svc.Enable(ctx, f.enableParams(shared))
 	requireIssueBudgetCode(t, err, IssueBudgetNotEligible, "enable on a collaboration issue")
 

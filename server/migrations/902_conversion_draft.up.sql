@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY collaboration_conversion_draft ON collaboration_conversion_file(draft_id);

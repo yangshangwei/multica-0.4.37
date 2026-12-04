@@ -89,3 +89,6 @@ export * from "./comment-threads";
 export * from "./personal-work-schema";
 export * from "./personal-work-draft";
 export * from "./personal-work";
+export * from "./conversion-schema";
+export * from "./conversion";
+export * from "./conversion-overlay";

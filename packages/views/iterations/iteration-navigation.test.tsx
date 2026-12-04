@@ -21,6 +21,8 @@ import projects from "../locales/en/projects.json";
 import chineseProjects from "../locales/zh-Hans/projects.json";
 import issues from "../locales/en/issues.json";
 import chineseIssues from "../locales/zh-Hans/issues.json";
+import collaboration from "../locales/en/collaboration.json";
+import chineseCollaboration from "../locales/zh-Hans/collaboration.json";
 const membership = vi.hoisted(() => ({ role: "member" }));
 const language = vi.hoisted(() => ({ locale: "en" }));
 const route = vi.hoisted(() => ({ pathname: "/acme/iterations", push: vi.fn(), getShareableUrl: (path: string) => `https://multica.test${path}` }));
@@ -28,7 +30,7 @@ const copyLink = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 vi.mock("@multica/ui/lib/clipboard", () => ({ copyText: copyLink }));
 vi.mock("../i18n", () => ({
   useLocale: () => language.locale,
-  useT: (namespace: "projects" | "issues" = "projects") => ({
+  useT: (namespace: "projects" | "issues" | "collaboration" = "projects") => ({
     t: translations.getFixedT(language.locale, namespace),
   }),
 }));
@@ -100,7 +102,7 @@ const translations = createInstance();
 beforeAll(async () => {
   await translations.init({
     lng: "en", fallbackLng: "en", interpolation: { escapeValue: false },
-    resources: { en: { projects, issues }, "zh-Hans": { projects: chineseProjects, issues: chineseIssues } },
+    resources: { en: { projects, issues, collaboration }, "zh-Hans": { projects: chineseProjects, issues: chineseIssues, collaboration: chineseCollaboration } },
   });
 });
 beforeEach(() => {
@@ -1076,3 +1078,6 @@ describe("iteration page review regressions", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Unsent name");
   });
 });
+
+vi.mock("@multica/core/collaboration", async original => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationScope: () => ({ server: "test", userId: ws, apiScope: "test-session" }) }));
+vi.mock("../collaboration/creation-form", () => ({ CollaborationCreationEntry: () => null }));

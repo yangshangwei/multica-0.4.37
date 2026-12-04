@@ -41,6 +41,35 @@ Only source membership does not grant transfer, acceptance or participant contro
 Active participants may edit shared context while the task is open. Historical
 context versions preserve their original authors, including old Agent authors.
 
+## Conversion
+
+A current human source member can convert an unfinished ordinary issue or accept
+and convert a pending triage issue through the dedicated human conversion flow.
+Issue ID, number and original authorship remain unchanged. Ordinary conversion
+preserves project, iteration and commitment; triage applies the confirmed
+acceptance fields atomically. The authenticated dispatcher becomes the independent
+collaboration initiator and acceptance owner, even when an Agent authored the issue.
+
+The human reviews and confirms the entire description, historical comments and
+attachments. Protected files are prepared in bounded batches before one atomic
+commit; changed materials require a new review. Execution logs, private development
+associations and unrelated child details are outside that grant. Active/deferred
+execution, in-flight source work, private development targets and terminal issues
+are ineligible. Completed execution history remains ordinary protected history.
+
+Conversion never starts shared AI. Once converted, ordinary comment/file writes,
+enqueue, retry and late callbacks must recheck classification and respect the
+collaboration boundary. Use the dedicated human workflow; do not emulate conversion
+with ordinary PATCH, a second issue, Agent credentials or a nonexistent CLI command.
+Existing collaboration uses handoff; reverse and batch conversion are unavailable.
+
+Preparation create/advance/cancel/commit share one actor/source/issue/request key
+namespace. Unknown results retain the exact operation kind and frozen payload.
+Close, Escape and refresh do not revoke a submitted request. Recover the original
+result with GET; a strictly absent result permits only explicit same-request
+continuation. Source loss removes content but preserves the actor's content-free
+receipt lookup. Older servers without conversion capability retain ordinary work.
+
 ## Personal development
 
 A current human handler can use the Web/Desktop personal Agent entry to create

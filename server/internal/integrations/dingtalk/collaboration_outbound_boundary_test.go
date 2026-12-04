@@ -62,7 +62,7 @@ func newCollaborationIMFixture(t *testing.T) *collaborationIMFixture {
 	q := db.New(pool)
 	const body, comment, file, record = "IM_BOUNDARY_PRIVATE_BODY", "IM_BOUNDARY_PRIVATE_COMMENT", "IM_BOUNDARY_PRIVATE_FILE", "IM_BOUNDARY_PRIVATE_RECORD"
 	shared := fx.Issue(t, "Minimal shared reference", testutil.Cols{"description": body, "assignee_type": "member", "assignee_id": fx.UserID})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": fx.UserID}, "issue_id=$1", shared)
 	sessionID := fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": shared})
 	fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": shared, "user_id": fx.UserID}, "issue_id=$1 AND user_id=$2", shared, fx.UserID)
 	fx.InsertNoID(t, "collaboration_account_fence", testutil.Cols{"user_id": fx.UserID}, "user_id=$1", fx.UserID)

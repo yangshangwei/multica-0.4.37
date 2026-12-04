@@ -53,7 +53,7 @@ func TestCollaborationMemoryRoutesServeExternalParticipant(t *testing.T) {
 		t.Fatal(err)
 	}
 	issue := base.Issue(t, "Shared context route", testutil.Cols{"assignee_type": "member", "assignee_id": external})
-	base.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	base.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 	base.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	for _, user := range []string{testUserID, external} {
 		base.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": user}, "issue_id=$1 AND user_id=$2", issue, user)

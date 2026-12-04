@@ -295,8 +295,8 @@ func (s *CollaborationService) SubmitAcceptance(ctx context.Context, p Collabora
 		if t.handler() != t.actor {
 			return t.result("forbidden", http.StatusForbidden), nil
 		}
-		creator := t.access.Issue.CreatorID
-		if t.access.Issue.CreatorType != "member" || !creator.Valid {
+		creator := t.access.InitiatorUserID
+		if !creator.Valid {
 			return t.result("target_unavailable", http.StatusConflict), nil
 		}
 		if refusal, ok := t.openForHandoff(); !ok {

@@ -18,7 +18,7 @@ ordinary; explicit text transfer never grants shared execution or acceptance aut
 
 ## 3. Contracts
 
-Human authority derives from current creator/handler/participant/source facts. Human workflow transactions do not acquire execution queue/grant/target locks, stop/reopen queues, or wait for run settlement. `collaboration_session` remains the owner of human event sequences; its queue state cannot determine human completion. Admin list/detail parsers and original lifecycle receipts must also accept every retained queue state independently of human status. Derive admin actions and successor requirements from human status category; queue changes cannot invalidate a human input snapshot. Collaboration stage reports and managed execution are not human delivery prerequisites. Independent ordinary project/child rules still apply to those ordinary objects.
+Human authority derives from current initiator/handler/participant/source facts. Human workflow transactions do not acquire execution queue/grant/target locks, stop/reopen queues, or wait for run settlement. `collaboration_session` remains the owner of human event sequences; its queue state cannot determine human completion. Admin list/detail parsers and original lifecycle receipts must also accept every retained queue state independently of human status. Derive admin actions and successor requirements from human status category; queue changes cannot invalidate a human input snapshot. Collaboration stage reports and managed execution are not human delivery prerequisites. Independent ordinary project/child rules still apply to those ordinary objects.
 
 A new client verifies the v1 marker before collaboration writes, scoped to the server and credential identity. An old server without the marker permits reads only; preserve client drafts. Human comments send once without an AI preflight. Source-workspace members with discussion permission may have no participant write context: preserve null participant/account epochs rather than denying discussion or inventing participation. The server revalidates their actual source membership. Old clients may send empty execution-protocol fields or a pure human preview; none of these create execution. Structured nonempty AI intent is refused atomically.
 
@@ -29,6 +29,17 @@ Historical manual tasks remain excluded from automatic knowledge extraction, inc
 Collaboration source-project moves and clears do not consult the retired managed-stage policy. Preserve source membership, lifecycle, parent/child and ordinary delivery policy checks, including the separate project-delete gate. Generic completion-authorization endpoints targeting a collaboration issue must verify the same v1 server contract as collaboration-prefixed writes; ordinary targets keep their own rules.
 
 Upgrade stops old writers before migration. Waiting work is cancelled. Only a run with zero authorized attempts, no start and an eligible prelaunch state may become `never_launched_proven`. Permitted/unknown/running rows retain capacity until original valid terminal proof. Groups settle only when every retained descendant satisfies the canonical termination predicate. Offline daemons recover original ledgers/identities, never claim, permit, fork, expand or resume shared work. Old CLI environment cannot fall back to ordinary credentials.
+
+
+### Independent initiator and preserved authorship
+
+`issue_collaboration.initiator_user_id` is the sole human initiation/acceptance identity. The ordinary `issue.creator_type/id` remains historical attribution, including Agent authors. `CollaborationIssueAccess.InitiatorUserID` carries the authority; its legacy `Creator` boolean and the API `creator`/`creator_user_id` projections mean initiator, not original Issue author. Never authorize with `initiator OR issue.creator` or fall back to the old creator when the column is unavailable.
+
+New create and conversion writes explicitly provide the initiator. Migration 896 validates and backfills existing human authors, including disabled accounts; missing/nonhuman historical identities refuse migration with a diagnostic rather than selecting a replacement. The column has no default and no foreign key. Downgrade is refused because dropping the identity would restore incorrect acceptance powers. Stop old writers before migrating or enabling conversion.
+
+Workflow account-lock hints, removal/return target, submission/decision/self acceptance, information return, completion consumers, knowledge permissions, source/detail/admin projections and admin disabled-account checks must use the same initiator. A disabled original author does not enable administrative takeover when the initiator remains active. Ordinary task/child/chat authors and immutable past event/receipt bytes are not rewritten.
+
+Focused evidence: `12-04-triage-iteration-collaboration-dispatch/research/w1-initiator.md` records current service/migration/handler tests and limits. These checks are not full Web/Electron release acceptance.
 
 ## 4. Validation & Error Matrix
 

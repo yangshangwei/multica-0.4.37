@@ -170,7 +170,7 @@ func (s *CollaborationService) Transfer(ctx context.Context, p CollaborationTran
 
 func (s *CollaborationService) RemoveParticipant(ctx context.Context, p CollaborationParticipantParams) (CollaborationWorkflowReceipt, error) {
 	return s.mutateCollaborationWorkflow(ctx, p.CollaborationWorkflowRequest, p.TargetUserID, "remove_participant", p, func(t *collaborationWorkflowTx) (CollaborationWorkflowReceipt, error) {
-		if p.TargetUserID == t.access.Issue.CreatorID {
+		if p.TargetUserID == t.access.InitiatorUserID {
 			return t.result("creator_cannot_be_removed", http.StatusConflict), nil
 		}
 		return t.depart(ctx, p.TargetUserID, "participant_removed")
@@ -179,7 +179,7 @@ func (s *CollaborationService) RemoveParticipant(ctx context.Context, p Collabor
 
 func (s *CollaborationService) Leave(ctx context.Context, p CollaborationWorkflowRequest) (CollaborationWorkflowReceipt, error) {
 	return s.mutateCollaborationWorkflow(ctx, p, pgtype.UUID{}, "leave", p, func(t *collaborationWorkflowTx) (CollaborationWorkflowReceipt, error) {
-		if t.access.Issue.CreatorID == t.actor {
+		if t.access.InitiatorUserID == t.actor {
 			return t.result("creator_cannot_leave", http.StatusConflict), nil
 		}
 		if t.access.Issue.AssigneeID == t.actor {
@@ -301,7 +301,7 @@ func (t *collaborationWorkflowTx) depart(ctx context.Context, target pgtype.UUID
 		return CollaborationWorkflowReceipt{}, err
 	}
 	if target == t.access.Issue.AssigneeID {
-		if err = t.changeHandler(ctx, t.access.Issue.CreatorID, "removal_return", ""); err != nil {
+		if err = t.changeHandler(ctx, t.access.InitiatorUserID, "removal_return", ""); err != nil {
 			return CollaborationWorkflowReceipt{}, err
 		}
 	}
@@ -386,7 +386,7 @@ func workflowRoleAllowed(t *collaborationWorkflowTx, kind string) bool {
 	case "complete", "cancel", "reopen", "return_acceptance":
 		// Check identity independently of current business state: a successful
 		// close/reopen key must still replay after its state transition.
-		return t.access.Capabilities.Read && t.access.Participant && t.access.Issue.CreatorType == "member" && t.access.Issue.CreatorID == t.actor
+		return t.access.Capabilities.Read && t.access.Participant && t.access.InitiatorUserID == t.actor
 	case "change_status", "edit_issue":
 		return t.access.Capabilities.Edit
 	case "edit_source_structure", "change_iteration":

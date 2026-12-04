@@ -277,7 +277,7 @@ func projectDeliverySubmissions(ctx context.Context, q *db.Queries, access Colla
 	for i, event := range events {
 		handoff, found := byHandoff[outer[i].HandoffID]
 		if !found || handoff.IssueID != event.IssueID || handoff.Purpose != "acceptance" || handoff.ActorUserID != event.ActorUserID ||
-			handoff.FromUserID != event.ActorUserID || access.Issue.CreatorType != "member" || handoff.ToUserID != access.Issue.CreatorID ||
+			handoff.FromUserID != event.ActorUserID || handoff.ToUserID != access.InitiatorUserID ||
 			outer[i].TargetUserID != handoff.ToUserID || !handoff.CreatedAt.Valid {
 			return nil, errCollaborationDeliveryEvidence
 		}
@@ -325,7 +325,7 @@ func projectDeliverySubmissions(ctx context.Context, q *db.Queries, access Colla
 			var payload collaborationDeliveryEventPayload
 			var decision collaborationDeliveryDecisionPayload
 			e := retained[0]
-			valid := len(retained) == 1 && e.EventSeq > event.EventSeq && e.ActorUserID.Valid && e.ActorUserID == access.Issue.CreatorID && e.CreatedAt.Valid &&
+			valid := len(retained) == 1 && e.EventSeq > event.EventSeq && e.ActorUserID.Valid && e.ActorUserID == access.InitiatorUserID && e.CreatedAt.Valid &&
 				json.Unmarshal(e.Payload, &payload) == nil && decodeCollaborationDeliveryJSON(payload.Decision, &decision) && decision.Version == 1 &&
 				decision.SubmissionID == handoff.ID && decision.LifecycleEpoch > 0 && decision.LifecycleEpoch <= access.LifecycleEpoch &&
 				(item.LifecycleEpoch == nil || decision.LifecycleEpoch == delivery.LifecycleEpoch) &&
@@ -404,7 +404,7 @@ func CollaborationDeliveryCapabilities(access CollaborationIssueAccess, summary 
 	}
 	replaceable := summary == nil || summary.Current != nil && summary.Current.EvidenceState != "available"
 	caps.SubmitAcceptance = caps.SubmitAcceptance && (summary == nil || summary.Current == nil || replaceable)
-	creatorHandler := access.Creator && access.Issue.CreatorID == access.Issue.AssigneeID
+	creatorHandler := access.Creator && access.InitiatorUserID == access.Issue.AssigneeID
 	if creatorHandler {
 		caps.SubmitAcceptance = replaceable
 	}

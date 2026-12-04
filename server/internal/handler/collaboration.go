@@ -145,14 +145,14 @@ func (h *Handler) collaborationIssueResponse(ctx context.Context, access service
 func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, access service.CollaborationIssueAccess) (CollaborationIssueResponse, error) {
 	var out CollaborationIssueResponse
 	i := access.Issue
-	if i.CreatorType != "member" || !i.AssigneeType.Valid || i.AssigneeType.String != "member" || !i.AssigneeID.Valid {
+	if !access.InitiatorUserID.Valid || !i.AssigneeType.Valid || i.AssigneeType.String != "member" || !i.AssigneeID.Valid {
 		return out, errors.New("collaboration has invalid human identity")
 	}
 	workspace, err := h.Queries.GetWorkspace(ctx, i.WorkspaceID)
 	if err != nil {
 		return out, err
 	}
-	out.Creator, err = h.collaborationAccountSummary(ctx, i.CreatorID, i.WorkspaceID)
+	out.Creator, err = h.collaborationAccountSummary(ctx, access.InitiatorUserID, i.WorkspaceID)
 	if err != nil {
 		return out, err
 	}
@@ -163,6 +163,10 @@ func (h *Handler) collaborationIssueResponseInSnapshot(ctx context.Context, acce
 	out.HumanDeliveryVersion = 1
 	out.PersonalWorkIssueVersion = 1
 	out.ID, out.Title, out.Description = uuidToString(i.ID), i.Title, i.Description.String
+	out.Description, err = service.ProjectConversionDescription(ctx, h.Queries, i.ID, out.Description)
+	if err != nil {
+		return out, err
+	}
 	out.Status, out.StatusCategory, out.Priority = i.Status, access.StatusCategory, i.Priority
 	out.StartDate, out.DueDate = dateToPtr(i.StartDate), dateToPtr(i.DueDate)
 	out.SourceWorkspace.ID, out.SourceWorkspace.Name = uuidToString(workspace.ID), workspace.Name

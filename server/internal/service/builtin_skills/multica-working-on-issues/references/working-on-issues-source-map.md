@@ -71,6 +71,17 @@ below. In particular, a triage batch's `accept` action cannot use a `todo`
 assignee as an implicit execution trigger. The operator contract and rollback
 rules are in `docs/triage.zh-CN.md` and `.trellis/spec/server/triage.md`.
 
+## Human conversion of existing issues
+
+| Contract | Source |
+| --- | --- |
+| Authenticated dispatcher owns initiation/acceptance; original issue/comment author stays unchanged | `server/migrations/896_collaboration_initiator.up.sql`; `server/internal/service/collaboration_conversion_commit.go`; `collaboration_initiator_test.go`; `server/pkg/db/queries/collaboration.sql` |
+| Same-Issue ordinary conversion and atomic triage admission preserve identity and exact iteration facts | `server/internal/service/collaboration_conversion_commit.go`; `collaboration_conversion_commit_test.go` |
+| Complete snapshot, protected batch import, reserved drafts and generation-bound crash recovery | `server/internal/service/collaboration_conversion_snapshot.go`; `collaboration_conversion_preparation.go`; `collaboration_conversion_import.go`; `collaboration_conversion_recovery.go`; `collaboration_conversion_reservation_test.go` |
+| Current classification fences ordinary writes, enqueue, retry and late execution | `server/migrations/906_ordinary_conversion_write_fence.up.sql`; `server/pkg/db/queries/comment.sql`; `attachment.sql`; `server/internal/service/ordinary_conversion_fence_test.go` |
+| Human-only wire boundary, cross-kind original receipts and source-independent actor recovery | `server/internal/handler/collaboration_conversion.go`; `server/internal/service/collaboration_conversion_store.go`; `packages/core/collaboration/conversion-schema.ts`; `conversion.ts` |
+| Shared ordinary/triage entries, retained recovery overlay and explicit iteration draft application | `packages/views/collaboration/conversion-form.tsx`; `conversion-overlay-host.tsx`; `creation-form.tsx`; `packages/views/triage/triage-page.tsx`; `packages/views/iterations/iteration-page.tsx` |
+
 ## Managed knowledge
 
 The skill's short entry delegates these contracts to `collaboration-workflow.md#managed-knowledge`, keeping the full authority and recovery rules in one supporting reference within the L2 loading budget.

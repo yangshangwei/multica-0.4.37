@@ -28,7 +28,7 @@ func TestCollaborationStageRoutesActivateReadyPolicyAndPreserveOriginalKey(t *te
 	fx := testutil.New(testPool, source, testUserID)
 	project := fx.Project(t, "Stage governed project")
 	issue := fx.Issue(t, "Stage governed root", testutil.Cols{"assignee_type": "member", "assignee_id": testUserID, "project_id": project})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": testUserID}, "issue_id=$1 AND user_id=$2", issue, testUserID)
 	ensureCollaborationRouteAccountFence(t, fx, testUserID)

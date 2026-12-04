@@ -196,3 +196,19 @@ it("keeps historical questions folded for history restoration when fresh reveal 
   expect(within(historical).getByText(comment.content)).not.toBeVisible();
   expect(fetch.mock.calls.some(([input]) => new URL(input).searchParams.get("handoff_id") === nextId)).toBe(false);
 });
+
+it.each([undefined, null])("does not label an ordinary other-author comment as an information reply (association %s)", async informationRequestId => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path.endsWith("/information-exchange")) return json({ ...exchange, state: "none", selected_handoff_id: null, request: null, response: null, accounts: [] });
+    if (path.endsWith("/handoffs")) return json({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision,
+      lifecycle_epoch: issue.lifecycle_epoch, upper_handoff: null, next_cursor: null, items: [] });
+    throw new Error(`Unexpected read ${path}`);
+  })));
+  const comment = { ...olderComment(), author: recipient, content: "Ordinary historical note", information_request_id: informationRequestId };
+  const view = mount({ comments: [comment] });
+  await waitFor(() => expect(view.onReady).toHaveBeenCalledWith(null));
+  expect(within(screen.getByTestId("header")).queryByText("Information reply")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "View reply" })).not.toBeInTheDocument();
+  expect(document.querySelector("[data-information-thread]")).toBeNull();
+});

@@ -293,7 +293,7 @@ func (t *collaborationMemoryTx) closed(ctx context.Context) (CollaborationMemory
 }
 
 func collaborationMemoryInitiator(access CollaborationIssueAccess, viewer pgtype.UUID) bool {
-	return (access.Capabilities.Read && access.Participant) && access.Issue.CreatorType == "member" && access.Issue.CreatorID == viewer
+	return (access.Capabilities.Read && access.Participant) && access.InitiatorUserID == viewer
 }
 
 func collaborationMemoryEditable(access CollaborationIssueAccess) bool {

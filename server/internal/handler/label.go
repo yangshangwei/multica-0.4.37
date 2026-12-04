@@ -763,6 +763,13 @@ func (h *Handler) beginIssueLabelWrite(r *http.Request, ws, issueID, labelID pgt
 			return fail(err)
 		}
 	}
+	if issueID.Valid {
+		if shared, checkErr := scoped.Queries.IsCollaborationIssue(r.Context(), issueID); checkErr != nil {
+			return fail(checkErr)
+		} else if shared {
+			return fail(&issueUpdateAccessError{409, "unsupported_collaboration_action"})
+		}
+	}
 	label, err := scoped.Queries.GetLabel(r.Context(), db.GetLabelParams{ID: labelID, WorkspaceID: ws})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fail(&issueUpdateAccessError{404, "label not found"})

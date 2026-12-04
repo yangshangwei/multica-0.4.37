@@ -154,3 +154,11 @@ it("rejects a multipart response that finishes parsing after credentials change"
   complete(metadata);
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 });
+
+it("retains imported historical provenance separately from the human importer", () => {
+  const import_origin = { source_attachment_id: other, original_uploader: { type: "agent", id: agent, name: "Original agent", avatar_url: null }, original_created_at: timestamp };
+  const imported = { ...metadata, issue_id: issue, delivered_at: timestamp, import_origin };
+  expect(parseCollaborationAttachment(imported)).toEqual(imported);
+  expect(parseCollaborationAttachment({ ...imported, import_origin: { ...import_origin, source_attachment_id: "bad" } })).toBeNull();
+  expect(parseCollaborationAttachment({ ...metadata, import_origin })).toBeNull();
+});

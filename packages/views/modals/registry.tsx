@@ -17,6 +17,7 @@ import { DeleteIssueConfirmModal } from "./delete-issue-confirm";
 import { RunConfirmModal } from "./run-confirm";
 import { IssueCompletionHintModal } from "./issue-completion-hint";
 import { IssueCompletionAuthorizationModal } from "./issue-completion-authorization";
+import { CollaborationConversionOverlayHost } from "../collaboration/conversion-overlay-host";
 import { IssueLimitUpgradeDialog } from "./issue-limit-upgrade-dialog";
 
 export function ModalRegistry() {
@@ -78,6 +79,7 @@ export function ModalRegistry() {
       {workspaceIssueCreation && <WorkspaceIssueCreationHandoff intent={workspaceIssueCreation} />}
       {activeModal}
       <IssueLimitUpgradeDialog />
+      <CollaborationConversionOverlayHost />
     </>
   );
 }
@@ -109,11 +111,14 @@ function WorkspaceIssueCreationHandoff({ intent }: { intent: WorkspaceIssueCreat
   return null;
 }
 
-/** Account shells can offer feedback without mounting workspace-only modals. */
+/** Account shells retain feedback and content-free conversion recovery. */
 export function FeedbackModalHost() {
   const modal = useModalStore((s) => s.modal);
   const data = useModalStore((s) => s.data);
   const close = useModalStore((s) => s.close);
 
-  return modal === "feedback" ? <FeedbackModal onClose={close} data={data} /> : null;
+  return <>
+    <CollaborationConversionOverlayHost />
+    {modal === "feedback" && <FeedbackModal onClose={close} data={data} />}
+  </>;
 }

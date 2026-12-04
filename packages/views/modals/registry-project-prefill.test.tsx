@@ -10,6 +10,8 @@ vi.mock("./add-child-issue", () => ({ AddChildIssueModal: () => null }));
 vi.mock("./delete-issue-confirm", () => ({ DeleteIssueConfirmModal: () => null }));
 vi.mock("./run-confirm", () => ({ RunConfirmModal: () => null }));
 vi.mock("./issue-limit-upgrade-dialog", () => ({ IssueLimitUpgradeDialog: () => null }));
+// Conversion ownership/recovery is exercised by collaboration/conversion-form.test.tsx.
+vi.mock("../collaboration/conversion-overlay-host", () => ({ CollaborationConversionOverlayHost: () => null }));
 
 import { ModalRegistry } from "./registry";
 

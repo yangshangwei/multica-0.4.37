@@ -16,6 +16,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 
 | Guide | Description | Status |
 |-------|-------------|--------|
+| [Existing-issue conversion](../../server/collaboration-conversion.md) | Strict conversion wire, durable original requests, full material review and identity-scoped recovery | Implemented; final acceptance tracked in dispatch task |
 | [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
 | [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | To fill |
 | [Hook Guidelines](./hook-guidelines.md) | Custom hooks, data fetching patterns | To fill |

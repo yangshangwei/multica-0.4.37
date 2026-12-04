@@ -335,7 +335,7 @@ func TestIssueBudgetManagementLoaderAndTombstone(t *testing.T) {
 		t.Fatalf("retry path is not canonical: %+v", unknown)
 	}
 	shared := s.fx.Issue(t, "collaboration")
-	s.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+	s.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": s.fx.UserID}, "issue_id=$1", shared)
 	for _, id := range []string{shared, uuid.NewString()} {
 		for _, tc := range []struct {
 			call   http.HandlerFunc
