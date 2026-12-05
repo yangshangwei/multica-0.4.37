@@ -162,11 +162,45 @@ type CLIConfig struct {
 // BackendOverrides holds per-backend configuration overrides. Each field is
 // optional; nil means "no override for this backend". Keep new fields additive
 // and tagged with `json:",omitempty"` so empty values do not change the saved
-// config shape. Unknown-key preservation is a separate forward-compat concern:
-// Go's encoding/json drops fields that are not represented in this struct on
-// load/save round-trip (see TestCLIConfig_UnknownFieldsArePreserved).
+// config shape. Preserve unknown backend entries when an older daemon edits
+// settings written by a newer one.
 type BackendOverrides struct {
 	OpenClaw *OpenClawOverride `json:"openclaw,omitempty"`
+	unknown  map[string]json.RawMessage
+}
+
+func (b *BackendOverrides) UnmarshalJSON(data []byte) error {
+	type knownBackendOverrides BackendOverrides
+	var known knownBackendOverrides
+	if err := json.Unmarshal(data, &known); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		if strings.EqualFold(key, "openclaw") {
+			delete(fields, key)
+		}
+	}
+	*b = BackendOverrides{OpenClaw: known.OpenClaw, unknown: fields}
+	return nil
+}
+
+func (b BackendOverrides) MarshalJSON() ([]byte, error) {
+	fields := make(map[string]json.RawMessage, len(b.unknown)+1)
+	for key, value := range b.unknown {
+		fields[key] = value
+	}
+	if b.OpenClaw != nil {
+		value, err := json.Marshal(b.OpenClaw)
+		if err != nil {
+			return nil, err
+		}
+		fields["openclaw"] = value
+	}
+	return json.Marshal(fields)
 }
 
 // OpenClawOverride configures the OpenClaw backend. All fields are optional;
