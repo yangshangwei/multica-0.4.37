@@ -45,20 +45,22 @@ export async function seedAutomationJourney(platform: DetailJourneyPlatform) {
   }));
   const policy = ProjectKnowledgePolicySchema.parse(await baseline.creator.client.requestJSON(`/api/projects/${project.id}/knowledge-policy`, { headers: knowledgeHeaders }));
   expect(policy).toMatchObject({ is_enabled: true, origin: "system", revision: "0", can_manage: true });
-  const create = async (title: string, aiPolicy: "assisted" | "manual", projectId?: string) => {
+  const create = async (title: string, projectId?: string, legacyKnowledgeExcluded = false) => {
     const requestId = randomUUID();
     const input = { source_workspace_id: baseline.workspace.id, handler_user_id: baseline.handler.id,
-      title, description: "Record the verified retry rule with its exact supporting basis.", ai_policy: aiPolicy,
+      title, description: "Record the verified retry rule with its exact supporting basis.",
+      ...(legacyKnowledgeExcluded ? { ai_policy: "manual" } : {}),
       attachment_ids: [], ...(projectId ? { project_id: projectId } : {}) };
     const issue = CollaborationIssueSchema.parse(await baseline.creator.client.requestJSON("/api/collaboration/issues", {
       method: "POST", headers: { "Idempotency-Key": requestId }, body: input,
     }));
-    expect(issue.ai_policy).toBe(aiPolicy);
+    // The compatibility ai_policy response is inert; exclusion is an explicit human-contract fact.
+    expect(issue).toMatchObject({ human_delivery_version: 1, legacy_knowledge_excluded: legacyKnowledgeExcluded });
     return { issue, requestId, input };
   };
-  const shared = await create(`Accepted knowledge ${marker}`, "assisted", project.id);
-  const noProject = await create(`No project ${marker}`, "assisted");
-  const manual = await create(`Manual project ${marker}`, "manual", project.id);
+  const shared = await create(`Accepted knowledge ${marker}`, project.id);
+  const noProject = await create(`No project ${marker}`);
+  const manual = await create(`Manual project ${marker}`, project.id, true);
   return { ...baseline, shared, marker, project, noProject, manual, policy,
     result: `For ${marker}, retry a failed import once using its original task identity; retain the second failure for review.`,
     basis: `Controlled verification ${marker}: both attempts retained the same task UUID and the second failure remained available.` };

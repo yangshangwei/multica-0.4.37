@@ -231,10 +231,10 @@ test("G-E1 assigning a teammate notifies them live; inbox bulk read/archive clea
       await inbox.getByRole("menuitem", { name: label, exact: true }).click();
       const response = await done;
       expect(response.status()).toBe(200);
-      return response.json() as Promise<{ count: number }>;
+      return response.json() as Promise<{ count: number; undo_token?: string }>;
     };
 
-    expect(await bulk("Mark all as read", "/api/inbox/mark-all-read")).toEqual({ count: 2 });
+    expect(await bulk("Mark as read (2)", "/api/inbox/mark-all-read")).toEqual({ count: 2 });
     await expect(inboxBadge(inbox)).toHaveCount(0);
     expect(await unread()).toBe(0);
     expect((await memberInbox()).map((item) => item.read)).toEqual([true, true]);
@@ -242,7 +242,10 @@ test("G-E1 assigning a teammate notifies them live; inbox bulk read/archive clea
     await expect(row(first)).toHaveCount(1, { timeout: 30_000 });
     await expect(inboxBadge(inbox)).toHaveCount(0);
 
-    expect(await bulk("Archive all", "/api/inbox/archive-all")).toEqual({ count: 2 });
+    expect(await bulk("Archive all (2)", "/api/inbox/archive-all")).toEqual({
+      count: 2,
+      undo_token: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+    });
     await expect(inbox.getByText("No notifications", { exact: true })).toBeVisible();
     expect(await memberInbox()).toEqual([]);
     const archived = () => callJSON<InboxItem[]>(member, "/api/inbox/archived", "GET", undefined, owner.workspace.id);

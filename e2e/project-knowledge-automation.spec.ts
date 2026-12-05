@@ -123,9 +123,11 @@ for (const platform of ["web", "desktop"] as const) {
         const current = CollaborationIssueSchema.parse(await fixture.creator.client.requestJSON(`/api/collaboration/issues/${fixture.shared.issue.id}`));
         if (current.handler.user_id === fixture.creator.id) {
           const form = await openJourneyAction(creator, current.id, "complete", { self: true });
-          await form.form.getByLabel(journeyCopy("en").result, { exact: true }).fill(fixture.result);
-          await form.form.getByLabel(journeyCopy("en").basis, { exact: true }).fill(fixture.basis);
+          await form.form.getByLabel(journeyCopy("en").completionNote, { exact: true }).fill(fixture.result);
           evidence.reacceptance = await submitJourneyAction(form);
+          const completed = await refreshJourneyIssue(creator, current.id);
+          expect(completed.delivery?.latest?.result).toBe(fixture.result);
+          expect(completed.delivery?.latest?.decision?.kind).toBe("accepted");
         } else evidence.reacceptance = await submitAndAccept(fixture, handler, creator, current.id);
         await expect.poll(async () => (await knowledgeJobs(fixture)).items.find((job) => job.id !== firstJob.id)?.phase,
           { timeout: 90_000 }).toBe("completed");

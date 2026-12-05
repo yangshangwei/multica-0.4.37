@@ -101,7 +101,9 @@ test("grouped settings remain reachable from the sidebar and floating chat survi
   await expect(page).toHaveURL(`/${slug}/chat`);
   await expect(launcher).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "AI Chat", exact: true })).toBeVisible();
-  await expect(page.getByText("Pick a conversation, or start a new one with +", { exact: true })).toBeVisible();
+  const welcome = page.getByRole("region", { name: "Start a conversation. Move work forward.", exact: true });
+  await expect(welcome).toBeVisible();
+  await expect(welcome.getByRole("button", { name: "Start a conversation", exact: true })).toBeVisible();
   await expect(page.getByText("Chat with your agents", { exact: true })).toHaveCount(0);
 });
 

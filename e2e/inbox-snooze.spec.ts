@@ -42,9 +42,12 @@ async function remindNow(session: SnoozeSession, fixture: SnoozeFixture, issue: 
 
 async function switchWorkspace(session: SnoozeSession, from: SnoozeFixture["workspace"], to: SnoozeFixture["workspace"]) {
   const navigation = session.page.getByRole("navigation", { name: "Application navigation", exact: true });
-  await expect(navigation.getByRole("button", { name: from.name, exact: true })).toBeVisible();
-  await navigation.getByRole("button", { name: "Switch workspace", exact: true }).click();
+  const picker = navigation.getByRole("button", { name: "Switch workspace", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveAccessibleDescription(from.name);
+  await picker.click();
   await session.page.getByRole("menuitem").filter({ hasText: to.name }).click();
+  await expect(picker).toHaveAccessibleDescription(to.name);
   const inbox = navigation.getByRole("link", { name: /^Inbox(?:\s+\d+)?$/ });
   await expect(inbox).toHaveAttribute("href", new RegExp(`/${to.slug}/inbox$`));
   await inbox.click();
