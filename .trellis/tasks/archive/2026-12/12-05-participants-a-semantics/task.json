@@ -1,0 +1,40 @@
+{
+  "id": "participants-a-semantics",
+  "name": "participants-a-semantics",
+  "title": "参与者业务文案与权限摘要校正",
+  "description": "校正移除参与者的实际后果、权限摘要及中英文文案，建立语义回归；不改变现有授权规则。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": "2026-12-05",
+  "branch": "codex/collaboration-participants-a",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "0a2dc92e58377e795cdaa5f35f43628e7c88fdf8",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-05-collaboration-participants-a",
+  "relatedFiles": [
+    "packages/views/locales/en/collaboration.json",
+    "packages/views/locales/zh-Hans/collaboration.json"
+  ],
+  "notes": "T1 implementation and independent check passed: 138 tests; scoped lint, typecheck, diff check pass. Shared author-permission key preserved; roster uses keyPermissions. Await final task commit/closure. Final integrated work commit 0a2dc92e58377e795cdaa5f35f43628e7c88fdf8; approved17AC evidence complete; no push/deploy/merge.",
+  "meta": {
+    "planning_parent": ".trellis/tasks/archive/2026-12/12-05-collaboration-participants-a",
+    "depends_on": [],
+    "implementation_approved": true,
+    "implementation_approved_at": "2026-12-05T18:18:47.059238+08:00",
+    "implementation_authorization": "User explicitly approved final PRD/design/implementation plan in this session; execute T1 → T2 → T3 without reopening planning.",
+    "implementation_check": "passed",
+    "handoff_to": "12-05-participants-a-surface",
+    "quality_gate": "passed",
+    "final_review": "T1/T2/T3 independent checks passed; integrated17AC evidence final-check.md",
+    "delivery_report": "12-05-collaboration-participants-a/research/delivery.md"
+  }
+}

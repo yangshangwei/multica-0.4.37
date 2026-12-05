@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/server/collaboration-human-delivery.md", "reason": "现行人员协作及退役执行语义"}
+{"file": ".trellis/spec/views/frontend/collaboration-detail.md", "reason": "详情、工作流、权限、焦点和跨端契约"}
+{"file": ".trellis/spec/views/frontend/core-ui-state-contracts.md", "reason": "弹层作用域、保留页面、失权与恢复"}
+{"file": ".trellis/tasks/archive/2026-12/12-05-collaboration-participants-a/research/ui-integration.md", "reason": "最小组合接口和单一 mutation 所有权"}
+{"file": ".trellis/tasks/archive/2026-12/12-05-collaboration-participants-a/research/verification-plan.md", "reason": "验收矩阵、canonical tests 及真实环境前置"}
+{"file": ".trellis/spec/core/frontend/collaboration-workbench.md", "reason": "Remove-only GET recovery guard needed by approved acceptance"}

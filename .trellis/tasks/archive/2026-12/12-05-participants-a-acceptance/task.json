@@ -1,0 +1,38 @@
+{
+  "id": "participants-a-acceptance",
+  "name": "participants-a-acceptance",
+  "title": "参与者方案 A 联合验收与交付",
+  "description": "验证真实 Web/Desktop、双语主题、窄屏、权限与原请求恢复，并更新约定及收集交付证据。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": "2026-12-05",
+  "branch": "codex/collaboration-participants-a",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "0a2dc92e58377e795cdaa5f35f43628e7c88fdf8",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-05-collaboration-participants-a",
+  "relatedFiles": [],
+  "notes": "Final integrated work commit 0a2dc92e58377e795cdaa5f35f43628e7c88fdf8; approved17AC evidence complete; no push/deploy/merge.",
+  "meta": {
+    "planning_parent": ".trellis/tasks/archive/2026-12/12-05-collaboration-participants-a",
+    "depends_on": [
+      "12-05-participants-a-semantics",
+      "12-05-participants-a-surface"
+    ],
+    "implementation_approved": true,
+    "implementation_approved_at": "2026-12-05T18:18:47.059238+08:00",
+    "implementation_authorization": "User explicitly approved final PRD/design/implementation plan in this session; execute T1 → T2 → T3 without reopening planning.",
+    "quality_gate": "passed",
+    "final_review": "T1/T2/T3 independent checks passed; integrated17AC evidence final-check.md",
+    "delivery_report": "12-05-collaboration-participants-a/research/delivery.md"
+  }
+}

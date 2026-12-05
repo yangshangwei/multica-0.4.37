@@ -1,0 +1,41 @@
+{
+  "id": "collaboration-participants-a",
+  "name": "collaboration-participants-a",
+  "title": "协作参与者方案 A：实现与联合验收",
+  "description": "已批准并实现方案A：页头参与者、响应式名单、单Workflow操作与真实Web/macOSElectron验收。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": "2026-12-05",
+  "branch": "codex/collaboration-participants-a",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "0a2dc92e58377e795cdaa5f35f43628e7c88fdf8",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-05-participants-a-semantics",
+    "12-05-participants-a-surface",
+    "12-05-participants-a-acceptance"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "Final integrated work commit 0a2dc92e58377e795cdaa5f35f43628e7c88fdf8; approved17AC evidence complete; no push/deploy/merge.",
+  "meta": {
+    "planning_consent": "2026-12-05-user-selected-A-and-requested-requirements-design-task-breakdown",
+    "implementation_approved": true,
+    "planning_stage": "ready-for-user-review",
+    "selected_option": "A",
+    "planning_review": "approved-after-two-fixes",
+    "implementation_approved_at": "2026-12-05T18:18:47.059238+08:00",
+    "implementation_authorization": "User explicitly approved final PRD/design/implementation plan in this session; execute T1 → T2 → T3 without reopening planning.",
+    "quality_gate": "passed",
+    "final_review": "T1/T2/T3 independent checks passed; integrated17AC evidence final-check.md",
+    "delivery_report": "12-05-collaboration-participants-a/research/delivery.md"
+  }
+}

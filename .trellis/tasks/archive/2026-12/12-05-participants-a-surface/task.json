@@ -1,0 +1,43 @@
+{
+  "id": "participants-a-surface",
+  "name": "participants-a-surface",
+  "title": "参与者页头入口与响应式浮层",
+  "description": "实现方案 A 的页头入口、桌面 Popover、窄屏底部 Sheet、添加与移除交接，保持单一工作流及按需查询。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": "2026-12-05",
+  "branch": "codex/collaboration-participants-a",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "0a2dc92e58377e795cdaa5f35f43628e7c88fdf8",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "12-05-collaboration-participants-a",
+  "relatedFiles": [
+    "packages/views/collaboration/participants.tsx",
+    "packages/views/collaboration/workflow.tsx",
+    "packages/views/collaboration/collaboration-detail.tsx"
+  ],
+  "notes": "Independent check passed: Core64, Views148, scoped lint/core+views typechecks. Narrow Core removal-only GET recovery and receipt validation included. Product/tests frozen for T3. Final integrated work commit 0a2dc92e58377e795cdaa5f35f43628e7c88fdf8; approved17AC evidence complete; no push/deploy/merge.",
+  "meta": {
+    "planning_parent": ".trellis/tasks/archive/2026-12/12-05-collaboration-participants-a",
+    "depends_on": [
+      "12-05-participants-a-semantics"
+    ],
+    "implementation_approved": true,
+    "implementation_approved_at": "2026-12-05T18:18:47.059238+08:00",
+    "implementation_authorization": "User explicitly approved final PRD/design/implementation plan in this session; execute T1 → T2 → T3 without reopening planning.",
+    "implementation_check": "passed",
+    "handoff_to": "12-05-participants-a-acceptance",
+    "quality_gate": "passed",
+    "final_review": "T1/T2/T3 independent checks passed; integrated17AC evidence final-check.md",
+    "delivery_report": "12-05-collaboration-participants-a/research/delivery.md"
+  }
+}
