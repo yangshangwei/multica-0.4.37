@@ -724,3 +724,13 @@ predates Snooze while delivery still wakes it. Separately exercise the opposite
 order with a concurrent Snooze, observe the exact source PID through
 `pg_blocking_pids`, commit the comment, and assert the visible source becomes a
 non-waking baseline. Bound test contexts; do not weaken either production lock.
+
+### Exact retry-count fixtures
+
+A test's conflict notification is not evidence that its lock holder has already
+committed. If a fixture asserts exactly one fresh retry, gate its second
+`TxStarter.Begin` until the test commits that holder; make the gate cancellable
+and leave the first actual PostgreSQL conflict observable. Randomized production
+backoff is not test synchronization. Keep the exact attempt count and single
+event assertion; do not accept an arbitrary larger count or change production
+retry limits to hide a second conflict caused by the fixture itself.
