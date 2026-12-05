@@ -9,15 +9,21 @@ import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/di
 import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, preparePersonalWorkTransfer, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationWorkflow } from "./workflow";
+import { SourceCollaborationActionDialog } from "./source-bridge";
+import { PopupVisibilityProvider } from "@multica/ui/components/ui/popup-visibility";
 import { afterEach } from "vitest";
 
 vi.mock("../rich-content", () => ({ RichContent: ({ content }: { content: string }) => <p>{content}</p> }));
 
 const id = "00000000-0000-4000-8000-000000000001";
 const recipientId = "00000000-0000-4000-8000-000000000002";
-vi.mock("@multica/core/auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
+vi.mock("@multica/core/auth", () => {
+  const state = { user: { id: "00000000-0000-4000-8000-000000000001" }, status: "authenticated" };
+  return { useAuthStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) };
+});
+vi.mock("@multica/core/realtime", () => ({ useCollaborationRealtime: vi.fn() }));
 const client = new QueryClient();
-afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); delete (Element.prototype as { getAnimations?: unknown }).getAnimations; });
 const account = { user_id: id, name: "Creator", avatar_url: "", external: true };
 const caps = { reference: true, read: true, comment: true, control_ai: true, submit_command: true, invite: true, transfer: true, remove_participants: true, leave: false, edit: true, edit_source_structure: false, reorder: false, change_status: true, complete: true, cancel: true, reopen: false, resolve_thread: true, react: true };
 const issue = parseCollaborationIssue({ human_delivery_version: 1, id, title: "Transfer me", description: "Body", status: "todo", status_category: "todo", priority: "none", source_workspace: { id, name: "Source", identifier: "SRC-1" }, creator: account, handler: account,
@@ -429,11 +435,11 @@ it("restores shared files and records the selected completion status and legacy 
   expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "verified", note: "Finished", basis: "Checked", attachment_ids: [recipientId] });
 });
 
-it("shows the current-viewer context beside Participants and opens the scoped list by keyboard in Chinese", async () => {
+it.each(["en", "zh-Hans"] as const)("opens Participants lazily by keyboard and describes a source member's discussion access in %s", async (locale) => {
   setApiInstance(new ApiClient("https://server.example"));
   const participant = { ...account, user_id: recipientId, name: "Current participant", account_active: true };
   const source = { ...issue, creator: participant, handler: participant, write_context: null,
-    capabilities: { ...issue.capabilities, comment: false, edit: false, complete: false } };
+    capabilities: { ...issue.capabilities, comment: true, edit: false, complete: false } };
   const fetch = vi.fn(async (url: string) => {
     if (new URL(url).pathname.endsWith("/participants")) return new Response(JSON.stringify({
       protocol_version: 1, issue_id: id, collaboration_revision: source.collaboration_revision, participants: [participant],
@@ -441,23 +447,27 @@ it("shows the current-viewer context beside Participants and opens the scoped li
     throw new Error("Unexpected participant context request");
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
-  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>, { locale: "zh-Hans" });
-  expect(screen.queryByLabelText("当前权限")).not.toBeInTheDocument();
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>, { locale });
+  const title = locale === "zh-Hans" ? "参与者" : "Participants";
+  const permissionLabel = locale === "zh-Hans" ? "我的主要权限" : "My key permissions";
+  expect(screen.queryByLabelText(permissionLabel)).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
-  const trigger = screen.getByRole("button", { name: "参与者" });
+  const trigger = screen.getByRole("button", { name: title });
   trigger.focus();
   await userEvent.setup().keyboard("{Enter}");
   expect(trigger).toHaveAttribute("aria-expanded", "true");
-  const permissions = screen.getByLabelText("当前权限");
-  expect(within(permissions).getByText("查看者")).toBeInTheDocument();
-  expect(permissions).not.toHaveTextContent("验收并完成");
-  expect(permissions).not.toHaveTextContent("编辑任务");
+  await userEvent.click(screen.getByRole("button", { name: permissionLabel }));
+  const permissions = screen.getByRole("region", { name: permissionLabel });
+  expect(permissions).toHaveTextContent(locale === "zh-Hans" ? "查看 · 参与讨论" : "Read · Discuss");
+  expect(screen.queryByText(locale === "zh-Hans" ? /查看者|你的角色/ : /Reader|Your role/)).not.toBeInTheDocument();
+  expect(permissions).not.toHaveTextContent(locale === "zh-Hans" ? "验收并完成" : "Accept and complete");
+  expect(permissions).not.toHaveTextContent(locale === "zh-Hans" ? "编辑任务" : "Edit issue");
 
-  const list = await screen.findByRole("list", { name: "参与者" });
+  const list = await screen.findByRole("list", { name: title });
   expect(await within(list).findByText("Current participant")).toBeInTheDocument();
-  expect(within(list).getByText("发起人")).toBeInTheDocument();
-  expect(within(list).getByText("当前处理人")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "移除 Current participant" })).not.toBeInTheDocument();
+  expect(within(list).getByText(locale === "zh-Hans" ? "发起人" : "Creator")).toBeInTheDocument();
+  expect(within(list).getByText(locale === "zh-Hans" ? "当前处理人" : "Current handler")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: locale === "zh-Hans" ? "移除 Current participant" : "Remove Current participant" })).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
@@ -562,7 +572,7 @@ it("shows a real stale-revision refusal immediately and keeps input for an expli
   expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).get("Idempotency-Key")).not.toBe(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("Idempotency-Key"));
 });
 
-it("removes the selected participant only after confirmation with the captured revision", async () => {
+it.each(["en", "zh-Hans"] as const)("explains removal truthfully in %s and submits only after confirmation with the captured revision", async (locale) => {
   setApiInstance(new ApiClient("https://server.example"));
   const scope = collaborationScope(id);
   const participant = { ...account, user_id: recipientId, name: "Current developer", account_active: false };
@@ -572,20 +582,52 @@ it("removes the selected participant only after confirmation with the captured r
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const original = { ...issue, handler: participant };
   const ui = (value: typeof original) => <QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={value} /></QueryClientProvider>;
-  const { rerender } = renderWithI18n(ui(original));
+  const { rerender } = renderWithI18n(ui(original), { locale });
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Participants" }));
-  await user.click(await screen.findByRole("button", { name: "Remove Current developer" }));
-  expect(screen.getByText("Account unavailable")).toBeInTheDocument();
-  expect(screen.getByRole("alertdialog", { name: "Remove Current developer?" })).toBeInTheDocument();
-  expect(screen.getByText(/Handling will return to the creator/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: locale === "zh-Hans" ? "参与者" : "Participants" }));
+  expect(await screen.findByText(locale === "zh-Hans" ? "账号不可用" : "Account unavailable")).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: locale === "zh-Hans" ? "Current developer的人员操作" : "Actions for Current developer" }));
+  await user.click(await screen.findByRole("menuitem", { name: locale === "zh-Hans" ? "移除 Current developer" : "Remove Current developer" }));
+  const confirmation = await screen.findByRole("alertdialog", { name: locale === "zh-Hans" ? "移除 Current developer？" : "Remove Current developer?" });
+  expect(confirmation).toHaveTextContent(locale === "zh-Hans" ? "撤销其参与关系" : "Their participation in this collaboration will be revoked");
+  expect(confirmation).toHaveTextContent(locale === "zh-Hans" ? "仍可能通过来源工作空间的独立授权查看任务、参与讨论" : "may still be able to read and discuss the issue through independent source-workspace permissions");
+  expect(confirmation).toHaveTextContent(locale === "zh-Hans" ? "处理责任将同时交回发起人" : "Handling will return to the creator");
+  expect(confirmation).not.toHaveTextContent(locale === "zh-Hans" ? /资源授权|指令|停止/ : /resource authorizations|waiting inputs|asked to stop/);
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   rerender(ui({ ...original, collaboration_revision: "9007199254740994" }));
-  await user.click(screen.getByRole("button", { name: "Remove participant" }));
+  await user.click(screen.getByRole("button", { name: locale === "zh-Hans" ? "移除参与者" : "Remove participant" }));
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith(`/participants/${recipientId}/remove`))).toBe(true));
   const call = fetch.mock.calls.find(([url]) => url.endsWith(`/participants/${recipientId}/remove`));
   expect(JSON.parse(call?.[1]?.body)).toMatchObject({ expected_collaboration_revision: "9007199254740993" });
-  expect(await screen.findByText(/The server did not apply this action/)).toBeInTheDocument();
+  expect(await screen.findByText(locale === "zh-Hans" ? /服务器未执行此操作/ : /The server did not apply this action/)).toBeInTheDocument();
+});
+
+it("keeps a failed removal confirmation and recovers only its original request", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(id);
+  const participant = { ...account, user_id: recipientId, name: "Other participant", account_active: true };
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/remove") && init?.method === "POST") throw new TypeError("Response lost");
+    if (url.includes("/operations/")) return new Response(JSON.stringify({ code: "participant_removed", status: 200, collaboration_revision: "9007199254740994" }));
+    return new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [participant] }));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Participants" }));
+  await user.click(await screen.findByRole("button", { name: "Actions for Other participant" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Remove Other participant" }));
+  await screen.findByRole("alertdialog", { name: "Remove Other participant?" });
+  await user.click(screen.getByRole("button", { name: "Remove participant" }));
+  const confirmation = await screen.findByRole("alertdialog", { name: "Remove Other participant?" });
+  expect(await within(confirmation).findByRole("button", { name: "Check original result" })).toBeEnabled();
+  expect(within(confirmation).getByRole("button", { name: "Remove participant" })).toBeDisabled();
+  const [draft] = readCollaborationDrafts({ ...scope, issueId: id });
+  expect(draft?.payload).toMatchObject({ targetUserId: recipientId, expectedCollaborationRevision: issue.collaboration_revision });
+  await user.click(within(confirmation).getByRole("button", { name: "Check original result" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([url, init]) => url.endsWith(`/operations/${draft!.requestId}`) && (!init?.method || init.method === "GET"))).toBe(true);
 });
 
 // The person returning information answers the open request, so the return
@@ -838,4 +880,208 @@ it("keeps the formal result until an applied transfer is retired, then allows re
   failure.mockRestore();
   await userEvent.click(within(dialog).getByRole("button", { name: "Complete task" }));
   await waitFor(() => expect(fetcher.mock.calls.filter((call) => call[1]?.method === "POST")).toHaveLength(1));
+});
+
+// The actual SourceAction and Workflow own this regression, not a mocked form.
+it("preserves a real source edit through removal cancellation, locks dismissal while sending and closes on success", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const participant = { ...account, user_id: recipientId, name: "Source collaborator", account_active: true };
+  let resolveRemoval!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { resolveRemoval = resolve; });
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/remove") && init?.method === "POST") return pending;
+    if (url.endsWith("/participants")) return new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [participant] }));
+    if (new URL(url).pathname.endsWith(`/issues/${id}`)) return new Response(JSON.stringify({ ...issue, start_date: null, due_date: null }));
+    throw new Error(`Unexpected source action read ${url}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const dismissed = vi.fn();
+  function Source() {
+    const [open, setOpen] = useState(true);
+    return <SourceCollaborationActionDialog action={open ? { issueId: id, action: "edit" } : null} close={() => { dismissed(); setOpen(false); }} />;
+  }
+  renderWithI18n(<QueryClientProvider client={client}><Source /></QueryClientProvider>);
+  const user = userEvent.setup();
+  const form = await screen.findByRole("form", { name: "Edit issue" });
+  const title = within(form).getByRole("textbox", { name: "Title" });
+  await user.clear(title);
+  await user.type(title, "Unsent source edit");
+  const openRemoval = async () => {
+    await user.click(screen.getByRole("button", { name: "Participants" }));
+    expect(screen.queryByRole("button", { name: "Add participant" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Actions for Source collaborator" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove Source collaborator" }));
+    return screen.findByRole("alertdialog", { name: "Remove Source collaborator?" });
+  };
+  let confirmation = await openRemoval();
+  await waitFor(() => expect(within(confirmation).getByRole("button", { name: "Cancel" })).toHaveFocus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("form", { name: "Edit issue" })).toBe(form);
+  expect(within(form).getByRole("textbox", { name: "Title" })).toBe(title);
+  expect(title).toHaveValue("Unsent source edit");
+  expect(dismissed).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Participants" })).toHaveFocus());
+  confirmation = await openRemoval();
+  await user.click(within(confirmation).getByRole("button", { name: "Remove participant" }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
+  await user.keyboard("{Escape}{Escape}");
+  expect(confirmation).toBeVisible();
+  expect(dismissed).not.toHaveBeenCalled();
+  expect(title).toHaveValue("Unsent source edit");
+  await act(async () => resolveRemoval(new Response(JSON.stringify({ code: "participant_removed", status: 200, collaboration_revision: "9007199254740994" }))));
+  await waitFor(() => expect(dismissed).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+it("hands the header roster to the existing invitation and returns focus on cancel", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith("/participants")) return new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [{ ...account, account_active: true }] }));
+    if (url.includes("/recipients/search")) return new Response(JSON.stringify({ issue_id: id, source_workspace_id: id, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null }));
+    throw new Error(`Unexpected invite read ${url}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} renderHeader={participants => <div data-testid="participant-header">{participants}</div>} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  const trigger = within(screen.getByTestId("participant-header")).getByRole("button", { name: "Participants" });
+  expect(screen.getAllByRole("button", { name: "Participants" })).toHaveLength(1);
+  await user.click(trigger);
+  const popup = await screen.findByRole("dialog", { name: "Participants" });
+  await user.click(within(popup).getByRole("button", { name: "Add participant" }));
+  const invitation = await screen.findByRole("dialog", { name: "Add participant" });
+  expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
+  expect(within(invitation).getByRole("button", { name: "Recipient" })).toBeVisible();
+  await user.click(within(within(invitation).getByRole("form")).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+it("keeps an old-server roster readable without exposing unsupported removal", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const participant = { ...account, user_id: recipientId, name: "Legacy participant", account_active: true };
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [participant] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={{ ...issue, human_delivery_version: undefined }} /></QueryClientProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Participants" }));
+  expect(await screen.findByText("Legacy participant")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Actions for Legacy participant" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add participant" })).not.toBeInTheDocument();
+  expect(fetcher.mock.calls).toHaveLength(1);
+});
+
+it("returns to the roster entry when invitation permission is lost during its closing animation", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  let finishClosing!: () => void;
+  let closing = false;
+  const finished = new Promise<void>(resolve => { finishClosing = resolve; });
+  Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value(this: Element) {
+    if (!this.matches('[data-slot="popover-content"][data-closed]')) return [];
+    closing = true;
+    return [{ finished }];
+  } });
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [{ ...account, account_active: true }] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const ui = (invite: boolean) => <QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={{ ...issue, capabilities: { ...issue.capabilities, invite } }} /></QueryClientProvider>;
+  const mounted = renderWithI18n(ui(true));
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Participants" });
+  await user.click(trigger);
+  const popup = await screen.findByRole("dialog", { name: "Participants" });
+  await user.click(within(popup).getByRole("button", { name: "Add participant" }));
+  await waitFor(() => expect(closing).toBe(true));
+  mounted.rerender(ui(false));
+  await act(async () => finishClosing());
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(fetcher.mock.calls).toHaveLength(1);
+});
+
+it("uses only confirmed roster snapshots and hides stale counts during refresh, error and revision changes", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(id);
+  let resolveRead!: (response: Response) => void;
+  const fetcher = vi.fn(() => new Promise<Response>(resolve => { resolveRead = resolve; }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const ui = (revision = issue.collaboration_revision) => <QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={{ ...issue, collaboration_revision: revision }} /></QueryClientProvider>;
+  const mounted = renderWithI18n(ui());
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Participants" });
+  expect(trigger).not.toHaveAttribute("aria-describedby");
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(trigger);
+  expect(await screen.findByRole("status")).toHaveTextContent("Loading");
+  await act(async () => resolveRead(new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision,
+    participants: [{ ...account, account_active: true }, { ...account, user_id: recipientId, name: "Unavailable person", account_active: false }] }))));
+  await waitFor(() => expect(trigger).toHaveAccessibleDescription("Last confirmed: 2 participants. Open to refresh the list."));
+  expect(screen.getAllByText("You")).toHaveLength(1);
+  expect(screen.getByText("Account unavailable")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Close participants" }));
+  expect(trigger).toHaveAccessibleDescription("Last confirmed: 2 participants. Open to refresh the list.");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await user.click(trigger);
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(trigger).not.toHaveAttribute("aria-describedby");
+  expect(screen.getByText("Refreshing participants…")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Actions for Unavailable person" })).toBeDisabled();
+  await act(async () => resolveRead(new Response(JSON.stringify({ error: "temporary" }), { status: 500 })));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(trigger).not.toHaveAttribute("aria-describedby");
+  expect(screen.getByText("Unavailable person")).toBeVisible();
+  await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Refresh" }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+  await act(async () => resolveRead(new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [] }))));
+  expect(await screen.findByText("No participants.")).toBeVisible();
+  expect(trigger).toHaveAccessibleDescription("Last confirmed: 0 participants. Open to refresh the list.");
+  mounted.rerender(ui("9007199254740994"));
+  expect(trigger).not.toHaveAttribute("aria-describedby");
+  expect(screen.getByText("Showing the last read list. Refresh before managing participants.")).toBeVisible();
+});
+
+it("closes a retained hidden participant popup without reviving it on return", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [{ ...account, account_active: true }] })))));
+  const ui = (visible: boolean) => <QueryClientProvider client={client}><PopupVisibilityProvider visible={visible}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></PopupVisibilityProvider></QueryClientProvider>;
+  const mounted = renderWithI18n(ui(true));
+  await userEvent.click(screen.getByRole("button", { name: "Participants" }));
+  expect(await screen.findByRole("dialog", { name: "Participants" })).toBeVisible();
+  mounted.rerender(ui(false));
+  expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
+  mounted.rerender(ui(true));
+  expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Participants" })).toHaveAttribute("aria-expanded", "false");
+});
+
+it("closes only the readonly roster across breakpoints and preserves an already opened invitation", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("innerWidth", 1360);
+  vi.stubGlobal("matchMedia", (query: string) => ({ media: query, matches: false, onchange: null,
+    addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    addEventListener: (_name: string, listener: () => void) => { if (query.includes("767px")) listeners.add(listener); },
+    removeEventListener: (_name: string, listener: () => void) => listeners.delete(listener) }));
+  const resize = async (width: number) => { await act(async () => { vi.stubGlobal("innerWidth", width); listeners.forEach(listener => listener()); }); };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (url: string) => {
+    if (url.endsWith("/participants")) return new Response(JSON.stringify({ protocol_version: 1, issue_id: id, collaboration_revision: issue.collaboration_revision, participants: [{ ...account, account_active: true }] }));
+    return new Response(JSON.stringify({ issue_id: id, source_workspace_id: id, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null }));
+  })));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={issue} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Participants" });
+  await user.click(trigger);
+  expect(await screen.findByRole("dialog", { name: "Participants" })).toHaveAttribute("data-slot", "popover-content");
+  await resize(390);
+  expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  await user.click(trigger);
+  const sheet = await screen.findByRole("dialog", { name: "Participants" });
+  expect(sheet).toHaveAttribute("data-slot", "sheet-content");
+  expect(sheet).toHaveAttribute("data-side", "bottom");
+  expect(within(sheet).queryByRole("button", { name: /Maximize/ })).not.toBeInTheDocument();
+  await user.click(within(sheet).getByRole("button", { name: "Add participant" }));
+  const invitation = await screen.findByRole("dialog", { name: "Add participant" });
+  const form = within(invitation).getByRole("form");
+  await resize(1360);
+  expect(screen.getByRole("dialog", { name: "Add participant" })).toBe(invitation);
+  expect(within(invitation).getByRole("form")).toBe(form);
+  expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
 });

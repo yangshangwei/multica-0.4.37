@@ -1,6 +1,6 @@
 import { retireAppliedPersonalWorkTransfers } from "@multica/core/collaboration";
 import { PersonalWorkResultMerge, type PersonalWorkResult } from "./personal-work-merge";
-import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useId, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, ChevronDown, CircleDot, CornerUpRight, FolderTree, LogOut, MessageSquare, Pencil, Reply, RotateCcw, Send, Undo2, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
 import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition, collaborationKeys, executeCollaborationAction, isCollaborationDenied, parseCollaborationActionDraft, prepareCollaborationAction, useCollaborationPendingDrafts, useCollaborationStatusOptions,
@@ -8,6 +8,7 @@ import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition,
   CollaborationInformationEstimateSchema, collaborationInformationTextValid,
   type CollaborationInformationRepairBasis, type CollaborationInformationRepairContext,
   type CollaborationAction, type CollaborationActionIntent, type CollaborationAttachment, type CollaborationComment, type CollaborationDraft, type CollaborationIssue, type CollaborationRecipientAccount, type CollaborationScope, type CollaborationStatusAction } from "@multica/core/collaboration";
+import { usePopupVisibility } from "@multica/ui/components/ui/popup-visibility";
 import { Button } from "@multica/ui/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@multica/ui/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@multica/ui/components/ui/dialog";
@@ -22,7 +23,7 @@ import { RichContent } from "../rich-content";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
 import { CollaborationAccountPicker } from "./account-picker";
-import { CollaborationParticipants } from "./participants";
+import { CollaborationParticipants, type ParticipantRemovalSelection } from "./participants";
 import { CollaborationNextStep } from "./next-step";
 import { CollaborationDiscussionNotice, type CollaborationDiscussionSummary } from "./discussion-notice";
 import { CollaborationAttachmentPicker } from "./attachment-picker";
@@ -54,10 +55,11 @@ export interface CollaborationInformationActions {
   returnInformation?: (opener: HTMLElement) => void;
 }
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef, renderHeader }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
   personalWork?: ReactNode;
+  renderHeader?: (participants: ReactNode) => ReactNode;
   information?: (actions: CollaborationInformationActions) => ReactNode;
   embedded?: boolean; constrained?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
 }) {
@@ -72,6 +74,13 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const dismissalTrigger = useRef<HTMLElement | null>(null);
   const [selection, setSelection] = useState<{ action: ActionName; informationOwner?: string } | null>(() => initialAction ? { action: initialAction } : null);
   const selected = selection?.action;
+  const visible = usePopupVisibility();
+  const [removalSelection, setRemovalSelection] = useState<(ParticipantRemovalSelection & { owner: string; dispatched: boolean }) | null>(null);
+  const removalOpener = useRef<HTMLElement | null>(null);
+  const removalCancel = useRef<HTMLButtonElement>(null);
+  const removalAllowed = issue.human_delivery_version === 1 && issue.capabilities.read === true && issue.capabilities.remove_participants === true && issue.write_context != null && issue.creator.user_id.toLowerCase() === scope.userId.toLowerCase();
+  const removalOpen = removalSelection !== null && removalSelection.owner === informationOwner && removalAllowed && visible;
+  useEffect(() => { if (removalSelection && !removalOpen) setRemovalSelection(null); }, [removalSelection, removalOpen]);
   const [restored, setRestored] = useState<CollaborationAction | null>(null);
   const submitting = useRef(false);
   const trigger = useRef<HTMLElement | null>(null);
@@ -83,7 +92,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const discussionNavigation = useRef<(() => void) | null>(null);
   const dismiss = () => {
     setConfirmDiscard(false); setInformationDirty(false);
-    setSelection(null); setReviewingDiscussion(false); discussionNavigation.current = null;
+    setRemovalSelection(null); setSelection(null); setReviewingDiscussion(false); discussionNavigation.current = null;
     onDismiss?.();
     if (embedded) recoverFocus(() => trigger.current, () => section.current);
   };
@@ -91,6 +100,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const apply = useMutation({ mutationKey: [...collaborationKeys.issue(scope, issue.id), "human-action"], retry: false, networkMode: "always",
     mutationFn: ({ draft, recovery }: { draft: CollaborationDraft; recovery: boolean }) => executeCollaborationAction(client, scope, draft, recovery),
     onSuccess: (result, { draft, recovery }) => {
+      if (removalSelection?.draft.requestId === draft.requestId && result.code !== "participant_removed") return;
       if (successful.has(result.code) && (result.status === undefined || result.status < 400)) { onApplied?.(); dismiss(); return; }
       if (recovery) {
         const original = parseCollaborationActionDraft(draft);
@@ -135,7 +145,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const inlineActions = new Set<ActionName | null>([primary, ...secondary]);
   const moreGroups = availableGroups.map((group) => group.filter((action) => !inlineActions.has(action))).filter((group) => group.length > 0);
   const formLocked = apply.isPending || drafts.actions.length > 0 || drafts.error;
-  const locked = formLocked || formBusy;
+  const locked = formLocked || formBusy || removalOpen;
   const startingWork = selected === "change_status" && state.primary === "change_status" && ["backlog", "todo"].includes(issue.status_category) && initialAction === undefined;
   const preparedSelection = useRef<CollaborationComment | null>(null);
   const resetApply = apply.reset;
@@ -177,7 +187,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     }
   }, [selected, formOpen]);
   const requestDismiss = () => {
-    if (busy || confirmDiscard) return;
+    if (busy || confirmDiscard || removalOpen) return;
     if (formOpen && selected === "request_information" && informationDirty && drafts.actions.length === 0) {
       dismissalTrigger.current = document.activeElement instanceof HTMLElement && (dialog.current ?? section.current)?.contains(document.activeElement) ? document.activeElement : null;
       setConfirmDiscard(true);
@@ -192,13 +202,13 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     {apply.data && !successful.has(apply.data.code) && apply.data.code.startsWith("information_") && <p className="text-body text-muted-foreground">{labels.reason(apply.data.code)}</p>}
     {!apply.isPending && drafts.actions.length > 0 && <div className="space-y-3"><p role="status" className="text-body">{t(($) => $.workflow.unknown)}</p>{drafts.actions.map((draft) =>
       <Button key={draft.requestId} data-workflow-recovery type="button" variant="outline" disabled={apply.isPending} className="pointer-coarse:min-h-11" onClick={(event) => {
-        if (!selection) trigger.current = event.currentTarget;
+        if (!selection && !removalSelection) trigger.current = event.currentTarget;
         discussionNavigation.current = null;
         setReviewingDiscussion(false);
         apply.mutate({ draft, recovery: true });
       }}>{t(($) => $.workflow.recover)}</Button>)}</div>}
   </>;
-  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} resultFromWork={resultFromWork} onResultPrepared={onResultPrepared} locked={formLocked} busy={busy} modal={!embedded} constrained={!embedded || constrained} feedback={feedback}
+  const form = formOpen ? <WorkflowForm key={`${selected}:${restored?.requestId ?? "new"}`} opening={selection} scope={scope} issue={issue} action={selected} restoredAction={restored?.action === selected ? restored : undefined} initialStatus={selected === "change_status" ? initialStatus : undefined} startWork={startingWork} resultFromComment={resultFromComment} resultFromWork={resultFromWork} onResultPrepared={onResultPrepared} locked={formLocked || removalOpen} busy={busy || removalOpen} modal={!embedded} constrained={!embedded || constrained} feedback={removalOpen ? null : feedback}
     discussion={discussion} onViewDiscussion={!embedded && discussion ? () => {
       if (busy) return;
       discussionNavigation.current = discussion.onView;
@@ -224,7 +234,35 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>;
-  return <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+  const participants = <CollaborationParticipants key={informationOwner} scope={scope} issue={issue} embedded={embedded} locked={locked || (!embedded && formOpen)}
+    onInvite={!embedded && available.includes("invite") ? opener => { if (!locked && !formOpen) select("invite", opener); } : undefined}
+    onRemove={removalAllowed ? value => {
+      if (locked || (!embedded && formOpen)) return;
+      removalOpener.current = value.opener;
+      apply.reset();
+      setRemovalSelection({ ...value, owner: informationOwner, dispatched: false });
+    } : undefined} />;
+  const removalConfirmation = <AlertDialog open={removalOpen} onOpenChange={(value) => { if (!value && !busy) setRemovalSelection(null); }}>
+    {removalSelection && <AlertDialogContent showMaximizeButton={false} style={{ WebkitAppRegion: "no-drag" } as CSSProperties} initialFocus={() => removalCancel.current}
+      finalFocus={() => !visible || !removalAllowed || removalSelection.owner !== informationOwner ? false :
+        removalOpener.current?.isConnected && !removalOpener.current.matches(':disabled, [aria-disabled="true"]') ? removalOpener.current : section.current?.querySelector<HTMLElement>("[data-workflow-recovery]") ?? section.current}
+      className="[overflow-wrap:anywhere] motion-reduce:animate-none! motion-reduce:transition-none!">
+      <AlertDialogTitle>{t(($) => $.participants.removeTitle, { name: removalSelection.name })}</AlertDialogTitle>
+      <AlertDialogDescription>{t(($) => $.participants.effect)}{removalSelection.handler && <> {t(($) => $.participants.handlerEffect)}</>}</AlertDialogDescription>
+      {feedback}
+      <AlertDialogFooter>
+        <AlertDialogCancel ref={removalCancel} disabled={busy} className="pointer-coarse:min-h-11">{t(($) => $.participants.cancel)}</AlertDialogCancel>
+        <AlertDialogAction variant="destructive" className="pointer-coarse:min-h-11" disabled={busy || formLocked || removalSelection.dispatched} onClick={() => {
+          if (submitting.current || removalSelection.dispatched || formLocked) return;
+          submitting.current = true;
+          const draft = removalSelection.draft;
+          setRemovalSelection({ ...removalSelection, dispatched: true });
+          void apply.mutateAsync({ draft, recovery: false }).catch(() => { /* Keep the confirmation and original-key recovery. */ }).finally(() => { submitting.current = false; });
+        }}>{t(($) => $.participants.confirm)}</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>}
+  </AlertDialog>;
+  return <>{renderHeader?.(participants)}<section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
     <div className={`@container/workflow min-w-0 shrink-0 rounded-lg border border-surface-border ${personalWork ? "bg-background" : "bg-muted/50"}`}>
       <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
@@ -256,13 +294,8 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
       requestInformation: available.includes("request_information") ? opener => { if (!locked) select("request_information", opener); } : undefined,
       returnInformation: available.includes("return_information") ? opener => { if (!locked) select("return_information", opener); } : undefined })}
     {discussion && <CollaborationDiscussionNotice summary={discussion} />}
-    <CollaborationParticipants key={issue.id} scope={scope} issue={issue} locked={locked} submit={async (draft) => {
-      if (submitting.current) return;
-      submitting.current = true;
-      try { await apply.mutateAsync({ draft, recovery: false }); } catch { /* Original-key recovery remains available above the form. */ }
-      finally { submitting.current = false; }
-    }} />
-    {(!formOpen || reviewingDiscussion) && feedback}
+    {!renderHeader && participants}
+    {!removalOpen && (!formOpen || reviewingDiscussion) && feedback}
     {embedded ? <>{form}{discardConfirmation}</> : <Dialog open={formOpen && !reviewingDiscussion} onOpenChangeComplete={(open) => {
       if (!open && discussionNavigation.current) {
         const navigate = discussionNavigation.current; discussionNavigation.current = null; navigate();
@@ -276,7 +309,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         {discardConfirmation}
       </DialogContent>
     </Dialog>}
-  </section>;
+  </section>{removalConfirmation}</>;
 }
 
 function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, constrained, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, resultFromWork, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {

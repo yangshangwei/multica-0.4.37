@@ -55,6 +55,7 @@ export async function executeCollaborationAction(client: QueryClient, scope: Col
         }
         const formal = action.action === "submit_acceptance" || action.action === "complete" || action.action === "return_acceptance" || action.action === "repair_information";
         if (result && formal && result.status !== undefined && result.status >= 300) throw new CollaborationUnavailableError();
+        if (result && action.action === "remove" && (result.code !== "participant_removed" || result.status !== undefined && result.status >= 300)) throw new CollaborationUnavailableError();
         if (result && action.action === "return_acceptance" && result.code !== "acceptance_returned") throw new CollaborationUnavailableError();
         if (result && action.action === "repair_information") {
           const confirmation = result.information_repair_confirmation;

@@ -123,8 +123,8 @@ The labelled task status uses the same source status as the workbench. Present
 the derived human stage as next-action guidance instead of giving two different
 values the same "Status" label. Workbench rows do not contain delivery or
 information-request facts: never infer a pending submission from `in_review`,
-or an information request from `blocked`. Mark the compact participant summary
-as the viewer's role. Guidance must use current capabilities and the existing
+or an information request from `blocked`. Participant rows show the viewer's
+self marker and factual duties without a duplicate role summary. Guidance must use current capabilities and the existing
 `deriveCollaborationDetailState`; a role alone does not grant an action.
 
 Unresolved discussions are advisory, never a completion requirement. Reuse the
@@ -157,8 +157,15 @@ focus, role/capability guidance, and authorization recovery in shared Views test
 
 Use the title, labelled status/current handler/due date and one primary action
 before the main content. Keep up to two secondary actions; the remaining current
-actions live in the portaled More menu. Participants shows a compact role summary;
-full permission context and the lazy roster appear only when opened.
+actions live in the portaled More menu. The single Participants entry follows
+the current handler in the detail metadata; its lazy roster uses an anchored
+400px end-aligned Popover, or a bottom Sheet below the existing 768px mobile breakpoint.
+Opening the roster does not move the requirements/result/discussion flow.
+Keep the trigger height stable when loaded avatars replace the initial icon;
+the snapshot must not move document content. End alignment keeps the right
+primary action uncovered in the standard split-detail desktop layout.
+Below 768px the participant metadata group takes its own row before the first
+read, preventing the wider loaded snapshot from moving subsequent content.
 Render requirements → delivered result/decision → discussion/progress. A compact
 labelled icon toolbar below the workflow opens one right-side auxiliary drawer
 for issue information, files, shared context, knowledge, children and activity.
@@ -167,6 +174,67 @@ navigation and independently scrolling content. It is bounded to 44rem on wide
 windows and full width below the small breakpoint. Empty properties belong in
 editing; no secondary disclosure stack remains below discussion. Long titles,
 names, result/basis and translated controls wrap without horizontal overflow.
+
+### Participant roster and Workflow ownership
+
+`CollaborationWorkflow.renderHeader?: (participants: ReactNode) => ReactNode`
+lets Detail compose its existing header around the sole participant node.
+Embedded SourceAction keeps its compact disclosure. Participants owns only the
+protected lazy query, read-only surface and pending UI handoff; Workflow owns
+the existing mutation, locks, frozen removal selection and original recovery.
+Never introduce another mutation/controller or mirror the roster in local state.
+
+Before a successful read, show the labelled entry without a count or invented
+avatars. Matching-revision successful data may supply two real avatars/initials
+and `participants.length`, including unavailable accounts. Describe that number
+as the last confirmed snapshot, not online activity. Hide the summary during
+refetch, read errors, revision mismatch or denial; do not use Query `isStale`
+because this query intentionally has `staleTime: 0`. Cached rows may remain
+readable during refresh/error with explicit status and disabled management.
+Refresh invalidates the issue subtree so authority and roster align together.
+Denied scope hides identities and summaries immediately.
+
+Render one `li` per account with `data-participant-id`, self marker, both creator
+and handler duties when applicable, external identity and availability. The
+folded `participants.keyPermissions` summary is distinct from
+`participants.permissionContext`, which still labels a comment author's
+permissions. A source member without participation may retain read/discuss;
+never infer read-only access from missing `write_context`.
+
+Full detail's Add uses the existing invite form; embedded disclosures do not
+add an invitation that could replace an edited form. Legal removal targets live
+in row menus and require the existing creator/capability/write context/current
+roster guards plus human-delivery v1. Freeze request ID, target and revision on
+explicit selection. Menu close completion then roster close completion hands
+off to a Workflow sibling AlertDialog; never nest its lifetime under the roster.
+Cancel is initially focused. Closing or crossing the breakpoint cancels an
+unexecuted handoff, while already-open forms/confirmations and dispatched
+requests retain their identity. A declined handoff must return focus to a live
+entry; hidden/changed scopes must not pull focus back to an old page.
+
+Removal explains participation revocation, conditional responsibility return
+and possible independent source-workspace access. It makes no retired-execution
+or blanket-access promise. Only a validated `participant_removed` receipt closes
+the confirmation; failures/unknown results retain local feedback. Once sent,
+ordinary confirmation cannot resend; original-result recovery is GET-only for
+removal. Feedback appears once, inside the active confirmation or its surviving
+Workflow host after close. Preserve the original embedded form selection, key
+and DOM while the temporary removal confirmation is open. Cancel clears only
+that confirmation; pending submission prevents outer dismissal; success follows
+the existing `onApplied`/dismiss path.
+
+Use shared popup visibility boundaries, a localized close, no maximize control,
+bounded internal scrolling, reduced-motion overrides and 44px coarse-pointer
+targets. Declare native no-drag boundaries on entry and portaled controls.
+Local reduced-motion utilities must override the primitive's data-state
+animation specificity (`motion-reduce:animate-none!` and
+`motion-reduce:transition-none!`). Verify computed animation and transition
+property, not a dormant duration alone. Shared backdrops retain short opacity
+fades; do not claim every overlay property becomes zero.
+`workflow.test.tsx` owns real Query/Workflow/SourceAction wiring, frozen revisions,
+response loss, breakpoint/hidden surfaces and retained inputs. Core owns receipt
+and recovery matrices; real Chromium/Electron and OS-pointer evidence remains a
+separate acceptance requirement, never established by jsdom or concept images.
 
 The top-aligned resource popup must declare `WebkitAppRegion: "no-drag"` on its
 `DialogContent`, matching the collaboration creation popup. Its close control

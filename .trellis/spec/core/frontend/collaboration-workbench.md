@@ -68,6 +68,19 @@ action. Participant removal follows this same operation path. Do not issue a
 second issue invalidation for that wait, and fence the result against the
 current collaboration scope and access epoch before returning it.
 
+Participant removal has a stricter recovery boundary: after an uncertain POST,
+`recoverCollaborationAction` only GETs its original operation key. A missing
+receipt (including 404) retains the draft and must not replay that removal POST.
+Other human-action retry policies are unchanged. A request that never reached
+the server therefore remains unresolved; do not add a new resend/discard flow
+implicitly. `executeCollaborationAction` accepts only a validated
+`participant_removed` success with no contradictory status, or an existing
+recognized final refusal. Unrelated/malformed success receipts keep the original
+draft pending instead of reporting success or retiring recovery. Canonical
+`operation.test.ts` covers missing receipt followed by later original recovery,
+one POST only, and unrelated/contradictory success envelopes. Views additionally
+verifies the confirmation remains available and renders recovery once.
+
 Pre-issue creation drafts bind Server, viewer, source workspace, draft UUID and
 the exact original request/payload. A source workspace UUID is never an issue
 UUID. Save intent before transport; preserve source-specific input and uploaded

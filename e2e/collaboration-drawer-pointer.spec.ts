@@ -118,8 +118,9 @@ test("Electron resource drawer keeps its titlebar close control clickable and re
     await pointerClick(page, participants);
     await expect(participants).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("list", { name: "Participants", exact: true })).toContainText("Drawer pointer owner");
-    await pointerClick(page, participants);
+    await pointerClick(page, page.getByRole("button", { name: "Close participants", exact: true }));
     await expect(participants).toHaveAttribute("aria-expanded", "false");
+    await expect(participants).toBeFocused();
 
     await pointerClick(page, memoryTrigger);
     await assertDraft();

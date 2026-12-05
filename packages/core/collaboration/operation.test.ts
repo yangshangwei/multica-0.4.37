@@ -104,6 +104,37 @@ it("keeps an unknown operation across recovery with the original key and payload
   expect(new Headers(fetch.mock.calls[2]?.[1]?.headers).get("Idempotency-Key")).toBe(key);
 });
 
+it("keeps an unresolved removal after an absent receipt without dispatching it again", async () => {
+  const { scope, issue } = setup();
+  const draft = prepareCollaborationAction(scope, issue, key, { action: "remove", targetUserId: key });
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(json({ code: "operation_not_found" }, 404))
+    .mockResolvedValueOnce(json({ code: "participant_removed", collaboration_revision: "9007199254740994" }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
+  await expect(executeCollaborationAction(client, scope, draft, true, storage)).rejects.toThrow();
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1]?.[0]).toContain(`/operations/${key}`);
+  expect(fetch.mock.calls[1]?.[1]?.method ?? "GET").toBe("GET");
+  await expect(executeCollaborationAction(client, scope, draft, true, storage)).resolves.toMatchObject({ code: "participant_removed" });
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual([]);
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it.each([
+  { code: "participant_added", collaboration_revision: "9007199254740994" },
+  { code: "participant_removed", status: 409, collaboration_revision: "9007199254740994" },
+])("preserves removal recovery when its receipt is not a confirmed removal: $code / $status", async receipt => {
+  const { scope, issue } = setup();
+  const draft = prepareCollaborationAction(scope, issue, key, { action: "remove", targetUserId: key });
+  client.setQueryData(collaborationKeys.issue(scope, issue.id), issue);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(json(receipt))));
+  await expect(executeCollaborationAction(client, scope, draft, false, storage)).rejects.toThrow();
+  expect(readCollaborationDrafts(draft.scope, storage)).toEqual([draft]);
+  expect(client.getQueryState(collaborationKeys.issue(scope, issue.id))?.isInvalidated).toBe(false);
+});
+
 it("fences a late human receipt after access loss without restoring private data", async () => {
   const { scope, issue, draft } = setup();
   let finish!: (value: Response) => void;
