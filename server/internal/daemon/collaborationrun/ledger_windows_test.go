@@ -79,6 +79,37 @@ func TestHostWindowsLedgerProtectsFilesAndLocksAcrossProcesses(t *testing.T) {
 
 func TestHostWindowsLedgerRejectsSharedACL(t *testing.T) {
 	l := newHostTestLedger(t)
+	shareWindowsLedgerPath(t, l.dir)
+	if _, err := OpenLedger(l.dir); err == nil {
+		t.Fatal("world-readable collaboration ledger accepted")
+	}
+}
+
+func TestHostWindowsProofRecoveryCursorRejectsSharedACL(t *testing.T) {
+	l, entries := prepareProofRecovery(t, 1)
+	round, err := l.BeginProofRecovery()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := round.Next(); err != nil {
+		t.Fatal(err)
+	}
+	path := round.cursor.path
+	if err := round.Close(); err != nil {
+		t.Fatal(err)
+	}
+	shareWindowsLedgerPath(t, path)
+	if _, err := l.BeginProofRecovery(); !errors.Is(err, ErrUnconfirmed) {
+		t.Fatalf("shared cursor silently reset scheduling: %v", err)
+	}
+	retained, err := l.Retained()
+	if err != nil || len(retained) != 1 || retained[0] != entries[0] {
+		t.Fatal("cursor ACL refusal changed the retained run or recovery classification")
+	}
+}
+
+func shareWindowsLedgerPath(t *testing.T, path string) {
+	t.Helper()
 	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;WD)")
 	if err != nil {
 		t.Fatal(err)
@@ -87,11 +118,8 @@ func TestHostWindowsLedgerRejectsSharedACL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := windows.SetNamedSecurityInfo(l.dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+	if err := windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := OpenLedger(l.dir); err == nil {
-		t.Fatal("world-readable collaboration ledger accepted")
 	}
 }
 

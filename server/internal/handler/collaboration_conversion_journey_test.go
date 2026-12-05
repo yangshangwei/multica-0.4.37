@@ -20,11 +20,31 @@ func conversionJourneyRequest(method, source, issue, actor, key string, body any
 }
 
 func TestCollaborationConversionHTTPJourneyPreservesRolesAndProtectedHistory(t *testing.T) {
+	var convertedIssue string
+	// Run after this test's fixture cleanups. A pending event without its source
+	// issue blocks the next package's global realtime outbox consumer.
+	t.Cleanup(func() {
+		if convertedIssue == "" {
+			return
+		}
+		for _, table := range []string{"issue_collaboration", "issue_participant", "collaboration_session", "collaboration_event", "collaboration_notification"} {
+			if count := dbfx.Count(t, "SELECT count(*) FROM "+table+" WHERE issue_id=$1", convertedIssue); count != 0 {
+				t.Errorf("conversion fixture retained %d rows in %s after source cleanup", count, table)
+			}
+		}
+	})
 	_, fx, dispatcher, recipient := collaborationCreationHTTPFixture(t)
 	h := collaborationFileHandler(t)
 	author := fx.User(t, "Original human author", uuid.NewString()+"@example.test")
 	fx.Member(t, fx.WorkspaceID, author, "member")
 	issue := fx.Issue(t, "Original business task", testutil.Cols{"creator_id": author})
+	convertedIssue = issue
+	// The ordinary fixture owns this row and deletes it before the older
+	// workspace-based cleanup. Remove conversion-owned children by retained ID
+	// while their source still exists, without touching another fixture's outbox.
+	for _, table := range []string{"issue_collaboration", "issue_participant", "collaboration_session", "collaboration_event", "collaboration_notification"} {
+		fx.Cleanup(t, "DELETE FROM "+table+" WHERE issue_id=$1", issue)
+	}
 	comment := fx.Comment(t, issue, "Old human discussion", testutil.Cols{"author_id": author})
 	agent := fx.Agent(t, "Terminal ordinary execution", "")
 	task := fx.Task(t, agent, testutil.Cols{"issue_id": issue, "status": "completed", "completed_at": "2026-12-01T00:00:00Z"})

@@ -21,8 +21,9 @@ const required = [
 const windows = [
   "TestHostWindowsLedgerProtectsFilesAndLocksAcrossProcesses",
   "TestHostWindowsLedgerRejectsSharedACL",
+  "TestHostWindowsProofRecoveryCursorRejectsSharedACL",
   "TestHostWindowsLedgerSupportsLongPaths",
-  "TestHostHandoffCheckpointRestartRecoversWithoutExecution",
+  "TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution",
   "TestHostRecordingSealReplaysBeforeAdvancingAcknowledgement",
   "TestHostCheckpointLedgerFitsMaximumEscapedRecordingAndClaim",
   "TestHostRecordingRecoveredUnflushedTailRemainsUnknown",
@@ -70,7 +71,7 @@ test("requires every Windows-specific case", (t) => {
   assert.equal(check(t, [{ Action: "skip", Test: child }, ...passing([...required, ...windows])], ["Windows"]).status, 1);
 });
 
-test("requires Windows handoff and recording recovery cases without skipped descendants", (t) => {
+test("requires Windows retired recording recovery cases without skipped descendants", (t) => {
   for (const name of windows.slice(-4)) {
     const result = check(t, passing([...required, ...windows].filter((entry) => entry !== name)), ["Windows"]);
     assert.equal(result.status, 1, `Missing required recovery case ${name} was accepted`);
@@ -90,4 +91,12 @@ test("retains test and package failure checks", (t) => {
   for (const failure of [{ Action: "fail", Test: "TestOptional" }, { Action: "fail", Package: "fixture/native" }]) {
     assert.equal(check(t, [...passing(), failure]).status, 1);
   }
+});
+
+test("retired checkpoint recovery cannot be satisfied by the removed handoff test", (t) => {
+  const events = passing([...required, ...windows].filter((name) => name !== "TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution"));
+  events.push({ Action: "pass", Test: "TestHostHandoffCheckpointRestartRecoversWithoutExecution" });
+  const result = check(t, events, ["Windows"]);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes("TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution"));
 });
