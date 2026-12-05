@@ -641,8 +641,18 @@ test("Desktop account links retain one tab across workspaces, popouts and restar
     await expect(child.getByRole("heading", { name: fixture.issues[0].title, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: fixture.issues[1].title, exact: true })).toBeVisible();
     await Promise.all([child.waitForEvent("close", { timeout: 10_000 }), nativeCloseShortcut(app, child)]);
+    const participants = page.getByRole("button", { name: "Participants", exact: true });
+    const roster = page.getByRole("list", { name: "Participants", exact: true });
+    await participants.click();
+    await expect(roster).toBeVisible();
+    await expect(roster.getByText("Desktop source owner", { exact: true })).toBeVisible();
     await selectDesktopWorkspace(page, fixture.workspaceB);
     await expect.poll(async () => (await snapshot(page)).activeWorkspaceSlug).toBe(fixture.workspaceB.slug);
+    await expect(roster).toBeHidden();
+    await deepLink(app, accountPath(fixture.issues[1]));
+    await expect(page.getByRole("heading", { name: fixture.issues[1].title, exact: true })).toBeVisible();
+    await expect(participants).toHaveAttribute("aria-expanded", "false");
+    await expect(roster).toBeHidden();
     await deepLink(app, accountPath(fixture.issues[0]));
     await expect(page.getByRole("heading", { name: fixture.issues[0].title, exact: true })).toBeVisible();
     const before = await snapshot(page);
@@ -799,11 +809,19 @@ test("Desktop viewer and server changes discard the previous account tab and clo
     }, accountPath(fixture.issues[0]));
     const child = await popout;
     await expect(child.getByRole("heading", { name: fixture.issues[0].title, exact: true })).toBeVisible();
+    for (const windowPage of [native.page, child]) {
+      await windowPage.getByRole("button", { name: "Participants", exact: true }).click();
+      const roster = windowPage.getByRole("list", { name: "Participants", exact: true });
+      await expect(roster).toBeVisible();
+      await expect(roster.getByText("Desktop source owner", { exact: true })).toBeVisible();
+    }
     const childClosed = child.waitForEvent("close");
     await native.page.evaluate((token) => localStorage.setItem("multica_token", token), fixture.emptyToken);
     await native.page.reload();
     await childClosed;
     await expect(native.page.getByText("No issues need your handling.", { exact: true })).toBeVisible();
+    await expect(native.page.getByRole("list", { name: "Participants", exact: true })).toHaveCount(0);
+    await expect(native.page.getByText("Desktop source owner", { exact: true })).toHaveCount(0);
     const newViewer = await snapshot(native.page);
     expect(newViewer.sessionOwner).toBe(JSON.stringify([apiUrl, fixture.emptyViewerId]));
     expect(newViewer.accountGroup!.tabs[0].id).not.toBe(previousId);
@@ -811,6 +829,8 @@ test("Desktop viewer and server changes discard the previous account tab and clo
     expect(newViewer.byWorkspace).toEqual({});
     await deepLink(app, accountPath(fixture.issues[1], "participating"));
     await expect(native.page.getByRole("heading", { name: fixture.issues[1].title, exact: true })).toBeVisible();
+    await native.page.getByRole("button", { name: "Participants", exact: true }).click();
+    await expect(native.page.getByRole("list", { name: "Participants", exact: true })).toBeVisible();
     await app.close();
     const otherURL = new URL(apiUrl!);
     otherURL.hostname = otherURL.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
@@ -820,6 +840,8 @@ test("Desktop viewer and server changes discard the previous account tab and clo
     app = changedServer.app;
     await changedServer.start();
     await expect(changedServer.page.getByText("No issues need your handling.", { exact: true })).toBeVisible();
+    await expect(changedServer.page.getByRole("list", { name: "Participants", exact: true })).toHaveCount(0);
+    await expect(changedServer.page.getByText("Desktop source owner", { exact: true })).toHaveCount(0);
     const newServer = await snapshot(changedServer.page);
     expect(newServer.sessionOwner).toBe(JSON.stringify([otherEndpoint, fixture.emptyViewerId]));
     expect(newServer.accountGroup!.tabs[0].history.stack).toEqual(["/account?view=current"]);

@@ -31,7 +31,7 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information }: { personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section> }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information, renderHeader }: { renderHeader?: (participants: ReactNode) => ReactNode; personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => <>{renderHeader?.(<button>Participants</button>)}<section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section></> }));
 // The real protected read and paired rendering are covered in information-discussion.test.tsx.
 vi.mock("./information-discussion", () => ({ CollaborationInformationDiscussion: function Panel({ destination, navigationKey, onReady, target, comments }: { destination: { informationHandoffId?: string | null }; navigationKey?: number; onReady?: (element: HTMLElement | null) => void; target: HTMLElement | null; comments: CollaborationComment[] }) {
   const handoffId = destination.informationHandoffId;
@@ -476,4 +476,16 @@ it("removes all protected content after issue access is denied", () => {
   expect(document.getElementById("description")).toBeNull();
   expect(screen.queryByTestId("knowledge-mount")).not.toBeInTheDocument();
   expect(screen.queryByTestId("comment-composer")).not.toBeInTheDocument();
+});
+
+it("composes one participant entry immediately after the current handler and outside workflow content", () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
+  const participants = screen.getByRole("button", { name: "Participants" });
+  expect(screen.getAllByRole("button", { name: "Participants" })).toHaveLength(1);
+  const metadata = participants.closest("dl");
+  expect(metadata).not.toBeNull();
+  const handler = within(metadata!).getByText("Handler", { selector: "dt" }).parentElement;
+  expect(handler?.nextElementSibling).toContainElement(participants);
+  expect(screen.getByTestId("workflow-mount")).not.toContainElement(participants);
 });

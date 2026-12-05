@@ -91,7 +91,7 @@ export async function sendCollaborationAction(scope: CollaborationScope, issueId
   return result;
 }
 
-/** A missing receipt does not retire an intent; retry its exact original write. */
+/** A missing receipt retains the intent; removal checks never dispatch another write. */
 export async function recoverCollaborationAction(scope: CollaborationScope, draft: CollaborationDraft): Promise<CollaborationOperation> {
   const action = parseCollaborationActionDraft(draft);
   if (draft.scope.server !== scope.server || draft.scope.userId !== scope.userId || !isCollaborationScopeCurrent(scope)) throw new CollaborationUnavailableError();
@@ -102,6 +102,6 @@ export async function recoverCollaborationAction(scope: CollaborationScope, draf
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404) throw error;
   }
-  if (action.action === "repair_information" || action.action === "complete" && action.completion) throw new CollaborationUnavailableError();
+  if (action.action === "remove" || action.action === "repair_information" || action.action === "complete" && action.completion) throw new CollaborationUnavailableError();
   return sendCollaborationAction(scope, draft.scope.issueId, action);
 }

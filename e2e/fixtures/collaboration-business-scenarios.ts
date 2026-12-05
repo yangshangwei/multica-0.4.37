@@ -105,9 +105,11 @@ export async function decideClosureResult(page: Page, issueId: string, target?: 
 /** Initiator removes a participant through the Participants list and its confirmation. */
 export async function removeParticipantInUI(page: Page, issueId: string, target: { id: string; name: string }) {
   await refreshDirectedIssue(page, issueId);
-  const toggle = page.getByRole("button", { name: "Participants", exact: true }).first();
+  const toggle = page.getByRole("button", { name: "Participants", exact: true });
   if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-  await page.getByRole("button", { name: `Remove ${target.name}`, exact: true }).click();
+  const row = page.getByRole("list", { name: "Participants", exact: true }).locator(`[data-participant-id="${target.id}"]`);
+  await row.getByRole("button", { name: `Actions for ${target.name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: `Remove ${target.name}`, exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText(`Remove ${target.name}?`);
   const pending = page.waitForResponse((response) => new URL(response.url()).pathname === `${issueRoot(issueId)}/participants/${target.id}/remove`

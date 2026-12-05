@@ -15,8 +15,8 @@ export interface NativeHarness {
 }
 export const responseEvidence = new WeakMap<ElectronApplication, { path: string; status: number }[]>();
 
-export async function openDesktop(profile: string, options: { token?: string; deepLink?: string; serverUrl?: string } = {}) {
-  const executablePath = join(root, "apps/desktop/node_modules/electron/dist", process.platform === "darwin"
+export async function openDesktop(profile: string, options: { token?: string; deepLink?: string; serverUrl?: string; executablePath?: string } = {}) {
+  const executablePath = options.executablePath ?? join(root, "apps/desktop/node_modules/electron/dist", process.platform === "darwin"
     ? "Electron.app/Contents/MacOS/Electron" : process.platform === "win32" ? "electron.exe" : "electron");
   const env: Record<string, string> = {
     ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)),

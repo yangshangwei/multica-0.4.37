@@ -178,6 +178,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   return <div ref={root} className="@container/collaboration-detail mx-auto w-full min-w-0 max-w-4xl space-y-8">
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
     <header className="space-y-4">
+    <CollaborationWorkflow renderHeader={participants => <>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-display-sm font-semibold [overflow-wrap:anywhere]">{issue.title}</h2>
         <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => {
@@ -187,13 +188,14 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           });
         }}><Link2 className="size-4" />{tIssues(($) => $.actions.copy_link)}</Button>
       </div>
-      <dl className="flex flex-wrap gap-x-8 gap-y-3 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:text-body [&_dd]:[overflow-wrap:anywhere]">
+      <dl className="flex flex-wrap items-end gap-x-8 gap-y-3 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:text-body [&_dd]:[overflow-wrap:anywhere]">
         <div><dt>{t(($) => $.detail.status)}</dt><dd>{labels.status(issue.status)}</dd></div>
         <div><dt>{t(($) => $.detail.handler)}</dt><dd>{issue.handler.name}{issue.handler.external === true && <span className="ml-2 text-caption text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd></div>
+        <div className="min-w-0 max-w-full basis-full md:basis-auto"><dt className="sr-only">{t(($) => $.participants.title)}</dt><dd>{participants}</dd></div>
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
-    <CollaborationWorkflow resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+    </>} resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
         information={actions => <CollaborationInformationDiscussion scope={scope} issue={issue} destination={destination}
           target={informationTarget} comments={rows} allCommentsLoaded={allLoaded} navigationKey={navigation.navigationKey}
           revealCommentId={restoringPosition || returning ? null : destination.commentId}
