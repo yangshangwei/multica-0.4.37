@@ -1014,7 +1014,13 @@
     "preparationBlocked": "请先处理当前结果未完成的操作，再引用另一条评论。",
     "reuseFiles": "选择已共享文件",
     "clearFiles": "清除所选文件",
-    "useComment": "引用为结果"
+    "useComment": "引用为结果",
+    "currentTitle": "本次交付",
+    "latestTitle": "最近一次交付",
+    "judgmentBasis": "判断依据",
+    "noDecision": "未记录决定",
+    "viewHistory": "查看历史结果与决定",
+    "historyChanged": "读取历史期间任务有更新，请刷新以确认是否有更早的结果。"
   },
   "stage": {
     "refusals": {

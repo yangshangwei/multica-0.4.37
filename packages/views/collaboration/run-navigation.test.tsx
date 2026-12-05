@@ -32,7 +32,14 @@ vi.mock("@multica/core/auth", () => {
 });
 vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: () => ({ data: issue }) }));
 vi.mock("../rich-content", () => ({ RichContent: ({ content }: { content: string }) => <p>{content}</p> }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ information, renderHeader }: { renderHeader?: (participants: ReactNode) => ReactNode; information?: (actions: CollaborationInformationActions) => ReactNode }) => <>{renderHeader?.(null)}{information?.({ disabled: true })}</> }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ information, renderHeader, renderLayout }: {
+  renderHeader?: (participants: ReactNode) => ReactNode;
+  renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode;
+  information?: (actions: CollaborationInformationActions) => ReactNode;
+}) => {
+  const workflow = information?.({ disabled: true });
+  return <>{renderHeader?.(null)}{renderLayout ? renderLayout({ workflow, deliveryActions: null }) : workflow}</>;
+} }));
 // These notifications have no information exchange; the dedicated panel suite
 // owns pending/available reads and the detail suite owns geometry readiness.
 vi.mock("./information-panel", () => ({ CollaborationInformationPanel: ({ onReady }: { onReady?: (element: HTMLElement | null) => void }) => {
