@@ -1245,3 +1245,25 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 分支等待后续集成；未合并、推送或部署。查看归档验收表中的原有可选跳过项。
+
+
+## Session 218: 协作参与者方案 A 实现与 Web/Electron 验收
+<!-- trellis-session: v=2 fp=0ca0f28c5b0c7299 -->
+
+**Date**: 2026-12-05
+**Task**: 协作参与者方案 A 实现与 Web/Electron 验收
+**Branch**: `codex/collaboration-participants-a`
+
+### Summary
+
+按已批准 T1→T2→T3 完成页头参与者、响应式名单、单 Workflow 确认与 GET-only 移除恢复。Core64、Views219、Web12矩阵与业务链、Electron主题/200%/键盘/原生鼠标、四角色和导航回归通过。要求/结果区开关位移均0。独立窗口hold协调超时单独记录失败；保留其他未提交工作，未发布部署合并。四任务已归档，规范已同步，验收服务已停止。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0a2dc92e58` | feat(collaboration): keep participant management beside the handler without losing drafts |
+
+### Status
+
+[OK] **Completed**
