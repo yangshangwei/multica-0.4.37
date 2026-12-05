@@ -255,15 +255,8 @@ func TestCLIConfig_ProfileCommandOverrides_OmittedWhenEmpty(t *testing.T) {
 // TestCLIConfig_UnknownFieldsArePreserved verifies forward-compat: a future
 // daemon that adds, say, a `backends.codex` key should not have its data
 // destroyed when an older daemon (without knowledge of that key) reads and
-// re-saves the file. Today Go's encoding/json silently DROPS unknown fields
-// on round-trip. This test documents the gap so future maintainers know.
-//
-// Skipped today (encoding/json does not preserve unknown fields), but the
-// test is written so a future change to a preserve-unknown encoder
-// (json.RawMessage, mapstructure, etc.) will pick it up.
+// re-saves the file.
 func TestCLIConfig_UnknownFieldsArePreserved(t *testing.T) {
-	t.Skip("documenting known limitation: encoding/json drops unknown fields on round-trip; future PR can switch to a preserving encoder")
-
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
 
@@ -295,6 +288,39 @@ func TestCLIConfig_UnknownFieldsArePreserved(t *testing.T) {
 	data, _ := os.ReadFile(filepath.Join(cfgDir, "config.json"))
 	if !strings.Contains(string(data), "future_backend_xyz") {
 		t.Error("unknown field future_backend_xyz was dropped on round-trip")
+	}
+
+	// Editing or clearing a known backend must not resurrect its original value
+	// or discard another backend's retained configuration.
+	for _, override := range []*OpenClawOverride{{StateDir: "/updated"}, nil} {
+		cfg.Backends.OpenClaw = override
+		if err := SaveCLIConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(cfgDir, "config.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved struct {
+			Backends map[string]json.RawMessage `json:"backends"`
+		}
+		if err := json.Unmarshal(data, &saved); err != nil {
+			t.Fatal(err)
+		}
+		var future map[string]string
+		if err := json.Unmarshal(saved.Backends["future_backend_xyz"], &future); err != nil || future["some_setting"] != "preserve me" {
+			t.Fatalf("future backend configuration changed: %s (%v)", saved.Backends["future_backend_xyz"], err)
+		}
+		if override == nil {
+			if _, exists := saved.Backends["openclaw"]; exists {
+				t.Fatal("cleared known backend was restored")
+			}
+		} else {
+			var known OpenClawOverride
+			if err := json.Unmarshal(saved.Backends["openclaw"], &known); err != nil || known.StateDir != override.StateDir {
+				t.Fatalf("known backend edit was lost: %+v (%v)", known, err)
+			}
+		}
 	}
 }
 
