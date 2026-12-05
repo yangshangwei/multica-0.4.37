@@ -22,10 +22,20 @@ type lifecycleReviewStarter struct {
 	inner    TxStarter
 	began    chan uint32
 	conflict chan struct{}
+	retry    <-chan struct{}
 	attempts atomic.Int32
 }
 
 func (s *lifecycleReviewStarter) Begin(ctx context.Context) (pgx.Tx, error) {
+	// Tests counting one retry must release the first holder before the next
+	// transaction starts, independently of the service's randomized backoff.
+	if s.retry != nil && s.attempts.Load() > 0 {
+		select {
+		case <-s.retry:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	tx, err := s.inner.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -83,14 +93,25 @@ func TestIterationLifecycleReviewCoordinatorLockRetries(t *testing.T) {
 	if _, err = holder.Exec(ctx, `UPDATE "user" SET name='Renamed coordinator' WHERE id=$1`, coordinator); err != nil {
 		t.Fatal(err)
 	}
-	starter := &lifecycleReviewStarter{inner: s.TxStarter, conflict: make(chan struct{}, 1)}
+	released := make(chan struct{})
+	starter := &lifecycleReviewStarter{inner: s.TxStarter, conflict: make(chan struct{}, 1), retry: released}
 	s.TxStarter = starter
 	raw, err := json.Marshal(coordinator)
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
+	finished := make(chan struct{})
+	defer func() {
+		cancel()
+		select {
+		case <-finished:
+		case <-time.After(time.Second):
+			t.Error("coordinator retry did not stop after cancellation")
+		}
+	}()
 	go func() {
+		defer close(finished)
 		_, err := s.Edit(ctx, ws, actor, util.MustParseUUID(id), EditIterationInput{RequestID: uuid.NewString(), ExpectedRevision: 1, Fields: map[string]json.RawMessage{"coordinator_user_id": raw}}, lifecycleAuth)
 		done <- err
 	}()
@@ -104,6 +125,7 @@ func TestIterationLifecycleReviewCoordinatorLockRetries(t *testing.T) {
 	if err = holder.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
+	close(released)
 	select {
 	case err = <-done:
 		if err != nil {
