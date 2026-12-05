@@ -42,3 +42,5 @@ No Core production, Server, database schema, permissions, dependency, route or E
 ## Review and delivery
 
 Final independent review and visual confirmation are recorded alongside this report. Work is delivered on `codex/collaboration-detail-result-first` in the attached worktree. No remote push, merge or release is part of this task.
+
+Implementation commit: `1095dc7ff678dd16694b3271e415bfc1518168dd`. All six work packages complete; archive and journal commits follow separately.

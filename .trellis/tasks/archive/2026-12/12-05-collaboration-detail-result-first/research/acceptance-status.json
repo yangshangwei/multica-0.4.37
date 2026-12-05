@@ -1,16 +1,14 @@
 {
-  "status": "verified",
+  "status": "complete",
   "completed": [
     "W1",
     "W2",
     "W3",
     "W4",
     "W5",
-    "W6 verification"
+    "W6"
   ],
-  "pending": [
-    "Local commit and task archival bookkeeping"
-  ],
+  "pending": [],
   "acceptance": {
     "AC1": {
       "status": "PASS",
@@ -69,5 +67,6 @@
     "Native installed Main and OS pointer delivery are outside this shared detail scope.",
     "Earlier failed runs are retained and not counted as pass."
   ],
-  "independent_review": "final-independent-check.md"
+  "independent_review": "final-independent-check.md",
+  "implementation_commit": "1095dc7ff678dd16694b3271e415bfc1518168dd"
 }
