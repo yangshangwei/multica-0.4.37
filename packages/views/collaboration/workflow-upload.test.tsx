@@ -12,6 +12,10 @@ import { CollaborationWorkflow } from "./workflow";
 // Core owns upload persistence/replay; this regression covers the real form's
 // fieldset and dialog boundaries around the attachment cancellation control.
 const upload = vi.hoisted(() => ({ stage: vi.fn(), execute: vi.fn() }));
+vi.mock("@multica/core/auth", () => {
+  const state = { user: { id: "00000000-0000-4000-8000-000000000001" }, status: "authenticated" };
+  return { useAuthStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) };
+});
 vi.mock("@multica/core/collaboration", async (original) => ({
   ...await original<typeof import("@multica/core/collaboration")>(),
   stageCollaborationUpload: upload.stage,
