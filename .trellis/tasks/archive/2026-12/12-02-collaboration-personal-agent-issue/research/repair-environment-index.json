@@ -1,0 +1,34 @@
+[
+  {
+    "configuration": "/Users/artisan/.multica/personal-work-20261202/repair/legacy.json",
+    "api": "http://localhost:18574",
+    "web": "http://localhost:13494",
+    "renderer": "http://127.0.0.1:5668",
+    "database": "multica_check_20261202131940_42227_api",
+    "auth": "legacy"
+  },
+  {
+    "configuration": "/Users/artisan/.multica/personal-work-20261202/repair/password.json",
+    "api": "http://localhost:19364",
+    "web": "http://localhost:14364",
+    "renderer": "http://127.0.0.1:15364",
+    "database": "multica_personal_work_repair_20261202_password",
+    "auth": "password"
+  },
+  {
+    "configuration": "/Users/artisan/.multica/personal-work-20261202/repair/admin-password-final.json",
+    "api": "http://localhost:19366",
+    "web": "http://localhost:14366",
+    "renderer": "http://127.0.0.1:15366",
+    "database": "multica_personal_work_repair_admin_20261203",
+    "auth": "password"
+  },
+  {
+    "configuration": "/Users/artisan/.multica/personal-work-20261202/repair/device.json",
+    "api": "http://localhost:19366",
+    "web": "http://localhost:14366",
+    "renderer": "http://127.0.0.1:15366",
+    "database": "multica_personal_work_repair_device_20261203",
+    "auth": "legacy"
+  }
+]

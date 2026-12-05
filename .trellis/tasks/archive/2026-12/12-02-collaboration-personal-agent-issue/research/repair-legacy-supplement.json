@@ -1,0 +1,1247 @@
+{
+  "summary": {
+    "original_skips": 33,
+    "passed": 33,
+    "failed": 0,
+    "skipped": 0,
+    "not_executed": 0
+  },
+  "cases": [
+    {
+      "id": "S004",
+      "original_order": 4,
+      "project": "chromium",
+      "file": "e2e/collaboration-detail-journey.spec.ts",
+      "line": 31,
+      "column": 3,
+      "title": "Production Web human detail: information, delivery, revision, resubmission and exact acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9466,
+      "skip_guard": {
+        "line": 33,
+        "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 33,
+          "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+        }
+      ],
+      "required_batch": "detail-provenance",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/detail-repaired-r2.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/detail-repaired-r2.log",
+          "title": "Production Web human detail: information, delivery, revision, resubmission and exact acceptance",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 32726
+        }
+      ]
+    },
+    {
+      "id": "S005",
+      "original_order": 5,
+      "project": "chromium",
+      "file": "e2e/collaboration-detail-journey.spec.ts",
+      "line": 31,
+      "column": 3,
+      "title": "Electron Desktop human detail: information, delivery, revision, resubmission and exact acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9467,
+      "skip_guard": {
+        "line": 33,
+        "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 33,
+          "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+        }
+      ],
+      "required_batch": "detail-provenance",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/detail-repaired-r2.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/detail-repaired-r2.log",
+          "title": "Electron Desktop human detail: information, delivery, revision, resubmission and exact acceptance",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 40064
+        }
+      ]
+    },
+    {
+      "id": "S047",
+      "original_order": 106,
+      "project": "chromium",
+      "file": "e2e/changelog-desktop.spec.ts",
+      "line": 7,
+      "column": 1,
+      "title": "desktop Help, tab restoration and updater action use the in-app reader",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9573,
+      "skip_guard": {
+        "line": 8,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built desktop preload and a local renderer/API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 8,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built desktop preload and a local renderer/API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "desktop Help, tab restoration and updater action use the in-app reader",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 4355
+        }
+      ]
+    },
+    {
+      "id": "S048",
+      "original_order": 108,
+      "project": "chromium",
+      "file": "e2e/changelog.spec.ts",
+      "line": 99,
+      "column": 1,
+      "title": "generated publication reaches an open reader and a fresh client without restart",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9575,
+      "skip_guard": {
+        "line": 100,
+        "expression": "!fixtureApi || !fixtureFeed, \"Requires a task-owned CHANGELOG_E2E_API_URL and CHANGELOG_E2E_FEED\""
+      },
+      "file_guards": [
+        {
+          "line": 100,
+          "expression": "!fixtureApi || !fixtureFeed, \"Requires a task-owned CHANGELOG_E2E_API_URL and CHANGELOG_E2E_FEED\""
+        }
+      ],
+      "required_batch": "legacy-changelog-live",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-resources-before.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-resources-before.log",
+          "title": "generated publication reaches an open reader and a fresh client without restart",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 63468
+        }
+      ]
+    },
+    {
+      "id": "S049",
+      "original_order": 116,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 84,
+      "column": 5,
+      "title": "CLI surfaces the server's 403 reason › an Observer agent's status change prints the autonomy reason, not the workspace hint (en)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9583,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "an Observer agent's status change prints the autonomy reason, not the workspace hint (en)",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 1579
+        }
+      ]
+    },
+    {
+      "id": "S050",
+      "original_order": 117,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 84,
+      "column": 5,
+      "title": "CLI surfaces the server's 403 reason › an Observer agent's status change prints the autonomy reason, not the workspace hint (zh)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9584,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "an Observer agent's status change prints the autonomy reason, not the workspace hint (zh)",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 185
+        }
+      ]
+    },
+    {
+      "id": "S051",
+      "original_order": 118,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 95,
+      "column": 3,
+      "title": "CLI surfaces the server's 403 reason › an ordinary member editing someone else's comment sees the server's reason",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9585,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "an ordinary member editing someone else's comment sees the server's reason",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 368
+        }
+      ]
+    },
+    {
+      "id": "S052",
+      "original_order": 139,
+      "project": "chromium",
+      "file": "e2e/desktop-audit-recovery.spec.ts",
+      "line": 8,
+      "column": 1,
+      "title": "desktop keeps the matching issue through search failure and its draft through a failed save and reload",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9621,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!renderer || !process.env.CHANGELOG_E2E_API_URL, \"Requires the local desktop renderer and API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!renderer || !process.env.CHANGELOG_E2E_API_URL, \"Requires the local desktop renderer and API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "desktop keeps the matching issue through search failure and its draft through a failed save and reload",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 6390
+        }
+      ]
+    },
+    {
+      "id": "S053",
+      "original_order": 140,
+      "project": "chromium",
+      "file": "e2e/desktop-settings.spec.ts",
+      "line": 29,
+      "column": 1,
+      "title": "desktop Help selects Updates by keyboard and grouped settings show the stopped daemon in Chinese",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9622,
+      "skip_guard": {
+        "line": 30,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires built desktop preload and a local renderer/API fixture\","
+      },
+      "file_guards": [
+        {
+          "line": 30,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires built desktop preload and a local renderer/API fixture\","
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "desktop Help selects Updates by keyboard and grouped settings show the stopped daemon in Chinese",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2843
+        }
+      ]
+    },
+    {
+      "id": "S054",
+      "original_order": 149,
+      "project": "chromium",
+      "file": "e2e/issue-completion-authorization.spec.ts",
+      "line": 208,
+      "column": 1,
+      "title": "Web enforces the explicit evidence authorization and shows a narrow keyboard flow",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9631,
+      "skip_guard": {
+        "line": 210,
+        "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+      },
+      "file_guards": [
+        {
+          "line": 210,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        },
+        {
+          "line": 221,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        }
+      ],
+      "required_batch": "m1-completion",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/m1-completion-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/m1-completion-fixed.log",
+          "title": "Web enforces the explicit evidence authorization and shows a narrow keyboard flow",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 3719
+        }
+      ]
+    },
+    {
+      "id": "S055",
+      "original_order": 150,
+      "project": "chromium",
+      "file": "e2e/issue-completion-authorization.spec.ts",
+      "line": 219,
+      "column": 1,
+      "title": "Electron renderer enforces the explicit evidence authorization in a narrow window",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9632,
+      "skip_guard": {
+        "line": 221,
+        "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+      },
+      "file_guards": [
+        {
+          "line": 210,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        },
+        {
+          "line": 221,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        }
+      ],
+      "required_batch": "m1-completion",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/m1-completion-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/m1-completion-fixed.log",
+          "title": "Electron renderer enforces the explicit evidence authorization in a narrow window",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 4766
+        }
+      ]
+    },
+    {
+      "id": "S056",
+      "original_order": 151,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 147,
+      "column": 3,
+      "title": "comment mention discovery preserves unsent drafts (en)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9633,
+      "skip_guard": {
+        "line": 11,
+        "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.log",
+          "title": "comment mention discovery preserves unsent drafts (en)",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 7489
+        }
+      ]
+    },
+    {
+      "id": "S057",
+      "original_order": 152,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 147,
+      "column": 3,
+      "title": "comment mention discovery preserves unsent drafts (zh-Hans)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9634,
+      "skip_guard": {
+        "line": 11,
+        "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.log",
+          "title": "comment mention discovery preserves unsent drafts (zh-Hans)",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 4766
+        }
+      ]
+    },
+    {
+      "id": "S058",
+      "original_order": 153,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 173,
+      "column": 1,
+      "title": "native Electron mention discovery preserves its draft without daemon execution",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9635,
+      "skip_guard": {
+        "line": 174,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-mentions-fixed.log",
+          "title": "native Electron mention discovery preserves its draft without daemon execution",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 5642
+        }
+      ]
+    },
+    {
+      "id": "S060",
+      "original_order": 187,
+      "project": "chromium",
+      "file": "e2e/mcp-market.spec.ts",
+      "line": 71,
+      "column": 1,
+      "title": "deployment MCP files appear live and saved snapshots survive updates and withdrawal",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9669,
+      "skip_guard": {
+        "line": 72,
+        "expression": "!process.env.E2E_MCP_TEMPLATE_DIR, \"Requires a task-owned directory mounted by the local API\""
+      },
+      "file_guards": [
+        {
+          "line": 72,
+          "expression": "!process.env.E2E_MCP_TEMPLATE_DIR, \"Requires a task-owned directory mounted by the local API\""
+        }
+      ],
+      "required_batch": "mcp-catalog",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-resources-before.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-resources-before.log",
+          "title": "deployment MCP files appear live and saved snapshots survive updates and withdrawal",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 33281
+        }
+      ]
+    },
+    {
+      "id": "S086",
+      "original_order": 307,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker.spec.ts",
+      "line": 429,
+      "column": 1,
+      "title": "desktop renderer supports picker search and pinning without starting a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9789,
+      "skip_guard": {
+        "line": 430,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires the built desktop renderer/preload and isolated local API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 430,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires the built desktop renderer/preload and isolated local API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "desktop renderer supports picker search and pinning without starting a daemon",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2757
+        }
+      ]
+    },
+    {
+      "id": "S087",
+      "original_order": 311,
+      "project": "chromium",
+      "file": "e2e/retained-languages-desktop.spec.ts",
+      "line": 9,
+      "column": 3,
+      "title": "Desktop keeps retained languages after upgrading ja preferences",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9793,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "Desktop keeps retained languages after upgrading ja preferences",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 8246
+        }
+      ]
+    },
+    {
+      "id": "S088",
+      "original_order": 312,
+      "project": "chromium",
+      "file": "e2e/retained-languages-desktop.spec.ts",
+      "line": 9,
+      "column": 3,
+      "title": "Desktop keeps retained languages after upgrading ko preferences",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9794,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-native-cli-mentions.log",
+          "title": "Desktop keeps retained languages after upgrading ko preferences",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 8862
+        }
+      ]
+    },
+    {
+      "id": "S089",
+      "original_order": 358,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 162,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › skill labels remain typed and idempotent while issue labels still work",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9840,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "skill labels remain typed and idempotent while issue labels still work",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 430
+        }
+      ]
+    },
+    {
+      "id": "S090",
+      "original_order": 359,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 196,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › comment updates preserve UTF-8 files and reject stale revisions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9841,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "comment updates preserve UTF-8 files and reject stale revisions",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 226
+        }
+      ]
+    },
+    {
+      "id": "S091",
+      "original_order": 360,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 230,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › an unrelated member and an outsider cannot update another member's comment",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9842,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-cli-fixed.log",
+          "title": "an unrelated member and an outsider cannot update another member's comment",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 232
+        }
+      ]
+    },
+    {
+      "id": "S095",
+      "original_order": 400,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 59,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › refines a vague feature, preserves folded answers, merges and undoes, then persists exactly once",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9907,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "refines a vague feature, preserves folded answers, merges and undoes, then persists exactly once",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 4228
+        }
+      ]
+    },
+    {
+      "id": "S096",
+      "original_order": 401,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 102,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › handles 0 dynamic clarification questions and undo",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9908,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "handles 0 dynamic clarification questions and undo",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2468
+        }
+      ]
+    },
+    {
+      "id": "S097",
+      "original_order": 402,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 102,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › handles 1 dynamic clarification questions and undo",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9909,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "handles 1 dynamic clarification questions and undo",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2419
+        }
+      ]
+    },
+    {
+      "id": "S098",
+      "original_order": 403,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 117,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › preserves edits during generation, supports cancellation and real provider failure",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9910,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "preserves edits during generation, supports cancellation and real provider failure",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 5609
+        }
+      ]
+    },
+    {
+      "id": "S099",
+      "original_order": 404,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 144,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › creates the unchanged manual draft after a refinement failure",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9911,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "creates the unchanged manual draft after a refinement failure",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 3267
+        }
+      ]
+    },
+    {
+      "id": "S100",
+      "original_order": 405,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 176,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › manual keeps creation reachable at desktop and phone widths with long content",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9912,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "manual keeps creation reachable at desktop and phone widths with long content",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 3035
+        }
+      ]
+    },
+    {
+      "id": "S101",
+      "original_order": 406,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 176,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › agent keeps creation reachable at desktop and phone widths with long content",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9913,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "agent keeps creation reachable at desktop and phone widths with long content",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2376
+        }
+      ]
+    },
+    {
+      "id": "S102",
+      "original_order": 407,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 206,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › agent creation queues the refined prompt through the real API without executing a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9914,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-assist.log",
+          "title": "agent creation queues the refined prompt through the real API without executing a daemon",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2486
+        }
+      ]
+    },
+    {
+      "id": "S103",
+      "original_order": 430,
+      "project": "chromium",
+      "file": "e2e/quick-create-blocked-feedback.spec.ts",
+      "line": 229,
+      "column": 1,
+      "title": "recommendation adoption submits from the restored picker focus",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9937,
+      "skip_guard": {
+        "line": 230,
+        "expression": "!process.env.ACTOR_RECOMMENDATION_PROVIDER_URL, \"Requires deterministic provider\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\""
+        },
+        {
+          "line": 230,
+          "expression": "!process.env.ACTOR_RECOMMENDATION_PROVIDER_URL, \"Requires deterministic provider\""
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.log",
+          "title": "recommendation adoption submits from the restored picker focus",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2629
+        }
+      ]
+    },
+    {
+      "id": "S104",
+      "original_order": 456,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 79,
+      "column": 1,
+      "title": "recommendations require a click, adoption stays explicit, and changed text discards late results",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9973,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!provider,'Requires the deterministic local recommendation provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.log",
+          "title": "recommendations require a click, adoption stays explicit, and changed text discards late results",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 7739
+        }
+      ]
+    },
+    {
+      "id": "S105",
+      "original_order": 457,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 119,
+      "column": 1,
+      "title": "actual Electron renderer adopts suggestions without running a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9974,
+      "skip_guard": {
+        "line": 120,
+        "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.log",
+          "title": "actual Electron renderer adopts suggestions without running a daemon",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 3586
+        }
+      ]
+    },
+    {
+      "id": "S106",
+      "original_order": 458,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 135,
+      "column": 1,
+      "title": "Chinese narrow-screen controls expose defaults and grounded suggestions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9975,
+      "skip_guard": {
+        "line": 136,
+        "expression": "!provider,'Requires deterministic local provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.json",
+          "log": "/Users/artisan/.multica/personal-work-20261202/repair/legacy-recommend.log",
+          "title": "Chinese narrow-screen controls expose defaults and grounded suggestions",
+          "project": "chromium",
+          "retry": 0,
+          "status": "passed",
+          "duration_ms": 2861
+        }
+      ]
+    }
+  ]
+}

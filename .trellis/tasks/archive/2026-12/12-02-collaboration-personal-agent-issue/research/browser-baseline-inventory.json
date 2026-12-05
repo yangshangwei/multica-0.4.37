@@ -1,0 +1,4936 @@
+{
+  "baseline": {
+    "source": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+    "sha256": "f2bef44cdf33ffdc75537462220027d97d475ae893a10b3bfa03876dd9f04c4f",
+    "passed": 366,
+    "failed": 9,
+    "skipped": 124,
+    "total": 499
+  },
+  "note": "Immutable baseline identity; rerun fields require actual evidence. P6 cases now passed after current-contract fixture repair; other entries remain pending until their lanes attach evidence. Commands use workers=1/retries=0. No baseline test deemed inapplicable.",
+  "batches": {
+    "password-human": {
+      "files": [
+        "e2e/collaboration-drawer-pointer.spec.ts",
+        "e2e/collaboration-handoff-chain-desktop.spec.ts",
+        "e2e/collaboration-offline-handoff.spec.ts",
+        "e2e/collaboration-offline-result-notifications.spec.ts",
+        "e2e/collaboration-retained-attachment.spec.ts",
+        "e2e/collaboration-runtime-handoff-desktop.spec.ts",
+        "e2e/collaboration-selection-boundary.spec.ts",
+        "e2e/collaboration-source-surface.spec.ts",
+        "e2e/collaboration-handoff-chain-web.spec.ts",
+        "e2e/collaboration-leave-web.spec.ts",
+        "e2e/collaboration-terminal-reopen-web.spec.ts",
+        "e2e/collaboration-business-scenarios.spec.ts",
+        "e2e/collaboration-runtime-handoff-web.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37"
+      },
+      "preconditions": [
+        "Password signup enabled; synthetic accounts are created by fixtures",
+        "collaboration_execution_gate.creation_enabled=true; execution/host gates remain false",
+        "Real Electron executable and matching renderer/preload; no real model account"
+      ],
+      "baseline_skipped_tests": 20,
+      "original_case_ids": [
+        "S006",
+        "S008",
+        "S011",
+        "S012",
+        "S013",
+        "S014",
+        "S035",
+        "S036",
+        "S037",
+        "S038",
+        "S039",
+        "S040",
+        "S092",
+        "S093",
+        "S094",
+        "S107",
+        "S108",
+        "S109",
+        "S113",
+        "S114"
+      ]
+    },
+    "password-auth": {
+      "files": [
+        "e2e/password-branches.spec.ts",
+        "e2e/password-registration.spec.ts",
+        "e2e/password-server-switch.spec.ts",
+        "e2e/mcp-desktop.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>"
+      },
+      "preconditions": [
+        "Password signup enabled",
+        "Server-switch case starts its own proxy origins and real Electron",
+        "MCP desktop uses real renderer/preload; add E2E_MCP_TEMPLATE_DIR to also exercise its optional deployment-catalog branch"
+      ],
+      "baseline_skipped_tests": 16,
+      "original_case_ids": [
+        "S059",
+        "S062",
+        "S063",
+        "S064",
+        "S065",
+        "S066",
+        "S067",
+        "S068",
+        "S069",
+        "S070",
+        "S071",
+        "S072",
+        "S073",
+        "S076",
+        "S077",
+        "S078"
+      ]
+    },
+    "password-migration": {
+      "files": [
+        "e2e/password-binding-desktop.spec.ts",
+        "e2e/password-migration.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "E2E_PASSWORD_SERVER_BINARY": "<built current server binary>",
+        "JWT_SECRET": "<same private API secret>",
+        "MULTICA_PASSWORD_MIGRATION_CUTOFF": "<valid timestamp before now>",
+        "MULTICA_PASSWORD_MIGRATION_DEADLINE": "<valid timestamp after now>"
+      },
+      "preconditions": [
+        "Migration window configured on actual API; APP_ENV is not production",
+        "Fixture creates its own users and restores credential mutations"
+      ],
+      "baseline_skipped_tests": 3,
+      "original_case_ids": [
+        "S061",
+        "S074",
+        "S075"
+      ]
+    },
+    "admin": {
+      "files": [
+        "e2e/admin-collaboration-switches.spec.ts",
+        "e2e/collaboration-administration-desktop.spec.ts",
+        "e2e/collaboration-administration-web.spec.ts",
+        "e2e/platform-admin-accounts.spec.ts",
+        "e2e/platform-admin-controls.spec.ts",
+        "e2e/platform-admin-executions.spec.ts",
+        "e2e/platform-admin-installations-read.spec.ts",
+        "e2e/platform-admin-observability.spec.ts",
+        "e2e/platform-admin.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "E2E_PLATFORM_ADMIN": "1",
+        "E2E_PLATFORM_ADMIN_USERNAME": "<synthetic super_admin username>",
+        "E2E_PLATFORM_ADMIN_PASSWORD": "<private synthetic password>"
+      },
+      "preconditions": [
+        "Bootstrapped synthetic super administrator with zero workspaces",
+        "Managed installation support for enrollment case; deployment ID configured",
+        "Run serially: tests change global gates and roles"
+      ],
+      "baseline_skipped_tests": 9,
+      "original_case_ids": [
+        "S001",
+        "S002",
+        "S003",
+        "S079",
+        "S080",
+        "S081",
+        "S083",
+        "S084",
+        "S085"
+      ]
+    },
+    "admin-resource": {
+      "files": [
+        "e2e/admin-resource-publishing.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "E2E_RESOURCE_PUBLISHING": "1",
+        "E2E_PLATFORM_ADMIN_USERNAME": "<synthetic super_admin username>",
+        "E2E_PLATFORM_ADMIN_PASSWORD": "<private synthetic password>",
+        "E2E_RESOURCE_PUBLISHING_OUTPUT_DIR": "<new private evidence directory>"
+      },
+      "preconditions": [
+        "Resource publishing enabled on API with task-owned storage",
+        "Real Electron case inside final test; same renderer/preload/API"
+      ],
+      "baseline_skipped_tests": 3,
+      "original_case_ids": [
+        "S043",
+        "S044",
+        "S045"
+      ]
+    },
+    "admin-init": {
+      "files": [
+        "e2e/platform-admin-initialization.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "E2E_ADMIN_AUTO_INIT": "1",
+        "E2E_PASSWORD_SERVER_BINARY": "<built current server binary>"
+      },
+      "preconditions": [
+        "Separate fresh database matching /admin[_-](auto[_-])?init/",
+        "platform_admin_initialization count must be zero; never reset an existing administrator"
+      ],
+      "baseline_skipped_tests": 1,
+      "original_case_ids": [
+        "S082"
+      ]
+    },
+    "legacy-native": {
+      "files": [
+        "e2e/changelog-desktop.spec.ts",
+        "e2e/desktop-audit-recovery.spec.ts",
+        "e2e/desktop-settings.spec.ts",
+        "e2e/quick-create-actor-picker.spec.ts",
+        "e2e/retained-languages-desktop.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "NEXT_PUBLIC_API_URL": "<owned legacy API>",
+        "MULTICA_AUTH_MODE": "legacy"
+      },
+      "preconditions": [
+        "Email-code lane and configured dev verification code",
+        "Real Electron executable and fresh task-owned profiles; matching production renderer/preload"
+      ],
+      "baseline_skipped_tests": 6,
+      "original_case_ids": [
+        "S047",
+        "S052",
+        "S053",
+        "S086",
+        "S087",
+        "S088"
+      ]
+    },
+    "legacy-mentions": {
+      "files": [
+        "e2e/issue-mention-picker.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "ISSUE_MENTION_E2E": "1",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "NEXT_PUBLIC_API_URL": "<owned legacy API>"
+      },
+      "preconditions": [
+        "Legacy email-code login and built Electron renderer/preload"
+      ],
+      "baseline_skipped_tests": 3,
+      "original_case_ids": [
+        "S056",
+        "S057",
+        "S058"
+      ]
+    },
+    "legacy-cli": {
+      "files": [
+        "e2e/cli-forbidden-reason.spec.ts",
+        "e2e/upstream-backports-cli.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "MULTICA_E2E_CLI_BINARY": "<explicit built task-owned CLI binary>",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "NEXT_PUBLIC_API_URL": "<owned legacy API>",
+        "MULTICA_AUTH_MODE": "legacy"
+      },
+      "preconditions": [
+        "No E2E_PASSWORD_AUTH=1; explicitly checks legacyLaneMissing",
+        "Isolated temporary CLI home/config; no installed account"
+      ],
+      "baseline_skipped_tests": 6,
+      "original_case_ids": [
+        "S049",
+        "S050",
+        "S051",
+        "S089",
+        "S090",
+        "S091"
+      ]
+    },
+    "legacy-assist": {
+      "files": [
+        "e2e/issue-assist-flow.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "E2E_ASSIST_PROVIDER_URL": "<owned deterministic e2e/support/assist-provider.mjs URL>"
+      },
+      "preconditions": [
+        "Actual legacy API LLM provider configured per e2e/support/README.md",
+        "Do not call external provider or installed agent"
+      ],
+      "baseline_skipped_tests": 8,
+      "original_case_ids": [
+        "S095",
+        "S096",
+        "S097",
+        "S098",
+        "S099",
+        "S100",
+        "S101",
+        "S102"
+      ]
+    },
+    "legacy-recommend": {
+      "files": [
+        "e2e/quick-create-blocked-feedback.spec.ts",
+        "e2e/quick-create-actor-picker-phase2.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "CHANGELOG_E2E_API_URL": "<owned API>",
+        "CHANGELOG_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "ACTOR_RECOMMENDATION_PROVIDER_URL": "<owned e2e/fixtures/creator-recommendation-provider.mjs URL>"
+      },
+      "preconditions": [
+        "Legacy API configured with local recommendation provider; no daemon execution"
+      ],
+      "baseline_skipped_tests": 4,
+      "original_case_ids": [
+        "S103",
+        "S104",
+        "S105",
+        "S106"
+      ]
+    },
+    "legacy-changelog-live": {
+      "files": [
+        "e2e/changelog.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "CHANGELOG_E2E_API_URL": "<owned legacy API>",
+        "CHANGELOG_E2E_FEED": "<repo>/.omx/state/desktop-changelog/live/<unique owned feed>"
+      },
+      "preconditions": [
+        "Actual API serves this feed; create owned feed first",
+        "Test generates and publishes feed locally, restoring original bytes"
+      ],
+      "baseline_skipped_tests": 1,
+      "original_case_ids": [
+        "S048"
+      ]
+    },
+    "device": {
+      "files": [
+        "e2e/auth-device.spec.ts"
+      ],
+      "auth_mode": "device",
+      "enable_environment": {
+        "E2E_DEVICE_AUTH": "1",
+        "MULTICA_DEVICE_AUTH_ENABLED": "true"
+      },
+      "preconditions": [
+        "Dedicated API actually enables device identity; owned DB and matching Web build"
+      ],
+      "baseline_skipped_tests": 1,
+      "original_case_ids": [
+        "S046"
+      ]
+    },
+    "mcp-catalog": {
+      "files": [
+        "e2e/mcp-market.spec.ts"
+      ],
+      "auth_mode": "legacy or password",
+      "enable_environment": {
+        "E2E_MCP_TEMPLATE_DIR": "<task-owned absolute mounted directory>",
+        "MULTICA_MCP_TEMPLATE_DIR": "<same path in API environment>"
+      },
+      "preconditions": [
+        "Actual API reads directory; no external MCP service required"
+      ],
+      "baseline_skipped_tests": 1,
+      "original_case_ids": [
+        "S060"
+      ]
+    },
+    "pay241": {
+      "files": [
+        "e2e/collaboration-information-recovery.spec.ts",
+        "e2e/collaboration-pay-creation.spec.ts",
+        "e2e/collaboration-recovery-extras.spec.ts",
+        "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+        "e2e/collaboration-recovery-subscriptions.spec.ts",
+        "e2e/collaboration-recovery.spec.ts",
+        "e2e/collaboration-requirements-history.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "PAY241_S3_RECOVERY_ACCEPTANCE": "1",
+        "PAY241_S3_INFORMATION_RECOVERY_ACCEPTANCE": "1",
+        "PAY241_TC01_CREATION_ACCEPTANCE": "1",
+        "PAY241_TC02_REQUIREMENTS_ACCEPTANCE": "1",
+        "PAY241_S3_RECOVERY_EXTRAS_A_ACCEPTANCE": "1",
+        "PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE": "1",
+        "PAY241_S3_SUBSCRIPTION_ACCEPTANCE": "1",
+        "MULTICA_DEPLOYMENT_ID": "<owned deployment identity>"
+      },
+      "preconditions": [
+        "Workers=1, retries=0; fresh output directory per run",
+        "Actual DB name must match TASK_DATABASE_NAME",
+        "Fixtures self-seed password accounts; matching native root required",
+        "Extras-A managed password allocation"
+      ],
+      "baseline_skipped_tests": 22,
+      "original_case_ids": [
+        "S009",
+        "S010",
+        "S015",
+        "S016",
+        "S017",
+        "S018",
+        "S019",
+        "S020",
+        "S021",
+        "S022",
+        "S023",
+        "S024",
+        "S025",
+        "S026",
+        "S027",
+        "S028",
+        "S029",
+        "S030",
+        "S031",
+        "S032",
+        "S033",
+        "S034"
+      ]
+    },
+    "four-role": {
+      "files": [
+        "e2e/collaboration-four-role-acceptance.spec.ts",
+        "e2e/collaboration-four-role-desktop.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "E2E_FOUR_ROLE_ACCEPTANCE": "1",
+        "FOUR_ROLE_CONTEXT_DIR": "<new private absolute directory>"
+      },
+      "preconditions": [
+        "Run Web four-role suite before Desktop: Web seeds retained accounts.private.json and manifest.json reused by Desktop",
+        "Keep retained evidence; fixture manifest uses historical fourRoleTask identifier but services remain current owned allocation"
+      ],
+      "baseline_skipped_tests": 4,
+      "original_case_ids": [
+        "S007",
+        "S110",
+        "S111",
+        "S112"
+      ]
+    },
+    "detail-provenance": {
+      "files": [
+        "e2e/collaboration-detail-journey.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "COLLABORATION_DETAIL_PROVENANCE_FILE": "<fresh verified permit JSON>",
+        "COLLABORATION_DETAIL_ALLOCATION_FILE": "<matching allocation JSON>",
+        "COLLABORATION_DETAIL_TASK": ".trellis/tasks/12-02-collaboration-personal-agent-issue",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "MULTICA_DEV_VERIFICATION_CODE": "<private dev verification code>"
+      },
+      "preconditions": [
+        "seedDetailJourney() uses legacy auth by default",
+        "Permit validates exact listener PIDs, commit, Web build ID, source/artifact hashes, DB and all origins",
+        "Creation gate true and retired execution gates false; production Web and actual Electron"
+      ],
+      "baseline_skipped_tests": 2,
+      "original_case_ids": [
+        "S004",
+        "S005"
+      ]
+    },
+    "p6-knowledge": {
+      "files": [
+        "e2e/project-knowledge-automation.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "P6_RUN_DIRECTORY": "<new private runtime directory>",
+        "P6_DATABASE": "mca_knowledge_browser_<unique>",
+        "P6_BINARY": "<built current CLI>",
+        "P6_MODEL_URL": "<owned deterministic model URL>",
+        "P6_PROVIDER_CAPTURE": "<private capture file>",
+        "MULTICA_CLAUDE_PATH": "<owned fake provider executable>",
+        "MULTICA_MANAGED_INSTALLATIONS_ENABLED": "true",
+        "MULTICA_DEPLOYMENT_ID": "<owned deployment identity>",
+        "COLLABORATION_DETAIL_PROVENANCE_FILE": "<fresh password/managed detail permit>",
+        "COLLABORATION_DETAIL_ALLOCATION_FILE": "<matching allocation JSON>",
+        "COLLABORATION_DETAIL_TASK": ".trellis/tasks/12-02-collaboration-personal-agent-issue"
+      },
+      "preconditions": [
+        "Separate DB prefix mca_knowledge_browser_; actual daemon uses owned fake provider",
+        "Fixture repaired: positive human creation omits AI policy and checks v1/exclusion false; retained manual exclusion checks true. Automatic extraction and ordinary daemon assertions preserved; full file passed2/2.",
+        "Controlled project-knowledge-model.mjs and project-knowledge-provider.py; isolated HOME/TMPDIR"
+      ],
+      "baseline_skipped_tests": 2,
+      "original_case_ids": [
+        "S041",
+        "S042"
+      ]
+    },
+    "m1-completion": {
+      "files": [
+        "e2e/issue-completion-authorization.spec.ts"
+      ],
+      "auth_mode": "legacy",
+      "enable_environment": {
+        "M1_FIXTURE_FILE": "<fresh generated explicit fixture JSON>",
+        "M1_DESKTOP_RENDERER_ORIGIN": "<matching production renderer>",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR": "/Volumes/artisan/code/2026/multica-0.4.37/apps/desktop/out"
+      },
+      "preconditions": [
+        "Generate two ordinary issue fixtures (web/desktop) with evidence authorization; local_synthetic_success; providerCalls=0",
+        "Historical stage-acceptance/m1-producer.mjs prepares then packages fixture. Go TestDeliveryCompletionM1BrowserFixture outputs a different schema/httptest API and is not a direct substitute.",
+        "Real Electron via local forwarding server; preserve explicit evidence/keyboard assertions"
+      ],
+      "baseline_skipped_tests": 2,
+      "original_case_ids": [
+        "S054",
+        "S055"
+      ],
+      "recipe_source": ".omx/private/qa-work/main-post-merge-e2e-20261124-080504/stage-acceptance/m1-producer.mjs"
+    },
+    "inbox-snooze": {
+      "files": [
+        "e2e/inbox-snooze.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "INBOX_SNOOZE_E2E_RUNTIME_READY": "1",
+        "INBOX_SNOOZE_E2E_ALLOCATION": "<fresh allocation JSON>",
+        "PLAYWRIGHT_BROWSERS_PATH": "<verified absolute browser cache>"
+      },
+      "preconditions": [
+        "Allocation contains private_root/private_environment_file/runtime_ports/databases.api/source_root/run_id",
+        "Private environment records urls.api DB URL, api_env origins, e2e_env renderer",
+        "Runtime guard verifies exact current_database and password API; native final case actual Electron"
+      ],
+      "baseline_skipped_tests": 6,
+      "original_case_ids": [
+        "S115",
+        "S116",
+        "S117",
+        "S118",
+        "S119",
+        "S120"
+      ]
+    },
+    "personal-work": {
+      "files": [
+        "e2e/collaboration-personal-work.spec.ts",
+        "e2e/collaboration-personal-work-compat.spec.ts"
+      ],
+      "auth_mode": "password",
+      "enable_environment": {
+        "E2E_PASSWORD_AUTH": "1",
+        "MULTICA_AUTH_MODE": "password",
+        "DATABASE_URL": "<verified isolated DB URL>",
+        "TASK_DATABASE_NAME": "<actual current_database()>",
+        "NEXT_PUBLIC_API_URL": "<owned API>",
+        "COLLABORATION_E2E_API_URL": "<same owned API>",
+        "PLAYWRIGHT_BASE_URL": "<owned production Web>",
+        "COLLABORATION_ELECTRON_RENDERER_URL": "<matching built renderer>",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT": "/Volumes/artisan/code/2026/multica-0.4.37",
+        "MULTICA_PERSONAL_WORK_E2E": "1"
+      },
+      "preconditions": [
+        "DB name starts multica_personal_work_; preserve original completed evidence separately",
+        "Fixtures self-seed four password accounts; matching real Electron"
+      ],
+      "baseline_skipped_tests": 4,
+      "original_case_ids": [
+        "S121",
+        "S122",
+        "S123",
+        "S124"
+      ]
+    }
+  },
+  "failures": [
+    {
+      "id": "F01",
+      "project": "chromium",
+      "file": "e2e/collaboration-account-desktop.spec.ts",
+      "line": 379,
+      "column": 1,
+      "title": "Desktop child links, recorded pages and result notifications survive popouts and restart",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10041,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F02",
+      "project": "chromium",
+      "file": "e2e/collaboration-boundaries-web.spec.ts",
+      "line": 261,
+      "column": 1,
+      "title": "Gap 7: hidden manager actions POSTed by the wrong role are refused and change nothing; source members discuss without execution authority",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10100,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F03",
+      "project": "chromium",
+      "file": "e2e/collaboration-mention-journeys-desktop.spec.ts",
+      "line": 97,
+      "column": 1,
+      "title": "Desktop offline mentions survive a fresh profile and edits notify only newly added people",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10153,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F04",
+      "project": "chromium",
+      "file": "e2e/collaboration-mention-journeys-web.spec.ts",
+      "line": 41,
+      "column": 1,
+      "title": "Web offline mentions survive a fresh context and edits notify only newly added people",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10220,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F05",
+      "project": "chromium",
+      "file": "e2e/collaboration-notifications-page.spec.ts",
+      "line": 24,
+      "column": 3,
+      "title": "Web collaboration notifications: complete filters, exact targets, processing and restored list/detail",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: Notification fixture database differs from its allocation"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10264,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F06",
+      "project": "chromium",
+      "file": "e2e/collaboration-notifications-page.spec.ts",
+      "line": 24,
+      "column": 3,
+      "title": "Desktop collaboration notifications: complete filters, exact targets, processing and restored list/detail",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: Notification fixture database differs from its allocation"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10281,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F07",
+      "project": "chromium",
+      "file": "e2e/collaboration-workbench-web.spec.ts",
+      "line": 27,
+      "column": 1,
+      "title": "Web workbench keeps account scope through comments, handoff and revocation",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10298,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F08",
+      "project": "chromium",
+      "file": "e2e/core-business-workflow.spec.ts",
+      "line": 159,
+      "column": 1,
+      "title": "G-E1 assigning a teammate notifies them live; inbox bulk read/archive clear the badge until they are reassigned away",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Test timeout of 150000ms exceeded.",
+        "Error: page.waitForResponse: Test ended.",
+        "Error: browserContext.close: Target page, context or browser has been closed"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10337,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "F09",
+      "project": "chromium",
+      "file": "e2e/settings-preferences.spec.ts",
+      "line": 59,
+      "column": 1,
+      "title": "grouped settings remain reachable from the sidebar and floating chat survives navigation and reload",
+      "baseline_status": "failed",
+      "failure_messages": [
+        "Error: expect(locator).toBeVisible() failed",
+        "Error: element(s) not found"
+      ],
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10382,
+      "required_environment": "Owned legacy API/database and production Web/real Electron; notifications also require TASK_DATABASE_NAME to match actual database",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    }
+  ],
+  "skipped": [
+    {
+      "id": "S001",
+      "original_order": 1,
+      "project": "chromium",
+      "file": "e2e/admin-collaboration-switches.spec.ts",
+      "line": 23,
+      "column": 1,
+      "title": "a super administrator closes and reopens new collaboration issues from Settings and members follow",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9463,
+      "skip_guard": {
+        "line": 24,
+        "expression": "adminLaneMissing() !== null, adminLaneMissing() ?? \"\""
+      },
+      "file_guards": [
+        {
+          "line": 24,
+          "expression": "adminLaneMissing() !== null, adminLaneMissing() ?? \"\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S002",
+      "original_order": 2,
+      "project": "chromium",
+      "file": "e2e/collaboration-administration-desktop.spec.ts",
+      "line": 11,
+      "column": 1,
+      "title": "Desktop administers human collaboration in the account shell without changing execution state and recovers the receipt",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9464,
+      "skip_guard": {
+        "line": 13,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires the independent password/admin API and rebuilt production Electron renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 13,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires the independent password/admin API and rebuilt production Electron renderer/preload\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S003",
+      "original_order": 3,
+      "project": "chromium",
+      "file": "e2e/collaboration-administration-web.spec.ts",
+      "line": 61,
+      "column": 1,
+      "title": "Web administers human collaboration with explicit succession, unchanged execution state and original receipt recovery",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9465,
+      "skip_guard": {
+        "line": 63,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\",\n    \"Requires the independent password/admin-enabled production Web environment\""
+      },
+      "file_guards": [
+        {
+          "line": 63,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\",\n    \"Requires the independent password/admin-enabled production Web environment\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S004",
+      "original_order": 4,
+      "project": "chromium",
+      "file": "e2e/collaboration-detail-journey.spec.ts",
+      "line": 31,
+      "column": 3,
+      "title": "Production Web human detail: information, delivery, revision, resubmission and exact acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9466,
+      "skip_guard": {
+        "line": 33,
+        "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 33,
+          "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+        }
+      ],
+      "required_batch": "detail-provenance",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S005",
+      "original_order": 5,
+      "project": "chromium",
+      "file": "e2e/collaboration-detail-journey.spec.ts",
+      "line": 31,
+      "column": 3,
+      "title": "Electron Desktop human detail: information, delivery, revision, resubmission and exact acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9467,
+      "skip_guard": {
+        "line": 33,
+        "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 33,
+          "expression": "!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,\n      \"Requires the root session's task-owned production runtime permit\""
+        }
+      ],
+      "required_batch": "detail-provenance",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S006",
+      "original_order": 6,
+      "project": "chromium",
+      "file": "e2e/collaboration-drawer-pointer.spec.ts",
+      "line": 26,
+      "column": 1,
+      "title": "Electron resource drawer keeps its titlebar close control clickable and retains drafts across every dismissal",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9468,
+      "skip_guard": {
+        "line": 28,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires the task-owned password API and current production Desktop renderer\""
+      },
+      "file_guards": [
+        {
+          "line": 28,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires the task-owned password API and current production Desktop renderer\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S007",
+      "original_order": 7,
+      "project": "chromium",
+      "file": "e2e/collaboration-four-role-desktop.spec.ts",
+      "line": 100,
+      "column": 1,
+      "title": "four retained role accounts deliver in Electron, download evidence, restart and isolate account switches",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9469,
+      "skip_guard": {
+        "line": 102,
+        "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Requires explicit retained four-role acceptance opt-in\""
+      },
+      "file_guards": [
+        {
+          "line": 102,
+          "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Requires explicit retained four-role acceptance opt-in\""
+        }
+      ],
+      "required_batch": "four-role",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S008",
+      "original_order": 8,
+      "project": "chromium",
+      "file": "e2e/collaboration-handoff-chain-desktop.spec.ts",
+      "line": 16,
+      "column": 1,
+      "title": "Electron information return shows the original requester and note before restoring responsibility",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9470,
+      "skip_guard": {
+        "line": 18,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires task-owned password services and the built desktop renderer\""
+      },
+      "file_guards": [
+        {
+          "line": 18,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,\n    \"Requires task-owned password services and the built desktop renderer\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S009",
+      "original_order": 9,
+      "project": "chromium",
+      "file": "e2e/collaboration-information-recovery.spec.ts",
+      "line": 38,
+      "column": 3,
+      "title": "Web information recovery preserves structured blocks, exact repairs, original receipts and protected history across A B C E F G",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9471,
+      "skip_guard": {
+        "line": 40,
+        "expression": "!informationRecoveryEnvironmentReady(), \"Requires the fresh PAY-241 S3 password API, production Web and matching real Desktop information candidate\""
+      },
+      "file_guards": [
+        {
+          "line": 40,
+          "expression": "!informationRecoveryEnvironmentReady(), \"Requires the fresh PAY-241 S3 password API, production Web and matching real Desktop information candidate\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-web-baseline.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-web-controls.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-web-baseline.json",
+          "status": "unexpected",
+          "results": [
+            "failed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-web-controls.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S010",
+      "original_order": 10,
+      "project": "chromium",
+      "file": "e2e/collaboration-information-recovery.spec.ts",
+      "line": 38,
+      "column": 3,
+      "title": "Desktop information recovery preserves structured blocks, exact repairs, original receipts and protected history across A B C E F G",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9472,
+      "skip_guard": {
+        "line": 40,
+        "expression": "!informationRecoveryEnvironmentReady(), \"Requires the fresh PAY-241 S3 password API, production Web and matching real Desktop information candidate\""
+      },
+      "file_guards": [
+        {
+          "line": 40,
+          "expression": "!informationRecoveryEnvironmentReady(), \"Requires the fresh PAY-241 S3 password API, production Web and matching real Desktop information candidate\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-native.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/information-native.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S011",
+      "original_order": 11,
+      "project": "chromium",
+      "file": "e2e/collaboration-offline-handoff.spec.ts",
+      "line": 12,
+      "column": 3,
+      "title": "Web offline invite and assignment need no acceptance; transferred-away work survives archive and fresh login until removal",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9473,
+      "skip_guard": {
+        "line": 14,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 14,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S012",
+      "original_order": 12,
+      "project": "chromium",
+      "file": "e2e/collaboration-offline-handoff.spec.ts",
+      "line": 12,
+      "column": 3,
+      "title": "Electron offline invite and assignment need no acceptance; transferred-away work survives archive and fresh login until removal",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9474,
+      "skip_guard": {
+        "line": 14,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 14,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S013",
+      "original_order": 13,
+      "project": "chromium",
+      "file": "e2e/collaboration-offline-result-notifications.spec.ts",
+      "line": 14,
+      "column": 3,
+      "title": "Web offline external participant logs in to information and acceptance notifications without source inbox duplication",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9475,
+      "skip_guard": {
+        "line": 16,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 16,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S014",
+      "original_order": 14,
+      "project": "chromium",
+      "file": "e2e/collaboration-offline-result-notifications.spec.ts",
+      "line": 14,
+      "column": 3,
+      "title": "Electron offline external participant logs in to information and acceptance notifications without source inbox duplication",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9476,
+      "skip_guard": {
+        "line": 16,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 16,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S015",
+      "original_order": 15,
+      "project": "chromium",
+      "file": "e2e/collaboration-pay-creation.spec.ts",
+      "line": 8,
+      "column": 3,
+      "title": "Web creates one complete PAY issue through real controls and preserves its original creation identity",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9477,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!payCreationEnvironmentReady(),\n      \"Requires PAY241_TC01_CREATION_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!payCreationEnvironmentReady(),\n      \"Requires PAY241_TC01_CREATION_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-web-creation-history.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-web-creation-history.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S016",
+      "original_order": 16,
+      "project": "chromium",
+      "file": "e2e/collaboration-pay-creation.spec.ts",
+      "line": 8,
+      "column": 3,
+      "title": "Desktop creates one complete PAY issue through real controls and preserves its original creation identity",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9478,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!payCreationEnvironmentReady(),\n      \"Requires PAY241_TC01_CREATION_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!payCreationEnvironmentReady(),\n      \"Requires PAY241_TC01_CREATION_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-native-creation-history.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-native-creation-history.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S017",
+      "original_order": 17,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Web recovery extras preserve human mentions and original notification events",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9479,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S018",
+      "original_order": 18,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Web recovery extras preserve three original multipart intents through GET, matching retry and changed reselection",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9480,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S019",
+      "original_order": 19,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Web recovery extras preserve offline and delayed protected reads across participant and source membership loss",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9481,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S020",
+      "original_order": 20,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Desktop recovery extras preserve human mentions and original notification events",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9482,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S021",
+      "original_order": 21,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Desktop recovery extras preserve three original multipart intents through GET, matching retry and changed reselection",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9483,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S022",
+      "original_order": 22,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "line": 15,
+      "column": 5,
+      "title": "Desktop recovery extras preserve offline and delayed protected reads across participant and source membership loss",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9484,
+      "skip_guard": {
+        "line": 17,
+        "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-extras-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S023",
+      "original_order": 23,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+      "line": 49,
+      "column": 3,
+      "title": "Web ordinary child priority and assignee UI retain observed numeric revisions with a separate versionlessAPI control",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9485,
+      "skip_guard": {
+        "line": 51,
+        "expression": "!recoveryOrdinaryUIEnvironmentReady(),\n      \"Requires PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE=1 and the explicit S3 password/API/production Web/matching native allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 51,
+          "expression": "!recoveryOrdinaryUIEnvironmentReady(),\n      \"Requires PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE=1 and the explicit S3 password/API/production Web/matching native allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S024",
+      "original_order": 24,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+      "line": 49,
+      "column": 3,
+      "title": "Desktop ordinary child priority and assignee UI retain observed numeric revisions with a separate versionlessAPI control",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9486,
+      "skip_guard": {
+        "line": 51,
+        "expression": "!recoveryOrdinaryUIEnvironmentReady(),\n      \"Requires PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE=1 and the explicit S3 password/API/production Web/matching native allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 51,
+          "expression": "!recoveryOrdinaryUIEnvironmentReady(),\n      \"Requires PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE=1 and the explicit S3 password/API/production Web/matching native allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S025",
+      "original_order": 25,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-subscriptions.spec.ts",
+      "line": 35,
+      "column": 3,
+      "title": "Web ordinary subscription preserves exact comment delivery through reconnect, reload and unsubscribe",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9487,
+      "skip_guard": {
+        "line": 37,
+        "expression": "!recoverySubscriptionsEnvironmentReady(), \"Requires PAY241_S3_SUBSCRIPTION_ACCEPTANCE=1 and the existing explicit S3 password/source/database allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 37,
+          "expression": "!recoverySubscriptionsEnvironmentReady(), \"Requires PAY241_S3_SUBSCRIPTION_ACCEPTANCE=1 and the existing explicit S3 password/source/database allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S026",
+      "original_order": 26,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery-subscriptions.spec.ts",
+      "line": 35,
+      "column": 3,
+      "title": "Desktop ordinary subscription preserves exact comment delivery through reconnect, reload and unsubscribe",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9488,
+      "skip_guard": {
+        "line": 37,
+        "expression": "!recoverySubscriptionsEnvironmentReady(), \"Requires PAY241_S3_SUBSCRIPTION_ACCEPTANCE=1 and the existing explicit S3 password/source/database allocation\""
+      },
+      "file_guards": [
+        {
+          "line": 37,
+          "expression": "!recoverySubscriptionsEnvironmentReady(), \"Requires PAY241_S3_SUBSCRIPTION_ACCEPTANCE=1 and the existing explicit S3 password/source/database allocation\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/ordinary-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S027",
+      "original_order": 27,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 36,
+      "column": 3,
+      "title": "Web recovery priority and handler contention preserve original receipts in both submission orders",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9489,
+      "skip_guard": {
+        "line": 38,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S028",
+      "original_order": 28,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 43,
+      "column": 3,
+      "title": "Web recovery ordinary child numeric API CAS preserves optional UI compatibility in both submission orders",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9490,
+      "skip_guard": {
+        "line": 45,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S029",
+      "original_order": 29,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 50,
+      "column": 3,
+      "title": "Web recovery reads 55 offline comments through complete pages and a reauthenticated live WebSocket",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9491,
+      "skip_guard": {
+        "line": 52,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-web-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S030",
+      "original_order": 30,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 36,
+      "column": 3,
+      "title": "Desktop recovery priority and handler contention preserve original receipts in both submission orders",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9492,
+      "skip_guard": {
+        "line": 38,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S031",
+      "original_order": 31,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 43,
+      "column": 3,
+      "title": "Desktop recovery ordinary child numeric API CAS preserves optional UI compatibility in both submission orders",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9493,
+      "skip_guard": {
+        "line": 45,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S032",
+      "original_order": 32,
+      "project": "chromium",
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "line": 50,
+      "column": 3,
+      "title": "Desktop recovery reads 55 offline comments through complete pages and a reauthenticated live WebSocket",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9494,
+      "skip_guard": {
+        "line": 52,
+        "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+      },
+      "file_guards": [
+        {
+          "line": 38,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 45,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        },
+        {
+          "line": 52,
+          "expression": "!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/recovery-native.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S033",
+      "original_order": 33,
+      "project": "chromium",
+      "file": "e2e/collaboration-requirements-history.spec.ts",
+      "line": 8,
+      "column": 3,
+      "title": "Web three authorized sessions synchronize acceptance criteria and reopen complete V1 V2 V3 history",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9495,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!requirementsHistoryEnvironmentReady(),\n      \"Requires PAY241_TC02_REQUIREMENTS_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!requirementsHistoryEnvironmentReady(),\n      \"Requires PAY241_TC02_REQUIREMENTS_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-web-creation-history.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-web-creation-history.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S034",
+      "original_order": 34,
+      "project": "chromium",
+      "file": "e2e/collaboration-requirements-history.spec.ts",
+      "line": 8,
+      "column": 3,
+      "title": "Desktop three authorized sessions synchronize acceptance criteria and reopen complete V1 V2 V3 history",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9496,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!requirementsHistoryEnvironmentReady(),\n      \"Requires PAY241_TC02_REQUIREMENTS_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!requirementsHistoryEnvironmentReady(),\n      \"Requires PAY241_TC02_REQUIREMENTS_ACCEPTANCE=1, owned password API/database, production Web and matching Desktop renderer/preload\""
+        }
+      ],
+      "required_batch": "pay241",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-native-creation-history.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/pay-native-creation-history.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S035",
+      "original_order": 35,
+      "project": "chromium",
+      "file": "e2e/collaboration-retained-attachment.spec.ts",
+      "line": 141,
+      "column": 3,
+      "title": "Web human creation and file delivery stay atomic from its first private upload through restart",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9497,
+      "skip_guard": {
+        "line": 143,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 143,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 158,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-dual-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S036",
+      "original_order": 36,
+      "project": "chromium",
+      "file": "e2e/collaboration-retained-attachment.spec.ts",
+      "line": 141,
+      "column": 3,
+      "title": "Electron human creation and file delivery stay atomic from its first private upload through restart",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9498,
+      "skip_guard": {
+        "line": 143,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 143,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 158,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S037",
+      "original_order": 37,
+      "project": "chromium",
+      "file": "e2e/collaboration-retained-attachment.spec.ts",
+      "line": 156,
+      "column": 1,
+      "title": "Web and Electron retain exact comment file bytes and original history after display removal, deletion, refresh and cross-client restart",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9499,
+      "skip_guard": {
+        "line": 158,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 143,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 158,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S038",
+      "original_order": 38,
+      "project": "chromium",
+      "file": "e2e/collaboration-runtime-handoff-desktop.spec.ts",
+      "line": 14,
+      "column": 1,
+      "title": "Electron historical deep link opens the human task and preserves full comment recovery",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9500,
+      "skip_guard": {
+        "line": 16,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 16,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-a.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S039",
+      "original_order": 39,
+      "project": "chromium",
+      "file": "e2e/collaboration-selection-boundary.spec.ts",
+      "line": 12,
+      "column": 1,
+      "title": "AC87 Web and actual Electron hide subtask creation for shared body/comment selections while ordinary children retain it",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9501,
+      "skip_guard": {
+        "line": 14,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires the task-owned password production Web and actual Electron environment\""
+      },
+      "file_guards": [
+        {
+          "line": 14,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires the task-owned password production Web and actual Electron environment\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S040",
+      "original_order": 40,
+      "project": "chromium",
+      "file": "e2e/collaboration-source-surface.spec.ts",
+      "line": 11,
+      "column": 1,
+      "title": "Web and Electron source list, board, timeline and comments preserve external identity and scoped layout order",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9502,
+      "skip_guard": {
+        "line": 13,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires explicit task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 13,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires explicit task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-cli.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-column-target-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-geometry.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-pointer-original-timing-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-pointer-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-native-b.json",
+          "status": "unexpected",
+          "results": [
+            "failed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-cli.json",
+          "status": "unexpected",
+          "results": [
+            "failed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-column-target-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-geometry.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-pointer-original-timing-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/source-pointer-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S041",
+      "original_order": 41,
+      "project": "chromium",
+      "file": "e2e/project-knowledge-automation.spec.ts",
+      "line": 34,
+      "column": 3,
+      "title": "web: acceptance, automatic project knowledge, actual daemon input, reopen and fresh reacceptance proof",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9503,
+      "skip_guard": {
+        "line": 36,
+        "expression": "!process.env.P6_RUN_DIRECTORY, \"Requires the active task's isolated production runtime\""
+      },
+      "file_guards": [
+        {
+          "line": 36,
+          "expression": "!process.env.P6_RUN_DIRECTORY, \"Requires the active task's isolated production runtime\""
+        }
+      ],
+      "required_batch": "p6-knowledge",
+      "applicability": "applicable_fixture_contract_updated",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/knowledge/full-current-contract.json",
+        "/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-02-collaboration-personal-agent-issue/research/repair-knowledge.md"
+      ],
+      "replacement_test_title": "web: acceptance, automatic project knowledge, actual daemon input, reopen and fresh reacceptance proof"
+    },
+    {
+      "id": "S042",
+      "original_order": 42,
+      "project": "chromium",
+      "file": "e2e/project-knowledge-automation.spec.ts",
+      "line": 34,
+      "column": 3,
+      "title": "desktop: acceptance, automatic project knowledge, actual daemon input, reopen and fresh reacceptance proof",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9504,
+      "skip_guard": {
+        "line": 36,
+        "expression": "!process.env.P6_RUN_DIRECTORY, \"Requires the active task's isolated production runtime\""
+      },
+      "file_guards": [
+        {
+          "line": 36,
+          "expression": "!process.env.P6_RUN_DIRECTORY, \"Requires the active task's isolated production runtime\""
+        }
+      ],
+      "required_batch": "p6-knowledge",
+      "applicability": "applicable_fixture_contract_updated",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/knowledge/full-current-contract.json",
+        "/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-02-collaboration-personal-agent-issue/research/repair-knowledge.md"
+      ],
+      "replacement_test_title": "desktop: acceptance, automatic project knowledge, actual daemon input, reopen and fresh reacceptance proof"
+    },
+    {
+      "id": "S043",
+      "original_order": 43,
+      "project": "chromium",
+      "file": "e2e/admin-resource-publishing.spec.ts",
+      "line": 172,
+      "column": 3,
+      "title": "administrator resource publishing › first resource page screenshot",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9505,
+      "skip_guard": {
+        "line": 170,
+        "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+      },
+      "file_guards": [
+        {
+          "line": 170,
+          "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+        }
+      ],
+      "required_batch": "admin-resource",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S044",
+      "original_order": 44,
+      "project": "chromium",
+      "file": "e2e/admin-resource-publishing.spec.ts",
+      "line": 176,
+      "column": 3,
+      "title": "administrator resource publishing › localized responsive states and deployment-disabled feedback",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9506,
+      "skip_guard": {
+        "line": 170,
+        "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+      },
+      "file_guards": [
+        {
+          "line": 170,
+          "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+        }
+      ],
+      "required_batch": "admin-resource",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S045",
+      "original_order": 45,
+      "project": "chromium",
+      "file": "e2e/admin-resource-publishing.spec.ts",
+      "line": 235,
+      "column": 3,
+      "title": "administrator resource publishing › real uploads reach Web and native markets; revisions, recovery and withdrawal preserve copies",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9507,
+      "skip_guard": {
+        "line": 170,
+        "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+      },
+      "file_guards": [
+        {
+          "line": 170,
+          "expression": "process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\""
+        }
+      ],
+      "required_batch": "admin-resource",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S046",
+      "original_order": 83,
+      "project": "chromium",
+      "file": "e2e/auth-device.spec.ts",
+      "line": 5,
+      "column": 1,
+      "title": "device login authenticates a distinct user without granting another user's workspace",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9550,
+      "skip_guard": {
+        "line": 6,
+        "expression": "process.env.E2E_DEVICE_AUTH !== \"1\", \"Requires a dedicated API with MULTICA_DEVICE_AUTH_ENABLED=true\""
+      },
+      "file_guards": [
+        {
+          "line": 6,
+          "expression": "process.env.E2E_DEVICE_AUTH !== \"1\", \"Requires a dedicated API with MULTICA_DEVICE_AUTH_ENABLED=true\""
+        }
+      ],
+      "required_batch": "device",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S047",
+      "original_order": 106,
+      "project": "chromium",
+      "file": "e2e/changelog-desktop.spec.ts",
+      "line": 7,
+      "column": 1,
+      "title": "desktop Help, tab restoration and updater action use the in-app reader",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9573,
+      "skip_guard": {
+        "line": 8,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built desktop preload and a local renderer/API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 8,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built desktop preload and a local renderer/API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S048",
+      "original_order": 108,
+      "project": "chromium",
+      "file": "e2e/changelog.spec.ts",
+      "line": 99,
+      "column": 1,
+      "title": "generated publication reaches an open reader and a fresh client without restart",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9575,
+      "skip_guard": {
+        "line": 100,
+        "expression": "!fixtureApi || !fixtureFeed, \"Requires a task-owned CHANGELOG_E2E_API_URL and CHANGELOG_E2E_FEED\""
+      },
+      "file_guards": [
+        {
+          "line": 100,
+          "expression": "!fixtureApi || !fixtureFeed, \"Requires a task-owned CHANGELOG_E2E_API_URL and CHANGELOG_E2E_FEED\""
+        }
+      ],
+      "required_batch": "legacy-changelog-live",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S049",
+      "original_order": 116,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 84,
+      "column": 5,
+      "title": "CLI surfaces the server's 403 reason › an Observer agent's status change prints the autonomy reason, not the workspace hint (en)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9583,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S050",
+      "original_order": 117,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 84,
+      "column": 5,
+      "title": "CLI surfaces the server's 403 reason › an Observer agent's status change prints the autonomy reason, not the workspace hint (zh)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9584,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S051",
+      "original_order": 118,
+      "project": "chromium",
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "line": 95,
+      "column": 3,
+      "title": "CLI surfaces the server's 403 reason › an ordinary member editing someone else's comment sees the server's reason",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9585,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!suppliedBinary || legacyLaneMissing() !== null,\n    legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S052",
+      "original_order": 139,
+      "project": "chromium",
+      "file": "e2e/desktop-audit-recovery.spec.ts",
+      "line": 8,
+      "column": 1,
+      "title": "desktop keeps the matching issue through search failure and its draft through a failed save and reload",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9621,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!renderer || !process.env.CHANGELOG_E2E_API_URL, \"Requires the local desktop renderer and API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!renderer || !process.env.CHANGELOG_E2E_API_URL, \"Requires the local desktop renderer and API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S053",
+      "original_order": 140,
+      "project": "chromium",
+      "file": "e2e/desktop-settings.spec.ts",
+      "line": 29,
+      "column": 1,
+      "title": "desktop Help selects Updates by keyboard and grouped settings show the stopped daemon in Chinese",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9622,
+      "skip_guard": {
+        "line": 30,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires built desktop preload and a local renderer/API fixture\","
+      },
+      "file_guards": [
+        {
+          "line": 30,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires built desktop preload and a local renderer/API fixture\","
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S054",
+      "original_order": 149,
+      "project": "chromium",
+      "file": "e2e/issue-completion-authorization.spec.ts",
+      "line": 208,
+      "column": 1,
+      "title": "Web enforces the explicit evidence authorization and shows a narrow keyboard flow",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9631,
+      "skip_guard": {
+        "line": 210,
+        "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+      },
+      "file_guards": [
+        {
+          "line": 210,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        },
+        {
+          "line": 221,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        }
+      ],
+      "required_batch": "m1-completion",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S055",
+      "original_order": 150,
+      "project": "chromium",
+      "file": "e2e/issue-completion-authorization.spec.ts",
+      "line": 219,
+      "column": 1,
+      "title": "Electron renderer enforces the explicit evidence authorization in a narrow window",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9632,
+      "skip_guard": {
+        "line": 221,
+        "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+      },
+      "file_guards": [
+        {
+          "line": 210,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        },
+        {
+          "line": 221,
+          "expression": "!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\""
+        }
+      ],
+      "required_batch": "m1-completion",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S056",
+      "original_order": 151,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 147,
+      "column": 3,
+      "title": "comment mention discovery preserves unsent drafts (en)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9633,
+      "skip_guard": {
+        "line": 11,
+        "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S057",
+      "original_order": 152,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 147,
+      "column": 3,
+      "title": "comment mention discovery preserves unsent drafts (zh-Hans)",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9634,
+      "skip_guard": {
+        "line": 11,
+        "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S058",
+      "original_order": 153,
+      "project": "chromium",
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "line": 173,
+      "column": 1,
+      "title": "native Electron mention discovery preserves its draft without daemon execution",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9635,
+      "skip_guard": {
+        "line": 174,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\""
+        },
+        {
+          "line": 174,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\""
+        }
+      ],
+      "required_batch": "legacy-mentions",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S059",
+      "original_order": 186,
+      "project": "chromium",
+      "file": "e2e/mcp-desktop.spec.ts",
+      "line": 79,
+      "column": 1,
+      "title": "native desktop MCP preserves collection, settings and agent discovery flows",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9668,
+      "skip_guard": {
+        "line": 80,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode API and freshly built desktop renderer/preload\""
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode API and freshly built desktop renderer/preload\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S060",
+      "original_order": 187,
+      "project": "chromium",
+      "file": "e2e/mcp-market.spec.ts",
+      "line": 71,
+      "column": 1,
+      "title": "deployment MCP files appear live and saved snapshots survive updates and withdrawal",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9669,
+      "skip_guard": {
+        "line": 72,
+        "expression": "!process.env.E2E_MCP_TEMPLATE_DIR, \"Requires a task-owned directory mounted by the local API\""
+      },
+      "file_guards": [
+        {
+          "line": 72,
+          "expression": "!process.env.E2E_MCP_TEMPLATE_DIR, \"Requires a task-owned directory mounted by the local API\""
+        }
+      ],
+      "required_batch": "mcp-catalog",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S061",
+      "original_order": 203,
+      "project": "chromium",
+      "file": "e2e/password-binding-desktop.spec.ts",
+      "line": 10,
+      "column": 1,
+      "title": "an existing Desktop account binds password login without losing its history",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9685,
+      "skip_guard": {
+        "line": 11,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode server and migration window\""
+      },
+      "file_guards": [
+        {
+          "line": 11,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode server and migration window\""
+        }
+      ],
+      "required_batch": "password-migration",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S062",
+      "original_order": 204,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 49,
+      "column": 3,
+      "title": "password authentication branch recovery › invalid username preserves registration fields and can be corrected without restarting",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9686,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S063",
+      "original_order": 205,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 75,
+      "column": 3,
+      "title": "password authentication branch recovery › five-character password error can be corrected to the supported six-character minimum",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9687,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S064",
+      "original_order": 206,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 98,
+      "column": 3,
+      "title": "password authentication branch recovery › overlong pasted password is rejected and accepts the corrected 128-character boundary",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9688,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S065",
+      "original_order": 207,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 123,
+      "column": 3,
+      "title": "password authentication branch recovery › whitespace-only display name reaches server validation and keeps credentials for correction",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9689,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S066",
+      "original_order": 208,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 146,
+      "column": 3,
+      "title": "password authentication branch recovery › duplicate username after normalization leaves the original identity and password intact",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9690,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S067",
+      "original_order": 209,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 172,
+      "column": 3,
+      "title": "password authentication branch recovery › incorrect password preserves the login form and a corrected retry restores the same identity",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9691,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S068",
+      "original_order": 210,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 196,
+      "column": 3,
+      "title": "password authentication branch recovery › unknown account gives a generic error and can sign in after the account is created",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9692,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S069",
+      "original_order": 211,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 218,
+      "column": 3,
+      "title": "password authentication branch recovery › lost registration response offers sign-in recovery for the account the server already created",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9693,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S070",
+      "original_order": 212,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 254,
+      "column": 3,
+      "title": "password authentication branch recovery › network failure during login keeps credentials and succeeds after connection recovery",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9694,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S071",
+      "original_order": 213,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 284,
+      "column": 3,
+      "title": "password authentication branch recovery › temporary authentication service failure preserves the form and permits a real retry",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9695,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S072",
+      "original_order": 214,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 314,
+      "column": 3,
+      "title": "password authentication branch recovery › Retry-After disables login submissions until cooldown ends without discarding credentials",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9696,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S073",
+      "original_order": 215,
+      "project": "chromium",
+      "file": "e2e/password-branches.spec.ts",
+      "line": 358,
+      "column": 3,
+      "title": "password authentication branch recovery › pending registration locks the form and ignores repeated native submissions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9697,
+      "skip_guard": {
+        "line": 39,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+      },
+      "file_guards": [
+        {
+          "line": 39,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S074",
+      "original_order": 216,
+      "project": "chromium",
+      "file": "e2e/password-migration.spec.ts",
+      "line": 13,
+      "column": 5,
+      "title": "intranet password migration › legacy setup returns to the original identity and workspace",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9698,
+      "skip_guard": {
+        "line": 10,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+        }
+      ],
+      "required_batch": "password-migration",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S075",
+      "original_order": 217,
+      "project": "chromium",
+      "file": "e2e/password-migration.spec.ts",
+      "line": 13,
+      "column": 5,
+      "title": "intranet password migration › temporary recovery returns to the original identity and workspace",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9699,
+      "skip_guard": {
+        "line": 10,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+        }
+      ],
+      "required_batch": "password-migration",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S076",
+      "original_order": 218,
+      "project": "chromium",
+      "file": "e2e/password-registration.spec.ts",
+      "line": 8,
+      "column": 3,
+      "title": "intranet password registration › confirmed password registers without email and a second device keeps the same identity",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9700,
+      "skip_guard": {
+        "line": 6,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 6,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S077",
+      "original_order": 219,
+      "project": "chromium",
+      "file": "e2e/password-registration.spec.ts",
+      "line": 84,
+      "column": 3,
+      "title": "intranet password registration › confirmation requires an exact match and password visibility stays independent",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9701,
+      "skip_guard": {
+        "line": 6,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 6,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S078",
+      "original_order": 220,
+      "project": "chromium",
+      "file": "e2e/password-server-switch.spec.ts",
+      "line": 16,
+      "column": 1,
+      "title": "Electron server switch clears same-host credentials and closes issue windows",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9702,
+      "skip_guard": {
+        "line": 17,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Opt-in isolated password acceptance\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Opt-in isolated password acceptance\""
+        }
+      ],
+      "required_batch": "password-auth",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S079",
+      "original_order": 222,
+      "project": "chromium",
+      "file": "e2e/platform-admin-accounts.spec.ts",
+      "line": 24,
+      "column": 3,
+      "title": "platform account administration › account controls, lost response recovery, forced password change and observer UI",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9704,
+      "skip_guard": {
+        "line": 22,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password-mode production build\""
+      },
+      "file_guards": [
+        {
+          "line": 22,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password-mode production build\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S080",
+      "original_order": 223,
+      "project": "chromium",
+      "file": "e2e/platform-admin-controls.spec.ts",
+      "line": 10,
+      "column": 3,
+      "title": "platform execution controls › admission receipts and original-key recovery survive a lost cancellation response and reload",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9705,
+      "skip_guard": {
+        "line": 9,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 9,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S081",
+      "original_order": 224,
+      "project": "chromium",
+      "file": "e2e/platform-admin-executions.spec.ts",
+      "line": 11,
+      "column": 3,
+      "title": "platform execution metadata › private metadata, filters, cursor, attempt detail and original content permissions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9706,
+      "skip_guard": {
+        "line": 9,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 9,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S082",
+      "original_order": 225,
+      "project": "chromium",
+      "file": "e2e/platform-admin-initialization.spec.ts",
+      "line": 11,
+      "column": 1,
+      "title": "initialized administrator changes the temporary password before entering administration",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9707,
+      "skip_guard": {
+        "line": 12,
+        "expression": "process.env.E2E_ADMIN_AUTO_INIT !== \"1\", \"Requires a fresh isolated administrator-initialization deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 12,
+          "expression": "process.env.E2E_ADMIN_AUTO_INIT !== \"1\", \"Requires a fresh isolated administrator-initialization deployment\""
+        }
+      ],
+      "required_batch": "admin-init",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S083",
+      "original_order": 226,
+      "project": "chromium",
+      "file": "e2e/platform-admin-installations-read.spec.ts",
+      "line": 14,
+      "column": 3,
+      "title": "managed installation read model › real enrollment and binding keep client, daemon and engine status separate",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9708,
+      "skip_guard": {
+        "line": 12,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+      },
+      "file_guards": [
+        {
+          "line": 12,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S084",
+      "original_order": 227,
+      "project": "chromium",
+      "file": "e2e/platform-admin-observability.spec.ts",
+      "line": 15,
+      "column": 3,
+      "title": "platform observability › windowed metrics, active alerts, original-key recovery and observer boundaries",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9709,
+      "skip_guard": {
+        "line": 14,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production snapshot\""
+      },
+      "file_guards": [
+        {
+          "line": 14,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production snapshot\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S085",
+      "original_order": 228,
+      "project": "chromium",
+      "file": "e2e/platform-admin.spec.ts",
+      "line": 36,
+      "column": 3,
+      "title": "platform administration access › zero-workspace cookie access, ordinary-user denial, and live role revocation",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9710,
+      "skip_guard": {
+        "line": 34,
+        "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password deployment and bootstrapped administrator\""
+      },
+      "file_guards": [
+        {
+          "line": 34,
+          "expression": "process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password deployment and bootstrapped administrator\""
+        }
+      ],
+      "required_batch": "admin",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S086",
+      "original_order": 307,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker.spec.ts",
+      "line": 429,
+      "column": 1,
+      "title": "desktop renderer supports picker search and pinning without starting a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9789,
+      "skip_guard": {
+        "line": 430,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires the built desktop renderer/preload and isolated local API fixture\""
+      },
+      "file_guards": [
+        {
+          "line": 430,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,\n    \"Requires the built desktop renderer/preload and isolated local API fixture\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S087",
+      "original_order": 311,
+      "project": "chromium",
+      "file": "e2e/retained-languages-desktop.spec.ts",
+      "line": 9,
+      "column": 3,
+      "title": "Desktop keeps retained languages after upgrading ja preferences",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9793,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S088",
+      "original_order": 312,
+      "project": "chromium",
+      "file": "e2e/retained-languages-desktop.spec.ts",
+      "line": 9,
+      "column": 3,
+      "title": "Desktop keeps retained languages after upgrading ko preferences",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9794,
+      "skip_guard": {
+        "line": 10,
+        "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 10,
+          "expression": "!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL\n      || !process.env.NEXT_PUBLIC_API_URL || !process.env.DATABASE_URL,\n      \"Requires built Desktop renderer/preload and explicit isolated API/database configuration\""
+        }
+      ],
+      "required_batch": "legacy-native",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S089",
+      "original_order": 358,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 162,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › skill labels remain typed and idempotent while issue labels still work",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9840,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S090",
+      "original_order": 359,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 196,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › comment updates preserve UTF-8 files and reject stale revisions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9841,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S091",
+      "original_order": 360,
+      "project": "chromium",
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "line": 230,
+      "column": 3,
+      "title": "B1 compiled CLI against the isolated API › an unrelated member and an outsider cannot update another member's comment",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9842,
+      "skip_guard": {
+        "line": 160,
+        "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+      },
+      "file_guards": [
+        {
+          "line": 160,
+          "expression": "!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\""
+        }
+      ],
+      "required_batch": "legacy-cli",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S092",
+      "original_order": 379,
+      "project": "chromium",
+      "file": "e2e/collaboration-handoff-chain-web.spec.ts",
+      "line": 12,
+      "column": 1,
+      "title": "Web directed handoff chain moves current todos with responsibility and only the creator completes",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9871,
+      "skip_guard": {
+        "line": 14,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 14,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S093",
+      "original_order": 380,
+      "project": "chromium",
+      "file": "e2e/collaboration-leave-web.spec.ts",
+      "line": 11,
+      "column": 1,
+      "title": "Web creator and handler cannot leave; participant departure revokes access and rejoining preserves discussion",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9872,
+      "skip_guard": {
+        "line": 13,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 13,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S094",
+      "original_order": 382,
+      "project": "chromium",
+      "file": "e2e/collaboration-terminal-reopen-web.spec.ts",
+      "line": 10,
+      "column": 1,
+      "title": "Web creator accepts and reopens a human task; discussion and delivery history survive without shared execution",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9879,
+      "skip_guard": {
+        "line": 12,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 12,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S095",
+      "original_order": 400,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 59,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › refines a vague feature, preserves folded answers, merges and undoes, then persists exactly once",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9907,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S096",
+      "original_order": 401,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 102,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › handles 0 dynamic clarification questions and undo",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9908,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S097",
+      "original_order": 402,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 102,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › handles 1 dynamic clarification questions and undo",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9909,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S098",
+      "original_order": 403,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 117,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › preserves edits during generation, supports cancellation and real provider failure",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9910,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S099",
+      "original_order": 404,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 144,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › creates the unchanged manual draft after a refinement failure",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9911,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S100",
+      "original_order": 405,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 176,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › manual keeps creation reachable at desktop and phone widths with long content",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9912,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S101",
+      "original_order": 406,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 176,
+      "column": 5,
+      "title": "AI refinement through real server and task creation › agent keeps creation reachable at desktop and phone widths with long content",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9913,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S102",
+      "original_order": 407,
+      "project": "chromium",
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "line": 206,
+      "column": 3,
+      "title": "AI refinement through real server and task creation › agent creation queues the refined prompt through the real API without executing a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9914,
+      "skip_guard": {
+        "line": 57,
+        "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+      },
+      "file_guards": [
+        {
+          "line": 57,
+          "expression": "!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\""
+        }
+      ],
+      "required_batch": "legacy-assist",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S103",
+      "original_order": 430,
+      "project": "chromium",
+      "file": "e2e/quick-create-blocked-feedback.spec.ts",
+      "line": 229,
+      "column": 1,
+      "title": "recommendation adoption submits from the restored picker focus",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9937,
+      "skip_guard": {
+        "line": 230,
+        "expression": "!process.env.ACTOR_RECOMMENDATION_PROVIDER_URL, \"Requires deterministic provider\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\""
+        },
+        {
+          "line": 230,
+          "expression": "!process.env.ACTOR_RECOMMENDATION_PROVIDER_URL, \"Requires deterministic provider\""
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S104",
+      "original_order": 456,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 79,
+      "column": 1,
+      "title": "recommendations require a click, adoption stays explicit, and changed text discards late results",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9973,
+      "skip_guard": {
+        "line": 80,
+        "expression": "!provider,'Requires the deterministic local recommendation provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S105",
+      "original_order": 457,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 119,
+      "column": 1,
+      "title": "actual Electron renderer adopts suggestions without running a daemon",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9974,
+      "skip_guard": {
+        "line": 120,
+        "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S106",
+      "original_order": 458,
+      "project": "chromium",
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "line": 135,
+      "column": 1,
+      "title": "Chinese narrow-screen controls expose defaults and grounded suggestions",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 9975,
+      "skip_guard": {
+        "line": 136,
+        "expression": "!provider,'Requires deterministic local provider'"
+      },
+      "file_guards": [
+        {
+          "line": 80,
+          "expression": "!provider,'Requires the deterministic local recommendation provider'"
+        },
+        {
+          "line": 120,
+          "expression": "!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider'"
+        },
+        {
+          "line": 136,
+          "expression": "!provider,'Requires deterministic local provider'"
+        }
+      ],
+      "required_batch": "legacy-recommend",
+      "applicability": "applicable",
+      "rerun_status": "not_run_this_session",
+      "rerun_evidence": []
+    },
+    {
+      "id": "S107",
+      "original_order": 472,
+      "project": "chromium",
+      "file": "e2e/collaboration-business-scenarios.spec.ts",
+      "line": 75,
+      "column": 1,
+      "title": "S2 support ticket: humans exchange information and files, accept delivery, then reopen for rework",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10004,
+      "skip_guard": {
+        "line": 77,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 77,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 181,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 231,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/s2-return-controls-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/s2-return-controls-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S108",
+      "original_order": 473,
+      "project": "chromium",
+      "file": "e2e/collaboration-business-scenarios.spec.ts",
+      "line": 179,
+      "column": 1,
+      "title": "S3 governance: participant removal revokes access while cancellation and reopening preserve human delivery",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10005,
+      "skip_guard": {
+        "line": 181,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 77,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 181,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 231,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S109",
+      "original_order": 474,
+      "project": "chromium",
+      "file": "e2e/collaboration-business-scenarios.spec.ts",
+      "line": 229,
+      "column": 1,
+      "title": "S1 outsourcing: client, vendor manager and workspace-less engineer revise delivery and preserve approved knowledge",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10006,
+      "skip_guard": {
+        "line": 231,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 77,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 181,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 231,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-business-full.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S110",
+      "original_order": 475,
+      "project": "chromium",
+      "file": "e2e/collaboration-four-role-acceptance.spec.ts",
+      "line": 41,
+      "column": 1,
+      "title": "four real roles complete handoffs, information, QA rework, exact V1 return and V2 acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10007,
+      "skip_guard": {
+        "line": 17,
+        "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+        }
+      ],
+      "required_batch": "four-role",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S111",
+      "original_order": 476,
+      "project": "chromium",
+      "file": "e2e/collaboration-four-role-acceptance.spec.ts",
+      "line": 181,
+      "column": 1,
+      "title": "retains seven additional lifecycle and permission samples with real UI and API checks",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10008,
+      "skip_guard": {
+        "line": 17,
+        "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+        }
+      ],
+      "required_batch": "four-role",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S112",
+      "original_order": 477,
+      "project": "chromium",
+      "file": "e2e/collaboration-four-role-acceptance.spec.ts",
+      "line": 278,
+      "column": 1,
+      "title": "concurrent actors reject stale intent and recover one committed delivery without duplicate writes",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10009,
+      "skip_guard": {
+        "line": 17,
+        "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+      },
+      "file_guards": [
+        {
+          "line": 17,
+          "expression": "process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\""
+        }
+      ],
+      "required_batch": "four-role",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/four-role-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S113",
+      "original_order": 480,
+      "project": "chromium",
+      "file": "e2e/collaboration-runtime-handoff-web.spec.ts",
+      "line": 10,
+      "column": 1,
+      "title": "Historical source API preserves a run's startup version after the human shared document changes",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10012,
+      "skip_guard": {
+        "line": 12,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 12,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 47,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S114",
+      "original_order": 481,
+      "project": "chromium",
+      "file": "e2e/collaboration-runtime-handoff-web.spec.ts",
+      "line": 45,
+      "column": 1,
+      "title": "Web human discussion preserves pagination, full text and historical source ACLs",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10013,
+      "skip_guard": {
+        "line": 47,
+        "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+      },
+      "file_guards": [
+        {
+          "line": 12,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        },
+        {
+          "line": 47,
+          "expression": "process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\""
+        }
+      ],
+      "required_batch": "password-human",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/human-web-batch.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S115",
+      "original_order": 482,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 73,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Web group snooze survives reload, changes time, undoes and reminds the original unread group",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10014,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S116",
+      "original_order": 483,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 143,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Web failed save retains selection and custom input; another device invalidates the visible undo",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10015,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S117",
+      "original_order": 484,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 185,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Web ordinary and group mentions stay snoozed; personal mentions and assignment wake across devices while another workspace is active",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10016,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-directed-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-directed-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json",
+          "status": "unexpected",
+          "results": [
+            "failed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S118",
+      "original_order": 485,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 244,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Web server expiry returns original unread notifications near the top and never revives an archived plan",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10017,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S119",
+      "original_order": 486,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 283,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Web Chinese touch controls preserve keyboard focus, custom time and narrow layouts in both themes",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10018,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        },
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S120",
+      "original_order": 487,
+      "project": "chromium",
+      "file": "e2e/inbox-snooze.spec.ts",
+      "line": 331,
+      "column": 3,
+      "title": "Inbox snooze on owned production clients › Native Electron uses the shared snooze journey and keeps main, Snoozed and Archived tabs independent",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10019,
+      "skip_guard": {
+        "line": 70,
+        "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+      },
+      "file_guards": [
+        {
+          "line": 70,
+          "expression": "process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\""
+        }
+      ],
+      "required_batch": "inbox-snooze",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/snooze-full-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S121",
+      "original_order": 496,
+      "project": "chromium",
+      "file": "e2e/collaboration-personal-work-compat.spec.ts",
+      "line": 17,
+      "column": 3,
+      "title": "Web: same-space backlog, self completion, compatibility and final handler acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10038,
+      "skip_guard": {
+        "line": 19,
+        "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires task-owned personal-work API and built clients\""
+      },
+      "file_guards": [
+        {
+          "line": 19,
+          "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires task-owned personal-work API and built clients\""
+        }
+      ],
+      "required_batch": "personal-work",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S122",
+      "original_order": 497,
+      "project": "chromium",
+      "file": "e2e/collaboration-personal-work-compat.spec.ts",
+      "line": 17,
+      "column": 3,
+      "title": "Electron: same-space backlog, self completion, compatibility and final handler acceptance",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10039,
+      "skip_guard": {
+        "line": 19,
+        "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires task-owned personal-work API and built clients\""
+      },
+      "file_guards": [
+        {
+          "line": 19,
+          "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires task-owned personal-work API and built clients\""
+        }
+      ],
+      "required_batch": "personal-work",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S123",
+      "original_order": 498,
+      "project": "chromium",
+      "file": "e2e/collaboration-personal-work.spec.ts",
+      "line": 22,
+      "column": 3,
+      "title": "Web: personal Agent creation recovery, reviewed delivery, returned draft and chained handlers",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10040,
+      "skip_guard": {
+        "line": 24,
+        "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires the personal-work task-owned password API, production Web and native renderer\""
+      },
+      "file_guards": [
+        {
+          "line": 24,
+          "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires the personal-work task-owned password API, production Web and native renderer\""
+        }
+      ],
+      "required_batch": "personal-work",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-web.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-web.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S124",
+      "original_order": 499,
+      "project": "chromium",
+      "file": "e2e/collaboration-personal-work.spec.ts",
+      "line": 22,
+      "column": 3,
+      "title": "Electron: personal Agent creation recovery, reviewed delivery, returned draft and chained handlers",
+      "baseline_status": "skipped",
+      "original_log": "/Users/artisan/.multica/personal-work-20261202/make-check-r3.log",
+      "original_log_line": 10041,
+      "skip_guard": {
+        "line": 24,
+        "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires the personal-work task-owned password API, production Web and native renderer\""
+      },
+      "file_guards": [
+        {
+          "line": 24,
+          "expression": "process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires the personal-work task-owned password API, production Web and native renderer\""
+        }
+      ],
+      "required_batch": "personal-work",
+      "applicability": "applicable",
+      "rerun_status": "passed",
+      "rerun_evidence": [
+        "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-native-r2.json"
+      ],
+      "rerun_attempts": [
+        {
+          "report": "/Users/artisan/.multica/personal-work-20261202/repair/password-human/personal-native-r2.json",
+          "status": "expected",
+          "results": [
+            "passed"
+          ]
+        }
+      ]
+    }
+  ]
+}

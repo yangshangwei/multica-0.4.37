@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/ui/frontend/input-styles.md", "reason": "Semantic boundary/fill and contrast contracts"}
+{"file": ".trellis/spec/views/frontend/settings-recovery.md", "reason": "Preference accessibility, truthful saves and native verification"}
+{"file": ".trellis/spec/views/frontend/desktop-core-accessibility.md", "reason": "Preserve shell geometry, keyboard and reduced motion"}

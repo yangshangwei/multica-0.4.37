@@ -1,0 +1,26 @@
+{
+  "source_files": {
+    "e2e/fixtures/project-knowledge-automation.ts": "c270fb675212d1d74a22904dccbb1a63186f832226639e549e588dd725882f5a",
+    "e2e/project-knowledge-automation.spec.ts": "eccce096c09c2b67f35e0d313cbdacf7763d29e1d7a8e84f304d00d6555cc206"
+  },
+  "database": "mca_knowledge_browser_personal_20261202235454",
+  "origins": {
+    "api_origin": "http://127.0.0.1:49189",
+    "web_origin": "http://127.0.0.1:49190",
+    "renderer_origin": "http://127.0.0.1:49191",
+    "model_origin": "http://127.0.0.1:49192"
+  },
+  "head": "2665904ba4816c7f48392dbf29c797d016ea4a6f",
+  "report": "/Users/artisan/.multica/personal-work-20261202/repair/knowledge/full-current-contract.json",
+  "stats": {
+    "startTime": "2026-12-02T16:06:18.608Z",
+    "duration": 40344.123999999996,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "processes_stopped": true,
+  "real_provider_account_access": false,
+  "actual_electron": true
+}
