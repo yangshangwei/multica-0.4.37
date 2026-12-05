@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../../apps/desktop/src/shared/appearance";
 import { ObservedRequestLifecycle } from "./observed-request-lifecycle";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -241,14 +242,19 @@ export class SnoozeTraffic {
       if (!this.lifecycle.includes(response.request())) return;
       const read = (async () => {
         const fact: ObjectValue = { client, at: stamp(), path, method: response.request().method(), status: response.status() };
-        const headers = await response.request().allHeaders();
+        // Start consuming this document's body at the response event. Header
+        // observation must not defer the read past an immediate page reload.
+        const [headers, body] = await Promise.all([
+          response.request().allHeaders(),
+          response.status() === 200 ? response.json() : Promise.resolve(undefined),
+        ]);
         fact.workspace_slug = headers["x-workspace-slug"] ?? null; fact.workspace_id = headers["x-workspace-id"] ?? null;
         fact.authentication = { cookie: Boolean(headers.cookie), csrf: Boolean(headers["x-csrf-token"]), bearer: Boolean(headers.authorization) };
         if (response.status() === 200) {
-          if (path === "/api/me") { const id = string(object(await response.json()).id); this.principalIds.push(id); fact.actor_id = id; }
-          else if (["/api/inbox", "/api/inbox/snoozed", "/api/inbox/archived"].includes(path)) fact.items = InboxItemListSchema.parse(await response.json()).map(noticeFact);
-          else if (/\/(snooze|unsnooze|snooze\/undo)$/.test(path)) fact.receipt = receiptFact(InboxSnoozeReceiptSchema.parse(await response.json()));
-          else if (path === "/api/inbox/unread-count" || path === "/api/inbox/unread-summary") fact.projection = await response.json();
+          if (path === "/api/me") { const id = string(object(body).id); this.principalIds.push(id); fact.actor_id = id; }
+          else if (["/api/inbox", "/api/inbox/snoozed", "/api/inbox/archived"].includes(path)) fact.items = InboxItemListSchema.parse(body).map(noticeFact);
+          else if (/\/(snooze|unsnooze|snooze\/undo)$/.test(path)) fact.receipt = receiptFact(InboxSnoozeReceiptSchema.parse(body));
+          else if (path === "/api/inbox/unread-count" || path === "/api/inbox/unread-summary") fact.projection = body;
         }
         this.responses.push(fact); evidence.record("actual_inbox_response", fact);
       })().catch((error) => {
@@ -331,13 +337,16 @@ export async function openSnoozeSession(browser: Browser, fixture: SnoozeFixture
     localStorage.setItem("inbox-snooze-client-seed", seed);
     localStorage.setItem("multica-locale", language);
     localStorage.setItem("multica:chat:isOpen", "false");
-    localStorage.setItem("theme", "light");
+    if (!desktop) localStorage.setItem("theme", "light");
   }, { language: locale, desktop: platform === "desktop", seed: randomUUID() });
   await context.addCookies([{ name: "multica-locale", value: locale, url: platform === "desktop" ? allocation.rendererUrl : allocation.webUrl }]);
   const traffic = new SnoozeTraffic(page, evidence, `${platform}-${randomUUID().slice(0, 8)}`);
   try {
     if (native) {
       await native.start();
+      await page.evaluate(() => (window as unknown as { desktopAPI: { appearance: AppearanceAPI } })
+        .desktopAPI.appearance.set({ colorMode: "light" }));
+      await expect(page.locator("html")).toHaveClass(/light/);
       await expect(page.getByRole("navigation", { name: "Application navigation", exact: true })).toBeVisible();
       await page.evaluate((path) => window.dispatchEvent(new CustomEvent("multica:navigate", { detail: { path } })), `/${fixture.workspace.slug}/inbox`);
     } else await page.goto(`${allocation.webUrl}/${fixture.workspace.slug}/inbox`, { waitUntil: "domcontentloaded" });
@@ -383,13 +392,15 @@ export const snoozePicker = (page: Page) => page.getByRole("dialog", { name: /^(
 
 /** The command palette calls the real ThemeProvider setter and keeps route state intact. */
 export async function setSnoozeTheme(session: SnoozeSession, evidence: SnoozeEvidence, theme: "light" | "dark", locale: SnoozeLocale = "en") {
-  const observe = () => session.page.evaluate(() => {
+  const observe = () => session.page.evaluate(desktop => {
     const html = document.documentElement, style = getComputedStyle(html), body = getComputedStyle(document.body);
     return { classes: html.className, dataTheme: html.getAttribute("data-theme"), inlineColorScheme: html.style.colorScheme,
       colorScheme: style.colorScheme, bodyColor: body.color, bodyBackground: body.backgroundColor,
       foregroundToken: style.getPropertyValue("--foreground").trim(), backgroundToken: style.getPropertyValue("--background").trim(),
-      surfaceToken: style.getPropertyValue("--surface-raised").trim(), preference: localStorage.getItem("theme") };
-  });
+      surfaceToken: style.getPropertyValue("--surface-raised").trim(), preference: desktop
+        ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().colorMode
+        : localStorage.getItem("theme") };
+  }, Boolean(session.native));
   await expect(snoozePicker(session.page)).toHaveCount(0);
   await expect.poll(() => session.page.evaluate(() => !document.activeElement?.closest('[data-slot="popover-content"]'))).toBe(true);
   await session.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));

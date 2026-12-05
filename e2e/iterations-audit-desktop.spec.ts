@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../apps/desktop/src/shared/appearance";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, type Locator } from "@playwright/test";
@@ -26,9 +27,9 @@ for (const locale of ["en", "zh-Hans"] as const) {
     const assigned = await api.createIssue(zh ? "检查任务展示" : "Review task presentation", { status: "todo", priority: "low", assignee_type: "member", assignee_id: owner.id });
     await harness.move([blocked.id, assigned.id], period.id, "Prepare the compact task-list fixture");
     await api.requestJSON("/api/me", { method: "PATCH", body: { language: locale } });
-    await page.evaluate(value => {
+    await page.evaluate(async value => {
       localStorage.setItem("multica-locale", value);
-      localStorage.setItem("theme", "dark");
+      await (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.set({ colorMode: "dark" });
     }, locale);
     await page.reload();
     const cdp = await page.context().newCDPSession(page);
@@ -157,12 +158,10 @@ test("iteration audit: actual contrast, focus, controls, touch, history and resp
     await info.attach(name, { path, contentType: "image/png" });
   };
   const setTheme = async (theme: "light" | "dark") => {
-    // Exercise the real ThemeProvider's cross-window preference listener so
-    // its class, native color-scheme and React theme state change together.
-    await page.evaluate(value => {
-      localStorage.setItem("theme", value);
-      window.dispatchEvent(new StorageEvent("storage", { key: "theme", newValue: value, storageArea: localStorage }));
-    }, theme);
+    // Native appearance owns the persisted preference and renderer notification.
+    const appearance = await page.evaluate(value => (window as unknown as { desktopAPI: { appearance: AppearanceAPI } })
+      .desktopAPI.appearance.set({ colorMode: value }), theme);
+    expect(appearance.colorMode).toBe(theme);
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(theme);
   };
   const contrast = async (element: Locator) => element.evaluate(node => {
@@ -313,6 +312,33 @@ test("iteration audit: actual contrast, focus, controls, touch, history and resp
     }
     for (const theme of ["light", "dark"] as const) {
       await setTheme(theme);
+      if (size === "coarse-narrow") {
+        // Electron nativeTheme changes reset maxTouchPoints without clearing the
+        // coarse media query. Reapply the real CDP capability after that boundary.
+        await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+        await expect.poll(() => page.evaluate(() => ({ coarse: matchMedia("(pointer: coarse)").matches, touchPoints: navigator.maxTouchPoints })))
+          .toEqual({ coarse: true, touchPoints: 5 });
+        const reason = disableDialog.getByRole("textbox", { name: "Reason", exact: true });
+        await reason.scrollIntoViewIfNeeded();
+        const touch = reason.evaluate(node => new Promise<{ trusted: boolean; touches: number }>((resolve, reject) => {
+          const onTouch = (event: Event) => {
+            clearTimeout(timeout);
+            resolve({ trusted: event.isTrusted, touches: (event as TouchEvent).touches.length });
+          };
+          const timeout = setTimeout(() => {
+            node.removeEventListener("touchstart", onTouch);
+            reject(new Error("The native CDP touch did not reach the Reason input"));
+          }, 5000);
+          node.addEventListener("touchstart", onTouch, { once: true });
+        }));
+        const bounds = await reason.boundingBox();
+        expect(bounds).not.toBeNull();
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: bounds!.x + bounds!.width / 2, y: bounds!.y + bounds!.height / 2 }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        metrics[`nativeTouch-${theme}`] = await touch;
+        expect(metrics[`nativeTouch-${theme}`]).toEqual({ trusted: true, touches: 1 });
+        await expect(reason).toBeFocused();
+      }
       await disableConfirm.scrollIntoViewIfNeeded();
       await disableDialog.evaluate(async node => {
         void getComputedStyle(node).color;

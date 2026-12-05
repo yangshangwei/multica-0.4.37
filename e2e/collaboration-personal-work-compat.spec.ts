@@ -62,19 +62,23 @@ for (const platform of ["Web", "Electron"] as const) {
     const proxyUrl = `http://localhost:${(proxy.address() as AddressInfo).port}`;
     const route = (id: string) => `/account?view=participating&issue=${id}`;
     const sessions: { page: Page; navigate(path: string): Promise<void>; close(): Promise<void> }[] = [];
-    const open = async (actor: HandoffActor, id: string) => {
+    const open = async (actor: HandoffActor, issue: CollaborationIssue) => {
       if (platform === "Electron") {
-        const native = await openDesktop(mkdtempSync(join(tmpdir(), `personal-compat-${key}-`)), { token: await actor.login(), serverUrl: proxyUrl, deepLink: `multica://account${route(id).slice(8)}` });
+        const native = await openDesktop(mkdtempSync(join(tmpdir(), `personal-compat-${key}-`)), { token: await actor.login(), serverUrl: proxyUrl, deepLink: `multica://account${route(issue.id).slice(8)}` });
         await actor.authenticateWeb(native.page); await native.start();
         const session = { page: native.page, navigate: (path: string) => deepLink(native.app, path), close: () => native.app.close() };
-        sessions.push(session); return session;
+        sessions.push(session);
+        // Document load precedes auth recovery and the native link commit.
+        // The workflow's reload must preserve an already opened destination.
+        await expect(native.page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
+        return session;
       }
       const context = await browser.newContext(), page = await context.newPage(); await actor.authenticateWeb(page);
       const session = { page, navigate: async (path: string) => { await page.goto(new URL(path, web).href); }, close: () => context.close() };
-      sessions.push(session); await session.navigate(route(id)); return session;
+      sessions.push(session); await session.navigate(route(issue.id)); return session;
     };
     try {
-      const owner = await open(zhou, self.id), page = owner.page;
+      const owner = await open(zhou, self), page = owner.page;
       await page.getByRole("button", { name: "Use my Agent", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Create my development issue", exact: true });
       await dialog.getByRole("combobox", { name: "Target workspace", exact: true }).click();
@@ -95,7 +99,7 @@ for (const platform of ["Web", "Electron"] as const) {
       expect(complete.status_category).toBe("done");
       expect(complete.delivery?.latest).toMatchObject({ result: "Self-reviewed synthetic completion note", decision: { kind: "accepted", actor_user_id: zhou.id } });
       expect(await zhou.client.countIssueDispatches(self.id)).toBe(0);
-      const first = await open(li, chain.id);
+      const first = await open(li, chain);
       await expect(first.page.getByRole("heading", { name: chain.title, exact: true })).toBeVisible();
       {
         mode = "personal-missing";
@@ -120,9 +124,9 @@ for (const platform of ["Web", "Electron"] as const) {
         await first.page.reload();
       }
       await simpleWorkflow(first.page, chain.id, "transfer", wang, "Li hands to Wang");
-      const second = await open(wang, chain.id);
+      const second = await open(wang, chain);
       await simpleWorkflow(second.page, chain.id, "transfer", zhang, "Wang hands to Zhang");
-      const last = await open(zhang, chain.id);
+      const last = await open(zhang, chain);
       await submitFourRoleResult(last.page, chain.id, "Zhang's final reviewed result", "Synthetic verification by final handler");
       const pending = await zhou.client.requestJSON<CollaborationIssue>(detail);
       expect(pending.delivery?.current?.author_user_id).toBe(zhang.id);

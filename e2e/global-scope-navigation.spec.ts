@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../apps/desktop/src/shared/appearance";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +49,7 @@ async function seed() {
     await db.query("BEGIN");
     await db.query("INSERT INTO collaboration_account_fence (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [viewer.id]);
     for (const issue of issues) {
-      await db.query("INSERT INTO issue_collaboration (issue_id) VALUES ($1) ON CONFLICT DO NOTHING", [issue.id]);
+      await db.query("INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [issue.id, viewer.id]);
       await db.query("INSERT INTO collaboration_session (issue_id) VALUES ($1) ON CONFLICT DO NOTHING", [issue.id]);
       await db.query("INSERT INTO issue_participant (issue_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [issue.id, viewer.id]);
     }
@@ -132,7 +133,7 @@ async function expectStartWork(page: Page, workspace: Workspace, locale: "en" | 
   return { group, newIssue, collaboration, chat };
 }
 
-async function setSidebarTheme(page: Page, theme: "light" | "dark" | "system") {
+async function setSidebarTheme(page: Page, theme: "light" | "dark" | "system", native: boolean) {
   const label = theme === "system" ? "Use System Theme" : `Switch to ${theme === "dark" ? "Dark" : "Light"} Theme`;
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Search", exact: true });
@@ -140,7 +141,9 @@ async function setSidebarTheme(page: Page, theme: "light" | "dark" | "system") {
   await palette.getByRole("combobox").fill(label);
   await palette.getByRole("option", { name: new RegExp(`^${label}`) }).click();
   await expect(palette).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe(theme);
+  await expect.poll(() => page.evaluate(desktop => desktop
+    ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().colorMode
+    : localStorage.getItem("theme"), native)).toBe(theme);
   await expect.poll(() => page.evaluate((value) => {
     const resolved = value === "system" ? matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : value;
     return document.documentElement.classList.contains(resolved);
@@ -310,18 +313,18 @@ for (const platform of ["Web", "Desktop"] as const) {
       await (await expectStartWork(page, fixture.second)).newIssue.focus();
       const originalBounds = await globalNav(page).boundingBox();
       await capture(`${platform.toLowerCase()}-scope-workspace.png`);
-      const originalTheme = await page.evaluate(() => {
-        const preference = localStorage.getItem("theme");
+      const originalTheme = await page.evaluate(desktop => {
+        const preference = desktop ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().colorMode : localStorage.getItem("theme");
         return preference === "light" || preference === "dark" ? preference : "system";
-      });
+      }, Boolean(native));
       try {
         for (const theme of ["light", "dark"] as const) {
-          await setSidebarTheme(page, theme);
+          await setSidebarTheme(page, theme, Boolean(native));
           await (await expectStartWork(page, fixture.second)).newIssue.focus();
           await capture(`${platform.toLowerCase()}-scope-start-work-${theme}.png`);
         }
       } finally {
-        await setSidebarTheme(page, originalTheme);
+        await setSidebarTheme(page, originalTheme, Boolean(native));
       }
       await collaborationDirectory.getByText("Collaboration", { exact: true }).click();
       await expect(page.getByText(fixture.source.title, { exact: true }).last()).toBeVisible();

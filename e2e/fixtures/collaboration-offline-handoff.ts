@@ -204,7 +204,13 @@ export async function checkVisibleLists(session: HandoffSession, fixture: Offlin
   await session.navigate("/account?view=current");
   const region = session.page.getByRole("region", { name: "Collaboration issues", exact: true });
   await expect(region.getByRole("link", { name: new RegExp(fixture.title) })).toHaveCount(current ? 1 : 0);
-  await expect(region.getByText(current ? "1 issues" : "0 issues", { exact: true })).toBeVisible();
+  if (current) await expect(region.getByText("1 issues", { exact: true })).toBeVisible();
+  else {
+    await expect(session.page.getByText("No issues need your handling.", { exact: true })).toBeVisible();
+    const emptyCurrent = await actor.client.requestJSON<CollaborationWorkbench>("/api/me/workbench?view=current");
+    expect(emptyCurrent.total).toBe(0);
+    expect(emptyCurrent.items).toEqual([]);
+  }
   await session.page.getByRole("link", { name: "Participating", exact: true }).click();
   await expect(region.getByRole("link", { name: new RegExp(fixture.title) })).toHaveCount(1);
   await region.getByRole("link", { name: new RegExp(fixture.title) }).click();
@@ -303,7 +309,10 @@ export async function exerciseOfflineHandoff(fixture: OfflineHandoffFixture, cli
   expect(redacted.filter((item) => item.kind === "removed")).toHaveLength(1);
   expect(redacted.every((item) => item.can_open === false && item.issue_title === null && item.source_id === null)).toBe(true);
   await fresh.navigate("/account?view=participating");
-  await expect(fresh.page.getByRole("region", { name: "Collaboration issues", exact: true }).getByText("0 issues", { exact: true })).toBeVisible();
+  await expect(fresh.page.getByText("No participating issues yet.", { exact: true })).toBeVisible();
+  const emptyParticipating = await fixture.recipient.client.requestJSON<CollaborationWorkbench>("/api/me/workbench?view=participating");
+  expect(emptyParticipating.total).toBe(0);
+  expect(emptyParticipating.items).toEqual([]);
   const deniedList = await openCollaborationNotifications(fresh.page, "all");
   await expect(deniedList.getByText("You were removed from this collaboration issue.", { exact: true })).toBeVisible();
   await expect(deniedList.getByRole("link", { name: fixture.title, exact: true })).toHaveCount(0);

@@ -593,7 +593,7 @@ export async function exerciseInformationRecovery(browser: Browser, platform: Re
       const repaired = await repair(fixture, creator, "human_selected", fixture.creator, "1");
       await laterB2(fixture, creator, fixture.qa, () => openTracked(fixture.qa));
       await privateHistoryDenied(fixture, fixture.handler, first.request.id, repaired.confirmation.repair_handoff_id);
-      await handler.page.reload(); await expect(handler.page.getByText("You no longer have access to this issue.", { exact: true })).toBeVisible();
+      await handler.page.reload(); await expect(handler.page.getByRole("region", { name: "Issue detail", exact: true }).getByText("You no longer have access to this issue.", { exact: true })).toBeVisible();
       await expect(handler.page.getByRole("heading", { name: fixture.title, exact: true })).toHaveCount(0);
       const item = (await historyPage(fixture, fixture.creator, null, 50)).items.find((value) => value.handoff_id === repaired.confirmation.repair_handoff_id);
       expect(item).toMatchObject({ from_user_id: fixture.creator.id, to_user_id: fixture.creator.id, actor_user_id: fixture.creator.id });

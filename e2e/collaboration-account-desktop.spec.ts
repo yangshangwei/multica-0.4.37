@@ -153,7 +153,7 @@ async function seedFixture(): Promise<Fixture> {
     }
     for (const issue of issues) {
       await db.query("UPDATE issue SET assignee_type = 'member', assignee_id = $2 WHERE id = $1", [issue.id, viewerUser.id]);
-      await db.query("INSERT INTO issue_collaboration (issue_id) VALUES ($1)", [issue.id]);
+      await db.query("INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2)", [issue.id, sourceUser.id]);
       await db.query("INSERT INTO collaboration_session (issue_id) VALUES ($1)", [issue.id]);
       for (const userId of [sourceUser.id, viewerUser.id, emptyUser.id]) {
         await db.query("INSERT INTO issue_participant (issue_id, user_id) VALUES ($1, $2)", [issue.id, userId]);
