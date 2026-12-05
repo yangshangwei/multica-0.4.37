@@ -21,8 +21,9 @@ if (runnerOS === "Windows") {
   required.push(
     "TestHostWindowsLedgerProtectsFilesAndLocksAcrossProcesses",
     "TestHostWindowsLedgerRejectsSharedACL",
+    "TestHostWindowsProofRecoveryCursorRejectsSharedACL",
     "TestHostWindowsLedgerSupportsLongPaths",
-    "TestHostHandoffCheckpointRestartRecoversWithoutExecution",
+    "TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution",
     "TestHostCheckpointLedgerFitsMaximumEscapedRecordingAndClaim",
   );
 }

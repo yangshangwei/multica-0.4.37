@@ -12,6 +12,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func TestProofRecoveryCursorRejectsSharedPOSIXPermissions(t *testing.T) {
+	testProofRecoveryCursorDamageFailsClosed(t, []string{"permissions"})
+}
+
 func TestPrivateFileReopensAtomicallyReplacedRead(t *testing.T) {
 	dir := newTestLedger(t).dir
 	path := filepath.Join(dir, "state.json")
@@ -180,5 +184,25 @@ func TestPrivateFileReplacementRetriesAreBoundedAndCloseDescriptors(t *testing.T
 		if err := unix.Fstat(fd, &stat); !errors.Is(err, unix.EBADF) {
 			t.Fatalf("rejected descriptor remains open: %v", err)
 		}
+	}
+}
+
+func TestLedgerRejectsSharedPermissionsAndSymlinks(t *testing.T) {
+	l := newTestLedger(t)
+	if err := os.Chmod(l.dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenLedger(l.dir); err == nil {
+		t.Fatal("accepted public ledger directory")
+	}
+	if err := os.Chmod(l.dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(l.dir, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenLedger(link); err == nil {
+		t.Fatal("accepted symlink ledger root")
 	}
 }

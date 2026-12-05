@@ -46,6 +46,118 @@ func retainedHostRecordingFixture(t *testing.T, count int) (*Ledger, *RunLedger)
 	return ledger, local
 }
 
+func TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution(t *testing.T) {
+	ledger, local := retainedHostRecordingFixture(t, 1)
+	identity, proof := local.record.Identity, *local.record.Proof
+	checkpoint := *local.record.Host.Recording.Chunks[0].Payload
+	businessToken := local.record.Host.Recording.Chunks[0].BusinessToken
+	terminationToken := local.record.TerminationToken
+	if err := local.Acknowledge(proof.ReceiptID); err != nil {
+		t.Fatal(err)
+	}
+	if err := local.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	var checkpoints []protocol.CollaborationRecordingCheckpoint
+	var seals []protocol.CollaborationRecordingSeal
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case runPath(identity.RunID, "checkpoints"):
+			var p protocol.CollaborationRecordingCheckpoint
+			if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+				t.Error(err)
+				return
+			}
+			if !reflect.DeepEqual(p, checkpoint) || r.Header.Get("Authorization") != "Bearer "+businessToken {
+				t.Error("restart changed the original checkpoint, attempt or credential")
+			}
+			checkpoints = append(checkpoints, p)
+			if len(checkpoints) == 1 {
+				// The historical checkpoint committed, but its receipt was lost.
+				connection, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_ = connection.Close()
+				return
+			}
+			_ = json.NewEncoder(w).Encode(protocol.CollaborationCheckpointReceipt{Version: 1,
+				Identity: p.Identity, StreamID: p.StreamID, Sequence: p.Sequence, RetainedThrough: 1, Accepted: true})
+		case runPath(identity.RunID, "recording/seal"):
+			var p protocol.CollaborationRecordingSeal
+			if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+				t.Error(err)
+				return
+			}
+			if r.Header.Get("Authorization") != "Bearer "+terminationToken || p.Identity != identity ||
+				p.AttemptSeq != checkpoint.AttemptSeq || p.AttemptNonce != checkpoint.AttemptNonce ||
+				p.StreamID != checkpoint.StreamID || p.Reason != "incomplete" || p.ObservedThrough != nil {
+				t.Error("restart changed original seal identity or invented an observed tail")
+			}
+			seals = append(seals, p)
+			_ = json.NewEncoder(w).Encode(protocol.CollaborationRecordingRetention{Version: 1,
+				StreamID: p.StreamID, RetainedThrough: 1, ObservedThrough: nil, Reason: p.Reason, Sealed: true})
+		default:
+			t.Errorf("retired restart requested new work or replayed accepted proof: %s", r.URL.Path)
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer server.Close()
+	client, err := NewClient(server.URL, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher := &refusingLauncher{}
+	request := protocol.CollaborationRunClaimRequest{ProtocolVersion: protocol.CollaborationHostRuntimeProtocolVersion,
+		DeploymentID: identity.DeploymentID, InstallationID: identity.InstallationID}
+	for attempt := range 3 {
+		// Every pass reconstructs both the ledger and Runner from durable bytes.
+		reopened, err := OpenLedger(ledger.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runner := &Runner{Ledger: reopened, Client: client, Controller: launcher}
+		err = runner.Run(t.Context(), identity.RunID, request)
+		if attempt == 0 && err == nil {
+			t.Fatal("lost checkpoint receipt did not leave recovery pending")
+		}
+		if attempt > 0 && err != nil {
+			t.Fatalf("original checkpoint recovery failed: %v", err)
+		}
+		local, err := reopened.Lock(identity.DeploymentID, identity.InstallationID, identity.RunID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if local.record.Phase != phaseAcknowledged || !reflect.DeepEqual(*local.record.Proof, proof) || len(local.record.Host.Launches) != 1 {
+			t.Fatal("recording recovery changed accepted proof or issued another launch")
+		}
+		if attempt == 0 {
+			pending := local.record.Host.Recording.Chunks[0]
+			if !hostRecordingPending(local.record.Host) || !reflect.DeepEqual(pending.Payload, &checkpoint) || pending.BusinessToken != businessToken {
+				t.Fatal("lost checkpoint receipt discarded or changed original pending bytes")
+			}
+		} else if hostRecordingPending(local.record.Host) {
+			t.Fatal("accepted original recording remained pending after restart")
+		}
+		if err := local.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(checkpoints) != 2 || len(seals) != 2 || launcher.starts != 0 {
+		t.Fatalf("unexpected replay or launch: checkpoints=%d seals=%d starts=%d", len(checkpoints), len(seals), launcher.starts)
+	}
+	if seals[0].Sequence != 1 || seals[0].AcknowledgedThrough != 0 || seals[1].Sequence != 2 || seals[1].AcknowledgedThrough != 1 {
+		t.Fatal("checkpoint receipt did not advance recording metadata exactly once")
+	}
+}
+
 func TestHostRecordingRecoverySharesBacklogDeadlineAndPrioritizesProof(t *testing.T) {
 	ledger, local := retainedHostRecordingFixture(t, 32)
 	defer local.Close()
