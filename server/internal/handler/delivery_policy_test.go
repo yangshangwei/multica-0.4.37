@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/testutil"
@@ -68,12 +70,16 @@ func (f *deliveryPolicyFixture) evalRequest(method, key string, body any) *http.
 }
 func (f *deliveryPolicyFixture) evaluation(t *testing.T, method, key string, body any, status int) deliveryEvaluationResponse {
 	t.Helper()
+	return f.evaluationResponse(t, f.evalRequest(method, key, body), status)
+}
+func (f *deliveryPolicyFixture) evaluationResponse(t *testing.T, req *http.Request, status int) deliveryEvaluationResponse {
+	t.Helper()
 	var out deliveryEvaluationResponse
 	call := f.h.GetDeliveryEvaluation
-	if method == "POST" {
+	if req.Method == "POST" {
 		call = f.h.CreateDeliveryEvaluation
 	}
-	result := testutil.Call(t, call, f.evalRequest(method, key, body)).Want(status)
+	result := testutil.Call(t, call, req).Want(status)
 	result.JSON(&out)
 	if result.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("evaluation cacheable")
@@ -198,12 +204,52 @@ func TestDeliveryEvaluationPersistentIdentityAndRestart(t *testing.T) {
 	}
 }
 
+// The invalidation matrix observes stable PR facts. Wait for maintenance before
+// its one request, then keep the same SHARE fence as the observer. The observer
+// only reads these tables; its evaluation writes target a different table.
+func withDeliveryPRSnapshot(ctx context.Context, starter txStarter, observe func()) (err error) {
+	tx, err := starter.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		rollbackCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if rollbackErr := tx.Rollback(rollbackCtx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
+			err = errors.Join(err, rollbackErr)
+		}
+	}()
+	if _, err = tx.Exec(ctx, `LOCK TABLE github_pull_request, issue_pull_request, issue_vcs_pull_request, vcs_pull_request IN SHARE MODE`); err != nil {
+		return err
+	}
+	observe()
+	return nil
+}
+
 func TestDeliveryEvaluationInvalidationAndImmutableRecovery(t *testing.T) {
 	for _, change := range []string{"policy_off", "policy_aba", "issue", "project", "move", "detach", "head", "missing_head", "ambiguous_head", "receipt", "missing_execution", "producer_generation"} {
 		t.Run(change, func(t *testing.T) {
 			f := newDeliveryPolicyFixture(t, true)
 			key := uuid.NewString()
-			first := f.evaluation(t, "POST", key, f.req, 200)
+			observe := func(method string, status int) deliveryEvaluationResponse {
+				t.Helper()
+				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				var out deliveryEvaluationResponse
+				if err := withDeliveryPRSnapshot(ctx, testPool, func() {
+					req := f.evalRequest(method, key, f.req)
+					deadline, _ := ctx.Deadline()
+					requestCtx, cancel := context.WithDeadline(req.Context(), deadline)
+					defer cancel()
+					stopCancellation := context.AfterFunc(ctx, cancel)
+					defer stopCancellation()
+					out = f.evaluationResponse(t, req.WithContext(requestCtx), status)
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			first := observe("POST", 200)
 			saved := f.stored(t, key)
 			status, want := 200, "stale"
 			switch change {
@@ -241,7 +287,7 @@ func TestDeliveryEvaluationInvalidationAndImmutableRecovery(t *testing.T) {
 				status = 409
 			}
 			for _, method := range []string{"GET", "POST"} {
-				out := f.evaluation(t, method, key, f.req, status)
+				out := observe(method, status)
 				if status == 200 && (out.Applicability.Status != want || !reflect.DeepEqual(out.Observation, first.Observation) || out.UsableForCompletion) {
 					t.Fatal(out)
 				}
@@ -250,6 +296,104 @@ func TestDeliveryEvaluationInvalidationAndImmutableRecovery(t *testing.T) {
 				t.Fatal("invalidation changed immutable row")
 			}
 		})
+	}
+}
+
+func TestDeliveryEvaluationPRMaintenanceAndSnapshotFence(t *testing.T) {
+	f := newDeliveryPolicyFixture(t, true)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	maintenance, err := testPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer maintenance.Rollback(context.Background())
+	if _, err = maintenance.Exec(ctx, `LOCK TABLE issue_pull_request IN SHARE UPDATE EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	key := uuid.NewString()
+	busy := testutil.Call(t, f.h.CreateDeliveryEvaluation, f.evalRequest("POST", key, f.req))
+	if busy.Want(http.StatusConflict).Map()["error"] != "artifact_authority_busy" || f.evaluationCount(t) != 0 {
+		t.Fatal("PR maintenance did not preserve the original busy refusal")
+	}
+	guard, err := testPool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	maintenancePID := maintenance.Conn().PgConn().PID()
+	guardPID := guard.Conn().PgConn().PID()
+	called := make(chan *httptest.ResponseRecorder, 1)
+	finished := make(chan error, 1)
+	done := make(chan struct{})
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Error("snapshot goroutine did not stop within the cleanup deadline")
+		}
+	}()
+	go func() {
+		defer close(done)
+		defer guard.Release()
+		finished <- withDeliveryPRSnapshot(ctx, guard, func() {
+			w := httptest.NewRecorder()
+			req := f.evalRequest("POST", key, f.req)
+			requestCtx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
+			defer cancel()
+			stopCancellation := context.AfterFunc(ctx, cancel)
+			defer stopCancellation()
+			f.h.CreateDeliveryEvaluation(w, req.WithContext(requestCtx))
+			called <- w
+		})
+	}()
+	blocked := false
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+		if err = testPool.QueryRow(ctx, "SELECT $1::int = ANY(pg_blocking_pids($2))", maintenancePID, guardPID).Scan(&blocked); err != nil {
+			t.Fatal(err)
+		}
+		if blocked {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !blocked {
+		t.Fatal("fixture snapshot did not wait on the maintenance backend")
+	}
+	select {
+	case <-called:
+		t.Fatal("observation ran before maintenance released its PR lock")
+	default:
+	}
+	if err = maintenance.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err = <-finished:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	var w *httptest.ResponseRecorder
+	select {
+	case w = <-called:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if w.Code != http.StatusOK || f.evaluationCount(t) != 1 {
+		t.Fatalf("single observation after maintenance: status=%d body=%s", w.Code, w.Body.String())
+	}
+	// The guard is gone before the next fixture mutation; no PR writer is held
+	// behind a snapshot from an earlier observation.
+	writer, err := testPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Rollback(context.Background())
+	if _, err = writer.Exec(ctx, `LOCK TABLE issue_pull_request IN ROW EXCLUSIVE MODE NOWAIT`); err != nil {
+		t.Fatalf("fixture snapshot retained its PR fence after returning: %v", err)
 	}
 }
 

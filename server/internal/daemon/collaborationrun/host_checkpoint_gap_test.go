@@ -1,7 +1,6 @@
 package collaborationrun
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -173,8 +172,11 @@ func TestHostCheckpointLocalFailureCannotRebaseQueuedMessages(t *testing.T) {
 			if tc.invalid && (!rec.Closed || !sender.failed.Load()) {
 				t.Error("local validation failure did not mark the recording incomplete")
 			}
-			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-			defer cancel()
+			// This case checks gap identity and completion, not a shortened caller
+			// deadline. Keep the production one-second shared recording budget;
+			// TestHostRecordingRecoverySharesBacklogDeadlineAndPrioritizesProof
+			// covers deadline exhaustion and independent proof recovery.
+			ctx := t.Context()
 			if err := runner.recoverHost(ctx, local); err != nil {
 				t.Fatal(err)
 			}
