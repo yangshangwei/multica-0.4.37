@@ -1,0 +1,63 @@
+{
+  "id": "collaboration-detail-result-first",
+  "name": "collaboration-detail-result-first",
+  "title": "协作任务详情方案 A：结果优先与验收阅读优化",
+  "description": "依据用户已确认的方案 A 规划，实施共享 Web/Electron 协作详情结果优先与验收阅读优化，按 W1–W6 推进。",
+  "status": "in_progress",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": null,
+  "priority": "P1",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-05",
+  "completedAt": null,
+  "branch": "codex/collaboration-detail-result-first",
+  "base_branch": "main",
+  "worktree_path": "/Users/artisan/.codex/worktrees/collaboration-result-first/multica-0.4.37",
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "packages/views/collaboration/collaboration-detail.tsx",
+    "packages/views/collaboration/workflow.tsx",
+    "packages/views/collaboration/delivery-panel.tsx",
+    "packages/views/locales/zh-Hans/collaboration.json",
+    "packages/views/locales/en/collaboration.json",
+    "packages/views/collaboration/collaboration-detail.test.tsx",
+    "packages/views/collaboration/workflow.test.tsx",
+    "packages/views/collaboration/delivery-panel.test.tsx",
+    "packages/views/collaboration/source-bridge.test.tsx",
+    "e2e/collaboration-detail-journey.spec.ts",
+    "e2e/global-scope-navigation.spec.ts",
+    ".trellis/spec/views/frontend/collaboration-detail.md"
+  ],
+  "notes": "已实现并独立检查；最终重点177项、Web/Electron旅程2项与导航2项通过，零跳过。真实浏览器发现的恢复焦点缺陷已修复并验证。正在本地提交、任务归档和会话记录。",
+  "meta": {
+    "selected_concept": "A",
+    "planning_only": false,
+    "research_baseline": "b7acfb6608c4ff25a024fc20693f1ac3f2295f02",
+    "planning_summary_approved": true,
+    "work_packages": [
+      "W1 presentation baseline",
+      "W2 workflow composition",
+      "W3 current delivery layout",
+      "W4 history refinement",
+      "W5 Web/Electron acceptance",
+      "W6 independent verification and delivery"
+    ],
+    "implementation_approved_at": "2026-12-05",
+    "canonical_task_path": "/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-05-collaboration-detail-result-first",
+    "work_packages_complete": [
+      "W1",
+      "W2",
+      "W3",
+      "W4",
+      "W5",
+      "W6 verification"
+    ],
+    "current_work_package": "delivery"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "comparison": "First run after production recovery-focus fix (run04) to successful final run07 and current product bytes",
+  "unchanged_product_files": {
+    "server/internal/service/collaboration_delivery.go": true,
+    "packages/core/collaboration/delivery-schema.ts": true,
+    "packages/views/collaboration/collaboration-detail.tsx": true,
+    "packages/views/collaboration/workflow.tsx": true,
+    "packages/views/collaboration/comment-composer.tsx": true,
+    "packages/views/collaboration/delivery-panel.tsx": true,
+    "packages/views/locales/en/collaboration.json": true,
+    "packages/views/locales/zh-Hans/collaboration.json": true
+  },
+  "unchanged_renderer_artifacts": 494,
+  "web_build_id": "tCo2BX5o0cmN7teuCnPvt",
+  "harness_only_changes_after_build": [
+    "e2e/collaboration-detail-journey.spec.ts",
+    "e2e/fixtures/collaboration-detail-journey.ts"
+  ],
+  "same_product_build_reused": true
+}

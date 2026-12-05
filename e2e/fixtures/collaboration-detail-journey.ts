@@ -1,17 +1,18 @@
 import { commentMenuItem } from "./collaboration-comment-menu";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createServer } from "node:http";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import pg from "pg";
 import {
-  expect, type APIResponse, type Browser, type Frame, type Locator, type Page, type Request, type Route, type TestInfo,
+  expect, test, type APIResponse, type Browser, type Frame, type Locator, type Page, type Request, type Route, type TestInfo,
 } from "@playwright/test";
 import {
   CollaborationCommentReceiptSchema, CollaborationCommentSchema, CollaborationDeliveryHistorySchema,
   CollaborationIssueSchema, CollaborationOperationSchema, CollaborationStatusOptionsSchema,
-
+  CollaborationAttachmentSchema,
   type CollaborationIssue, type CollaborationStatusAction, type CollaborationSubmission,
 } from "@multica/core/collaboration";
 import { accountPath as collaborationAccountPath, parseAccountPath } from "@multica/core/paths";
@@ -29,6 +30,55 @@ const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).di
 export type DetailJourneyPlatform = "web" | "desktop";
 export type DetailJourneyLocale = "en" | "zh-Hans";
 export type DetailJourneyAuthMode = "legacy" | "password";
+
+/** Native webRequest hooks turn CDP fulfill responses into status0. Redirect
+ * only explicitly intercepted fixture reads to real task-owned HTTP instead. */
+export async function createJourneyReadTransport(platform: DetailJourneyPlatform) {
+  const allowedOrigins = [process.env.COLLABORATION_ELECTRON_RENDERER_URL, process.env.PLAYWRIGHT_BASE_URL ?? process.env.FRONTEND_ORIGIN]
+    .filter((value): value is string => Boolean(value)).map(value => new URL(value).origin);
+  const responses = new Map<string, { status: number; json: unknown; origin: string }>();
+  const server = platform === "desktop" ? createServer((request, response) => {
+    const entry = responses.get(request.url ?? "");
+    if (!entry || !["GET", "OPTIONS"].includes(request.method ?? "")) { response.writeHead(404).end(); return; }
+    const headers = { "content-type": "application/json", "cache-control": "no-store",
+      "access-control-allow-origin": entry.origin, "access-control-allow-credentials": "true",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "Authorization, Content-Type, X-Workspace-ID, X-Workspace-Slug" };
+    if (request.method === "OPTIONS") { response.writeHead(204, headers).end(); return; }
+    // Never record authentication headers; fixture evidence contains only the
+    // already-validated projection and its explicit synthetic transport label.
+    response.writeHead(entry.status, headers).end(JSON.stringify(entry.json));
+  }) : null;
+  if (server) await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => { server.off("error", reject); resolve(); });
+  });
+  const address = server?.address();
+  const fixtureOrigin = address && typeof address === "object" ? `http://127.0.0.1:${address.port}` : null;
+  return {
+    kind: fixtureOrigin ? "controlled_loopback_http_read" : "controlled_browser_fulfill_read",
+    async respond(route: Route, json: unknown, status = 200) {
+      if (route.request().method() !== "GET") throw new Error("Controlled projection accepts read requests only");
+      const origin = route.request().headers().origin ?? new URL(platform === "desktop"
+        ? process.env.COLLABORATION_ELECTRON_RENDERER_URL!
+        : (process.env.PLAYWRIGHT_BASE_URL ?? process.env.FRONTEND_ORIGIN)!).origin;
+      expect(allowedOrigins).toContain(origin);
+      if (fixtureOrigin) {
+        const path = `/${randomUUID()}`;
+        responses.set(path, { status, json, origin });
+        await route.continue({ url: fixtureOrigin + path });
+      } else await route.fulfill({ status, json, headers: { "cache-control": "no-store",
+        "access-control-allow-origin": origin, "access-control-allow-credentials": "true" } });
+    },
+    async close() {
+      if (server) await new Promise<void>((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+      responses.clear();
+    },
+  };
+}
 
 interface ServiceProof {
   listener_pid: number;
@@ -219,7 +269,7 @@ export async function detailJourneyProvenance(authMode: DetailJourneyAuthMode = 
 async function journeyActor(provenance: DetailJourneyProvenance, suffix: string, role: string) {
   const client = new TestApiClient();
   const email = `detail-${role}-${suffix}@example.invalid`;
-  const name = `Detail ${role} ${suffix}`;
+  const name = `Detail ${role} ${suffix} · 跨空间协作交付核验参与者`;
   const username = `detail_${role.replaceAll("-", "_").slice(0, 12)}_${suffix}`;
   const password = `P6-${randomUUID()}-9a`;
   if (provenance.auth_mode === "password") {
@@ -302,10 +352,15 @@ export function journeyCopy(locale: DetailJourneyLocale) {
     informationNote: textField(object(object(collaboration.information).metadata), "requestNote"),
     sendInformation: read("workflow", "sendInformationRequest"), submitInformation: read("workflow", "submitInformation"),
     recipient: read("workflow", "recipient"), selected: read("workflow", "confirmRecipient"), requestedBy: read("workflow", "requestedBy"),
-    result: read("delivery", "result"), basis: read("delivery", "basis"), revisionReason: read("delivery", "revisionReason"),
+    result: read("delivery", "result"), basis: read("delivery", "basis"), judgmentBasis: read("delivery", "judgmentBasis"), revisionReason: read("delivery", "revisionReason"),
     author: read("delivery", "author"), submittedAt: read("delivery", "submittedAt"), decisionBy: read("delivery", "decidedBy"),
     decisionAt: read("delivery", "decisionAt"), returned: textField(object(object(collaboration.delivery).decisions), "returned"),
-    accepted: textField(object(object(collaboration.delivery).decisions), "accepted"), history: read("delivery", "history"),
+    accepted: textField(object(object(collaboration.delivery).decisions), "accepted"), history: read("delivery", "viewHistory"),
+    currentDelivery: read("delivery", "currentTitle"), latestDelivery: read("delivery", "latestTitle"),
+    attachFiles: read("attachments", "add"), evidenceFiles: read("delivery", "evidence"),
+    filesUnavailable: read("delivery", "filesUnavailable"), noAcceptance: read("delivery", "noAcceptanceRecorded"),
+    unavailableEvidence: read("delivery", "legacy"), unavailableResult: read("delivery", "resultUnavailable"),
+    unavailableBasis: read("delivery", "basisUnavailable"),
     sourceComment: read("delivery", "sourceComment"), useComment: read("delivery", "useComment"), delivery: read("delivery", "title"),
     requirements: read("detail", "description"), comments: read("detail", "comments"), commentLabel: read("composer", "label"),
     publish: read("composer", "send"), commentConfirmed: read("composer", "sent"),
@@ -317,6 +372,7 @@ export function journeyCopy(locale: DetailJourneyLocale) {
     navigation: textField(object(layout.global_navigation), "label"), workspaces: textField(object(layout.sidebar), "workspaces_label"),
     switchWorkspace: textField(object(layout.sidebar), "switch_workspace"),
     collaboration: read("page", "title"), expandNavigation: read("page", "expandNavigation"), participating: read("page", "participating"), resume: read("page", "resume"), participants: read("participants", "title"), refresh: read("page", "refresh"),
+    closeParticipants: read("participants", "close"),
   };
 }
 
@@ -329,6 +385,15 @@ export interface DetailJourneySession {
   openAccount(id: string): Promise<void>;
   openSource(id: string, title: string): Promise<void>;
   close(): Promise<void>;
+}
+
+async function wideJourneyViewport(page: Page, native?: DetailJourneySession["native"]) {
+  if (native) {
+    const window = await native.app.browserWindow(page);
+    try { await window.evaluate(target => { target.webContents.setZoomFactor(1); target.setContentSize(1440, 900); }); }
+    finally { await window.dispose(); }
+  } else await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
 }
 
 export async function openJourneySession(browser: Browser, fixture: DetailJourneyFixture, platform: DetailJourneyPlatform,
@@ -360,6 +425,7 @@ export async function openJourneySession(browser: Browser, fixture: DetailJourne
           await expect(page).toHaveURL(`${fixture.provenance.production_web_url}${accountPath(issueId)}`);
         },
         openSource: async (issueId) => {
+          await wideJourneyViewport(page);
           const source = await actor.client.requestJSON<OrdinaryJourneyIssue>(`/api/issues/${issueId}`);
           await navigate(`/${fixture.workspace.slug}/issues/${issueId}`);
           await expect(page).toHaveURL(`${fixture.provenance.production_web_url}/${fixture.workspace.slug}/issues/${source.identifier}`);
@@ -377,6 +443,7 @@ export async function openJourneySession(browser: Browser, fixture: DetailJourne
     const session: DetailJourneySession = { page: owned.page, platform, locale: "en", native: owned, errors: owned.errors,
       openAccount: (issueId) => deepLink(owned.app, accountPath(issueId)),
       openSource: async (issueId, title) => {
+        await wideJourneyViewport(owned.page, owned);
         await selectDesktopWorkspace(owned.page, fixture.workspace);
         await owned.page.getByRole("link", { name: /^(Issues|Workspace issues)$/, exact: true }).and(owned.page.locator('[data-sidebar="menu-button"]')).click();
         await chooseView(owned.page, "List");
@@ -438,7 +505,7 @@ export async function refreshJourneyIssue(session: DetailJourneySession, id: str
 export async function refreshJourneyIssueInApp(session: DetailJourneySession, id: string): Promise<CollaborationIssue> {
   const { page } = session;
   const copy = journeyCopy(session.locale);
-  const participants = page.getByRole("button", { name: copy.participants, exact: true });
+  const participants = page.getByRole("button", { name: copy.participants, exact: true, includeHidden: true });
   await expect(participants).toBeVisible();
   if (await participants.getAttribute("aria-expanded") !== "true") await participants.click();
   const contentId = await participants.getAttribute("aria-controls");
@@ -458,9 +525,11 @@ export async function refreshJourneyIssueInApp(session: DetailJourneySession, id
     expect(response.status()).toBe(200);
     const issue = CollaborationIssueSchema.parse(await response.json());
     expect(issue.id).toBe(id);
-    await expect(page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
-    await participants.click();
+    await panel.getByRole("button", { name: copy.closeParticipants, exact: true }).click();
+    await expect(panel).not.toBeVisible();
     await expect(participants).toHaveAttribute("aria-expanded", "false");
+    await expect(participants).toBeFocused();
+    await expect(page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
     return issue;
   } finally { page.off("request", observe); }
 }
@@ -473,6 +542,30 @@ export interface JourneyActionForm {
   action: JourneyAction;
   label: string;
   options: ReturnType<typeof CollaborationStatusOptionsSchema.parse>;
+  opener: Locator;
+}
+
+/** Upload through the real result form; these exact IDs become formal evidence. */
+export async function uploadJourneyEvidence(opened: JourneyActionForm) {
+  const files = [];
+  for (const [name, content] of [["retry-success.txt", "The retry succeeded and retained the original task identity."],
+    ["retry-failure.txt", "The repeated failure remained readable after exactly one retry."]] as const) {
+    const response = opened.session.page.waitForResponse(value => new URL(value.url()).pathname === "/api/collaboration/attachments/drafts"
+      && value.request().method() === "POST");
+    await opened.form.getByLabel(journeyCopy(opened.session.locale).attachFiles, { exact: true })
+      .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
+    const uploaded = await response;
+    expect(uploaded.status()).toBe(201);
+    const file = CollaborationAttachmentSchema.parse(await uploaded.json());
+    expect(file).toMatchObject({ name, issue_id: null, intended_issue_id: opened.baseline.id,
+      uploader_user_id: opened.baseline.handler.user_id });
+    await expect(opened.form.getByRole("checkbox", { name: `Include ${name}`, exact: true })).toBeChecked();
+    await expect(opened.form.getByRole("button", { name: opened.label, exact: true })).toBeEnabled();
+    files.push(file);
+  }
+  expect(new Set(files.map(file => file.id)).size).toBe(2);
+  expect(files[0]!.draft_id).toBe(files[1]!.draft_id);
+  return files;
 }
 
 export async function openJourneyAction(session: DetailJourneySession, id: string, action: JourneyAction,
@@ -481,10 +574,12 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
   const copy = journeyCopy(session.locale);
   const label = settings.self ? copy.selfComplete : copy.actions[action];
   const workflow = session.page.getByRole("region", { name: copy.workflow, exact: true });
+  let opener: Locator;
   const optionsPending = session.page.waitForResponse((response) => new URL(response.url()).pathname === `${issuePath(id)}/status-options`
     && new URL(response.url()).searchParams.get("action") === action && response.request().method() === "GET");
   if (settings.commentId) {
     const more = session.page.locator(`#comment-${settings.commentId}`).getByRole("button", { name: copy.commentMore, exact: true });
+    opener = more;
     await more.focus();
     await more.press("Enter");
     const button = session.page.getByRole("menuitem", { name: copy.useComment, exact: true });
@@ -492,11 +587,14 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
     await expect(button).toBeFocused();
     await button.press("Enter");
   } else {
-    let trigger = workflow.getByRole("button", { name: label, exact: true });
+    let trigger = workflow.getByRole("button", { name: label, exact: true })
+      .or(session.page.locator("#delivery").getByRole("button", { name: label, exact: true }));
     if (!await trigger.isVisible()) {
-      await workflow.getByRole("button", { name: copy.more, exact: true }).click();
+      opener = workflow.getByRole("button", { name: copy.more, exact: true });
+      await opener.click();
       trigger = session.page.getByRole("menuitem", { name: label, exact: true });
-    }
+    } else opener = trigger;
+    await expect(trigger).toHaveCount(1);
     await trigger.focus();
     await expect(trigger).toBeFocused();
     await trigger.press("Enter");
@@ -514,7 +612,7 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
   } else {
     await selectWorkflowStatus(session.page, form, selected, options.options, session.locale);
   }
-  return { session, baseline, form, action, label: settings.self ? copy.completeTask : label, options };
+  return { session, baseline, form, action, label: settings.self ? copy.completeTask : label, options, opener };
 }
 
 export async function chooseJourneyRecipient(opened: JourneyActionForm, actor: DetailJourneyActor) {
@@ -602,10 +700,12 @@ export async function publishJourneyComment(session: DetailJourneySession, id: s
   } finally { session.page.off("request", observer); }
 }
 
-/** Lose only the response to a real committed submission. Recovery is the
+/** Lose only the response to a real committed submission or exact acceptance. Recovery is the
  * original GET; the request observer proves reload did not submit it again. */
 export async function submitJourneyWithLostResponse(opened: JourneyActionForm) {
-  if (opened.action !== "submit_acceptance") throw new Error("The lost-response case is a formal result submission");
+  if (opened.action !== "submit_acceptance" && !(opened.action === "complete" && opened.baseline.delivery?.current)) {
+    throw new Error("The lost-response case requires a formal result submission or exact acceptance");
+  }
   const { page } = opened.session;
   const copy = journeyCopy(opened.session.locale);
   const endpoint = actionEndpoint(opened.baseline.id, opened.action);
@@ -644,6 +744,35 @@ export async function submitJourneyWithLostResponse(opened: JourneyActionForm) {
     expect(original.input).toMatchObject({ ...gapWorkflowObservations(opened.baseline), status_options_version: opened.options.status_options_version });
     await expect(page.getByText(copy.unknown, { exact: true })).toBeVisible();
     await page.unroute(matches, lose);
+    await page.keyboard.press("Escape");
+    await expect(opened.form).not.toBeVisible();
+    const readFocusDiagnostic = () => page.evaluate(() => {
+      const element = document.activeElement;
+      return element instanceof HTMLElement ? { tag: element.tagName, ariaLabel: element.getAttribute("aria-label"),
+        text: element.textContent?.trim().slice(0, 250), disabled: element.matches(':disabled, [aria-disabled="true"]'),
+        commentId: element.closest('[id^="comment-"]')?.id ?? null,
+        workflowRecovery: element.hasAttribute("data-workflow-recovery"), connected: element.isConnected } : null;
+    });
+    const readOpenerDiagnostic = () => opened.opener.evaluateAll(elements => elements.map(element => ({ tag: element.tagName,
+      ariaLabel: element.getAttribute("aria-label"), text: element.textContent?.trim().slice(0, 250),
+      disabled: element.matches(':disabled, [aria-disabled="true"]'), commentId: element.closest('[id^="comment-"]')?.id ?? null,
+      workflowRecovery: element.hasAttribute("data-workflow-recovery"), connected: element.isConnected,
+      focused: element === document.activeElement })));
+    const before = { activeElement: await readFocusDiagnostic(), originalOpener: await readOpenerDiagnostic() };
+    const originalRecovery = page.getByRole("button", { name: copy.recover, exact: true });
+    await expect(originalRecovery).toHaveCount(1);
+    // A source-comment menu remains a valid opener after formal submission.
+    // Acceptance's removed/locked trigger instead returns to original recovery.
+    const returnToComment = opened.action === "submit_acceptance"
+      && before.originalOpener.some(element => element.connected && !element.disabled && element.commentId);
+    try {
+      await expect(returnToComment ? opened.opener : originalRecovery).toBeFocused();
+    } finally {
+      const focusPath = test.info().outputPath(`unknown-${opened.action}-dismiss-focus.json`);
+      writeFileSync(focusPath, JSON.stringify({ action: opened.action, expectedTarget: returnToComment ? "original-comment-opener" : "original-result-recovery",
+        before, after: { activeElement: await readFocusDiagnostic(), originalOpener: await readOpenerDiagnostic() } }, null, 2));
+      await test.info().attach(`unknown-${opened.action}-dismiss-focus`, { contentType: "application/json", path: focusPath });
+    }
     const afterReload = await refreshJourneyIssue(opened.session, opened.baseline.id);
     const recover = page.getByRole("button", { name: copy.recover, exact: true });
     await expect(recover).toBeVisible();
@@ -657,7 +786,8 @@ export async function submitJourneyWithLostResponse(opened: JourneyActionForm) {
     expect(recovered).toEqual(original.receipt);
     await expect(recover).toHaveCount(0);
     expect(posts).toHaveLength(1);
-    return { ...original, recovered, afterReload, postCount: posts.length, transport: "real POST committed; response aborted; original GET recovered" };
+    return { ...original, recovered, afterReload, postCount: posts.length, recoveryFocusAfterClose: true,
+      transport: "real POST committed; response aborted; original GET recovered" };
   } finally { await page.unroute(matches, lose); page.off("request", observe); }
 }
 
@@ -692,7 +822,37 @@ export async function changeJourneySourceComment(session: DetailJourneySession, 
 }
 
 export function submissionRecord(session: DetailJourneySession, id: string) {
-  return session.page.locator(`#delivery [data-submission-id="${id}"]`);
+  return session.page.locator("#delivery, #delivery-history").locator(`[data-submission-id="${id}"]`);
+}
+
+/** Expand the real metadata summary; no hidden record is required for discovery. */
+export async function openJourneyHistorySubmission(session: DetailJourneySession, submission: CollaborationSubmission) {
+  const history = session.page.locator("#delivery-history");
+  const disclosure = history.getByRole("button", { name: journeyCopy(session.locale).history, exact: true });
+  await expect(disclosure).toHaveCount(1);
+  if (await disclosure.getAttribute("aria-expanded") !== "true") await disclosure.click();
+  const row = history.locator("li").filter({ has: session.page.locator(`time[datetime="${submission.created_at}"]`) });
+  await expect(row).toHaveCount(1);
+  const summary = row.getByRole("button").first();
+  await expect(summary).toContainText(submission.author!.name);
+  if (submission.decision) await expect(summary).toContainText(submission.decision.kind === "accepted"
+    ? journeyCopy(session.locale).accepted : journeyCopy(session.locale).returned);
+  if (await summary.getAttribute("aria-expanded") !== "true") {
+    await summary.focus();
+    await summary.press("Enter");
+  }
+  await expect(submissionRecord(session, submission.id)).toBeVisible();
+}
+
+/** Repeated fresh navigation must reveal the exact record, never a dialog copy. */
+export async function openJourneySubmissionLink(session: DetailJourneySession, issueId: string, submissionId: string) {
+  const path = collaborationAccountPath({ view: "participating", issueId, submissionId });
+  if (session.native) await deepLink(session.native.app, path);
+  else await session.page.evaluate(target => window.dispatchEvent(new CustomEvent("multica:navigate", { detail: { path: target } })), path);
+  const record = submissionRecord(session, submissionId);
+  await expect(record).toHaveCount(1);
+  await expect(record).toBeFocused();
+  return record;
 }
 
 export async function visibleJourneySubmission(session: DetailJourneySession, submission: CollaborationSubmission) {
@@ -703,7 +863,8 @@ export async function visibleJourneySubmission(session: DetailJourneySession, su
   await expect(record.locator("dt").filter({ hasText: copy.author }).locator("..").locator("dd")).toHaveText(submission.author!.name);
   await expect(record.locator("time").first()).toHaveAttribute("datetime", submission.created_at);
   await expect(record.getByRole("heading", { name: copy.result, exact: true })).toBeVisible();
-  const basis = record.getByRole("heading", { name: copy.basis, exact: true });
+  const primary = await record.evaluate(element => Boolean(element.closest("#delivery")));
+  const basis = record.getByRole("heading", { name: primary ? copy.judgmentBasis : copy.basis, exact: true });
   if (submission.basis === "") await expect(basis).toHaveCount(0);
   else await expect(basis).toBeVisible();
   if (submission.decision) {
@@ -725,11 +886,13 @@ export async function switchJourneyLocale(session: DetailJourneySession, actor: 
   session.locale = locale;
   const url = new URL(session.page.url());
   const destination = session.platform === "web" ? parseAccountPath(url.pathname + url.search + url.hash) : null;
-  await refreshJourneyIssue(session, id);
+  const issue = await refreshJourneyIssue(session, id);
   // Web reload reopens the URL anchor; Desktop rehydrates its saved tab instead.
   // Wait for Web's comment focus before capture chooses its own scroll position.
   if (destination?.commentId) await expect(session.page.locator(`[id="comment-${destination.commentId}"]`)).toBeFocused();
-  await expect(session.page.getByRole("heading", { name: journeyCopy(locale).delivery, exact: true })).toBeVisible();
+  const copy = journeyCopy(locale);
+  await expect(session.page.locator("#delivery").getByRole("heading", { level: 3 })).toHaveText(
+    issue.delivery?.current ? copy.currentDelivery : issue.delivery?.latest ? copy.latestDelivery : copy.delivery);
   await expect(session.page.locator("[data-comment-total]")).toHaveCount(1);
   await session.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
@@ -737,25 +900,37 @@ export async function switchJourneyLocale(session: DetailJourneySession, actor: 
 export interface JourneyCaptureTarget {
   description: string;
   anchors: Locator[];
+  /** Actual browser/native zoom, never a CSS or device-scale substitution. */
+  zoom?: 1 | 2;
+  coarsePointer?: boolean;
 }
 
 export async function captureJourney(session: DetailJourneySession, info: TestInfo, name: string, width: number,
   target: JourneyCaptureTarget) {
   const { page } = session;
+  const zoom = target.zoom ?? 1;
+  const height = 900;
   let nativeContent: { width: number; height: number; zoom: number } | null = null;
   if (session.native) {
     const window = await session.native.app.browserWindow(page);
     try {
       nativeContent = await window.evaluate((nativeWindow, size) => {
-        nativeWindow.webContents.setZoomFactor(1);
+        nativeWindow.webContents.setZoomFactor(size.zoom);
         nativeWindow.setContentSize(size.width, size.height);
         const [contentWidth, contentHeight] = nativeWindow.getContentSize();
         return { width: contentWidth, height: contentHeight, zoom: nativeWindow.webContents.getZoomFactor() };
-      }, { width, height: 900 });
+      }, { width, height, zoom });
     }
     finally { await window.dispose(); }
-  } else await page.setViewportSize({ width, height: 900 });
-  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+  } else await page.setViewportSize({ width, height });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width / zoom);
+  await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height / zoom);
+  expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+  const touch = target.coarsePointer ? await page.context().newCDPSession(page) : null;
+  if (touch) {
+    await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -775,7 +950,8 @@ export async function captureJourney(session: DetailJourneySession, info: TestIn
       const top = Math.max(0, bounds.top + element.clientTop);
       const right = Math.min(innerWidth, bounds.left + element.clientLeft + element.clientWidth);
       const bottom = Math.min(innerHeight, bounds.top + element.clientTop + element.clientHeight);
-      return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, documentWidth: document.documentElement.scrollWidth,
+      return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, pointerCoarse: matchMedia("(pointer: coarse)").matches,
+        maxTouchPoints: navigator.maxTouchPoints, documentWidth: document.documentElement.scrollWidth,
         rootWidth: element.clientWidth, rootScrollWidth: element.scrollWidth, scrollTop: element.scrollTop,
         contentViewport: { left, top, right, bottom, width: right - left, height: bottom - top } };
     });
@@ -816,14 +992,24 @@ export async function captureJourney(session: DetailJourneySession, info: TestIn
   expect(contained(geometry), target.description).toBe(true);
   expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.width + 1);
   expect(geometry.rootScrollWidth).toBeLessThanOrEqual(geometry.rootWidth + 1);
-  if (nativeContent) expect(nativeContent).toEqual({ width: geometry.width, height: geometry.height, zoom: 1 });
+  const touchTargets = touch ? (await Promise.all(target.anchors.map(anchor => anchor.locator("button").evaluateAll(buttons =>
+    buttons.map(button => ({ name: button.textContent?.trim(), width: button.getBoundingClientRect().width,
+      height: button.getBoundingClientRect().height })))))).flat() : [];
+  if (touch) {
+    expect(touchTargets.length).toBeGreaterThan(0);
+    for (const button of touchTargets) {
+      expect(button.height, button.name).toBeGreaterThanOrEqual(44);
+      expect(button.width, button.name).toBeGreaterThanOrEqual(44);
+    }
+  }
+  if (nativeContent) expect(nativeContent).toEqual({ width, height, zoom });
   const path = info.outputPath(`${session.platform}-${name}.png`);
   if (session.native) await nativeScreenshot(session.native.app, page, path);
   else await page.screenshot({ path, fullPage: false, scale: "css" });
   const png = readFileSync(path);
   const image = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
   const scale = image.width / geometry.width;
-  expect(session.native ? [1, geometry.dpr] : [1]).toContain(scale);
+  expect(session.native ? [zoom, geometry.dpr] : [zoom]).toContain(scale);
   expect(image.height).toBe(geometry.height * scale);
   const after = await readGeometry();
   expect({ width: after.width, height: after.height, dpr: after.dpr }).toEqual({ width: geometry.width, height: geometry.height, dpr: geometry.dpr });
@@ -831,18 +1017,34 @@ export async function captureJourney(session: DetailJourneySession, info: TestIn
   expect(after.target).toEqual(geometry.target);
   expect(contained(after), target.description).toBe(true);
   await info.attach(`${session.platform}-${name}`, { path, contentType: "image/png" });
-  return { file: `${session.platform}-${name}.png`, locale: session.locale, ...geometry, nativeContent, image, pixelScale: scale,
+  if (touch) {
+    expect(after.pointerCoarse).toBe(true);
+    await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await touch.detach();
+  }
+  return { file: `${session.platform}-${name}.png`, locale: session.locale, requestedViewport: { width, height }, browserZoom: zoom,
+    ...geometry, nativeContent, image, pixelScale: scale, touchTargets,
     targetContainedBefore: true, targetContainedAfter: true };
 }
 
 export async function assertJourneyScopeRestoration(session: DetailJourneySession, id: string, title: string, workspaceName: string) {
   const copy = journeyCopy(session.locale);
+  // This is the existing wide-shell scope restoration contract. Narrow
+  // navigation is independently exercised by global-scope-navigation.spec.ts.
+  await wideJourneyViewport(session.page, session.native);
+  // Locale/projection reloads deliberately reset the Web adapter's in-memory
+  // last-workspace route. Establish the source memento before measuring return.
+  await session.openSource(id, title);
+  await expect(session.page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await session.openAccount(id);
+  await expect(session.page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  const nav = session.page.getByRole("navigation", { name: copy.navigation, exact: true });
+  await expect(nav).toBeVisible();
   const detail = session.page.locator('[data-tab-scroll-root="account-detail"]');
   await expect.poll(() => detail.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(700);
   await detail.evaluate((element) => { element.scrollTop = 620; });
   await session.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   const saved = await detail.evaluate((element) => element.scrollTop);
-  const nav = session.page.getByRole("navigation", { name: copy.navigation, exact: true });
   await nav.getByRole("button", { name: copy.switchWorkspace, exact: true }).click();
   await session.page.getByRole("menuitem").filter({ hasText: workspaceName }).click();
   if (session.native) await expect.poll(() => session.page.evaluate(() =>

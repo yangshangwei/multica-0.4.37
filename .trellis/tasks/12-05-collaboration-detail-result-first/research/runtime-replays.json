@@ -1,0 +1,25 @@
+[
+  {
+    "run": "browser-run-02",
+    "production_artifacts": "Same as initial frozen production build; no Views/Core/Server/client runtime source changed.",
+    "harness_changes": "Capture actual opener and assert original-opener-first; diagnostics added; test-only source hashes refreshed in runtime-permit.",
+    "outcome": "Both journeys passed comment-opener recovery and reached second submission; failed unavailable account Search used for theme preparation. Global navigation unchanged and passed run01.",
+    "build_id": "xNm5xVZSJTk7Wek2T87R4"
+  },
+  {
+    "run": "browser-run-04",
+    "production_build_id": "tCo2BX5o0cmN7teuCnPvt",
+    "production_change": "Guarded focused recovery DOM handoff after realtime completion",
+    "web": "Exact completion recovery focus, original GET/onePOST passed; then narrow Participants Sheet locator protocol failed.",
+    "desktop": "Partial metadata synthetic response status0 produced error and retained cached two files; not a successful partial state.",
+    "next": "Fix only test popup scope and controlled-response transport; preserve status+UI assertions."
+  },
+  {
+    "run": "browser-run-05",
+    "production_build_id": "tCo2BX5o0cmN7teuCnPvt",
+    "production_changed": false,
+    "web": "Exact acceptance/recovery and historical links passed, old wide navigation helper called at390 failed.",
+    "desktop": "Controlled CDP fulfill200 reported0; independent probe confirmed global Electron onBeforeSendHeaders/CDP fulfillment interaction.",
+    "resolution": "Keep production request hook; use task-owned loopback HTTP responder and route.continue for controlled read cases; restore width before wide-navigation test."
+  }
+]

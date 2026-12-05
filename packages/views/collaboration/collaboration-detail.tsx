@@ -37,7 +37,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const labels = useCollaborationLabels();
   const client = useQueryClient();
   const issueId = destination.issueId!;
-  const identity = `${scope.apiScope}:${scope.userId}:${issueId}`;
+  const identity = JSON.stringify([scope.server, scope.apiScope, scope.userId, issueId]);
   const discussionIntent = `${identity}:${navigation.navigationKey ?? 0}`;
   const [discussionFilter, setDiscussionFilter] = useState({ intent: discussionIntent, value: "all" });
   const visibleDiscussion = discussionFilter.intent === discussionIntent ? discussionFilter.value : "all";
@@ -149,6 +149,12 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const ordinaryRows = useMemo(() => rows.filter(comment => !comment.information_request_id), [rows]);
   const threads = useMemo(() => deriveCollaborationCommentThreads(ordinaryRows), [ordinaryRows]);
   const denied = collaborationIssueAccessDenied(client, scope, issueId);
+  const [readingOrder, setReadingOrder] = useState<{ identity: string; deliveryFirst: boolean } | null>(null);
+  const readable = query.data !== undefined && !denied && !isCollaborationDenied(query.error);
+  if (!readable && readingOrder !== null) setReadingOrder(null);
+  else if (readable && !query.error && !query.isPending && readingOrder?.identity !== identity) {
+    setReadingOrder({ identity, deliveryFirst: deriveCollaborationDetailState(query.data!, scope.userId).stage === "pending_acceptance" });
+  }
   if (!query.data || denied || isCollaborationDenied(query.error)) return <>
     {query.isPending ? <p role="status" className="py-10 text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
       : <CollaborationQueryState error={query.error} denied={denied} retry={() => void query.refetch()} />}
@@ -175,10 +181,13 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       element.focus({ preventScroll: true });
     });
   }
+  const requirements = <section key="requirements" id="description" tabIndex={-1} className="min-w-0 space-y-3"><h3 className="text-title-sm font-semibold">{t(($) => $.detail.description)}</h3>
+      <div className="max-w-[75ch]"><RichContent resourcePolicy="restricted" content={issue.description} /></div>
+      <Button variant="link" size="sm" className="h-auto max-w-full whitespace-normal px-0 py-1 text-caption text-muted-foreground underline-offset-4 pointer-coarse:min-h-11" onClick={(event) => auxiliary.current?.open("files", event.currentTarget)}>{t(($) => $.detail.referenceFiles)}</Button>
+    </section>;
   return <div ref={root} className="@container/collaboration-detail mx-auto w-full min-w-0 max-w-4xl space-y-8">
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
-    <header className="space-y-4">
-    <CollaborationWorkflow renderHeader={participants => <>
+    <CollaborationWorkflow renderHeader={participants => <header className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-display-sm font-semibold [overflow-wrap:anywhere]">{issue.title}</h2>
         <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => {
@@ -195,7 +204,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
-    </>} resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
+    </header>} resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
         information={actions => <CollaborationInformationDiscussion scope={scope} issue={issue} destination={destination}
           target={informationTarget} comments={rows} allCommentsLoaded={allLoaded} navigationKey={navigation.navigationKey}
           revealCommentId={restoringPosition || returning ? null : destination.commentId}
@@ -224,17 +233,15 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         onResultPrepared={() => { setResultComment(null); setWorkResult(null); }} onDiscuss={() => {
           const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion [data-general-composer] textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
-        }} />
+        }} renderLayout={({ workflow, deliveryActions }) => <>
+      <div className="space-y-4">{workflow}
       <CollaborationDetailAuxiliary key={`auxiliary:${identity}`} ref={auxiliary} scope={scope} issue={issue}
         destination={returning && (destination.anchor === "memory" || destination.memoryVersion) ? { ...destination, anchor: undefined, memoryVersion: null } : destination}
         isScopeResume={restoringPosition} navigationKey={navigation.navigationKey} />
-    </header>
+    </div>
     <div className="min-w-0 space-y-8">
-    <section id="description" tabIndex={-1} className="min-w-0 space-y-3"><h3 className="text-title-sm font-semibold">{t(($) => $.detail.description)}</h3>
-      <div className="max-w-[75ch]"><RichContent resourcePolicy="restricted" content={issue.description} /></div>
-      <Button variant="link" size="sm" className="h-auto max-w-full whitespace-normal px-0 py-1 text-caption text-muted-foreground underline-offset-4 pointer-coarse:min-h-11" onClick={(event) => auxiliary.current?.open("files", event.currentTarget)}>{t(($) => $.detail.referenceFiles)}</Button>
-    </section>
-    <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} submissionId={returning ? null : destination.submissionId}
+    <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} actions={deliveryActions}
+      renderLayout={({ current, history }) => readingOrder?.identity === identity && readingOrder.deliveryFirst ? [current, requirements, history] : [requirements, current, history]} submissionId={returning ? null : destination.submissionId}
       navigationKey={navigation.navigationKey} isScopeResume={restoringPosition || informationReady !== informationObservation}
       onOpenKnowledge={(opener) => auxiliary.current?.open("knowledge", opener)} onSubmissionReady={(element) => {
         if (restoringPosition || latestReturn.current !== undefined) return;
@@ -280,6 +287,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       <div data-general-composer><CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} /></div>
     </div></div></section>
     </div>
-
+    </>} />
   </div>;
 }

@@ -1,0 +1,151 @@
+{
+  "journeys": [
+    {
+      "platform": "desktop",
+      "status": "passed",
+      "skipped": 0,
+      "evidence": "research/browser-run-07/collaboration-detail-journ-9500c-ission-and-exact-acceptance-chromium/detail-journey-evidence.json",
+      "captures": 56,
+      "source_hashes": {
+        "server/internal/service/collaboration_delivery.go": "e38d4a4e02a35f4ced79a92ed6addc0473833ba493d7a7db6799b11452f2279e",
+        "packages/core/collaboration/delivery-schema.ts": "c094c48f03961cfa0304731b94e39732d38b1e28620c6c26cb7aeffd4fbcee60",
+        "packages/views/collaboration/collaboration-detail.tsx": "6a1be0e689efbb06841bb199caae9e54904361d5e73cfba6368ca3d3ccc5ee18",
+        "packages/views/collaboration/workflow.tsx": "1b0abe9dee187a76f076ecff37ec2e95dfadd2e3ef4a957c95a1550e56fff98e",
+        "packages/views/collaboration/comment-composer.tsx": "d6c5f13d29124f342ad64e72ef6738c678e427c750c00ccf07da63a827a85e53",
+        "packages/views/collaboration/delivery-panel.tsx": "54b87a35aefbb001315287df7a691f1a73928d7e9386cb08672899c83377999d",
+        "packages/views/locales/en/collaboration.json": "647959ee74e499026022fedb996fb3e0654aa9d370b911bd35c212565d42d30b",
+        "packages/views/locales/zh-Hans/collaboration.json": "9e2c25bca8f96f315ff5c5fd2b7d79921b6c83cacee4b4776ddd38adf0c7604b",
+        "e2e/collaboration-detail-journey.spec.ts": "c7db0f44cc21e2460e2df91ac877cd1259317d2b686851b5693ef37c747ec5bf",
+        "e2e/fixtures/collaboration-detail-journey.ts": "94cb9487a59da64f62567d0c19b3518c4e41cdcfb99d6a75246bb005940d84a0",
+        "e2e/global-scope-navigation.spec.ts": "2d2f8eb09540295fcd5ad329417e46110f0ae85f634c19d82bae8c4774526385"
+      },
+      "web_build_id": "tCo2BX5o0cmN7teuCnPvt",
+      "restored_scroll": {
+        "issue_id": "01a24768-5458-7d7d-9888-06575742cdbd",
+        "saved": 620,
+        "restored": 620,
+        "used": "application scope resume buttons"
+      },
+      "browser_zoom": {
+        "factor": 2,
+        "mechanism": "Electron webContents.setZoomFactor",
+        "keyboardOpenedExactAcceptance": "22ac5fe8-435f-4f80-9937-b80c6ab0fe80",
+        "openerFocusRestored": true
+      },
+      "native": {
+        "platform": "darwin",
+        "main_scope": "selected production routing/IPC functions with fixture services",
+        "renderer": "current production bundle and preload",
+        "daemon_starts": 0,
+        "provider_account_access": false,
+        "installed_main": false,
+        "fixture_sha256": "a650d855b1041c556bb9a3312b036c0f0433cbc76d6e50b1b851ae2ac8d043df"
+      },
+      "controlled_read_transport": "controlled_loopback_http_read",
+      "evidence_read_faults": {
+        "scope": "controlled_browser_read_fault",
+        "endpoint": "/api/collaboration/issues/01a24768-5458-7d7d-9888-06575742cdbd/attachments",
+        "failedStatus": 503,
+        "omittedFileId": "5701ef80-d961-4665-9ff7-b5b0bbbdfd89",
+        "retainedFileId": "0506b551-3a86-4a2d-9104-8eb7d08211c9",
+        "realResultUnchanged": true,
+        "explicitRetryRestoredFiles": true,
+        "backendFailureClaimed": false
+      },
+      "legacy_projection": {
+        "scope": "simulated_read_projection",
+        "issueId": "01a24768-5458-7d7d-9888-06575742cdbd",
+        "submissionId": "22ac5fe8-435f-4f80-9937-b80c6ab0fe80",
+        "evidence_state": "legacy",
+        "backendMutated": false,
+        "acceptanceAbsent": true,
+        "requirementsFirst": true
+      },
+      "completion_without_acceptance": {
+        "scope": "simulated_read_projection",
+        "issueId": "01a24768-5458-7d7d-9888-06575742cdbd",
+        "submissionId": "22ac5fe8-435f-4f80-9937-b80c6ab0fe80",
+        "backendDecisionUnchanged": true,
+        "locales": [
+          "en",
+          "zh-Hans"
+        ]
+      },
+      "formal_submission_post_count": 1,
+      "acceptance_post_count": 1
+    },
+    {
+      "platform": "web",
+      "status": "passed",
+      "skipped": 0,
+      "evidence": "research/browser-run-07/collaboration-detail-journ-33847-ission-and-exact-acceptance-chromium/detail-journey-evidence.json",
+      "captures": 56,
+      "source_hashes": {
+        "server/internal/service/collaboration_delivery.go": "e38d4a4e02a35f4ced79a92ed6addc0473833ba493d7a7db6799b11452f2279e",
+        "packages/core/collaboration/delivery-schema.ts": "c094c48f03961cfa0304731b94e39732d38b1e28620c6c26cb7aeffd4fbcee60",
+        "packages/views/collaboration/collaboration-detail.tsx": "6a1be0e689efbb06841bb199caae9e54904361d5e73cfba6368ca3d3ccc5ee18",
+        "packages/views/collaboration/workflow.tsx": "1b0abe9dee187a76f076ecff37ec2e95dfadd2e3ef4a957c95a1550e56fff98e",
+        "packages/views/collaboration/comment-composer.tsx": "d6c5f13d29124f342ad64e72ef6738c678e427c750c00ccf07da63a827a85e53",
+        "packages/views/collaboration/delivery-panel.tsx": "54b87a35aefbb001315287df7a691f1a73928d7e9386cb08672899c83377999d",
+        "packages/views/locales/en/collaboration.json": "647959ee74e499026022fedb996fb3e0654aa9d370b911bd35c212565d42d30b",
+        "packages/views/locales/zh-Hans/collaboration.json": "9e2c25bca8f96f315ff5c5fd2b7d79921b6c83cacee4b4776ddd38adf0c7604b",
+        "e2e/collaboration-detail-journey.spec.ts": "c7db0f44cc21e2460e2df91ac877cd1259317d2b686851b5693ef37c747ec5bf",
+        "e2e/fixtures/collaboration-detail-journey.ts": "94cb9487a59da64f62567d0c19b3518c4e41cdcfb99d6a75246bb005940d84a0",
+        "e2e/global-scope-navigation.spec.ts": "2d2f8eb09540295fcd5ad329417e46110f0ae85f634c19d82bae8c4774526385"
+      },
+      "web_build_id": "tCo2BX5o0cmN7teuCnPvt",
+      "restored_scroll": {
+        "issue_id": "01a24767-349e-77f7-a456-36afa3a7e039",
+        "saved": 620,
+        "restored": 620,
+        "used": "application scope resume buttons"
+      },
+      "browser_zoom": {
+        "factor": 2,
+        "mechanism": "owned Chromium Settings Page zoom",
+        "keyboardOpenedExactAcceptance": "c7babcd1-51b2-4ce3-9e20-63e2435e095b",
+        "openerFocusRestored": true
+      },
+      "native": null,
+      "controlled_read_transport": "controlled_browser_fulfill_read",
+      "evidence_read_faults": {
+        "scope": "controlled_browser_read_fault",
+        "endpoint": "/api/collaboration/issues/01a24767-349e-77f7-a456-36afa3a7e039/attachments",
+        "failedStatus": 503,
+        "omittedFileId": "f10e685b-3d8e-4437-848a-002c5771d873",
+        "retainedFileId": "a93cb01c-28dd-4cec-bc82-e310e97112c9",
+        "realResultUnchanged": true,
+        "explicitRetryRestoredFiles": true,
+        "backendFailureClaimed": false
+      },
+      "legacy_projection": {
+        "scope": "simulated_read_projection",
+        "issueId": "01a24767-349e-77f7-a456-36afa3a7e039",
+        "submissionId": "c7babcd1-51b2-4ce3-9e20-63e2435e095b",
+        "evidence_state": "legacy",
+        "backendMutated": false,
+        "acceptanceAbsent": true,
+        "requirementsFirst": true
+      },
+      "completion_without_acceptance": {
+        "scope": "simulated_read_projection",
+        "issueId": "01a24767-349e-77f7-a456-36afa3a7e039",
+        "submissionId": "c7babcd1-51b2-4ce3-9e20-63e2435e095b",
+        "backendDecisionUnchanged": true,
+        "locales": [
+          "en",
+          "zh-Hans"
+        ]
+      },
+      "formal_submission_post_count": 1,
+      "acceptance_post_count": 1
+    }
+  ],
+  "navigation": {
+    "status": "passed",
+    "cases": 2,
+    "skipped": 0,
+    "log": "research/browser-navigation-final.log"
+  },
+  "limits": "Controlled projections are client evidence, not backend administrative writes; native fixture uses actual Electron production renderer/preload and selected routing/IPC, not installed Main."
+}

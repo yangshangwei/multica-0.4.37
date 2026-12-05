@@ -1,10 +1,10 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope, parseCollaborationIssue, type CollaborationIssue, type CollaborationSubmission } from "@multica/core/collaboration";
+import { collaborationScope, collaborationDeliveryHistoryOptions, parseCollaborationIssue, type CollaborationIssue, type CollaborationSubmission } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { NavigationProvider } from "../navigation";
 import { renderWithI18n } from "../test/i18n";
@@ -46,9 +46,14 @@ function mount(issue: CollaborationIssue, locale: "en" | "zh-Hans" = "en", optio
   clients.push(client);
   const navigation = { pathname: "/account", searchParams: new URLSearchParams(), hash: "", push: vi.fn(), replace: vi.fn(), back: vi.fn(),
     getShareableUrl: (path: string) => `https://server.example${path}` };
-  return renderWithI18n(<QueryClientProvider client={client}><NavigationProvider value={navigation}>
-    <CollaborationDeliveryPanel scope={collaborationScope(issueId)} issue={issue} {...options} />
-  </NavigationProvider></QueryClientProvider>, { locale });
+  let instance = 0;
+  const view = (next: CollaborationIssue) => <QueryClientProvider client={client}><NavigationProvider value={navigation}>
+    <CollaborationDeliveryPanel key={instance} scope={collaborationScope(issueId)} issue={next} {...options} />
+    <button>Elsewhere</button>
+  </NavigationProvider></QueryClientProvider>;
+  const rendered = renderWithI18n(view(issue), { locale });
+  return { ...rendered, rerenderIssue: (next: CollaborationIssue) => rendered.rerender(view(next)), remountIssue: (next: CollaborationIssue) => { instance++; rendered.rerender(view(next)); }, client };
+
 }
 
 it("opens and locates an exact linked submission through bounded existing history pages", async () => {
@@ -81,7 +86,7 @@ it("keeps exact current and earlier results distinct while loading prior decisio
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(detail(selected));
-  const panel = screen.getByRole("region", { name: "Delivered result" });
+  const panel = screen.getByRole("region", { name: "Current delivery" });
   expect(within(panel).getByText(selected.result!)).toBeInTheDocument();
   expect(within(panel).getByText(selected.basis!)).toBeInTheDocument();
   expect(within(panel).getByText(author.name)).toBeInTheDocument();
@@ -90,13 +95,15 @@ it("keeps exact current and earlier results distinct while loading prior decisio
   expect(within(panel).queryByText("other.txt")).not.toBeInTheDocument();
   expect(within(panel).getByRole("link", { name: "Open the source comment" })).toHaveAttribute("href", `/account?view=participating&issue=${issueId}#comment-${current.source_comment_id}`);
   expect(historyReads).not.toHaveBeenCalled();
-  await userEvent.click(within(panel).getByRole("button", { name: "Earlier results and decisions" }));
+  const history = screen.getByRole("region", { name: "Earlier results and decisions" });
+  await userEvent.click(within(history).getByRole("button", { name: "View earlier results and decisions" }));
   await waitFor(() => expect(historyReads).toHaveBeenCalledTimes(1));
-  expect(within(panel).queryByText("No earlier results.")).not.toBeInTheDocument();
-  expect(within(panel).queryByText(prior.result!)).not.toBeInTheDocument();
-  await userEvent.click(within(panel).getByRole("button", { name: "Load more" }));
-  expect(await within(panel).findByText(prior.result!)).toBeInTheDocument();
-  const earlier = panel.querySelector<HTMLElement>(`[data-submission-id="${prior.id}"]`)!;
+  expect(within(history).queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(within(history).queryByText(prior.result!)).not.toBeInTheDocument();
+  await userEvent.click(within(history).getByRole("button", { name: "Load more" }));
+  await userEvent.click(await within(history).findByRole("button", { name: /Result author.*Returned for revision/ }));
+  expect(await within(history).findByText(prior.result!)).toBeVisible();
+  const earlier = history.querySelector<HTMLElement>(`[data-submission-id="${prior.id}"]`)!;
   expect(within(earlier).getByText(prior.basis!)).toBeInTheDocument();
   expect(within(earlier).getByText("Returned for revision")).toBeInTheDocument();
   expect(within(earlier).getByText(prior.decision!.reason!)).toBeInTheDocument();
@@ -115,13 +122,15 @@ it("keeps the current result readable when earlier history is unavailable and re
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   mount(detail(current));
-  const panel = screen.getByRole("region", { name: "Delivered result" });
-  await userEvent.click(within(panel).getByRole("button", { name: "Earlier results and decisions" }));
-  expect(await within(panel).findByRole("alert")).toBeInTheDocument();
+  const panel = screen.getByRole("region", { name: "Current delivery" });
+  const history = screen.getByRole("region", { name: "Earlier results and decisions" });
+  await userEvent.click(within(history).getByRole("button", { name: "View earlier results and decisions" }));
+  expect(await within(history).findByRole("alert")).toBeInTheDocument();
   expect(within(panel).getByText(current.result!)).toBeInTheDocument();
-  expect(within(panel).queryByText("No earlier results.")).not.toBeInTheDocument();
-  await userEvent.click(within(panel).getByRole("button", { name: "Refresh" }));
-  expect(await within(panel).findByText(prior.result!)).toBeInTheDocument();
+  expect(within(history).queryByText("No earlier results.")).not.toBeInTheDocument();
+  await userEvent.click(within(history).getByRole("button", { name: "Refresh" }));
+  await userEvent.click(await within(history).findByRole("button", { name: /Result author.*Returned for revision/ }));
+  expect(await within(history).findByText(prior.result!)).toBeVisible();
   expect(reads).toBe(2);
   expect(fetch.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
 });
@@ -132,7 +141,7 @@ it("shows the accepted completion note without an empty basis section", () => {
     actor: current.author, created_at: current.created_at, reason: null, target_user_id: null,
   } };
   mount(detail(accepted, true));
-  const panel = screen.getByRole("region", { name: "Delivered result" });
+  const panel = screen.getByRole("region", { name: "Latest delivery" });
   expect(within(panel).getByText(current.result!)).toBeVisible();
   expect(within(panel).getByText("Accepted", { exact: true })).toBeVisible();
   expect(within(panel).queryByRole("heading", { name: "Basis" })).not.toBeInTheDocument();
@@ -141,7 +150,7 @@ it("shows the accepted completion note without an empty basis section", () => {
 it("shows unavailable legacy basis and author without inventing an acceptance", () => {
   const legacy: CollaborationSubmission = { ...current, lifecycle_epoch: null, author: null, basis: null, source_comment_id: null, evidence_state: "legacy" };
   mount(detail(legacy));
-  const panel = screen.getByRole("region", { name: "Delivered result" });
+  const panel = screen.getByRole("region", { name: "Current delivery" });
   expect(within(panel).getByText(legacy.result!)).toBeInTheDocument();
   expect(within(panel).getByText("The basis is unavailable.")).toBeInTheDocument();
   expect(within(panel).getByText("Delivery evidence is unavailable. Revise or resubmit before acceptance.")).toBeInTheDocument();
@@ -154,8 +163,137 @@ it.each([
   ["zh-Hans", "此结果未记录发起人验收。", "已验收"],
 ] as const)("shows factual completion without a linked initiator decision in %s", (locale, message, accepted) => {
   mount(detail(current, true), locale);
-  const panel = screen.getByRole("region", { name: locale === "en" ? "Delivered result" : "交付结果" });
+  const panel = screen.getByRole("region", { name: locale === "en" ? "Latest delivery" : "最近一次交付" });
   expect(within(panel).getByText(current.result!)).toBeInTheDocument();
   expect(within(panel).getByText(message)).toBeInTheDocument();
   expect(within(panel).queryByText(accepted, { exact: true })).not.toBeInTheDocument();
+});
+
+
+it.each([true, false])("replaces confirmed empty history without stealing focus (trigger focused: %s)", async keepFocus => {
+  let finish!: (value: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const mounted = mount(detail(current));
+  expect(fetch).not.toHaveBeenCalled();
+  const history = screen.getByRole("region", { name: "Earlier results and decisions" });
+  const trigger = within(history).getByRole("button", { name: "View earlier results and decisions" });
+  await userEvent.click(trigger);
+  expect(trigger).toHaveFocus();
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  expect(within(history).queryByText("No earlier results.")).not.toBeInTheDocument();
+  if (!keepFocus) await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+  await act(async () => finish(new Response(JSON.stringify({ issue_id: issueId, items: [current], next_cursor: null }))));
+  expect(await within(history).findByText("No earlier results.")).toBeVisible();
+  expect(within(history).queryByRole("button", { name: "View earlier results and decisions" })).not.toBeInTheDocument();
+  if (keepFocus) expect(history).toHaveFocus();
+  else expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  mounted.rerenderIssue({ ...detail(current), collaboration_revision: "9007199254740994" });
+  expect(within(history).queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(within(history).getByRole("button", { name: "View earlier results and decisions" })).toHaveAttribute("aria-expanded", "false");
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("does not certify empty history when the issue observation changes during the read", async () => {
+  let finish!: (value: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const mounted = mount(detail(current));
+  await userEvent.click(screen.getByRole("button", { name: "View earlier results and decisions" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  mounted.rerenderIssue({ ...detail(current), collaboration_revision: "9007199254740994" });
+  await act(async () => finish(new Response(JSON.stringify({ issue_id: issueId, items: [current], next_cursor: null }))));
+  expect(screen.queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Refresh" })).toBeVisible();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("stops automatic historical target discovery after a failed page and keeps explicit recovery", async () => {
+  const fetch = vi.fn(async (url: string) => new URL(url).searchParams.has("cursor")
+    ? new Response(JSON.stringify({ error: "Unavailable" }), { status: 503 })
+    : new Response(JSON.stringify({ issue_id: issueId, items: [current], next_cursor: "older" })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const ready = vi.fn();
+  mount(detail(current), "en", { submissionId: prior.id, onSubmissionReady: ready });
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)); });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(ready).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeVisible();
+  expect(screen.getByText(current.result!)).toBeVisible();
+});
+
+
+it("does not reuse cached empty success as a new observer's confirmed absence or fetch while closed", async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ issue_id: issueId, items: [current], next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const mounted = mount(detail(current));
+  await userEvent.click(screen.getByRole("button", { name: "View earlier results and decisions" }));
+  expect(await screen.findByText("No earlier results.")).toBeVisible();
+  mounted.remountIssue(detail(current));
+  expect(screen.queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "View earlier results and decisions" })).toHaveAttribute("aria-expanded", "false");
+  expect(fetch).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "View earlier results and decisions" }));
+  expect(await screen.findByText("No earlier results.")).toBeVisible();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await act(async () => { await mounted.client.invalidateQueries(); });
+  expect(screen.queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "View earlier results and decisions" })).toHaveAttribute("aria-expanded", "false");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("does not fetch history for a link to the displayed record", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const ready = vi.fn();
+  mount(detail(current), "en", { submissionId: current.id, onSubmissionReady: ready });
+  await waitFor(() => expect(ready).toHaveBeenCalledOnce());
+  expect(ready.mock.calls[0]?.[0]).toHaveAttribute("id", `delivery-${current.id}`);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("bounds automatic target lookup to ten pages and permits the next explicit read", async () => {
+  let page = 0;
+  const fetch = vi.fn(async () => {
+    page++;
+    return new Response(JSON.stringify(page === 11 ? { issue_id: issueId, items: [prior], next_cursor: null }
+      : { issue_id: issueId, items: [{ ...prior, id: `00000000-0000-4000-8000-${String(100 + page).padStart(12, "0")}`, event_seq: String(100 - page), decision: null }], next_cursor: `page-${page}` }));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const ready = vi.fn();
+  mount(detail(current), "en", { submissionId: prior.id, onSubmissionReady: ready });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(10));
+  expect(ready).not.toHaveBeenCalled();
+  expect(screen.queryByText("No earlier results.")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  await waitFor(() => expect(ready).toHaveBeenCalledOnce());
+  expect(fetch).toHaveBeenCalledTimes(11);
+  expect(ready.mock.calls[0]?.[0]).toHaveAttribute("id", `delivery-${prior.id}`);
+  expect(screen.getByText(prior.result!)).toBeVisible();
+});
+
+
+it("keeps an exhausted absent deep link truthful without repeatedly reopening or fetching history", async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ issue_id: issueId, items: [current], next_cursor: null })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const ready = vi.fn();
+  mount(detail(current), "en", { submissionId: prior.id, onSubmissionReady: ready });
+  expect(await screen.findByText("No earlier results.")).toBeVisible();
+  expect(screen.getByText("This delivery is not in the loaded history. Load earlier results to continue.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "View earlier results and decisions" })).not.toBeInTheDocument();
+  expect(ready).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("never treats a manual cache write as a successful empty-history observation", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const mounted = mount(detail(current));
+  await act(async () => mounted.client.setQueryData(collaborationDeliveryHistoryOptions(mounted.client, collaborationScope(issueId), issueId).queryKey,
+    { pages: [{ issue_id: issueId, items: [current], next_cursor: null }], pageParams: [undefined] }));
+  expect(screen.queryByText("No earlier results.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "View earlier results and decisions" })).toHaveAttribute("aria-expanded", "false");
+  expect(fetch).not.toHaveBeenCalled();
 });

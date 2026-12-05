@@ -1,0 +1,10 @@
+{
+  "selected_concept": "A",
+  "source": "2026-12-05 same-chat UI design review",
+  "notes": "Only A is selected. The archived HTML retains B/C for context; always open ?variant=a. Screenshots are design references, not implementation proof.",
+  "sha256": {
+    "references/scheme-a-desktop.png": "6832be31d191d0f21b0f4858ffee298301605608ac6f00bf52704d8b7f6c46bb",
+    "references/scheme-a-mobile.png": "a2c621328a4afc2429fe8aa16b429bb58601fe13cd9f73a8fc499dc94bf578af",
+    "references/concepts.html": "8d17d51f2151ceeffd4584e06933c6371f1ed13c21ba3c1d8bd3fd7402359d11"
+  }
+}

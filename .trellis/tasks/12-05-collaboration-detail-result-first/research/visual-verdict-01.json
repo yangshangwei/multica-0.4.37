@@ -1,0 +1,12 @@
+{
+  "score": 92,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Actual Web/Electron retain the product split-detail shell and existing semantic themes; the reference is a standalone short-copy concept. These are approved context differences, not defects.",
+    "English review actions stack within the right-hand group at wide split-detail widths and 200% zoom; Chinese native390 places Return for revision on a second row. Labels remain complete, the primary action remains distinct, and no overlap or clipping is visible.",
+    "Production result text uses readable body typography instead of the concept short sentence styled as a large bold summary, preserving the approved full original content."
+  ],
+  "suggestions": [],
+  "reasoning": "The inspected current-result, evidence, action-footer and requirements captures preserve Scheme A grouping and reading priority across Web/Electron, both languages, light/dark and true200% zoom. This92/100 is a bounded visual assessment only: run03 overall journey failed and its recovery-focus defect still requires a passing rebuilt-browser regression; scrolled captures do not establish unseen header/history states."
+}

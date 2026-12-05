@@ -1,0 +1,13 @@
+[
+  "collaboration/completion-authorization.test.tsx",
+  "collaboration/creation-form.test.tsx",
+  "collaboration/information-workflow.test.tsx",
+  "collaboration/run-navigation.test.tsx",
+  "collaboration/workflow.test.tsx",
+  "modals/quick-create-actor-picker.test.tsx",
+  "iterations/iteration-details.test.tsx",
+  "triage/triage-create-dialog.test.tsx",
+  "autopilots/components/autopilot-dialog.project.test.tsx",
+  "autopilots/components/autopilot-dialog.validation.test.tsx",
+  "issues/components/issue-detail.test.tsx"
+]

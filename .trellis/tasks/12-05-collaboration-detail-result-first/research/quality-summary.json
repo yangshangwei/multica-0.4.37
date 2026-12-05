@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-06",
+  "baseline": "b7acfb6608c4ff25a024fc20693f1ac3f2295f02",
+  "static": {
+    "command": "pnpm exec turbo run lint typecheck --filter=!@multica/mobile --concurrency=1",
+    "tasks": 15,
+    "successful": 15,
+    "cached": 9,
+    "status": "passed",
+    "log": "quality-static.log"
+  },
+  "ui_exports": {
+    "status": "passed",
+    "log": "quality-ui-exports.log"
+  },
+  "knip": {
+    "status": "failed-existing-findings",
+    "unused_files": 10,
+    "unlisted_dependencies": 737,
+    "task_changed_paths_or_new_helpers_in_findings": 0,
+    "log": "quality-knip.log",
+    "review": "independent-code-check.md",
+    "limitation": "Unchanged finding locations inspected; clean-baseline full knip not rerun."
+  },
+  "broad_unit": {
+    "core": {
+      "files": 360,
+      "passed": 5001
+    },
+    "docs": {
+      "files": 10,
+      "passed": 64
+    },
+    "views_first": {
+      "files": 640,
+      "passed": 8068,
+      "failed": 12,
+      "log": "quality-tests.log",
+      "reason": "Two obsolete Workflow mock assertions; nine unchanged timeouts and one asynchronous comment observation failed under concurrent load."
+    },
+    "views_failed_files_rerun": {
+      "files": 9,
+      "passed": 232,
+      "status": "passed",
+      "workers": 1,
+      "log": "quality-views-failures-rerun.log"
+    },
+    "views_workflow_notifications_final": {
+      "files": 2,
+      "passed": 44,
+      "status": "passed",
+      "workers": 1,
+      "log": "quality-workflow-final.log"
+    },
+    "web": {
+      "files": 36,
+      "passed": 324,
+      "status": "passed",
+      "log": "quality-app-tests.log"
+    },
+    "desktop": {
+      "files": 109,
+      "passed": 1355,
+      "status": "passed",
+      "log": "quality-app-tests.log"
+    }
+  },
+  "design_detector": {
+    "status": "passed",
+    "findings": 0,
+    "log": "design-detector.json"
+  },
+  "browser_native_acceptance": {
+    "journey": {
+      "command": "task-owned production env: pnpm exec playwright test e2e/collaboration-detail-journey.spec.ts --project=chromium --workers=1 --retries=0",
+      "passed": 2,
+      "skipped": 0,
+      "duration": "2.6m",
+      "log": "browser-run-07.log",
+      "captures_per_platform": 56
+    },
+    "global_navigation": {
+      "passed": 2,
+      "skipped": 0,
+      "duration": "33.1s",
+      "log": "browser-navigation-final.log"
+    },
+    "production_web_build_id": "tCo2BX5o0cmN7teuCnPvt",
+    "runtime_permit": "runtime-permit.json",
+    "native_scope": "Actual Electron process with current production renderer/preload and selected production routing/IPC via isolated fixture; not installed packaged Main or OS pointer hit-testing."
+  },
+  "independent_review": {
+    "status": "code-review-complete",
+    "production_defects": 0,
+    "test_mock_fixes": [
+      "packages/views/collaboration/run-navigation.test.tsx"
+    ],
+    "receipt": "independent-code-check.md"
+  },
+  "focus_fix": {
+    "production_file": "packages/views/collaboration/workflow.tsx",
+    "tests": {
+      "passed": 59,
+      "skipped": 0,
+      "log": "w5-recovery-relocation-green.log"
+    },
+    "typecheck": "passed",
+    "lint": "passed",
+    "browser_web": "Passed exact acceptance recovery in browser-run-07",
+    "browser_native": "Passed exact acceptance recovery in browser-run-07"
+  },
+  "final_focused_views": {
+    "files": 6,
+    "passed": 177,
+    "skipped": 0,
+    "workers": 1,
+    "log": "final-focused-tests.log"
+  }
+}

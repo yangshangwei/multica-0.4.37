@@ -1,0 +1,18 @@
+# Retain local QA evidence without committing generated captures or runner output.
+research/*.log
+research/browser-run-*/
+research/browser-focus-diagnostic/
+research/browser-navigation-final/
+research/*.png
+research/*probe.mjs
+research/*probe.json
+research/*probe-*.json
+research/*probe-*.mjs
+research/*probe-*.log
+research/*.sh
+research/prove-runtime.mjs
+research/runtime-name.txt
+research/runtime-state-dir.txt
+research/*probe.*.json
+research/*probe.*.cjs
+research/*probe.stdout

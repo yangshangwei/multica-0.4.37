@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/views/frontend/collaboration-detail.md", "reason": "Existing shared detail, workflow, focus, protected history and navigation contracts; design.md explicitly replaces the requirements-first rule only after approval."}
+{"file": ".trellis/spec/core/frontend/collaboration-workbench.md", "reason": "Current exact-submission, protected Query, request-recovery and Core/View ownership rules; do not copy authorization."}
+{"file": ".trellis/spec/server/collaboration-human-delivery.md", "reason": "Human delivery semantics and retired shared execution boundaries; no protocol changes in this task."}
+{"file": "apps/docs/content/docs/developers/conventions.zh.mdx", "reason": "Canonical Chinese/English product terminology and UI copy conventions."}
+{"file": ".trellis/tasks/12-05-collaboration-detail-result-first/research/presentation-and-actions.md", "reason": "Current stage/capability and single-owner layout composition evidence with focus/feedback consequences."}
+{"file": ".trellis/tasks/12-05-collaboration-detail-result-first/research/history-navigation-and-validation.md", "reason": "Lazy history empty-state evidence, scoped anchor root and exact validation prerequisites."}

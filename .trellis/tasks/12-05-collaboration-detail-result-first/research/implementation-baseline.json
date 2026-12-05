@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-05",
+  "approval": "User explicitly confirmed final plan in this chat before task.py start.",
+  "head": "b7acfb6608c4ff25a024fc20693f1ac3f2295f02",
+  "branch": "codex/collaboration-detail-result-first",
+  "worktree": "/Users/artisan/.codex/worktrees/collaboration-result-first/multica-0.4.37",
+  "canonical_task": "/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-05-collaboration-detail-result-first",
+  "original_worktree_preserved": {
+    "tracked_deletions": 17555,
+    "deletion_scope": ".trellis/tasks/archive/2026-11",
+    "untracked_status_entries": 579
+  },
+  "source_sha256": {
+    "packages/views/collaboration/collaboration-detail.tsx": "a017116e2b85dbed582aedc8e95c5ce7e5f8b2a43160c9631d018c100d541208",
+    "packages/views/collaboration/workflow.tsx": "9730921b252cddb36e5223ef02a0c402ed964c9fa30516c1cf2124613f216494",
+    "packages/views/collaboration/delivery-panel.tsx": "5c77b915e3587a21e88dc86dd02e8268395cc29725b26aba1b949c1a3fff850b",
+    "packages/views/collaboration/collaboration-detail.test.tsx": "bc0bbe78160dc5dee53a7c80933c0b8a24298444ab71f21d2a2b13969860b946",
+    "packages/views/collaboration/workflow.test.tsx": "32ccc8bdd64c88c9478ea8d132b150b8916da065ef6430514d19085947c2b75d",
+    "packages/views/collaboration/delivery-panel.test.tsx": "d51c8f1bd5f6173eed3ff90dda1338c7277879b8138b3f645fdb2b365742d4ee",
+    "packages/views/collaboration/source-bridge.test.tsx": "c0d6d3a058fd0a11db3e175d897d2f248e082fc2510cfb8057fbc5661c5dca72",
+    "packages/views/locales/en/collaboration.json": "2537ec756c411255f6b90b5fb19c8cfe2716cb91604b0738f689ac4c53c61cd7",
+    "packages/views/locales/zh-Hans/collaboration.json": "d346a8c59121c36eafa1c016eb1577325d986c997a210ad8160c4eca51ef4755",
+    "e2e/collaboration-detail-journey.spec.ts": "6c3b6a0c85d2f2dc5c5a891fb443763bd967f62e289443670ccc89e5149d8c66",
+    "e2e/global-scope-navigation.spec.ts": "2d2f8eb09540295fcd5ad329417e46110f0ae85f634c19d82bae8c4774526385"
+  },
+  "dependencies": {
+    "command": "pnpm install --frozen-lockfile --offline",
+    "status": "passed",
+    "log": "/tmp/collaboration-result-first-install.log"
+  },
+  "product_validation": "Pending; reference images are not implementation evidence."
+}

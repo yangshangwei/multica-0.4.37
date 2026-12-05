@@ -1,0 +1,12 @@
+{
+  "score": 92,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Production split-detail shells and existing Web/native themes differ from the standalone short-copy reference as approved.",
+    "Long historical content retains body typography, natural wrapping and restricted-link treatment; it is not reduced to the reference summary.",
+    "This bounded confirmation inspected scrolled content, decision and history regions; it does not claim a pixel comparison of the unseen current-card top/header."
+  ],
+  "suggestions": [],
+  "reasoning": "Final run07 captures preserve Scheme A result/basis/evidence/action grouping and readable historical rich content; true decisions and no-acceptance captions remain distinct. The previous recovery-focus behavior defect is now covered by passing rebuilt Web/Electron journeys and paired component regressions, separate from this visual92/100 judgment."
+}

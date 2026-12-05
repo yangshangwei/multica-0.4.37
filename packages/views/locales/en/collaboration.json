@@ -1019,7 +1019,13 @@
     "preparationBlocked": "Resolve the unfinished result operation before preparing another comment as a result.",
     "reuseFiles": "Choose shared files",
     "clearFiles": "Clear selected files",
-    "useComment": "Use in result"
+    "useComment": "Use in result",
+    "currentTitle": "Current delivery",
+    "latestTitle": "Latest delivery",
+    "judgmentBasis": "Basis for review",
+    "noDecision": "No decision recorded",
+    "viewHistory": "View earlier results and decisions",
+    "historyChanged": "The task changed while history was loading. Refresh to check for earlier results."
   },
   "stage": {
     "refusals": {

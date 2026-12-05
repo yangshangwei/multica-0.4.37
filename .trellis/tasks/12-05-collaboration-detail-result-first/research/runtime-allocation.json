@@ -1,0 +1,8 @@
+{
+  "task": ".trellis/tasks/12-05-collaboration-detail-result-first",
+  "source_root": "/Users/artisan/.codex/worktrees/collaboration-result-first/multica-0.4.37",
+  "api_origin": "http://localhost:18646",
+  "web_origin": "http://localhost:13566",
+  "renderer_origin": "http://127.0.0.1:5740",
+  "database": "multica_check_20261205160450_75074_api"
+}

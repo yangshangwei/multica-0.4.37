@@ -1,14 +1,15 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { expect, it, vi } from "vitest";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, preparePersonalWorkTransfer, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment } from "@multica/core/collaboration";
+import { collaborationScope, newCollaborationDeliveryForm, saveCollaborationDeliveryRecord, preparePersonalWorkTransfer, parseCollaborationComment, parseCollaborationIssue, readCollaborationDrafts, type CollaborationComment, type CollaborationIssue } from "@multica/core/collaboration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationWorkflow } from "./workflow";
+import { CollaborationCommentList } from "./comment-list";
 import { SourceCollaborationActionDialog } from "./source-bridge";
 import { PopupVisibilityProvider } from "@multica/ui/components/ui/popup-visibility";
 import { afterEach } from "vitest";
@@ -33,6 +34,10 @@ const submissionId = "00000000-0000-4000-8000-000000000009";
 const submission = { id: submissionId, issue_id: id, event_seq: "8", lifecycle_epoch: "1", author_user_id: recipientId,
   author: { ...account, user_id: recipientId, name: "Result author" }, created_at: "2026-11-03T00:00:00Z", result: "Delivered outcome",
   basis: "Verified against the requested checks", attachment_ids: [], source_comment_id: null, evidence_state: "available" as const, decision: null };
+
+const deliveryLayout = ({ workflow, deliveryActions }: { workflow: ReactNode; deliveryActions: ReactNode }) => <>
+  {workflow}<section data-testid="current-delivery-actions">{deliveryActions}</section>
+</>;
 
 it.each(["en", "zh-Hans"] as const)("localizes workflow status choices in %s and submits the custom status key", async (locale) => {
   setApiInstance(new ApiClient("https://server.example"));
@@ -184,6 +189,56 @@ it("opens comment preparation in a named modal without scrolling, preserves focu
   expect(fetch.mock.calls.every(([, init]) => !init || init.method !== "POST")).toBe(true);
 });
 
+it("returns a lost comment-prepared submission to its live comment-menu opener through the real popup exit", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  // Match Chromium's exit lifetime and focusout on focused DOM removal.
+  Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value(this: Element) {
+    return this.matches('[data-closed][data-slot="dialog-content"], [data-closed][data-slot="dropdown-menu-content"]')
+      ? [{ finished: new Promise<void>(resolve => setTimeout(resolve, 60)) }] : [];
+  } });
+  const removeChild = Node.prototype.removeChild;
+  vi.spyOn(Node.prototype, "removeChild").mockImplementation(function(this: Node, child: Node) {
+    const active = document.activeElement;
+    if (active && active !== document.body && child.contains(active)) active.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    return removeChild.call(this, child);
+  } as typeof removeChild);
+  const source: CollaborationIssue = { ...issue, creator: submission.author, status: "in_progress", status_category: "in_progress",
+    delivery: { current: null, latest: null, has_history: false }, capabilities: { ...issue.capabilities, submit_acceptance: true, complete: false } };
+  const comment = parseCollaborationComment({ id: recipientId, issue_id: id, author_type: "member", author: account, content: "Prepared result", type: "comment", parent_id: null,
+    comment_revision: "1", attachment_ids: [], created_at: "2026-11-03T00:00:00Z", updated_at: "2026-11-03T00:00:00Z", deleted_at: null, resolved_at: null, resolved_by: null,
+    can_edit: true, can_resolve: true, reactions: [] })!;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("status-options")) return new Response(JSON.stringify({ action: "submit_acceptance", status_options_version: "a".repeat(64), default_status: "in_review", options: [{ key: "in_review", name: "In review", category: "in_review" }] }));
+    if (init?.method === "POST") throw new TypeError("Response lost");
+    throw new Error(`Unexpected request ${url}`);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  function Journey({ current }: { current: CollaborationIssue }) {
+    const [prepared, setPrepared] = useState<CollaborationComment | null>(null);
+    return <QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={current} resultFromComment={prepared} onResultPrepared={() => setPrepared(null)}
+      renderLayout={({ workflow, deliveryActions }) => <>{workflow}<section>{deliveryActions}</section><CollaborationCommentList scope={collaborationScope(id)} issue={current} comments={[comment]} onReply={() => {}}
+        onPrepareResult={current.delivery?.current ? undefined : setPrepared} /></>} /></QueryClientProvider>;
+  }
+  const mounted = renderWithI18n(<Journey current={source} />);
+  const opener = screen.getByRole("button", { name: "Comment actions" });
+  await userEvent.click(opener);
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Use in result" }));
+  const form = await screen.findByRole("form", { name: "Submit result" });
+  await userEvent.type(within(form).getByLabelText("Basis"), "Checked original evidence");
+  await userEvent.click(within(form).getByRole("button", { name: "Submit result" }));
+  await screen.findByRole("button", { name: "Check original result" });
+  // Realtime sees the commit although the POST response remains unknown.
+  mounted.rerender(<Journey current={{ ...source, status: "in_review", status_category: "in_review", handler: source.creator,
+    delivery: { current: submission, latest: submission, has_history: true } }} />);
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "Check original result" })).toBeVisible();
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
+  expect(opener).toBeEnabled();
+  await waitFor(() => expect(opener).toHaveFocus());
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
 // Server/Core own the permission, identity and lifecycle matrices. These tests
 // verify the human forms send their explicit result and selected decision.
 it("requires a result and basis for text-only delivery and preserves the input across dismissal", async () => {
@@ -224,9 +279,16 @@ it("accepts the exact observed submission and shows its author before completion
     ? { action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }
     : { code: "completed", status: 200, collaboration_revision: "9007199254740994", delivery_confirmation: { submission_id: submissionId, attachment_ids: [] } })));
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
-  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} /></QueryClientProvider>);
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source} renderLayout={deliveryLayout} /></QueryClientProvider>);
+  expect(within(screen.getByTestId("current-delivery-actions")).getByRole("button", { name: "Accept and complete" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Accept and complete" })).toHaveLength(1);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Accept and complete|^Complete$/ }));
+  const firstForm = await screen.findByRole("form", { name: "Accept and complete" });
+  await user.click(within(firstForm).getByRole("button", { name: "Close" }));
+  const opener = within(screen.getByTestId("current-delivery-actions")).getByRole("button", { name: "Accept and complete" });
+  await waitFor(() => expect(opener).toHaveFocus());
+  await user.click(opener);
   const form = await screen.findByRole("form", { name: "Accept and complete" });
   expect(within(form).getByText("Result author")).toBeInTheDocument();
   expect(within(form).getByText("Delivered outcome")).toBeInTheDocument();
@@ -235,6 +297,18 @@ it("accepts the exact observed submission and shows its author before completion
   expect(await screen.findByText("Action confirmed.")).toBeInTheDocument();
   const write = fetch.mock.calls.find(([url]) => new URL(url).pathname.endsWith("lifecycle"));
   expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ action: "complete", submission_id: submissionId });
+});
+
+it("shows waiting guidance beside a pending result without granting acceptance to a different participant", () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const source = { ...issue, status: "in_review", status_category: "in_review" as const,
+    delivery: { current: submission, latest: submission, has_history: true } };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(recipientId)} issue={source} renderLayout={deliveryLayout} onDiscuss={() => {}} /></QueryClientProvider>);
+  const footer = screen.getByTestId("current-delivery-actions");
+  expect(within(footer).getByText(/Creator/)).toBeVisible();
+  expect(within(footer).getByRole("button", { name: "Comments" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Accept and complete" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Record result and complete" })).not.toBeInTheDocument();
 });
 
 it("returns the exact result with a reason and defaults to its actual author", async () => {
@@ -827,9 +901,10 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = vi.fn();
-  renderWithI18n(<QueryClientProvider client={client}>
-    <CollaborationWorkflow scope={scope} issue={source} discussion={{ count: 1, coverage: "complete", onView: view }} />
-  </QueryClientProvider>);
+  const content = (value: typeof source) => <QueryClientProvider client={client}>
+    <CollaborationWorkflow scope={scope} issue={value} renderLayout={deliveryLayout} discussion={{ count: 1, coverage: "complete", onView: view }} />
+  </QueryClientProvider>;
+  const mounted = renderWithI18n(content(source));
   await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
   const form = await screen.findByRole("dialog", { name: "Accept and complete" });
   await userEvent.click(await within(form).findByRole("combobox", { name: "Status after this action" }));
@@ -841,14 +916,24 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
   await userEvent.click(within(form).getByRole("button", { name: "View discussion" }));
   await waitFor(() => expect(view).toHaveBeenCalledOnce());
   expect(screen.getByRole("button", { name: "Accept and complete" })).toBeDisabled();
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
+  expect(within(screen.getByTestId("current-delivery-actions")).getByRole("button", { name: "Check original result" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
   const recovered = await screen.findByRole("dialog", { name: "Accept and complete" });
   expect(recovered).toBe(form);
   expect(within(recovered).getByRole("combobox", { name: "Status after this action" })).toHaveTextContent("Accepted by client");
   await waitFor(() => expect(within(recovered).getByRole("button", { name: "Check original result" })).toBeEnabled());
   expect(readCollaborationDrafts({ ...scope, issueId: id })).toEqual([original]);
+  await userEvent.click(within(within(recovered).getByRole("form")).getByRole("button", { name: "Close" }));
+  const recovery = within(screen.getByTestId("current-delivery-actions")).getByRole("button", { name: "Check original result" });
+  await waitFor(() => expect(recovery).toHaveFocus());
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
+  // A live permission change removes review controls, but retains original GET recovery.
+  mounted.rerender(content({ ...source, capabilities: { ...source.capabilities, complete: false } }));
+  expect(screen.queryByRole("button", { name: "Accept and complete" })).not.toBeInTheDocument();
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
   receiptAvailable = true;
-  await userEvent.click(within(recovered).getByRole("button", { name: "Check original result" }));
+  await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
   await screen.findByText("Action confirmed.");
   expect(readCollaborationDrafts({ ...scope, issueId: id })).toEqual([]);
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
@@ -858,6 +943,67 @@ it("reopens unknown acceptance recovery after viewing discussion without replaci
     expect(url).toContain(`/operations/${original!.requestId}`);
     expect(init?.method ?? "GET").toBe("GET");
   }
+});
+
+it.each([false, true])("preserves recovery focus across a completed projection after dialog exit without stealing a moved focus (moved: %s)", async moved => {
+  setApiInstance(new ApiClient("https://server.example"));
+  Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value(this: Element) {
+    return this.matches('[data-slot="dialog-content"][data-closed]') ? [{ finished: new Promise<void>(resolve => setTimeout(resolve, 60)) }] : [];
+  } });
+  const removeChild = Node.prototype.removeChild;
+  vi.spyOn(Node.prototype, "removeChild").mockImplementation(function(this: Node, child: Node) {
+    const active = document.activeElement;
+    if (active && active !== document.body && child.contains(active)) active.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    return removeChild.call(this, child);
+  } as typeof removeChild);
+  const source: CollaborationIssue = { ...issue, status: "in_review", status_category: "in_review",
+    delivery: { current: submission, latest: submission, has_history: true } };
+  const fetch = vi.fn(async (url: string) => {
+    if (url.includes("status-options")) return new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }));
+    throw new TypeError("Response lost");
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const content = (value: CollaborationIssue) => <QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={value} renderLayout={deliveryLayout} /><button>Another control</button></QueryClientProvider>;
+  const mounted = renderWithI18n(content(source));
+  await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
+  const form = await screen.findByRole("form", { name: "Accept and complete" });
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Accept and complete" })).toBeEnabled());
+  await userEvent.click(within(form).getByRole("button", { name: "Accept and complete" }));
+  await within(form).findByRole("button", { name: "Check original result" });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const originalRecovery = screen.getByRole("button", { name: "Check original result" });
+  await waitFor(() => expect(originalRecovery).toHaveFocus());
+  if (moved) await userEvent.click(screen.getByRole("button", { name: "Another control" }));
+  mounted.rerender(content({ ...source, status: "done", status_category: "done", delivery: { current: null, latest: submission, has_history: true }, capabilities: { ...source.capabilities, complete: false } }));
+  const recovery = screen.getByRole("button", { name: "Check original result" });
+  expect(screen.getByTestId("current-delivery-actions")).not.toContainElement(recovery);
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
+  await waitFor(() => expect(moved ? screen.getByRole("button", { name: "Another control" }) : recovery).toHaveFocus());
+});
+
+it("returns focus to the sole surviving recovery control when refreshed facts remove the delivery footer", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const source: CollaborationIssue = { ...issue, status: "in_review", status_category: "in_review",
+    delivery: { current: submission, latest: submission, has_history: true } };
+  const fetch = vi.fn(async (url: string) => {
+    if (url.includes("status-options")) return new Response(JSON.stringify({ action: "complete", status_options_version: "a".repeat(64), default_status: "done", options: [{ key: "done", name: "Done", category: "done" }] }));
+    throw new TypeError("Response lost");
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const content = (value: CollaborationIssue) => <QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={value} renderLayout={deliveryLayout} /></QueryClientProvider>;
+  const mounted = renderWithI18n(content(source));
+  await userEvent.click(screen.getByRole("button", { name: "Accept and complete" }));
+  const form = await screen.findByRole("form", { name: "Accept and complete" });
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Accept and complete" })).toBeEnabled());
+  await userEvent.click(within(form).getByRole("button", { name: "Accept and complete" }));
+  await within(form).findByRole("button", { name: "Check original result" });
+  mounted.rerender(content({ ...source, status: "in_progress", status_category: "in_progress", delivery: { current: null, latest: submission, has_history: true }, capabilities: { ...source.capabilities, complete: false } }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const recovery = screen.getByRole("button", { name: "Check original result" });
+  expect(screen.getByTestId("current-delivery-actions")).not.toContainElement(recovery);
+  expect(document.querySelectorAll("[data-workflow-recovery]")).toHaveLength(1);
+  await waitFor(() => expect(recovery).toHaveFocus());
 });
 
 it("keeps the formal result until an applied transfer is retired, then allows retry", async () => {

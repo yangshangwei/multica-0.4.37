@@ -26,6 +26,12 @@ Keep exact-request recovery visible even when a mapping exists; opening a draft 
   `canSelfComplete`. Every rendered action also requires current capabilities.
 - `CollaborationDeliveryPanel({scope, issue})` renders immutable result/basis,
   author/time, decision and protected evidence, with lazy bounded history.
+- Full Detail composes `CollaborationWorkflow.renderLayout({workflow,
+  deliveryActions})` and `CollaborationDeliveryPanel.renderLayout({current,
+  history})`. These are already-rendered nodes, not a second controller API.
+  Panel accepts `actions?: ReactNode`; default/embedded callers keep their
+  existing composition. `CollaborationSubmissionRecord.primary` changes only
+  primary-record typography and the judgment-basis label.
 - `CollaborationWorkflow` receives explicit `resultFromComment` preparation;
   `CollaborationCommentComposer` captures a human draft and sends once without an AI preview.
 - No execution console, shared resource/authorization/mode control or managed-stage workflow is rendered. Historical run links return safely to the task description. See [human delivery](../../server/collaboration-human-delivery.md).
@@ -155,9 +161,27 @@ guidance and authorization controls. Disclosure never resets a binding or
 weakens server enforcement. Cover advisory acceptance, dialog-to-discussion
 focus, role/capability guidance, and authorization recovery in shared Views tests.
 
-Use the title, labelled status/current handler/due date and one primary action
-before the main content. Keep up to two secondary actions; the remaining current
-actions live in the portaled More menu. The single Participants entry follows
+Use the title and labelled status/current handler/due date before the main
+content. On a fresh successful readable detail observation, `pending_acceptance`
+selects current delivery → complete requirements → earlier results → comments;
+all other stages select requirements → current/latest delivery → earlier
+results → comments. Freeze that order for the mounted Server/viewer/API-scope/
+issue identity. Refreshes update records, labels, authority and available actions
+immediately without exchanging the major reading blocks. Access loss ends that
+readable lifetime; a new identity or fresh entry chooses again.
+
+In full-detail pending acceptance, place the existing acceptance/revision/
+information controls beside the exact current result, with one primary and at
+most two secondary actions. `canAccept` still guards acceptance; stage alone
+does not authorize it. Self-completion, information return/repair and legacy
+review retain their ordinary workflow position. Keep the remaining current
+actions in one portaled More menu. Workflow remains the sole owner of selection,
+mutation, frozen form observations, drafts, confirmations and original recovery.
+Keep current/requirements/history as stable keyed siblings under the same Panel
+parent and retain the Workflow, information and composer lifetimes. Do not use
+CSS order or duplicate trees to implement the reading order.
+
+The single Participants entry follows
 the current handler in the detail metadata; its lazy roster uses an anchored
 400px end-aligned Popover, or a bottom Sheet below the existing 768px mobile breakpoint.
 Opening the roster does not move the requirements/result/discussion flow.
@@ -166,8 +190,7 @@ the snapshot must not move document content. End alignment keeps the right
 primary action uncovered in the standard split-detail desktop layout.
 Below 768px the participant metadata group takes its own row before the first
 read, preventing the wider loaded snapshot from moving subsequent content.
-Render requirements → delivered result/decision → discussion/progress. A compact
-labelled icon toolbar below the workflow opens one right-side auxiliary drawer
+A compact labelled icon toolbar below the workflow opens one right-side auxiliary drawer
 for issue information, files, shared context, knowledge, children and activity.
 Use the existing Dialog primitive with keepMounted, fixed header/category
 navigation and independently scrolling content. It is bounded to 44rem on wide
@@ -263,6 +286,36 @@ does not become inferred acceptance. Completed status plus a result without a
 linked decision says “No initiator acceptance is recorded for this result.” in
 both locales, preserving the R38 management exception. History cannot say there
 are no earlier results while `hasNextPage` is true.
+
+### Current delivery and truthful lazy history
+
+Use “Current delivery” only for `delivery.current`; `latest` alone is “Latest
+delivery”, retaining its actual decision without implying that a reopened task
+was accepted. Preserve full restricted rich content, basis, exact evidence-file
+IDs and source-comment links. Current content lives in `#delivery`, requirements
+in `#description`, and history in the separate named `#delivery-history` region.
+Panel's neutral outer root encloses all three and owns submission-ID lookup;
+never query the whole document, where an open decision dialog repeats the record.
+
+`has_history` includes the displayed result and does not prove an earlier result
+exists. Keep history lazy: explicit disclosure or a fresh older-submission link
+enables the existing protected Query. Unknown, loading, failed and partial reads
+cannot become an empty count. Confirm “No earlier results” only after an exhausted
+successful fetch with zero other IDs, observed from start to finish under the
+same Server/viewer/API-scope/issue/lifecycle/revision/primary-record identity.
+Bind that observation to the Query's successful data timestamp and update count;
+cached success, manual cache writes, invalidation or a changed observation cannot
+certify current absence. A closed invalidated empty state returns to the unknown
+entry without eager reading. Errors retain explicit retry and authorized rows.
+
+When confirmed empty text replaces the focused disclosure, transfer focus with
+`preventScroll` to the stable named history region only if the disappearing
+trigger still held focus. Never pull focus back after the user moved elsewhere.
+Earlier records have real author/time/decision summaries, individually expandable
+to the complete shared record. Exclude the primary ID and invent no version or
+total. Explicit submission links expand both disclosures and the exact row before
+using the existing consumed-navigation guard; automatic discovery stops on error
+and after ten pages, with manual continuation still available.
 
 ### One-action human comments
 
@@ -412,7 +465,24 @@ underlying detail. The form heading receives focus; closing returns to the actua
 button or persistent More trigger. If the original control is disabled by an
 unknown receipt, return to the visible original-result recovery control instead.
 Mutation feedback and original-key recovery belong inside the open dialog, and
-remain outside when it closes. Source-workspace action dialogs pass `embedded`
+remain outside when it closes.
+
+Full-detail exterior feedback follows the current action area, including when a
+current result disappears. Keep exactly one active feedback instance; a form
+retained while visiting discussion receives no duplicate feedback. An explicit
+recovery-control ref and a stable neutral action-root fallback cover controls
+outside the original Workflow section. Return to the live, enabled, visible
+original opener, otherwise recovery, otherwise that root; intentional discussion
+navigation and hidden owners must not reclaim focus.
+Realtime completion can move a focused exterior recovery button from the
+delivery footer back to Workflow after dialog focus has already returned.
+Its callback ref transfers only focus held by that removed button, through the
+existing guarded `recoverFocus`, to the same visible owner's replacement.
+If the user has focused another live control, do nothing. A source-comment menu
+that remains enabled is still a valid original opener; do not force all unknown
+submissions to return to recovery instead.
+
+Source-workspace action dialogs pass `embedded`
 and forward `onDismiss` / `onBusyChange` so only one modal owns focus.
 Their optional `onApplied: () => void` callback reports a successful original
 receipt, including successful original-result recovery, before dismissal. The
@@ -453,6 +523,9 @@ snapshot/revision and permission guards when resizing the form.
 | Exact submission/authority changed | Keep original/refused intent and show current revalidation path |
 | Completed result without initiator decision | Factual unaccepted-record caption; no Accepted label |
 | Current-only history page with another page | Keep More; no premature absence claim |
+| Exhausted same-observation empty history | Replace disclosure with quiet empty text; retain focused-trigger continuity |
+| Cached history, invalidation, error or changed observation | No claim of confirmed absence; retain the appropriate read/retry entry |
+| Background stage transition | Keep current reading order and mounted drafts; update facts and authority immediately |
 | Pending operation in hidden auxiliary panel | Toolbar attention opens the correct recovery panel; no automatic POST |
 | Drawer close/category switch | Preserve editor/upload lifetime; hidden content inert |
 | Main anchor with nested preview open | Close all auxiliary overlays, then focus main target |
@@ -480,6 +553,16 @@ snapshot/revision and permission guards when resizing the form.
   or infer acceptance from done status.
 
 ## 6. Tests Required
+
+The Scheme A regressions stay in the existing Detail/Workflow/Panel suites.
+Detail covers initial stage order, first valid data, identity/access resets and
+same-visit order/composer continuity. Workflow covers a single exterior action
+surface, exact submission binding, single feedback, recovery moving between
+footer and ordinary workflow, and dialog return focus. Panel covers actual Query
+fetch observations, cached/manual/invalidation/cross-revision boundaries,
+focused and already-moved-away empty transitions, collapsed historical records,
+scoped anchors, failed-page stop and ten-page/manual continuation. Preserve Core's
+canonical permission and parsing matrices instead of duplicating them in DOM.
 
 `collaboration-detail.test.tsx` owns the workbench anchored-history regression:
 with `isHistoryTraversal: true` and `isScopeResume: false`, call the existing
@@ -518,6 +601,28 @@ scroll restoration. Screenshot capture must wait for fonts/frames/animations
 real viewport before compositor capture. A screenshot of the previous scroll
 position is not delivery evidence. Persist the batched visual verdict and source
 hashes. Installed Main, provider execution and native proof require separate tests.
+
+The detail journey uses actual browser zoom: an isolated full Chromium profile's
+`chrome://settings/appearance` page-zoom control for Web, and Electron's
+`webContents.setZoomFactor` for native. Keep physical/requested viewport, CSS
+viewport, DPR and PNG dimensions separate; Web `scale: "css"` captures still
+have the requested physical dimensions at real browser zoom. Restore explicit
+wide geometry and a known source/account route before the wide-shell scope
+restoration scenario; locale reloads do not preserve Web's in-memory source
+destination. Narrow participant Sheets hide their background trigger: capture
+its stable controls ID before opening, use the popup's real close control and
+check return focus only after it closes.
+
+`createJourneyReadTransport` confines synthetic metadata/legacy/no-decision reads
+to the task fixture. Validate actual prefetched records with the existing schema
+and label the altered projection in evidence. Native's existing global
+`onBeforeSendHeaders` hook makes CDP `route.fulfill` responses report status zero,
+even when their JSON is readable. Keep that production hook: redirect only the
+selected GET to the fixture's loopback HTTP responder with `route.continue`,
+exact allowed-origin headers and real 200/503 responses, then close the responder.
+Never accept status zero as a successful protected read or weaken the UI warning
+assertions. The fixture preserves real formal-file IDs and restores the actual
+Server response after every controlled case.
 
 ## 7. Wrong vs Correct
 

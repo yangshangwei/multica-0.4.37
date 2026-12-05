@@ -12,13 +12,13 @@ import { CollaborationDetail } from "./collaboration-detail";
 import type { PersonalWorkResult } from "./personal-work-merge";
 import type { CollaborationInformationActions } from "./workflow";
 
-const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], linkedComment: undefined as CollaborationComment | undefined, restoredComments: [] as CollaborationComment[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, informationReady: true, children: undefined as CollaborationIssue["ordinary_children"] }));
+const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], linkedComment: undefined as CollaborationComment | undefined, restoredComments: [] as CollaborationComment[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, informationReady: true, children: undefined as CollaborationIssue["ordinary_children"], projection: undefined as Partial<CollaborationIssue> | undefined }));
 const restoredQueries = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), isScopeResume: false, isHistoryTraversal: false, navigationKey: 0, getShareableUrl: (path: string) => `https://detail.example${path}` }));
 const restoreScroll = vi.hoisted(() => vi.fn());
 const client = new QueryClient();
 const issue = parseCollaborationIssue(collaborationIssueFixture)!;
-vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: (_scope: unknown, id: string) => ({ data: state.available ? { ...issue, id, ordinary_children: state.children, write_context: state.personalWork ? { participant_epoch: "1", account_epoch: "1" } : issue.write_context } : undefined }) }));
+vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationIssue: (_scope: unknown, id: string) => ({ data: state.available ? { ...issue, ...state.projection, id, ordinary_children: state.children, write_context: state.personalWork ? { participant_epoch: "1", account_epoch: "1" } : issue.write_context } : undefined }) }));
 vi.mock("../navigation/context", () => ({ useNavigation: () => navigation }));
 vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof import("@tanstack/react-query")>(),
   useQueryClient: () => client,
@@ -31,7 +31,10 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information, renderHeader }: { renderHeader?: (participants: ReactNode) => ReactNode; personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => <>{renderHeader?.(<button>Participants</button>)}<section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section></> }));
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information, renderHeader, renderLayout }: { renderHeader?: (participants: ReactNode) => ReactNode; renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode; personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => {
+  const workflow = <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section>;
+  return <>{renderHeader?.(<button>Participants</button>)}{renderLayout ? renderLayout({ workflow, deliveryActions: null }) : workflow}</>;
+} }));
 // The real protected read and paired rendering are covered in information-discussion.test.tsx.
 vi.mock("./information-discussion", () => ({ CollaborationInformationDiscussion: function Panel({ destination, navigationKey, onReady, target, comments }: { destination: { informationHandoffId?: string | null }; navigationKey?: number; onReady?: (element: HTMLElement | null) => void; target: HTMLElement | null; comments: CollaborationComment[] }) {
   const handoffId = destination.informationHandoffId;
@@ -62,7 +65,7 @@ vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Co
   const [value, setValue] = useState("");
   return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
 } }));
-afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.linkedComment = undefined; state.restoredComments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; restoredQueries.mockClear(); navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.linkedComment = undefined; state.restoredComments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; state.projection = undefined; restoredQueries.mockClear(); navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
 
 it("reveals each exact information target while retaining the same issue draft and restores history without focus replay", async () => {
   setApiInstance(new ApiClient("https://detail.example"));
@@ -217,6 +220,83 @@ it.each(["en", "zh-Hans"] as const)("groups private development and distinguisha
   await userEvent.click(buttons[1]!);
   expect(screen.getByTestId("selected-work-result")).toHaveTextContent(second.transferId);
   expect(readPersonalWorkTransfers(draftScope)).toEqual([first, second]);
+});
+
+// Core presentation.test.ts owns authority/stage derivation. These assertions own
+// only initial reading order and the lifetime of the shared detail composition.
+const delivered = {
+  id: "00000000-0000-4000-8000-000000000009", issue_id: issue.id, event_seq: "8", lifecycle_epoch: "1",
+  author_user_id: issue.handler.user_id, author: issue.handler, created_at: "2026-11-03T01:00:00Z",
+  result: "Current result", basis: "Original basis", attachment_ids: [], source_comment_id: null,
+  evidence_state: "available" as const, decision: null,
+};
+const pendingProjection: Partial<CollaborationIssue> = {
+  status: "in_review", status_category: "in_review", delivery: { current: delivered, latest: delivered, has_history: true },
+};
+it.each(["en", "zh-Hans"] as const)("starts a valid pending delivery before requirements and keeps that reading order on refresh in %s", async locale => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.projection = pendingProjection;
+  const page = () => <CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />;
+  const mounted = renderWithI18n(page(), { locale });
+  const delivery = document.getElementById("delivery")!;
+  const description = document.getElementById("description")!;
+  const composer = screen.getByLabelText("Composer draft");
+  expect(delivery.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.type(composer, "Keep this draft");
+  state.projection = { ...pendingProjection, collaboration_revision: "9007199254740994", status: "done", status_category: "done", delivery: { current: null, latest: delivered, has_history: true } };
+  mounted.rerender(page());
+  expect(document.getElementById("delivery")).toBe(delivery);
+  expect(document.getElementById("description")).toBe(description);
+  expect(delivery.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByLabelText("Composer draft")).toBe(composer);
+  expect(composer).toHaveValue("Keep this draft");
+  expect(screen.getByRole("heading", { name: locale === "en" ? "Latest delivery" : "最近一次交付" })).toBeVisible();
+});
+
+it.each([
+  ["information", { ...pendingProjection, current_information_request: { id: delivered.id, requester: issue.creator, recipient: issue.handler, note: "Supply context", return_status: "in_review", return_status_fallback: false, created_at: delivered.created_at } }],
+  ["legacy", { ...pendingProjection, delivery: { current: { ...delivered, evidence_state: "legacy" }, latest: { ...delivered, evidence_state: "legacy" }, has_history: true } }],
+  ["completed", { ...pendingProjection, status: "done", status_category: "done", delivery: { current: null, latest: delivered, has_history: true } }],
+  ["cancelled", { ...pendingProjection, status: "cancelled", status_category: "cancelled", delivery: { current: null, latest: delivered, has_history: true } }],
+] satisfies [string, Partial<CollaborationIssue>][])("starts %s with requirements before the retained delivery", (_stage, projection) => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.projection = projection;
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
+  expect(document.getElementById("description")!.compareDocumentPosition(document.getElementById("delivery")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("waits for the first valid projection and resets reading order after protected content is removed", () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.available = false;
+  const page = () => <CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />;
+  const mounted = renderWithI18n(page());
+  state.available = true;
+  state.projection = pendingProjection;
+  mounted.rerender(page());
+  expect(document.getElementById("delivery")!.compareDocumentPosition(document.getElementById("description")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  state.available = false;
+  mounted.rerender(page());
+  expect(document.getElementById("delivery")).toBeNull();
+  state.available = true;
+  state.projection = undefined;
+  mounted.rerender(page());
+  expect(document.getElementById("description")!.compareDocumentPosition(document.getElementById("delivery")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("keeps an executing visit requirements-first when a delivery arrives, then selects again for a fresh visit", () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  const page = () => <CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />;
+  const mounted = renderWithI18n(page());
+  const description = document.getElementById("description")!;
+  const delivery = document.getElementById("delivery")!;
+  state.projection = pendingProjection;
+  mounted.rerender(page());
+  expect(document.getElementById("description")).toBe(description);
+  expect(document.getElementById("delivery")).toBe(delivery);
+  expect(description.compareDocumentPosition(delivery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  mounted.unmount();
+  renderWithI18n(page());
+  expect(document.getElementById("delivery")!.compareDocumentPosition(document.getElementById("description")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each(["en", "zh-Hans"] as const)("keeps the main journey visible and task metadata in its resource drawer in %s", async (locale) => {

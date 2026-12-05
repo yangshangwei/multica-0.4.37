@@ -1,0 +1,73 @@
+{
+  "status": "verified",
+  "completed": [
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6 verification"
+  ],
+  "pending": [
+    "Local commit and task archival bookkeeping"
+  ],
+  "acceptance": {
+    "AC1": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log; browser-run-07 evidence.visit_order",
+      "scope": "Initial order and fresh-vs-background order; other stage matrix in canonical Views/Core tests."
+    },
+    "AC2": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log; browser-run-07 bilingual result/history captures",
+      "scope": "Exact original body, basis, metadata, true current/latest and immutable submission IDs."
+    },
+    "AC3": {
+      "status": "PASS",
+      "evidence": "browser-run-07 evidence.visit_order; accepted; browser_zoom",
+      "scope": "One real review control set bound to exact submission; keyboard open/return focus in both clients."
+    },
+    "AC4": {
+      "status": "PASS",
+      "evidence": "w1-w4-core-green.log; final-focused-tests.log; browser-run-07 evidence.legacy_projection and self_completed",
+      "scope": "Authority matrix canonical Core/Views; synthetic legacy UI read is labeled, never backend authority proof."
+    },
+    "AC5": {
+      "status": "PASS",
+      "evidence": "w5-recovery-relocation-green.log; browser-run-07 first_submission/accepted/unknown-*-dismiss-focus.json",
+      "scope": "Real lost response and original-key GET with one POST; preserved opener or relocated recovery; no focus steal paired regression."
+    },
+    "AC6": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log delivery-panel suite",
+      "scope": "Actual Query observer/cached/manual/invalidated/cross-revision/error/partial/empty focused and moved-away cases."
+    },
+    "AC7": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log; browser-run-07 source_comment_changed + exact historical link assertions/captures",
+      "scope": "Lazy history, ID deduplication, collapsed records, scoped repeated anchor, stop-on-error and ten-page bound/manual continuation."
+    },
+    "AC8": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log; browser-run-07 restored_scroll; browser-navigation-final.log",
+      "scope": "Both actual clients restored620; global suite620/800; notification same-issue draft/offset regression retained."
+    },
+    "AC9": {
+      "status": "PASS",
+      "evidence": "browser-run-07 evidence.captures and browser_zoom",
+      "scope": "1440/900/390 both clients; actual200 browser zoom; coarse44px; long original result/basis, code/table/link/name, screenshot geometry and no page overflow."
+    },
+    "AC10": {
+      "status": "PASS",
+      "evidence": "final-focused-tests.log locale parity; browser-run-07 evidence_read_faults/completion_without_acceptance/legacy_projection",
+      "scope": "Bilingual light/dark, real formal files, controlled503/partial and schema-valid legacy/no-decision reads explicitly labeled; knowledge status component retained."
+    }
+  },
+  "known_limits": [
+    "Full knip reports existing archive/unrelated findings; no touched-file findings.",
+    "Controlled read faults/projections prove client rendering, not actual backend legacy/administrative writes.",
+    "Native installed Main and OS pointer delivery are outside this shared detail scope.",
+    "Earlier failed runs are retained and not counted as pass."
+  ],
+  "independent_review": "final-independent-check.md"
+}
