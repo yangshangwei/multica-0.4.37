@@ -2,9 +2,9 @@ import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixt
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useInfiniteQuery } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationCommentChange, prepareCollaborationDiscussion, saveCollaborationDraft } from "@multica/core/collaboration";
+import { collaborationCommentsOptions, collaborationScope, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationCommentChange, prepareCollaborationDiscussion, saveCollaborationDraft } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationCommentList, CollaborationInformationReplies } from "./comment-list";
@@ -213,6 +213,54 @@ it("keeps the author's edit after a conflict and requires an explicit new baseli
   await user.click(screen.getByRole("button", { name: "Use latest version" }));
   expect(screen.getByRole("button", { name: "Save comment" })).toBeEnabled();
   expect(screen.getByLabelText("Edit comment text")).toHaveValue("My preserved draft");
+});
+
+it("keeps a saved edit locked until its refreshed revision can seed the next edit", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  const scope = collaborationScope(actor);
+  let current = { ...comment, comment_revision: "1" };
+  let releaseRefresh!: () => void;
+  const refresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+  const revisions: string[] = [];
+  let refreshStarted = false;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("attachments")) return new Response(JSON.stringify({ issue_id: actor, attachments: [] }));
+    if (init?.method === "PATCH") {
+      const input = JSON.parse(String(init.body));
+      revisions.push(input.expected_comment_revision);
+      const matches = input.expected_comment_revision === current.comment_revision;
+      if (matches) current = { ...current, content: input.content, comment_revision: String(Number(current.comment_revision) + 1) };
+      return new Response(JSON.stringify({ status: matches ? 200 : 409, code: matches ? "comment_edited" : "stale_comment_revision",
+        request_id: new Headers(init.headers).get("Idempotency-Key"), action: "edit_comment", protocol_version: 2,
+        issue_id: actor, comment_id: commentId, comment_revision: current.comment_revision,
+        event_id: matches ? eventId : null, ...(matches ? { event_seq: current.comment_revision } : {}), targets: [] }), { status: matches ? 200 : 409 });
+    }
+    if (current.comment_revision === "2") { refreshStarted = true; await refresh; }
+    return new Response(JSON.stringify({ issue_id: actor, items: [current], next_cursor: null }));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  function Comments() {
+    const query = useInfiniteQuery(collaborationCommentsOptions(client, scope, actor));
+    return <CollaborationCommentList scope={scope} issue={issue} comments={query.data?.pages.flatMap(page => page.items) ?? []} onReply={vi.fn()} />;
+  }
+  renderWithI18n(<QueryClientProvider client={client}><Comments /></QueryClientProvider>);
+  await screen.findByText("Original comment");
+  await chooseMenuItem("Edit comment");
+  fireEvent.change(screen.getByLabelText("Edit comment text"), { target: { value: "First edit" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save comment" }));
+  await waitFor(() => expect(refreshStarted).toBe(true));
+  expect(screen.getByLabelText("Edit comment text")).toHaveValue("First edit");
+  expect(screen.getByRole("button", { name: "Save comment" })).toBeDisabled();
+  expect(revisions).toEqual(["1"]);
+  releaseRefresh();
+  await waitFor(() => expect(screen.queryByLabelText("Edit comment text")).toBeNull());
+  await chooseMenuItem("Edit comment");
+  expect(screen.getByLabelText("Edit comment text")).toHaveValue("First edit");
+  fireEvent.change(screen.getByLabelText("Edit comment text"), { target: { value: "Second edit" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save comment" }));
+  await waitFor(() => expect(screen.queryByLabelText("Edit comment text")).toBeNull());
+  expect(revisions).toEqual(["1", "2"]);
+  expect(current).toMatchObject({ comment_revision: "3", content: "Second edit" });
 });
 
 it("keeps a tombstone on one line and threads its surviving reply beneath it", async () => {

@@ -1,9 +1,9 @@
-import { invalidateCollaborationSourceViews } from "./invalidation";
+import { invalidateCollaborationSourceViews, waitForCollaborationCommentRefresh } from "./invalidation";
 import { z } from "zod";
 import type { QueryClient } from "@tanstack/react-query";
 import type { StorageAdapter } from "../types/storage";
 import { getApi } from "../api";
-import { collaborationIssueAccessDenied, collaborationKeys, CollaborationUnavailableError, isCollaborationDenied, protectCollaborationRead, type CollaborationScope } from "./access";
+import { collaborationAccessEpoch, collaborationIssueAccessDenied, collaborationKeys, CollaborationUnavailableError, isCollaborationDenied, isCollaborationScopeCurrent, protectCollaborationRead, type CollaborationScope } from "./access";
 import { clearCollaborationDrafts, readCollaborationDrafts, removeCollaborationDraft, saveCollaborationDraft, type CollaborationDraft } from "./draft";
 import { matchesCollaborationCommentAttachments, type CollaborationComment, type CollaborationCommentReceipt } from "./content-schema";
 import { collaborationAttachmentIds } from "./attachment-schema";
@@ -41,6 +41,7 @@ export async function executeCollaborationCommentChange(client: QueryClient, sco
   if (draft.scope.server !== scope.server || draft.scope.userId !== scope.userId) throw new CollaborationUnavailableError();
   const oversized = data.action === "edit" && !collaborationCommentWithinByteLimit(data.input.content);
   const denied = collaborationIssueAccessDenied(client, scope, draft.scope.issueId);
+  const epoch = collaborationAccessEpoch(client, scope, draft.scope.issueId);
   if (oversized && !(recovery && denied)) {
     const saved = readCollaborationDrafts(draft.scope, storage).find((item) => item.requestId === draft.requestId);
     if (!saved || JSON.stringify(parseCollaborationCommentChangeDraft(saved)) !== JSON.stringify(data)) throw new RangeError("Comment exceeds its UTF-8 byte limit");
@@ -71,6 +72,12 @@ export async function executeCollaborationCommentChange(client: QueryClient, sco
     if (!denied) {
       invalidateCollaborationSourceViews(client, scope, draft.scope.issueId);
       void client.invalidateQueries({ queryKey: collaborationKeys.issue(scope, draft.scope.issueId) });
+      // The next editor captures its revision from either a loaded page or an
+      // individually restored comment. Keep it locked until that read settles.
+      await waitForCollaborationCommentRefresh(client, scope, draft.scope.issueId, data.commentId);
+      if (!isCollaborationScopeCurrent(scope) || collaborationAccessEpoch(client, scope, draft.scope.issueId) !== epoch) {
+        throw new DOMException("Collaboration access changed", "AbortError");
+      }
     }
     return receipt;
   } catch (error) { if (isCollaborationDenied(error)) clearCollaborationDrafts(storage, draft.scope); throw error; }

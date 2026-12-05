@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { withHumanDeliveryContract } from "./test-server";
 import { afterEach, expect, it, vi } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
-import { collaborationIssueAccessDenied, collaborationScope } from "./access";
+import { collaborationIssueAccessDenied, collaborationKeys, collaborationScope, clearCollaborationAccess } from "./access";
 import { parseCollaborationComment } from "./content-schema";
 import { parseCollaborationIssue } from "./schema";
 import { collaborationIssueFixture } from "./test-fixtures";
@@ -23,6 +23,66 @@ const issue = parseCollaborationIssue(collaborationIssueFixture)!;
 const comment = parseCollaborationComment({ id: commentId, issue_id: actor, author_type: "member", author: issue.creator, content: "Original", type: "comment", parent_id: null,
   comment_revision: "9007199254740993", attachment_ids: [requestId], created_at: timestamp, updated_at: timestamp, deleted_at: null, resolved_at: null, resolved_by: null, can_edit: true, can_resolve: true, reactions: [] })!;
 afterEach(() => { client.clear(); values.clear(); vi.unstubAllGlobals(); });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+it.each(["comments", "comment"] as const)("waits for the current %s read even when realtime restarts it before allowing another edit", async kind => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  const scope = collaborationScope(actor);
+  const queryKey = [...collaborationKeys.issue(scope, issue.id), kind, kind === "comment" ? commentId : { limit: 50, maxBytes: 65536 }];
+  const reads = Array.from({ length: 3 }, () => deferred<typeof comment>());
+  const read = vi.fn().mockImplementationOnce(() => reads[0]!.promise).mockImplementationOnce(() => reads[1]!.promise).mockImplementationOnce(() => reads[2]!.promise);
+  const observer = new QueryObserver(client, { queryKey, queryFn: read, initialData: comment, refetchOnMount: false, retry: false });
+  const unsubscribe = observer.subscribe(() => undefined);
+  const receipt = { status: 200, code: "comment_edited", protocol_version: 2, request_id: requestId, action: "edit_comment", issue_id: actor,
+    comment_id: commentId, comment_revision: "9007199254740994", event_id: requestId, event_seq: "1", targets: [] };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(receipt)))));
+  const draft = prepareCollaborationCommentChange(scope, issue, comment, requestId, { action: "edit", content: "Changed" });
+  let settled = false;
+  const result = executeCollaborationCommentChange(client, scope, draft, false, storage).finally(() => { settled = true; });
+  try {
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(settled).toBe(false);
+    for (let count = 2; count <= 3; count += 1) {
+      void client.invalidateQueries({ queryKey });
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(count));
+      expect(settled).toBe(false);
+    }
+    const updated = { ...comment, content: "Changed", comment_revision: receipt.comment_revision };
+    reads[2]!.resolve(updated);
+    await expect(result).resolves.toMatchObject(receipt);
+    expect(client.getQueryData(queryKey)).toEqual(updated);
+    const next = prepareCollaborationCommentChange(scope, issue, client.getQueryData<typeof comment>(queryKey)!, actor, { action: "edit", content: "Again" });
+    expect(next.payload).toMatchObject({ input: { expected_comment_revision: receipt.comment_revision } });
+  } finally {
+    reads.forEach(read => read.resolve(comment));
+    unsubscribe();
+  }
+});
+
+it("fences a successful comment change if access is revoked while its refresh is pending", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  const scope = collaborationScope(actor);
+  const queryKey = [...collaborationKeys.issue(scope, issue.id), "comment", commentId];
+  const refresh = deferred<typeof comment>();
+  const observer = new QueryObserver(client, { queryKey, queryFn: () => refresh.promise, initialData: comment, refetchOnMount: false, retry: false });
+  const unsubscribe = observer.subscribe(() => undefined);
+  const receipt = { status: 200, code: "comment_edited", protocol_version: 2, request_id: requestId, action: "edit_comment", issue_id: actor,
+    comment_id: commentId, comment_revision: "9007199254740994", event_id: requestId, event_seq: "1", targets: [] };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(receipt)))));
+  const draft = prepareCollaborationCommentChange(scope, issue, comment, requestId, { action: "edit", content: "Changed" });
+  const result = executeCollaborationCommentChange(client, scope, draft, false, storage);
+  await vi.waitFor(() => expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching"));
+  clearCollaborationAccess(client, scope, issue.id);
+  refresh.resolve(comment);
+  await expect(result).rejects.toMatchObject({ name: "AbortError" });
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  unsubscribe();
+});
 
 it("uses a stable reply parent without turning that parent into an AI target", () => {
   setApiInstance(new ApiClient("https://comments.example"));

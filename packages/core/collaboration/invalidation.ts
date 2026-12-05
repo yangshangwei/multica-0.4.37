@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 import { issueKeys } from "../issues/queries";
 import { projectKeys } from "../projects/queries";
 import { collaborationKeys, isCollaborationScopeCurrent, type CollaborationScope } from "./access";
@@ -38,8 +38,18 @@ export function invalidateSourceIssueViews(client: QueryClient, workspaceId?: st
  */
 export async function waitForCollaborationIssueRefresh(client: QueryClient, scope: CollaborationScope, issueId: string): Promise<void> {
   const queryKey = collaborationKeys.issue(scope, issueId);
+  await waitForQueryRefresh(client, client.getQueryCache().find({ queryKey, exact: true }));
+}
+
+/** Both loaded pages and individually restored comments can seed an edit. */
+export async function waitForCollaborationCommentRefresh(client: QueryClient, scope: CollaborationScope, issueId: string, commentId: string): Promise<void> {
+  const queries = client.getQueryCache().findAll({ queryKey: collaborationKeys.issue(scope, issueId),
+    predicate: query => query.queryKey[5] === "comments" || query.queryKey[5] === "comment" && query.queryKey[6] === commentId && query.queryKey.length === 7 });
+  await Promise.all(queries.map(query => waitForQueryRefresh(client, query)));
+}
+
+async function waitForQueryRefresh(client: QueryClient, query: Query | undefined): Promise<void> {
   const cache = client.getQueryCache();
-  const query = cache.find({ queryKey, exact: true });
   let seen: Promise<unknown> | undefined;
   while (query && cache.get(query.queryHash) === query && query.state.fetchStatus === "fetching" && query.promise && query.promise !== seen) {
     seen = query.promise;
