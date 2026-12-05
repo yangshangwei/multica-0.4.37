@@ -1267,3 +1267,39 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Status
 
 [OK] **Completed**
+
+
+## Session 219: 协作详情方案 A：结果优先与验收阅读优化
+<!-- trellis-session: v=2 fp=2e71bb380463571e -->
+
+**Date**: 2026-12-06
+**Task**: 协作详情方案 A：结果优先与验收阅读优化
+**Branch**: `codex/collaboration-detail-result-first`
+
+### Summary
+
+完成原任务 W1–W6，保留单 owner 布局与实时权限，真实 Web/Electron 验收通过，修复恢复入口迁移后的焦点丢失。
+
+### Main Changes
+
+- 共享详情阶段化阅读顺序、当前/最近交付及按需历史
+- 验收操作布局槽位与仅丢失焦点时恢复
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1095dc7ff6` | feat(collaboration): keep review decisions beside their exact delivery |
+
+### Testing
+
+- [OK] 最终重点177项通过；生产Web/Electron旅程2项和导航2项通过，零跳过
+- [OK] 适用lint/typecheck15任务通过；既有knip问题单独记录
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 本地分支已交付，未推送或合并；证据与限制见归档任务delivery-report.md
