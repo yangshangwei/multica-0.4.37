@@ -5,6 +5,14 @@ description: Hand work to another person, develop with your own Agent, and submi
 
 Collaboration keeps one issue, one current handler, and a shared history of discussion, handoffs, results and acceptance decisions. Participants can access that issue without joining its source workspace.
 
+## Open and create collaboration
+
+In full navigation, expand **Collaboration** to open **Current handling** or **Participating**. In simple navigation, find them in **More**, or pin **Collaboration** to your favorites. **Current handling** shows work you need to handle; **Participating** also keeps work you have handed to someone else. List search covers loaded issues, so use **Load more** to include earlier items.
+
+To create an issue, use the plus button beside the collaboration group or choose **Start collaboration** in **More**. Select a source workspace, describe the work and acceptance conditions, choose a recipient or yourself, and confirm creation. Creating collaboration does not require an Agent or runtime. Accounts with no workspace membership can still access issues shared with them, but need a permitted source workspace to create new ones.
+
+**Collaboration notifications** opens the exact issue, comment or information exchange. Reading or archiving a notification does not return responsibility or accept a delivery. Workspace [inbox notifications](/inbox) remain separate.
+
 ## Dispatch an existing issue
 
 On an unfinished ordinary issue, open its actions menu and choose **Convert and dispatch**. In triage, choose **Accept and dispatch as collaboration** and review the acceptance fields, including an optional iteration. Select the recipient, prepare the shared materials, review the description, historical comments and all attachments, then confirm dispatch.
@@ -21,7 +29,29 @@ An older server without conversion support retains ordinary issue actions. Ask t
 
 ## Handle and transfer work
 
-Open **Current work** or **Participating** in the collaboration area. The current handler can work manually, request information or transfer responsibility to another person. Each transfer keeps the same collaboration issue. The original initiator reviews the final result directly, even after several transfers.
+Open **Current handling** or **Participating** in the collaboration area. The current handler can work manually, request information or transfer responsibility to another person. Each transfer keeps the same collaboration issue. The original initiator reviews the final result directly, even after several transfers.
+
+### Request information and hand work back
+
+1. Choose **Request information**, select a recipient and describe what is missing. Add an expected reply time if needed; projects that require complete unblock details also ask for a reason, condition and expected resolution time.
+2. Choose **Send information request**. The recipient handles this information request while existing delivery results remain intact.
+3. The recipient chooses **View Q&A** from the task's **Your reply is needed** notice. The discussion area separates **Information** from **General discussion**, keeping each question and its replies together.
+4. Choose **Reply** under that question to clarify it. A discussion reply does not hand the issue back.
+5. When the information is ready, choose **Submit information and return to [requester]**, enter the final response and confirm **Submit information**. Responsibility returns to that request's author, with the previous issue status restored or the displayed fallback applied.
+
+**View reply** and notifications return to the corresponding exchange. **View this round’s handoff** shows the request, formal response and unblock details. Load earlier Q&A or discussion before concluding that no reply exists. If the information chain needs repair, use the permitted **Repair information block** action first, then send a new request if information is still needed.
+
+### Manage participants
+
+Open **Participants** beside the current handler to see the creator, handler and other participants. Expand **My key permissions** to check your available actions. Refresh a stale list before managing it.
+
+The initiator or current handler can choose **Add participant**. The initiator can open a person's actions menu and confirm removal; removing the current handler returns handling to the initiator. Removal revokes issue participation, while independent source-workspace permissions may still allow that person to read and discuss the issue.
+
+### Read activity and discussion
+
+In **Issue resources → Activity**, review records grouped by local date. Filter by **All**, **Handoffs**, **Status** or **Discussion**, and switch between **Newest first** and **Oldest first**. Handoffs retain their original notes, and **Open comment** returns to the corresponding comment. Filters and ordering apply only to loaded records; choose **Load more** for earlier history.
+
+The information handoff history is available below the activity list. A completed status alone does not establish formal acceptance: check the delivery result and decision. In discussion, type `@` or choose **Mention** to select participants; `@all` mentions all participants without transferring responsibility.
 
 ## Develop with your own Agent
 
@@ -52,3 +82,9 @@ Submitting again creates another delivery version. Previous results and the reas
 You can still deliver manually if the development issue was deleted, its workspace is unavailable or no Agent is callable. Restoring workspace access makes the existing association usable again. Replacing the associated development issue is not supported.
 
 Servers without this feature retain the existing manual workflow. Servers that also lack the human delivery contract keep collaboration read-only and preserve drafts until an upgrade.
+
+## Share files and recover uncertain results
+
+Each draft supports up to **32 files**, with a **100 MiB** limit per file. Uploaded draft files remain private until you submit the operation with those files selected. Uncheck a file to leave it out of this submission, or use its delete button to remove an undelivered draft file. Files already delivered to an issue remain available even if a comment or its attachment reference is removed.
+
+If an upload times out, use **Check upload** or retry with the same unchanged file. If deletion is unconfirmed, finish **Retry deletion** before submitting the draft. For an uncertain issue action, use **Check original result** before retrying; closing a dialog does not cancel an operation already submitted to the server.

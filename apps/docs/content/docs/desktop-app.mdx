@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-description: Install Multica Desktop, use desktop tabs and the built-in daemon, and connect to a self-hosted instance.
+description: Install Multica Desktop, use tabs and appearance skins, manage the built-in daemon, and connect to a self-hosted instance.
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
@@ -46,9 +46,29 @@ Logging out clears every tab saved on the machine, so the next person to sign in
 
 ### Workspaces and collaboration
 
-The left sidebar lists **Collaboration** above **Workspaces**. Click the Collaboration heading or workspace name to resume its last location. The menu beside the workspace name switches workspaces. Collaboration keeps a separate account tab, independent of workspace tab groups, and remains available with no workspaces.
+The top of the sidebar shows the current workspace; use its switcher to enter another workspace. In full navigation, expand **Collaboration** to open **Current handling**, **Participating**, or **Collaboration notifications**, and use **Resume last view** to return to the previous collaboration page. In simple navigation, open the issue lists from **Collaboration** or **More**; **Collaboration notifications** keeps its own entry. Collaboration uses a separate account tab, independent of workspace tab groups.
 
-The **New** menu opens the existing ordinary or collaboration issue form. **Work** starts expanded; **AI Team** and **Resources & connections** start collapsed. Manual choices are remembered, and entering a child page reveals its group. In a narrow window, use the top-left sidebar button to open navigation.
+Use **New Issue** for ordinary issues. Start a collaboration with the **+** beside the Collaboration group, or **Start collaboration** in its navigation panel. See [workspace navigation](/workspaces#find-everyday-actions) for full and simple modes, favorites, and sidebar width.
+
+After sign-in and any required account setup, you can open an authorized collaboration issue even if you have no workspaces. This does not make you a member of its source workspace or grant access to all of that workspace's data. Creating a collaboration issue still requires a source workspace you belong to; see [Collaboration](/collaboration).
+
+## Appearance and skins
+
+Open **Settings → Appearance** to choose a **Color mode** and **Skin** independently. With a workspace selected, `⌘,` on macOS or `Ctrl+,` on Windows / Linux opens the Settings tab; repeating the shortcut returns to the existing tab.
+
+1. Choose Light, Dark, or System under **Color mode**.
+2. Select a skin card. Every skin supports light and dark mode; changing the color mode keeps your skin selection.
+3. Wait for the save to finish. The appearance applies to all windows of this Desktop app and is retained after restarting.
+
+| Skin | Appearance |
+| --- | --- |
+| **Graphite** | Cool gray and charcoal; the default skin |
+| **Paper** | Warm paper tones with terracotta accents |
+| **Grove** | Natural greens and a forest sidebar |
+| **Nord** | Blue gray, mist white, and ice blue |
+| **Glass** | Translucent title bar and sidebar within the app, with opaque content |
+
+Skins are local Desktop preferences and do not change the web app or other computers. Glass does not show your desktop wallpaper through the window; reduced transparency uses solid surfaces. If a skin cannot be saved, select it again to retry.
 
 ## Built-in daemon
 
