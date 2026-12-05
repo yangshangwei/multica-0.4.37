@@ -157,7 +157,15 @@ export function CollaborationParticipants({ scope, issue, locked, embedded = fal
       <SheetContent id={contentId} side="bottom" showCloseButton={false} showMaximizeButton={false} aria-describedby={undefined} initialFocus={() => heading.current} finalFocus={finalFocus} style={{ WebkitAppRegion: "no-drag" } as CSSProperties} className="max-h-[80dvh] gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! motion-reduce:transition-none!">
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3"><SheetTitle ref={heading} tabIndex={-1} className="outline-none">{titleContent}</SheetTitle>{controls}</div>{body}
       </SheetContent>
-    </Sheet> : <Popover open={expanded} onOpenChange={setOpen} onOpenChangeComplete={closed}>
+    </Sheet> : <Popover open={expanded} onOpenChange={(value, details) => {
+      // This external anchor owns its toggle. Let its click close the roster
+      // once instead of outside-press closing first and the click reopening it.
+      if (!value && details.reason === "outside-press" && details.event.target instanceof Node && trigger.current?.contains(details.event.target)) {
+        details.cancel();
+        return;
+      }
+      setOpen(value);
+    }} onOpenChangeComplete={closed}>
       <PopoverContent id={contentId} anchor={trigger} align="end" sideOffset={8} aria-describedby={undefined} initialFocus={() => heading.current} finalFocus={finalFocus} style={{ WebkitAppRegion: "no-drag" } as CSSProperties} className="max-h-[min(32.5rem,var(--available-height))] w-[25rem] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 motion-reduce:animate-none! motion-reduce:transition-none!">
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3"><PopoverTitle ref={heading} tabIndex={-1} className="outline-none">{titleContent}</PopoverTitle>{controls}</div>{body}
       </PopoverContent>
