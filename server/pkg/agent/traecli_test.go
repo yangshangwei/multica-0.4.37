@@ -168,7 +168,10 @@ func TestTraecliBlockedArgsFiltering(t *testing.T) {
 		for range session.Messages {
 		}
 	}()
-	<-session.Result
+	result := <-session.Result
+	if result.Status != "completed" {
+		t.Fatalf("argument fixture did not complete: status=%q error=%q", result.Status, result.Error)
+	}
 
 	raw, err := os.ReadFile(argsFile)
 	if err != nil {

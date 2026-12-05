@@ -116,21 +116,23 @@ func TestScheduledWritersRetainExistingIdentityAndReadState(t *testing.T) {
 
 func (f stateFixture) snooze(t *testing.T, item db.InboxItem) State {
 	t.Helper()
-	tx, err := f.pool.Begin(context.Background())
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	tx, err := f.pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
-	state, err := Lock(context.Background(), tx, ForItem(item))
+	state, err := Lock(ctx, tx, ForItem(item))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Keep submicrosecond input even on hosts whose clock only reports microseconds.
 	until := time.Now().Add(time.Hour).Truncate(time.Microsecond).Add(789 * time.Nanosecond)
-	if err = Snooze(context.Background(), tx, &state, until, state.Revision); err != nil {
+	if err = Snooze(ctx, tx, &state, until, state.Revision); err != nil {
 		t.Fatal(err)
 	}
-	if err = tx.Commit(context.Background()); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return state
@@ -459,7 +461,9 @@ func TestSourceTransactionBeforeSnoozeCommitRemainsNew(t *testing.T) {
 	for _, kind := range []string{"comment", "failure"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newStateFixture(t)
-			seed, err := Deliver(context.Background(), f.pool, f.params("status_changed", []byte(`{}`)))
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			seed, err := Deliver(ctx, f.pool, f.params("status_changed", []byte(`{}`)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -469,16 +473,25 @@ func TestSourceTransactionBeforeSnoozeCommitRemainsNew(t *testing.T) {
 				agent := f.fx.Agent(t, "Uncommitted failure source", runtime)
 				taskID = f.fx.Task(t, agent, testutil.Cols{"issue_id": f.issue, "status": "running", "runtime_id": runtime})
 			}
-			sourceTx, err := f.pool.Begin(context.Background())
+			sourceTx, err := f.pool.Begin(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer sourceTx.Rollback(context.Background())
+			var sourceStarted time.Time
+			if err = sourceTx.QueryRow(ctx, "SELECT transaction_timestamp()").Scan(&sourceStarted); err != nil {
+				t.Fatal(err)
+			}
 			q := db.New(sourceTx)
 			params := f.params("mentioned", nil)
 			var occurredAt pgtype.Timestamptz
+			var state State
 			if kind == "comment" {
-				created, err := q.CreateComment(context.Background(), db.CreateCommentParams{ID: dbid.NewV7(), IssueID: params.IssueID, WorkspaceID: params.WorkspaceID, AuthorType: "member", AuthorID: params.RecipientID, Content: "Mention persisted after snooze", Type: "comment"})
+				// CreateComment retains a conflicting issue lock until commit,
+				// so snooze must commit before the write. The source transaction
+				// still predates snooze and retains its earlier timestamp.
+				state = f.snooze(t, seed.Item)
+				created, err := q.CreateComment(ctx, db.CreateCommentParams{ID: dbid.NewV7(), IssueID: params.IssueID, WorkspaceID: params.WorkspaceID, AuthorType: "member", AuthorID: params.RecipientID, Content: "Mention persisted after snooze", Type: "comment"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -487,21 +500,23 @@ func TestSourceTransactionBeforeSnoozeCommitRemainsNew(t *testing.T) {
 				params.Details = []byte(`{"mention_scope":"member","comment_id":"` + util.UUIDToString(created.ID) + `"}`)
 			} else {
 				id := util.MustParseUUID(taskID)
-				failed, err := q.FailAgentTask(context.Background(), db.FailAgentTaskParams{ID: id, Error: pgtype.Text{String: "source transaction", Valid: true}})
+				failed, err := q.FailAgentTask(ctx, db.FailAgentTaskParams{ID: id, Error: pgtype.Text{String: "source transaction", Valid: true}})
 				if err != nil {
 					t.Fatal(err)
 				}
 				occurredAt = failed.CompletedAt
 				params = f.params("task_failed", []byte(`{"task_id":"`+taskID+`"}`))
+				// Task failure does not acquire that issue lock. Keep its write
+				// uncommitted while snooze records the visible source watermark.
+				state = f.snooze(t, seed.Item)
 			}
-			state := f.snooze(t, seed.Item)
-			if !occurredAt.Valid || !occurredAt.Time.Before(state.SnoozedAt.Time) {
+			if !occurredAt.Valid || !occurredAt.Time.Equal(sourceStarted) || !occurredAt.Time.Before(state.SnoozedAt.Time) {
 				t.Fatal("source fixture did not retain the earlier transaction-start timestamp")
 			}
-			if err = sourceTx.Commit(context.Background()); err != nil {
+			if err = sourceTx.Commit(ctx); err != nil {
 				t.Fatal(err)
 			}
-			out, err := Deliver(context.Background(), f.pool, params)
+			out, err := Deliver(ctx, f.pool, params)
 			if err != nil || !out.Created || out.State.SnoozedUntil.Valid {
 				t.Fatalf("source committed after snooze was misclassified as historical: %+v err=%v", out, err)
 			}
