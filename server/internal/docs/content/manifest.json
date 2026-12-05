@@ -212,7 +212,7 @@
         {
           "slug": "desktop-app",
           "title": "桌面应用",
-          "description": "安装 Multica Desktop，使用桌面标签页和内置守护进程，并连接自托管实例。"
+          "description": "安装 Multica Desktop，切换标签页和外观皮肤，管理内置守护进程并连接自托管实例。"
         }
       ]
     },

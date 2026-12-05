@@ -1,11 +1,11 @@
 ---
 title: Workspaces
-description: A workspace is the boundary that keeps teams, work, and agent configuration isolated from each other.
+description: Manage team work and configuration within a workspace, and share individual issues explicitly for collaboration.
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-A workspace is Multica's top-level boundary. Members, issues, projects, agents, skills, and task history all belong to one workspace and are fully isolated from every other.
+A workspace owns its members, issues, projects, agents, skills, and task history. For cross-workspace work, explicitly share an issue through [Collaboration](/collaboration). Participants receive access to that issue without becoming members of its source workspace.
 
 ## What a workspace contains
 
@@ -17,6 +17,39 @@ A workspace is Multica's top-level boundary. Members, issues, projects, agents, 
 | **Shared settings** | Context, labels, custom properties, integrations |
 
 **Context** is provided to every agent in the workspace — the place for team background, product conventions, and long-lived requirements. One-off task requirements belong in the corresponding issue.
+
+## Find everyday actions
+
+The top of the sidebar shows the current workspace. Use the switcher beside its name to choose another workspace. **New Issue** creates an ordinary issue in the selected workspace; **AI Chat** opens conversations with agents. Inbox, My Issues, projects, and other workspace destinations follow the selected workspace.
+
+Cross-workspace work lives under **Collaboration**. In full navigation, expand the group to open **Current handling**, **Participating**, and **Collaboration notifications**, or use the **+** beside the group to start a collaboration. In simple navigation, **Collaboration** opens its issue destinations and creation action; these are also available in **More**. **Collaboration notifications** keeps a separate entry. See [Collaboration](/collaboration).
+
+### Choose a navigation mode
+
+Click your avatar or name at the bottom of the sidebar and choose a **Navigation mode**:
+
+| Mode | How it works |
+| --- | --- |
+| **Full** (default) | Shows all available navigation groups. Work starts expanded; AI Team, Collaboration, and Resources & connections start collapsed. Visiting a page reveals its group |
+| **Simple** | Shows favorites, with the remaining features available under **More**. The defaults are AI Chat, My Issues, Projects, Agents, and Collaboration |
+
+The same control is available under **Settings → Preferences**. Changing modes rearranges navigation; it does not move issues or change access.
+
+### Customize favorites
+
+1. Switch to **Simple** navigation and open **More**.
+2. Use **Search features** or browse the groups to find a feature.
+3. Click its pin button to add or remove it from favorites. The panel stays open for further changes; clicking the feature's name opens its page.
+
+For a complete checklist, use **Edit simple navigation** in the avatar menu, or **Customize navigation** under **Settings → Preferences**. Changes apply immediately. **Reset favorites** restores the defaults; **My Issues** always stays included.
+
+Navigation mode and favorites are saved locally for each server and account. They follow that account when switching workspaces in the same client, but do not sync to another computer or between a browser and Desktop. Pinning does not enable a feature that the current workspace does not support; its saved selection remains available in workspaces that do.
+
+### Adjust the sidebar
+
+In a wide window, drag the sidebar's right edge or open **Help → Sidebar width** and choose 200, 256, 300, or 360 pixels. Choosing a width expands the sidebar; use the sidebar toggle to collapse it to icons. Width is saved locally in the current client.
+
+For keyboard adjustment, Tab to the width separator and use the arrow keys; Home and End select the minimum and maximum widths. Narrow windows use the sidebar button to open navigation as a panel and do not show the width menu. When full navigation is collapsed to icons, use **More navigation** to reach the other destinations.
 
 ## Create a workspace
 
@@ -48,7 +81,7 @@ The last `owner` cannot leave; promote another member to `owner` first.
 
 ## Delete a workspace
 
-Only an `owner` can delete a workspace. Deletion permanently removes all of its work, members, agent configuration, and task history, and cannot be undone. If you are only stepping away for a while, leave instead of deleting.
+Only an owner can delete a workspace. The system refuses deletion while retained collaboration records depend on it. When deletion is allowed, it permanently removes the workspace's work, members, agent configuration, and task history and cannot be undone. If you are only stepping away for a while, leave instead of deleting.
 
 ## Next steps
 
