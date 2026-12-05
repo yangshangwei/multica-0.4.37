@@ -149,6 +149,17 @@ policy/role/request/schema/enforcement/concurrent-CAS/writer controls; the
 focused normal/race union has40 named tests. These are scoped policy checks,
 not full S2 acceptance.
 
+The immutable-recovery matrix requires stable PR facts. PostgreSQL VACUUM or
+ANALYZE takes `SHARE UPDATE EXCLUSIVE`, which conflicts with the observer's
+four-table `SHARE MODE NOWAIT` fence even without a business writer. In that
+matrix only, acquire the same four-table SHARE fence in a separate bounded
+fixture transaction before the single API call, then release it before the
+next fixture mutation. Do not retry the request, disable autovacuum, or alter
+the production NOWAIT contract. The maintenance regression must prove an actual
+maintenance-mode lock yields409/no evaluation, witness the fixture guard waiting
+on its exact backend PID, and verify one request succeeds after release. Join
+the owned goroutine before releasing its connection on every failure path.
+
 ## 7. Wrong versus correct
 
 Wrong: gate one done writer and call this a global gate, or return an old pass
