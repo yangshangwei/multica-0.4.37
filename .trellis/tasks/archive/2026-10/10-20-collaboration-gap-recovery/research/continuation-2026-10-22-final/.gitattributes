@@ -1,3 +1,0 @@
-# Raw command output retains exact bytes and hashes, including tool padding.
-*.stdout -whitespace
-*.stderr -whitespace

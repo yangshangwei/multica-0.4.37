@@ -1,2 +1,0 @@
-{"file":".trellis/spec/desktop/frontend/close-behavior.md","reason":"Current close, tray, prompt and persistence contract supersedes the original design sketches."}
-{"file":".trellis/spec/desktop/frontend/intranet-updates.md","reason":"Preserve artifact bytes, metadata integrity and isolated update storage."}

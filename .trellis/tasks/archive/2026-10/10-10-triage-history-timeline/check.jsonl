@@ -1,5 +1,0 @@
-{"file":".trellis/spec/views/frontend/component-guidelines.md","reason":"Shared UI and applied-query feedback contracts"}
-{"file":".trellis/spec/views/frontend/quality-guidelines.md","reason":"Verification and meaningful regression coverage"}
-{"file":".trellis/spec/views/frontend/desktop-core-accessibility.md","reason":"Triage navigation, focus and responsive regressions"}
-{"file":".trellis/spec/server/triage.md","reason":"History retains immutable audit facts and identity"}
-{"file":".trellis/tasks/archive/2026-10/10-10-triage-history-timeline/research/context.md","reason":"Accepted scope, existing tests and environment limits"}

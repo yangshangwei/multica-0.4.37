@@ -1,3 +1,0 @@
-{"file":".trellis/spec/server/offline-delivery.md","reason":"Offline package configuration, overlays, retained data and upgrade acceptance"}
-{"file":".trellis/spec/guides/changelog-release-flow.md","reason":"Immutable source identity, local unreleased feeds and exact packaged guide bytes"}
-{"file":".trellis/spec/desktop/frontend/intranet-updates.md","reason":"Accepted Windows artifact identity, metadata and installation verification"}

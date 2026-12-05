@@ -1,2 +1,0 @@
-{"file":".trellis/spec/desktop/frontend/close-behavior.md","reason":"Check lifecycle invariants and avoid claiming simulated platform coverage as native acceptance."}
-{"file":".trellis/spec/desktop/frontend/intranet-updates.md","reason":"Check package provenance, update metadata and download verification."}

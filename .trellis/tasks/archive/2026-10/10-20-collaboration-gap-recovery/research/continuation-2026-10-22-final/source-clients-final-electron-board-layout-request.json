@@ -1,9 +1,0 @@
-{
-  "before": 99,
-  "after": 201,
-  "request": {
-    "position": 201,
-    "expected_revision": 7
-  },
-  "workflow_unchanged": true
-}
