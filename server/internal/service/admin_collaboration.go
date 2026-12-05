@@ -178,7 +178,7 @@ func (s *AdminCollaborationService) ChangeLifecycle(ctx context.Context, p Admin
 	if err != nil {
 		return out, err
 	}
-	creator := t.users[t.access.Issue.CreatorID]
+	creator := t.users[t.access.InitiatorUserID]
 	if !adminCollaborationAccountDisabled(creator.ID, creator.Email, creator.DisabledAt) {
 		return out, platformError(409, "creator_not_disabled", "Only a disabled creator permits lifecycle administration")
 	}
@@ -386,10 +386,10 @@ func (s *AdminCollaborationService) lockLifecycle(ctx context.Context, tx pgx.Tx
 	if err != nil {
 		return nil, err
 	}
-	if current.SourceWorkspaceID != issue.WorkspaceID || current.CreatorUserID != issue.CreatorID || current.HandlerUserID != issue.AssigneeID || current.SessionID != t.session.ID {
+	if current.SourceWorkspaceID != issue.WorkspaceID || current.CreatorUserID != state.InitiatorUserID || current.HandlerUserID != issue.AssigneeID || current.SessionID != t.session.ID {
 		return nil, platformError(503, "admin_unavailable", "The collaboration identity is unavailable")
 	}
-	t.access = CollaborationIssueAccess{Issue: issue, Revision: state.Revision, LifecycleEpoch: state.LifecycleEpoch,
+	t.access = CollaborationIssueAccess{Issue: issue, InitiatorUserID: state.InitiatorUserID, Revision: state.Revision, LifecycleEpoch: state.LifecycleEpoch,
 		AuthorityEpoch: state.AuthorityEpoch, EventSequence: t.session.EventSeq, SessionID: t.session.ID, QueueState: t.session.QueueState,
 		ControlVersion: t.session.ControlVersion, StatusCategory: current.StatusCategory, InformationRequestID: state.ActiveInformationRequestID}
 	return t, nil
@@ -438,7 +438,7 @@ type adminCollaborationAuditState struct {
 
 func adminCollaborationAuditStateFor(t *collaborationWorkflowTx) adminCollaborationAuditState {
 	return adminCollaborationAuditState{IssueID: t.access.Issue.ID, SourceWorkspaceID: t.access.Issue.WorkspaceID,
-		CreatorUserID: t.access.Issue.CreatorID, HandlerUserID: t.access.Issue.AssigneeID, Status: t.access.Issue.Status,
+		CreatorUserID: t.access.InitiatorUserID, HandlerUserID: t.access.Issue.AssigneeID, Status: t.access.Issue.Status,
 		CollaborationRevision: t.access.Revision, LifecycleEpoch: t.access.LifecycleEpoch,
 		QueueState: t.session.QueueState, ControlVersion: t.session.ControlVersion}
 }

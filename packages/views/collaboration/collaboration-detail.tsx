@@ -2,8 +2,8 @@ import { PersonalWorkIssueEntry } from "./personal-work-issue";
 import { personalWorkDraftRevision, subscribePersonalWorkDrafts, readPersonalWorkTransfers } from "@multica/core/collaboration";
 import type { PersonalWorkResult } from "./personal-work-merge";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { collaborationCommentsOptions, collaborationCommentOptions, collaborationIssueAccessDenied, deriveCollaborationCommentThreads, deriveCollaborationDetailState, isCollaborationDenied, useCollaborationIssue, type CollaborationComment, type CollaborationScope } from "@multica/core/collaboration";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { collaborationCommentsOptions, collaborationCommentOptions, parseCollaborationCommentChangeDraft, parseCollaborationDiscussionDraft, useCollaborationPendingDrafts, collaborationIssueAccessDenied, deriveCollaborationCommentThreads, deriveCollaborationDetailState, isCollaborationDenied, useCollaborationIssue, type CollaborationComment, type CollaborationScope } from "@multica/core/collaboration";
 import { accountPath, type AccountDestination } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import { copyText } from "@multica/ui/lib/clipboard";
@@ -19,7 +19,7 @@ import { CollaborationCommentList } from "./comment-list";
 import { CollaborationIssueReactions } from "./discussion-actions";
 import { CollaborationDetailAuxiliary, type CollaborationDetailAuxiliaryHandle } from "./detail-auxiliary";
 import { CollaborationDeliveryPanel } from "./delivery-panel";
-import { CollaborationInformationPanel } from "./information-panel";
+import { CollaborationInformationDiscussion } from "./information-discussion";
 import { useRestoredScrollRef } from "../platform";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { useNavigation } from "../navigation";
@@ -38,12 +38,25 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const client = useQueryClient();
   const issueId = destination.issueId!;
   const identity = `${scope.apiScope}:${scope.userId}:${issueId}`;
+  const discussionIntent = `${identity}:${navigation.navigationKey ?? 0}`;
+  const [discussionFilter, setDiscussionFilter] = useState({ intent: discussionIntent, value: "all" });
+  const visibleDiscussion = discussionFilter.intent === discussionIntent ? discussionFilter.value : "all";
   const query = useCollaborationIssue(scope, issueId);
   const comments = useInfiniteQuery({ ...collaborationCommentsOptions(client, scope, issueId), enabled: query.data?.capabilities.read === true });
   const linkedComment = useQuery({ ...collaborationCommentOptions(client, scope, issueId, destination.commentId ?? ""),
     enabled: query.data?.capabilities.read === true && destination.commentId !== null && !comments.data?.pages.some((page) => page.items.some((comment) => comment.id === destination.commentId)) });
+  const pendingComments = useCollaborationPendingDrafts({ ...scope, issueId });
+  const pendingCommentIds = [...new Set([...pendingComments.commentChanges.map(draft => parseCollaborationCommentChangeDraft(draft).commentId),
+    ...pendingComments.discussion.flatMap(draft => { const id = parseCollaborationDiscussionDraft(draft).commentId; return id ? [id] : []; })])];
+  const [restoredComments, setRestoredComments] = useState({ identity, ids: pendingCommentIds });
+  if (restoredComments.identity !== identity) setRestoredComments({ identity, ids: pendingCommentIds });
+  else if (pendingCommentIds.some(id => !restoredComments.ids.includes(id))) setRestoredComments({ identity, ids: [...new Set([...restoredComments.ids, ...pendingCommentIds])] });
+  const restoredCommentQueries = useQueries({ queries: (restoredComments.identity === identity ? restoredComments.ids : pendingCommentIds).map(id => ({
+    ...collaborationCommentOptions(client, scope, issueId, id), enabled: query.data?.capabilities.read === true && !comments.data?.pages.some(page => page.items.some(comment => comment.id === id)),
+  })), combine: results => ({ rows: results.flatMap(result => result.error || !result.data ? [] : [result.data]), errors: results.flatMap(result => result.error ? [result] : []) }) });
   const root = useRef<HTMLDivElement>(null);
   const auxiliary = useRef<CollaborationDetailAuxiliaryHandle>(null);
+  const [informationTarget, setInformationTarget] = useState<HTMLDivElement | null>(null);
   const [replyTo, setReplyTo] = useState<{ identity: string; comment: CollaborationComment } | null>(null);
   const [resultComment, setResultComment] = useState<{ identity: string; comment: CollaborationComment } | null>(null);
   const [workResult, setWorkResult] = useState<PersonalWorkResult | null>(null);
@@ -59,7 +72,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   latestReturn.current = returnRestorationKey;
   const returning = returnRestorationKey !== undefined;
   const informationIntent = `${identity}:${navigation.navigationKey ?? 0}:${destination.informationHandoffId ?? "current"}`;
-  const informationObservation = `${informationIntent}:${query.data?.collaboration_revision}:${query.data?.lifecycle_epoch}`;
+  const linkedInformationId = linkedComment.data?.information_request_id ?? comments.data?.pages.flatMap(page => page.items).find(comment => comment.id === destination.commentId)?.information_request_id;
+  const informationObservation = `${informationIntent}:${query.data?.collaboration_revision}:${query.data?.lifecycle_epoch}:${linkedInformationId ?? ""}`;
   const [informationReady, setInformationReady] = useState<string | null>(null);
   const consumedInformation = useRef<string | null>(null);
   const latestInformation = useRef({ intent: informationIntent, observation: informationObservation, restore: restoringPosition || returning });
@@ -129,10 +143,11 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   }, [destination.commentId, destination.runId, destination.anchor, query.data, comments.data, linkedComment.data, returning, restoringPosition, navigation.navigationKey, informationReady, informationObservation]);
   const pages = comments.data?.pages;
   const linked = linkedComment.data;
-  const rows = useMemo(() => [...new Map([...(linked ? [linked] : []), ...(pages?.flatMap((page) => page.items) ?? [])].map((comment) => [comment.id, comment])).values()]
-    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id)), [pages, linked]);
+  const rows = useMemo(() => [...new Map([...restoredCommentQueries.rows, ...(linked ? [linked] : []), ...(pages?.flatMap((page) => page.items) ?? [])].map((comment) => [comment.id, comment])).values()]
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id)), [pages, linked, restoredCommentQueries.rows]);
   // One derivation feeds both the header count and the list's thread layout.
-  const threads = useMemo(() => deriveCollaborationCommentThreads(rows), [rows]);
+  const ordinaryRows = useMemo(() => rows.filter(comment => !comment.information_request_id), [rows]);
+  const threads = useMemo(() => deriveCollaborationCommentThreads(ordinaryRows), [ordinaryRows]);
   const denied = collaborationIssueAccessDenied(client, scope, issueId);
   if (!query.data || denied || isCollaborationDenied(query.error)) return <>
     {query.isPending ? <p role="status" className="py-10 text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
@@ -144,15 +159,21 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const total = pages?.[0]?.total;
   // Without every page, an older comment may still carry a thread's resolution.
   const allLoaded = comments.isSuccess && comments.hasNextPage !== true;
-  const pendingThreads = threads.filter((thread) => thread.pending);
+  const pendingThreads = deriveCollaborationCommentThreads(rows).filter((thread) => thread.pending);
   const firstPending = pendingThreads[0]?.items[0]?.comment.id;
   function focusFirstPending() {
+    setDiscussionFilter({ intent: discussionIntent, value: "all" });
     const element = firstPending ? root.current?.querySelector<HTMLElement>(`[id="comment-${firstPending}"]`) : null;
     if (!element) return;
-    const container = element.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]');
-    if (container) container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
-    else element.scrollIntoView?.({ block: "start" });
-    element.focus({ preventScroll: true });
+    const thread = element.closest<HTMLElement>("[data-information-thread]");
+    thread?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    requestAnimationFrame(() => {
+      if (!element.isConnected) return;
+      const container = element.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]');
+      if (container) container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      else element.scrollIntoView?.({ block: "start" });
+      element.focus({ preventScroll: true });
+    });
   }
   return <div ref={root} className="@container/collaboration-detail mx-auto w-full min-w-0 max-w-4xl space-y-8">
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
@@ -173,8 +194,10 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
     <CollaborationWorkflow resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
-        information={actions => <CollaborationInformationPanel scope={scope} issue={issue} destination={destination}
-          handoffId={destination.informationHandoffId} navigationKey={navigation.navigationKey} actions={actions} onReady={onInformationReady} />}
+        information={actions => <CollaborationInformationDiscussion scope={scope} issue={issue} destination={destination}
+          target={informationTarget} comments={rows} allCommentsLoaded={allLoaded} navigationKey={navigation.navigationKey}
+          revealCommentId={restoringPosition || returning ? null : destination.commentId}
+          actions={actions} onReveal={() => setDiscussionFilter({ intent: discussionIntent, value: "all" })} onReady={onInformationReady} onPrepareResult={canPrepareResult ? comment => setResultComment({ identity, comment }) : undefined} />}
         personalWork={<>
           <PersonalWorkIssueEntry scope={scope} issue={issue} />
           {canPrepareResult && workTransfers.map((proposal, index) => <div key={proposal.transferId} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -197,7 +220,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           }
         } }}
         onResultPrepared={() => { setResultComment(null); setWorkResult(null); }} onDiscuss={() => {
-          const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion textarea");
+          const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion [data-general-composer] textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
         }} />
       <CollaborationDetailAuxiliary key={`auxiliary:${identity}`} ref={auxiliary} scope={scope} issue={issue}
@@ -222,7 +245,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         if (auxiliary.current) auxiliary.current.closeForNavigation(focus); else focus();
       }} />
     <CollaborationIssueReactions scope={scope} issue={issue} />
-    <section id="discussion" tabIndex={-1} className="min-w-0"><div className="min-w-0 max-w-[75ch] space-y-4">
+    <section id="discussion" tabIndex={-1} className="min-w-0"><div className="min-w-0 space-y-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-title-sm font-semibold">{t(($) => $.detail.comments)}</h3>
         {comments.isSuccess && total !== undefined && <><span data-comment-total aria-hidden className="text-body tabular-nums text-muted-foreground">{total}</span>
@@ -231,20 +254,29 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           {allLoaded ? t(($) => $.detail.pendingThreads, { count: pendingThreads.length }) : t(($) => $.detail.pendingThreadsLoaded, { count: pendingThreads.length })}
         </Button>}
       </div>
+      <div role="group" aria-label={t(($) => $.detail.comments)} className="flex min-w-0 gap-5 border-b border-border">
+        {(["all", "information", "ordinary"] as const).map(value => <button key={value} type="button" aria-pressed={visibleDiscussion === value}
+          className={`min-h-9 border-b-2 pb-2 text-label outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 ${visibleDiscussion === value ? "border-brand font-semibold text-foreground hover:text-brand" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          onClick={() => setDiscussionFilter({ intent: discussionIntent, value })}>{value === "all" ? t(($) => $.information.threads.all) : value === "information" ? t(($) => $.information.threads.filter) : t(($) => $.information.threads.ordinary)}</button>)}
+      </div>
+      <div ref={setInformationTarget} hidden={visibleDiscussion === "ordinary"} className="min-w-0" />
+      <div hidden={visibleDiscussion === "information"} className="min-w-0 space-y-4">
+      <h4 className="text-body font-medium">{t(($) => $.information.threads.ordinary)}</h4>
       {comments.isPending && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.loading)}</p>}
       {comments.error && <CollaborationQueryState error={comments.error} retry={() => void comments.refetch()} />}
+      {restoredCommentQueries.errors.map((result, index) => <CollaborationQueryState key={index} error={result.error} retry={() => void result.refetch()} />)}
       {linkedComment.error && <CollaborationQueryState error={linkedComment.error} retry={() => void linkedComment.refetch()} />}
-      {comments.isSuccess && rows.length === 0 && <p className="text-body text-muted-foreground">{t(($) => $.detail.noComments)}</p>}
+      {comments.isSuccess && ordinaryRows.length === 0 && <p className="text-body text-muted-foreground">{t(($) => $.detail.noComments)}</p>}
       {comments.isSuccess && total === undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.coverageUnknown)}</p>}
-      <CollaborationCommentList key={`comments:${identity}`} scope={scope} issue={issue} comments={rows} threads={threads} allLoaded={allLoaded}
+      <CollaborationCommentList key={`comments:${identity}`} scope={scope} issue={issue} comments={ordinaryRows} threads={threads} allLoaded={allLoaded} restorePending={false}
         revealCommentId={restoringPosition || returning ? null : destination.commentId} revealKey={navigation.navigationKey} onReply={(comment) => setReplyTo({ identity, comment })}
         onPrepareResult={canPrepareResult ? (comment) => setResultComment({ identity, comment }) : undefined} />
       {comments.hasNextPage && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="outline" className="pointer-coarse:min-h-11" disabled={comments.isFetchingNextPage} onClick={() => void comments.fetchNextPage()}>{t(($) => $.page.more)}</Button>
         {total !== undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.loaded, { loaded: new Set((pages ?? []).flatMap((page) => page.items.map((item) => item.id))).size, total })}</p>}
       </div>}
-      <CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} />
-    </div></section>
+      <div data-general-composer><CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} /></div>
+    </div></div></section>
     </div>
 
   </div>;

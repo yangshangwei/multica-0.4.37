@@ -122,7 +122,12 @@ export async function selectCollaborationRecipient(page: Page, form: Locator, re
 
 export async function selectHandoffRecipient(page: Page, form: Locator, recipient: { id: string; name: string }) {
   await selectCollaborationRecipient(page, form, recipient);
-  await expect(form.getByText(`Selected account: ${recipient.name}`, { exact: true })).toBeVisible();
+  const informationRequest = await form.getByRole("heading", { name: "Request information", exact: true }).count() === 1;
+  const confirmation = informationRequest
+    ? `${recipient.name} will handle the information request after it is sent.`
+    : `Selected account: ${recipient.name}`;
+  await expect(form.getByRole("status").filter({ hasText: confirmation })).toHaveText(confirmation);
+  await expect(form.getByRole("button", { name: "Recipient", exact: true })).toContainText(`Account ID: ${recipient.id.toLowerCase()}`);
 }
 
 export async function uiWorkflow(session: HandoffSession, fixture: OfflineHandoffFixture, actor: HandoffActor,

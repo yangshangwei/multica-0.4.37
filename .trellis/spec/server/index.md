@@ -8,6 +8,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 
 | Guide | Description | Status |
 |-------|-------------|--------|
+| [Existing-issue conversion](./collaboration-conversion.md) | Independent dispatcher, atomic triage conversion, protected historical import, recovery and ordinary writer fences | Implemented; final acceptance tracked in dispatch task |
 | [Personal development issues](./collaboration-personal-work.md) | Private handler-owned ordinary issues, atomic creation, exact recovery and reviewed draft transfer | Implementation; acceptance evidence in current task |
 | [Security Boundaries](./security-boundaries.md) | Credential minting gates and automation authorization principals | Active |
 | [Task API capabilities](./task-api-capabilities.md) | Frozen reporter/reviewer scope, current authority, durable non-dispatch and claim limits | M1 increment; host sandbox separate |

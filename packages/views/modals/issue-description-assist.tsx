@@ -125,7 +125,7 @@ export function IssueDescriptionAssist({
     latestRef.current.onChange(adopted);
     setUndo({ original, adopted, clarifications, mergedCount: clarifications?.answers.filter((answer) => answer.trim()).length });
     if (shouldReveal) {
-      editor.focus();
+      editor.focus({ ifFocusUnchanged: true });
       latestRef.current.onRevealEditor?.(clarifications ? "end" : "start");
     }
   };

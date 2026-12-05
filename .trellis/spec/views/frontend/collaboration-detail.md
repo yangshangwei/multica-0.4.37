@@ -80,29 +80,42 @@ across task/viewer/server changes or authoritative permission loss.
 
 ### Hierarchy and role-specific actions
 
-The task-top `CollaborationInformationPanel` displays the active request or latest
-retained exchange and the exact selected exchange for an information notification.
-Pair original question/response with actual referenced names, localized times and
-restricted rich content. Historical targets stay selected on history return;
-suppress only fresh reveal, never replace their content with the latest round.
-Unknown/legacy linkage gets factual wording. Latest does not imply unread.
+Information Q&A uses Scheme A: `CollaborationInformationDiscussion` renders a
+compact factual notice in Workflow's information slot and portals the conversation
+into the task discussion host. Each exact request handoff is an independent
+accordion, with the selected/current round initially expanded and historical
+rounds collapsed. Do not infer unread state from the latest response. Ordinary
+comments remain in their own section. “View this round’s handoff” shows only the
+request/return records bound to that card; unknown linkage never borrows another
+round's content.
 
-The existing Workflow supplies a narrow information render slot with its current
-allowed request/return callbacks and lock state. Card actions invoke its existing
-selection and dialogs using the actual opener; no second mutation/form or new
-acknowledgment step. Only the displayed active request may offer formal return.
-Older selected exchanges link to current information. Current handler guidance
-comes from the current issue, not a historic return's recipient.
+Each Q&A reply carries `information_request_id`. Display the original request,
+formal return and ordinary replies in chronological order, accounting for offsets
+and sub-millisecond timestamps. Reuse comment controls, attachments and restricted
+rich content. Ordinary reply submits a comment only; the explicit formal-return
+button invokes Workflow's existing allowed callback/dialog and is present only
+on the current request. Do not create a second workflow mutation or silently
+hand back on Send. Titles may use the original question excerpt, never an inferred
+answer or invented topic. Load history and comments with their protected queries,
+preserve partial-coverage wording, and keep exact-request cards for comments whose
+original question lies outside the loaded history page.
 
-Report exchange geometry readiness even when a successful default read renders
-no panel (`onReady(null)`). Detail waits for that observation before restoring
-scroll or revealing existing description/comment/delivery anchors. Otherwise a
-late card expansion/removal shifts content after the memento/anchor is consumed
-in the `overflow-anchor:none` account root. Exact information reveal closes
-auxiliary overlays before focusing and checks the latest navigation intent and
-observation. Repeated links reveal again; revision-only refresh does not refocus.
-Keep same-issue drafts mounted and clear information targets in links that select
-another kind, such as activity-to-comment navigation.
+`useCollaborationDeliveryForm(scope, "comment", { informationRequestId })` isolates
+thread drafts; omission selects ordinary discussion. Keep a mounted editor hidden
+when collapsing so local editing and upload state survives. Restore pending create
+receipts in their owning card even when the original question cannot be loaded;
+disable fresh sends in that case, but retain original-key recovery. Detail restores
+pending edit/discussion comment identities before splitting them into Q&A and
+ordinary lists, so one comment/recovery control never renders in both places.
+
+Readiness includes selected exchange/history and any explicitly targeted Q&A
+comment's enclosing card. A collapsed selected card still reports settled geometry.
+Revision refresh must not reopen a collapsed card or unmount it by temporarily
+forgetting known request identities. Include a late linked comment's information
+request identity in Detail's readiness observation before consuming its anchor.
+History returns/scope resume suppress fresh thread reveal; fresh repeated links
+expand and focus again. Preserve the existing auxiliary-close-before-focus and
+same-issue draft ownership contracts. Errors do not retain stale question previews.
 
 Workflow status controls and read-only after-action/fallback summaries resolve built-in keys through `useCollaborationLabels().status(key, customName)`. Preserve custom server names and submitted keys. Do not fetch the source workspace status catalog: external collaborators may lack workspace membership. The shared Select receives localized `items` and uses the existing category StatusIcon; it must retain loading, unavailable-selection, keyboard and original-request recovery behavior. Status-only change/cancel/reopen dialogs use a compact width and trailing secondary/primary actions; result, information and editing forms retain their wider layout.
 

@@ -21,7 +21,7 @@ func TestCollaborationHumanDeliveryMigrationPreservesHistoryAndUnknownRuns(t *te
 	}
 	fx.Exec(t, strings.Replace(terminalFunction, "public.collaboration_managed_execution_ended", "collaboration_managed_execution_ended", 1))
 	// Reconstruct only the two pre-upgrade contracts changed by this migration.
-	fx.Exec(t, `ALTER TABLE issue_collaboration ALTER COLUMN ai_policy SET NOT NULL; ALTER TABLE issue_collaboration ALTER COLUMN ai_policy SET DEFAULT 'assisted'; ALTER TABLE collaboration_execution_gate DROP CONSTRAINT collaboration_execution_retired`)
+	fx.Exec(t, `ALTER TABLE issue_collaboration DROP COLUMN initiator_user_id; ALTER TABLE issue_collaboration ALTER COLUMN ai_policy SET NOT NULL; ALTER TABLE issue_collaboration ALTER COLUMN ai_policy SET DEFAULT 'assisted'; ALTER TABLE collaboration_execution_gate DROP CONSTRAINT collaboration_execution_retired`)
 	fx.InsertNoID(t, "collaboration_execution_gate", testutil.Cols{"id": 1, "enabled": true, "host_execution_enabled": true, "creation_enabled": false}, "id=1")
 	manual, assisted := uuid.NewString(), uuid.NewString()
 	for id, policy := range map[string]string{manual: "manual", assisted: "assisted"} {

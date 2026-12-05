@@ -2236,6 +2236,24 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 			})
 		})
 
+		// Original conversion receipts remain readable by their actor after source
+		// revocation. Content and writes recheck source authority in the owner.
+		r.Route("/api/issues/{id}/collaboration-conversion", func(r chi.Router) {
+			r.Use(handler.RequireHumanActor)
+			r.Get("/options", h.GetCollaborationConversionOptions)
+			r.Get("/materials", h.GetCollaborationConversionMaterials)
+			r.Post("/preparations", h.CreateCollaborationConversionPreparation)
+			r.Get("/preparations/by-request/{requestId}", h.GetCollaborationConversionPreparationResult)
+			r.Get("/preparations/{preparationId}", h.GetCollaborationConversionPreparation)
+			r.Get("/preparations/{preparationId}/files", h.GetCollaborationConversionPreparationFiles)
+			r.Get("/preparations/{preparationId}/files/{sourceAttachmentId}/content", h.GetCollaborationConversionPreparationContent)
+			r.Post("/preparations/{preparationId}/advance", h.AdvanceCollaborationConversionPreparation)
+			r.Post("/preparations/{preparationId}/cancel", h.CancelCollaborationConversionPreparation)
+			r.Get("/preparations/{preparationId}/operations/{requestId}", h.GetCollaborationConversionPreparationResult)
+			r.Post("/", h.CommitCollaborationConversion)
+			r.Get("/operations/{requestId}/result", h.GetCollaborationConversionResult)
+		})
+
 		// --- Workspace-scoped routes (all require workspace membership) ---
 		r.Group(func(r chi.Router) {
 			r.Use(h.RequireIssueBudgetWorkspace)

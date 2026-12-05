@@ -277,6 +277,11 @@ func (h *Handler) updateIssueIterationInTx(ctx context.Context, tx pgx.Tx, ws pg
 	if err != nil {
 		return db.Issue{}, current, err
 	}
+	if shared, checkErr := q.IsCollaborationIssue(ctx, current.ID); checkErr != nil {
+		return db.Issue{}, current, checkErr
+	} else if shared {
+		return db.Issue{}, current, iterationAPIError(409, "unsupported_collaboration_action", "Use collaboration iteration controls")
+	}
 	if current.Revision != input.issueRevision {
 		return db.Issue{}, current, iterationAPIError(409, "iteration_revision_conflict", "Issue changed")
 	}

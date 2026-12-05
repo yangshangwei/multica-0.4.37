@@ -4,13 +4,14 @@ import { ApiError, setApiInstance, type ApiClient } from "@multica/core/api";
 import { triageKeys, type TriageHistoryEntry } from "@multica/core/triage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../locales/en/triage.json";
+import collaboration from "../locales/en/collaboration.json";
 import { TriagePage } from "./triage-page";
 
 const state = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 vi.mock("../i18n", () => ({
-  useT: () => ({
-    t: (selector: (value: typeof en) => string, values?: Record<string, string | number>) =>
-      selector(en).replace(/{{(\w+)}}/g, (_, key: string) => String(values?.[key] ?? key)),
+  useT: (namespace: string) => ({
+    t: (selector: (value: typeof en | typeof collaboration) => string, values?: Record<string, string | number>) =>
+      selector(namespace === "collaboration" ? collaboration : en).replace(/{{(\w+)}}/g, (_, key: string) => String(values?.[key] ?? key)),
     i18n: { language: "en" },
   }),
 }));
@@ -267,3 +268,6 @@ describe.each(["queue", "history"] as const)("Triage %s recovery", (view) => {
     expect(screen.getByRole("alert")).toHaveTextContent("You no longer have access to this triage data");
   });
 });
+
+vi.mock("@multica/core/collaboration", async original => ({ ...await original<typeof import("@multica/core/collaboration")>(), useCollaborationScope: () => ({ server: "test", userId: "actor", apiScope: "test-session" }) }));
+vi.mock("../collaboration/conversion-form", () => ({ CollaborationConversionEntry: ({ open, sourceId, issueId }: { open: boolean; sourceId: string; issueId: string }) => open ? <div role="dialog" aria-label="Collaboration conversion">{sourceId}:{issueId}</div> : null }));

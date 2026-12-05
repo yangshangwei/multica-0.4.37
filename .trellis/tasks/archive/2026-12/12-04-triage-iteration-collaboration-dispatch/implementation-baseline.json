@@ -1,0 +1,355 @@
+{
+  "source": "/Volumes/artisan/code/2026/multica-0.4.37",
+  "destination": "/Users/artisan/.codex/worktrees/triage-collaboration-dispatch/multica-0.4.37",
+  "head": "1896a718123926034c34ca1e1c38fff012854227",
+  "date": "2026-12-04",
+  "kind": "Dependency overlay, not changes authored by this task",
+  "files": [
+    {
+      "path": ".trellis/spec/core/frontend/collaboration-workbench.md",
+      "sha256": "38599f8a11cdc0f2b1244220dec4f40cbf29cad2f2d9b10eef24c1d13916ab7d",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/server/collaboration-information-recovery.md",
+      "sha256": "e415ffe69a7e0c764d8b7c9d17c0071bfd05504475932bea486f993966a912f5",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/server/collaboration-personal-work.md",
+      "sha256": "fcfe93b802691850f11a660acdb62af830d5b5a48995ced9630e700c698e0ea2",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/server/verification-environment.md",
+      "sha256": "76f6f2c2437f8875f96932c564207867ad8538daec2e2274dcdcb19f5972bfb4",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/views/frontend/collaboration-detail.md",
+      "sha256": "9b40c8c3db5e2df1a9f4994953d9718e1c576bdb9d5bf5935ad478a36bc5dab9",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/views/frontend/issue-description-assist.md",
+      "sha256": "dc8fe36f97b60a423235531cbc9035832747cb955629de9f6c6c0cff0da93a60",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": ".trellis/spec/web/frontend/e2e-run-environment.md",
+      "sha256": "6a36c858c9c8811dcc9b85732f3c37138cd1e188c5133139523750e322b8cf60",
+      "reason": "current_spec_overlay"
+    },
+    {
+      "path": "e2e/collaboration-detail-journey.spec.ts",
+      "sha256": "6c3b6a0c85d2f2dc5c5a891fb443763bd967f62e289443670ccc89e5149d8c66",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/collaboration-source-surface.spec.ts",
+      "sha256": "95d8bfc3d255e5b6f0c031f5f5e89ad93807ed13c7b2f9a64481d7d281af9027",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-detail-journey.ts",
+      "sha256": "66bfdda604aae3699839a4c5dde15944efa8bed4e770000e9fb46b3b3f08c7a3",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-disclosures.ts",
+      "sha256": "18b27514442ef97caa158d35ae04753fe6d9d86451831fd9f228b5f920bdbf99",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-handoff-chain.ts",
+      "sha256": "24689ea9823b001de6c61125d71545d60bb951cc21b9e168c768587bb07d9bf5",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-information-recovery.ts",
+      "sha256": "f5c49d1aa89a243ca0fd2bfc0fb6e89745fc48c95627fb3404bffa8e34d2e941",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-offline-handoff.ts",
+      "sha256": "a69f9bcd8fc047c5bef435d5b8b30ea9ff89ba066b2e2307ca607e50f4a34070",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-recipient-picker.mjs",
+      "sha256": "33a2545e9f30f4d0818d4155a7b96ea81bc712847796bbf7914b073e92227139",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-records.ts",
+      "sha256": "85190ecdfb603c514bdf7dc05088000489c3f09f114efc849027268d17497e5f",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "e2e/fixtures/collaboration-source-surface.ts",
+      "sha256": "0610c4ac0239be27933648c699ba0a4bfec8336e612ce90ddef006b60bb06f43",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "packages/core/api/personal-work.test.ts",
+      "sha256": "48ff58e222b823f5ce5cfc9b71a46c0375231c0392a1921d4bf48e9a6b78f1b3",
+      "reason": "personal_work_boundary"
+    },
+    {
+      "path": "packages/core/collaboration/comment.test.ts",
+      "sha256": "043ec322e753072e76006cbfeb06a06117b8f8de6e4e10f4cc29a77a86317f8d",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/comment.ts",
+      "sha256": "7bcfbed21316bdb134311e80a8abfa6cd5d3f8642d6a3423531daf619c7fe1b6",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/content-schema.test.ts",
+      "sha256": "72094763c5a397a39a3d03746d202bd42771c06d5740ccc6c110c3e70519faeb",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/content-schema.ts",
+      "sha256": "11f39dbb207ca47557b3a51958a4248885ba6c966cc07135c0cd59a7e15da782",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-draft.ts",
+      "sha256": "aa738ad5166faa967d58d40139052b150095b559ba61f3e9962fcd793e5cf937",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-form.test.tsx",
+      "sha256": "b7aedb9c5212ac11f7e1d0bf74a1f02d69bbb9f9288d2c799bec198527b2e016",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/delivery-form.ts",
+      "sha256": "81539f8bdd4a4df22494d50bdbcc7bf93ca275b5e783cfa8817663fedbb12d68",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/delivery.test.ts",
+      "sha256": "c62b175b66103930b0c83a654ade0586f06a83719bced9df4c1220996eae6341",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/core/collaboration/personal-work-schema.ts",
+      "sha256": "eaad51cb16d0f077f8497ecb3a1f63278e055928bac993a4b4bcee95a3c85a69",
+      "reason": "personal_work_boundary"
+    },
+    {
+      "path": "packages/views/collaboration/collaboration-detail.test.tsx",
+      "sha256": "3edacdfaa8069fb6561606f3725906943067b5750812e95f53dca8611edd544b",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/collaboration-detail.tsx",
+      "sha256": "ef33ed28dc7c2704c48019fc54599b532ebe5737e800d2371fbd4651dc92afec",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/comment-composer.test.tsx",
+      "sha256": "546a6611450bc7935ba51d32b366795656c900ffc9c0fd952f4046a1c169eb8d",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/comment-composer.tsx",
+      "sha256": "d6c5f13d29124f342ad64e72ef6738c678e427c750c00ccf07da63a827a85e53",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/comment-list.test.tsx",
+      "sha256": "4baef7fb1faf96e50af518933b33354823c82fef0909f3f22f8fbb91699ab9e4",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/comment-list.tsx",
+      "sha256": "14343b555aff7fd71203885c9da78df780529dbeddccff34d9c7bc98fd3f2f57",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/information-discussion.test.tsx",
+      "sha256": "b8ce586f40942bb64910fabd1eb88825817adbc70a2a86e809bd14225ca14c66",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/information-discussion.tsx",
+      "sha256": "aa6bba744b34249709a25b1dee549aab9964b69b3a5e31d3f75b93bc73b58be8",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/collaboration/workflow.test.tsx",
+      "sha256": "50254271dd893fb4300344f2735741e72c212ff704553d400eb786054e85b647",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/editor/content-editor.tsx",
+      "sha256": "15c7fd6eeb0fbf60ffc386267cb2ea38325008a8003119b8d040f7cd26f4daf5",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/locales/en/collaboration.json",
+      "sha256": "445c454df42ce145b79cec9250a47939518972250714a9d14048284ac3453499",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/locales/zh-Hans/collaboration.json",
+      "sha256": "72eab9854130ce3f708b080287bdc4b6a0ae123721a92146d0263c09a1444b3c",
+      "reason": "shared_collaboration_ui_and_recovery"
+    },
+    {
+      "path": "packages/views/modals/create-issue.test.tsx",
+      "sha256": "57be1c0ac5d0fc77d04e5187b52563982ad3f467f2dea99c82a5ed828ce1b3a3",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/modals/create-issue.tsx",
+      "sha256": "01441b6a623755b3f59a101576a4a98a09f6fcd8301094c753e7525b5cab3f23",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/modals/issue-description-assist-editor.test.tsx",
+      "sha256": "4abba8837831432ca563d46683e8efa544d11f1e20a6290fc570ef2a90bb6463",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/modals/issue-description-assist.tsx",
+      "sha256": "c2bfad54c961a69823a2d6137b38e1f0f0b72b59cb9cc32304305b8a2be10800",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/modals/quick-create-issue.test.tsx",
+      "sha256": "aefcf783ef123d0bfb78c39d8a9509d0630a3f9b59f46ee53c6f7bec01946587",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "packages/views/modals/quick-create-issue.tsx",
+      "sha256": "421ec1da9890a2da8a10371af28653a7ffbc9df078ae39c29fdeca0bf80f42ca",
+      "reason": "creation_editor_reuse_review"
+    },
+    {
+      "path": "scripts/check.sh",
+      "sha256": "85c3335c09af01d4f396fcf640d32fec05f40dddb1d1a20e46bdfe26f6ae3113",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "scripts/check.test.sh",
+      "sha256": "a0827c5e1453fe7f51e6be2268976ede56d05a447f36c92b2369284123833c68",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "scripts/dev-env.sh",
+      "sha256": "3cdbf7c9e2ffe9798d4e8d03649674cc06e13c9566ef1159543f280875b8569e",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "scripts/dev-env.test.sh",
+      "sha256": "e28b85d39fe8ab2950be6e65a21a4b56cd17c6785b15ed683e60311eddb7589a",
+      "reason": "verification_and_runtime"
+    },
+    {
+      "path": "server/internal/handler/collaboration_mentions.go",
+      "sha256": "b2bd0b79d71299853ddaa5ce865ede37fe833d9a8d306502210b9c6d9848b4d4",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/handler/collaboration_work_issue_test.go",
+      "sha256": "2c236693dd77d4963af650f6f8be0f3b59af00df22319117bb3b1002a092957f",
+      "reason": "personal_work_boundary"
+    },
+    {
+      "path": "server/internal/service/collaboration_comment_information.go",
+      "sha256": "93c52a333187e868a7a72a193650ab4e9d6f1403470b4d7612138b93c5c5ed07",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_comment_information_test.go",
+      "sha256": "d439c7e71a40368d72cc56f31483207b351cb74ff6d859d65ce2c597d3dd1ca4",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_comments.go",
+      "sha256": "3cda13869c8f3ffd201f916b03364c353a08a5ea990523499952926b98c5d366",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_comments_create.go",
+      "sha256": "8b8db50e267ba35d8b077000cf174f357803cc068b21550d7fa45a474c99a96e",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_comments_view.go",
+      "sha256": "8032f11cadfc0d0b464438cdb903b699b9bbfa29e21d29625dcd7d7b6cbb64a1",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_mentions.go",
+      "sha256": "3e07c4d93267912e9c051ee862dc0970cb9814a0fbb21ee76c24a0968d2266c8",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue.go",
+      "sha256": "09cfc1ecb0fae43f487856775267f91726cd2e1fadafe0476106eed4c4987550",
+      "reason": "personal_work_boundary"
+    },
+    {
+      "path": "server/internal/service/collaboration_work_issue_test.go",
+      "sha256": "cdfcb7dab89db3bba31e703bd21f49b6ce2981fe77cb6d52755407dc7d27e87a",
+      "reason": "personal_work_boundary"
+    },
+    {
+      "path": "server/migrations/895_collaboration_information_comments.down.sql",
+      "sha256": "630da0d483ef01ca6137f0943d06a3b5c96089cc936e2544a3bcebba68e9c993",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/migrations/895_collaboration_information_comments.up.sql",
+      "sha256": "7f52ccec1f845c51ad12af4c5e8b33c6a1f8f091f9e26bfa4389e8aeccd02b4e",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/pkg/db/generated/agent.sql.go",
+      "sha256": "e3fd531334c42395821ab5bbc9b5a0892547ee7d01f212660605a0ecb379b019",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_comments.sql.go",
+      "sha256": "56affece74240488a90cebfc61c08ec82cddd894a03dbf6e16bb3cc99634cd6f",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_recall.sql.go",
+      "sha256": "e9902b8d05bb34551400e34bfd1c6af3e76d721c900aad5bee8ec539cb5491ed",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/generated/collaboration_squad.sql.go",
+      "sha256": "22590b1e12ada9362dd9678a1f0dd43bc69212001e400c5f040c8bb1ddbd20fb",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/generated/comment.sql.go",
+      "sha256": "b9eb45d0c3dc7f303712e20c56b0891d285d0c8e9b16267f587a8e70e5a4d832",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/generated/models.go",
+      "sha256": "6fd7b70e1a94d3582bb31a271ea005ebd2e520fad0e4c90e2df5ac142c387349",
+      "reason": "generated_db_regenerate_with_schema"
+    },
+    {
+      "path": "server/pkg/db/queries/collaboration_comments.sql",
+      "sha256": "af1fdcefc48a2d412aa9b5c8dfacbf9f258e80522f7a8683ae37d5ddb0efb15a",
+      "reason": "collaboration_history"
+    },
+    {
+      "path": "server/sqlc.yaml",
+      "sha256": "16b91aa3c77734eb6a6ac0bf1c40a570d3e0096e46f37b7e02608238c24ffc82",
+      "reason": "New since inventory: hides comment.information_request_id in ordinary DTO; required schema-generation dependency"
+    }
+  ],
+  "source_preserved": true
+}

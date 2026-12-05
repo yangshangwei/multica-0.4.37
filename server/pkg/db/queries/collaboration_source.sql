@@ -12,7 +12,7 @@ SELECT i.id AS issue_id,
        ) AS has_external_collaborators
 FROM issue i
 JOIN issue_collaboration c ON c.issue_id=i.id
-LEFT JOIN "user" creator ON creator.id=i.creator_id
+LEFT JOIN "user" creator ON creator.id=c.initiator_user_id
 LEFT JOIN "user" handler ON handler.id=i.assignee_id
 WHERE i.workspace_id=sqlc.arg(workspace_id) AND i.id=ANY(sqlc.arg(issue_ids)::uuid[]);
 
@@ -32,4 +32,4 @@ FROM "user" u
 WHERE u.id=ANY(sqlc.arg(user_ids)::uuid[])
   AND EXISTS (SELECT 1 FROM issue i JOIN issue_collaboration c ON c.issue_id=i.id
               WHERE i.workspace_id=sqlc.arg(workspace_id)
-                AND ((i.assignee_type='member' AND i.assignee_id=u.id) OR (i.creator_type='member' AND i.creator_id=u.id)));
+                AND ((i.assignee_type='member' AND i.assignee_id=u.id) OR c.initiator_user_id=u.id));

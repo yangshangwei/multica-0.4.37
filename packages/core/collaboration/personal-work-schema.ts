@@ -15,7 +15,7 @@ export const PersonalWorkIssueSchema = z.discriminatedUnion("state", [
 ]);
 export const PersonalWorkSourceSchema = z.object({
   personal_work_issue_version: z.literal(1), collaboration_issue_id: uuid, identifier: z.string().min(1),
-});
+}).nullable();
 export const PersonalWorkCreationInputSchema = z.strictObject({
   request_id: uuid,
   expected_collaboration_revision: positiveVersion, expected_lifecycle_epoch: positiveVersion,
@@ -26,7 +26,7 @@ export const PersonalWorkCreationInputSchema = z.strictObject({
   status: z.string().min(1), priority: z.string().min(1), allow_duplicate: z.boolean(),
 }).refine((value) => bytes(JSON.stringify(value)) <= 2_097_152, "Request exceeds 2 MiB");
 export type PersonalWorkIssue = z.infer<typeof PersonalWorkIssueSchema>;
-export type PersonalWorkSource = z.infer<typeof PersonalWorkSourceSchema>;
+export type PersonalWorkSource = NonNullable<z.infer<typeof PersonalWorkSourceSchema>>;
 export type PersonalWorkCreationInput = z.infer<typeof PersonalWorkCreationInputSchema>;
 export function parsePersonalWorkIssue(value: unknown): PersonalWorkIssue | null {
   return parseWithFallback<PersonalWorkIssue | null>(value, PersonalWorkIssueSchema, null, { endpoint: "collaboration/my-work-issue", redact: true });

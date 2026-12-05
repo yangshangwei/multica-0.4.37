@@ -1208,3 +1208,40 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Status
 
 [OK] **Completed**
+
+
+## Session 217: 完成分拣与迭代协作派发及跨平台验收
+<!-- trellis-session: v=2 fp=f773050c18c0b609 -->
+
+**Date**: 2026-12-05
+**Task**: 完成分拣与迭代协作派发及跨平台验收
+**Branch**: `codex/triage-collaboration-dispatch`
+
+### Summary
+
+完成已批准W1–W4，修复原请求恢复、并发写入与文件清理边界；Web/真实Electron9场景及双向兼容通过，任务归档。
+
+### Main Changes
+
+- 同一任务原位转换、分拣接纳派发、迭代完整创建及独立发起验收身份
+- 保留原作者与全部资料，补齐丢响应、账号/服务器往返和附件清理恢复
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `241280e666` | chore(collaboration): preserve prerequisites for same-issue dispatch |
+| `8a105cf7cb` | feat(collaboration): dispatch existing work without duplicating tasks |
+
+### Testing
+
+- [OK] Core4994及review34；Views8033；全仓15项lint/typecheck通过
+- [OK] 后端受影响完整包通过；最终race101；Web/Electron9；兼容2；视觉94/pass
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 分支等待后续集成；未合并、推送或部署。查看归档验收表中的原有可选跳过项。

@@ -17,11 +17,11 @@ JOIN collaboration_session s ON s.issue_id=i.id
 JOIN workspace w ON w.id=i.workspace_id
 JOIN organization_workspace ow ON ow.workspace_id=w.id
 JOIN organization o ON o.id=ow.organization_id AND o.internal AND o.state='active'
-JOIN "user" creator ON creator.id=i.creator_id
+JOIN "user" creator ON creator.id=c.initiator_user_id
 JOIN "user" handler ON handler.id=i.assignee_id
 LEFT JOIN issue_status st ON st.workspace_id=i.workspace_id AND st.key=i.status
 WHERE o.id=sqlc.arg(organization_id)::uuid
-  AND i.creator_type='member' AND i.assignee_type='member'
+  AND i.assignee_type='member'
   -- Match auth.IsTemporarilyDisabledUser before LIMIT. The trim characters
   -- are the Unicode White_Space set used by Go strings.TrimSpace.
   AND (creator.disabled_at IS NOT NULL
@@ -50,11 +50,11 @@ JOIN collaboration_session s ON s.issue_id=i.id
 JOIN workspace w ON w.id=i.workspace_id
 JOIN organization_workspace ow ON ow.workspace_id=w.id
 JOIN organization o ON o.id=ow.organization_id AND o.internal AND o.state='active'
-JOIN "user" creator ON creator.id=i.creator_id
+JOIN "user" creator ON creator.id=c.initiator_user_id
 JOIN "user" handler ON handler.id=i.assignee_id
 LEFT JOIN issue_status st ON st.workspace_id=i.workspace_id AND st.key=i.status
 WHERE o.id=sqlc.arg(organization_id)::uuid AND i.id=sqlc.arg(issue_id)::uuid
-  AND i.creator_type='member' AND i.assignee_type='member';
+  AND i.assignee_type='member';
 
 -- name: LockAdminCollaborationOrganization :one
 SELECT * FROM organization WHERE id=$1 FOR SHARE;

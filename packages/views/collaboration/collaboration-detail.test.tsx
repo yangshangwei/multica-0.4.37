@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient } from "@tanstack/react-query";
-import { collaborationScope, clearCollaborationAccess, parseCollaborationComment, parseCollaborationIssue, preparePersonalWorkTransfer, readPersonalWorkTransfers, type CollaborationCommentThread, type CollaborationIssue } from "@multica/core/collaboration";
+import { collaborationScope, clearCollaborationAccess, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationCommentChange, preparePersonalWorkTransfer, readPersonalWorkTransfers, saveCollaborationDraft, type CollaborationComment, type CollaborationCommentThread, type CollaborationIssue } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import { renderWithI18n } from "../test/i18n";
@@ -11,7 +12,8 @@ import { CollaborationDetail } from "./collaboration-detail";
 import type { PersonalWorkResult } from "./personal-work-merge";
 import type { CollaborationInformationActions } from "./workflow";
 
-const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, informationReady: true, children: undefined as CollaborationIssue["ordinary_children"] }));
+const state = vi.hoisted(() => ({ comments: [] as { id: string; created_at: string }[], linkedComment: undefined as CollaborationComment | undefined, restoredComments: [] as CollaborationComment[], total: undefined as number | undefined, pending: true, hasNextPage: false, available: true, personalWork: false, informationReady: true, children: undefined as CollaborationIssue["ordinary_children"] }));
+const restoredQueries = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), isScopeResume: false, isHistoryTraversal: false, navigationKey: 0, getShareableUrl: (path: string) => `https://detail.example${path}` }));
 const restoreScroll = vi.hoisted(() => vi.fn());
 const client = new QueryClient();
@@ -20,18 +22,25 @@ vi.mock("@multica/core/collaboration", async (original) => ({ ...await original<
 vi.mock("../navigation/context", () => ({ useNavigation: () => navigation }));
 vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof import("@tanstack/react-query")>(),
   useQueryClient: () => client,
-  useQuery: () => ({ data: undefined }),
+  useQueries: ({ queries, combine }: { queries: { queryKey: readonly unknown[] }[]; combine: (results: { data?: CollaborationComment }[]) => unknown }) => {
+    restoredQueries(queries);
+    return combine(queries.map(query => ({ data: state.restoredComments.find(comment => comment.id === query.queryKey.at(-1)) })));
+  },
+  useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => ({ data: queryKey.at(-2) === "comment" ? state.linkedComment : undefined }),
   useInfiniteQuery: () => ({ data: { pages: [{ items: state.comments, total: state.total }] }, isPending: state.pending, isSuccess: !state.pending, hasNextPage: state.hasNextPage }),
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
 vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information }: { personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section> }));
-// The real protected read and paired rendering are covered in information-panel.test.tsx.
-vi.mock("./information-panel", () => ({ CollaborationInformationPanel: function Panel({ handoffId, navigationKey, onReady }: { handoffId?: string | null; navigationKey?: number; onReady?: (element: HTMLElement | null) => void }) {
+// The real protected read and paired rendering are covered in information-discussion.test.tsx.
+vi.mock("./information-discussion", () => ({ CollaborationInformationDiscussion: function Panel({ destination, navigationKey, onReady, target, comments }: { destination: { informationHandoffId?: string | null }; navigationKey?: number; onReady?: (element: HTMLElement | null) => void; target: HTMLElement | null; comments: CollaborationComment[] }) {
+  const handoffId = destination.informationHandoffId;
   const ref = useRef<HTMLElement>(null);
   const ready = state.informationReady;
   useEffect(() => { if (ready) onReady?.(ref.current); }, [handoffId, navigationKey, onReady, ready]);
-  return handoffId ? <section ref={ref} id={`information-${handoffId}`} data-testid="information-panel" tabIndex={-1}>{handoffId}</section> : null;
+  return <>{handoffId ? <section ref={ref} id={`information-${handoffId}`} data-testid="information-panel" tabIndex={-1}>{handoffId}</section> : null}
+    {target && createPortal(<ol data-testid="information-replies" hidden={!ready}>{comments.filter(comment => comment.information_request_id).map(comment =>
+      <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1}>{comment.content}</li>)}</ol>, target)}</>;
 } }));
 // Entry authority, recovery and navigation are covered in personal-work-issue.test.tsx.
 vi.mock("./personal-work-issue", () => ({ PersonalWorkIssueEntry: () => state.personalWork ? <button>Development entry</button> : null }));
@@ -47,13 +56,13 @@ vi.mock("./attachment-panel", () => ({ CollaborationAttachmentPanel: () => <sect
 vi.mock("./field-summary", () => ({ CollaborationFieldSummary: () => <section data-testid="fields-mount" /> }));
 // The detail owns these two sibling component identities; their behavior is
 // tested separately in comment-list and comment-composer suites.
-vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ comments, threads, allLoaded, revealCommentId, revealKey }: { comments: { id: string }[]; threads: CollaborationCommentThread[]; allLoaded: boolean; revealCommentId: string | null; revealKey?: number | string }) =>
-  <ol data-testid="comment-list" data-threads={threads.map((thread) => thread.items.length).join(",")} data-all-loaded={String(allLoaded)} data-reveal={`${revealKey}:${revealCommentId}`}>{comments.map((comment) => <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1} />)}</ol> }));
+vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ comments, threads, allLoaded, revealCommentId, revealKey, restorePending }: { comments: { id: string }[]; threads: CollaborationCommentThread[]; allLoaded: boolean; revealCommentId: string | null; revealKey?: number | string; restorePending?: boolean }) =>
+  <ol data-testid="comment-list" data-threads={threads.map((thread) => thread.items.length).join(",")} data-all-loaded={String(allLoaded)} data-reveal={`${revealKey}:${revealCommentId}`} data-restore-pending={String(restorePending)}>{comments.map((comment) => <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1} />)}</ol> }));
 vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Composer() {
   const [value, setValue] = useState("");
   return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
 } }));
-afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.linkedComment = undefined; state.restoredComments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; restoredQueries.mockClear(); navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
 
 it("reveals each exact information target while retaining the same issue draft and restores history without focus replay", async () => {
   setApiInstance(new ApiClient("https://detail.example"));
@@ -125,6 +134,69 @@ it("waits for default information geometry before consuming a fresh description 
   draft.focus();
   mounted.rerender(view());
   expect(draft).toHaveFocus();
+});
+
+function informationComment() {
+  return parseCollaborationComment({ id: "00000000-0000-4000-8000-000000000018", issue_id: issue.id, author_type: "member", author: issue.creator,
+    content: "Reply to the historical information request", type: "comment", parent_id: null, information_request_id: "00000000-0000-4000-8000-000000000019",
+    comment_revision: "1", attachment_ids: [], created_at: "2026-12-04T01:00:00Z", updated_at: "2026-12-04T01:00:00Z", deleted_at: null,
+    resolved_at: null, resolved_by: null, can_edit: true, can_resolve: true, reactions: [] })!;
+}
+
+it.each(["linked", "page"] as const)("invalidates ready geometry when a late Q&A anchor arrives through the %s read", async source => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.pending = false;
+  const comment = informationComment();
+  const view = () => <section data-tab-scroll-root="account-detail"><CollaborationDetail scope={collaborationScope(issue.creator.user_id)}
+    destination={{ view: "participating", issueId: issue.id, commentId: comment.id }} /></section>;
+  const mounted = renderWithI18n(view());
+  const draft = screen.getByLabelText("Composer draft");
+  draft.focus();
+  expect(document.getElementById(`comment-${comment.id}`)).toBeNull();
+
+  state.informationReady = false;
+  if (source === "linked") state.linkedComment = comment;
+  else state.comments = [comment];
+  mounted.rerender(view());
+  const target = document.getElementById(`comment-${comment.id}`)!;
+  expect(target).not.toBeVisible();
+  expect(draft).toHaveFocus();
+
+  state.informationReady = true;
+  mounted.rerender(view());
+
+  await waitFor(() => expect(target).toHaveFocus());
+  expect(target).toBeVisible();
+  expect(screen.getByTestId("information-replies")).toContainElement(target);
+  expect(screen.getByTestId("comment-list")).not.toContainElement(target);
+  draft.focus();
+  mounted.rerender(view());
+  expect(draft).toHaveFocus();
+});
+
+it("restores a pending Q&A edit centrally and never renders it again as ordinary discussion", () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.pending = false;
+  const scope = collaborationScope(issue.creator.user_id);
+  const comment = informationComment();
+  saveCollaborationDraft(prepareCollaborationCommentChange(scope, issue, comment, "00000000-0000-4000-8000-000000000020", { action: "edit", content: "Retained edit" }));
+  state.restoredComments = [comment];
+  const view = () => <CollaborationDetail scope={scope} destination={{ view: "participating", issueId: issue.id, commentId: null }} />;
+  const mounted = renderWithI18n(view());
+
+  expect(restoredQueries).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({
+    queryKey: expect.arrayContaining(["comment", comment.id]), enabled: true,
+  })]));
+  expect(screen.getByTestId("information-replies")).toHaveTextContent(comment.content);
+  expect(screen.getByTestId("comment-list")).toHaveAttribute("data-restore-pending", "false");
+  expect(screen.getByTestId("comment-list").children).toHaveLength(0);
+  expect(document.querySelectorAll(`[id="comment-${comment.id}"]`)).toHaveLength(1);
+
+  state.comments = [comment];
+  mounted.rerender(view());
+
+  expect(document.querySelectorAll(`[id="comment-${comment.id}"]`)).toHaveLength(1);
+  expect(screen.getByTestId("comment-list").children).toHaveLength(0);
 });
 
 it.each(["en", "zh-Hans"] as const)("groups private development and distinguishable drafts in the workflow without consuming a review in %s", async (locale) => {
@@ -244,7 +316,7 @@ it.each(["en", "zh-Hans"] as const)("counts unresolved threads beside the headin
   state.hasNextPage = false;
   mounted.rerender(view());
   await userEvent.click(screen.getByRole("button", { name: en ? "2 unresolved threads" : "2 个未解决讨论" }));
-  expect(document.getElementById(`comment-${id(12)}`)).toHaveFocus();
+  await waitFor(() => expect(document.getElementById(`comment-${id(12)}`)).toHaveFocus());
   state.comments = [state.comments[0]!, state.comments[3]!];
   mounted.rerender(view());
   expect(screen.queryByRole("button", { name: en ? /unresolved thread/ : /未解决讨论/ })).not.toBeInTheDocument();

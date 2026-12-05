@@ -36,7 +36,7 @@ func sourceContextBoundaryFixture(t *testing.T) (*pgxpool.Pool, *testutil.Fixtur
 	fx.WorkspaceID = fx.Workspace(t, "Source context workspace", "source-boundary-"+uuid.NewString())
 	fx.Member(t, fx.WorkspaceID, fx.UserID, "owner")
 	parent := fx.Issue(t, "Private collaboration parent", testutil.Cols{"description": "private-parent-body"})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent}, "issue_id=$1", parent)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent, "initiator_user_id": fx.UserID}, "issue_id=$1", parent)
 	source := fx.Issue(t, "Ordinary source child", testutil.Cols{"parent_issue_id": parent, "description": "ordinary-source-body"})
 	anchor := fx.Comment(t, source, "ordinary-source-comment")
 	return pool, fx, source, anchor
@@ -82,7 +82,7 @@ func TestSourceContextCollaborationBuildersDenyBeforeProjection(t *testing.T) {
 	for _, failure := range []bool{false, true} {
 		t.Run(map[bool]string{false: "collaboration", true: "lookup_failure"}[failure], func(t *testing.T) {
 			pool, fx, source, anchor := sourceContextBoundaryFixture(t)
-			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source}, "issue_id=$1", source)
+			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source, "initiator_user_id": fx.UserID}, "issue_id=$1", source)
 			probe := &sourceContextBoundaryProbe{DBTX: pool, failLookup: failure}
 			q := db.New(probe)
 			ctx := context.Background()
@@ -140,7 +140,7 @@ func TestSourceContextCollaborationDirectWritersCannotUsePrebuiltCapture(t *test
 			}
 			// This fixture supplies an otherwise valid old capture; there is no
 			// production ordinary-to-collaboration conversion operation.
-			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source}, "issue_id=$1", source)
+			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source, "initiator_user_id": fx.UserID}, "issue_id=$1", source)
 			fx.Cleanup(t, `DELETE FROM issue_source_context WHERE source_issue_id=$1`, source)
 			fx.Cleanup(t, `DELETE FROM issue WHERE workspace_id=$1 AND parent_issue_id=$2`, fx.WorkspaceID, source)
 			if mode == "manual" {

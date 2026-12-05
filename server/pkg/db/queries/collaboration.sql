@@ -1,5 +1,5 @@
 -- name: GetCollaborationAccess :one
-SELECT sqlc.embed(i), c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, COALESCE(c.ai_policy, '')::text AS ai_policy, s.event_seq,
+SELECT sqlc.embed(i), c.initiator_user_id, c.revision AS collaboration_revision, c.lifecycle_epoch, c.authority_epoch, COALESCE(c.ai_policy, '')::text AS ai_policy, s.event_seq,
        s.id AS session_id, s.queue_state, s.control_version,
        participant.epoch AS participant_epoch, account_fence.epoch AS account_epoch,
        (u.disabled_at IS NULL)::boolean AS account_active, u.email AS viewer_email,
@@ -44,7 +44,7 @@ UPDATE collaboration_operation SET resolved_issue_id = $2, result_code = 'create
 WHERE id = $1 AND completed_at IS NULL RETURNING *;
 
 -- name: CreateIssueCollaboration :one
-INSERT INTO issue_collaboration (issue_id) VALUES ($1) RETURNING *;
+INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2) RETURNING *;
 
 -- name: CreateCollaborationParticipant :one
 INSERT INTO issue_participant (issue_id, user_id) VALUES ($1, $2)
@@ -240,3 +240,6 @@ RETURNING *;
 -- name: RequestCollaborationTerminationStop :exec
 UPDATE collaboration_termination SET stop_requested_at = COALESCE(stop_requested_at, now())
 WHERE run_id = sqlc.arg(run_id)::uuid;
+
+-- name: GetCollaborationInitiator :one
+SELECT initiator_user_id FROM issue_collaboration WHERE issue_id=$1;

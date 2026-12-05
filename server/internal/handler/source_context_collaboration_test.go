@@ -18,7 +18,7 @@ import (
 func TestSourceContextCollaborationPreviewIsDenied(t *testing.T) {
 	issue := dbfx.Issue(t, "Private collaboration source", testutil.Cols{"description": "private-source-body"})
 	comment := dbfx.Comment(t, issue, "private-comment-body")
-	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue, "initiator_user_id": dbfx.UserID}, "issue_id=$1", issue)
 	r := withURLParam(newRequest(http.MethodGet, "/api/comments/"+comment+"/sub-issue-preview", nil), "commentId", comment)
 	response := testutil.Call(t, testHandler.PreviewCommentSubIssue, r).Want(http.StatusConflict)
 	if response.Map()["code"] != "unsupported_collaboration_action" || strings.Contains(response.Body.String(), "private-") {
@@ -68,7 +68,7 @@ func TestSourceContextCollaborationBothModesRejectBeforeCopyOrAgentLookup(t *tes
 			if err != nil {
 				t.Fatal(err)
 			}
-			dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source}, "issue_id=$1", source)
+			dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": source, "initiator_user_id": dbfx.UserID}, "issue_id=$1", source)
 			probe := &sourceContextHTTPProbe{DBTX: testPool, lookupFailure: failure}
 			h := *testHandler
 			h.Queries, h.DB, h.Storage = db.New(probe), probe, store
@@ -114,7 +114,7 @@ func TestSourceContextOrdinaryChildHTTPStillCreatesOwnSubtask(t *testing.T) {
 	// Fixtures use high numbers so the production issue counter can allocate
 	// the new child independently of rows inserted directly by the test.
 	parent := dbfx.Issue(t, "Private collaboration parent", testutil.Cols{"description": "private-parent-content", "number": 9_560_001})
-	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent}, "issue_id=$1", parent)
+	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent, "initiator_user_id": dbfx.UserID}, "issue_id=$1", parent)
 	source := dbfx.Issue(t, "Ordinary source child", testutil.Cols{"parent_issue_id": parent, "description": "ordinary-child-content", "number": 9_560_002})
 	anchor := dbfx.Comment(t, source, "ordinary-child-comment")
 	r := withURLParam(newRequest(http.MethodGet, "/api/comments/"+anchor+"/sub-issue-preview", nil), "commentId", anchor)

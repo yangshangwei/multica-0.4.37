@@ -158,7 +158,7 @@ func (s *CollaborationService) RunHandoff(ctx context.Context, issueID, runID pg
 
 func buildCollaborationHandoff(ctx context.Context, q *db.Queries, a CollaborationIssueAccess, run db.CollaborationRun, p CollaborationHandoffQuery, memoryVersion *string) (protocol.CollaborationHandoffEnvelope, error) {
 	out := protocol.CollaborationHandoffEnvelope{ProtocolVersion: 1, IssueID: handoffID(a.Issue.ID), RunID: handoffID(run.ID), Mode: "live", EventSequence: handoffDecimal(a.EventSequence),
-		Authority:  protocol.CollaborationHandoffAuthority{Status: a.Issue.Status, HandlerID: handoffID(a.Issue.AssigneeID), CreatorID: handoffID(a.Issue.CreatorID)},
+		Authority:  protocol.CollaborationHandoffAuthority{Status: a.Issue.Status, HandlerID: handoffID(a.Issue.AssigneeID), CreatorID: handoffID(a.InitiatorUserID)},
 		Assignment: protocol.CollaborationHandoffAssignment{Role: run.StepKind.String, StepKey: run.StepKey.String, ParentRunID: handoffID(run.ParentRunID)}, Memory: protocol.CollaborationHandoffMemory{Version: "0", Availability: "absent"},
 		Inputs: protocol.CollaborationHandoffInputs{Items: []protocol.CollaborationHandoffInput{}}, Results: protocol.CollaborationHandoffResults{Items: []protocol.CollaborationHandoffResult{}}, WakeupCauses: protocol.CollaborationHandoffCauses{Items: []protocol.CollaborationHandoffCause{}, Completeness: "unknown"}, Sources: []protocol.CollaborationHandoffSource{}, Missing: []string{}}
 	c, err := parseHandoffCursor(p.Cursor, out.RunID)

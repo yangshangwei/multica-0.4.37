@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 216
+- **Total Sessions**: 217
 - **Last Active**: 2026-12-05
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1210 | Active |
+| `journal-4.md` | ~1247 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 217 | 2026-12-05 | 完成分拣与迭代协作派发及跨平台验收 | `241280e666`, `8a105cf7cb` | `codex/triage-collaboration-dispatch` |
 | 216 | 2026-12-05 | 协作操作记录紧凑时间轴落地 | `b4cf6cc74` | `main` |
 | 215 | 2026-12-05 | 提交协作信息交接记录修复 | `eeec450a3` | `main` |
 | 214 | 2026-12-04 | 修复协作信息交接记录503 | - | `main` |

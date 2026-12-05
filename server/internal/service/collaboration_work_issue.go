@@ -134,8 +134,8 @@ func (s *CollaborationService) ReadPersonalWorkIssue(ctx context.Context, id pgt
 	}
 	return s.projectPersonalWork(ctx, q, row)
 }
-func (s *CollaborationService) ReadWorkIssueCollaboration(ctx context.Context, ws, id pgtype.UUID) (WorkIssueCollaborationView, error) {
-	out := WorkIssueCollaborationView{Version: 1}
+func (s *CollaborationService) ReadWorkIssueCollaboration(ctx context.Context, ws, id pgtype.UUID) (*WorkIssueCollaborationView, error) {
+	out := &WorkIssueCollaborationView{Version: 1}
 	actor, err := personalWorkActor(ctx)
 	if err != nil {
 		return out, err
@@ -149,9 +149,23 @@ func (s *CollaborationService) ReadWorkIssueCollaboration(ctx context.Context, w
 		return out, err
 	}
 	q := s.Queries.WithTx(tx)
+	// An absent personal association is an ordinary successful read, but only
+	// after confirming current access to the ordinary issue in this snapshot.
+	if _, err = q.GetMemberByUserAndWorkspace(ctx, db.GetMemberByUserAndWorkspaceParams{WorkspaceID: ws, UserID: actor}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, collaborationError(404, "not_found")
+		}
+		return nil, err
+	}
+	if _, err = q.GetIssueInWorkspace(ctx, db.GetIssueInWorkspaceParams{ID: id, WorkspaceID: ws}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, collaborationError(404, "not_found")
+		}
+		return nil, err
+	}
 	row, err := q.GetWorkIssueCollaboration(ctx, db.GetWorkIssueCollaborationParams{TargetWorkspaceID: ws, WorkIssueID: id, ActorUserID: actor})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return out, collaborationError(404, "not_found")
+		return nil, nil
 	}
 	if err != nil {
 		return out, err

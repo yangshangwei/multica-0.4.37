@@ -30,7 +30,7 @@ func TestCollaborationWorkflowRoutesPreserveResponsibilityAndMinimalRecovery(t *
 	other := fx.Workspace(t, "Independent", "workflow-"+uuid.NewString())
 	fx.Member(t, other, b, "owner")
 	issue := fx.Issue(t, "Workflow HTTP fixture", testutil.Cols{"assignee_type": "member", "assignee_id": testUserID})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": testUserID}, "issue_id=$1 AND user_id=$2", issue, testUserID)
 	ensureCollaborationRouteAccountFence(t, fx, testUserID)

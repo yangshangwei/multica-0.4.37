@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX CONCURRENTLY collaboration_conversion_file_identity ON collaboration_conversion_file(preparation_id,source_attachment_id);

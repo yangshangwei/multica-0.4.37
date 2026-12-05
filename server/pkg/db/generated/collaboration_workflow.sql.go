@@ -209,7 +209,7 @@ func (q *Queries) GetCollaborationInformationRequest(ctx context.Context, arg Ge
 
 const getCollaborationWorkflowUserIDs = `-- name: GetCollaborationWorkflowUserIDs :many
 SELECT id FROM (
-    SELECT creator_id AS id FROM issue WHERE id = $1::uuid
+    SELECT initiator_user_id AS id FROM issue_collaboration WHERE issue_id = $1::uuid
     UNION SELECT assignee_id FROM issue WHERE id = $1::uuid
     UNION SELECT user_id FROM issue_participant WHERE issue_id = $1::uuid AND revoked_at IS NULL
     UNION SELECT $2::uuid

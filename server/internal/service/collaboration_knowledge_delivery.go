@@ -57,7 +57,7 @@ func knowledgeAcceptedDelivery(ctx context.Context, q *db.Queries, issue db.Issu
 	if err != nil || len(events) != 1 || events[0].EventSeq != deliverySeq {
 		return out, false, err
 	}
-	items, err := projectDeliverySubmissions(ctx, q, CollaborationIssueAccess{Issue: issue, LifecycleEpoch: state.LifecycleEpoch}, events)
+	items, err := projectDeliverySubmissions(ctx, q, CollaborationIssueAccess{Issue: issue, InitiatorUserID: state.InitiatorUserID, LifecycleEpoch: state.LifecycleEpoch}, events)
 	if errors.Is(err, errCollaborationDeliveryEvidence) {
 		return out, false, nil
 	}

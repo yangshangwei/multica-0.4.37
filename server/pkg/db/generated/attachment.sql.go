@@ -84,10 +84,11 @@ WITH inserted AS (
     id, workspace_id, issue_id, comment_id, chat_session_id, task_id, source_context_id,
     uploader_type, uploader_id, filename, url, content_type, size_bytes
   )
-  VALUES (
+  SELECT
     $1, $2, $9, $10, $11, $12, $13,
     $3, $4, $5, $6, $7, $8
-  )
+  WHERE lock_ordinary_issue_write($9::uuid)
+    AND lock_ordinary_issue_write((SELECT issue_id FROM comment WHERE id = $10::uuid))
   RETURNING id, workspace_id, issue_id, comment_id, uploader_type, uploader_id, filename, url, content_type, size_bytes, created_at, chat_session_id, chat_message_id, task_id, source_context_id
 ), bumped_issue AS (
   UPDATE issue
@@ -242,6 +243,7 @@ const deleteAttachment = `-- name: DeleteAttachment :one
 WITH deleted AS (
   DELETE FROM attachment
   WHERE attachment.id = $1 AND attachment.workspace_id = $2
+    AND lock_ordinary_issue_write(attachment.issue_id)
     AND attachment.source_context_id IS NULL
   RETURNING issue_id, comment_id
 ), bumped_issue AS (
@@ -512,7 +514,7 @@ func (q *Queries) LinkAttachmentsToChatMessage(ctx context.Context, arg LinkAtta
 const linkAttachmentsToComment = `-- name: LinkAttachmentsToComment :exec
 UPDATE attachment
 SET comment_id = $1
-WHERE issue_id = $2
+WHERE issue_id = $2 AND lock_ordinary_issue_write(issue_id)
   AND comment_id IS NULL
   AND source_context_id IS NULL
   AND id = ANY($3::uuid[])
@@ -535,6 +537,7 @@ WITH linked AS (
   SET issue_id = $1
   WHERE attachment.workspace_id = $2
     AND attachment.issue_id IS NULL
+    AND lock_ordinary_issue_write($1::uuid)
     AND attachment.source_context_id IS NULL
     AND attachment.id = ANY($3::uuid[])
   RETURNING attachment.issue_id
@@ -1134,7 +1137,7 @@ SET comment_id = CASE
   WHEN id = ANY($3::uuid[]) THEN $1
   ELSE NULL
 END
-WHERE issue_id = $2
+WHERE issue_id = $2 AND lock_ordinary_issue_write(issue_id)
   AND source_context_id IS NULL
   AND (
     (comment_id = $1 AND NOT id = ANY($3::uuid[]))

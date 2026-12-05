@@ -13,7 +13,7 @@ import (
 
 const getKnowledgeSourceState = `-- name: GetKnowledgeSourceState :one
 
-SELECT issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy FROM issue_collaboration WHERE issue_id=$1
+SELECT issue_id, revision, authority_epoch, lifecycle_epoch, active_information_request_id, created_at, ai_policy, initiator_user_id FROM issue_collaboration WHERE issue_id=$1
 `
 
 // These readers grant no source authority. Runtime owners already hold the
@@ -29,6 +29,7 @@ func (q *Queries) GetKnowledgeSourceState(ctx context.Context, issueID pgtype.UU
 		&i.ActiveInformationRequestID,
 		&i.CreatedAt,
 		&i.AiPolicy,
+		&i.InitiatorUserID,
 	)
 	return i, err
 }

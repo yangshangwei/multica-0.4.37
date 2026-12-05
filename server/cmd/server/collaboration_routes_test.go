@@ -30,7 +30,7 @@ func TestCollaborationRoutesUseAuthenticatedAccountWithoutSourceMembership(t *te
 	issueID := fx.Issue(t, "Shared route fixture", testutil.Cols{
 		"description": privateBody, "assignee_type": "member", "assignee_id": external,
 	})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issueID}, "issue_id=$1", issueID)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issueID}, "issue_id=$1", issueID)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issueID})
 	for _, participant := range []string{testUserID, external} {
 		fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issueID, "user_id": participant},
@@ -140,7 +140,7 @@ func TestCollaborationRoutesDenyLegacyAgentContext(t *testing.T) {
 			})
 			const privateBody = "legacyagentprivatebodysentinel"
 			issue := fx.Issue(t, "Legacy actor reference", testutil.Cols{"description": privateBody, "assignee_type": "member", "assignee_id": actor})
-			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 			fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 			fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": actor}, "issue_id=$1 AND user_id=$2", issue, actor)
 			fx.InsertNoID(t, "collaboration_account_fence", testutil.Cols{"user_id": actor}, "user_id=$1", actor)

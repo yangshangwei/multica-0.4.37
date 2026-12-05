@@ -79,7 +79,7 @@ func (q *Queries) ListCollaborationCommentAuthorFacts(ctx context.Context, arg L
 }
 
 const listCollaborationRecallComments = `-- name: ListCollaborationRecallComments :many
-SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at FROM comment
+SELECT id, issue_id, author_type, author_id, content, type, created_at, updated_at, parent_id, workspace_id, resolved_at, resolved_by_type, resolved_by_id, source_task_id, quick_action_id, via_plugin_id, revision, dispatch_eligible, deleted_at, information_request_id FROM comment
 WHERE issue_id = $1::uuid AND workspace_id = $2::uuid
   AND deleted_at IS NULL
   AND ($3::timestamptz IS NULL
@@ -131,6 +131,7 @@ func (q *Queries) ListCollaborationRecallComments(ctx context.Context, arg ListC
 			&i.Revision,
 			&i.DispatchEligible,
 			&i.DeletedAt,
+			&i.InformationRequestID,
 		); err != nil {
 			return nil, err
 		}

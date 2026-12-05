@@ -50,7 +50,9 @@ func TestPersonalWorkHTTPPrivateAtomicCreation(t *testing.T) {
 		return testutil.Call(t, h.GetWorkIssueCollaboration, r)
 	}
 	reverse(actor).Want(200)
-	reverse(outsider).Want(404)
+	if body := reverse(outsider).Want(200).Text(); strings.TrimSpace(body) != "null" {
+		t.Fatalf("another target member must not learn whether a personal mapping exists: %s", body)
+	}
 	if get(outsider).Want(404).Map()["code"] != "not_found" {
 		t.Fatal("source disclosure")
 	}
@@ -71,6 +73,26 @@ func TestPersonalWorkHTTPPrivateAtomicCreation(t *testing.T) {
 	if fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, target) != 1 {
 		t.Fatal("HTTP retry duplicated ordinary task")
 	}
+}
+
+func TestPersonalWorkHTTPAbsentReverseMappingIsAnAuthorizedEmptyRead(t *testing.T) {
+	h, fx, _, actor, _ := deliveryHTTPFixture(t)
+	target := fx.Workspace(t, "Ordinary development", "personal-empty-"+uuid.NewString())
+	fx.Member(t, target, actor, "member")
+	targetFX := testutil.New(testPool, target, actor)
+	ordinary := targetFX.Issue(t, "No personal collaboration", nil)
+	outsider := fx.User(t, "No target access", uuid.NewString()+"@example.test")
+	read := func(id, as string) *testutil.Response {
+		r := deliveryHTTPRequest(http.MethodGet, id, "/my-collaboration", as, "", nil)
+		r.Header.Set("X-Workspace-ID", target)
+		r.Header.Set("X-User-ID", as)
+		return testutil.Call(t, h.GetWorkIssueCollaboration, r)
+	}
+	if body := read(ordinary, actor).Want(200).Text(); strings.TrimSpace(body) != "null" {
+		t.Fatalf("ordinary issue without a personal mapping should return JSON null: %s", body)
+	}
+	read(ordinary, outsider).Want(404)
+	read(uuid.NewString(), actor).Want(404)
 }
 func TestPersonalWorkHTTPRechecksAgentInvocationAndMembership(t *testing.T) {
 	h, fx, _, actor, issue := deliveryHTTPFixture(t)

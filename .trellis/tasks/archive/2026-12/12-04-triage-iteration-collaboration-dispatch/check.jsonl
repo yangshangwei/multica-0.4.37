@@ -1,0 +1,21 @@
+{"file":".trellis/spec/server/collaboration-human-delivery.md","reason":"Verify human roles and no reintroduced shared execution"}
+{"file":".trellis/spec/server/collaboration-source-editing.md","reason":"Verify same identity, source-member boundaries and specialized iteration updates"}
+{"file":".trellis/spec/server/collaboration-content.md","reason":"Verify sharing, original author provenance, revocation and protected downloads"}
+{"file":".trellis/spec/server/collaboration-personal-work.md","reason":"Verify private association remains ordinary and private"}
+{"file":".trellis/spec/server/triage.md","reason":"Verify atomic acceptance, non-dispatch, race and original request semantics"}
+{"file":".trellis/spec/server/iterations.md","reason":"Verify no duplicated commitments, membership events or counts"}
+{"file":".trellis/spec/core/frontend/collaboration-workbench.md","reason":"Verify strict response parsing, recovery and identity/access fencing"}
+{"file":".trellis/spec/server/database-test-isolation.md","reason":"Use disposable package-owned test databases and protect shared worktree data"}
+{"file":".trellis/spec/server/verification-environment.md","reason":"Run only properly allocated checks and retain actual verification evidence"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/entrypoints.md","reason":"Verify all three entry points and old drafts without duplicate creation"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/content-conversion.md","reason":"Audit original content identities, sharing projections, inline URLs and source author handling"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/transition-boundaries.md","reason":"Verify both race orders, complete execution intents and no iteration leave/rejoin"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/initiator-identity.md","reason":"Verify all permission and DTO paths use the actual dispatcher, retaining original creator attribution"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/attachment-import-contract.md","reason":"Verify complete multi-batch material sharing, original provenance and unknown-commit object retention"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/api-contract.md","reason":"Authoritative cross-kind request uniqueness, receipt identity, preparation and conversion recovery contract"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/ui-design.md","reason":"Revised three-entry interactions, close versus cancel, full review and compatibility states"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/prototype-verification.md","reason":"Named planning regressions; prototype evidence does not replace product acceptance"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/api-wire-contract.md","reason":"Exact planned response fields, codes, nullability, capability source and shared wire examples for W1/W2"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/implementation-readiness.md","reason":"Final review fixes, work-package gates, dirty baseline dependencies and product evidence limits"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/dependency-inventory.json","reason":"Refresh and review uncommitted dependency candidates before creating an isolated implementation baseline"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/verification-environment-index.md","reason":"Bounded index to full production-Web/Electron/password environment sections; avoids silent truncation of the 74KB authoritative spec"}

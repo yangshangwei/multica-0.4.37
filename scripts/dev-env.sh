@@ -196,17 +196,20 @@ write_manifest_value() {
 }
 
 env_name_for_dir() {
-  local name
+  local name matches="" count=0
   while read -r name; do
     [ -n "$name" ] || continue
     if [ "$(manifest_field "$name" DIR)" = "$1" ]; then
-      printf '%s' "$name"
-      return 0
+      matches="${matches:+$matches }$name"
+      count=$((count + 1))
     fi
   done <<EOF
 $(list_env_names)
 EOF
-  return 1
+  [ "$count" -le 1 ] || die "Multiple environments are registered for $1: $matches.
+Select a name explicitly: up --name NAME, or status/down/destroy/exec NAME. Run 'make list' to inspect them."
+  # No match is a normal result; failures must remain distinguishable from it.
+  printf '%s' "$matches"
 }
 
 # ------------------------------------------------------------------- ports ---
@@ -1296,7 +1299,7 @@ EOF
 resolve_env_for_read() {
   local name="${1:-}"
   if [ -z "$name" ]; then
-    name="$(env_name_for_dir "$REPO_ROOT" || true)"
+    name="$(env_name_for_dir "$REPO_ROOT")" || return 1
     [ -n "$name" ] || die "No environment registered for $REPO_ROOT. Run 'make up' first."
   fi
   require_env_name "$name"
@@ -1403,6 +1406,19 @@ Start the rest with 'make up C=api,web', or run 'make up C=daemon' from your own
   fi
 
   step "Environment"
+  acquire_lock
+  trap release_lock EXIT
+  local existing="" offset
+  if [ -n "$name" ]; then
+    if [ -f "$(manifest_of "$name")" ]; then
+      [ "$(manifest_field "$name" DIR)" = "$REPO_ROOT" ] \
+        || die "Environment '$name' already exists for a different directory."
+      existing="$name"
+    fi
+  else
+    existing="$(env_name_for_dir "$REPO_ROOT")" || return 1
+  fi
+
   ENV_FILE="${ENV_FILE:-$(detect_env_file)}"
   if [ ! -f "$(env_file_path "$ENV_FILE")" ]; then
     if [ "$ENV_FILE" = .env.worktree ]; then
@@ -1415,14 +1431,6 @@ Start the rest with 'make up C=api,web', or run 'make up C=daemon' from your own
   ensure_dev_code "$ENV_FILE"
   ensure_dev_signing_key "$ENV_FILE"
   load_env_file "$ENV_FILE"
-
-  acquire_lock
-  trap release_lock EXIT
-  local existing offset
-  existing="$(env_name_for_dir "$REPO_ROOT" || true)"
-  if [ -n "$existing" ] && [ -z "$name" ]; then
-    name="$existing"
-  fi
 
   if [ -n "$existing" ]; then
     load_manifest "$existing"

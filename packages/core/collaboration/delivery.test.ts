@@ -165,6 +165,27 @@ it("isolates cleanup between existing issues, creation sources and account ident
   clearCollaborationAccess(client, scope, actor);
 });
 
+it("adds a recovered upload only to its exact information-thread draft", async () => {
+  const { scope } = setup();
+  const deliveryScope = { ...scope, context: { kind: "issue" as const, issueId: actor, sourceWorkspaceId: source } };
+  const ordinary = { ...newCollaborationDeliveryForm(deliveryScope, "comment"), content: "Ordinary discussion" };
+  const first = { ...newCollaborationDeliveryForm(deliveryScope, "comment", { informationRequestId: source }), content: "First answer" };
+  const second = { ...newCollaborationDeliveryForm(deliveryScope, "comment", { informationRequestId: requestId }), content: "Second answer" };
+  for (const form of [ordinary, first, second]) saveCollaborationDeliveryRecord(form, storage);
+  const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+  const draft = await prepareCollaborationUpload(second, requestId, file);
+  const metadata = { id: fileId, draft_id: second.draftId, issue_id: null, intended_issue_id: actor, source_workspace_id: source, uploader_user_id: actor,
+    name: file.name, content_type: file.type, size_bytes: 5, version: "1", created_at: "2026-10-18T00:00:00Z", delivered_at: null };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(json(metadata))));
+
+  await executeCollaborationUpload(client, scope, draft, undefined, storage);
+
+  const records = readCollaborationDeliveryRecords(deliveryScope, storage);
+  expect(records).toContainEqual(ordinary);
+  expect(records).toContainEqual(first);
+  expect(records).toContainEqual({ ...second, selectedAttachmentIds: [fileId] });
+});
+
 it("cancels the upload transport while preserving its original key for recovery", async () => {
   const { scope, form } = setup();
   const file = new File(["hello"], "notes.txt", { type: "text/plain" });

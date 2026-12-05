@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX CONCURRENTLY collaboration_conversion_operation_identity ON collaboration_conversion_operation(actor_user_id,source_workspace_id,issue_id,request_id);

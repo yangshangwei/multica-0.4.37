@@ -69,7 +69,7 @@ func TestCollaborationLifecycleRoutesKeepCreatorAuthorityAfterSourceDeparture(t 
 	}
 	fx.Cleanup(t, `DELETE FROM issue_status WHERE workspace_id=$1`, source)
 	issue := fx.Issue(t, "Lifecycle route fixture", testutil.Cols{"assignee_type": "member", "assignee_id": handler})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 	session := fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	for _, actor := range []string{testUserID, handler} {
 		fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": actor}, "issue_id=$1 AND user_id=$2", issue, actor)

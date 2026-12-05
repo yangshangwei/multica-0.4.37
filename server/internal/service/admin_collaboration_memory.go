@@ -109,7 +109,7 @@ func (s *AdminCollaborationService) PurgeMemoryVersion(ctx context.Context, p Ad
 	if err != nil {
 		return out, err
 	}
-	creator := t.users[t.access.Issue.CreatorID]
+	creator := t.users[t.access.InitiatorUserID]
 	if !adminCollaborationAccountDisabled(creator.ID, creator.Email, creator.DisabledAt) {
 		return out, platformError(409, "creator_not_disabled", "Only a disabled creator permits shared-context administration")
 	}
@@ -149,9 +149,9 @@ func (s *AdminCollaborationService) PurgeMemoryVersion(ctx context.Context, p Ad
 	}
 	receipt := AdminCollaborationMemoryReceipt{IssueID: p.IssueID, RequestID: t.operation.RequestID, Action: adminCollaborationMemoryPurge,
 		Code: result.Code, Version: p.Version, CurrentVersion: result.CurrentVersion, Bytes: result.Bytes,
-		CreatorUserID: t.access.Issue.CreatorID, PurgedAt: result.Version.PurgedAt.Time}
+		CreatorUserID: t.access.InitiatorUserID, PurgedAt: result.Version.PurgedAt.Time}
 	state := adminCollaborationMemoryAuditState{IssueID: p.IssueID, SourceWorkspaceID: t.access.Issue.WorkspaceID,
-		CreatorUserID: t.access.Issue.CreatorID, Version: p.Version, CurrentVersion: result.CurrentVersion,
+		CreatorUserID: t.access.InitiatorUserID, Version: p.Version, CurrentVersion: result.CurrentVersion,
 		Bytes: result.Bytes, AuthorKind: result.Version.AuthorKind}
 	before, err := json.Marshal(state)
 	if err != nil {

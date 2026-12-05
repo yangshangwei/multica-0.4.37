@@ -259,7 +259,8 @@ type ContentEditorProps = ContentEditorBaseProps & ContentEditorValueProps;
 interface ContentEditorRef {
   getMarkdown: () => string;
   clearContent: () => void;
-  focus: () => void;
+  /** Optional focus restoration guard for controls that yield to newer input. */
+  focus: (options?: { ifFocusUnchanged?: boolean }) => void;
   /**
    * Focus and place the caret at the document position under the given
    * viewport coordinates. Used by readonly-first hosts so the click that
@@ -937,8 +938,17 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
       clearContent: () => {
         editor?.commands.clearContent();
       },
-      focus: () => {
-        if (editor) editor.commands.focus();
+      focus: (options) => {
+        if (editor && options?.ifFocusUnchanged) {
+          const activeElement = editor.view.dom.ownerDocument.activeElement;
+          requestAnimationFrame(() => {
+            if (editor.isDestroyed || editor.view.dom.ownerDocument.activeElement !== activeElement) return;
+            // Tiptap's focus command queues another unguarded frame. Focus the
+            // current ProseMirror selection directly after checking ownership.
+            editor.view.focus();
+            editor.commands.scrollIntoView();
+          });
+        } else if (editor) editor.commands.focus();
         // Editor not mounted yet — defer the focus to `onCreate`.
         else focusOnReadyRef.current = true;
       },

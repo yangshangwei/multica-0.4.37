@@ -1028,7 +1028,7 @@ export function ManualCreatePanel({
                   requestAnimationFrame(() => {
                     const scroll = descriptionScrollRef.current;
                     const content = descriptionContentRef.current;
-                    if (scroll && content) {
+                    if (scroll && content?.contains(content.ownerDocument.activeElement)) {
                       scroll.scrollTop = position === "start"
                         ? 0
                         : Math.max(0, content.offsetHeight - scroll.clientHeight);

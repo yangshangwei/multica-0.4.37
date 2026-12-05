@@ -372,3 +372,48 @@ so handoff requests cannot consume the ordered records-pagination queue. Keep
 the actual handoff child/query boundary exercised; its dedicated suite owns the
 full matrix. Adding an independent query must not turn a later-page denial into
 an earlier, unrelated response.
+
+
+## Information Q&A reply ownership
+
+Comment input/read/receipt optionally carries `information_request_id`; absent/null
+means ordinary discussion. Explicitly bound create/recovery requires the receipt
+to echo the same request ID before retiring its original draft. An older server
+silently ignoring an additive field must not turn a Q&A reply into a successful
+ordinary comment. Keep ordinary request payloads unchanged when the field is absent.
+
+Persist `informationRequestId` on comment delivery forms. Select forms by purpose
+and exact request (default null), while uploads and retirement stay keyed by draftId.
+Multiple question drafts and ordinary discussion coexist without moving text,
+attachments or parent selection. Per-composer pending retries filter the frozen
+request association; corrupt storage remains a global blocking error. A reset
+retains the selected question identity. Canonical coverage lives in content-schema,
+comment, delivery-form and delivery tests.
+
+## Existing-issue conversion recovery
+
+The server contract is [collaboration conversion](../../server/collaboration-conversion.md).
+Core owns `conversion-schema.ts` (strict wire and canonical int64 strings),
+`conversion.ts` (Query, frozen per-request persistence and exact result recovery)
+and `conversion-overlay.ts` (view target). JSON POSTs require an explicit
+`Content-Type: application/json` even when using the raw transport.
+
+Persist original key/kind/target/payload before sending; storage failure prevents
+the request. The scope includes server/account/source/issue. Account/server switches
+remove protected display content but retain the original identity's content-free
+recovery record. Returning to that identity queries the same operation. Missing,
+malformed or mismatched receipts stay unknown; only strict absent permits explicit
+same-request continuation. Transient options failures preserve recipient/admission
+input; only confirmed current-authority loss clears protected context.
+
+The global host restores unresolved operations when a fresh authenticated shell
+mounts, including after the issue has already reclassified as collaboration.
+Closing the panel leaves an accessible recovery action and never cancels transport
+or automatically posts. Scope discovery must neither expose another identity's
+record nor invent a new conversion. Material pagination binds the same token, total
+and completion state and rejects repeated cursors instead of looping indefinitely.
+
+Canonical assertions live in conversion schema/operation/overlay/transport tests;
+shared component tests cover real host remount, closure, stale materials and inputs.
+Production Web/native tests prove a lost commit response followed by full reload
+recovers the original operation without a second dispatch.

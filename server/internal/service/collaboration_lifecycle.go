@@ -130,7 +130,7 @@ func (s *CollaborationService) StatusOptions(ctx context.Context, issueID pgtype
 	if err != nil {
 		return CollaborationStatusOptions{}, err
 	}
-	if action == "submit_acceptance" && access.Creator && access.Issue.CreatorID == access.Issue.AssigneeID {
+	if action == "submit_acceptance" && access.Creator && access.InitiatorUserID == access.Issue.AssigneeID {
 		current, projectionErr := collaborationDeliverySummary(ctx, q, access)
 		if projectionErr != nil && !errors.Is(projectionErr, errCollaborationDeliveryEvidence) {
 			return CollaborationStatusOptions{}, projectionErr

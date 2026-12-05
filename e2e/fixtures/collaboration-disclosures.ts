@@ -32,5 +32,5 @@ export async function revealCollaborationMentions(form: Locator) {
   const trigger = form.getByRole("button", { name: "Mention", exact: true });
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(form.getByRole("group", { name: "Issue participants and AI targets", exact: true })).toBeVisible();
+  await expect(form.getByRole("group", { name: "Issue participants", exact: true })).toBeVisible();
 }

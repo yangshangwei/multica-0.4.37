@@ -1,0 +1,18 @@
+{"file":".trellis/spec/server/collaboration-human-delivery.md","reason":"Current human-only collaboration contract and permanent shared execution retirement"}
+{"file":".trellis/spec/server/collaboration-source-editing.md","reason":"Source identity classification, dedicated iteration ownership and source authority"}
+{"file":".trellis/spec/server/collaboration-content.md","reason":"Protected comments, file provenance, draft consumption and native downloads"}
+{"file":".trellis/spec/server/collaboration-personal-work.md","reason":"Private ordinary-work mapping must not be exposed or converted recursively"}
+{"file":".trellis/spec/server/triage.md","reason":"Admission, atomic acceptance, exact review receipts and inert historical comments"}
+{"file":".trellis/spec/server/iterations.md","reason":"Iteration membership, frozen commitments, concurrency and lifecycle"}
+{"file":".trellis/spec/core/frontend/collaboration-workbench.md","reason":"Strict schemas, identity scoped drafts, lost-response recovery and account query ownership"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/entrypoints.md","reason":"Existing ingress points, shared form reuse and iteration prefill limitations"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/content-conversion.md","reason":"Shared comment storage, protected file import, creator identity and D1 options"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/transition-boundaries.md","reason":"Lock-time reclassification, deferred/captured-source work, personal mappings and iteration facts"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/initiator-identity.md","reason":"Single collaboration initiator authority, old creator preservation and migration/read-path inventory"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/research/attachment-import-contract.md","reason":"Full manifest, protected bounded import, more than 32 attachments and durable recovery"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/api-contract.md","reason":"Authoritative cross-kind request uniqueness, receipt identity, preparation and conversion recovery contract"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/ui-design.md","reason":"Revised three-entry interactions, close versus cancel, full review and compatibility states"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/prototype-verification.md","reason":"Named planning regressions; prototype evidence does not replace product acceptance"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/api-wire-contract.md","reason":"Exact planned response fields, codes, nullability, capability source and shared wire examples for W1/W2"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/implementation-readiness.md","reason":"Final review fixes, work-package gates, dirty baseline dependencies and product evidence limits"}
+{"file":".trellis/tasks/12-04-triage-iteration-collaboration-dispatch/dependency-inventory.json","reason":"Refresh and review uncommitted dependency candidates before creating an isolated implementation baseline"}

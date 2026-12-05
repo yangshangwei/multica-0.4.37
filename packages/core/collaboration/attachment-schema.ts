@@ -11,8 +11,10 @@ export const CollaborationAttachmentSchema = z.object({
   uploader_agent_id: runtimeIdentity.nullable().optional(), run_id: runtimeIdentity.nullable().optional(), attempt_seq: positiveVersion.nullable().optional(),
   name: z.string().min(1).max(1024), content_type: z.string().min(1).max(256),
   size_bytes: z.number().int().nonnegative().max(COLLABORATION_ATTACHMENT_MAX_BYTES), version: positiveVersion,
+  import_origin: z.strictObject({ source_attachment_id: uuid, original_uploader: z.strictObject({ type: z.enum(["member", "agent", "system"]), id: uuid, name: z.string().nullable(), avatar_url: z.string().nullable() }), original_created_at: z.iso.datetime({ offset: true }) }).optional(),
   created_at: z.iso.datetime({ offset: true }), delivered_at: z.iso.datetime({ offset: true }).nullable(),
-}).refine((value) => (value.issue_id === null) === (value.delivered_at === null) &&
+}).refine(value => value.import_origin === undefined || value.issue_id !== null && value.uploader_user_id !== null)
+  .refine((value) => (value.issue_id === null) === (value.delivered_at === null) &&
   (value.issue_id === null || value.intended_issue_id === null || value.issue_id === value.intended_issue_id))
   .refine((value) => {
     if (value.draft_id !== null && value.uploader_user_id !== null) {

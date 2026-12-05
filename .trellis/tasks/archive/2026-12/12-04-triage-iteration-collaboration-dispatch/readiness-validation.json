@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "scope": "Planning documents and preservation checks only",
+  "status": "passed",
+  "checks": {
+    "task_still_planning": true,
+    "implement.jsonl_unique_existing_bounded": true,
+    "check.jsonl_unique_existing_bounded": true,
+    "requirements_R1_R8_AC1_AC8": true,
+    "V01_V24_unique": true,
+    "prior_prototype_70_only": true,
+    "dependency_68_candidate_hashes_match": true,
+    "prototype_hash_unchanged": true,
+    "outside_task_tracked_diff_unchanged": true,
+    "outside_task_untracked_paths_and_bytes_unchanged": true,
+    "head_unchanged": true,
+    "four_kinds_and_recovery_envelopes": true,
+    "referenced_wire_source_paths_exist": true,
+    "active_contracts_no_placeholders_or_trailing_whitespace": true
+  },
+  "context_entries": {
+    "implement.jsonl": 18,
+    "check.jsonl": 21
+  },
+  "dependency_candidates": 68,
+  "product_regression_scenarios": 24,
+  "prior_prototype_assertions": 70,
+  "prototype_rerun": false,
+  "product_tests_run": false,
+  "task_activated": false,
+  "worktree_created": false,
+  "head": "1896a718123926034c34ca1e1c38fff012854227",
+  "outside_task_diff_sha256_before": "c0dc7a08f8687df939866b88ed5226b510200288cc7a56784348ac1fb947e9f1",
+  "outside_task_diff_sha256_after": "c0dc7a08f8687df939866b88ed5226b510200288cc7a56784348ac1fb947e9f1",
+  "outside_task_untracked_files_checked": 10859,
+  "independent_reviews": [
+    "backend contract and wire review",
+    "W2-W4 readiness review; F4/F5 follow-up passed"
+  ],
+  "limits": [
+    "No product implementation or permission/transaction/storage/statistics/notification/migration/compatibility/Electron acceptance run",
+    "Dependency candidate inventory is not an approved transplant closure or tested product baseline"
+  ],
+  "helper_correction": "Initial broad placeholder scan matched historical reports saying no TBD markers in progress.md and planning-review.md. Narrowed this check to the eight active contract/review documents; historical records were preserved. Other checks had already passed.",
+  "context_validation": "task.py validate: 18 implement and 21 check references passed without truncation warnings; oversized Web spec accessed through a bounded reading index."
+}
