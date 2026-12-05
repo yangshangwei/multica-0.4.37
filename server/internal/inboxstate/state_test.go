@@ -524,6 +524,83 @@ func TestSourceTransactionBeforeSnoozeCommitRemainsNew(t *testing.T) {
 	}
 }
 
+func TestUncommittedCommentSerializesBeforeSnooze(t *testing.T) {
+	f := newStateFixture(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	seed, err := Deliver(ctx, f.pool, f.params("status_changed", []byte(`{}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceTx, err := f.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sourceTx.Rollback(context.Background())
+	params := f.params("mentioned", nil)
+	created, err := db.New(sourceTx).CreateComment(ctx, db.CreateCommentParams{ID: dbid.NewV7(), IssueID: params.IssueID, WorkspaceID: params.WorkspaceID, AuthorType: "member", AuthorID: params.RecipientID, Content: "Mention committed before snooze", Type: "comment"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.fx.Cleanup(t, "DELETE FROM comment WHERE id=$1", created.ID)
+	params.Details = []byte(`{"mention_scope":"member","comment_id":"` + util.UUIDToString(created.ID) + `"}`)
+	type result struct {
+		state State
+		err   error
+	}
+	pid := make(chan uint32, 1)
+	finished := make(chan result, 1)
+	go func() {
+		tx, err := f.pool.Begin(ctx)
+		if err != nil {
+			finished <- result{err: err}
+			return
+		}
+		defer tx.Rollback(context.Background())
+		pid <- tx.Conn().PgConn().PID()
+		state, err := Lock(ctx, tx, ForItem(seed.Item))
+		if err == nil {
+			err = Snooze(ctx, tx, &state, time.Now().Add(time.Hour), state.Revision)
+		}
+		if err == nil {
+			err = tx.Commit(ctx)
+		}
+		finished <- result{state, err}
+	}()
+	var snoozePID uint32
+	select {
+	case snoozePID = <-pid:
+	case out := <-finished:
+		t.Fatalf("snooze failed before locking: %v", out.err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	blocked := false
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+		if err = f.pool.QueryRow(ctx, "SELECT $1::int = ANY(pg_blocking_pids($2))", sourceTx.Conn().PgConn().PID(), snoozePID).Scan(&blocked); err != nil {
+			t.Fatal(err)
+		}
+		if blocked {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !blocked {
+		t.Fatal("snooze never waited on the uncommitted comment's issue fence")
+	}
+	if err = sourceTx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	out := <-finished
+	if out.err != nil {
+		t.Fatal(out.err)
+	}
+	delivered, err := Deliver(ctx, f.pool, params)
+	if err != nil || delivered.Created || !delivered.State.SnoozedUntil.Valid || delivered.State.Revision != out.state.Revision {
+		t.Fatalf("comment committed before snooze was not baselined: %+v err=%v", delivered, err)
+	}
+}
+
 func TestNewCriticalDeliveryInvalidatesManualReminderUndo(t *testing.T) {
 	f := newStateFixture(t)
 	seed, err := Deliver(context.Background(), f.pool, f.params("status_changed", []byte(`{}`)))

@@ -65,6 +65,24 @@ Focused evidence: `12-04-triage-iteration-collaboration-dispatch/research/w1-ini
 
 `collaboration_human_delivery_test.go` protects role/lifecycle/legacy-stage independence. `collaboration_ai_retirement_test.go`, handler retirement tests and real router tests cover authorization and every retired entry. `migrate_collaboration_human_delivery_test.go` executes migration 890 against populated historical states, asserts exact retained values and uncertain reservations, and refuses downgrade. Daemon/CLI retirement tests run deterministic owned processes and check no new launches, original sealed proof replay and unknown capacity. Core human-contract/draft/pending tests verify old server, server switch and unknown request behavior. Production Web and actual Electron cover delivery, retained files, history/ACL, account scope and recovery; collection/build alone is not business evidence.
 
+Native ledger recovery runs on Linux, macOS and Windows. Keep POSIX mode checks
+in Unix tests and Windows DACL checks in Windows tests; a generic fixture must
+not skip Windows when its production ledger is supported. The native evidence
+gate rejects skipped required descendants as well as failed/missing tests.
+`TestHostRetiredRecordingRestartReplaysOriginalCheckpointWithoutExecution`
+reopens durable state after a lost checkpoint receipt, replays the exact original
+identity/content/credential and advances recording acknowledgement without a new
+claim, permit, proof or launch. Do not retain a removed positive handoff test name
+as the gate's required evidence, or replace it with a name-only synthetic pass.
+
+Recording-gap identity tests use the normal caller context and retain the
+production one-second shared telemetry budget. An artificial two-second parent
+deadline reduces that budget to under500ms; it makes ordinary Windows durable
+writes a deadline-exhaustion test instead of a gap-settlement test. Keep the
+separate backlog/deadline regression proving original proof priority and durable
+pending-record retention when the budget expires; never raise the production
+budget or retry assertions until they pass.
+
 ## 7. Wrong vs Correct
 
 Wrong: close `collaboration_session.queue_state` when a human accepts, or require a QA run before accepting an old stage task.

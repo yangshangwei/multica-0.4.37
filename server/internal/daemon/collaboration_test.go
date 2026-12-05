@@ -50,8 +50,8 @@ func TestCollaborationRunnerConfigRequiresExplicitLocalPaths(t *testing.T) {
 }
 
 func TestCollaborationRestartReservesUnknownMachineCapacity(t *testing.T) {
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		t.Skip("POSIX ledger")
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		t.Skip("private ledger requires Linux, macOS or Windows")
 	}
 	root := t.TempDir()
 	ledgerDir := filepath.Join(root, "ledger")
@@ -79,7 +79,7 @@ func TestCollaborationRestartReservesUnknownMachineCapacity(t *testing.T) {
 	if err := local.Close(); err != nil {
 		t.Fatal(err)
 	}
-	d := &Daemon{cfg: Config{ServerBaseURL: "http://127.0.0.1:1", MaxConcurrentTasks: 1, CollaborationRunner: &CollaborationRunnerConfig{RuntimeID: id.TargetID, Executable: "/explicit/missing/fake", LedgerDirectory: ledgerDir, SandboxDirectory: filepath.Join(root, "sandboxes")}}, client: NewClient("http://127.0.0.1:1"), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	d := &Daemon{cfg: Config{ServerBaseURL: "http://127.0.0.1:1", MaxConcurrentTasks: 1, CollaborationRunner: &CollaborationRunnerConfig{RuntimeID: id.TargetID, Executable: filepath.Join(root, "missing-provider"), LedgerDirectory: ledgerDir, SandboxDirectory: filepath.Join(root, "sandboxes")}}, client: NewClient("http://127.0.0.1:1"), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	poller, reserved, err := d.initializeCollaborationPoller(context.Background())
 	if err != nil {
 		t.Fatal(err)

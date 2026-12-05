@@ -692,3 +692,45 @@ required when fixtures force DB11/12/13/14/15 irrespective of a URL index. Fail
 preflight on identity/mapping/readiness mismatch; do not accept connection-failure
 skips as complete configured coverage. Keep failed preparation and skipped-run
 receipts alongside the corrected, freshly bound complete runs.
+
+### Conversion fixture teardown and cross-package outboxes
+
+`t.Cleanup` runs in reverse registration order. When an HTTP journey registers
+`fx.Issue` after a workspace fixture, that issue's cleanup runs before older
+cleanup queries that discover collaboration children through the issue table.
+Register child cleanup after creating the exact issue, using its captured ID
+directly for notification, event, participant, session and collaboration rows.
+Do not discover these children through an issue that may already be deleted.
+This is test-owned teardown, not permission to delete retained production history.
+
+`TestCollaborationConversionHTTPJourneyPreservesRolesAndProtectedHistory` keeps
+a final teardown assertion for all five child tables. Verify the original HTTP
+journey followed by the service realtime/retry cases on the same isolated DB:
+an individually passing journey can otherwise leave an orphan pending event
+that blocks a later global outbox reader. Preserve unrelated fixture rows; never
+truncate the queue or suppress the production reader's errors to make CI pass.
+
+### Transaction-start timestamps under comment writer fences
+
+`CreateComment` acquires the issue writer fence introduced by migration906.
+Calling Snooze synchronously from another transaction before committing that
+comment self-blocks the test on `FOR KEY SHARE`; PostgreSQL sees no deadlock
+cycle because the missing commit is controlled by the test itself.
+
+For the older-transaction/newly-committed-source regression, open the source
+transaction and read `now()` first, commit Snooze, then create the comment in
+the original transaction. Assert its timestamp equals that original clock and
+predates Snooze while delivery still wakes it. Separately exercise the opposite
+order with a concurrent Snooze, observe the exact source PID through
+`pg_blocking_pids`, commit the comment, and assert the visible source becomes a
+non-waking baseline. Bound test contexts; do not weaken either production lock.
+
+### Exact retry-count fixtures
+
+A test's conflict notification is not evidence that its lock holder has already
+committed. If a fixture asserts exactly one fresh retry, gate its second
+`TxStarter.Begin` until the test commits that holder; make the gate cancellable
+and leave the first actual PostgreSQL conflict observable. Randomized production
+backoff is not test synchronization. Keep the exact attempt count and single
+event assertion; do not accept an arbitrary larger count or change production
+retry limits to hide a second conflict caused by the fixture itself.

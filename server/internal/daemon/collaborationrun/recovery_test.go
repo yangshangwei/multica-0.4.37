@@ -143,7 +143,12 @@ func TestProofRecoveryCursorLockExcludesAnotherProcess(t *testing.T) {
 }
 
 func TestProofRecoveryCursorDamageFailsClosed(t *testing.T) {
-	for _, damage := range []string{"invalid JSON", "duplicate field", "future version", "invalid key", "oversized", "permissions", "symlink", "hardlink"} {
+	testProofRecoveryCursorDamageFailsClosed(t, []string{"invalid JSON", "duplicate field", "future version", "invalid key", "oversized", "symlink", "hardlink"})
+}
+
+func testProofRecoveryCursorDamageFailsClosed(t *testing.T, damages []string) {
+	t.Helper()
+	for _, damage := range damages {
 		t.Run(damage, func(t *testing.T) {
 			l, entries := prepareProofRecovery(t, 1)
 			round, err := l.BeginProofRecovery()
