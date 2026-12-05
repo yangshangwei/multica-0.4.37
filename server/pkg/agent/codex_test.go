@@ -3758,6 +3758,10 @@ func TestCodexExecuteLegacyFirstTurnMessageSatisfiesProgress(t *testing.T) {
 		t.Skip("shell-script fixture is POSIX-only")
 	}
 
+	// Keep the turn open beyond the first-turn deadline after receiving real
+	// legacy progress. Message timestamps below exclude process startup and
+	// cleanup, without racing 50/70ms shell sleeps against a 100ms watchdog.
+	const firstTurnTimeout = 500 * time.Millisecond
 	fakePath := writeFakeCodexAppServer(t, ""+
 		`read line`+"\n"+
 		`echo '{"jsonrpc":"2.0","id":1,"result":{}}'`+"\n"+
@@ -3767,17 +3771,46 @@ func TestCodexExecuteLegacyFirstTurnMessageSatisfiesProgress(t *testing.T) {
 		`read line`+"\n"+
 		`echo '{"jsonrpc":"2.0","id":3,"result":{}}'`+"\n"+
 		`echo '{"jsonrpc":"2.0","method":"codex/event","params":{"msg":{"type":"task_started"}}}'`+"\n"+
-		`sleep 0.05`+"\n"+
 		`echo '{"jsonrpc":"2.0","method":"codex/event","params":{"msg":{"type":"agent_message","message":"legacy alive"}}}'`+"\n"+
-		`sleep 0.07`+"\n"+
+		`sleep 0.75`+"\n"+
+		`echo '{"jsonrpc":"2.0","method":"codex/event","params":{"msg":{"type":"agent_message","message":"legacy alive"}}}'`+"\n"+
 		`echo '{"jsonrpc":"2.0","method":"codex/event","params":{"msg":{"type":"task_complete"}}}'`+"\n")
 
-	result := executeFakeCodex(t, fakePath, ExecOptions{
-		Timeout:                   5 * time.Second,
-		SemanticInactivityTimeout: 100 * time.Millisecond,
+	backend, err := New("codex", Config{ExecutablePath: fakePath, Logger: slog.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	session, err := backend.Execute(ctx, "prompt", ExecOptions{
+		Timeout:                    5 * time.Second,
+		SemanticInactivityTimeout:  2 * time.Second,
+		FirstTurnNoProgressTimeout: firstTurnTimeout,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var firstProgress, lastProgress time.Time
+	textCount := 0
+	for msg := range session.Messages {
+		if msg.Type != MessageText {
+			continue
+		}
+		if msg.Content != "legacy alive" {
+			t.Errorf("unexpected legacy message %q", msg.Content)
+		}
+		textCount++
+		lastProgress = time.Now()
+		if firstProgress.IsZero() {
+			firstProgress = lastProgress
+		}
+	}
+	result := <-session.Result
 	if result.Status != "completed" {
 		t.Fatalf("expected completed, got status=%q error=%q", result.Status, result.Error)
+	}
+	if elapsed := lastProgress.Sub(firstProgress); textCount != 2 || elapsed <= firstTurnTimeout {
+		t.Fatalf("received %d legacy messages spanning %s, want two beyond the %s first-turn deadline", textCount, elapsed, firstTurnTimeout)
 	}
 	if result.Output != "legacy alive" {
 		t.Fatalf("expected legacy output, got %q", result.Output)
