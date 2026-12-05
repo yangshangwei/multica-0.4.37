@@ -74,7 +74,7 @@ func newControlledArtifactRouterFixture(t *testing.T, mode string) *controlledAr
 	setup.Member(t, testWorkspaceID, user, "member")
 	fx := testutil.New(testPool, testWorkspaceID, user)
 	runtime := fx.Runtime(t, "Artifact router runtime")
-	agent := fx.Agent(t, "Artifact router agent", runtime, testutil.Cols{"autonomy_level": "operator"})
+	agent := fx.Agent(t, "Artifact router agent "+user, runtime, testutil.Cols{"autonomy_level": "operator"})
 	issue := fx.Issue(t, "Artifact router issue")
 	task := fx.Task(t, agent, testutil.Cols{"status": "running", "issue_id": issue, "runtime_id": runtime, "originator_user_id": user, "accountable_user_id": user, "claim_generation": 1})
 	version := int64(0)

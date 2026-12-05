@@ -152,7 +152,10 @@ func fakeQoderACPScriptWithLeakedStdout() string {
 # Fake qodercli that returns session/prompt but leaves stdout open via a child
 # process, matching qodercli ACP staying alive after the turn completes.
 while IFS= read -r line; do
-  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  # Requests are emitted by encoding/json with numeric IDs and no spaces.
+  # Keep this bounded-drain fixture independent of external parser startup.
+  id=${line#*\"id\":}
+  id=${id%%[!0-9]*}
   case "$line" in
     *'"method":"initialize"'*)
       printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{}}}\n' "$id"
@@ -176,7 +179,10 @@ func fakeQoderACPScriptWithLateStdoutAfterResult() string {
 # Fake qodercli that returns session/prompt, then leaves stdout open via a
 # child process that writes one more notification after the bounded drain grace.
 while IFS= read -r line; do
-  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  # Requests are emitted by encoding/json with numeric IDs and no spaces.
+  # Keep this bounded-drain fixture independent of external parser startup.
+  id=${line#*\"id\":}
+  id=${id%%[!0-9]*}
   case "$line" in
     *'"method":"initialize"'*)
       printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{}}}\n' "$id"

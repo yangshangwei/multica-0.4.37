@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/testutil"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
@@ -952,23 +953,21 @@ func TestWebhookHandler_AbsoluteIPRateLimitRetainsEmergencyCeiling(t *testing.T)
 }
 
 func TestWebhookHandler_DBErrorOnTokenLookupReturns500(t *testing.T) {
-	// Inject a fake Queries-like wrapper via a shadow type isn't simple
-	// here because Handler.Queries is a *db.Queries struct, not an
-	// interface. Instead, simulate the path by deleting the trigger row
-	// out from under a known-valid token AND swapping in a stub limiter
-	// that always allows. The handler will then call
-	// GetWebhookTriggerByToken with a non-existent value → pgx.ErrNoRows
-	// → 404. So this test alone can't drive the 500 branch without
-	// breaking the DB connection. The 500 branch is exercised via the
-	// unit tests in this package's TestRedactWebhookPath /
-	// TestRequestLogger_*; we leave a regression marker here so a future
-	// refactor that collapses ErrNoRows into 500 (or vice versa) is
-	// caught by a code review rather than a missing test.
-	//
-	// The real verification for this branch is: the file diff for
-	// autopilot_webhook.go must show `errors.Is(err, pgx.ErrNoRows)` —
-	// see PR #2348 review item Blocking #2.
-	t.Skip("500-branch requires injecting a stub Queries; left as a code-review-protected invariant")
+	fault := &lookupFaultPool{DBTX: testPool, query: "GetWebhookTriggerByToken"}
+	h := &Handler{Queries: db.New(fault)}
+	token := "awt_" + strings.Repeat("x", 43)
+	req := withURLParam(testutil.JSONRequest(http.MethodPost, "/api/webhooks/autopilots/"+token, map[string]any{"event": "test"}), "token", token)
+	response := testutil.Call(t, h.HandleAutopilotWebhook, req).Want(http.StatusInternalServerError)
+	if !fault.called {
+		t.Fatal("webhook token lookup fault was not exercised")
+	}
+	if got := response.Map()["error"]; got != "internal error" {
+		t.Fatalf("database failure must stay retryable without exposing details: %v", got)
+	}
+
+	// The same unknown token is a 404 when the database is reachable.
+	h.Queries = db.New(testPool)
+	testutil.Call(t, h.HandleAutopilotWebhook, req).Want(http.StatusNotFound)
 }
 
 func TestCreateAutopilotTrigger_RejectsAPIKind(t *testing.T) {
