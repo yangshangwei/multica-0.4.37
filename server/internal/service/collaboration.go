@@ -58,6 +58,7 @@ func NewCollaborationService(q *db.Queries, tx TxStarter, issues *IssueService) 
 // Adapters must use a dedicated DTO; the generic Issue wire remains unchanged.
 type CollaborationIssueAccess struct {
 	Issue            db.Issue    `json:"-"`
+	InitiatorUserID  pgtype.UUID `json:"-"`
 	Revision         int64       `json:"-"`
 	LifecycleEpoch   int64       `json:"-"`
 	AuthorityEpoch   int64       `json:"-"`
@@ -70,8 +71,9 @@ type CollaborationIssueAccess struct {
 	StatusCategory   string      `json:"-"`
 	SourceMember     bool        `json:"-"`
 	Participant      bool        `json:"-"`
-	Creator          bool        `json:"-"`
-	AIPolicy         string      `json:"-"`
+	// Creator retains its internal legacy name but means the independent initiator.
+	Creator  bool   `json:"-"`
+	AIPolicy string `json:"-"`
 	// InformationRequestID is the open top of the request chain, if any.
 	InformationRequestID pgtype.UUID                `json:"-"`
 	Capabilities         collaboration.Capabilities `json:"capabilities"`
@@ -117,7 +119,7 @@ func (s *CollaborationService) ResolveIssueAccess(ctx context.Context, q *db.Que
 	}
 	caps := collaboration.CapabilitiesFor(principal, collaboration.AccessState{
 		AccountActive: active, SourceMember: row.SourceMember, Participant: row.Participant,
-		Creator:              row.Issue.CreatorType == "member" && row.Issue.CreatorID == viewerID,
+		Creator:              row.InitiatorUserID == viewerID,
 		Handler:              row.Issue.AssigneeType.Valid && row.Issue.AssigneeType.String == "member" && row.Issue.AssigneeID == viewerID,
 		InformationRecipient: row.InformationRequestID.Valid && row.InformationRecipientID == viewerID,
 		StatusCategory:       row.StatusCategory, QueueState: row.QueueState,
@@ -126,12 +128,12 @@ func (s *CollaborationService) ResolveIssueAccess(ctx context.Context, q *db.Que
 	if !caps.Read {
 		return result, collaborationError(http.StatusNotFound, "not_found")
 	}
-	return CollaborationIssueAccess{Issue: row.Issue, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch,
+	return CollaborationIssueAccess{Issue: row.Issue, InitiatorUserID: row.InitiatorUserID, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch,
 		AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq,
 		SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion,
 		ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember,
 		Participant:          row.Participant,
-		Creator:              row.Issue.CreatorType == "member" && row.Issue.CreatorID == viewerID,
+		Creator:              row.InitiatorUserID == viewerID,
 		AIPolicy:             row.AiPolicy,
 		InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
 }
@@ -326,7 +328,7 @@ func (s *CollaborationService) createCollaborationIssueInTx(ctx context.Context,
 	if err != nil {
 		return empty, err
 	}
-	if _, err = q.CreateIssueCollaboration(ctx, created.Issue.ID); err != nil {
+	if _, err = q.CreateIssueCollaboration(ctx, db.CreateIssueCollaborationParams{IssueID: created.Issue.ID, InitiatorUserID: actorID}); err != nil {
 		return empty, err
 	}
 	if p.AIPolicy == CollaborationAIPolicyManual {

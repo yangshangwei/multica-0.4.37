@@ -87,7 +87,7 @@ func TestIterationMoveApplyRechecksCollaborationAndRejectsWholeMixedSet(t *testi
 			// Publish the fixture's collaboration identity after an ordinary
 			// preview. Apply must inspect current locked rows, never rely on a
 			// preview/client mode bit. No production conversion is introduced.
-			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared}, "issue_id=$1", shared)
+			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": shared, "initiator_user_id": fx.UserID}, "issue_id=$1", shared)
 			fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": shared})
 			fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": shared, "user_id": fx.UserID}, "issue_id=$1 AND user_id=$2", shared, fx.UserID)
 			events := fx.Count(t, `SELECT count(*) FROM iteration_event WHERE workspace_id=$1`, fx.WorkspaceID)

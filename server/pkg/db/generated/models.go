@@ -856,6 +856,66 @@ type CollaborationConfigInvalidation struct {
 	ReconciledAt    pgtype.Timestamptz `json:"reconciled_at"`
 }
 
+type CollaborationConversionFile struct {
+	PreparationID      pgtype.UUID        `json:"preparation_id"`
+	SourceAttachmentID pgtype.UUID        `json:"source_attachment_id"`
+	Ordinal            int32              `json:"ordinal"`
+	DraftID            pgtype.UUID        `json:"draft_id"`
+	TargetAttachmentID pgtype.UUID        `json:"target_attachment_id"`
+	UploadRequestID    pgtype.UUID        `json:"upload_request_id"`
+	StorageKey         string             `json:"storage_key"`
+	EncryptionKey      []byte             `json:"encryption_key"`
+	Sha256             pgtype.Text        `json:"sha256"`
+	State              string             `json:"state"`
+	FailureCode        pgtype.Text        `json:"failure_code"`
+	CleanedAt          pgtype.Timestamptz `json:"cleaned_at"`
+	AttemptGeneration  int64              `json:"attempt_generation"`
+}
+
+type CollaborationConversionObjectAttempt struct {
+	PreparationID      pgtype.UUID        `json:"preparation_id"`
+	SourceAttachmentID pgtype.UUID        `json:"source_attachment_id"`
+	Generation         int64              `json:"generation"`
+	TargetAttachmentID pgtype.UUID        `json:"target_attachment_id"`
+	StorageKey         string             `json:"storage_key"`
+	CleanedAt          pgtype.Timestamptz `json:"cleaned_at"`
+}
+
+type CollaborationConversionOperation struct {
+	ActorUserID       pgtype.UUID        `json:"actor_user_id"`
+	SourceWorkspaceID pgtype.UUID        `json:"source_workspace_id"`
+	IssueID           pgtype.UUID        `json:"issue_id"`
+	RequestID         pgtype.UUID        `json:"request_id"`
+	Kind              string             `json:"kind"`
+	PreparationID     pgtype.UUID        `json:"preparation_id"`
+	InputHash         string             `json:"input_hash"`
+	Input             []byte             `json:"input"`
+	Result            []byte             `json:"result"`
+	ResultStatus      pgtype.Int4        `json:"result_status"`
+	BatchIds          []pgtype.UUID      `json:"batch_ids"`
+	LeaseGeneration   int64              `json:"lease_generation"`
+	LeaseUntil        pgtype.Timestamptz `json:"lease_until"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	CompletedAt       pgtype.Timestamptz `json:"completed_at"`
+}
+
+type CollaborationConversionPreparation struct {
+	ID                pgtype.UUID        `json:"id"`
+	ActorUserID       pgtype.UUID        `json:"actor_user_id"`
+	SourceWorkspaceID pgtype.UUID        `json:"source_workspace_id"`
+	IssueID           pgtype.UUID        `json:"issue_id"`
+	Revision          int64              `json:"revision"`
+	State             string             `json:"state"`
+	SourceToken       string             `json:"source_token"`
+	ConfirmedToken    pgtype.Text        `json:"confirmed_token"`
+	Snapshot          []byte             `json:"snapshot"`
+	Digest            string             `json:"digest"`
+	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
+	ReasonCode        pgtype.Text        `json:"reason_code"`
+	ActiveRequestID   pgtype.UUID        `json:"active_request_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
 type CollaborationDelegation struct {
 	ID                pgtype.UUID        `json:"id"`
 	GroupID           pgtype.UUID        `json:"group_id"`
@@ -1604,25 +1664,26 @@ type CollaborationWorkIssue struct {
 }
 
 type Comment struct {
-	ID               pgtype.UUID        `json:"id"`
-	IssueID          pgtype.UUID        `json:"issue_id"`
-	AuthorType       string             `json:"author_type"`
-	AuthorID         pgtype.UUID        `json:"author_id"`
-	Content          string             `json:"content"`
-	Type             string             `json:"type"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
-	ParentID         pgtype.UUID        `json:"parent_id"`
-	WorkspaceID      pgtype.UUID        `json:"workspace_id"`
-	ResolvedAt       pgtype.Timestamptz `json:"resolved_at"`
-	ResolvedByType   pgtype.Text        `json:"resolved_by_type"`
-	ResolvedByID     pgtype.UUID        `json:"resolved_by_id"`
-	SourceTaskID     pgtype.UUID        `json:"source_task_id"`
-	QuickActionID    pgtype.UUID        `json:"quick_action_id"`
-	ViaPluginID      pgtype.UUID        `json:"via_plugin_id"`
-	Revision         int64              `json:"revision"`
-	DispatchEligible bool               `json:"dispatch_eligible"`
-	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	ID                   pgtype.UUID        `json:"id"`
+	IssueID              pgtype.UUID        `json:"issue_id"`
+	AuthorType           string             `json:"author_type"`
+	AuthorID             pgtype.UUID        `json:"author_id"`
+	Content              string             `json:"content"`
+	Type                 string             `json:"type"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+	ParentID             pgtype.UUID        `json:"parent_id"`
+	WorkspaceID          pgtype.UUID        `json:"workspace_id"`
+	ResolvedAt           pgtype.Timestamptz `json:"resolved_at"`
+	ResolvedByType       pgtype.Text        `json:"resolved_by_type"`
+	ResolvedByID         pgtype.UUID        `json:"resolved_by_id"`
+	SourceTaskID         pgtype.UUID        `json:"source_task_id"`
+	QuickActionID        pgtype.UUID        `json:"quick_action_id"`
+	ViaPluginID          pgtype.UUID        `json:"via_plugin_id"`
+	Revision             int64              `json:"revision"`
+	DispatchEligible     bool               `json:"dispatch_eligible"`
+	DeletedAt            pgtype.Timestamptz `json:"deleted_at"`
+	InformationRequestID pgtype.UUID        `json:"-"`
 }
 
 type CommentDelegationReceipt struct {
@@ -2222,6 +2283,7 @@ type IssueCollaboration struct {
 	ActiveInformationRequestID pgtype.UUID        `json:"active_information_request_id"`
 	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
 	AiPolicy                   pgtype.Text        `json:"ai_policy"`
+	InitiatorUserID            pgtype.UUID        `json:"initiator_user_id"`
 }
 
 type IssueDependency struct {

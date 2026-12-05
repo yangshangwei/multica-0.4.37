@@ -32,7 +32,7 @@ func TestCollaborationRealtimeHTTPAndWebSocketShareCurrentAuthorization(t *testi
 				fx.InsertNoID(t, "user_password_credential", testutil.Cols{"user_id": viewer, "username": "realtime_" + uuid.NewString(), "password_hash": "test-not-used-for-login"}, "user_id=$1", viewer)
 			}
 			issue := fx.Issue(t, "Realtime authorization", testutil.Cols{"description": "PRIVATE_SHARED_BODY", "assignee_type": "member", "assignee_id": viewer})
-			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+			fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 			fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 			fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": viewer}, "issue_id=$1 AND user_id=$2", issue, viewer)
 			fx.InsertNoID(t, "collaboration_account_fence", testutil.Cols{"user_id": viewer}, "user_id=$1", viewer)

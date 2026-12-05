@@ -91,6 +91,9 @@ func (s *CollaborationService) MentionTargets(ctx context.Context, issueID pgtyp
 const CollaborationCommentMaxBytes = 64 << 10
 
 func validateCollaborationCommentInput(p CollaborationCommentInput) error {
+	if p.InformationRequestID != nil && !informationUUID(p.InformationRequestID) {
+		return collaborationError(http.StatusBadRequest, "invalid_information_request")
+	}
 	if (strings.TrimSpace(util.SanitizeTextForPostgres(p.Content)) == "" && len(p.AttachmentIDs) == 0) || len(p.Content) > CollaborationCommentMaxBytes || len(p.SuppressedTargetIDs) > 256 {
 		return collaborationError(http.StatusBadRequest, "invalid_comment_request")
 	}
@@ -128,7 +131,7 @@ func (s *CollaborationService) PreviewComment(ctx context.Context, issueID pgtyp
 		return out, err
 	}
 	err := s.readCollaborationContent(ctx, issueID, func(q *db.Queries, access CollaborationIssueAccess) error {
-		if err := validateCollaborationCommentParent(ctx, q, access, p.ParentID); err != nil {
+		if _, err := collaborationCommentInformationRequest(ctx, q, access, p.ParentID, p.InformationRequestID); err != nil {
 			return err
 		}
 		if len(p.SuppressedTargetIDs) != 0 {

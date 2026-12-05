@@ -41,7 +41,7 @@ func newAdminCollaborationHTTPFixture(t *testing.T) *adminCollaborationHTTPFixtu
 	dbfx.Cleanup(t, `DELETE FROM issue_status WHERE workspace_id=$1`, f.workspace)
 	f.issue = dbfx.Issue(t, "PRIVATE ADMINISTRATION TITLE", testutil.Cols{"workspace_id": f.workspace, "description": "PRIVATE ADMINISTRATION BODY",
 		"creator_type": "member", "creator_id": f.creator.User.ID, "assignee_type": "member", "assignee_id": f.handler.User.ID})
-	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": f.issue}, "issue_id=$1", f.issue)
+	dbfx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": f.issue, "initiator_user_id": f.creator.User.ID}, "issue_id=$1", f.issue)
 	dbfx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": f.issue})
 	for _, user := range []string{f.creator.User.ID, f.handler.User.ID} {
 		dbfx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": f.issue, "user_id": user}, "issue_id=$1 AND user_id=$2", f.issue, user)

@@ -4004,6 +4004,11 @@ func (h *Handler) updateIssueAtomicallyOnce(ctx context.Context, workspaceID pgt
 		}
 	}
 
+	if shared, checkErr := qtx.IsCollaborationIssue(ctx, current.ID); checkErr != nil {
+		return db.Issue{}, current, issueUpdateOutcome{}, checkErr
+	} else if shared {
+		return db.Issue{}, current, issueUpdateOutcome{}, &issueUpdateAccessError{409, "unsupported_collaboration_action"}
+	}
 	if err := issueAdmissionMutation(current, rawFields); err != nil {
 		return db.Issue{}, current, issueUpdateOutcome{}, err
 	}
@@ -4915,6 +4920,13 @@ func (h *Handler) deleteIssuesAndCollectAttachmentURLs(r *http.Request, issues [
 	}
 	if len(issues) != len(selected) {
 		return issueDeleteResult{}, fmt.Errorf("lock selected issues for delete: %w", pgx.ErrNoRows)
+	}
+	for _, issue := range issues {
+		if shared, checkErr := qtx.IsCollaborationIssue(ctx, issue.ID); checkErr != nil {
+			return issueDeleteResult{}, checkErr
+		} else if shared {
+			return issueDeleteResult{}, &issueUpdateAccessError{409, "unsupported_collaboration_action"}
+		}
 	}
 	if err = h.authorizeIssueDeletion(r, tx, workspaceID, actorType, actorID); err != nil {
 		return issueDeleteResult{}, err

@@ -21,9 +21,15 @@ export async function refreshDirectedIssue(page: Page, issueId: string) {
     await page.reload();
     const response = await pending;
     expect(response.status()).toBe(200);
-    const current = await page.request.get(response.url());
-    expect(current.status()).toBe(200);
-    const issue: CollaborationIssue = await current.json();
+    // Read with the renderer's current identity. Native clients may use a
+    // Bearer-authenticated proxy on a different host from browser cookies.
+    const current = await page.evaluate(async (url) => {
+      const token = localStorage.getItem("multica_token");
+      const result = await fetch(url, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      return { status: result.status, body: result.ok ? await result.json() : null };
+    }, response.url());
+    expect(current.status).toBe(200);
+    const issue: CollaborationIssue = current.body;
     expect(issue.id).toBe(issueId);
     const heading = page.getByRole("heading", { name: issue.title, exact: true });
     await expect(heading).toBeVisible();
@@ -42,7 +48,7 @@ export async function refreshDirectedIssue(page: Page, issueId: string) {
 export async function directedFormThroughUI(page: Page, issueId: string, action: DirectedAction, note: string, recipient?: { id: string; name: string }, basis?: string) {
   const baseline = await refreshDirectedIssue(page, issueId);
   expect(baseline.capabilities[action]).toBe(true);
-  const label = { request_information: "Request information", return_information: "Return information", submit_acceptance: "Submit result" }[action];
+  const label = { request_information: "Request information", return_information: "Submit information", submit_acceptance: "Submit result" }[action];
   const optionsPending = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/collaboration/issues/${issueId}/status-options`
     && new URL(response.url()).searchParams.get("action") === action && response.request().method() === "GET");
   await page.getByRole("button", { name: label, exact: true }).click();
@@ -80,7 +86,7 @@ export async function directedFormThroughUI(page: Page, issueId: string, action:
   }
   const endpoint = `/api/collaboration/issues/${issueId}/${action === "request_information" ? "handoffs" : action === "return_information" ? "information-returns" : "acceptance-submissions"}`;
   const pending = page.waitForResponse((response) => new URL(response.url()).pathname === endpoint && response.request().method() === "POST");
-  await form.getByRole("button", { name: action === "submit_acceptance" ? "Submit result" : "Confirm", exact: true }).click();
+  await form.getByRole("button", { name: action === "submit_acceptance" ? "Submit result" : action === "request_information" ? "Send information request" : "Submit information", exact: true }).click();
   const response = await pending;
   expect(response.status()).toBe(200);
   const receipt: CollaborationOperation = await response.json();

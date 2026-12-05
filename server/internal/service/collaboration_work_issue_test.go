@@ -138,9 +138,12 @@ func TestPersonalWorkBacklogRollbackAndPermission(t *testing.T) {
 		if _, err := f.svc.ReadPersonalWorkIssue(collaborationContext(actor), p.IssueID, ""); !collaborationErrorCode(err, "not_found") {
 			t.Fatalf("forward leaked to %s: %v", actor, err)
 		}
-		if _, err := f.svc.ReadWorkIssueCollaboration(collaborationContext(actor), p.TargetWorkspaceID, util.MustParseUUID(v.WorkIssue.ID)); !collaborationErrorCode(err, "not_found") {
-			t.Fatalf("reverse leaked: %v", err)
-		}
+	}
+	if _, err := f.svc.ReadWorkIssueCollaboration(collaborationContext(f.creator), p.TargetWorkspaceID, util.MustParseUUID(v.WorkIssue.ID)); !collaborationErrorCode(err, "not_found") {
+		t.Fatalf("reverse disclosed a target to a nonmember: %v", err)
+	}
+	if source, err := f.svc.ReadWorkIssueCollaboration(collaborationContext(f.outsider), p.TargetWorkspaceID, util.MustParseUUID(v.WorkIssue.ID)); err != nil || source != nil {
+		t.Fatalf("target-only member must see the same empty association as an unlinked issue: %+v %v", source, err)
 	}
 	if _, err := f.svc.ReadWorkIssueCollaboration(ctx, p.TargetWorkspaceID, util.MustParseUUID(v.WorkIssue.ID)); err != nil {
 		t.Fatal(err)

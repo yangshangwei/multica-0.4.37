@@ -32,7 +32,7 @@ func TestCollaborationEditRouteRetainsStatusWireAndExternalAuthority(t *testing.
 	label := fx.Insert(t, "issue_label", testutil.Cols{"workspace_id": source, "resource_type": "issue", "name": "Delivery", "color": "#123456"})
 	property := fx.Insert(t, "issue_property", testutil.Cols{"workspace_id": source, "name": "Delivery note", "type": "text"})
 	fx.Cleanup(t, `DELETE FROM issue_to_label WHERE issue_id=$1`, issue)
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": issue}, "issue_id=$1", issue)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": testUserID, "issue_id": issue}, "issue_id=$1", issue)
 	session := fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": issue})
 	for _, user := range []string{testUserID, external} {
 		fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issue, "user_id": user}, "issue_id=$1 AND user_id=$2", issue, user)

@@ -108,7 +108,7 @@ func lockCollaborationResourceSource(ctx context.Context, q *db.Queries, hint db
 	if err != nil {
 		return source, err
 	}
-	t := &collaborationQueueTx{q: q, session: session, access: CollaborationIssueAccess{Issue: issue, LifecycleEpoch: state.LifecycleEpoch}}
+	t := &collaborationQueueTx{q: q, session: session, access: CollaborationIssueAccess{Issue: issue, InitiatorUserID: state.InitiatorUserID, LifecycleEpoch: state.LifecycleEpoch}}
 	source.queue = t
 	if t.channels, err = q.TryLockCollaborationResourceChannels(ctx, session.ID); err != nil {
 		return source, err

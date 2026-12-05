@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX CONCURRENTLY collaboration_conversion_preparation_identity ON collaboration_conversion_preparation(id);

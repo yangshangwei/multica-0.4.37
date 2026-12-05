@@ -999,7 +999,7 @@ export function AgentCreatePanel({
               requestAnimationFrame(() => {
                 const scroll = descriptionScrollRef.current;
                 const content = descriptionContentRef.current;
-                if (scroll && content) {
+                if (scroll && content?.contains(content.ownerDocument.activeElement)) {
                   const contentTop = content.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
                   scroll.scrollTop = position === "start"
                     ? contentTop

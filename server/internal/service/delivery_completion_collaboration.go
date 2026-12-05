@@ -82,11 +82,11 @@ func completionCollaborationAccessInTx(ctx context.Context, tx pgx.Tx, issue db.
 	if row.Issue.WorkspaceID != issue.WorkspaceID {
 		return CollaborationIssueAccess{}, completionConflict()
 	}
-	caps := collaboration.CapabilitiesFor(collaboration.Principal{UserID: util.UUIDToString(viewer), Kind: auth.CredentialJWT}, collaboration.AccessState{AccountActive: row.AccountActive, SourceMember: row.SourceMember, Participant: row.Participant, Creator: issue.CreatorType == "member" && issue.CreatorID == viewer, Handler: issue.AssigneeType.String == "member" && issue.AssigneeID == viewer, InformationRecipient: row.InformationRequestID.Valid && row.InformationRecipientID == viewer, StatusCategory: row.StatusCategory, QueueState: row.QueueState, AIPolicy: row.AiPolicy})
+	caps := collaboration.CapabilitiesFor(collaboration.Principal{UserID: util.UUIDToString(viewer), Kind: auth.CredentialJWT}, collaboration.AccessState{AccountActive: row.AccountActive, SourceMember: row.SourceMember, Participant: row.Participant, Creator: row.InitiatorUserID == viewer, Handler: issue.AssigneeType.String == "member" && issue.AssigneeID == viewer, InformationRecipient: row.InformationRequestID.Valid && row.InformationRecipientID == viewer, StatusCategory: row.StatusCategory, QueueState: row.QueueState, AIPolicy: row.AiPolicy})
 	if !caps.Read {
 		return CollaborationIssueAccess{}, pgx.ErrNoRows
 	}
-	return CollaborationIssueAccess{Issue: row.Issue, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch, AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq, SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion, ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember, Participant: row.Participant, Creator: issue.CreatorType == "member" && issue.CreatorID == viewer, AIPolicy: row.AiPolicy, InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
+	return CollaborationIssueAccess{Issue: row.Issue, InitiatorUserID: row.InitiatorUserID, Revision: row.CollaborationRevision, LifecycleEpoch: row.LifecycleEpoch, AuthorityEpoch: row.AuthorityEpoch, EventSequence: row.EventSeq, SessionID: row.SessionID, QueueState: row.QueueState, ControlVersion: row.ControlVersion, ParticipantEpoch: row.ParticipantEpoch, AccountEpoch: row.AccountEpoch, StatusCategory: row.StatusCategory, SourceMember: row.SourceMember, Participant: row.Participant, Creator: row.InitiatorUserID == viewer, AIPolicy: row.AiPolicy, InformationRequestID: row.InformationRequestID, Capabilities: caps}, nil
 }
 
 func completionSourceIssue(ctx context.Context, tx pgx.Tx, req DeliveryCompletionAuthorizationRequest, target db.Issue, exact bool) (db.Issue, error) {
@@ -135,13 +135,17 @@ func completionAdminNomination(ctx context.Context, tx pgx.Tx, issue db.Issue, u
 	if !locked {
 		return CollaborationIssueAccess{}, completionConflict()
 	}
-	users, err := q.LockArtifactUsers(ctx, []pgtype.UUID{user, issue.CreatorID})
+	initiator, err := q.GetCollaborationInitiator(ctx, issue.ID)
+	if err != nil {
+		return CollaborationIssueAccess{}, err
+	}
+	users, err := q.LockArtifactUsers(ctx, []pgtype.UUID{user, initiator})
 	if err != nil {
 		return CollaborationIssueAccess{}, err
 	}
 	var creator db.User
 	for _, u := range users {
-		if u.ID == issue.CreatorID {
+		if u.ID == initiator {
 			creator = u
 		}
 		if u.ID == user && (u.DisabledAt.Valid || auth.IsTemporarilyDisabledUser(util.UUIDToString(user), u.Email.String)) {
@@ -178,11 +182,14 @@ func completionAdminNomination(ctx context.Context, tx pgx.Tx, issue db.Issue, u
 	if err != nil {
 		return CollaborationIssueAccess{}, err
 	}
+	if state.InitiatorUserID != initiator {
+		return CollaborationIssueAccess{}, completionConflict()
+	}
 	session, err := q.LockCollaborationSession(ctx, issue.ID)
 	if err != nil {
 		return CollaborationIssueAccess{}, err
 	}
-	return CollaborationIssueAccess{Issue: issue, Revision: state.Revision, LifecycleEpoch: state.LifecycleEpoch, AuthorityEpoch: state.AuthorityEpoch, EventSequence: session.EventSeq, SessionID: session.ID, QueueState: session.QueueState, ControlVersion: session.ControlVersion, StatusCategory: row.StatusCategory, InformationRequestID: state.ActiveInformationRequestID}, nil
+	return CollaborationIssueAccess{Issue: issue, InitiatorUserID: state.InitiatorUserID, Revision: state.Revision, LifecycleEpoch: state.LifecycleEpoch, AuthorityEpoch: state.AuthorityEpoch, EventSequence: session.EventSeq, SessionID: session.ID, QueueState: session.QueueState, ControlVersion: session.ControlVersion, StatusCategory: row.StatusCategory, InformationRequestID: state.ActiveInformationRequestID}, nil
 }
 func completionCollaborationConsumer(ctx context.Context, tx pgx.Tx, row db.DeliveryCompletionAuthorization, c ArtifactCredentialSnapshot, issue db.Issue, newAdmission bool) error {
 	kind, _, err := c.Actor()
@@ -203,7 +210,7 @@ func completionCollaborationConsumer(ctx context.Context, tx pgx.Tx, row db.Deli
 	if err != nil {
 		return err
 	}
-	if issue.CreatorType != "member" || issue.CreatorID != row.ConsumerUserID || !(a.Capabilities.Read && a.Participant) {
+	if a.InitiatorUserID != row.ConsumerUserID || !(a.Capabilities.Read && a.Participant) {
 		return completionDenied()
 	}
 	return nil
@@ -243,7 +250,7 @@ func completionCollaborationIntentInTx(ctx context.Context, tx pgx.Tx, issue db.
 		return a, nil, "", completionConflict()
 	}
 	if target.Kind != "collaboration_admin" {
-		if issue.CreatorType != "member" || issue.CreatorID != actor || issue.AssigneeID != actor || !(a.Capabilities.Read && a.Participant) || a.InformationRequestID.Valid {
+		if a.InitiatorUserID != actor || issue.AssigneeID != actor || !(a.Capabilities.Read && a.Participant) || a.InformationRequestID.Valid {
 			return a, nil, "", completionDenied()
 		}
 		if checkVersions && (target.ExpectedParticipantEpoch != strconv.FormatInt(a.ParticipantEpoch.Int64, 10) || target.ExpectedAccountEpoch != strconv.FormatInt(a.AccountEpoch.Int64, 10)) {

@@ -2,7 +2,7 @@
 -- lock. If the set grew, the owner rolls back instead of locking users late.
 -- name: GetCollaborationWorkflowUserIDs :many
 SELECT id FROM (
-    SELECT creator_id AS id FROM issue WHERE id = sqlc.arg(issue_id)::uuid
+    SELECT initiator_user_id AS id FROM issue_collaboration WHERE issue_id = sqlc.arg(issue_id)::uuid
     UNION SELECT assignee_id FROM issue WHERE id = sqlc.arg(issue_id)::uuid
     UNION SELECT user_id FROM issue_participant WHERE issue_id = sqlc.arg(issue_id)::uuid AND revoked_at IS NULL
     UNION SELECT sqlc.arg(actor_id)::uuid

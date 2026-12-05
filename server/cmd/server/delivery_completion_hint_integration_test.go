@@ -472,7 +472,7 @@ func TestDeliveryCompletionHintRouterLegacyCompletionsRemainIndependent(t *testi
 func TestDeliveryCompletionHintRouterRejectsIndependentCollaboration(t *testing.T) {
 	f := newDeliveryPolicyRouterFixture(t, "legacy", false)
 	f.enablePolicy(t)
-	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": f.request.ResourceID}, "issue_id=$1", f.request.ResourceID)
+	f.fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": f.user, "issue_id": f.request.ResourceID}, "issue_id=$1", f.request.ResourceID)
 	f.fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": f.request.ResourceID})
 	f.fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": f.request.ResourceID, "user_id": f.user}, "issue_id=$1 AND user_id=$2", f.request.ResourceID, f.user)
 	before := f.completionHintSnapshot(t)

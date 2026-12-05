@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
+import { openConversion, useCollaborationScope } from "@multica/core/collaboration";
 import type { Issue } from "@multica/core/types";
 import {
   DropdownMenu,
@@ -32,6 +33,7 @@ export function IssueActionsDropdown({
 }: IssueActionsDropdownProps) {
   const actions = useIssueActions(issue);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
+  const scope = useCollaborationScope();
 
   // The outer `relative inline-flex` is the picker's anchor box: the
   // absolute, pointer-events-none span inside `triggerRender` fills it, so
@@ -47,6 +49,7 @@ export function IssueActionsDropdown({
             actions={actions}
             primitives={dropdownPrimitives}
             onOpenAssignee={() => setAssigneeOpen(true)}
+            onOpenConversion={() => openConversion(scope, issue.workspace_id, issue.id)}
             onDeletedFallbackPath={onDeletedFallbackPath}
           />
         </DropdownMenuContent>

@@ -195,7 +195,7 @@ func (s *CollaborationAccountReconciler) reconcileInTx(ctx context.Context, q *d
 	}
 	// This is a system invalidation, not an action attributed to the disabled
 	// user. No current human read authority is needed to stop obsolete work.
-	t := &collaborationQueueTx{q: q, session: session, access: CollaborationIssueAccess{Issue: issue, LifecycleEpoch: state.LifecycleEpoch}}
+	t := &collaborationQueueTx{q: q, session: session, access: CollaborationIssueAccess{Issue: issue, InitiatorUserID: state.InitiatorUserID, LifecycleEpoch: state.LifecycleEpoch}}
 	t.channels, err = q.LockCollaborationChannels(ctx, session.ID)
 	if err != nil {
 		return err

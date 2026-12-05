@@ -26,8 +26,10 @@ import { PillButton } from "../common/pill-button";
 import { recoverFocus } from "./focus";
 import { CollaborationCreationDescriptionAssist } from "./creation-description-assist";
 
-export function CollaborationCreationEntry({ scope, sourceWorkspaceId, renderTrigger, open: controlledOpen, onOpenChange, onDismiss, hideTrigger = false, returnFocus }: {
-  scope: CollaborationScope; sourceWorkspaceId?: string; renderTrigger?: (label: string) => ReactElement;
+export interface CollaborationInitialIteration { sourceWorkspaceId: string; id: string; name: string; revision: string }
+
+export function CollaborationCreationEntry({ scope, sourceWorkspaceId, initialIteration, renderTrigger, open: controlledOpen, onOpenChange, onDismiss, hideTrigger = false, returnFocus }: {
+  scope: CollaborationScope; sourceWorkspaceId?: string; initialIteration?: CollaborationInitialIteration; renderTrigger?: (label: string) => ReactElement;
   open?: boolean; onOpenChange?: (open: boolean) => void; hideTrigger?: boolean;
   /** Explicit dismissal only; successful creation closes and navigates separately. */
   onDismiss?: () => void;
@@ -83,7 +85,7 @@ export function CollaborationCreationEntry({ scope, sourceWorkspaceId, renderTri
       className={`group/collaboration-creation flex w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden bg-background p-0 motion-reduce:animate-none ${size === "assist" ? "h-[min(600px,90dvh)]" : "h-[min(34rem,90dvh)]"} max-h-[90dvh] sm:max-w-2xl ${collaborationFocusWithinClass}`} closeLabel={t(($) => $.creation.close)}>
       <DialogTitle className="sr-only">{t(($) => $.creation.title)}</DialogTitle>
       <DialogDescription className="sr-only">{t(($) => $.creation.help)}</DialogDescription>
-      {open && <CollaborationCreationPanel scope={scope} sourceWorkspaceId={sourceWorkspaceId} constrained headerActions={headerActions}
+      {open && <CollaborationCreationPanel scope={scope} sourceWorkspaceId={sourceWorkspaceId} initialIteration={initialIteration} constrained headerActions={headerActions}
         onNeedsSpace={() => { if (!explicitlySized.current) setSize((current) => current === "default" ? "assist" : current); }} onCancel={dismiss} onCreated={(issue) => {
         setOpen(false); navigation.push(accountPath({ view: "participating", issueId: issue.id }));
       }} />}
@@ -91,8 +93,8 @@ export function CollaborationCreationEntry({ scope, sourceWorkspaceId, renderTri
   </Dialog>;
 }
 
-export function CollaborationCreationPanel({ scope, sourceWorkspaceId, onCreated, constrained = false, onCancel, headerActions, onNeedsSpace }: {
-  scope: CollaborationScope; sourceWorkspaceId?: string; onCreated: (issue: CollaborationIssue) => void; constrained?: boolean; onCancel?: () => void; headerActions?: ReactNode; onNeedsSpace?: () => void;
+export function CollaborationCreationPanel({ scope, sourceWorkspaceId, initialIteration, onCreated, constrained = false, onCancel, headerActions, onNeedsSpace }: {
+  scope: CollaborationScope; sourceWorkspaceId?: string; initialIteration?: CollaborationInitialIteration; onCreated: (issue: CollaborationIssue) => void; constrained?: boolean; onCancel?: () => void; headerActions?: ReactNode; onNeedsSpace?: () => void;
 }) {
   const { t } = useT("collaboration");
   const client = useQueryClient();
@@ -150,7 +152,7 @@ export function CollaborationCreationPanel({ scope, sourceWorkspaceId, onCreated
       </div>
       {headerActions}
     </div>
-    {availableSource ? <SelectedCreationSource key={`${scope.apiScope}:${scope.userId}:${sourceId}`} scope={scope} sourceId={sourceId} onCreated={onCreated}
+    {availableSource ? <SelectedCreationSource key={`${scope.apiScope}:${scope.userId}:${sourceId}`} scope={scope} sourceId={sourceId} initialIteration={initialIteration} onCreated={onCreated}
       constrained={constrained} onCancel={onCancel} onNeedsSpace={onNeedsSpace} notices={constrained ? notices : null} />
       : constrained && <CreationContents constrained actions={onCancel && <CancelCreation onCancel={onCancel} />}>{notices}</CreationContents>}
   </div>;
@@ -179,8 +181,8 @@ function CancelCreation({ onCancel }: { onCancel: () => void }) {
   return <Button type="button" variant="outline" className="pointer-coarse:min-h-11" onClick={onCancel}>{t(($) => $.creation.cancel)}</Button>;
 }
 
-function SelectedCreationSource({ scope, sourceId, onCreated, constrained, onCancel, notices, onNeedsSpace }: {
-  scope: CollaborationScope; sourceId: string; onCreated: (issue: CollaborationIssue) => void; constrained: boolean; onCancel?: () => void; notices: ReactNode; onNeedsSpace?: () => void;
+function SelectedCreationSource({ scope, sourceId, initialIteration, onCreated, constrained, onCancel, notices, onNeedsSpace }: {
+  scope: CollaborationScope; sourceId: string; initialIteration?: CollaborationInitialIteration; onCreated: (issue: CollaborationIssue) => void; constrained: boolean; onCancel?: () => void; notices: ReactNode; onNeedsSpace?: () => void;
 }) {
   const { t } = useT("collaboration");
   const client = useQueryClient();
@@ -203,20 +205,31 @@ function SelectedCreationSource({ scope, sourceId, onCreated, constrained, onCan
   const loaded = isCollaborationDenied(query.error) ? undefined : query.data ?? retained;
   const options = loaded?.stage_policy_observation?.state === "known" && loaded.stage_policy_observation.project_id !== projectId
     ? { ...loaded, stage_policy_observation: undefined } : loaded;
+  const prefillChecked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialIteration || initialIteration.sourceWorkspaceId !== sourceId || !options?.fields || prefillChecked.current === draft.form.draftId) return;
+    prefillChecked.current = draft.form.draftId;
+    // Only an untouched new draft accepts entry defaults; stored intent wins.
+    let saved: ReturnType<typeof readCollaborationDeliveryRecords>;
+    try { saved = readCollaborationDeliveryRecords({ ...scope, context: { kind: "creation", sourceWorkspaceId: sourceId } }); } catch { return; }
+    const period = options.fields.source_options.iterations.find(item => item.id === initialIteration.id);
+    if (saved.length || draft.form.title || draft.form.content || draft.form.initialFields || draft.error || !period || period.revision !== initialIteration.revision) return;
+    draft.update({ initialFields: { current_iteration_id: initialIteration.id, expected_iteration_revision: initialIteration.revision } });
+  }, [initialIteration, sourceId, options, draft, scope]);
   if (!options?.source) return <div className={constrained ? "flex min-h-0 flex-1 flex-col" : undefined}>
     <CreationContents constrained={constrained} actions={onCancel && <CancelCreation onCancel={onCancel} />}>{notices}
       {query.isPending && !options ? <p role="status">{t(($) => $.page.loading)}</p> : <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
     </CreationContents>
   </div>;
-  return <CreationForm scope={scope} options={options} draft={draft} onCreated={onCreated} parentSearch={parentSearch} onParentSearch={setParentSearch}
+  return <CreationForm scope={scope} options={options} draft={draft} initialIteration={initialIteration?.sourceWorkspaceId === sourceId ? initialIteration : undefined} onCreated={onCreated} parentSearch={parentSearch} onParentSearch={setParentSearch}
     optionsPending={parentSearch.trim() !== parentQuery || query.isFetching || query.isPlaceholderData} optionsError={query.error} onRetryOptions={() => void query.refetch()}
     sourceAccessCurrent={() => !isCollaborationDenied(client.getQueryState(queryOptions.queryKey)?.error)}
     constrained={constrained} onCancel={onCancel} notices={notices} onNeedsSpace={onNeedsSpace} />;
 }
 
-function CreationForm({ scope, options, draft, onCreated, parentSearch, onParentSearch, optionsPending, optionsError, onRetryOptions, sourceAccessCurrent, constrained, onCancel, notices, onNeedsSpace }: {
+function CreationForm({ scope, options, draft, initialIteration, onCreated, parentSearch, onParentSearch, optionsPending, optionsError, onRetryOptions, sourceAccessCurrent, constrained, onCancel, notices, onNeedsSpace }: {
   scope: CollaborationScope; options: CollaborationCreationOptions; onCreated: (issue: CollaborationIssue) => void;
-  draft: ReturnType<typeof useCollaborationDeliveryForm>;
+  draft: ReturnType<typeof useCollaborationDeliveryForm>; initialIteration?: CollaborationInitialIteration;
   parentSearch: string; onParentSearch: (search: string) => void; optionsPending: boolean; optionsError: unknown; onRetryOptions: () => void; sourceAccessCurrent: () => boolean;
   constrained: boolean; onCancel?: () => void; notices: ReactNode; onNeedsSpace?: () => void;
 }) {
@@ -330,6 +343,12 @@ function CreationForm({ scope, options, draft, onCreated, parentSearch, onParent
         </div>
       </>}>
     {notices}
+        {fields && initialIteration && initial.current_iteration_id !== initialIteration.id && <div className="space-y-2">
+          <p className="text-caption text-muted-foreground">{t(($) => $.creation.iterationDraftKept, { name: initialIteration.name })}</p>
+          <Button type="button" variant="outline" disabled={!editable || optionsPending || !fields.source_options.iterations.some(item => item.id === initialIteration.id)}
+            onClick={() => updateFields({ current_iteration_id: initialIteration.id, expected_iteration_revision: fields.source_options.iterations.find(item => item.id === initialIteration.id)?.revision })}>
+            {t(($) => $.creation.applyIteration)}</Button>
+        </div>}
     {Boolean(optionsError) && <CollaborationQueryState error={optionsError} retry={onRetryOptions} />}
     <div className="space-y-1">
       {/* The hint sits at the far end so it reads as a status, not as part of the label. */}

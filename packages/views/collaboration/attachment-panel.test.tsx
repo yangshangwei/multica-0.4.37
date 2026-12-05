@@ -211,3 +211,18 @@ it("reports only confirmed attachment counts and surfaces a failed read to its n
   await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
   await waitFor(() => expect(status).toHaveBeenLastCalledWith({ attention: false, count: 0 }));
 });
+
+it.each(["en", "zh-Hans"] as const)("shows imported original author and time independently of the importer in %s", async locale => {
+  const api = new ApiClient("https://server.example"); setApiInstance(api);
+  const scope = collaborationScope(actor);
+  const originalTime = "2026-01-02T03:04:05Z";
+  vi.spyOn(api, "getCollaborationAttachments").mockResolvedValue({ issue_id: actor, attachments: [{ ...metadata, import_origin: {
+    source_attachment_id: fileId, original_uploader: { type: "agent", id: fileId, name: "Original file author", avatar_url: null }, original_created_at: originalTime,
+  } }] });
+  const issue = parseCollaborationIssue({ ...collaborationIssueFixture, capabilities: { ...collaborationIssueFixture.capabilities, comment: false } })!;
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationAttachmentPanel scope={scope} issue={issue} /></QueryClientProvider>, { locale });
+  const provenance = await screen.findByText(/Original file author/);
+  expect(provenance).toHaveTextContent(locale === "en" ? "Original uploader" : "原上传者");
+  expect(provenance.querySelector("time")).toHaveAttribute("dateTime", originalTime);
+  expect(provenance).not.toHaveTextContent(actor);
+});

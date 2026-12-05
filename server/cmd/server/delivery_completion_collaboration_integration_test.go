@@ -81,7 +81,7 @@ func newCompletionCollaborationRouterFixture(t *testing.T, kind string) *complet
 	parent := fx.Issue(t, "Shared completion target", testutil.Cols{
 		"creator_id": initiator, "assignee_type": "member", "assignee_id": assignee, "project_id": project,
 	})
-	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"issue_id": parent}, "issue_id=$1", parent)
+	fx.InsertNoID(t, "issue_collaboration", testutil.Cols{"initiator_user_id": initiator, "issue_id": parent}, "issue_id=$1", parent)
 	fx.Insert(t, "collaboration_session", testutil.Cols{"issue_id": parent})
 	for _, actor := range []string{initiator, recipient} {
 		fx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": parent, "user_id": actor}, "issue_id=$1 AND user_id=$2", parent, actor)

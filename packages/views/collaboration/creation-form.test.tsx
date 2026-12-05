@@ -1012,3 +1012,37 @@ it.each(["en", "zh-Hans"] as const)("deletes a draft attachment with retry and k
   expect(writes).toEqual([expect.objectContaining({ title: saved.title, description: saved.content, priority: "high" })]);
   expect(writes[0]).not.toHaveProperty("attachment_ids");
 });
+
+
+it("prefills only a new iteration draft and keeps an existing explicit no-iteration choice", async () => {
+  const period = { id: "00000000-0000-4000-8000-000000000011", name: "Current iteration", revision: "7", status: "active" };
+  const fields = parentOptions();
+  const currentOptions = { ...fields, fields: { ...fields.fields, source_options: { ...fields.fields.source_options, iterations_enabled: true, iterations: [period] } } };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("creation-options")) return json(url.searchParams.has("source_workspace_id") ? currentOptions : options);
+    throw new Error(`Unexpected test path ${url.pathname}`);
+  })));
+  setApiInstance(new ApiClient("https://server.example"));
+  const scope = collaborationScope(actor);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
+  const render = () => renderWithI18n(<QueryClientProvider client={client}><CollaborationCreationPanel scope={scope} sourceWorkspaceId={source}
+    initialIteration={{ ...period, sourceWorkspaceId: source }} onCreated={vi.fn()} /></QueryClientProvider>);
+  const first = render();
+  await screen.findByLabelText("Title");
+  await waitFor(() => expect(screen.getAllByText("Current iteration").length).toBeGreaterThan(0));
+  const { readCollaborationDeliveryRecords } = await import("@multica/core/collaboration");
+  await waitFor(() => expect(readCollaborationDeliveryRecords(scope).find(r => r.kind === "form")?.kind === "form").toBe(true));
+  let form = readCollaborationDeliveryRecords(scope).find(r => r.kind === "form");
+  expect(form?.kind === "form" && form.initialFields?.current_iteration_id).toBe(period.id);
+  first.unmount();
+  if (form?.kind !== "form") throw new Error("Missing saved form");
+  saveCollaborationDeliveryRecord({ ...form, title: "Retained draft", initialFields: { current_iteration_id: null } });
+  render();
+  expect(await screen.findByLabelText("Title")).toHaveValue("Retained draft");
+  form = readCollaborationDeliveryRecords(scope).find(r => r.kind === "form");
+  expect(form?.kind === "form" && form.initialFields?.current_iteration_id).toBeNull();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Apply this iteration" }));
+  form = readCollaborationDeliveryRecords(scope).find(r => r.kind === "form");
+  expect(form?.kind === "form" && form.initialFields?.expected_iteration_revision).toBe("7");
+});

@@ -9,6 +9,8 @@ import {
   type CompletionAuthorization, type CompletionAuthorizationRequest, type CompletionCandidates, type CompletionPreview,
   type CompletionPreviewInput, type CompletionWriteResult,
 } from "../issues/completion-schema";
+import { ConversionRequestSchema, parseConversionOptions, parseConversionMaterialsPage, parseConversionPreparation, parseConversionPreparationFiles, parseConversionResult,
+  type ConversionRequest, type ConversionSection } from "../collaboration/conversion-schema";
 import { parseCollaborationActivity } from "../collaboration/activity-schema";
 import { CollaborationCompletionCandidatesSchema, AdminCollaborationCompletionCandidatesSchema, CollaborationCompletionPreviewInputSchema, CollaborationCompletionPreviewSchema,
   type CollaborationCompletionCandidates, type CollaborationCompletionPreviewInput, type CollaborationCompletionPreview, type CollaborationCompletionRead } from "../collaboration/completion-schema";
@@ -1063,6 +1065,78 @@ export class ApiClient {
     }));
     return result && result.state !== "create" && result.request_id === input.request_id &&
       (result.state !== "available" || result.work_issue.workspace_id === input.target_workspace_id) ? result : null;
+  }
+
+  async getCollaborationConversionOptions(workspaceId: string, issueId: string, options?: ApiRequestOptions) {
+    const result = parseConversionOptions(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/options`, workspaceRequestInit({ workspaceId, ...options })));
+    return result && result.source_workspace_id === workspaceId.toLowerCase() && result.issue_id === issueId.toLowerCase() ? result : null;
+  }
+
+  async getCollaborationConversionMaterials(workspaceId: string, issueId: string, snapshotToken: string, section: ConversionSection, cursor?: string, options?: ApiRequestOptions) {
+    const query = new URLSearchParams({ snapshot_token: snapshotToken, section });
+    if (cursor) query.set("cursor", cursor);
+    const result = parseConversionMaterialsPage(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/materials?${query}`, workspaceRequestInit({ workspaceId, ...options })));
+    return result && result.source_workspace_id === workspaceId.toLowerCase() && result.issue_id === issueId.toLowerCase() && result.snapshot_token === snapshotToken && result.section === section && result.next_cursor !== cursor ? result : null;
+  }
+
+  async getCollaborationConversionPreparation(workspaceId: string, issueId: string, preparationId: string, options?: ApiRequestOptions) {
+    const result = parseConversionPreparation(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/preparations/${encodeURIComponent(preparationId)}`, workspaceRequestInit({ workspaceId, ...options })));
+    return result && result.source_workspace_id === workspaceId.toLowerCase() && result.issue_id === issueId.toLowerCase() && result.preparation_id === preparationId.toLowerCase() ? result : null;
+  }
+
+  async getCollaborationConversionPreparationFiles(workspaceId: string, issueId: string, preparationId: string, cursor?: string, options?: ApiRequestOptions) {
+    const query = new URLSearchParams();
+    if (cursor) query.set("cursor", cursor);
+    const result = parseConversionPreparationFiles(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/preparations/${encodeURIComponent(preparationId)}/files${query.size ? `?${query}` : ""}`, workspaceRequestInit({ workspaceId, ...options })));
+    return result && result.source_workspace_id === workspaceId.toLowerCase() && result.issue_id === issueId.toLowerCase() && result.preparation_id === preparationId.toLowerCase() && result.next_cursor !== cursor ? result : null;
+  }
+
+  async getCollaborationConversionFile(workspaceId: string, issueId: string, preparationId: string, attachmentId: string, options?: ApiRequestOptions) {
+    const scope = this.getSessionScope();
+    const epoch = this.authEpoch;
+    const response = await this.fetchRaw(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/preparations/${encodeURIComponent(preparationId)}/files/${encodeURIComponent(attachmentId)}/content`, workspaceRequestInit({ workspaceId, ...options }));
+    const result = await response.blob();
+    options?.signal?.throwIfAborted();
+    if (scope !== this.getSessionScope() || epoch !== this.authEpoch) throw new DOMException("Conversion file superseded", "AbortError");
+    return result;
+  }
+
+  private async conversionOperationResponse(path: string, init: RequestInit, recovery: boolean) {
+    const scope = this.getSessionScope();
+    const epoch = this.authEpoch;
+    let raw: unknown;
+    let status: number;
+    try {
+      const response = await this.fetchRaw(path, init);
+      status = response.status;
+      raw = await response.json();
+    } catch (error) {
+      if (scope !== this.getSessionScope() || epoch !== this.authEpoch) throw new DOMException("Conversion result superseded", "AbortError");
+      init.signal?.throwIfAborted();
+      if (!(error instanceof ApiError) || error.isStaleAuthResponse || ![400, 404, 409].includes(error.status)) throw error;
+      raw = error.body;
+      status = error.status;
+    }
+    if (scope !== this.getSessionScope() || epoch !== this.authEpoch) throw new DOMException("Conversion result superseded", "AbortError");
+    init.signal?.throwIfAborted();
+    const result = parseConversionResult(raw);
+    if (!result) return null;
+    if (!("outcome" in result)) return result.code === "operation_incomplete" && status === 202 || recovery && result.code === "operation_not_found" && status === 404 ? result : null;
+    if (recovery) return status === 200 ? result : null;
+    if (result.outcome === "rejected") return status === (result.code === "invalid_request" ? 400 : 409) ? result : null;
+    return status === 200 || status === 201 && result.operation_kind === "preparation_create" ? result : null;
+  }
+
+  async getCollaborationConversionResult(workspaceId: string, issueId: string, requestId: string, options?: ApiRequestOptions) {
+    const result = await this.conversionOperationResponse(`/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion/operations/${encodeURIComponent(requestId)}/result`, workspaceRequestInit({ workspaceId, ...options }), true);
+    return result && result.request_id === requestId.toLowerCase() && result.source_workspace_id === workspaceId.toLowerCase() && result.issue_id === issueId.toLowerCase() ? result : null;
+  }
+
+  async postCollaborationConversion(workspaceId: string, issueId: string, requestId: string, request: ConversionRequest, options?: ApiRequestOptions) {
+    const value = ConversionRequestSchema.parse(request);
+    const base = `/api/issues/${encodeURIComponent(issueId)}/collaboration-conversion`;
+    const path = value.kind === "conversion_commit" ? base : value.kind === "preparation_create" ? `${base}/preparations` : `${base}/preparations/${encodeURIComponent(value.preparationId)}/${value.kind === "preparation_advance" ? "advance" : "cancel"}`;
+    return this.conversionOperationResponse(path, { ...workspaceRequestInit({ workspaceId, ...options }), method: "POST", body: JSON.stringify(value.input), headers: { ...workspaceRequestInit({ workspaceId }).headers, "Content-Type": "application/json", "Idempotency-Key": requestId } }, false);
   }
 
   async getCollaborationCreation(sourceWorkspaceId: string, requestId: string, options?: { signal?: AbortSignal }) {

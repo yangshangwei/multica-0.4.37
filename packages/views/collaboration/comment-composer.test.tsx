@@ -1,10 +1,10 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope, newCollaborationDeliveryForm, parseCollaborationComment, parseCollaborationIssue, readCollaborationDeliveryRecords, saveCollaborationDeliveryRecord } from "@multica/core/collaboration";
+import { collaborationScope, newCollaborationDeliveryForm, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationComment, readCollaborationDeliveryRecords, saveCollaborationDeliveryRecord, saveCollaborationDraft } from "@multica/core/collaboration";
 import { renderWithI18n } from "../test/i18n";
 import { CollaborationCommentComposer } from "./comment-composer";
 
@@ -273,4 +273,139 @@ it("keeps pasted historical agent links as a human discussion", async () => {
   await userEvent.type(screen.getByLabelText("Add comment"), "Historical mention://agent/example");
   expect(screen.queryByRole("button", { name: "Preview delivery" })).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+});
+
+
+// Core tests own UUID and draft persistence matrices. These cases exercise the
+// actual editors so a thread cannot overwrite another thread's text or retry.
+function threadComposers() {
+  const scope = collaborationScope(id);
+  return <QueryClientProvider client={client}>
+    <section aria-label="First question"><CollaborationCommentComposer scope={scope} issue={issue} informationRequestId={target} /></section>
+    <section aria-label="Second question"><CollaborationCommentComposer scope={scope} issue={issue} informationRequestId={agent} /></section>
+    <section aria-label="Ordinary discussion"><CollaborationCommentComposer scope={scope} issue={issue} /></section>
+  </QueryClientProvider>;
+}
+
+function mockThreadTransport() {
+  setApiInstance(new ApiClient("https://server.example"));
+  const fetcher = vi.fn(async (url: string, _init?: RequestInit) => new Response(JSON.stringify(url.endsWith("mention-targets")
+    ? { protocol_version: 2, issue_id: id, participants: [account], can_submit_commands: false, targets: [] }
+    : { protocol_version: 2, issue_id: id, status: 201, code: "comment_created", comment_id: eventId,
+      comment_revision: "1", event_id: eventId, event_seq: "1", targets: [],
+      information_request_id: _init?.body ? JSON.parse(String(_init.body)).information_request_id : target })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  return fetcher;
+}
+
+it("preserves three separate editors and sends a question reply only to its own request", async () => {
+  const fetcher = mockThreadTransport();
+  const view = renderWithI18n(threadComposers());
+  const user = userEvent.setup();
+  const first = within(screen.getByRole("region", { name: "First question" }));
+  const second = within(screen.getByRole("region", { name: "Second question" }));
+  const ordinary = within(screen.getByRole("region", { name: "Ordinary discussion" }));
+  await user.type(first.getByRole("textbox"), "First reply");
+  await user.type(second.getByRole("textbox"), "Second reply");
+  await user.type(ordinary.getByRole("textbox"), "General update");
+  expect(first.getByRole("textbox")).toHaveValue("First reply");
+  expect(second.getByRole("textbox")).toHaveValue("Second reply");
+  expect(ordinary.getByRole("textbox")).toHaveValue("General update");
+  view.unmount();
+  renderWithI18n(threadComposers());
+  const restored = within(screen.getByRole("region", { name: "First question" }));
+  expect(restored.getByRole("textbox")).toHaveValue("First reply");
+  await user.click(restored.getByRole("button", { name: "Send comment" }));
+  expect(await restored.findByText("Comment confirmed.")).toBeVisible();
+  const writes = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({ content: "First reply", parent_id: null, information_request_id: target });
+  expect(within(screen.getByRole("region", { name: "Second question" })).getByRole("textbox")).toHaveValue("Second reply");
+  expect(within(screen.getByRole("region", { name: "Ordinary discussion" })).getByRole("textbox")).toHaveValue("General update");
+});
+
+it("keeps an unknown send locked and recoverable only in its original question", async () => {
+  const fetcher = mockThreadTransport();
+  const scope = collaborationScope(id);
+  const requestId = "00000000-0000-4000-8000-000000000009";
+  const pending = prepareCollaborationComment(scope, issue, requestId, "Unknown first reply", { attachmentIds: [], informationRequestId: target });
+  saveCollaborationDraft(pending);
+  renderWithI18n(threadComposers());
+  const first = within(screen.getByRole("region", { name: "First question" }));
+  const second = within(screen.getByRole("region", { name: "Second question" }));
+  const ordinary = within(screen.getByRole("region", { name: "Ordinary discussion" }));
+  expect(first.getByRole("textbox")).toBeDisabled();
+  expect(second.getByRole("textbox")).toBeEnabled();
+  expect(ordinary.getByRole("textbox")).toBeEnabled();
+  expect(second.queryByRole("button", { name: "Check original result" })).toBeNull();
+  expect(ordinary.queryByRole("button", { name: "Check original result" })).toBeNull();
+  await userEvent.click(first.getByRole("button", { name: "Check original result" }));
+  await waitFor(() => expect(first.getByRole("textbox")).toBeEnabled());
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith(`/comments/operations/${requestId}`))).toBe(true);
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+});
+
+it("ignores a parent comment from another question instead of redirecting the reply", async () => {
+  const fetcher = mockThreadTransport();
+  const timestamp = "2026-12-04T00:00:00Z";
+  const otherParent = parseCollaborationComment({ id: eventId, issue_id: id, author_type: "member", author: account,
+    content: "Other question reply", type: "comment", parent_id: null, information_request_id: agent,
+    comment_revision: "1", created_at: timestamp, updated_at: timestamp, deleted_at: null, resolved_at: null,
+    resolved_by: null, can_edit: false, can_resolve: false, reactions: [] })!;
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentComposer scope={collaborationScope(id)} issue={issue}
+    informationRequestId={target} replyTo={otherParent} /></QueryClientProvider>);
+  expect(screen.queryByText("Replying to Participant")).toBeNull();
+  await userEvent.type(screen.getByRole("textbox"), "Correct question reply");
+  await userEvent.click(screen.getByRole("button", { name: "Send comment" }));
+  await screen.findByText("Comment confirmed.");
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ parent_id: null, information_request_id: target });
+});
+
+
+it("restores a thread draft without moving focus away from the page", async () => {
+  const fetcher = mockThreadTransport();
+  const scope = collaborationScope(id);
+  const timestamp = "2026-12-04T00:00:00Z";
+  const parent = parseCollaborationComment({ id: eventId, issue_id: id, author_type: "member", author: account,
+    content: "Earlier reply", type: "comment", parent_id: null, information_request_id: target,
+    comment_revision: "1", created_at: timestamp, updated_at: timestamp, deleted_at: null, resolved_at: null,
+    resolved_by: null, can_edit: false, can_resolve: false, reactions: [] })!;
+  fetcher.mockImplementation(async url => new Response(JSON.stringify(url.endsWith(`/comments/${eventId}`) ? parent
+    : { protocol_version: 2, issue_id: id, participants: [account], can_submit_commands: false, targets: [] })));
+  const form = newCollaborationDeliveryForm({ server: scope.server, userId: id,
+    context: { kind: "issue", issueId: id, sourceWorkspaceId: id } }, "comment", { informationRequestId: target });
+  saveCollaborationDeliveryRecord({ ...form, content: "Retained question reply", parentCommentId: eventId });
+  const opener = document.createElement("button");
+  document.body.append(opener);
+  opener.focus();
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentComposer scope={scope} issue={issue} informationRequestId={target} /></QueryClientProvider>);
+  expect(await screen.findByText("Replying to Participant")).toBeVisible();
+  expect(screen.getByRole("textbox")).toHaveValue("Retained question reply");
+  expect(opener).toHaveFocus();
+  opener.remove();
+});
+
+it("recovers the original send for an unavailable question while new replies stay disabled", async () => {
+  const fetcher = mockThreadTransport();
+  const scope = collaborationScope(id);
+  const requestId = "00000000-0000-4000-8000-000000000010";
+  const form = newCollaborationDeliveryForm({ server: scope.server, userId: id,
+    context: { kind: "issue", issueId: id, sourceWorkspaceId: id } }, "comment", { informationRequestId: target });
+  saveCollaborationDeliveryRecord({ ...form, content: "Reply awaiting confirmation" });
+  saveCollaborationDraft(prepareCollaborationComment(scope, issue, requestId, "Reply awaiting confirmation",
+    { draftId: form.draftId, attachmentIds: [], informationRequestId: target }));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationCommentComposer scope={scope} issue={issue}
+    informationRequestId={target} allowNewReplies={false} /></QueryClientProvider>);
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Check original result" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Retry original request" })).toBeEnabled();
+  await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
+  expect(await screen.findByText("Comment confirmed.")).toBeVisible();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Send comment" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Mention" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Attachments" })).toBeDisabled();
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith(`/comments/operations/${requestId}`))).toBe(true);
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
 });

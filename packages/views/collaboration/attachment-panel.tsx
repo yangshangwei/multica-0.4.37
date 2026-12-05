@@ -38,7 +38,9 @@ export function CollaborationAttachmentList({ scope, issueId, files, active = tr
     } });
   return <>
     <ul className="space-y-3">{files.map((file) => <li key={file.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]"><p className="text-body font-medium">{file.name}</p><p className="text-caption text-muted-foreground">{t(($) => $.attachments.size, { size: file.size_bytes.toLocaleString() })}</p></div>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]"><p className="text-body font-medium">{file.name}</p><p className="text-caption text-muted-foreground">{t(($) => $.attachments.size, { size: file.size_bytes.toLocaleString() })}</p>
+        {file.import_origin && <p className="text-caption text-muted-foreground">{t(($) => $.attachments.importedAuthor, { name: file.import_origin.original_uploader.name ?? file.import_origin.original_uploader.id })} · <time dateTime={file.import_origin.original_created_at}>{file.import_origin.original_created_at}</time></p>}
+      </div>
       <div className="flex flex-wrap gap-2">{previewable(file) && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" aria-label={t(($) => $.attachments.preview, { name: file.name })} onClick={() => setPreviewId(file.id)}>{t(($) => $.attachments.previewAction)}</Button>}
         <Button type="button" variant="outline" className="pointer-coarse:min-h-11" aria-label={t(($) => $.attachments.download, { name: file.name })} disabled={download.isPending} onClick={() => download.mutate(file)}>{t(($) => $.attachments.downloadAction)}</Button></div>
     </li>)}</ul>

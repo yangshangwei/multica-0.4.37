@@ -13,6 +13,8 @@ sql:
         # Reserved server-only columns also pass through CTE result tables;
         # table-qualified overrides alone miss those derived task rows.
         overrides:
+          - column: "comment.information_request_id"
+            go_struct_tag: 'json:"-"'
           - column: "*.archive_batch_id"
             go_struct_tag: 'json:"-"'
           # Budget amounts are 64-bit ticks and must leave the server as decimal

@@ -108,7 +108,7 @@ func informationRepairOptions(ctx context.Context, q *db.Queries, state *informa
 	context := &CollaborationInformationRepairContext{ProtocolVersion: 1, ContextVersion: state.ContextVersion,
 		ActiveRequestID: state.RawActive, HumanSelectionAllowed: state.Pending == nil}
 	if state.Pending != nil {
-		eligible, err := informationReturnEligible(ctx, q, state.Access, state.Access.Issue.CreatorID)
+		eligible, err := informationReturnEligible(ctx, q, state.Access, state.Access.InitiatorUserID)
 		if err != nil {
 			return out, err
 		}
@@ -116,7 +116,7 @@ func informationRepairOptions(ctx context.Context, q *db.Queries, state *informa
 			return out, collaborationError(http.StatusConflict, "return_target_unavailable")
 		}
 		context.PendingSubmission = &CollaborationInformationPending{SubmissionID: state.Pending.ID,
-			SubmissionEventID: state.PendingEvent.ID, CreatorUserID: state.Access.Issue.CreatorID}
+			SubmissionEventID: state.PendingEvent.ID, CreatorUserID: state.Access.InitiatorUserID}
 	} else {
 		context.HistoricalOrigin = state.Origin
 	}
@@ -200,7 +200,7 @@ func (s *CollaborationService) RepairInformation(ctx context.Context, p Collabor
 			basis := p.InformationRepair.Basis
 			if state.Pending != nil {
 				if basis.Kind != "pending_submission" || state.PendingEvent == nil || *basis.SubmissionID != state.Pending.ID ||
-					*basis.SubmissionEventID != state.PendingEvent.ID || p.TargetUserID != t.access.Issue.CreatorID || selected.Category != "in_review" {
+					*basis.SubmissionEventID != state.PendingEvent.ID || p.TargetUserID != t.access.InitiatorUserID || selected.Category != "in_review" {
 					return t.result("information_repair_basis_unavailable", http.StatusConflict), nil
 				}
 			} else {

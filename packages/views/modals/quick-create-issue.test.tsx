@@ -694,6 +694,55 @@ describe("AgentCreatePanel", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // The real-editor suite owns delayed focus transfer. This suite exercises
+  // the actual panel's deferred reveal with both possible final focus owners.
+  it.each(["answer", "editor"] as const)("reveals the refined draft only when %s owns focus at the layout frame", async (target) => {
+    let resolve!: (value: { text: string; questions: string[] }) => void;
+    mockOptimizeDescription.mockReturnValueOnce(new Promise<{ text: string; questions: string[] }>((done) => { resolve = done; }));
+    renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
+    const editor = screen.getByRole("textbox", { name: "Issue prompt" });
+    const content = editor.parentElement!;
+    const scroll = content.closest<HTMLElement>(".overflow-y-auto")!;
+    expect(scroll).not.toBeNull();
+    const frames: FrameRequestCallback[] = [];
+    await userEvent.click(screen.getByRole("button", { name: "Help me refine" }));
+    const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+    const contentBounds = vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 360, 400, 500));
+    const scrollBounds = vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 400, 300));
+    scroll.scrollTop = 80;
+    const scrollWrite = vi.spyOn(scroll, "scrollTop", "set");
+    try {
+      await act(async () => { resolve({ text: "Clarified request", questions: ["Which refund should be examined?"] }); });
+      const answer = screen.getByRole("textbox", { name: "Which refund should be examined?" });
+      expect(frames.length).toBeGreaterThan(0);
+      if (target === "answer") {
+        await userEvent.type(answer, "The latest refund.");
+      } else {
+        // The real ContentEditor restores focus before this layout frame;
+        // here the lightweight editor deliberately exposes a native textarea.
+        act(() => editor.focus());
+      }
+      requestFrame.mockRestore();
+      act(() => { for (const callback of frames) callback(performance.now()); });
+      if (target === "answer") {
+        expect(answer).toHaveFocus();
+        expect(answer).toHaveValue("The latest refund.");
+        expect(scroll.scrollTop).toBe(80);
+        expect(scrollWrite).not.toHaveBeenCalled();
+      } else {
+        expect(editor).toHaveFocus();
+        expect(scroll.scrollTop).toBe(340);
+        expect(scrollWrite).toHaveBeenCalledOnce();
+      }
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+    } finally {
+      requestFrame.mockRestore();
+      contentBounds.mockRestore();
+      scrollBounds.mockRestore();
+      scrollWrite.mockRestore();
+    }
+  });
+
   it("optimizes only the agent draft and creates with the adopted prompt", async () => {
     renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
     await userEvent.click(screen.getByRole("button", { name: "Help me refine" }));

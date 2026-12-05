@@ -315,6 +315,7 @@ vi.mock("../../projects/components/project-picker", () => ({
 // Mock api
 const mockApiObj = vi.hoisted(() => ({
   getBaseUrl: () => "https://test.invalid",
+  getSessionScope: () => "issue-detail-test-session",
   getIssue: vi.fn(),
   getIterationCapabilities: vi.fn().mockResolvedValue(null),
   listTimeline: vi.fn().mockResolvedValue([]),

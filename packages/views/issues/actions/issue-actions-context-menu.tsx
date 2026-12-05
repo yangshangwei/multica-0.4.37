@@ -11,6 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { openConversion, useCollaborationScope } from "@multica/core/collaboration";
 import type { Issue } from "@multica/core/types";
 import {
   ContextMenu,
@@ -108,6 +109,7 @@ function IssueContextMenuSingleton({
 }) {
   const actions = useIssueActions(issue);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
+  const scope = useCollaborationScope();
 
   // Point-sized virtual anchor at the right-click position — replaces the
   // cursor anchor Base UI's own trigger would have registered.
@@ -133,6 +135,7 @@ function IssueContextMenuSingleton({
             actions={actions}
             primitives={contextPrimitives}
             onOpenAssignee={() => setAssigneeOpen(true)}
+            onOpenConversion={() => openConversion(scope, issue.workspace_id, issue.id)}
           />
         </ContextMenuContent>
       </ContextMenu>

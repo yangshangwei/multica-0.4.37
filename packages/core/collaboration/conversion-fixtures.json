@@ -1,0 +1,221 @@
+{
+  "options": {
+    "protocol_version": 1,
+    "actor_user_id": "00000000-0000-4000-8000-000000000001",
+    "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+    "issue_id": "00000000-0000-4000-8000-000000000003",
+    "conversion_version": 1,
+    "human_delivery_version": 1,
+    "source": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Source",
+      "slug": "source"
+    },
+    "expected_issue_revision": "9007199254740993",
+    "admission_status": "accepted",
+    "status": "todo",
+    "status_category": "todo",
+    "eligible": true,
+    "mode": "convert",
+    "blockers": [],
+    "snapshot_token": "snapshot-source",
+    "snapshot_expires_at": "2026-12-04T13:00:00Z",
+    "original_creator": {
+      "type": "agent",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Original agent",
+      "avatar_url": null
+    },
+    "initiator": {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "name": "Dispatcher",
+      "avatar_url": null,
+      "external": false
+    },
+    "source_structure": {
+      "issue_revision": "9007199254740993",
+      "project": null,
+      "parent_issue": null,
+      "iteration": null,
+      "stage": null
+    },
+    "material_totals": {
+      "description": 1,
+      "comments": 0,
+      "files": 0,
+      "child_summaries": 0,
+      "file_bytes": 0
+    },
+    "acceptance_context": null
+  },
+  "preparation": {
+    "protocol_version": 1,
+    "actor_user_id": "00000000-0000-4000-8000-000000000001",
+    "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+    "issue_id": "00000000-0000-4000-8000-000000000003",
+    "preparation_id": "00000000-0000-4000-8000-000000000005",
+    "preparation_revision": "1",
+    "state": "ready",
+    "expected_issue_revision": "9007199254740993",
+    "source_snapshot_token": "snapshot-source",
+    "expires_at": "2026-12-04T13:00:00Z",
+    "material_totals": {
+      "description": 1,
+      "comments": 0,
+      "files": 0,
+      "child_summaries": 0,
+      "file_bytes": 0
+    },
+    "prepared_files": 0,
+    "blocked_files": 0,
+    "pending_files": 0,
+    "prepared_bytes": 0,
+    "confirmed_snapshot_token": "snapshot-ready",
+    "active_operation_request_id": null,
+    "reason_code": null
+  },
+  "materials": [
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "snapshot_token": "snapshot-ready",
+      "section": "description",
+      "total": 1,
+      "items": [
+        {
+          "issue_id": "00000000-0000-4000-8000-000000000003",
+          "title": "Original task",
+          "description": "Whole task"
+        }
+      ],
+      "next_cursor": null,
+      "complete": true
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "snapshot_token": "snapshot-ready",
+      "section": "comments",
+      "total": 0,
+      "items": [],
+      "next_cursor": null,
+      "complete": true
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "snapshot_token": "snapshot-ready",
+      "section": "files",
+      "total": 0,
+      "items": [],
+      "next_cursor": null,
+      "complete": true
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "snapshot_token": "snapshot-ready",
+      "section": "child_summaries",
+      "total": 0,
+      "items": [],
+      "next_cursor": null,
+      "complete": true
+    }
+  ],
+  "successes": [
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "request_id": "00000000-0000-4000-8000-000000000004",
+      "operation_kind": "preparation_create",
+      "outcome": "preparation_created",
+      "code": "preparation_created",
+      "preparation_id": "00000000-0000-4000-8000-000000000005",
+      "preparation_revision": "1",
+      "preparation_state": "ready"
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "request_id": "00000000-0000-4000-8000-000000000004",
+      "operation_kind": "preparation_advance",
+      "outcome": "preparation_advanced",
+      "code": "preparation_advanced",
+      "preparation_id": "00000000-0000-4000-8000-000000000005",
+      "preparation_revision": "1",
+      "preparation_state": "ready"
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "request_id": "00000000-0000-4000-8000-000000000004",
+      "operation_kind": "preparation_cancel",
+      "outcome": "preparation_cancelled",
+      "code": "preparation_cancelled",
+      "preparation_id": "00000000-0000-4000-8000-000000000005",
+      "preparation_revision": "1",
+      "preparation_state": "cancelled"
+    },
+    {
+      "protocol_version": 1,
+      "actor_user_id": "00000000-0000-4000-8000-000000000001",
+      "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+      "issue_id": "00000000-0000-4000-8000-000000000003",
+      "request_id": "00000000-0000-4000-8000-000000000004",
+      "operation_kind": "conversion_commit",
+      "outcome": "converted",
+      "code": "issue_converted",
+      "preparation_id": "00000000-0000-4000-8000-000000000005",
+      "mode": "convert",
+      "event_id": "00000000-0000-4000-8000-000000000007",
+      "event_seq": "1",
+      "issue_revision": "9007199254740993",
+      "collaboration_revision": "1"
+    }
+  ],
+  "rejected": {
+    "protocol_version": 1,
+    "actor_user_id": "00000000-0000-4000-8000-000000000001",
+    "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+    "issue_id": "00000000-0000-4000-8000-000000000003",
+    "request_id": "00000000-0000-4000-8000-000000000004",
+    "operation_kind": "conversion_commit",
+    "mode": "convert",
+    "preparation_id": "00000000-0000-4000-8000-000000000005",
+    "outcome": "rejected",
+    "code": "revision_conflict",
+    "field_errors": []
+  },
+  "incomplete": {
+    "protocol_version": 1,
+    "actor_user_id": "00000000-0000-4000-8000-000000000001",
+    "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+    "issue_id": "00000000-0000-4000-8000-000000000003",
+    "request_id": "00000000-0000-4000-8000-000000000004",
+    "operation_kind": "preparation_advance",
+    "preparation_id": "00000000-0000-4000-8000-000000000005",
+    "code": "operation_incomplete"
+  },
+  "absent": {
+    "protocol_version": 1,
+    "actor_user_id": "00000000-0000-4000-8000-000000000001",
+    "source_workspace_id": "00000000-0000-4000-8000-000000000002",
+    "issue_id": "00000000-0000-4000-8000-000000000003",
+    "request_id": "00000000-0000-4000-8000-000000000004",
+    "code": "operation_not_found"
+  }
+}

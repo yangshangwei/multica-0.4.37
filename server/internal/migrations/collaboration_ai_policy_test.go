@@ -53,7 +53,7 @@ func newCollaborationAIPolicyMigrationFixture(t *testing.T) *testutil.Fixture {
 	t.Cleanup(pool.Close)
 	fx := testutil.New(pool, "", "")
 	fx.Exec(t, "CREATE TABLE issue_collaboration (LIKE public.issue_collaboration INCLUDING DEFAULTS INCLUDING CONSTRAINTS)")
-	fx.Exec(t, "ALTER TABLE issue_collaboration DROP COLUMN IF EXISTS ai_policy")
+	fx.Exec(t, "ALTER TABLE issue_collaboration DROP COLUMN IF EXISTS ai_policy, DROP COLUMN IF EXISTS initiator_user_id")
 	return fx
 }
 

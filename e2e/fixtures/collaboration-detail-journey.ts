@@ -299,6 +299,8 @@ export function journeyCopy(locale: DetailJourneyLocale) {
     completionNote: read("delivery", "completionNote"), completeTask: read("delivery", "completeTask"),
     selfComplete: read("delivery", "selfComplete"), workflow: read("workflow", "title"), more: read("delivery", "more"),
     confirm: read("workflow", "confirm"), close: read("workflow", "dismiss"), status: read("detail", "status"), note: read("workflow", "note"),
+    informationNote: textField(object(object(collaboration.information).metadata), "requestNote"),
+    sendInformation: read("workflow", "sendInformationRequest"), submitInformation: read("workflow", "submitInformation"),
     recipient: read("workflow", "recipient"), selected: read("workflow", "confirmRecipient"), requestedBy: read("workflow", "requestedBy"),
     result: read("delivery", "result"), basis: read("delivery", "basis"), revisionReason: read("delivery", "revisionReason"),
     author: read("delivery", "author"), submittedAt: read("delivery", "submittedAt"), decisionBy: read("delivery", "decidedBy"),
@@ -401,8 +403,9 @@ export async function openJourneySession(browser: Browser, fixture: DetailJourne
   }
 }
 
-/** Parse the response the newly loaded renderer actually consumed. This follows
- * refreshDirectedIssue's navigation fence without its extra cookie-only GET. */
+/** Fence the newly loaded renderer's read before observing its current issue.
+ * Electron may retire navigation response bodies from CDP; the authenticated
+ * renderer performs the follow-up read using its real token/cookie identity. */
 export async function refreshJourneyIssue(session: DetailJourneySession, id: string): Promise<CollaborationIssue> {
   const { page } = session;
   let navigated = false;
@@ -416,7 +419,14 @@ export async function refreshJourneyIssue(session: DetailJourneySession, id: str
   try {
     const fetched = page.waitForResponse((response) => requests.has(response.request()) && response.status() === 200);
     await page.reload();
-    const issue = CollaborationIssueSchema.parse(await (await fetched).json());
+    const response = await fetched;
+    const current = session.native ? await page.evaluate(async (url) => {
+      const token = localStorage.getItem("multica_token");
+      const result = await fetch(url, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!result.ok) throw new Error(`Refreshed issue read failed: ${result.status}`);
+      return result.json();
+    }, response.url()) : await response.json();
+    const issue = CollaborationIssueSchema.parse(current);
     expect(issue.id).toBe(id);
     await expect(page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
     return issue;
@@ -499,7 +509,7 @@ export async function openJourneyAction(session: DetailJourneySession, id: strin
   await expect(form).toBeVisible();
   const selected = action === "change_status" ? options.options.find((option) => option.category === "in_progress")?.key : options.default_status;
   if (!selected) throw new Error("Journey action has no offered status");
-  if (settings.self && options.options.length === 1) {
+  if ((settings.self && options.options.length === 1) || action === "request_information") {
     await expect(form.getByRole("combobox")).toHaveCount(0);
   } else {
     await selectWorkflowStatus(session.page, form, selected, options.options, session.locale);
@@ -539,7 +549,9 @@ export async function submitJourneyAction(opened: JourneyActionForm) {
   const endpoint = actionEndpoint(baseline.id, action);
   const method = action === "change_status" ? "PATCH" : "POST";
   const responsePending = session.page.waitForResponse((response) => new URL(response.url()).pathname === endpoint && response.request().method() === method);
-  const label = ["change_status", "submit_acceptance", "return_acceptance", "complete"].includes(action) ? opened.label : copy.confirm;
+  const label = action === "request_information" ? copy.sendInformation
+    : action === "return_information" ? copy.submitInformation
+    : ["change_status", "submit_acceptance", "return_acceptance", "complete"].includes(action) ? opened.label : copy.confirm;
   const button = form.getByRole("button", { name: label, exact: true });
   await expect(button).toBeEnabled();
   await button.focus();

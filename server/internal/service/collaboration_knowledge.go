@@ -25,6 +25,7 @@ type knowledgeWrite struct {
 	principal       collaboration.Principal
 	q               *db.Queries
 	issue           db.Issue
+	initiator       pgtype.UUID
 	read            bool
 	sourceMember    bool
 	participant     bool
@@ -86,8 +87,8 @@ func knowledgeTargetID(target protocol.CollaborationKnowledgeTarget) pgtype.UUID
 	id, _ := util.ParseUUID(value)
 	return id
 }
-func knowledgeManager(issue db.Issue, actor pgtype.UUID, read bool) bool {
-	return read && (issue.CreatorType == "member" && issue.CreatorID == actor || issue.AssigneeType.String == "member" && issue.AssigneeID == actor)
+func knowledgeManager(issue db.Issue, initiator, actor pgtype.UUID, read bool) bool {
+	return read && (initiator == actor || issue.AssigneeType.String == "member" && issue.AssigneeID == actor)
 }
 func knowledgeReceipt(row db.CollaborationKnowledgeCandidate, request, action, code string, counter *db.CollaborationKnowledgeTarget) protocol.CollaborationKnowledgeReceipt {
 	r := protocol.CollaborationKnowledgeReceipt{ProtocolVersion: 1, RequestID: request, Action: action, Code: code, CandidateID: util.UUIDToString(row.ID), Version: strconv.FormatInt(row.Version, 10), StateRevision: strconv.FormatInt(row.StateRevision, 10), State: row.State}
@@ -265,7 +266,7 @@ func (s *CollaborationService) lockKnowledgeWrite(ctx context.Context, w *knowle
 		if err != nil {
 			return err
 		}
-		if !knowledgeManager(access.Issue, w.actor, access.Capabilities.Read) {
+		if !knowledgeManager(access.Issue, access.InitiatorUserID, w.actor, access.Capabilities.Read) {
 			return knowledgeFailure(403, "knowledge_permission_denied")
 		}
 	}
@@ -322,7 +323,7 @@ func (s *CollaborationService) lockKnowledgeWrite(ctx context.Context, w *knowle
 			if err != nil && !knowledgeErrorCode(err, "not_found") {
 				return err
 			}
-			if err == nil && knowledgeManager(access.Issue, w.actor, access.Capabilities.Read) {
+			if err == nil && knowledgeManager(access.Issue, access.InitiatorUserID, w.actor, access.Capabilities.Read) {
 				needsLead = false
 				usedSourceWithdrawalAuthority = true
 			}
@@ -370,6 +371,7 @@ func (s *CollaborationService) lockKnowledgeWrite(ctx context.Context, w *knowle
 		access, err := s.ResolveIssueAccess(ctx, w.q, issueID)
 		if err == nil {
 			w.read = access.Capabilities.Read
+			w.initiator = access.InitiatorUserID
 			w.sourceMember = access.SourceMember
 			w.participant = access.ParticipantEpoch.Valid
 		} else if !knowledgeErrorCode(err, "not_found") {
@@ -377,7 +379,7 @@ func (s *CollaborationService) lockKnowledgeWrite(ctx context.Context, w *knowle
 		}
 	}
 	w.targetAuthority.CurrentSourceProject = w.target.Kind == "project" && w.issue.ProjectID == knowledgeTargetID(w.target)
-	if usedSourceWithdrawalAuthority && !knowledgeManager(w.issue, w.actor, w.read) {
+	if usedSourceWithdrawalAuthority && !knowledgeManager(w.issue, w.initiator, w.actor, w.read) {
 		return &pgconn.PgError{Code: "40001", Message: "knowledge authority lock hints changed"}
 	}
 	caps := knowledgeWriteCapabilities(w)
@@ -388,13 +390,13 @@ func (s *CollaborationService) lockKnowledgeWrite(ctx context.Context, w *knowle
 	case "approve", "reject":
 		allowed = w.read && knowledgeTargetConfirmer(w.targetAuthority)
 	case "withdraw":
-		allowed = knowledgeManager(w.issue, w.actor, w.read) || knowledgeTargetConfirmer(w.targetAuthority)
+		allowed = knowledgeManager(w.issue, w.initiator, w.actor, w.read) || knowledgeTargetConfirmer(w.targetAuthority)
 	}
 	if !allowed {
 		if action == "propose" && !w.read {
 			return knowledgeFailure(404, "knowledge_candidate_not_found")
 		}
-		if action == "propose" && knowledgeManager(w.issue, w.actor, w.read) {
+		if action == "propose" && knowledgeManager(w.issue, w.initiator, w.actor, w.read) {
 			return knowledgeFailure(404, "knowledge_target_not_found")
 		}
 		if !w.read && !knowledgeTargetConfirmer(w.targetAuthority) {
@@ -429,7 +431,7 @@ func knowledgeTargetConfirmer(t collaboration.KnowledgeTargetAuthority) bool {
 	return t.Exists && t.Member && (t.MemberRole == "owner" || t.MemberRole == "admin" || t.Kind == "project" && t.LeadType == "member" && t.LeadIsActor)
 }
 func knowledgeWriteCapabilities(w *knowledgeWrite) collaboration.KnowledgeCapabilities {
-	return collaboration.KnowledgeCapabilitiesFor(w.principal, collaboration.AccessState{AccountActive: true, SourceMember: w.sourceMember, Participant: w.participant, Creator: w.issue.CreatorType == "member" && w.issue.CreatorID == w.actor, Handler: w.issue.AssigneeType.String == "member" && w.issue.AssigneeID == w.actor}, w.targetAuthority, w.candidate.State, true, false)
+	return collaboration.KnowledgeCapabilitiesFor(w.principal, collaboration.AccessState{AccountActive: true, SourceMember: w.sourceMember, Participant: w.participant, Creator: w.initiator == w.actor, Handler: w.issue.AssigneeType.String == "member" && w.issue.AssigneeID == w.actor}, w.targetAuthority, w.candidate.State, true, false)
 }
 
 func knowledgeCompareUUID(a, b pgtype.UUID) int {
