@@ -136,7 +136,10 @@ export async function readOfflineResults(state: OfflineResultFixture, clients: H
     const href = await link.getAttribute("href");
     if (!href) throw new Error("The actual offline notification did not provide an issue destination");
     const url = new URL(href, fixture.apiUrl);
-    expect(url.pathname + url.search + url.hash).toBe(notificationPath("all", notice.id, fixture.issueId, notice.run_id ? `#run-${notice.run_id}` : ""));
+    const informationNotice = notice.kind === "information_requested" || notice.kind === "information_returned";
+    if (informationNotice) expect(notice.information_handoff_id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/);
+    const expectedAnchor = informationNotice ? `#information-${notice.information_handoff_id}` : notice.run_id ? `#run-${notice.run_id}` : "";
+    expect(url.pathname + url.search + url.hash).toBe(notificationPath("all", notice.id, fixture.issueId, expectedAnchor));
     await link.click();
     await expect(row).toHaveAttribute("data-selected", "true");
     await expect(list).toBeVisible();

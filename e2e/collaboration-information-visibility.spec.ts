@@ -77,7 +77,7 @@ async function screenshot(page: Page, path: string, native?: Awaited<ReturnType<
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   if (target) expect(await target.evaluate((element) => {
     const root = element.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]')!;
-    const heading = element.querySelector("h3")!.getBoundingClientRect();
+    const heading = element.querySelector(":scope > button[aria-expanded]")!.getBoundingClientRect();
     return heading.top >= root.getBoundingClientRect().top && heading.bottom <= innerHeight;
   })).toBe(true);
   if (native) await nativeScreenshot(native.app, page, path);
@@ -136,13 +136,14 @@ test(`${platform} information exchanges stay visible and notifications open thei
       await expect(recipientPage.getByRole("navigation", { name: "Application navigation", exact: true })).toBeVisible();
     } else await authenticateCollaborationEditor(recipientPage, owner.getToken()!);
     await navigate(recipientPage, taskUrl, nativeRecipient);
-    const pending = recipientPage.locator(`[data-information-handoff-id="${firstRequest}"]`);
+    const pending = recipientPage.locator(`section[data-information-thread="${firstRequest}"]`);
+    const returnAction = recipientPage.getByRole("region", { name: "Issue actions", exact: true }).getByRole("button", { name: "Submit information", exact: true });
     await expect(pending).toContainText(question);
-    await expect(pending.getByRole("button", { name: "Submit information", exact: true })).toBeVisible();
+    await expect(returnAction).toBeVisible();
     await screenshot(recipientPage, info.outputPath("recipient-question.png"), nativeRecipient);
     const statusResponse = recipientPage.waitForResponse((response) => new URL(response.url()).pathname === `${issuePath(issue.id)}/status-options`
       && new URL(response.url()).searchParams.get("action") === "return_information");
-    await pending.getByRole("button", { name: "Submit information", exact: true }).click();
+    await returnAction.click();
     const status = await (await statusResponse).json() as { default_status: string; options: { key: string; name: string }[] };
     const form = recipientPage.getByRole("form", { name: "Submit information", exact: true });
     await form.getByLabel("Note", { exact: true }).fill(answer);
@@ -164,11 +165,11 @@ test(`${platform} information exchanges stay visible and notifications open thei
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
     await navigate(page, taskUrl, native);
-    const panel = page.locator("section[data-information-handoff-id]");
+    const panel = page.locator(`section[data-information-thread="${firstRequest}"]`);
     await expect(panel).toContainText(question);
     await expect(panel).toContainText(answer);
     await expect(panel).toContainText("11052");
-    await expect(panel.getByRole("button", { name: "Ask for more information", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Issue actions", exact: true }).getByRole("button", { name: "Request information", exact: true })).toBeVisible();
     await screenshot(page, info.outputPath("requester-paired-reply.png"), native);
     const firstNotice = (await notices(developer)).items.find((item) => item.issue_id === issue.id && item.kind === "information_returned")!;
     expect(firstNotice.information_preview).toBe(answer);
@@ -179,12 +180,13 @@ test(`${platform} information exchanges stay visible and notifications open thei
 
     const secondQuestion = "验证码需要几位数字？";
     const secondAnswer = "使用 6 位数字验证码。";
-    await ask(developer, issue.id, ownerId, secondQuestion);
+    const secondRequest = await ask(developer, issue.id, ownerId, secondQuestion);
     await reply(owner, issue.id, secondAnswer);
     await page.reload();
-    await expect(panel).toContainText(secondQuestion);
-    await expect(panel).toContainText(secondAnswer);
-    await expect(panel).not.toContainText(answer);
+    const secondPanel = page.locator(`section[data-information-thread="${secondRequest}"]`);
+    await expect(secondPanel).toContainText(secondQuestion);
+    await expect(secondPanel).toContainText(secondAnswer);
+    await expect(secondPanel).not.toContainText(answer);
     const secondNotice = (await notices(developer)).items.find((item) => item.issue_id === issue.id && item.kind === "information_returned" && item.id !== firstNotice.id)!;
     const notificationWrites: string[] = [];
     page.on("request", (request) => {
@@ -193,7 +195,8 @@ test(`${platform} information exchanges stay visible and notifications open thei
     await navigate(page, notificationPath("all"), native);
     await expect(notificationRow(page, firstNotice.id)).toContainText(answer);
     await notificationRow(page, firstNotice.id).getByRole("link", { name: issue.title, exact: true }).click();
-    const oldPanel = page.locator(`[data-information-handoff-id="${firstReturn}"]`);
+    const oldPanel = page.locator(`section[data-information-thread="${firstRequest}"]`);
+    await expect(oldPanel.locator(`[id="information-${firstReturn}"]`)).toContainText(answer);
     await expect(oldPanel).toContainText(question);
     await expect(oldPanel).toContainText(answer);
     await expect(oldPanel).not.toContainText(secondAnswer);
@@ -202,7 +205,7 @@ test(`${platform} information exchanges stay visible and notifications open thei
     const draft = page.locator("#discussion textarea").first();
     await draft.fill("Retain this unsent discussion while reviewing both rounds.");
     await notificationRow(page, secondNotice.id).getByRole("link", { name: issue.title, exact: true }).click();
-    await expect(panel).toContainText(secondAnswer);
+    await expect(secondPanel).toContainText(secondAnswer);
     await expect(draft).toHaveValue("Retain this unsent discussion while reviewing both rounds.");
     await notificationRow(page, firstNotice.id).getByRole("link", { name: issue.title, exact: true }).click();
     await expect(oldPanel).toBeFocused();
@@ -214,7 +217,7 @@ test(`${platform} information exchanges stay visible and notifications open thei
       document.cookie = "multica-locale=zh-Hans; path=/; SameSite=Lax";
     });
     await page.reload();
-    await expect(oldPanel.getByRole("heading", { name: "补充回复", exact: true })).toBeVisible();
+    await expect(oldPanel.getByText("已提交补充", { exact: true })).toBeVisible();
     await expect(oldPanel).toContainText(question);
     await expect(oldPanel).toContainText(answer);
     await screenshot(page, info.outputPath("notification-chinese.png"), native, oldPanel);
@@ -226,7 +229,7 @@ test(`${platform} information exchanges stay visible and notifications open thei
     await oldPanel.scrollIntoViewIfNeeded();
     await screenshot(page, info.outputPath("notification-narrow.png"), native, oldPanel);
     expect(errors).toEqual([]);
-    await info.attach("exchange-identities", { body: JSON.stringify({ issue: issue.id, firstRequest, firstReturn, secondReturn: secondNotice.information_handoff_id,
+    await info.attach("exchange-identities", { body: JSON.stringify({ issue: issue.id, firstRequest, firstReturn, secondRequest, secondReturn: secondNotice.information_handoff_id,
       notificationWrites: notificationWrites.length, errors, workspace: workspace.id }, null, 2), contentType: "application/json" });
   } finally {
     await recipientContext.close();

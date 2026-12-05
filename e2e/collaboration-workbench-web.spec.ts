@@ -56,7 +56,7 @@ test("Web workbench keeps account scope through comments, handoff and revocation
     await db.query("BEGIN");
     await db.query("INSERT INTO collaboration_account_fence (user_id) SELECT unnest($1::uuid[]) ON CONFLICT DO NOTHING", [[owner.id, actor.id]]);
     await db.query("UPDATE issue SET assignee_type='member', assignee_id=$2 WHERE id=$1", [created.id, actor.id]);
-    await db.query("INSERT INTO issue_collaboration (issue_id) VALUES ($1)", [created.id]);
+    await db.query("INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2)", [created.id, owner.id]);
     await db.query("INSERT INTO collaboration_session (issue_id,event_seq) VALUES ($1,1)", [created.id]);
     await db.query("INSERT INTO issue_participant (issue_id,user_id) SELECT $1,unnest($2::uuid[])", [created.id, [owner.id, actor.id]]);
     await db.query("INSERT INTO collaboration_event (id,issue_id,event_seq,actor_user_id,kind,payload) VALUES ($1,$2,1,$3,'created','{}')", [eventId, created.id, owner.id]);

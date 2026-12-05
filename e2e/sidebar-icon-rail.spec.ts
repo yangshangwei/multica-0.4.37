@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../apps/desktop/src/shared/appearance";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,7 +83,7 @@ async function seed() {
   try {
     await db.query("BEGIN");
     await db.query("INSERT INTO collaboration_account_fence (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [viewer.id]);
-    await db.query("INSERT INTO issue_collaboration (issue_id) VALUES ($1)", [notice.id]);
+    await db.query("INSERT INTO issue_collaboration (issue_id, initiator_user_id) VALUES ($1, $2)", [notice.id, viewer.id]);
     await db.query("INSERT INTO issue_participant (issue_id,user_id) VALUES ($1,$2)", [notice.id, viewer.id]);
     await db.query("INSERT INTO collaboration_session (issue_id,event_seq) VALUES ($1,3)", [notice.id]);
     for (const [index, id] of notifications.entries()) {
@@ -258,7 +259,7 @@ async function nativeToolbarGeometry(page: Page) {
   return geometry;
 }
 
-async function setTheme(page: Page, theme: "light" | "dark") {
+async function setTheme(page: Page, theme: "light" | "dark", native: boolean) {
   const label = `Switch to ${theme === "dark" ? "Dark" : "Light"} Theme`;
   await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByRole("dialog", { name: "Search", exact: true });
@@ -266,7 +267,9 @@ async function setTheme(page: Page, theme: "light" | "dark") {
   await search.getByRole("combobox").fill(label);
   await search.getByRole("option", { name: new RegExp(`^${label}`) }).click();
   await expect(search).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe(theme);
+  await expect.poll(() => page.evaluate(desktop => desktop
+    ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().colorMode
+    : localStorage.getItem("theme"), native)).toBe(theme);
   await expect(page.locator("html")).toHaveClass(new RegExp(theme));
 }
 
@@ -291,19 +294,22 @@ for (const platform of ["Web", "Desktop"] as const) {
       page.setDefaultTimeout(15_000);
       page.on("pageerror", (error) => errors.push(error.message));
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.addInitScript(({ token, key }) => {
+      await page.addInitScript(({ token, key, desktop }) => {
         localStorage.setItem("multica_token", token);
         localStorage.setItem("multica:chat:isOpen", "false");
         if (localStorage.getItem("sidebar-rail-test-seed") !== key) {
           localStorage.setItem("sidebar-rail-test-seed", key);
           localStorage.setItem("multica-locale", "en");
           localStorage.setItem("sidebar_width", "300");
-          localStorage.setItem("theme", "light");
+          if (!desktop) localStorage.setItem("theme", "light");
         }
-      }, { token: fixture.api.getToken()!, key: fixture.key });
+      }, { token: fixture.api.getToken()!, key: fixture.key, desktop: Boolean(native) });
       const sourcePath = `/${fixture.second.slug}/issues/${fixture.source.id}`;
       if (native) {
         await native.start();
+        await page.evaluate(() => (window as unknown as { desktopAPI: { appearance: AppearanceAPI } })
+          .desktopAPI.appearance.set({ colorMode: "light" }));
+        await expect(page.locator("html")).toHaveClass(/light/);
         await resize(page, native, 1440, 960);
         await expect(navigation(page)).toBeVisible();
         await page.evaluate((path) => window.dispatchEvent(new CustomEvent("multica:navigate", { detail: { path } })), sourcePath);
@@ -373,10 +379,10 @@ for (const platform of ["Web", "Desktop"] as const) {
       await expect(page.getByRole("menuitem", { name: copy.en.triage, exact: true })).toHaveCount(0);
       await page.keyboard.press("Escape");
 
-      await setTheme(page, "dark");
+      await setTheme(page, "dark", Boolean(native));
       await expectCommonEntries(page, fixture.second);
       await capture(page, native, info, `${platform.toLowerCase()}-rail-dark`);
-      await setTheme(page, "light");
+      await setTheme(page, "light", Boolean(native));
       await notifications.click();
       await expect(page.getByRole("heading", { name: copy.en.notifications, exact: true })).toBeVisible();
       if (!native) await collapseAfterWebScopeChange(page);

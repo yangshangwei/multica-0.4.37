@@ -532,10 +532,25 @@ export async function exerciseRecoverySubscriptions(browser: Browser, platform: 
         await expect.poll(() => new URL(watcher.page.url()).searchParams.get("issue")).toBe(fixture.child.id);
       }
       const reloadAt = now();
-      const [listed] = await Promise.all([watcher.page.waitForResponse((response) => new URL(response.url()).pathname === "/api/inbox" && response.request().method() === "GET" && response.status() === 200,
-        { timeout: 15_000 }), watcher.page.reload({ waitUntil: "domcontentloaded" })]);
+      // A response waiter installed before reload can capture an in-flight
+      // request from the outgoing document. Its body disappears on navigation.
+      const listAfterNavigation = watcher.page.waitForEvent("framenavigated", {
+        predicate: (frame) => frame === watcher.page.mainFrame(), timeout: 15_000,
+      }).then(() => watcher.page.waitForRequest((request) =>
+        new URL(request.url()).pathname === "/api/inbox" && request.method() === "GET", { timeout: 15_000 }))
+        .then(async (request) => {
+          const response = await request.response();
+          expect(response, "The new document must receive its inbox response").not.toBeNull();
+          expect(response!.status()).toBe(200);
+          return z.array(inboxSchema).parse(await response!.json());
+        });
+      let reloadDeadline: ReturnType<typeof setTimeout> | undefined;
+      const boundedList = Promise.race([listAfterNavigation, new Promise<never>((_, reject) => {
+        reloadDeadline = setTimeout(() => reject(new Error("The reloaded document's inbox response did not finish within 15 seconds")), 15_000);
+      })]).finally(() => clearTimeout(reloadDeadline));
+      const [listed] = await Promise.all([boundedList, watcher.page.reload({ waitUntil: "domcontentloaded" })]);
       const reloaded = await workspaceSocket(watcher, fixture, watcherObserver, reloadAt, reconnected.id);
-      const renderedList = z.array(inboxSchema).parse(await listed.json()).filter((item) => item.issue_id === fixture.child.id);
+      const renderedList = listed.filter((item) => item.issue_id === fixture.child.id);
       expect(renderedList.map(inboxFact)).toEqual([inboxFact(readNotice)]);
       await assertInboxAnchor(watcher, fixture, readNotice, first);
       await authorObserver.settle(); await watcherObserver.settle();

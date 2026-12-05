@@ -369,7 +369,7 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       const original = history.items.find((entry) => entry.kind === "created")!;
       expect(original).toMatchObject({ id: event.id, issue_id: issue.id, event_seq: "1", actor: { user_id: fixture.actors.product.id, name: fixture.actors.product.name } });
       expect(timestamp(original.created_at)).toBe(timestamp(eventTime));
-      const row = drawer.getByRole("region", { name: "Activity", exact: true }).locator(":scope > ol > li").filter({ hasText: "Issue created" });
+      const row = drawer.getByRole("region", { name: "Activity", exact: true }).locator(`li[data-activity-id="${original.id}"]`).filter({ hasText: "Issue created" });
       await expect(row).toHaveCount(1); await expect(row.getByText(fixture.actors.product.name, { exact: true })).toBeVisible();
       await expect(row.locator("time")).toHaveAttribute("datetime", original.created_at);
       evidence.checkpoint("actual_Activity_creation_actor_and_time", { original_event: original, SQL_issue_created_at: issueTime,

@@ -318,7 +318,8 @@ async function activityDOM(session: RecoverySession, traffic: Traffic, entries: 
   expect(traffic.activities.at(-1)?.next_cursor).toBeNull();
   const more = region.getByRole("button", { name: "Load more", exact: true });
   await expect(more).toHaveCount(0);
-  const rows = region.locator(":scope > ol > li"); await expect(rows).toHaveCount(entries.length);
+  const rows = region.locator("li[data-activity-id]"); await expect(rows).toHaveCount(entries.length);
+  expect(await rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-activity-id")))).toEqual(entries.map(entry => entry.id));
   for (const [index, entry] of entries.entries()) {
     const row = rows.nth(index);
     await expect(row.locator("time")).toHaveAttribute("datetime", entry.created_at);

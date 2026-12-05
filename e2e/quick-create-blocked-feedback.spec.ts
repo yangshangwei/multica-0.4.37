@@ -116,7 +116,8 @@ test("empty description remains in the Tab order, explains itself and routes blo
 });
 
 test("clearing the editor and immediately submitting uses live Markdown", async ({ page, baseURL }) => {
-  await page.clock.install();
+  const clockStart = Date.now();
+  await page.clock.install({ time: clockStart });
   const f = await fixture(page, baseURL!);
   const calls = submissions(page);
   const ui = await open(page, f.slug);
@@ -126,7 +127,9 @@ test("clearing the editor and immediately submitting uses live Markdown", async 
   if (!box) throw new Error("No submit geometry");
   // Hold the editor's debounce, not the runner's transport latency. The
   // enabled appearance proves the parent still observes the previous draft.
-  await page.clock.pauseAt(new Date());
+  // A runner timestamp sampled here can already be behind the browser clock.
+  // The test's deadline is a future instant throughout this bounded test.
+  await page.clock.pauseAt(clockStart + test.info().timeout);
   try {
     await ui.editor.fill("");
     await expect(ui.submit).not.toHaveAttribute("aria-disabled", "true");

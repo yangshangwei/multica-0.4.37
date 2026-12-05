@@ -1,3 +1,4 @@
+import type { AppearanceAPI } from "../apps/desktop/src/shared/appearance";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -267,20 +268,23 @@ for (const platform of ["Web", "Desktop"] as const) {
       page.setDefaultTimeout(15_000);
       page.on("pageerror", (error) => errors.push(error.message));
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.addInitScript(({ token, key }) => {
+      await page.addInitScript(({ token, key, desktop }) => {
         localStorage.setItem("multica_token", token);
         localStorage.setItem("multica:chat:isOpen", "false");
         if (localStorage.getItem("simple-navigation-test-seed") === key) return;
         localStorage.setItem("simple-navigation-test-seed", key);
         localStorage.setItem("multica-locale", "en");
-        localStorage.setItem("theme", "light");
+        if (!desktop) localStorage.setItem("theme", "light");
         localStorage.setItem("sidebar_width", "300");
         // Upgrade input: a real version-zero record with no navigation field.
         localStorage.setItem("multica_sidebar_preferences", JSON.stringify({ version: 0, state: { groups: { work: false, ai: true, resources: false, collaboration: false } } }));
-      }, { token: fixture.api.getToken()!, key: fixture.key });
+      }, { token: fixture.api.getToken()!, key: fixture.key, desktop: Boolean(native) });
       const path = `/${fixture.first.slug}/issues/${fixture.issue.id}`;
       if (native) {
         await native.start();
+        await page.evaluate(() => (window as unknown as { desktopAPI: { appearance: AppearanceAPI } })
+          .desktopAPI.appearance.set({ colorMode: "light" }));
+        await expect(page.locator("html")).toHaveClass(/light/);
         await resize(page, native, 1440, 960);
         await expect(nav(page)).toBeVisible();
         await page.evaluate((target) => window.dispatchEvent(new CustomEvent("multica:navigate", { detail: { path: target } })), path);
@@ -330,6 +334,8 @@ for (const platform of ["Web", "Desktop"] as const) {
       await openEditor(page);
       await editor.getByRole("checkbox", { name: "MCP", exact: true }).uncheck();
       await editor.getByRole("button", { name: "Close navigation panel", exact: true }).click();
+      await expect(editor).toBeHidden();
+      await expect(accountButton(page)).toBeFocused();
       expect(page.url()).toBe(mcpUrl);
       await expect(moreButton(page)).toHaveAttribute("aria-current", "location");
       await moreButton(page).focus();
@@ -414,11 +420,16 @@ for (const platform of ["Web", "Desktop"] as const) {
       await expect(moreButton(page)).toBeFocused();
 
       await fixture.api.requestJSON("/api/me", { method: "PATCH", body: { language: "zh-Hans" } });
-      await page.addInitScript(() => {
+      await page.addInitScript(desktop => {
         localStorage.setItem("multica-locale", "zh-Hans");
-        localStorage.setItem("theme", "dark");
+        if (!desktop) localStorage.setItem("theme", "dark");
         document.cookie = "multica-locale=zh-Hans; path=/; SameSite=Lax";
-      });
+      }, Boolean(native));
+      if (native) {
+        const appearance = await page.evaluate(() => (window as unknown as { desktopAPI: { appearance: AppearanceAPI } })
+          .desktopAPI.appearance.set({ colorMode: "dark" }));
+        expect(appearance.colorMode).toBe("dark");
+      }
       await page.reload();
       await expect(nav(page).getByRole("button", { name: "更多功能", exact: true })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(/dark/);

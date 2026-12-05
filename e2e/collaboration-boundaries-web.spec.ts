@@ -305,7 +305,22 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     await openIssuePage(pages.handler!.page, fixture, "account");
     await revealCollaborationDisclosure(pages.handler!.page, "More actions");
     await expect.poll(() => renderedActions(pages.handler!.page))
-      .toEqual(["Start work", "Submit result", "Request information", "Add participant", "Transfer", "Edit issue"]);
+      .toEqual(["Start work", "Use my Agent", "Submit result", "Request information", "Add participant", "Transfer", "Edit issue"]);
+    // A private development entry grants no shared execution or authority to other roles.
+    const personalBefore = await businessState(creator, issueId);
+    expect(await handler.api.requestJSON(`${root(issueId)}/my-work-issue`)).toMatchObject({ personal_work_issue_version: 1, state: "create" });
+    for (const other of [creator, peer, former, member]) {
+      expect((await send(other, `${root(issueId)}/my-work-issue`)).status).toBe(404);
+    }
+    await pages.handler!.page.keyboard.press("Escape");
+    await pages.handler!.page.getByRole("button", { name: "Use my Agent", exact: true }).click();
+    const personalDialog = pages.handler!.page.getByRole("dialog", { name: "Create my development issue", exact: true });
+    await expect(personalDialog).toBeVisible();
+    await expect(personalDialog.getByText("No available workspaces. You can still deliver manually.", { exact: true })).toBeVisible();
+    await expect(personalDialog.getByRole("button", { name: "Create and open", exact: true })).toHaveCount(0);
+    await personalDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(await businessState(creator, issueId)).toEqual(personalBefore);
+    expect(await commandRows()).toEqual([]);
     for (const name of ["peer", "former"]) {
       await openIssuePage(pages[name]!.page, fixture, "account");
       await expect.poll(() => renderedActions(pages[name]!.page)).toEqual(["Comments", "Leave issue"]);
@@ -315,11 +330,16 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     // Only the creator can remove participants (participants.tsx canRemove).
     for (const name of ["creator", "handler"]) {
       await pages[name]!.page.keyboard.press("Escape");
-      await pages[name]!.page.getByRole("region", { name: "Issue actions", exact: true }).getByRole("button", { name: "Participants", exact: true }).click();
+      await pages[name]!.page.getByRole("button", { name: "Participants", exact: true }).click();
       await expect(pages[name]!.page.getByRole("list", { name: "Participants", exact: true }).getByRole("listitem")).toHaveCount(4);
     }
-    await expect(pages.creator!.page.getByRole("button", { name: `Remove ${peer.name}`, exact: true })).toBeVisible();
-    await expect(pages.handler!.page.getByRole("button", { name: /^Remove /, includeHidden: true })).toHaveCount(0);
+    const creatorPeer = pages.creator!.page.locator(`[data-participant-id="${peer.id}"]`);
+    await expect(creatorPeer).toHaveCount(1);
+    await creatorPeer.getByRole("button", { name: `Actions for ${peer.name}`, exact: true }).click();
+    await expect(pages.creator!.page.getByRole("menuitem", { name: `Remove ${peer.name}`, exact: true })).toBeVisible();
+    await pages.creator!.page.keyboard.press("Escape");
+    await expect(pages.handler!.page.getByRole("list", { name: "Participants", exact: true }).getByRole("button", { name: /^Actions for /, includeHidden: true })).toHaveCount(0);
+    await expect(pages.handler!.page.getByRole("menuitem", { name: /^Remove /, includeHidden: true })).toHaveCount(0);
 
     // Source members keep discussion access without joining the human workflow.
     const memberPage = pages.member!.page;
