@@ -435,6 +435,8 @@ func TestPendingQueueHeadMatchesClaimForEqualCreatedAt(t *testing.T) {
 		t.Fatalf("pending head = %+v, want lower id %s", pending, lowID)
 	}
 
+	// TestMain's shared runtime may have expired during preceding package tests.
+	dbfx.Exec(t, `UPDATE agent_runtime SET last_seen_at = now() WHERE id = $1`, handlerTestRuntimeID(t))
 	claimed, err := testHandler.TaskService.ClaimTask(ctx, parseUUID(agentID))
 	if err != nil {
 		t.Fatalf("claim task: %v", err)
