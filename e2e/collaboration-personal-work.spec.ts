@@ -36,6 +36,7 @@ for (const platform of ["Web", "Electron"] as const) {
       const runtime = await actor.client.seedProjectRuntime();
       return actor.client.requestJSON<{ id: string; name: string }>("/api/agents", { method: "POST", body: { name: `${actor.name} controlled Agent`, runtime_id: runtime.id, permission_mode: "private" } });
     }));
+    const previousGate = (await db.query("SELECT creation_enabled FROM collaboration_execution_gate WHERE id=1")).rows[0].creation_enabled;
     await db.query("UPDATE collaboration_execution_gate SET creation_enabled=true WHERE id=1");
     const issue = await zhou.client.requestJSON<CollaborationIssue>("/api/collaboration/issues", { method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: {
       source_workspace_id: spaces[0].id, handler_user_id: li.id, title: `Personal development ${platform} ${key}`, description: "Fix large exports. Verify 500 MB input. Private source material stays here.", attachment_ids: [],
@@ -70,10 +71,25 @@ for (const platform of ["Web", "Electron"] as const) {
         const dropped = new Promise<void>(resolve => { finishDrop = resolve; });
         await p.getByRole("button", { name: "Use my Agent", exact: true }).click();
         const dialog = p.getByRole("dialog", { name: "Create my development issue", exact: true });
-        await dialog.getByRole("combobox", { name: "Target workspace", exact: true }).click();
-        await p.getByRole("option", { name: spaces[index].name, exact: true }).click();
-        await dialog.getByRole("combobox", { name: "Agent", exact: true }).click();
-        await p.getByRole("option", { name: agents[index].name, exact: true }).click();
+        const statusCatalogResponse = p.waitForResponse(response =>
+          new URL(response.url()).pathname === "/api/issue-statuses"
+          && response.request().headers()["x-workspace-id"] === spaces[index].id);
+        await dialog.getByRole("button", { name: "Target workspace", exact: true }).click();
+        await p.getByRole("option", { name: `${spaces[index].name} ${spaces[index].slug}`, exact: true }).click();
+        const statusCatalog = await statusCatalogResponse;
+        expect(statusCatalog.status()).toBe(200);
+        expect(statusCatalog.request().headers()["x-workspace-slug"] ?? "").toBe("");
+        const previewResponse = p.waitForResponse(response =>
+          new URL(response.url()).pathname === "/api/issues/preview-trigger"
+          && response.request().postDataJSON()?.assignee_id === agents[index].id);
+        await dialog.getByRole("button", { name: "Agent", exact: true }).click();
+        await p.locator(`[data-actor-key="agent:${agents[index].id}"] button[data-picker-item]`).click();
+        const preview = await previewResponse;
+        expect(preview.status()).toBe(200);
+        expect(preview.request().headers()["x-workspace-id"]).toBe(spaces[index].id);
+        expect(preview.request().headers()["x-workspace-slug"] ?? "").toBe("");
+        expect(preview.request().postDataJSON()).toMatchObject({ is_create: true, assignee_type: "agent", status: "todo" });
+        expect(await preview.json()).toMatchObject({ total_count: 1 });
         await dialog.getByLabel("Issue title", { exact: true }).fill(`Confirmed development ${key} ${index}`);
         await dialog.getByLabel("Requirements and acceptance criteria", { exact: true }).fill("Only this reviewed requirement is shared.");
         if (index === 1) await capture(p, info.outputPath("creation-preview.png"));
@@ -193,6 +209,7 @@ for (const platform of ["Web", "Electron"] as const) {
       throw error;
     } finally {
       for (const session of sessions) await session.close().catch(() => undefined);
+      await db.query("UPDATE collaboration_execution_gate SET creation_enabled=$1 WHERE id=1", [previousGate]);
       await db.end();
     }
   });

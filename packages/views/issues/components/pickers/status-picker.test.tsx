@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildIssueStatusCatalog } from "@multica/core/issue-statuses";
 import type { IssueStatusEntry } from "@multica/core/types";
@@ -115,5 +116,48 @@ describe("StatusPicker trigger color", () => {
 
     expect(trigger?.style.color).toBe("rgb(236, 122, 45)");
     expect(row?.style.color).toBe(trigger?.style.color);
+  });
+});
+
+describe("StatusPicker optional descriptions", () => {
+  it("describes built-in and custom statuses from their category without offering archived statuses", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    catalogEntries = [
+      entry({ key: "todo", name: "Todo", category: "todo", is_system: true }),
+      entry({ key: "planned_later", name: "待确认的长期开发计划", category: "backlog", color: "#ec7a2d" }),
+      entry({ key: "retired", name: "Retired plan", category: "backlog", archived_at: "2026-12-01" }),
+    ];
+    renderWithI18n(<StatusPicker
+      status="planned_later"
+      onUpdate={onUpdate}
+      getOptionDescription={(option) => option.category === "backlog" ? "Create without triggering the Agent." : option.category === "todo" ? "Follow the issue rules after creation." : undefined}
+    />);
+
+    const trigger = screen.getByRole("button", { name: "待确认的长期开发计划" });
+    await user.click(trigger);
+    const selected = screen.getByRole("option", { name: /^待确认的长期开发计划/, selected: true });
+    expect(within(selected).getByText("Create without triggering the Agent.")).toBeInTheDocument();
+    expect(iconOf(selected)?.style.color).toBe("rgb(236, 122, 45)");
+    expect(screen.queryByRole("option", { name: /Retired plan/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /^Todo/ }));
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ status: "todo" });
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("retains keyboard selection and dismissal with description rows", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    renderWithI18n(<StatusPicker status="backlog" onUpdate={onUpdate} getOptionDescription={() => "Workflow status."} />);
+    const trigger = screen.getByRole("button", { name: "Backlog" });
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByRole("listbox", { name: "Status" })).toHaveFocus());
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ status: "todo" });
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 });

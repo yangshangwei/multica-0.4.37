@@ -26,8 +26,12 @@ export type QuickCreateActorPickerProps = {
   favoriteActors: QuickCreateActorRef[];
   recentActors: QuickCreateActorRef[];
   preferencesReady: boolean;
-  onToggleFavorite: (actor: QuickCreateActorRef) => void;
+  onToggleFavorite?: (actor: QuickCreateActorRef) => void;
   onPick: (actor: QuickCreateActorRef) => void;
+  /** Squads may describe leadership without becoming selectable recipients. */
+  agentsOnly?: boolean;
+  /** Null omits guidance that does not apply to the calling flow. */
+  hint?: string | null;
   defaultActor?: QuickCreateActorRef | null;
   onSetDefault?: (actor: QuickCreateActorRef | null) => void;
   projectActors?: QuickCreateActorRef[];
@@ -73,6 +77,7 @@ export function QuickCreateActorPicker({
   agentState = READY, squadState = READY, defaultActor = null, onSetDefault, projectActors = EMPTY_REFS, projectState,
   trigger, triggerRender, open: controlledOpen, onOpenChange, assignment, chat, side = "bottom", align = "start",
   disabledReasons: creatorDisabledReasons,
+  agentsOnly = false, hint,
 }: QuickCreateActorPickerProps) {
   const { t } = useT("modals");
   const { t: tIssues } = useT("issues");
@@ -89,10 +94,11 @@ export function QuickCreateActorPicker({
   const actorFilter = typeFilter === "member" ? "all" : typeFilter;
 
   const chatMode = !!chat;
+  const individualAgentsOnly = agentsOnly || chatMode;
   const catalog = useMemo(() => buildActorCatalog(
     agentState.hasData ? visibleAgents : [],
     agentState.hasData && squadState.hasData ? visibleSquads : [],
-  ).filter((item) => !chatMode || item.type === "agent"), [visibleAgents, visibleSquads, agentState.hasData, squadState.hasData, chatMode]);
+  ).filter((item) => !individualAgentsOnly || item.type === "agent"), [visibleAgents, visibleSquads, agentState.hasData, squadState.hasData, individualAgentsOnly]);
   const shortcuts = useMemo(() => actorShortcuts(catalog,
     preferencesReady ? favoriteActors : [], preferencesReady ? recentActors : []),
   [catalog, favoriteActors, recentActors, preferencesReady]);
@@ -202,7 +208,7 @@ export function QuickCreateActorPicker({
         </span>
         {item.type === "agent" && assignment?.privateAgentIds.has(item.id) && <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
       </PickerItem>
-      <button type="button" data-actor-pin disabled={!preferencesReady || chat?.favoritesPending || (!pinned && (!!disabledReason || chat?.canPin === false))} aria-pressed={pinned}
+      {onToggleFavorite && <button type="button" data-actor-pin disabled={!preferencesReady || chat?.favoritesPending || (!pinned && (!!disabledReason || chat?.canPin === false))} aria-pressed={pinned}
         aria-label={pinned ? t(($) => $.create_issue.actor_picker.unpin, { name: item.name }) : t(($) => $.create_issue.actor_picker.pin, { name: item.name })}
         className={`${ACTION_CLASS} shrink-0 ${pinned ? "text-foreground" : "text-muted-foreground"}`}
         onClick={() => {
@@ -210,7 +216,7 @@ export function QuickCreateActorPicker({
           onToggleFavorite(ref);
         }}>
         {pinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />}
-      </button>
+      </button>}
     </div>;
   };
 
@@ -240,11 +246,11 @@ export function QuickCreateActorPicker({
       <ChevronDown aria-hidden className="size-3.5 shrink-0" />
     </span>}
     header={<div>
-      <p className="px-4 pt-2 text-caption text-muted-foreground">{chat ? chat.hint : typeFilter === "coordination" || selected?.leadsSquads.length
+      {hint !== null && <p className="px-4 pt-2 text-caption text-muted-foreground">{hint ?? (chat ? chat.hint : typeFilter === "coordination" || selected?.leadsSquads.length
         ? t(($) => $.create_issue.actor_picker.coordinator_hint)
-        : assignment ? t(($) => $.create_issue.actor_picker.assignee_hint) : t(($) => $.create_issue.actor_picker.creator_hint)}</p>
+        : assignment ? t(($) => $.create_issue.actor_picker.assignee_hint) : t(($) => $.create_issue.actor_picker.creator_hint))}</p>}
       <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
-      {(["all", "mika", "agent", "squad", "coordination"] as const).filter((type) => !chatMode || type !== "squad").map((type) => <button key={type} type="button" aria-pressed={typeFilter === type}
+      {(["all", "mika", "agent", "squad", "coordination"] as const).filter((type) => !individualAgentsOnly || type !== "squad").map((type) => <button key={type} type="button" aria-pressed={typeFilter === type}
         className={`${ACTION_CLASS} ${typeFilter === type ? "bg-accent font-semibold text-foreground" : "text-muted-foreground"}`}
         onClick={() => {
           setTypeFilter(type);

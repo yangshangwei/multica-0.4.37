@@ -9,7 +9,7 @@ import { StatusIcon } from "../status-icon";
 import { PropertyPicker, PickerItem } from "./property-picker";
 import { useT } from "../../../i18n";
 import { useStatusLabel } from "../../utils/status-label";
-import { useStatusOptions } from "../../utils/status-options";
+import { useStatusOptions, type StatusOption } from "../../utils/status-options";
 
 /** Above this many options the flat list stops being scannable. */
 const SEARCH_THRESHOLD = 9;
@@ -22,6 +22,7 @@ export function StatusPicker({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   align,
+  getOptionDescription,
 }: {
   /**
    * The currently-selected status, used to check the matching row. `null`
@@ -36,6 +37,8 @@ export function StatusPicker({
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
   align?: "start" | "center" | "end";
+  /** Explain a status in forms without changing the default compact picker. */
+  getOptionDescription?: (option: StatusOption) => string | undefined;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -43,9 +46,7 @@ export function StatusPicker({
   const [query, setQuery] = useState("");
   const { t } = useT("issues");
   const listboxId = useId();
-  // Every StatusPicker call site lives inside the workspace shell (issue
-  // detail, table, board batch toolbar, create-issue modal), so the provider
-  // is guaranteed here.
+  // Callers provide the workspace slug through the shell or a scoped form.
   const wsId = useWorkspaceId();
   const { categoryOf, colorOf } = useIssueStatuses(wsId);
   const labelOf = useStatusLabel(wsId);
@@ -75,7 +76,7 @@ export function StatusPicker({
         if (!v) setQuery("");
         setOpen(v);
       }}
-      width="w-52"
+      width={getOptionDescription ? "w-80 max-w-[calc(100vw-2rem)]" : "w-52"}
       align={align}
       triggerRender={triggerRender}
       searchable={searchable}
@@ -98,11 +99,14 @@ export function StatusPicker({
         ) : null)
       }
     >
-      {options.map((option) => (
+      {options.map((option) => {
+        const description = getOptionDescription?.(option);
+        return (
         <PickerItem
           key={option.key}
           optionId={`${listboxId}-${option.key}`}
           selected={option.key === status}
+          className={getOptionDescription ? "min-h-11" : undefined}
           hoverClassName={STATUS_CONFIG[option.category].hoverBg}
           onClick={() => {
             onUpdate({ status: option.key });
@@ -114,11 +118,15 @@ export function StatusPicker({
             status={option.key}
             category={option.category}
             color={option.color}
-            className="h-3.5 w-3.5"
+            className="h-3.5 w-3.5 shrink-0"
           />
-          <span className="truncate">{option.label}</span>
+          {description ? <span className="min-w-0 flex-1">
+            <span className={`block truncate ${option.key === status ? "font-medium" : ""}`}>{option.label}</span>
+            <span className="block whitespace-normal text-caption text-muted-foreground [overflow-wrap:anywhere]">{description}</span>
+          </span> : <span className="truncate">{option.label}</span>}
         </PickerItem>
-      ))}
+        );
+      })}
     </PropertyPicker>
   );
 }

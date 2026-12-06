@@ -81,13 +81,21 @@ for (const platform of ["Web", "Electron"] as const) {
       const owner = await open(zhou, self), page = owner.page;
       await page.getByRole("button", { name: "Use my Agent", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Create my development issue", exact: true });
-      await dialog.getByRole("combobox", { name: "Target workspace", exact: true }).click();
-      await page.getByRole("option", { name: workspace.name, exact: true }).click();
-      await dialog.getByRole("combobox", { name: "Agent", exact: true }).click();
-      await page.getByRole("option", { name: agent.name, exact: true }).click();
-      await dialog.getByRole("button", { name: "Todo", exact: true }).click();
-      await page.getByRole("option", { name: "Backlog", exact: true }).click();
-      await expect(dialog.getByText("This issue will be created without starting the Agent.", { exact: true })).toBeVisible();
+      await dialog.getByRole("button", { name: "Target workspace", exact: true }).click();
+      await page.getByRole("option", { name: `${workspace.name} ${workspace.slug}`, exact: true }).click();
+      await dialog.getByRole("button", { name: "Agent", exact: true }).click();
+      await page.locator(`[data-actor-key="agent:${agent.id}"] button[data-picker-item]`).click();
+      await dialog.getByRole("button", { name: "Initial status", exact: true }).click();
+      const backlogPreviewResponse = page.waitForResponse(response =>
+        new URL(response.url()).pathname === "/api/issues/preview-trigger"
+        && response.request().postDataJSON()?.status === "backlog");
+      await page.getByRole("option", { name: /^Backlog/ }).click();
+      const backlogPreview = await backlogPreviewResponse;
+      expect(backlogPreview.status()).toBe(200);
+      expect(backlogPreview.request().headers()["x-workspace-id"]).toBe(workspace.id);
+      expect(backlogPreview.request().headers()["x-workspace-slug"] ?? "").toBe("");
+      expect(await backlogPreview.json()).toMatchObject({ total_count: 0, triggers: [] });
+      await expect(dialog.getByText("Only the issue will be created; the Agent will not be triggered.", { exact: true })).toBeVisible();
       await dialog.getByRole("button", { name: "Create and open", exact: true }).click();
       await expect(page.getByRole("button", { name: "Prepare collaboration delivery", exact: true })).toBeVisible();
       const linked = await zhou.client.requestJSON<{ work_issue: { id: string; workspace_id: string } }>(`/api/collaboration/issues/${self.id}/my-work-issue`);
