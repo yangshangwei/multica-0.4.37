@@ -102,7 +102,11 @@ export async function participantPage(browser: Browser, fixture: ParticipantsFix
   return { page, context };
 }
 export async function showParticipantIssue(page: Page, issue: { id: string; title: string }) {
-  await page.goto(`${process.env.PLAYWRIGHT_BASE_URL}/account?view=participating&issue=${issue.id}`);
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname === issuePath(issue.id) && response.status() === 200),
+    page.goto(`${process.env.PLAYWRIGHT_BASE_URL}/account?view=participating&issue=${issue.id}`),
+  ]);
+  expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
 }
 export const participantCopy = (locale: Locale = "en") => JSON.parse(readFileSync(new URL(`../../packages/views/locales/${locale}/collaboration.json`, import.meta.url), "utf8"));

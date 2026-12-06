@@ -1151,3 +1151,16 @@ can cancel a response whose headers were already observed.
 
 Executable reference: `e2e/fixtures/collaboration-pay-creation.ts` (`Traffic`),
 exercised by `e2e/collaboration-pay-creation.spec.ts` on Web and real Electron.
+
+### Readiness before geometry and post-write dismissal
+
+Participants geometry baselines must wait for the initial comments response and
+its rendered empty/nonempty state: removing the temporary discussion warning
+changes document coordinates before opening the roster. Preserve the <=1px
+opening/closing assertion; waiting for three identical frames alone can settle
+on a loading layout. Conversion fixtures await and validate the exact authorized
+description-material response and preparation result before asserting title and
+ready controls. After a successful collaboration write, the form intentionally
+awaits the matching issue re-read; register that post-submit GET observation
+before pressing the action. Keep original receipt/authentication assertions,
+finite-animation settling, geometry tolerances and overall case deadlines.
