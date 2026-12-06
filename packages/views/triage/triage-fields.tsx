@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { TriageFields } from "@multica/core/triage";
 import { memberListOptions } from "@multica/core/workspace/queries";
@@ -158,6 +158,9 @@ export function TriageFieldsEditor({
   fields,
   onChange,
   showStatus = true,
+  showProject = true,
+  showAssignee = true,
+  disabled = false,
   candidateMode = false,
   errors,
   pickerAffordance = false,
@@ -167,6 +170,9 @@ export function TriageFieldsEditor({
   fields: TriageFields;
   onChange: (fields: TriageFields) => void;
   showStatus?: boolean;
+  showProject?: boolean;
+  showAssignee?: boolean;
+  disabled?: boolean;
   /** Use candidate wording when editing the pending intake form. */
   candidateMode?: boolean;
   errors?: {
@@ -179,8 +185,9 @@ export function TriageFieldsEditor({
   idPrefix?: string;
 }) {
   const { t } = useT("triage");
+  const [openPicker, setOpenPicker] = useState<"priority" | "assignee" | "labels" | null>(null);
   const patch = (next: Partial<TriageFields>) =>
-    onChange({ ...fields, ...next });
+    !disabled && onChange({ ...fields, ...next });
   const projectLabel = candidateMode
     ? t(($) => $.candidate_project)
     : t(($) => $.project);
@@ -188,8 +195,8 @@ export function TriageFieldsEditor({
     ? t(($) => $.candidate_assignee)
     : t(($) => $.assignee);
   const pickerTrigger = pickerAffordance
-    ? <Button variant="outline" className={`h-auto w-full min-w-0 flex-wrap justify-start py-1 ${TRIAGE_CONTROL}`} />
-    : undefined;
+    ? <Button disabled={disabled} variant="outline" className={`h-auto w-full min-w-0 flex-wrap justify-start py-1 ${TRIAGE_CONTROL}`} />
+    : disabled ? <button type="button" disabled className="flex min-w-0 items-center gap-1.5 text-left" /> : undefined;
   return (
     <div className={`grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 [&_button]:min-h-11 md:[&_button]:min-h-8 [@media(pointer:coarse)]:[&_button]:min-h-11 ${pickerAffordance ? "[&>div>div]:w-full" : ""}`}>
       {showStatus && (
@@ -201,6 +208,7 @@ export function TriageFieldsEditor({
             wsId={wsId}
             value={fields.status ?? "backlog"}
             onChange={(status) => patch({ status })}
+            disabled={disabled}
           />
         </TriageField>
       )}
@@ -210,29 +218,34 @@ export function TriageFieldsEditor({
       >
         <PriorityPicker
           priority={fields.priority ?? "none"}
+          open={!disabled && openPicker === "priority"}
+          onOpenChange={(open) => setOpenPicker(!disabled && open ? "priority" : null)}
           triggerRender={pickerTrigger}
           triggerAriaLabel={t(($) => $.priority)}
           onUpdate={(v) => patch({ priority: v.priority })}
         />
       </TriageField>
-      <TriageField
+      {showProject && <TriageField
         id={`${idPrefix}-project-field`}
         label={projectLabel}
       >
         <ProjectPicker
           projectId={fields.project_id ?? null}
+          disabled={disabled}
           triggerRender={pickerTrigger}
           triggerAriaLabel={projectLabel}
           onUpdate={(v) => patch({ project_id: v.project_id })}
         />
-      </TriageField>
-      <TriageField
+      </TriageField>}
+      {showAssignee && <TriageField
         id={`${idPrefix}-assignee-field`}
         label={assigneeLabel}
       >
         <AssigneePicker
           assigneeType={fields.assignee_type ?? null}
           assigneeId={fields.assignee_id ?? null}
+          open={!disabled && openPicker === "assignee"}
+          onOpenChange={(open) => setOpenPicker(!disabled && open ? "assignee" : null)}
           triggerRender={pickerTrigger}
           triggerAriaLabel={assigneeLabel}
           onUpdate={(v) =>
@@ -242,13 +255,15 @@ export function TriageFieldsEditor({
             })
           }
         />
-      </TriageField>
+      </TriageField>}
       <TriageField
         id={`${idPrefix}-labels-field`}
         label={t(($) => $.labels)}
       >
         <LabelPicker
           selectedIds={fields.label_ids ?? []}
+          open={!disabled && openPicker === "labels"}
+          onOpenChange={(open) => setOpenPicker(!disabled && open ? "labels" : null)}
           triggerRender={pickerTrigger}
           triggerAriaLabel={t(($) => $.labels)}
           onSelectedIdsChange={(label_ids) => patch({ label_ids })}
@@ -263,6 +278,7 @@ export function TriageFieldsEditor({
         <Input
           id={`${idPrefix}-start-date-field-control`}
           type="date"
+          disabled={disabled}
           aria-labelledby={`${idPrefix}-start-date-field-label`}
           aria-describedby={errors?.start_date ? `${idPrefix}-start-date-field-error` : undefined}
           aria-invalid={errors?.start_date ? true : undefined}
@@ -280,6 +296,7 @@ export function TriageFieldsEditor({
         <Input
           id={`${idPrefix}-due-date-field-control`}
           type="date"
+          disabled={disabled}
           aria-labelledby={`${idPrefix}-due-date-field-label`}
           aria-describedby={errors?.due_date ? `${idPrefix}-due-date-field-error` : undefined}
           aria-invalid={errors?.due_date ? true : undefined}

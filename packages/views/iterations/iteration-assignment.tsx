@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { cloneElement, useId, useState } from "react";
 import { CalendarRange, ChevronRight } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, isIterationAccessDenied } from "@multica/core/api";
@@ -321,11 +321,13 @@ export function IterationCandidate({
   value,
   onChange,
   triggerRender,
+  disabled = false,
 }: {
   wsId: string;
   value?: string | null;
   onChange: (id: string | null, revision?: number) => void;
   triggerRender?: React.ReactElement;
+  disabled?: boolean;
 }) {
   const { t } = useT("projects");
   const [open, setOpen] = useState(false);
@@ -338,6 +340,7 @@ export function IterationCandidate({
   if (capability.data?.enabled !== true) return null;
 
   function select(id: string | null) {
+    if (disabled) return;
     onChange(id, list.data?.find((item) => item.id === id)?.revision);
     setOpen(false);
   }
@@ -345,6 +348,7 @@ export function IterationCandidate({
   if (!triggerRender) {
     return (
       <IterationSelect
+        disabled={disabled}
         value={value ?? ""}
         onChange={(id) => select(id || null)}
         items={list.data ?? []}
@@ -363,9 +367,9 @@ export function IterationCandidate({
   return (
     <div className="inline-flex min-w-0">
       <PropertyPicker
-        open={open}
-        onOpenChange={setOpen}
-        triggerRender={triggerRender}
+        open={!disabled && open}
+        onOpenChange={(next) => setOpen(!disabled && next)}
+        triggerRender={disabled ? cloneElement(triggerRender as React.ReactElement<{ disabled?: boolean }>, { disabled: true }) : triggerRender}
         trigger={
           <>
             <CalendarRange className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />

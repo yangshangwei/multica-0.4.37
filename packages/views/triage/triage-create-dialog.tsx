@@ -29,7 +29,7 @@ import {
 import { FileUploadButton } from "@multica/ui/components/common/file-upload-button";
 import { useT } from "../i18n";
 import { TriageFieldsEditor, TriageField } from "./triage-fields";
-import { TRIAGE_CONTROL } from "./triage-ui";
+import { isValidTriageDate, TRIAGE_CONTROL } from "./triage-ui";
 
 type CreateFieldErrors = {
   title?: string;
@@ -58,24 +58,6 @@ type CreateFieldErrorKeys = Partial<
 >;
 const INTAKE_VALIDATION_MESSAGE =
   "title is required (maximum 500 characters); description maximum is 1 mib";
-
-/** Keep browser-side checks aligned with the strict date-only API contract. */
-export function isValidTriageDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [yearText, monthText, dayText] = value.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!yearText || !monthText || !dayText || month < 1 || month > 12 || day < 1) {
-    return false;
-  }
-  // Date.UTC treats years below 100 as 1900-based, unlike Go's time.Parse.
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysInMonth = [
-    31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
-  ][month - 1]!;
-  return day <= daysInMonth;
-}
 
 export function isValidTriageSourceUrl(value: string): boolean {
   const normalized = value.trim();

@@ -1,5 +1,7 @@
 export * from "./queries";
 export * from "./mutations";
+export * from "./executor-selection";
+export * from "./execution-context";
 export type * from "../types/triage";
 
 /** Missing only means pre-triage server; malformed and future states fail closed. */

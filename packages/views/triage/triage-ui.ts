@@ -1,5 +1,23 @@
 import csvTemplate from "./triage-csv-template.json";
 
+/** Keep browser-side checks aligned with the strict date-only API contract. */
+export function isValidTriageDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [yearText, monthText, dayText] = value.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (!yearText || !monthText || !dayText || month < 1 || month > 12 || day < 1) {
+    return false;
+  }
+  // Date.UTC treats years below 100 as 1900-based, unlike Go's time.Parse.
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+  ][month - 1]!;
+  return day <= daysInMonth;
+}
+
 export function decodeTriageCsv(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   // A BOM declares the encoding; malformed content must never fall back.
