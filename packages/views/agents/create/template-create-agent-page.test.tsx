@@ -148,7 +148,10 @@ describe("TemplateCreateAgentPage role picker", () => {
     expect(within(card).getByRole("link", { name: "Create agent" })).toHaveAttribute(
       "href", "/acme/agents/new/template?template=product-analyst",
     );
-    expect(mockListAgents).toHaveBeenCalledWith({ workspace_id: "ws-1", include_archived: true });
+    expect(mockListAgents).toHaveBeenCalledWith(
+      { workspace_id: "ws-1", include_archived: true },
+      { workspaceId: "ws-1", signal: expect.any(AbortSignal) },
+    );
     expect(mockCreateAgent).not.toHaveBeenCalled();
   });
 

@@ -36,7 +36,10 @@ describe("AgentCategoryInput", () => {
     await user.click(await screen.findByRole("option", { name: "Research" }));
     expect(input).toHaveValue("Research");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(listAgents).toHaveBeenCalledWith({ workspace_id: "workspace-1", include_archived: true });
+    expect(listAgents).toHaveBeenCalledWith(
+      { workspace_id: "workspace-1", include_archived: true },
+      { workspaceId: "workspace-1", signal: expect.any(AbortSignal) },
+    );
   });
 
   it("guides free entry and lets the keyboard select an existing category", async () => {
