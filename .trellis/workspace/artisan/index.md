@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 223
-- **Last Active**: 2026-12-06
+- **Total Sessions**: 224
+- **Last Active**: 2026-12-07
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1433 | Active |
+| `journal-4.md` | ~1472 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 224 | 2026-12-07 | v0.9.1 verified release and offline upgrades | `1a97d18fd661001a9ef2cfffb0b33df922994456`, `8dc133a3ac312b73eae96fa8180b331a0617419e`, `2ae03aabbd` | `codex/release-v0-9-1` |
 | 223 | 2026-12-06 | Avatar menu C verified delivery | `33fdfab0a4` | `codex/collaboration-dispatch-split-dialog` |
 | 222 | 2026-12-06 | Deliver collaboration dispatch split dialog A | `db33cee873` | `codex/collaboration-dispatch-split-dialog` |
 | 221 | 2026-12-06 | 完成协作任务创建开发任务方案 A 并交付 main | `f2b9069661222322406c433e5ae3ed0cb8c6f87a`, `d76bfadd690937d3b9f8a6e4d51c0d76b8a1901e` | `main` |

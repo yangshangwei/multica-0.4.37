@@ -1431,3 +1431,42 @@ Implemented approved lightweight avatar menu and account-independent personal se
 ### Status
 
 [OK] **Completed**
+
+
+## Session 224: v0.9.1 verified release and offline upgrades
+<!-- trellis-session: v=2 fp=f134d7fa999e2d06 -->
+
+**Date**: 2026-12-07
+**Task**: v0.9.1 verified release and offline upgrades
+**Branch**: `codex/release-v0-9-1`
+
+### Summary
+
+Published v0.9.1 after 530 applicable E2E cases, 15008 frontend tests, 77 Go packages, native Windows 0.9.0 upgrade and exact native amd64 Docker upgrade/restart/restore/fresh-install acceptance. Preserved immutable tag, exact changelog pin and artifact SHA256 evidence; task-owned test resources cleaned.
+
+### Main Changes
+
+- Release hold and independent changelog pin prevent publication before exact offline qualification
+- No SQL or deployment configuration delta; updated authentication-preserving upgrade documentation
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1a97d18fd661001a9ef2cfffb0b33df922994456` | fix(release): keep publication behind exact offline package qualification |
+| `8dc133a3ac312b73eae96fa8180b331a0617419e` | test(e2e): require fresh complete PAY details after page reload |
+| `2ae03aabbd` | docs(release): preserve the verified v0.9.1 delivery decision |
+
+### Testing
+
+- [OK] 530 applicable E2E pass; 2 historical fixtures explicitly N/A; 14 Go opt-ins documented
+- [OK] Final native Linux images, 57 image/script tests, both authentication upgrades and backup restoration pass
+- [OK] Windows x64 native lifecycle/business/update acceptance and remote artifact hashes pass
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Use dist/release/v0.9.1 docs and SHA256SUMS for deployment; preserve existing auth/data and customer backups
