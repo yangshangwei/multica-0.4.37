@@ -1409,3 +1409,25 @@ Implemented approved split layout, progressive optional fields, compact material
 ### Next Steps
 
 - No implementation work remains. Real backend/native Electron integration can be exercised in the normal release validation.
+
+
+## Session 223: Avatar menu C verified delivery
+<!-- trellis-session: v=2 fp=5d61892f01b3d839 -->
+
+**Date**: 2026-12-06
+**Task**: Avatar menu C verified delivery
+**Branch**: `codex/collaboration-dispatch-split-dialog`
+
+### Summary
+
+Implemented approved lightweight avatar menu and account-independent personal settings panel. Final production Web/real Electron acceptance:16 passed,0 skipped; visual95/pass. Preserved latest drafts, uncertain save recovery, session fencing and native focus. Web324 and Desktop1355 unit tests passed;2 unrelated Views failures reproduced on HEAD and14 static-analysis baseline findings documented. Original task archived; unrelated concurrent work preserved.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `33fdfab0a4` | feat(settings): keep personal shortcuts available without leaving current work |
+
+### Status
+
+[OK] **Completed**
