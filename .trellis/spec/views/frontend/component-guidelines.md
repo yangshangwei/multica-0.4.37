@@ -125,8 +125,12 @@ configuration and keep saved names, descriptions, and instructions untouched.
 Use `AppLink` with `rowLinkInteractiveProps` inside clickable rows so keyboard
 activation and modifier clicks do not invoke the row navigation fallback twice.
 
-Column defaults apply to fresh preferences. Do not migrate an existing
-`hiddenColumns` array when changing which provenance columns are initially shown.
+All squad columns, including creator and creation date, are enabled by default.
+The version-0 default hidden set (`creator` and `created`, in either order) is
+migrated to the new visible defaults; other saved column combinations and
+non-column preferences are preserved. Keep content tracks fluid across the
+available width with fixed edge gutters, rather than leaving spare width in
+an empty trailing track.
 
 Squad discovery is an explicit exception to ListGrid's usual two-zone layout:
 members, creator and created-at columns appear at `@2xl`, `@4xl` and `@5xl`

@@ -103,13 +103,14 @@ import { SquadWelcome } from "./squad-welcome";
 
 // Reveal secondary columns as the container grows. Including 44px touch
 // actions, the tiers need 664px / 820px / 936px and fit @2xl / @4xl / @5xl.
+// Distribute spare width across content instead of an empty trailing track.
 // Keep the header, rows and loading placeholders on the same subgrid tracks.
 const GRID_COLS =
   "[--sqc-action-size:1.75rem] pointer-coarse:[--sqc-action-size:2.75rem] gap-x-1 @sm:gap-x-3 " +
   "grid-cols-[0.75rem_minmax(0,1fr)_6rem_var(--sqc-kebab)_0.75rem] " +
-  "@2xl:grid-cols-[0.75rem_minmax(200px,640px)_10rem_var(--sqc-members)_var(--sqc-kebab)_minmax(0.75rem,1fr)] " +
-  "@4xl:grid-cols-[0.75rem_minmax(200px,640px)_10rem_var(--sqc-members)_var(--sqc-creator)_var(--sqc-kebab)_minmax(0.75rem,1fr)] " +
-  "@5xl:grid-cols-[0.75rem_minmax(200px,640px)_10rem_var(--sqc-members)_var(--sqc-creator)_var(--sqc-created)_var(--sqc-kebab)_minmax(0.75rem,1fr)]";
+  "@2xl:grid-cols-[0.75rem_minmax(200px,3fr)_minmax(10rem,1fr)_var(--sqc-members)_var(--sqc-kebab)_0.75rem] " +
+  "@4xl:grid-cols-[0.75rem_minmax(200px,3fr)_minmax(10rem,1fr)_var(--sqc-members)_var(--sqc-creator)_var(--sqc-kebab)_0.75rem] " +
+  "@5xl:grid-cols-[0.75rem_minmax(200px,3fr)_minmax(10rem,1fr)_var(--sqc-members)_var(--sqc-creator)_var(--sqc-created)_var(--sqc-kebab)_0.75rem]";
 
 const COLUMN_WIDTHS: Record<SquadColumnKey, number> = {
   members: 176,
@@ -122,7 +123,7 @@ function columnTrackVars(
   showActions: boolean,
 ): React.CSSProperties {
   const width = (key: SquadColumnKey) =>
-    isVisible(key) ? `${COLUMN_WIDTHS[key]}px` : "0px";
+    isVisible(key) ? `minmax(${COLUMN_WIDTHS[key]}px,1fr)` : "0px";
   return {
     "--sqc-members": width("members"),
     "--sqc-creator": width("creator"),
@@ -1079,8 +1080,12 @@ function LoadingSkeleton() {
           <ListGridHeaderCell className="hidden @2xl:flex">
             <Skeleton className="h-3 w-12" />
           </ListGridHeaderCell>
-          <ListGridHeaderCell className="hidden px-0 @4xl:flex" />
-          <ListGridHeaderCell className="hidden px-0 @5xl:flex" />
+          <ListGridHeaderCell className="hidden @4xl:flex">
+            <Skeleton className="h-3 w-12" />
+          </ListGridHeaderCell>
+          <ListGridHeaderCell className="hidden @5xl:flex">
+            <Skeleton className="h-3 w-12" />
+          </ListGridHeaderCell>
           <span aria-hidden="true" />
         </ListGridHeader>
         {Array.from({ length: 4 }).map((_, i) => (
@@ -1099,8 +1104,13 @@ function LoadingSkeleton() {
             <ListGridCell className="hidden @2xl:flex">
               <Skeleton className="h-5 w-16" />
             </ListGridCell>
-            <ListGridCell className="hidden px-0 @4xl:flex" />
-            <ListGridCell className="hidden px-0 @5xl:flex" />
+            <ListGridCell className="hidden gap-1.5 @4xl:flex">
+              <Skeleton className="size-5 rounded-full" />
+              <Skeleton className="h-3 w-16" />
+            </ListGridCell>
+            <ListGridCell className="hidden @5xl:flex">
+              <Skeleton className="h-3 w-16" />
+            </ListGridCell>
             <span aria-hidden="true" />
           </ListGridRow>
         ))}

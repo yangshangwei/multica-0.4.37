@@ -101,7 +101,7 @@ describe("useSquadsViewStore", () => {
     expect(localStorage.getItem("multica_squads_view:acme")).not.toBeNull();
   });
 
-  it("preserves saved column choices and uses roster-focused defaults in a new workspace", async () => {
+  it("preserves saved column choices and shows every column in a new workspace", async () => {
     localStorage.setItem(
       "multica_squads_view:acme",
       JSON.stringify({ state: { hiddenColumns: ["created"] }, version: 0 }),
@@ -115,13 +115,70 @@ describe("useSquadsViewStore", () => {
     setCurrentWorkspace("beta", "ws_b");
     await flush();
     await flush();
-    expect(useSquadsViewStore.getState().hiddenColumns).toEqual(["creator", "created"]);
+    expect(useSquadsViewStore.getState().hiddenColumns).toEqual([]);
     useSquadsViewStore.getState().toggleColumn("creator");
-    expect(useSquadsViewStore.getState().hiddenColumns).toEqual(["created"]);
+    expect(useSquadsViewStore.getState().hiddenColumns).toEqual(["creator"]);
 
     setCurrentWorkspace("acme", "ws_a");
     await flush();
     await flush();
     expect(useSquadsViewStore.getState().hiddenColumns).toEqual(["created"]);
+  });
+
+  it("migrates the old default hidden columns while preserving other preferences", async () => {
+    const preferences = {
+      scope: "all",
+      sortField: "created",
+      sortDirection: "desc",
+      hiddenColumns: ["created", "creator"],
+      filters: { leaders: ["leader-1"], creators: ["member-1"] },
+    };
+    localStorage.setItem(
+      "multica_squads_view:acme",
+      JSON.stringify({ state: preferences, version: 0 }),
+    );
+
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    await flush();
+
+    expect(useSquadsViewStore.getState()).toMatchObject({ ...preferences, hiddenColumns: [] });
+    expect(JSON.parse(localStorage.getItem("multica_squads_view:acme")!)).toEqual({
+      state: { ...preferences, hiddenColumns: [] },
+      version: 1,
+    });
+  });
+
+  it("preserves explicit column choices saved after the migration", async () => {
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    useSquadsViewStore.getState().toggleColumn("creator");
+    useSquadsViewStore.getState().toggleColumn("created");
+
+    setCurrentWorkspace("beta", "ws_b");
+    await flush();
+    expect(useSquadsViewStore.getState().hiddenColumns).toEqual([]);
+
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    await flush();
+    expect(useSquadsViewStore.getState().hiddenColumns).toEqual(["creator", "created"]);
+  });
+
+  it("backfills absent saved columns from defaults instead of the previous workspace", async () => {
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    useSquadsViewStore.getState().toggleColumn("members");
+    localStorage.setItem(
+      "multica_squads_view:beta",
+      JSON.stringify({ state: { scope: "all" }, version: 0 }),
+    );
+
+    setCurrentWorkspace("beta", "ws_b");
+    await flush();
+    await flush();
+
+    expect(useSquadsViewStore.getState().hiddenColumns).toEqual([]);
+    expect(useSquadsViewStore.getState().scope).toBe("all");
   });
 });
