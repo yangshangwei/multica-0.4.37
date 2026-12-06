@@ -1478,6 +1478,22 @@
       "authorization_changed": "Your permission changed. Only original-result recovery remains available."
     },
     "originalAuthor": "Original author: {{name}}",
-    "openTransfer": "Open collaboration to transfer"
+    "openTransfer": "Open collaboration to transfer",
+    "settings": "Collaboration settings",
+    "handling": "Who will handle this",
+    "materials": "Shared materials",
+    "wholeTask": "Whole task",
+    "sharedScope": "The description, historical comments, all attachments and permitted child summaries will be shared together.",
+    "privateTitle": "Kept private",
+    "privateScope": "Ordinary run logs, private development links and unrelated child details.",
+    "materialsLoaded": "Materials loaded. Nothing has been dispatched.",
+    "reviewMaterials": "Load every material page before preparing.",
+    "prepareHint": "Prepare materials, then review and confirm dispatch.",
+    "confirmHint": "Confirm sharing to dispatch this task.",
+    "optionalFields": "Dates and labels",
+    "optionalSet": "Set",
+    "optionalUnset": "Not set",
+    "priorityRequired": "Choose a priority before dispatching.",
+    "materialLoadFailed": "Load failed"
   }
 }

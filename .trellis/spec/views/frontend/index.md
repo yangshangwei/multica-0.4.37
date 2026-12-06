@@ -18,6 +18,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 |-------|-------------|--------|
 | [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
 | [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | Active |
+| [Collaboration conversion](./collaboration-conversion.md) | Split dispatch dialog, authorized task summary, material disclosure and explicit consent | Active |
 | [Settings Recovery](./settings-recovery.md) | Query access loss, awaited saves, token secrecy, settings accessibility and native verification | Active |
 | [Collaboration records and children](../../server/collaboration-records.md) | Source/account child and run views, notification links, repeated focus and native evidence | Current R51/R52 increment |
 | [Collaboration trigger previews](../../server/collaboration-preview-wakeup.md) | Historical grouping protocol and retained human preview compatibility | AI preview UI retired; human comments send once |

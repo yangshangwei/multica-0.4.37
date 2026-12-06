@@ -53,6 +53,9 @@ async function prepare(user: ReturnType<typeof userEvent.setup>) {
 it("reviews all materials, then confirms self dispatch using the same task", async () => {
   const fetcher = backend(); vi.stubGlobal("fetch", fetcher); const user = userEvent.setup(); const { navigate } = mount();
   await prepare(user);
+  const confirmation = screen.getByRole("checkbox").closest("label")?.parentElement;
+  expect(confirmation).toHaveTextContent("Recipient: Assign to me");
+  expect(screen.getByRole("button", { name: "Cancel unsubmitted preparation" }).closest("footer")).toBeNull();
   const confirm = screen.getByRole("checkbox"); await waitFor(() => expect(confirm).toBeEnabled()); await user.click(confirm);
   await user.click(screen.getByRole("button", { name: "Confirm and dispatch" }));
   await screen.findByRole("heading", { name: "Dispatched as collaboration" });
@@ -87,6 +90,7 @@ it("removes restricted materials on authoritative source denial, retaining origi
   await user.click(screen.getByRole("button", { name: "Reopen" }));
   await screen.findByText("Task materials are no longer available. You can still check your own content-free result.");
   expect(screen.queryByText("Whole original description")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Original task" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Recipient" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Check original result" })).toBeEnabled();
 });
@@ -183,6 +187,7 @@ it("preserves edited acceptance values after a transient options failure and ret
     ? unavailable ? json({ code: "unavailable" }, 503) : json(triageOptions) : base(url, init)));
   const user = userEvent.setup(); mount();
   await user.selectOptions(await screen.findByLabelText("Priority"), "high");
+  await user.click(screen.getByText("Dates and labels"));
   await user.type(screen.getByLabelText("Start date"), "2026-12-05");
   await user.click(screen.getByRole("button", { name: "Close" })); unavailable = true;
   await user.click(screen.getByRole("button", { name: "Reopen" }));
@@ -296,4 +301,57 @@ it("reports truthful iteration preservation and triage join facts across all fou
     clients.splice(0).forEach(c => c.clear());
     localStorage.clear();
   }
+});
+
+it("keeps empty materials compact and gates preparation on collapsed material pages", async () => {
+  const base = backend();
+  const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/materials") && url.searchParams.get("section") === "child_summaries") {
+      const last = url.searchParams.has("cursor");
+      return json({ ...identity, snapshot_token: url.searchParams.get("snapshot_token"), section: "child_summaries", total: 2,
+        items: [{ id: last ? prep : issue, identifier: last ? "CHILD-2" : "CHILD-1", title: last ? "Second child" : "First child", can_open: false }], next_cursor: last ? null : "next", complete: last });
+    }
+    return base(input, init);
+  });
+  vi.stubGlobal("fetch", fetcher); const user = userEvent.setup(); mount();
+  await screen.findByRole("heading", { name: "Original task" });
+  expect(screen.getByText("Attachments").closest("details")).toBeNull();
+  expect(screen.getByText("Historical comments").closest("details")).toBeNull();
+  const child = screen.getByText("Shared child summaries").closest("details");
+  expect(child).not.toHaveAttribute("open");
+  expect(screen.getByRole("button", { name: "Prepare shared materials" })).toBeDisabled();
+  await user.click(screen.getByText("Shared child summaries"));
+  await user.click(screen.getByRole("button", { name: "Load more" }));
+  await screen.findByText("CHILD-2 · Second child");
+  await user.click(screen.getByText("Shared child summaries"));
+  expect(child).not.toHaveAttribute("open");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Prepare shared materials" })).toBeEnabled());
+  expect(new Set(fetcher.mock.calls.filter(([url]) => url.includes("/materials")).map(([url]) => new URL(url).searchParams.get("section")))).toEqual(new Set(["description", "comments", "files", "child_summaries"]));
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+});
+
+it("reveals optional field rejection and marks a required priority without losing triage values", async () => {
+  const triageOptions = { ...options, admission_status: "pending", mode: "accept_and_convert", acceptance_context: {
+    settings: { supported: true, enabled: true, acceptance_status: "todo", require_priority: true, responsibility_mode: "anyone", responsibility_member_id: null, revision: 1 },
+    fields: { default_status: "todo", statuses: [{ key: "todo", name: "Todo", category: "todo" }], labels: [], properties: [],
+      source_options: { projects: [], parents: [], parents_truncated: false, iterations: [], iterations_enabled: false } },
+    defaults: { status: "todo", priority: "none", project_id: null, label_ids: [], start_date: null, due_date: null, current_iteration_id: null },
+  } };
+  const base = backend(async requestId => json({ ...identity, request_id: requestId, operation_kind: "conversion_commit", outcome: "rejected", code: "invalid_request", mode: "accept_and_convert", preparation_id: prep,
+    field_errors: [{ field: "acceptance_fields.start_date", code: "required" }] }, 400));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.endsWith("/options") ? json(triageOptions) : base(url, init)));
+  const user = userEvent.setup(); mount();
+  const optional = (await screen.findByText("Dates and labels")).closest("details");
+  expect(optional).not.toHaveAttribute("open");
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveAttribute("aria-invalid", "true");
+  await screen.findByText("Choose a priority before dispatching.");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "high");
+  await prepare(user); await waitFor(() => expect(screen.getByRole("checkbox")).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Confirm and dispatch" })).toBeDisabled();
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("button", { name: "Confirm and dispatch" }));
+  await screen.findByText("Start date: A required or selected source value is unavailable.");
+  await waitFor(() => expect(optional).toHaveAttribute("open"));
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveValue("high");
 });
