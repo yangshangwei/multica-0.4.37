@@ -25,6 +25,23 @@ priority, project and iteration discoverable. Dates and labels may be disclosed
 progressively, with saved values indicated and invalid or refused optional
 fields revealed. Collapsing a section must not discard an edited value.
 
+Built-in status keys use `useCollaborationLabels().status(key, name)`, even when
+conversion options contain server-seeded English names. Match by status key,
+not category: custom statuses keep their authorized catalog names. Preserve the
+original option values and submitted status keys. Reuse the conversion catalog;
+do not fetch ordinary workspace status data just to label these options.
+
+Priority uses the shared Select, `PriorityIcon`, `PRIORITY_CONFIG` and
+`PRIORITY_DISPLAY_ORDER` for both the selected value and the option list. Keep
+localized text alongside the glyph; use warning/info foreground tokens for
+badge text rather than the lighter fill tones. Keep the trigger labelled,
+44px tall, and linked to required-field errors. Disable the Select and close
+its portaled options while a write locks the form; a disabled fieldset alone
+does not disable portaled items. Gate menu visibility on the parent dialog's
+`open` state and reset it when the retained dialog closes, so reopening keeps
+the draft selection without reopening the menu. Selection only changes the
+draft priority key.
+
 ## Materials and action gates
 
 | State | Required behavior |

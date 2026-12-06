@@ -35,3 +35,48 @@ CONVERSION_QA_URL=http://127.0.0.1:18750 node .omx/qa/collaboration-conversion-a
 Screenshots and build logs: `output/playwright/collaboration-conversion-a/`. Main screenshots: `zh-desktop.png`, `zh-desktop-confirm.png`, `zh-narrow-confirm.png`, `en-small-confirm.png`, `en-dark.png`, `zh-long.png`.
 
 Limits: this proves the compiled shared component using mocked HTTP responses. No real backend conversion E2E or native Electron binary test was run. The full app build and unrelated packages were not rerun; the standalone bundle emits existing shared CSS/custom-highlight and large-chunk warnings. No dependency, protocol or backend changes were introduced.
+
+## Follow-up: status labels follow locale
+
+The user reported server-seeded English labels in the acceptance status selector.
+Reuse the existing `useCollaborationLabels().status(key, name)` resolver: built-in
+keys follow the UI locale while custom keys preserve catalog names. No extra API
+request or new translation keys. The fixture now supplies English `To Do` and
+`Backlog` in both locales, rather than translating its own response.
+
+Validation: 18 conversion-form tests passed, including two real-i18n cases that
+check both locales, custom names and the raw submitted status key. Scoped ESLint,
+Views typecheck and independent read-only review passed. The optimized preview
+was rebuilt; Chromium verified Chinese `待办 / 待规划` and English `Todo / Backlog`,
+with selected value `backlog` unchanged and zero page errors.
+
+## Follow-up: priority colors and icons
+
+Completed without creating a new Trellis task, as requested. The conversion
+priority field now uses the shared Select, canonical priority order, glyphs and
+badge backgrounds. Labels follow the current locale. Warning, info and urgent
+text use existing foreground tokens; no global token or dependency changed.
+The popup closes during writes and when the retained parent dialog closes;
+reopening preserves the draft choice without reopening the popup.
+
+Final verification on 2026-12-06:
+
+- 87 tests passed across conversion-form (20), shared Select (1), and locale
+  parity (66). Scoped ESLint, complete Views typecheck and diff whitespace
+  checks passed. Independent review found no remaining actionable defects.
+- Optimized component preview rebuilt with project CSS. Chromium verified
+  Chinese desktop 1280×900, English dark 1280×900, English 320×568 and Chinese
+  390×844. Each retained a 44px priority trigger, visible footer, in-viewport
+  menu, untruncated selected label, and no horizontal overflow.
+- Every option has its priority glyph. Measured badge text contrast ranges
+  from 5.08:1 to 7.06:1 across those captures. Keyboard selection, Escape,
+  closing the parent with its popup open, reopening with the saved selection,
+  required-priority blocking and one submitted `urgent` payload all passed.
+- Browser evidence is under `output/playwright/conversion-priority-20261206/`;
+  `verification.json` contains the measurements. The isolated local fixture
+  and runner are under `.omx/qa/conversion-priority-20261206/`.
+
+Limits: browser verification uses the real shared component with fixture HTTP
+responses. No real backend or native Electron end-to-end run was performed.
+The preview build retains existing CSS/chunk-size warnings. Other concurrent
+workspace changes and archived-file deletions are outside this commit.

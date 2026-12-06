@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
@@ -37,12 +37,12 @@ function backend(commit?: (requestId: string) => Promise<Response>) {
     throw new Error(`Unexpected ${path}`);
   });
 }
-function mount() {
+function mount(locale: "en" | "zh-Hans" = "en") {
   setApiInstance(new ApiClient("https://server.test")); const scope = collaborationScope(actor); const navigate = vi.fn();
   const navigation: NavigationAdapter = { push: navigate, replace: vi.fn(), back: vi.fn(), pathname: "/source/issues", searchParams: new URLSearchParams(), hash: "", getShareableUrl: path => path };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   function Harness() { const [open, setOpen] = useState(true); return <><button onClick={() => setOpen(true)}>Reopen</button><CollaborationConversionEntry scope={scope} sourceId={source} issueId={issue} open={open} onOpenChange={setOpen} /></>; }
-  return { ...renderWithI18n(<NavigationProvider value={navigation}><QueryClientProvider client={client}><Harness /></QueryClientProvider></NavigationProvider>), navigate };
+  return { ...renderWithI18n(<NavigationProvider value={navigation}><QueryClientProvider client={client}><Harness /></QueryClientProvider></NavigationProvider>, { locale }), navigate };
 }
 async function prepare(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText("Whole original description");
@@ -186,7 +186,8 @@ it("preserves edited acceptance values after a transient options failure and ret
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.endsWith("/options")
     ? unavailable ? json({ code: "unavailable" }, 503) : json(triageOptions) : base(url, init)));
   const user = userEvent.setup(); mount();
-  await user.selectOptions(await screen.findByLabelText("Priority"), "high");
+  await user.click(await screen.findByRole("combobox", { name: "Priority" }));
+  await user.click(await screen.findByRole("option", { name: "High" }));
   await user.click(screen.getByText("Dates and labels"));
   await user.type(screen.getByLabelText("Start date"), "2026-12-05");
   await user.click(screen.getByRole("button", { name: "Close" })); unavailable = true;
@@ -195,7 +196,7 @@ it("preserves edited acceptance values after a transient options failure and ret
   expect(screen.queryByText("Task materials are no longer available. You can still check your own content-free result.")).not.toBeInTheDocument();
   unavailable = false;
   await user.click(screen.getByRole("button", { name: "Review current materials" }));
-  expect(await screen.findByLabelText("Priority")).toHaveValue("high");
+  expect(await screen.findByRole("combobox", { name: "Priority" })).toHaveTextContent("High");
   expect(screen.getByLabelText("Start date")).toHaveValue("2026-12-05");
 });
 
@@ -345,13 +346,119 @@ it("reveals optional field rejection and marks a required priority without losin
   const optional = (await screen.findByText("Dates and labels")).closest("details");
   expect(optional).not.toHaveAttribute("open");
   expect(screen.getByRole("combobox", { name: "Priority" })).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveAttribute("aria-required", "true");
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveAccessibleDescription("Choose a priority before dispatching.");
   await screen.findByText("Choose a priority before dispatching.");
-  await user.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "high");
+  await user.click(screen.getByRole("combobox", { name: "Priority" }));
+  await user.click(await screen.findByRole("option", { name: "High" }));
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveAttribute("aria-invalid", "false");
   await prepare(user); await waitFor(() => expect(screen.getByRole("checkbox")).toBeEnabled());
   expect(screen.getByRole("button", { name: "Confirm and dispatch" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Confirm and dispatch" }));
   await screen.findByText("Start date: A required or selected source value is unavailable.");
   await waitFor(() => expect(optional).toHaveAttribute("open"));
-  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveValue("high");
+  expect(screen.getByRole("combobox", { name: "Priority" })).toHaveTextContent("High");
+});
+
+it.each([
+  ["en", "Status", "Todo", "Backlog", "Priority", "Urgent", "Prepare shared materials", "Confirm and dispatch"],
+  ["zh-Hans", "状态", "待办", "待规划", "优先级", "紧急", "准备共享资料", "确认并派发"],
+] as const)("localizes acceptance choices in %s without changing custom status names or submitted keys", async (locale, statusLabel, todoLabel, backlogLabel, priorityLabel, urgentLabel, prepareLabel, dispatchLabel) => {
+  const triageOptions = { ...options, admission_status: "pending", mode: "accept_and_convert", acceptance_context: {
+    settings: { supported: true, enabled: true, acceptance_status: "todo", require_priority: false, responsibility_mode: "anyone", responsibility_member_id: null, revision: 1 },
+    fields: { default_status: "todo", statuses: [
+      { key: "todo", name: "To Do", category: "todo" },
+      { key: "backlog", name: "Backlog", category: "backlog" },
+      { key: "ready_review", name: "Ready for review", category: "todo" },
+    ], labels: [], properties: [], source_options: { projects: [], parents: [], parents_truncated: false, iterations: [], iterations_enabled: false } },
+    defaults: { status: "todo", priority: "none", project_id: null, label_ids: [], start_date: null, due_date: null, current_iteration_id: null },
+  } };
+  const base = backend(async requestId => json({ ...identity, request_id: requestId, operation_kind: "conversion_commit", outcome: "converted", code: "issue_converted", mode: "accept_and_convert", preparation_id: prep, event_id: prep, event_seq: "1", issue_revision: "2", collaboration_revision: "1" }));
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => url.endsWith("/options") ? json(triageOptions) : base(url, init));
+  vi.stubGlobal("fetch", fetcher); const user = userEvent.setup(); mount(locale);
+  const status = await screen.findByRole("combobox", { name: statusLabel });
+  expect(within(status).getByRole("option", { name: todoLabel })).toHaveValue("todo");
+  expect(within(status).getByRole("option", { name: backlogLabel })).toHaveValue("backlog");
+  expect(within(status).getByRole("option", { name: "Ready for review" })).toHaveValue("ready_review");
+  await user.selectOptions(status, "ready_review");
+  expect(status).toHaveValue("ready_review");
+  await user.selectOptions(status, "backlog");
+  await user.click(screen.getByRole("combobox", { name: priorityLabel }));
+  await user.click(await screen.findByRole("option", { name: urgentLabel }));
+  expect(screen.getByRole("combobox", { name: priorityLabel })).toHaveTextContent(urgentLabel);
+  const prepareButton = screen.getByRole("button", { name: prepareLabel });
+  await waitFor(() => expect(prepareButton).toBeEnabled()); await user.click(prepareButton);
+  const confirm = await screen.findByRole("checkbox");
+  await waitFor(() => expect(confirm).toBeEnabled()); await user.click(confirm);
+  await user.click(screen.getByRole("button", { name: dispatchLabel }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([url, init]) => url.endsWith("/collaboration-conversion") && init?.method === "POST")).toHaveLength(1));
+  const commit = fetcher.mock.calls.find(([url, init]) => url.endsWith("/collaboration-conversion") && init?.method === "POST")!;
+  expect(JSON.parse(String(commit[1]?.body)).acceptance_fields.status).toBe("backlog");
+  expect(JSON.parse(String(commit[1]?.body)).acceptance_fields.priority).toBe("urgent");
+});
+
+it("supports keyboard priority choice and Escape without dismissing the dispatch dialog", async () => {
+  const triageOptions = { ...options, admission_status: "pending", mode: "accept_and_convert", acceptance_context: {
+    settings: { supported: true, enabled: true, acceptance_status: "todo", require_priority: false, responsibility_mode: "anyone", responsibility_member_id: null, revision: 1 },
+    fields: { default_status: "todo", statuses: [{ key: "todo", name: "Todo", category: "todo" }], labels: [], properties: [],
+      source_options: { projects: [], parents: [], parents_truncated: false, iterations: [], iterations_enabled: false } },
+    defaults: { status: "todo", priority: "none", project_id: null, label_ids: [], start_date: null, due_date: null, current_iteration_id: null },
+  } };
+  const base = backend();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.endsWith("/options") ? json(triageOptions) : base(url, init)));
+  const user = userEvent.setup(); mount();
+  const priority = await screen.findByRole("combobox", { name: "Priority" });
+  priority.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("option", { name: "Urgent" });
+  await user.keyboard("{ArrowDown}{Enter}");
+  await waitFor(() => expect(priority).toHaveTextContent("Urgent"));
+  await user.keyboard("{Enter}");
+  await screen.findByRole("option", { name: "Urgent" });
+  await user.keyboard("{ArrowDown}{Escape}");
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(priority).toHaveTextContent("Urgent");
+  await waitFor(() => expect(priority).toHaveFocus());
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  await user.click(priority);
+  await screen.findByRole("listbox");
+  // The dialog may close while its retained child picker still owns a portal.
+  await act(async () => { screen.getByRole("button", { name: "Close" }).click(); });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reopen" }));
+  expect(await screen.findByRole("combobox", { name: "Priority" })).toHaveTextContent("Urgent");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it("disables the priority picker while preparation is pending and preserves its selection", async () => {
+  const triageOptions = { ...options, admission_status: "pending", mode: "accept_and_convert", acceptance_context: {
+    settings: { supported: true, enabled: true, acceptance_status: "todo", require_priority: false, responsibility_mode: "anyone", responsibility_member_id: null, revision: 1 },
+    fields: { default_status: "todo", statuses: [{ key: "todo", name: "Todo", category: "todo" }], labels: [], properties: [],
+      source_options: { projects: [], parents: [], parents_truncated: false, iterations: [], iterations_enabled: false } },
+    defaults: { status: "todo", priority: "high", project_id: null, label_ids: [], start_date: null, due_date: null, current_iteration_id: null },
+  } };
+  let resolvePreparation!: () => void;
+  const pendingPreparation = new Promise<void>(resolve => { resolvePreparation = resolve; });
+  const base = backend();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/options")) return json(triageOptions);
+    if (url.endsWith("/preparations") && init?.method === "POST") await pendingPreparation;
+    return base(url, init);
+  }));
+  const user = userEvent.setup(); mount();
+  const priority = await screen.findByRole("combobox", { name: "Priority" });
+  const prepareButton = screen.getByRole("button", { name: "Prepare shared materials" });
+  await waitFor(() => expect(prepareButton).toBeEnabled());
+  await user.click(priority);
+  await screen.findByRole("listbox");
+  // Begin the write without a pointer dismissal so the pending gate must close the portal.
+  await act(async () => { prepareButton.click(); });
+  expect(priority).toBeDisabled();
+  await user.click(priority);
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  await act(async () => { resolvePreparation(); });
+  await waitFor(() => expect(priority).toBeEnabled());
+  expect(priority).toHaveTextContent("High");
 });
