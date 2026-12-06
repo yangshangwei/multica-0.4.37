@@ -93,13 +93,15 @@ vi.mock("@multica/views/platform", () => ({
 // Each workspace-scoped component gets a marker so the assertions can tell
 // which of them the shell decided to mount.
 vi.mock("@multica/views/layout", () => ({
-  AppSidebar: ({ navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable, onRetryWorkspaces }: {
+  AppSidebar: ({ navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable, onRetryWorkspaces, personalAppearanceSlot }: {
+    personalAppearanceSlot?: ReactNode;
     navigationWorkspace?: { slug: string } | null;
     onWorkspaceSelect?: (slug: string) => void;
     onAccountResume?: () => void;
     workspaceListUnavailable?: boolean;
     onRetryWorkspaces?: () => void;
   }) => <nav data-testid="app-sidebar" data-navigation-workspace={navigationWorkspace?.slug ?? "none"}>
+    {personalAppearanceSlot}
     <button type="button" onClick={() => onWorkspaceSelect?.("other")}>Resume other workspace</button>
     <button onClick={onAccountResume}>Return to previous collaboration</button>
     {workspaceListUnavailable && <button type="button" onClick={onRetryWorkspaces}>Retry workspaces</button>}
@@ -132,6 +134,8 @@ vi.mock("@multica/views/search", () => ({
 vi.mock("@multica/views/chat", () => ({
   FloatingChat: () => <div data-testid="floating-chat" />,
 }));
+
+vi.mock("./appearance-settings-tab", () => ({ AppearanceSettingsTab: () => <div data-testid="personal-appearance" /> }));
 
 vi.mock("./tab-bar", () => ({ TabBar: () => null }));
 vi.mock("./window-overlay", () => ({ WindowOverlay: () => null }));
@@ -182,6 +186,7 @@ describe("DesktopShell workspace gating", () => {
 
     expect(queryByTestId("tab-content")).not.toBeNull();
     expect(queryByTestId("app-sidebar")).not.toBeNull();
+    expect(queryByTestId("personal-appearance")).not.toBeNull();
     expect(queryByTestId("search-command")).toBeNull();
     expect(queryByTestId("global-shortcuts")).toBeNull();
     expect(queryByTestId("feedback-modal-host")).not.toBeNull();
@@ -202,6 +207,7 @@ describe("DesktopShell workspace gating", () => {
     const { queryByTestId } = renderShell();
 
     expect(queryByTestId("app-sidebar")).not.toBeNull();
+    expect(queryByTestId("personal-appearance")).not.toBeNull();
     expect(queryByTestId("search-command")).not.toBeNull();
     expect(queryByTestId("global-shortcuts")).not.toBeNull();
     expect(queryByTestId("modal-registry")).not.toBeNull();
@@ -217,6 +223,7 @@ describe("DesktopShell workspace gating", () => {
     const { queryByTestId } = renderShell();
 
     expect(queryByTestId("app-sidebar")).not.toBeNull();
+    expect(queryByTestId("personal-appearance")).not.toBeNull();
     expect(queryByTestId("search-command")).toBeNull();
     expect(queryByTestId("global-shortcuts")).toBeNull();
     expect(queryByTestId("modal-registry")).toBeNull();
@@ -305,6 +312,7 @@ describe("DesktopShell workspace gating", () => {
     const { queryByTestId } = renderShell();
 
     expect(queryByTestId("app-sidebar")).not.toBeNull();
+    expect(queryByTestId("personal-appearance")).not.toBeNull();
     expect(queryByTestId("search-command")).toBeNull();
   });
 });

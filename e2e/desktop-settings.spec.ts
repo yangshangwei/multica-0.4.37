@@ -36,6 +36,9 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
   const root = resolve(import.meta.dirname, "..");
   const profile = mkdtempSync(join(tmpdir(), "multica-desktop-settings-"));
   const slug = `e2e-desktop-settings-${randomUUID().slice(0, 12)}`;
+  const username = process.env.E2E_PASSWORD_AUTH === "1"
+    ? `desktop${randomUUID().replaceAll("-", "").slice(0, 12)}` : null;
+  let passwordAccountCreated = false;
   const api = new TestApiClient();
   let workspaceId: string | undefined;
   let desktop: ElectronApplication | undefined;
@@ -43,11 +46,17 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
   const pageErrors: string[] = [];
 
   try {
-    await api.login(`${slug}@example.invalid`, "Desktop settings regression");
+    if (username) {
+      await api.registerPassword(username, `Desktop-${randomUUID()}-123!`, "Desktop settings regression");
+      passwordAccountCreated = true;
+    } else await api.login(`${slug}@example.invalid`, "Desktop settings regression");
     const workspace = await api.ensureWorkspace("Desktop settings regression", slug);
     workspaceId = workspace.id;
     expect(workspace.slug).toBe(slug);
-    await api.markUserOnboarded();
+    if (username) {
+      await api.requestJSON("/api/me/onboarding", { method: "PATCH", body: { questionnaire: { source: ["friends_colleagues"] } } });
+      await api.requestJSON("/api/me/onboarding/complete", { method: "POST", body: {} });
+    } else await api.markUserOnboarded();
     await api.requestJSON("/api/me", { method: "PATCH", body: { language: "zh-Hans" } });
     const token = api.getToken();
     if (!token) throw new Error("Desktop settings fixture authentication is incomplete");
@@ -77,10 +86,11 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "使用文档", exact: true })).toBeFocused();
-    for (const name of ["变更说明", "意见反馈", "侧边栏宽度", "桌面端版本 0.4.40-test"]) {
+    for (const name of ["变更说明", "意见反馈", "桌面端版本 0.4.40-test"]) {
       await page.keyboard.press("ArrowDown");
       await expect(menu.getByRole("menuitem", { name, exact: true })).toBeFocused();
     }
+    await expect(menu.getByRole("menuitem", { name: "侧边栏宽度", exact: true })).toHaveCount(0);
     const menuScreenshot = testInfo.outputPath("desktop-version-menu.png");
     await page.screenshot({ path: menuScreenshot });
     await testInfo.attach("desktop-version-menu", { path: menuScreenshot, contentType: "image/png" });
@@ -150,6 +160,9 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
           await api.deleteFeatureWorkspace(workspaceId);
           expect((await api.getWorkspaces()).some((workspace) => workspace.id === workspaceId)).toBe(false);
         }
+        // Only remove the newly registered password actor after its owned
+        // workspace is gone. The legacy email fixture keeps its existing flow.
+        if (username && passwordAccountCreated) await api.deletePasswordAccount(username);
       } finally {
         rmSync(profile, { recursive: true, force: true });
       }

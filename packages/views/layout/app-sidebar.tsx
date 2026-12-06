@@ -9,13 +9,13 @@ import { cn } from "@multica/ui/lib/utils";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { AppLink, useNavigation, currentPath } from "../navigation";
 import { HelpLauncher } from "./help-launcher";
+import { SidebarAccountMenu } from "./sidebar-account-menu";
+import { PersonalSettingsPanel, type PersonalSettingsSection } from "./personal-settings-panel";
 import { NavigationGroup, useNavigationGroupDisclosure } from "./sidebar-navigation-group";
 import { SidebarPinList, SortablePinItem, type PinMoveActions } from "./sidebar-pins";
 import { Layers,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
-  LogOut,
   Plus,
   Check,
   SquarePen,
@@ -26,10 +26,8 @@ import { Layers,
   RefreshCw,
   MoreHorizontal,
   Undo2,
-  SlidersHorizontal,
 } from "lucide-react";
 import { WorkspaceAvatar } from "../workspace/workspace-avatar";
-import { ActorAvatar } from "@multica/ui/components/common/actor-avatar";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@multica/ui/components/ui/tooltip";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@multica/ui/components/ui/collapsible";
 import { CappedNumberFlow } from "@multica/ui/components/ui/number-flow";
@@ -57,8 +55,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuSub,
@@ -73,7 +69,6 @@ import {
 } from "@multica/core/issue-views/active-view-store";
 import { useCurrentWorkspace, useWorkspacePaths, paths, accountPath, parseAccountPath } from "@multica/core/paths";
 import { workspaceListOptions, myInvitationListOptions, workspaceKeys } from "@multica/core/workspace/queries";
-import { resolvePublicFileUrl } from "@multica/core/workspace/avatar-url";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { inboxKeys, deduplicateInboxItems, inboxUnreadSummaryOptions, hasOtherWorkspaceUnread, unreadWorkspaceIds } from "@multica/core/inbox/queries";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
@@ -87,7 +82,6 @@ import { useDeletePin, useReorderPins } from "@multica/core/pins/mutations";
 import { issueDetailOptions } from "@multica/core/issues/queries";
 import { projectDetailOptions } from "@multica/core/projects/queries";
 import type { PinnedItem, Workspace } from "@multica/core/types";
-import { useLogout } from "../auth";
 import { ProjectIcon } from "../projects/components/project-icon";
 import { routeIconForPath } from "./route-icon-components";
 import { useT } from "../i18n";
@@ -121,7 +115,6 @@ const EMPTY_WORKSPACES: Awaited<ReturnType<typeof api.listWorkspaces>> = [];
 const EMPTY_INVITATIONS: Awaited<ReturnType<typeof api.listMyInvitations>> = [];
 const EMPTY_INBOX: Awaited<ReturnType<typeof api.listInbox>> = [];
 const EMPTY_INBOX_SUMMARY: Awaited<ReturnType<typeof api.getInboxUnreadSummary>> = [];
-const PRODUCT_NAME = "Multica";
 
 import { personalNav, workNav, aiTeamNav, resourceNav, bottomNav, commonNav, SIDEBAR_NAVIGATION_ENTRIES, sidebarEntryAvailability, sidebarEntryHref, currentSidebarEntry, sidebarMoreIsActive, type SidebarCapabilitySnapshot, type NavItem } from "./sidebar-navigation-model";
 
@@ -422,6 +415,7 @@ interface AppSidebarProps {
   topSlot?: React.ReactNode;
   searchSlot?: React.ReactNode;
   versionSlot?: React.ReactNode;
+  personalAppearanceSlot?: React.ReactNode;
   headerClassName?: string;
   headerStyle?: React.CSSProperties;
   /** A navigation preview only; never installs a workspace route/provider. */
@@ -432,7 +426,7 @@ interface AppSidebarProps {
   onRetryWorkspaces?: () => void;
 }
 
-export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, headerStyle,
+export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanceSlot, headerClassName, headerStyle,
   navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable = false, onRetryWorkspaces }: AppSidebarProps = {}) {
   const { t } = useT("layout");
   const { t: ui } = useT("ui");
@@ -440,6 +434,8 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const simple = preferences.mode === "simple";
   const [panel, setPanel] = useState<"all" | "collaboration" | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [personalSection, setPersonalSection] = useState<PersonalSettingsSection | null>(null);
+  const feedbackOpen = useModalStore((state) => state.modal === "feedback");
   const navigationOpener = useRef<HTMLElement | null>(null);
   const creationOpener = useRef<HTMLElement | null>(null);
   const accountTrigger = useRef<HTMLButtonElement>(null);
@@ -472,6 +468,19 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
   const collaborationReturnFocus = React.useMemo(() => ({
     get current() { return visibleFocusTarget(creationOpener.current); },
   }), [visibleFocusTarget]);
+  const personalReturnFocus = useCallback(() => visibleFocusTarget(accountTrigger.current), [visibleFocusTarget]);
+  const openPersonalSettings = (section: PersonalSettingsSection) => {
+    setOpenMobile(false);
+    setPanel(null);
+    setEditorOpen(false);
+    setPersonalSection(section);
+  };
+  const openFeedback = () => {
+    setOpenMobile(false);
+    setPanel(null);
+    setEditorOpen(false);
+    useModalStore.getState().open("feedback", { returnFocus: personalReturnFocus });
+  };
   const openPanel = (kind: "all" | "collaboration", opener: HTMLElement) => {
     navigationOpener.current = opener;
     setOpenMobile(false);
@@ -541,7 +550,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
     </div>
     {!workspace && collaborationNavigation}
   </>;
-  return <><Sidebar variant="inset" collapsible="icon" compactInitialFocus={() => {
+  return <><Sidebar variant="inset" collapsible="icon" compactFinalFocus={personalSection !== null || editorOpen || feedbackOpen ? false : undefined} compactInitialFocus={() => {
     const requested = restoreCollaborationFocus.current;
     restoreCollaborationFocus.current = false;
     return requested ? visibleFocusTarget(simple ? moreTrigger.current : collaborationTrigger.current) : true;
@@ -564,8 +573,9 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
-          <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} />
-          <SidebarAccountMenu preferences={preferences} triggerRef={accountTrigger} editorOpen={editorOpen}
+          <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} onFeedback={openFeedback} lifecycleKey={`${fullPath}:${scope.apiScope}:${scope.userId}`} />
+          <SidebarAccountMenu preferences={preferences} triggerRef={accountTrigger} versionSlot={versionSlot}
+            appearanceAvailable={personalAppearanceSlot != null} onOpenSettings={openPersonalSettings} onFeedback={openFeedback} returnFocus={personalReturnFocus}
             onEditNavigation={() => { if (accountTrigger.current) openEditor(accountTrigger.current); }} />
         </div>
       </SidebarFooter>
@@ -575,72 +585,11 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, headerClassName, 
     <NavigationSurfaces workspace={workspace} panel={panel} setPanel={setPanel} editorOpen={editorOpen} setEditorOpen={setEditorOpen}
       preferences={preferences} compact={isCompact} anchor={navigationOpener} finalFocus={collaborationOpen ? false : () => visibleFocusTarget(navigationOpener.current)}
       onStartCollaboration={onStartCollaboration} onAccountResume={onAccountResume} editorFinalFocus={() => visibleFocusTarget(accountTrigger.current)} />
+    {/* The host retains ownership of unresolved saves even after its Sheet closes. */}
+    <PersonalSettingsPanel section={personalSection} onClose={() => setPersonalSection(null)} appearanceSlot={personalAppearanceSlot} finalFocus={personalReturnFocus} />
     {/* Sidebar replaces its children when it switches to a compact Sheet. */}
     <CollaborationCreationEntry key={creationKey} scope={scope} sourceWorkspaceId={workspace?.id} open={collaborationOpen} onOpenChange={setCollaborationOpen} onDismiss={onCollaborationDismiss} hideTrigger returnFocus={collaborationReturnFocus} />
   </>;
-}
-
-function SidebarAccountMenu({ preferences, triggerRef, editorOpen, onEditNavigation }: {
-  preferences: ReturnType<typeof useSidebarNavigationPreferences>;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  editorOpen: boolean;
-  onEditNavigation: () => void;
-}) {
-  const { t } = useT("layout");
-  const user = useAuthStore((state) => state.user);
-  const logout = useLogout();
-  const [open, setOpen] = useState(false);
-  const navigation = useNavigation();
-  const fullPath = currentPath(navigation);
-  const modeLabelId = React.useId();
-  const modeDescriptionId = React.useId();
-  useEffect(() => { setOpen(false); }, [preferences.owner, fullPath]);
-  const name = user?.name || user?.email || PRODUCT_NAME;
-  const initials = (user?.name || user?.email || "U").charAt(0).toUpperCase();
-  const avatarUrl = resolvePublicFileUrl(user?.avatar_url);
-  const { state, isCompact } = useSidebar();
-  const iconCollapsed = state === "collapsed" && !isCompact;
-  const trigger = <DropdownMenuTrigger ref={triggerRef}
-      render={iconCollapsed ? <TooltipTrigger data-slot="dropdown-menu-trigger" /> : undefined}
-      aria-label={name}
-      title={name}
-      className={cn("ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11", iconCollapsed && "ml-0 justify-center px-1")}
-    >
-      <span aria-hidden="true"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="sm" /></span>
-      {!iconCollapsed && <><span className="min-w-0 truncate">{name}</span>
-        <ChevronUp aria-hidden className="size-3 shrink-0 text-muted-foreground" /></>}
-    </DropdownMenuTrigger>;
-  return <DropdownMenu key={iconCollapsed ? "icon" : "full"} open={open} onOpenChange={(next, details) => {
-    // Return Escape focus before popup removal; Base UI can otherwise restore
-    // its removed radio row after an in-place content-mode change.
-    if (!next && details.reason === "escape-key" && !editorOpen) triggerRef.current?.focus({ preventScroll: true });
-    setOpen(next);
-  }}>
-    {iconCollapsed ? <Tooltip>{trigger}<TooltipContent side="right">{name}</TooltipContent></Tooltip> : trigger}
-    <DropdownMenuContent align="end" side="top" sideOffset={8} finalFocus={editorOpen ? false : triggerRef} className="w-64 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
-      <div className="flex items-center gap-2.5 px-2 py-2"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="lg" />
-        <div className="min-w-0"><p className="truncate text-body font-medium">{user?.name}</p><p className="truncate text-caption text-muted-foreground">{user?.email}</p></div>
-      </div>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuLabel id={modeLabelId}>{t(($) => $.navigation.mode)}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={preferences.mode} onValueChange={(value) => {
-          if (value === "simple" || value === "full") preferences.setMode(value);
-        }} aria-labelledby={modeLabelId} aria-describedby={modeDescriptionId} className="mx-1 flex gap-1 rounded-md bg-muted p-1">
-          {(["simple", "full"] as const).map((mode) => <DropdownMenuRadioItem key={mode} value={mode} closeOnClick={false} disabled={!preferences.ready}
-            className="min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
-            {t(($) => $.navigation[mode])}
-          </DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-        <p id={modeDescriptionId} className="px-2 py-2 text-caption text-muted-foreground">{preferences.mode === "simple"
-          ? t(($) => $.navigation.simple_description) : t(($) => $.navigation.full_description)}</p>
-        {preferences.mode === "simple" && <DropdownMenuItem disabled={!preferences.ready} onClick={() => { setOpen(false); onEditNavigation(); }}>
-          <SlidersHorizontal aria-hidden />{t(($) => $.navigation.edit_simple)}
-        </DropdownMenuItem>}
-      </DropdownMenuGroup>
-      <DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onClick={logout}><LogOut aria-hidden />{t(($) => $.sidebar.log_out)}</DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>;
 }
 
 function SidebarCreateIssue({ workspace, workspaceActive }: {

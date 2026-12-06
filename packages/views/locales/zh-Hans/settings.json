@@ -1710,5 +1710,22 @@
     "permissions_loading": "正在加载工作空间权限...",
     "permissions_load_failed": "无法加载工作空间权限。",
     "permissions_refresh_failed": "无法刷新工作空间权限。"
+  },
+  "personal_panel": {
+    "title": "个人设置",
+    "sections": "设置栏目",
+    "close": "关闭",
+    "saving": "正在保存最新修改...",
+    "save_failed": "修改尚未保存。请修正内容或重试后再离开。",
+    "retry": "重试保存",
+    "discard": "放弃未保存的修改",
+    "discard_hint": "仅放弃尚未发送的修改，已保存的内容会保留。",
+    "still_saving": "仍在保存，保存结果未确认。",
+    "continue_waiting": "继续等待",
+    "close_unconfirmed": "关闭（保存结果未确认）",
+    "pending_previous": "上次保存仍未返回，确认结果后可继续编辑。",
+    "reconciling": "正在确认已保存的个人资料...",
+    "reconcile_failed": "暂时无法确认已保存的个人资料，请重试后再编辑。",
+    "retry_read": "重试"
   }
 }

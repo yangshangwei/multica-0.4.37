@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 
 let storedDraftMessage = "saved draft";
 let liveEditorMarkdown = "";
@@ -151,6 +151,18 @@ describe("FeedbackModal", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("returns focus to a supplied visible shell control after menu handoff", async () => {
+    function Host() {
+      const [open, setOpen] = useState(true);
+      const target = useRef<HTMLButtonElement>(null);
+      return <><button ref={target} type="button">Account menu</button>{open && <FeedbackModal data={{ returnFocus: () => target.current }} onClose={() => setOpen(false)} />}</>;
+    }
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Account menu" })).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("uses a crash-report initialMessage when there is no saved draft", () => {

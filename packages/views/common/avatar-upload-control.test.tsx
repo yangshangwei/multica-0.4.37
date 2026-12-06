@@ -251,6 +251,49 @@ describe("AvatarUploadControl", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("network down"));
   });
 
+  it("does not dispatch an upload for a replaced personal session", () => {
+    const { container } = renderWithI18n(<AvatarUploadControl variant="user" value={null} onUploaded={vi.fn()} isCurrent={() => false} />);
+    uploadImage(container);
+    expect(uploadMock).not.toHaveBeenCalled();
+  });
+
+  it("suppresses stale upload completion before persistence and feedback", async () => {
+    let settle!: (value: { link: string }) => void;
+    let current = true;
+    uploadMock.mockReturnValueOnce(new Promise<{ link: string }>((resolve) => { settle = resolve; }));
+    const onUploaded = vi.fn();
+    const { container } = renderWithI18n(<AvatarUploadControl variant="user" value={null} onUploaded={onUploaded} isCurrent={() => current} />);
+    uploadImage(container);
+    current = false;
+    await act(async () => settle({ link: "/stale-avatar.png" }));
+    expect(onUploaded).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("does not announce an upload failure after the control unmounts", async () => {
+    let reject!: (error: Error) => void;
+    uploadMock.mockReturnValueOnce(new Promise((_, rejectPromise) => { reject = rejectPromise; }));
+    const { container, unmount } = renderWithI18n(<AvatarUploadControl variant="user" value={null} onUploaded={vi.fn()} />);
+    uploadImage(container);
+    unmount();
+    await act(async () => reject(new Error("old failure")));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("does not announce success after an accepted persistence callback becomes stale", async () => {
+    let settle!: () => void;
+    let current = true;
+    uploadMock.mockResolvedValueOnce({ link: "/avatar.png" });
+    const onUploaded = vi.fn(() => new Promise<void>((resolve) => { settle = resolve; }));
+    const { container } = renderWithI18n(<AvatarUploadControl variant="user" value={null} onUploaded={onUploaded} isCurrent={() => current} />);
+    uploadImage(container);
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledOnce());
+    current = false;
+    await act(async () => settle());
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   // Agent settings showed the red seal PNG while every ActorAvatar showed the
   // green Fu; the editor has to match. Accepted values: avatar-icon.test.tsx.
   it("shows the built-in Fu avatar like ActorAvatar does", () => {

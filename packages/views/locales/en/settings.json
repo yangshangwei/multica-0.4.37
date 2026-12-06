@@ -1713,5 +1713,22 @@
     "permissions_loading": "Loading workspace permissions...",
     "permissions_load_failed": "Could not load workspace permissions.",
     "permissions_refresh_failed": "Could not refresh workspace permissions."
+  },
+  "personal_panel": {
+    "title": "Personal settings",
+    "sections": "Settings sections",
+    "close": "Close",
+    "saving": "Saving your latest changes...",
+    "save_failed": "Changes could not be saved. Correct the fields or retry before leaving.",
+    "retry": "Retry save",
+    "discard": "Discard unsaved changes",
+    "discard_hint": "Discard only changes that have not been sent. Saved changes remain.",
+    "still_saving": "Still saving. The result has not been confirmed.",
+    "continue_waiting": "Continue waiting",
+    "close_unconfirmed": "Close (save result unconfirmed)",
+    "pending_previous": "An earlier save is still pending. You can edit your draft after its result is confirmed.",
+    "reconciling": "Checking your saved profile...",
+    "reconcile_failed": "Could not confirm your saved profile. Retry before editing.",
+    "retry_read": "Retry"
   }
 }

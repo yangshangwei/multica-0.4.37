@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { toast } from "sonner";
 import { useAuthStore } from "@multica/core/auth";
-import { api } from "@multica/core/api";
 import { AvatarUploadControl } from "../../common/avatar-upload-control";
 import { useT } from "../../i18n";
 import {
@@ -16,6 +15,7 @@ import {
   SettingsTab,
 } from "./settings-layout";
 import { useAutoSave } from "./use-auto-save";
+import { isPersonalSettingsOwnerCurrent, usePersonalSettingsOwner, type PersonalSettingsOwner } from "./personal-settings-owner";
 
 // Mirror server/internal/handler/auth.go:MaxProfileDescriptionLen. Counted in
 // JS String.length (UTF-16 code units) here while the server counts runes,
@@ -32,7 +32,23 @@ function profilesEqual(left: ProfileDraft, right: ProfileDraft) {
   return left.name === right.name && left.profileDescription === right.profileDescription;
 }
 
-export function AccountTab() {
+export interface ProfileLeaveGuard {
+  save: () => Promise<boolean>;
+  discard: () => boolean;
+  cancelUnissued: () => void;
+}
+
+interface AccountTabProps {
+  onLeaveGuardChange?: (guard: ProfileLeaveGuard | null) => void;
+  onPendingSave?: (operation: Promise<void>) => void;
+}
+
+export function AccountTab(props: AccountTabProps) {
+  const owner = usePersonalSettingsOwner();
+  return <AccountTabContent key={owner.generation} owner={owner} {...props} />;
+}
+
+function AccountTabContent({ owner, onLeaveGuardChange, onPendingSave }: AccountTabProps & { owner: PersonalSettingsOwner }) {
   const { t } = useT("settings");
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
@@ -42,6 +58,10 @@ export function AccountTab() {
     user?.profile_description ?? "",
   );
   const nameErrorId = useId();
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+  const pendingWrites = useRef(0);
+  const avatarPending = useRef(false);
 
   useEffect(() => {
     setProfileName(user?.name ?? "");
@@ -65,33 +85,76 @@ export function AccountTab() {
     }),
     [user?.name, user?.profile_description],
   );
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const persist = useCallback((patch: Parameters<typeof owner.api.updateMe>[0]) => {
+    const operation = (async () => {
+      if (!isPersonalSettingsOwnerCurrent(owner)) throw new DOMException("Personal settings session changed", "AbortError");
+      pendingWrites.current += 1;
+      try {
+        const updated = await owner.api.updateMe(patch);
+        if (!isPersonalSettingsOwnerCurrent(owner)) throw new DOMException("Personal settings session changed", "AbortError");
+        setUser(updated);
+      } finally {
+        pendingWrites.current -= 1;
+      }
+    })();
+    onPendingSave?.(operation);
+    return operation;
+  }, [onPendingSave, owner, setUser]);
   const saveProfile = useCallback(
     async (next: ProfileDraft) => {
-      const updated = await api.updateMe({
+      await persist({
         name: next.name,
         profile_description: next.profileDescription,
       });
-      setUser(updated);
     },
-    [setUser],
+    [persist],
   );
   const autoSave = useAutoSave({
     value: draft,
     savedValue: savedDraft,
     onSave: saveProfile,
-    onSuccess: () =>
-      toast.success(t(($) => $.account.toast_profile_updated), {
+    onSuccess: () => {
+      if (isPersonalSettingsOwnerCurrent(owner)) toast.success(t(($) => $.account.toast_profile_updated), {
         id: "settings-auto-save",
-      }),
-    onError: (error) =>
-      toast.error(
+      });
+    },
+    onError: (error) => {
+      if (isPersonalSettingsOwnerCurrent(owner)) toast.error(
         error instanceof Error
           ? error.message
           : t(($) => $.account.toast_profile_failed),
-      ),
+      );
+    },
     enabled: !!user && !nameMissing && !descriptionTooLong,
     isEqual: profilesEqual,
   });
+  const { saveNow, cancelPending } = autoSave;
+  useLayoutEffect(() => {
+    const guard: ProfileLeaveGuard = {
+      save: async () => {
+        if (leavingRef.current || avatarPending.current || !isPersonalSettingsOwnerCurrent(owner)) return false;
+        leavingRef.current = true;
+        setLeaving(true);
+        try {
+          // Always enter serialization: equality alone misses A → pending B → A.
+          return await saveNow(draftRef.current);
+        } finally {
+          leavingRef.current = false;
+          setLeaving(false);
+        }
+      },
+      discard: () => {
+        if (pendingWrites.current > 0 || leavingRef.current) return false;
+        cancelPending();
+        return true;
+      },
+      cancelUnissued: cancelPending,
+    };
+    onLeaveGuardChange?.(guard);
+    return () => onLeaveGuardChange?.(null);
+  }, [cancelPending, onLeaveGuardChange, owner, saveNow]);
 
   return (
     <SettingsTab title={t(($) => $.page.tabs.profile)}>
@@ -122,20 +185,25 @@ export function AccountTab() {
                 value={user?.avatar_url ?? null}
                 name={user?.name ?? ""}
                 size={64}
+                disabled={leaving}
+                isCurrent={() => isPersonalSettingsOwnerCurrent(owner)}
                 onUploaded={async (url) => {
+                  avatarPending.current = true;
                   try {
-                    const updated = await api.updateMe({ avatar_url: url });
-                    setUser(updated);
+                    await persist({ avatar_url: url });
+                    if (!isPersonalSettingsOwnerCurrent(owner)) throw new DOMException("Personal settings session changed", "AbortError");
                     toast.success(t(($) => $.account.toast_avatar_updated), {
                       id: "settings-auto-save",
                     });
                   } catch (error) {
-                    toast.error(
+                    if (isPersonalSettingsOwnerCurrent(owner)) toast.error(
                       error instanceof Error
                         ? error.message
                         : t(($) => $.account.toast_avatar_failed),
                     );
                     throw error;
+                  } finally {
+                    avatarPending.current = false;
                   }
                 }}
               />
@@ -156,7 +224,8 @@ export function AccountTab() {
                 aria-invalid={nameMissing}
                 aria-describedby={nameMissing ? nameErrorId : undefined}
                 value={profileName}
-                onChange={(event) => setProfileName(event.target.value)}
+                disabled={leaving}
+                onChange={(event) => { if (!leavingRef.current) setProfileName(event.target.value); }}
                 onBlur={autoSave.flush}
               />
               {nameMissing && (
@@ -179,7 +248,8 @@ export function AccountTab() {
                 autoComplete="off"
                 aria-label={t(($) => $.account.profile_description_label)}
                 value={profileDescription}
-                onChange={(event) => setProfileDescription(event.target.value)}
+                disabled={leaving}
+                onChange={(event) => { if (!leavingRef.current) setProfileDescription(event.target.value); }}
                 onBlur={autoSave.flush}
                 placeholder={t(($) => $.account.profile_description_placeholder)}
                 rows={5}

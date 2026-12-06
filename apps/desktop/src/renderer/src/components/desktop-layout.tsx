@@ -40,6 +40,7 @@ import { TabBar } from "./tab-bar";
 import { TabContent } from "./tab-content";
 import { SidebarVersion, desktopAppVersion } from "./sidebar-version";
 import { WindowOverlay } from "./window-overlay";
+import { AppearanceSettingsTab } from "./appearance-settings-tab";
 import { UpdateNotificationNavigationBridge } from "./update-notification";
 
 const TOP_BAR_HEIGHT_CLASS = "h-12";
@@ -362,6 +363,7 @@ export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorks
               topSlot={<SidebarTopSpacer />}
               searchSlot={slug ? <SearchTrigger /> : undefined}
               versionSlot={desktopAppVersion() ? <SidebarVersion /> : undefined}
+              personalAppearanceSlot={<AppearanceSettingsTab />}
             />
             {/* Right side: header + content container */}
             <div className="flex flex-1 min-w-0 flex-col">

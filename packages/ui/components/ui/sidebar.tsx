@@ -26,11 +26,10 @@ import {
   TooltipTrigger,
 } from "@multica/ui/components/ui/tooltip"
 import {
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
 } from "@multica/ui/components/ui/dropdown-menu"
 import { PanelLeftIcon, XIcon } from "lucide-react"
 
@@ -309,12 +308,14 @@ function Sidebar({
   children,
   dir,
   compactInitialFocus,
+  compactFinalFocus,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
   compactInitialFocus?: React.ComponentProps<typeof SheetContent>["initialFocus"]
+  compactFinalFocus?: React.ComponentProps<typeof SheetContent>["finalFocus"]
 }) {
   const { sidebarId, isCompact, state, openMobile, setOpenMobile } = useSidebar()
   const { t } = useTranslation("ui")
@@ -341,6 +342,7 @@ function Sidebar({
         <SheetContent
           id={sidebarId}
           initialFocus={compactInitialFocus}
+          finalFocus={compactFinalFocus}
           showCloseButton={false}
           dir={dir}
           data-sidebar="sidebar"
@@ -630,32 +632,26 @@ function SidebarRail({ className, onKeyDown, ...props }: React.ComponentProps<"d
   )
 }
 
-function SidebarWidthMenu() {
+function SidebarWidthOptions({ onSelect }: { onSelect?: () => void } = {}) {
   const sidebar = useSidebarSafe()
   const resize = React.use(SidebarResizeContext)
   const { t } = useTranslation("ui")
+  const labelId = React.useId()
   if (!sidebar || !resize || sidebar.isCompact) return null
-
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
-        <PanelLeftIcon aria-hidden />
-        {t(($) => $.sidebar_width)}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
-        <DropdownMenuRadioGroup value={String(resize.width)}>
-          {[SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_DEFAULT, 300, SIDEBAR_WIDTH_MAX].map((value) => (
-            <DropdownMenuRadioItem key={value} value={String(value)} className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11" onClick={() => {
-              resize.commitWidth(value)
-              sidebar.setOpen(true)
-            }}>
-              {t(($) => $.sidebar_width_value, { width: value })}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  )
+  return <DropdownMenuGroup>
+    <DropdownMenuLabel id={labelId}>{t(($) => $.sidebar_width)}</DropdownMenuLabel>
+    <DropdownMenuRadioGroup value={String(resize.width)} aria-labelledby={labelId}>
+      {[SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_DEFAULT, 300, SIDEBAR_WIDTH_MAX].map((value) => (
+        <DropdownMenuRadioItem key={value} value={String(value)} className="max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11" onClick={() => {
+          onSelect?.()
+          resize.commitWidth(value)
+          sidebar.setOpen(true)
+        }}>
+          {t(($) => $.sidebar_width_value, { width: value })}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  </DropdownMenuGroup>
 }
 
 function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
@@ -1077,7 +1073,7 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
-  SidebarWidthMenu,
+  SidebarWidthOptions,
   useSidebar,
   useSidebarSafe,
 }

@@ -20,6 +20,8 @@ interface AutoSaveResult<T> {
   flush: () => void;
   /** False means validation, a failed write, or replacement by a newer save. */
   saveNow: (value: T) => Promise<boolean>;
+  /** Cancel only local debounce/queue work; an accepted request still settles. */
+  cancelPending: () => void;
 }
 
 const alwaysValid = () => true;
@@ -72,7 +74,7 @@ export function useAutoSave<T>({
   }
 
   const runSave = useCallback(async (next: T): Promise<boolean> => {
-    if (!enabledRef.current || !isValidRef.current(next)) {
+    if (!mountedRef.current || !enabledRef.current || !isValidRef.current(next)) {
       return false;
     }
     if (savingRef.current) {
@@ -127,6 +129,13 @@ export function useAutoSave<T>({
     void saveNow(latestValueRef.current);
   }, [saveNow]);
 
+  const cancelPending = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    queuedRef.current?.resolve(false);
+    queuedRef.current = null;
+  }, []);
+
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
 
@@ -158,9 +167,9 @@ export function useAutoSave<T>({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (timerRef.current) clearTimeout(timerRef.current);
+      cancelPending();
     };
-  }, []);
+  }, [cancelPending]);
 
-  return { status, flush, saveNow };
+  return { status, flush, saveNow, cancelPending };
 }

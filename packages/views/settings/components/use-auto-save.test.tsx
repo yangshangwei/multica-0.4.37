@@ -170,4 +170,43 @@ describe("useAutoSave success feedback", () => {
     await expect(restore).resolves.toBe(true);
     expect(onSave).toHaveBeenLastCalledWith("original");
   });
+
+  it("cancels only unissued work while preserving an accepted write", async () => {
+    const pending = deferred<void>();
+    const onSave = vi.fn().mockReturnValue(pending.promise);
+    const isEqual = (left: string, right: string) => left === right;
+    const { result } = renderHook(() => useAutoSave({
+      value: "original", savedValue: "original", onSave,
+      isEqual,
+    }));
+    let accepted!: Promise<boolean>;
+    let queued!: Promise<boolean>;
+    act(() => {
+      accepted = result.current.saveNow("accepted");
+      queued = result.current.saveNow("not sent");
+      result.current.cancelPending();
+    });
+    await expect(queued).resolves.toBe(false);
+    await act(async () => pending.resolve());
+    await expect(accepted).resolves.toBe(true);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start queued work after its editor unmounts", async () => {
+    const pending = deferred<void>();
+    const onSave = vi.fn().mockReturnValue(pending.promise);
+    const { result, unmount } = renderHook(() => useAutoSave({
+      value: "original", savedValue: "original", onSave,
+      isEqual: (left, right) => left === right,
+    }));
+    let queued!: Promise<boolean>;
+    act(() => {
+      void result.current.saveNow("accepted");
+      queued = result.current.saveNow("old session draft");
+    });
+    unmount();
+    await act(async () => pending.resolve());
+    await expect(queued).resolves.toBe(false);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
 });
