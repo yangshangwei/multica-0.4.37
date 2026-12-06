@@ -15,3 +15,6 @@ A second search covered dynamic `.help`, `.helpTrigger`, bracket-key references,
 - Scoped ESLint for the two files, using their actual declared dependency package scopes: passed.
 - Scoped diff whitespace check: passed.
 - No browser, database, build or clean-worktree mutation occurred. The parent must rerun both complete Web/Desktop icon-rail cases against the candidate, including coarse-pointer and Chinese sections, after syncing this repair.
+
+## Actual runtime replay
+The full5-case replay passed all3collaboration boundary cases, while the new submenu touch measurement initially sampled the opening scale (41.8px instead of final44px). The test now waits for finite submenu animations before measuring; no size threshold changed. Both complete Web/Desktop rail cases then passed in32.8s on the production clients. Source and artifact fingerprints stayed unchanged during that run; original failure and new result remain in clean dist/qa-v0.9.1/runs/legacy-rail-animation-03.

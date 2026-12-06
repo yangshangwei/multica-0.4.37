@@ -218,6 +218,10 @@ async function expectRailHelp(page: Page, locale: Locale = "en") {
   await expect(tooltip).toBeVisible(); await expect(tooltip).toHaveText("Rail viewer");
   const { account, trigger, menu } = await openHelpMenu(page, { keyboard: true, preserveCollapsed: true });
   await expectWidth(page, 64);
+  // Measure touch targets after the submenu's opening scale reaches its final size.
+  await expect.poll(() => menu.evaluate(element => element.getAnimations({ subtree: true }).filter(animation =>
+    (animation.playState === "running" || animation.pending)
+    && animation.effect?.getComputedTiming().endTime !== Infinity).length)).toBe(0);
   const items = [];
   for (const [index, name] of [text.docs, text.changelog, text.feedback].entries()) {
     if (index > 0) await page.keyboard.press("ArrowDown");
