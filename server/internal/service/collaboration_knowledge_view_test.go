@@ -75,9 +75,17 @@ func TestKnowledgeWithdrawnOrExpiredHistoryRemainsReadableWhenSourceAvailable(t 
 	}
 	p.CandidateID = uuid.NewString()
 	p.RequestID = uuid.NewString()
-	expires := time.Now().Add(2 * time.Second).UTC()
+	expires := knowledgeDBNow(t, f).Add(2 * time.Second).UTC()
 	p.ExpiresAt = &expires
 	if _, err = f.svc.ProposeKnowledge(f.ctx, f.issue.Issue.ID, p); err != nil {
+		t.Fatal(err)
+	}
+	view, err = f.svc.KnowledgeCandidate(f.ctx, util.MustParseUUID(p.CandidateID))
+	if err != nil || view.Candidate.Availability != "available" || !view.Candidate.Capabilities.Approve || view.Candidate.Content == nil || *view.Candidate.Content != p.Content {
+		t.Fatalf("positive setup did not admit readable unexpired knowledge: %+v %v", view, err)
+	}
+	// Admission and approval use PostgreSQL time; view capabilities use host time.
+	if err := knowledgeSleepPastDB(f.ctx, f.pool, expires); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Until(expires) + 10*time.Millisecond)
