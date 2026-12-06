@@ -1375,3 +1375,37 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 如需发布，另行安排远端推送与发布；本次不含真实模型及安装包/升级器验证。
+
+
+## Session 222: Deliver collaboration dispatch split dialog A
+<!-- trellis-session: v=2 fp=822fc9e566670e62 -->
+
+**Date**: 2026-12-06
+**Task**: Deliver collaboration dispatch split dialog A
+**Branch**: `codex/collaboration-dispatch-split-dialog`
+
+### Summary
+
+Implemented approved split layout, progressive optional fields, compact materials and explicit recipient confirmation; independently reviewed and validated using compiled shared components.
+
+### Main Changes
+
+- Fixed authorized title and footer; responsive settings/material panes; all original conversion safeguards retained.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `db33cee873` | feat(collaboration): keep dispatch settings and shared materials easy to review |
+
+### Testing
+
+- [OK] 82 Views/locale tests, 20 Core tests, scoped lint and Views typecheck passed; five compiled browser variants passed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- No implementation work remains. Real backend/native Electron integration can be exercised in the normal release validation.
