@@ -51,8 +51,11 @@ export async function openNewCollaborationIssue(page: Page, options: SidebarOpti
   await navigation.getByRole("button", { name: /^(Start collaboration|发起协作)$/ }).click(options);
 }
 
-export async function openAccountMenu(page: Page, options: SidebarOptions & { keyboard?: boolean } = {}) {
-  const navigation = await openSidebarNavigation(page, options);
+export async function openAccountMenu(page: Page, options: SidebarOptions & { keyboard?: boolean; preserveCollapsed?: boolean } = {}) {
+  const navigation = options.preserveCollapsed
+    ? page.getByRole("navigation", { name: navigationName })
+    : await openSidebarNavigation(page, options);
+  await expect(navigation).toBeVisible({ timeout: options.timeout ?? 15_000 });
   const account = navigation.getByTestId("sidebar-footer-row").getByRole("button")
     .filter({ has: page.locator('[data-slot="avatar"]') });
   await expect(account).toHaveCount(1);
@@ -63,7 +66,7 @@ export async function openAccountMenu(page: Page, options: SidebarOptions & { ke
   return account;
 }
 
-export async function openHelpMenu(page: Page, options: SidebarOptions & { keyboard?: boolean } = {}) {
+export async function openHelpMenu(page: Page, options: SidebarOptions & { keyboard?: boolean; preserveCollapsed?: boolean } = {}) {
   const account = await openAccountMenu(page, options);
   const trigger = page.getByRole("menuitem", { name: /^(Help and feedback|帮助与反馈)$/ });
   if (options.keyboard) {

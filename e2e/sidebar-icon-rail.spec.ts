@@ -8,7 +8,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import { TestApiClient } from "./fixtures";
 import { nativeScreenshot, openDesktop } from "./fixtures/collaboration-native";
 import { iterationOptOut } from "./fixtures/iterations-i1";
-import { openSidebarNavigation } from "./fixtures/sidebar-navigation";
+import { openHelpMenu, openSidebarNavigation } from "./fixtures/sidebar-navigation";
 
 const apiUrl = process.env.COLLABORATION_E2E_API_URL;
 const databaseUrl = process.env.DATABASE_URL;
@@ -21,11 +21,11 @@ type IconGeometry = { name: string; targetWidth: number; targetHeight: number; i
 const copy = {
   en: { navigation: "Application navigation", create: "New Issue", chat: "AI Chat", notifications: "Collaboration notifications",
     myIssues: "My Issues", issues: "Workspace issues", projects: "Projects", agents: "Agents", more: "More navigation",
-    settings: "Settings", help: "Help", switchWorkspace: "Switch workspace", startWork: "Start work", collaboration: "Start collaboration",
+    settings: "Settings", help: "Help", docs: "Docs", changelog: "Changelog", feedback: "Feedback", switchWorkspace: "Switch workspace", startWork: "Start work", collaboration: "Start collaboration",
     current: "Current handling", resources: "Resources & connections", work: "Work", iterations: "Iterations", triage: "Triage" },
   "zh-Hans": { navigation: "应用导航", create: "新建任务", chat: "AI 对话", notifications: "协作通知",
     myIssues: "我的任务", issues: "任务", projects: "项目", agents: "智能体", more: "更多入口",
-    settings: "设置", help: "帮助", switchWorkspace: "切换工作空间", startWork: "开始工作", collaboration: "发起协作",
+    settings: "设置", help: "帮助", docs: "使用文档", changelog: "变更说明", feedback: "意见反馈", switchWorkspace: "切换工作空间", startWork: "开始工作", collaboration: "发起协作",
     current: "当前处理", resources: "资源与连接", work: "工作", iterations: "迭代", triage: "分拣台" },
 } as const;
 
@@ -193,7 +193,6 @@ async function expectCommonEntries(page: Page, workspace: Workspace, locale: Loc
     ...[text.myIssues, text.issues, text.projects, text.agents].map((name) => nav.getByRole("link", { name, exact: true })),
     nav.getByRole("button", { name: text.more, exact: true }),
     nav.getByRole("link", { name: text.settings, exact: true }),
-    nav.getByRole("button", { name: text.help, exact: true }),
     nav.getByRole("button", { name: "Rail viewer", exact: true })];
   const dimensions = [];
   for (const control of controls) dimensions.push(await expectPaintedControl(control));
@@ -203,7 +202,38 @@ async function expectCommonEntries(page: Page, workspace: Workspace, locale: Loc
   await expect(nav.getByRole("link", { name: text.chat, exact: true })).toHaveAccessibleDescription(new RegExp(workspace.name));
   await expect(nav.getByRole("button", { name: text.create, exact: true })).toHaveAccessibleDescription(new RegExp(workspace.name));
   await expect(nav.getByRole("link", { name: text.notifications, exact: true })).toHaveAttribute("href", /\/account\?view=notifications&filter=unread$/);
-  return dimensions;
+  return { controls: dimensions, help: await expectRailHelp(page, locale) };
+}
+
+async function expectRailHelp(page: Page, locale: Locale = "en") {
+  const nav = navigation(page, locale);
+  const text = copy[locale];
+  await expect(nav.getByRole("button", { name: text.help, exact: true })).toHaveCount(0);
+  const avatar = nav.getByRole("button", { name: "Rail viewer", exact: true });
+  const before = await expectPaintedControl(avatar);
+  await avatar.focus();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+  await expect(avatar).toBeFocused();
+  const tooltip = page.locator('[data-slot="tooltip-content"][data-open]').filter({ hasText: "Rail viewer" });
+  await expect(tooltip).toBeVisible(); await expect(tooltip).toHaveText("Rail viewer");
+  const { account, trigger, menu } = await openHelpMenu(page, { keyboard: true, preserveCollapsed: true });
+  await expectWidth(page, 64);
+  const items = [];
+  for (const [index, name] of [text.docs, text.changelog, text.feedback].entries()) {
+    if (index > 0) await page.keyboard.press("ArrowDown");
+    const item = menu.getByRole("menuitem", { name, exact: true });
+    await expect(item).toBeFocused();
+    items.push({ name, geometry: await expectPaintedControl(item) });
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0); await expect(trigger).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await expect(account).toBeFocused(); await expectWidth(page, 64);
+  const after = await expectPaintedControl(account);
+  expect({ x: after.x, y: after.y, width: after.width, height: after.height })
+    .toEqual({ x: before.x, y: before.y, width: before.width, height: before.height });
+  return { before, after, items };
 }
 
 async function coarseRailGeometry(page: Page) {
@@ -212,7 +242,6 @@ async function coarseRailGeometry(page: Page) {
     ...[copy.en.chat, copy.en.notifications, copy.en.myIssues, copy.en.issues, copy.en.projects, copy.en.agents, copy.en.settings]
       .map((name) => nav.getByRole("link", { name, exact: true })),
     nav.getByRole("button", { name: copy.en.more, exact: true }),
-    nav.getByRole("button", { name: copy.en.help, exact: true }),
     nav.getByRole("button", { name: "Rail viewer", exact: true })];
   const targets = [];
   const icons: IconGeometry[] = [];
@@ -233,7 +262,7 @@ async function coarseRailGeometry(page: Page) {
     top: element.scrollTop, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
     overflowY: getComputedStyle(element).overflowY,
   }));
-  return { targets, icons, scroll };
+  return { targets, icons, scroll, help: await expectRailHelp(page) };
 }
 
 async function nativeToolbarGeometry(page: Page) {
