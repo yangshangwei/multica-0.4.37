@@ -1,0 +1,3 @@
+# Design
+
+Use isolated task DBs, production Web, built native renderer, separate legacy/password/admin lanes. Retain initial failures and source hashes. Use existing linux/amd64 offline builder and native Windows acceptance workflow; publish verified installer bytes. Preserve authentication mode and existing config. Compare all migrations with v0.9.0 and verify an isolated upgrade. Commit explicit task changes only, push main after divergence check, tag after acceptance and monitor publication. Package exact release changelog and matching guide copies. Rollback restores DB snapshot plus previous images/config, never implies routine password-to-device auth rollback.

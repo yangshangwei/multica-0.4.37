@@ -11,6 +11,10 @@ on:
         description: Include installed business flows, retained-state upgrade and updater acceptance
         type: boolean
         default: false
+      windows_business_use_previous_release:
+        description: Use previous_tag as the verified business and updater baseline (requires business acceptance)
+        type: boolean
+        default: false
       candidate_version:
         description: Windows acceptance version (optional SemVer; empty keeps the unique RC default)
         type: string
@@ -166,6 +170,7 @@ jobs:
         run: |
           node --test scripts/windows-candidate-version.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Candidate version tests failed' }
+          ./scripts/windows-previous-release.test.ps1
           ./apps/desktop/scripts/accept-windows-installer.test.ps1
           ./apps/desktop/scripts/windows-update-acceptance.test.ps1
           $tokens = $null; $parseErrors = $null
@@ -221,7 +226,7 @@ jobs:
         working-directory: apps/desktop
         run: node scripts/package.mjs --win --x64 --publish never
       - name: Download feature-capable acceptance baseline
-        if: inputs.windows_business_acceptance == true
+        if: inputs.windows_business_acceptance == true && inputs.windows_business_use_previous_release != true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -233,24 +238,28 @@ jobs:
           $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne 'f0b5a5eeded51fa7d1336bd2b46975a0c9ddc6d2292cebba457fd0b6e090fd47') { throw 'Accepted baseline checksum mismatch' }
           'PREVIOUS_VERSION=0.5.2-rc.11.1' >> $env:GITHUB_ENV
+          "PREVIOUS_INSTALLER_PATH=$path" >> $env:GITHUB_ENV
       - name: Download and verify previous Windows installer
-        if: inputs.windows_business_acceptance != true
+        if: inputs.windows_business_acceptance != true || inputs.windows_business_use_previous_release == true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:PREVIOUS_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'previous_tag must be a stable version tag' }
+          if ($env:PREVIOUS_TAG -cnotmatch '\Av(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z') { throw 'previous_tag must be a stable version tag' }
           $version = $env:PREVIOUS_TAG.Substring(1)
-          "PREVIOUS_VERSION=$version" >> $env:GITHUB_ENV
           $name = "multica-desktop-$version-windows-x64.exe"
           $directory = Join-Path $env:RUNNER_TEMP 'multica-previous-installer'
           New-Item -ItemType Directory -Path $directory -Force | Out-Null
           gh release download $env:PREVIOUS_TAG --repo $env:GITHUB_REPOSITORY --pattern $name --pattern "$name.sha256" --dir $directory
           if ($LASTEXITCODE -ne 0) { throw 'Previous installer download failed' }
-          $expected = ((Get-Content -LiteralPath (Join-Path $directory "$name.sha256") -Raw).Trim() -split '\s+')[0]
-          if ($expected -notmatch '^[0-9a-fA-F]{64}$') { throw 'Invalid previous installer checksum' }
-          $actual = (Get-FileHash -LiteralPath (Join-Path $directory $name) -Algorithm SHA256).Hash
+          $checksum = Get-Content -LiteralPath (Join-Path $directory "$name.sha256") -Raw
+          if ($checksum -cnotmatch ('\A(?<hash>[0-9a-fA-F]{64})[ \t]+\*?' + [regex]::Escape($name) + '\r?\n?\z')) { throw 'Invalid previous installer checksum' }
+          $expected = $Matches.hash
+          $path = Join-Path $directory $name
+          $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
           if ($actual -ine $expected) { throw 'Previous installer checksum mismatch' }
+          "PREVIOUS_VERSION=$version" >> $env:GITHUB_ENV
+          "PREVIOUS_INSTALLER_PATH=$path" >> $env:GITHUB_ENV
       - name: Accept Windows installer lifecycle
         shell: pwsh
         working-directory: apps/desktop
@@ -264,15 +273,15 @@ jobs:
           $candidate = @(Get-ChildItem -LiteralPath ./dist -Recurse -File -Filter "multica-desktop-$version-windows-x64.exe")
           if ($candidate.Count -ne 1) { throw 'Expected exactly one candidate installer' }
           $previousVersion = $env:PREVIOUS_VERSION
-          $previous = Join-Path $env:RUNNER_TEMP "multica-previous-installer/multica-desktop-$previousVersion-windows-x64.exe"
+          $previous = $env:PREVIOUS_INSTALLER_PATH
           ./scripts/accept-windows-installer.ps1 -InstallerPath $candidate[0].FullName -ExpectedVersion $version -ReportPath "$env:RUNNER_TEMP/multica-windows-lifecycle.json" -PreviousInstallerPath $previous -PreviousVersion $previousVersion -RequireSigned:([bool]::Parse($env:REQUIRE_SIGNED)) -BusinessAcceptance:([bool]::Parse($env:BUSINESS_ACCEPTANCE))
       - name: Accept installed Windows automatic update
         if: inputs.windows_business_acceptance == true
         shell: pwsh
         timeout-minutes: 15
         run: |
-          $previous = Join-Path $env:RUNNER_TEMP 'multica-previous-installer/multica-desktop-0.5.2-rc.11.1-windows-x64.exe'
-          ./apps/desktop/scripts/windows-update-acceptance.ps1 -PreviousInstallerPath $previous -PreviousVersion '0.5.2-rc.11.1' -CandidateDirectory "$env:GITHUB_WORKSPACE/apps/desktop/dist" -ExpectedVersion $env:MULTICA_DESKTOP_VERSION -StateDirectory "$env:RUNNER_TEMP/multica-update-state" -ReportPath "$env:RUNNER_TEMP/multica-windows-update.json"
+          $previous = $env:PREVIOUS_INSTALLER_PATH
+          ./apps/desktop/scripts/windows-update-acceptance.ps1 -PreviousInstallerPath $previous -PreviousVersion $env:PREVIOUS_VERSION -CandidateDirectory "$env:GITHUB_WORKSPACE/apps/desktop/dist" -ExpectedVersion $env:MULTICA_DESKTOP_VERSION -StateDirectory "$env:RUNNER_TEMP/multica-update-state" -ReportPath "$env:RUNNER_TEMP/multica-windows-update.json"
       - name: Stop isolated Windows business backend
         if: always() && inputs.windows_business_acceptance == true
         shell: pwsh

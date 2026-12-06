@@ -330,18 +330,20 @@ async function chooseTheme(page: Page, value: "light" | "dark" | "system", local
   if (value !== "system") await expect(page.locator("html")).toHaveClass(new RegExp(value));
 }
 
-async function helpSnapshot(page: Page, fromAvatar: boolean) {
-  if (fromAvatar) { await rootMenu(page); await page.getByRole("menuitem", { name: "Help and feedback", exact: true }).click(); }
-  else await navigation(page).getByRole("button", { name: "Help", exact: true }).click();
+async function helpSnapshot(page: Page) {
+  await rootMenu(page);
+  await page.getByRole("menuitem", { name: "Help and feedback", exact: true }).click();
   const feedback = page.getByRole("menuitem", { name: "Feedback", exact: true });
   await expect(feedback).toBeVisible();
   const menu = page.getByRole("menu").filter({ has: feedback });
   const text = (await menu.innerText()).trim();
   await page.keyboard.press("Escape");
-  if (fromAvatar) await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   return text;
 }
+
+test.beforeEach(() => test.skip(process.env.E2E_PASSWORD_AUTH !== "1", "Requires the isolated password API and production Web/native renderer"));
 
 for (const platform of ["Web", "Desktop"] as const) {
   test(`${platform} avatar menu C preserves context, saves current drafts and works without workspaces`, async ({ page: webPage }, info) => {
@@ -488,9 +490,10 @@ for (const platform of ["Web", "Desktop"] as const) {
       await expect(panel(page).getByRole("textbox", { name: "Name", exact: true })).toHaveValue(uncertainName);
       await closePanel(page); await page.unroute("**/api/me", holdUncertain);
 
-      const questionHelp = await helpSnapshot(page, false);
-      expect(questionHelp).toContain("Docs"); expect(questionHelp).toContain("Changelog");
-      expect(await helpSnapshot(page, true)).toBe(questionHelp);
+      await expect(navigation(page).getByRole("button", { name: "Help", exact: true })).toHaveCount(0);
+      const accountHelp = await helpSnapshot(page);
+      expect(accountHelp).toContain("Docs"); expect(accountHelp).toContain("Changelog");
+      expect(accountHelp).toContain("Feedback");
 
       // Leave the active workspace before deleting this journey's only one.
       // Deleting an active workspace intentionally triggers the realtime shell's

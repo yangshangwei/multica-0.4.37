@@ -5,12 +5,12 @@ import { ConversionOptionsSchema, ConversionPreparationSchema, ConversionResultS
 import { CollaborationAttachmentsSchema, parseCollaborationAttachmentCapability } from "../packages/core/collaboration/attachment-schema";
 import { CollaborationCommentsSchema } from "../packages/core/collaboration/content-schema";
 import { dispatchFixture, openDispatchSession, openConversion, prepareMaterials, confirmConversion, captureDispatch, dispatchFailureEvidence,
-  readDispatchIssue, dispatchIssuePath, dispatchAPI, downloadDispatchFile, selectDispatchRecipient, switchDispatchAccount, captureRecoveryLayouts, transferDispatch, createOtherServerActor, pendingDispatchFingerprint, type DispatchSession } from "./fixtures/collaboration-conversion";
+  readDispatchIssue, dispatchIssuePath, dispatchAPI, downloadDispatchFile, selectDispatchRecipient, revealDispatchMaterials, captureDispatchDialogLayouts, switchDispatchAccount, captureRecoveryLayouts, transferDispatch, createOtherServerActor, pendingDispatchFingerprint, type DispatchSession } from "./fixtures/collaboration-conversion";
 import { openJourneyAction, submitJourneyAction, journeyCopy } from "./fixtures/collaboration-detail-journey";
 import { gapWorkflowObservations } from "./fixtures/collaboration-human-workflow";
 import { selectHandoffRecipient } from "./fixtures/collaboration-offline-handoff";
 
-test.skip(process.env.DISPATCH_E2E_DATABASE !== "multica_dispatch_20261204_web_r01", "Requires the explicitly allocated conversion database");
+test.skip(!process.env.DISPATCH_E2E_DATABASE, "Requires an explicitly allocated conversion database and password API");
 test.describe.configure({ mode: "default" });
 test.setTimeout(180_000);
 
@@ -29,6 +29,7 @@ for (const platform of ["web", "desktop"] as const) {
       const dialog = await openConversion(session, f, issue);
       await expect(dialog.getByText("Original context to share", { exact: true })).toBeVisible();
       await expect(dialog.getByText(`Iteration: ${period.name}`, { exact: true })).toBeVisible();
+      await captureDispatchDialogLayouts(session, dialog, info);
       await prepareMaterials(dialog);
       const result = await confirmConversion(session, dialog, f, issue);
       expect(result.after).toMatchObject({ project_id: project.id, current_iteration_id: period.id });
@@ -77,10 +78,19 @@ for (const platform of ["web", "desktop"] as const) {
         const issue = await f.pending(`Triage ${platform} ${withIteration ? "planned" : "unplanned"}`);
         const count = await f.countIssues();
         const dialog = await openConversion(session, f, issue, true);
-        await dialog.getByRole("combobox", { name: "Priority", exact: true }).selectOption("high");
+        await dialog.getByRole("combobox", { name: "Priority", exact: true }).click();
+        await session.page.getByRole("option", { name: "High", exact: true }).click();
+        await expect(dialog.getByRole("combobox", { name: "Priority", exact: true })).toContainText("High");
         await dialog.getByRole("combobox", { name: "Iteration", exact: true }).selectOption(withIteration ? period.id : "");
+        const dates = dialog.locator("details > summary").filter({ hasText: "Dates and labels" });
+        await dates.click();
         await dialog.getByLabel("Start date", { exact: true }).fill("2026-12-04");
         await dialog.getByLabel("Due date", { exact: true }).fill("2026-12-18");
+        await dates.click();
+        await expect(dialog.getByLabel("Start date", { exact: true })).toBeHidden();
+        await dates.click();
+        await expect(dialog.getByLabel("Start date", { exact: true })).toHaveValue("2026-12-04");
+        await expect(dialog.getByLabel("Due date", { exact: true })).toHaveValue("2026-12-18");
         await selectDispatchRecipient(session.page, dialog, { id: recipient.id, name: recipient.name });
         await prepareMaterials(dialog);
         const result = await confirmConversion(session, dialog, f, issue);
@@ -226,7 +236,9 @@ for (const platform of ["web", "desktop"] as const) {
       const uploaded = await uploadedResponse.json();
       let session = await openDispatchSession(browser, f, platform); sessions.push(session);
       let dialog = await openConversion(session, f, issue);
+      await revealDispatchMaterials(dialog, "Historical comments");
       await expect(dialog.getByText("Original historical comment with author preserved", { exact: true })).toBeVisible();
+      await revealDispatchMaterials(dialog, "Attachments");
       await expect(dialog.getByText(filename, { exact: true })).toBeVisible();
       await selectDispatchRecipient(session.page, dialog, { id: recipient.id, name: recipient.name });
       await prepareMaterials(dialog);

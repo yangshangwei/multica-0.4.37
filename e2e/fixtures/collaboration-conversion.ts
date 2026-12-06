@@ -12,6 +12,7 @@ import type { DetailJourneySession } from "./collaboration-detail-journey";
 import { iterationDateRange } from "./iterations-i1";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
+import { assertDispatchAllocation, dispatchOtherOrigin } from "./collaboration-conversion-allocation";
 
 export const dispatchAPI = process.env.COLLABORATION_E2E_API_URL!;
 export const dispatchIssuePath = (id: string) => `/api/collaboration/issues/${id}`;
@@ -36,13 +37,11 @@ async function createActor(role: string) {
 export type DispatchActor = Awaited<ReturnType<typeof createActor>>;
 
 export async function dispatchFixture() {
-  if (process.env.DISPATCH_E2E_DATABASE !== "multica_dispatch_20261204_web_r01") throw new Error("Requires the explicitly allocated conversion database");
-  const configured = new URL(process.env.DATABASE_URL!);
-  expect(configured.pathname.slice(1)).toBe(process.env.DISPATCH_E2E_DATABASE);
+  const expectedDatabase = assertDispatchAllocation(process.env);
   const db = new pg.Client(process.env.DATABASE_URL);
   await db.connect();
-  expect((await db.query("SELECT current_database() AS name")).rows[0].name).toBe(process.env.DISPATCH_E2E_DATABASE);
   try {
+    expect((await db.query("SELECT current_database() AS name")).rows[0].name).toBe(expectedDatabase);
     const actor = await createActor("reviewer");
     const workspace = await actor.api.ensureWorkspace(`Dispatch ${randomUUID().slice(0, 8)}`, `dispatch-${randomUUID().slice(0, 12)}`);
     actor.api.setWorkspaceSlug(""); actor.api.setWorkspaceId(workspace.id);
@@ -145,7 +144,8 @@ export async function openConversion(session: DispatchSession, f: DispatchFixtur
     await session.page.getByRole("menuitem", { name: "Convert and dispatch", exact: true }).click();
   }
   const dialog = session.page.getByRole("dialog", { name: "Dispatch as collaboration", exact: true });
-  await expect(dialog.getByText(f.workspace.name, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
+  await expect(dialog.getByText(`${f.workspace.name} · Original author:`, { exact: false })).toBeVisible();
   return dialog;
 }
 
@@ -165,7 +165,61 @@ export async function prepareMaterials(dialog: Locator) {
     if ("preparation_state" in result && result.preparation_state === "ready") break;
   }
   await expect(confirm).toBeEnabled();
+  await expect(confirm).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Confirm and dispatch", exact: true })).toBeDisabled();
   await confirm.check();
+  await expect(dialog.getByRole("button", { name: "Confirm and dispatch", exact: true })).toBeEnabled();
+}
+
+export async function revealDispatchMaterials(dialog: Locator, name: "Historical comments" | "Attachments") {
+  const summary = dialog.locator("details > summary").filter({ hasText: name });
+  await expect(summary).toBeVisible();
+  const section = summary.locator("..");
+  if (await section.getAttribute("open") === null) await summary.click();
+  await expect(section).toHaveAttribute("open", "");
+  return section;
+}
+
+export async function captureDispatchDialogLayouts(session: DispatchSession, dialog: Locator, info: TestInfo) {
+  const page = session.page;
+  const original = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const nativeWindow = session.native ? await session.native.app.browserWindow(page) : null;
+  try {
+    for (const [name, width, height] of [["wide", 1280, 900], ["narrow", 430, 850]] as const) {
+      if (nativeWindow) await nativeWindow.evaluate((window, size) => window.setContentSize(size.width, size.height), { width, height });
+      else await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+      const settings = dialog.getByRole("region", { name: "Collaboration settings", exact: true });
+      const materials = dialog.getByRole("region", { name: "Shared materials", exact: true });
+      await expect(settings).toBeVisible(); await expect(materials).toBeVisible();
+      const geometry = await dialog.evaluate(element => {
+        const box = (node: Element) => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
+        return { dialog: box(element), settings: box(element.querySelector('[aria-label="Collaboration settings"]')!),
+          materials: box(element.querySelector('[aria-label="Shared materials"]')!), viewport: { width: innerWidth, height: innerHeight } };
+      });
+      expect(geometry.dialog.x).toBeGreaterThanOrEqual(0);
+      expect(geometry.dialog.y).toBeGreaterThanOrEqual(0);
+      expect(geometry.dialog.right).toBeLessThanOrEqual(width + 1);
+      expect(geometry.dialog.bottom).toBeLessThanOrEqual(height + 1);
+      if (name === "wide") {
+        expect(Math.abs(geometry.settings.y - geometry.materials.y)).toBeLessThan(2);
+        expect(geometry.materials.x).toBeGreaterThanOrEqual(geometry.settings.right - 1);
+      } else {
+        expect(Math.abs(geometry.settings.x - geometry.materials.x)).toBeLessThan(2);
+        expect(geometry.materials.y).toBeGreaterThanOrEqual(geometry.settings.bottom - 1);
+      }
+      const prepare = dialog.getByRole("button", { name: "Prepare shared materials", exact: true });
+      await expect(prepare).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 1 });
+      await materials.getByText("Kept private", { exact: true }).scrollIntoViewIfNeeded();
+      await expect(prepare).toBeInViewport({ ratio: 1 });
+      writeFileSync(info.outputPath(`${session.platform}-split-dialog-${name}-geometry.json`), JSON.stringify(geometry, null, 2));
+      await captureDispatch(session, info, `${session.platform}-split-dialog-${name}`);
+    }
+  } finally {
+    if (nativeWindow) { await nativeWindow.evaluate((window, size) => window.setContentSize(size.width, size.height), original); await nativeWindow.dispose(); }
+    else await page.setViewportSize(original);
+  }
 }
 
 export async function confirmConversion(session: DispatchSession, dialog: Locator, f: DispatchFixture, issue: DispatchIssue) {
@@ -314,7 +368,7 @@ export async function transferDispatch(session: DispatchSession, id: string, tar
 }
 
 export async function createOtherServerActor() {
-  const origin = "http://127.0.0.1:18381";
+  const origin = dispatchOtherOrigin(process.env);
   const username = `dispatch_b_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
   const password = `Local-${randomUUID()}-9a!`;
   const name = "Dispatch other server";

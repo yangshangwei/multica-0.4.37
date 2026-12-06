@@ -81,3 +81,15 @@ narrow stack, long titles, both locales/themes, reachable fixed footer and
 retained hidden portals. A design HTML prototype or jsdom cannot prove these
 geometries. Transport fixtures may prove component behavior but must be reported
 separately from real backend and native Electron integration.
+
+
+### Explicit conversion E2E allocation
+
+The password journey requires `DISPATCH_E2E_DATABASE=TASK_DATABASE_NAME`, a
+`multica_dispatch_*` or `multica_personal_work_*` database and the same database
+in a loopback PostgreSQL URL. Reject connection overrides and prove
+`SELECT current_database()` before writes. The native Server-switch case also
+requires `DISPATCH_E2E_OTHER_API_URL`, a distinct owned loopback API origin with
+no credentials/path/query. Never reuse a historical database or hardcoded port.
+`collaboration-conversion-allocation.node-test.mjs` owns admission and ordering
+cases; actual Web/Electron journeys own layout, consent, recovery and submission.

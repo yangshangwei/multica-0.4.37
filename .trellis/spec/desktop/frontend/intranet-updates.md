@@ -107,16 +107,25 @@ same value for installed-version checks. Keep the candidate numeric version abov
 the selected stable upgrade baseline. Do not publish a release tag merely to make
 an acceptance build newer. Preserve prerelease channel metadata with its artifacts.
 
-### Installed collaboration candidate
+### Stable Windows business upgrade baseline
 
-The separate `windows_collaboration_acceptance` smoke input defaults false and
-selects the Windows x64 lifecycle job. Run the existing packaged Main collaboration
-journey only on candidate upgrade/reinstall, never on the historical baseline.
-The task server, production Web and native Host fixture use the same source SHA;
-record installed EXE/ASAR/bundled CLI and fake Host binary hashes. Require a
-non-skipped, non-retried actual journey, including Stop, app restart, retained
-pause and explicit Resume. Do not infer native success from Node path/configuration
-tests, test enumeration or Windows cross-compilation.
+1. Scope: native lifecycle/business/updater acceptance in `desktop-smoke.yml`.
+2. Inputs: `windows_acceptance=true`, `windows_business_acceptance=true`,
+   `windows_business_use_previous_release=true`, `previous_tag=vX.Y.Z` and
+   explicit `candidate_version`. The removed `windows_collaboration_acceptance`
+   input is not supported.
+3. Contract: the opt-in uses a same-repository stable EXE plus SHA-256 sidecar;
+   `PREVIOUS_INSTALLER_PATH` and `PREVIOUS_VERSION` feed both lifecycle and updater.
+   False preserves the historical feature baseline for existing callers.
+4. Errors: malformed tags, checksum/filename mismatch and changed installer bytes
+   fail before publishing those environment values or running the installer.
+5. Cases: business plus stable opt-in uses previous_tag; ordinary lifecycle uses
+   previous_tag; business without opt-in retains the historical pinned baseline.
+6. Tests: Node workflow contracts and `scripts/windows-previous-release.test.ps1`
+   execute validation with good/bad fixtures. Actual native retained-state and
+   updater runs remain mandatory; source assertions cannot establish acceptance.
+7. Wrong: pass previous_tag with only business=true and claim that baseline ran.
+   Correct: select the stable option and verify both reports identify its bytes.
 
 Native installed fixtures use an explicit fresh acceptance home, platform-correct
 package paths and actual OS/architecture metadata. An exceptional shutdown can

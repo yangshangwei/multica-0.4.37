@@ -150,11 +150,26 @@ upgrade baseline. The workflow still uses `--publish never`; download
 `windows-x64-accepted-candidate` and `windows-x64-acceptance-evidence`, inspect the
 reports, and publish those exact verified bytes rather than rebuilding them.
 
-Business acceptance retains the checksum-pinned, feature-capable
-`0.5.2-rc.11.1` baseline from run `36996436086`. The `previous_tag` input applies
-only when business acceptance is disabled. Replacing this baseline requires
-proving that the replacement creates the password, managed-identity and retained
-business state used by these tests; a newer version number alone is insufficient.
+Business acceptance defaults to the checksum-pinned, feature-capable
+`0.5.2-rc.11.1` baseline from run `36996436086`. To exercise a specific stable
+release instead, set `windows_business_use_previous_release=true` together with
+`windows_business_acceptance=true` and `previous_tag`. For example:
+
+```bash
+gh workflow run desktop-smoke.yml --ref <reviewed-candidate-branch> \
+  --repo yangshangwei/multica-0.4.37 \
+  -f windows_acceptance=true -f windows_business_acceptance=true \
+  -f windows_business_use_previous_release=true \
+  -f candidate_version=0.9.1 -f previous_tag=v0.9.0
+```
+
+The stable baseline must have an exact versioned Windows x64 installer and its
+`.sha256` sidecar in this repository's release. The workflow validates the tag,
+checksum filename and bytes before sharing one installer path/version with both
+lifecycle and automatic-update acceptance. The actual baseline journey must
+create password, managed-identity and retained business state successfully;
+choosing a newer version does not prove capability. Without this explicit option,
+`previous_tag` continues to apply only when business acceptance is disabled.
 `require_signed=true` additionally requires valid Windows signatures; the default
 unsigned build does not prove signing or SmartScreen trust.
 

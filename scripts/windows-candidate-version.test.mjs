@@ -62,3 +62,26 @@ test("packaging, installed lifecycle and updater acceptance use the same validat
   assert.match(step("Accept installed Windows automatic update"), /-ExpectedVersion \$env:MULTICA_DESKTOP_VERSION/);
   assert.match(step("Validate acceptance scripts"), /node --test scripts\/windows-candidate-version\.test\.mjs/);
 });
+
+test("stable business upgrade is opt-in and shares the verified baseline with the updater", () => {
+  const inputs = workflow.split("\npermissions:")[0];
+  assert.match(inputs, /      windows_business_use_previous_release:\n(?: {8}[^\n]*\n)* {8}type: boolean\n {8}default: false\n/);
+  const historical = step("Download feature-capable acceptance baseline");
+  const stable = step("Download and verify previous Windows installer");
+  assert.match(historical, /if: inputs\.windows_business_acceptance == true && inputs\.windows_business_use_previous_release != true/);
+  assert.match(stable, /if: inputs\.windows_business_acceptance != true \|\| inputs\.windows_business_use_previous_release == true/);
+  assert.match(historical, /f0b5a5eeded51fa7d1336bd2b46975a0c9ddc6d2292cebba457fd0b6e090fd47/);
+  for (const download of [historical, stable]) {
+    const identity = download.indexOf('PREVIOUS_INSTALLER_PATH=$path');
+    assert.ok(identity > download.indexOf("checksum mismatch"), "Publish baseline only after checksum verification");
+    assert.ok(identity > 0);
+  }
+  for (const name of ["Accept Windows installer lifecycle", "Accept installed Windows automatic update"]) {
+    const body = step(name);
+    assert.match(body, /\$previous = \$env:PREVIOUS_INSTALLER_PATH/);
+    assert.match(body, /-PreviousInstallerPath \$previous/);
+    assert.match(body, /\$env:PREVIOUS_VERSION/);
+    assert.doesNotMatch(body, /0\.5\.2-rc\.11\.1/);
+  }
+  assert.match(step("Validate acceptance scripts"), /\.\/scripts\/windows-previous-release\.test\.ps1/);
+});
