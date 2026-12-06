@@ -8,7 +8,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@multica/ui/lib/utils";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { AppLink, useNavigation, currentPath } from "../navigation";
-import { HelpLauncher } from "./help-launcher";
 import { SidebarAccountMenu } from "./sidebar-account-menu";
 import { PersonalSettingsPanel, type PersonalSettingsSection } from "./personal-settings-panel";
 import { NavigationGroup, useNavigationGroupDisclosure } from "./sidebar-navigation-group";
@@ -573,7 +572,6 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
-          <HelpLauncher versionSlot={versionSlot} tooltip={iconCollapsed} onFeedback={openFeedback} lifecycleKey={`${fullPath}:${scope.apiScope}:${scope.userId}`} />
           <SidebarAccountMenu preferences={preferences} triggerRef={accountTrigger} versionSlot={versionSlot}
             appearanceAvailable={personalAppearanceSlot != null} onOpenSettings={openPersonalSettings} onFeedback={openFeedback} returnFocus={personalReturnFocus}
             onEditNavigation={() => { if (accountTrigger.current) openEditor(accountTrigger.current); }} />
