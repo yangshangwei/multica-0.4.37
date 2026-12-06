@@ -123,3 +123,76 @@ test("upload reload rejects invalid issue data before its heading assertion", as
   await assert.rejects(run(), /invalid issue schema/);
   assert.deepEqual(events, ["observe", "reload"]);
 });
+
+// Execute each real asynchronous response selector. The owning schema suites
+// cover wire fields; these probes cover which failures may be treated as aborts
+// and whether unrelated/stale reads can satisfy post-write readiness.
+function refreshSelector(filename, functionName) {
+  const text = readFileSync(new URL(filename, import.meta.url), "utf8");
+  const sourceFile = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const owner = sourceFile.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === functionName);
+  assert(owner, `Missing owning function ${functionName}`);
+  const selectors = [];
+  const visit = node => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.text === "waitForResponse" && ts.isArrowFunction(node.arguments[0])
+      && node.arguments[0].getText(sourceFile).includes("response.body()")) selectors.push(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  };
+  visit(owner);
+  assert.equal(selectors.length, 1, `${functionName} must have one body-aware refresh selector`);
+  const js = ts.transpileModule(`exports.match = ${selectors[0].getText(sourceFile)};`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const exports = {};
+  const baseline = { id: "fixture-issue", collaboration_revision: "7" };
+  const schema = { parse(value) {
+    if (typeof value?.id !== "string" || !/^[0-9]+$/.test(value.collaboration_revision)) throw new TypeError("invalid issue schema");
+    return value;
+  } };
+  compileFunction(js, ["exports", "CollaborationIssueSchema", "issuePath", "baseline", "fixture", "opened", "submittedAt", "forwardedAt"])(
+    exports, schema, id => `/api/collaboration/issues/${id}`, baseline, { issueId: baseline.id }, { baseline }, 1000, 1000);
+  return exports.match;
+}
+
+function refreshResponse({ method = "GET", pathname = path, status = 200, startTime = 1001,
+  value = { id: "fixture-issue", collaboration_revision: "8" }, bytes, bodyError, failure = null } = {}) {
+  let bodyReads = 0;
+  const request = { method: () => method, timing: () => ({ startTime }), failure: () => failure };
+  return { request: () => request, url: () => `http://localhost${pathname}`, status: () => status,
+    body: async () => { bodyReads++; if (bodyError) throw bodyError; return bytes ?? Buffer.from(JSON.stringify(value)); },
+    reads: () => bodyReads };
+}
+
+for (const [label, filename, owner] of [
+  ["detail action", "./collaboration-detail-journey.ts", "submitJourneyAction"],
+  ["information action", "./collaboration-information-recovery.ts", "submitForm"],
+]) {
+  const match = refreshSelector(filename, owner);
+  test(`${label} refresh accepts only a newer current-issue read started after submission`, async () => {
+    for (const options of [{ method: "POST" }, { pathname: path + "/activity" }, { status: 403 }, { startTime: 999 }]) {
+      const response = refreshResponse(options);
+      assert.equal(await match(response), false);
+      assert.equal(response.reads(), 0);
+    }
+    for (const value of [{ id: "another-issue", collaboration_revision: "8" },
+      { id: "fixture-issue", collaboration_revision: "7" }, { id: "fixture-issue", collaboration_revision: "6" }]) {
+      assert.equal(await match(refreshResponse({ value })), false);
+    }
+    assert.equal(await match(refreshResponse()), true);
+  });
+
+  test(`${label} refresh ignores only a proven body transport abort`, async () => {
+    assert.equal(await match(refreshResponse({ bodyError: new Error("body unavailable"), failure: { errorText: "net::ERR_ABORTED" } })), false);
+    await assert.rejects(match(refreshResponse({ bodyError: new Error("unknown body failure") })), /unknown body failure/);
+    await assert.rejects(match(refreshResponse({ bodyError: new Error("connection failed"), failure: { errorText: "net::ERR_CONNECTION_RESET" } })), /connection failed/);
+  });
+
+  test(`${label} refresh keeps malformed JSON fatal despite a later abort`, async () => {
+    await assert.rejects(match(refreshResponse({ bytes: Buffer.from("{"), failure: { errorText: "net::ERR_ABORTED" } })), SyntaxError);
+  });
+
+  test(`${label} refresh keeps schema errors fatal despite a later abort`, async () => {
+    await assert.rejects(match(refreshResponse({ value: { id: "fixture-issue" }, failure: { errorText: "net::ERR_ABORTED" } })), /invalid issue schema/);
+  });
+}

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
+import { openHelpMenu } from "./fixtures/sidebar-navigation";
 
 // Desktop uses a memory router. The persisted active session is its exact
 // destination; window.location remains the renderer URL throughout navigation.
@@ -80,11 +81,7 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
     }, token);
     await page.reload({ waitUntil: "domcontentloaded" });
 
-    const help = page.getByRole("button", { name: "帮助", exact: true });
-    await expect(help).toBeVisible({ timeout: 45_000 });
-    await help.press("ArrowDown");
-    const menu = page.getByRole("menu");
-    await expect(menu).toBeVisible();
+    const { account, menu } = await openHelpMenu(page, { keyboard: true, timeout: 45_000 });
     await expect(menu.getByRole("menuitem", { name: "使用文档", exact: true })).toBeFocused();
     for (const name of ["变更说明", "意见反馈", "桌面端版本 0.4.40-test"]) {
       await page.keyboard.press("ArrowDown");
@@ -101,7 +98,7 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
     await expect(page.getByRole("tabpanel").getByRole("heading", { name: "更新", exact: true })).toBeVisible();
     await expect(page.getByRole("tabpanel").getByText("v0.4.40-test", { exact: true })).toBeVisible();
     await expect(menu).toHaveCount(0);
-    await expect(help).toHaveAttribute("aria-expanded", "false");
+    await expect(account).toHaveAttribute("aria-expanded", "false");
 
     const navigation = page.getByRole("tablist");
     for (const group of ["个人设置", "工作空间管理", "任务配置", "连接与扩展"]) {

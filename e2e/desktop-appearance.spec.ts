@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { _electron as electron, test, expect, type ElectronApplication, type Page } from "@playwright/test";
 import { p1DB, p1Authenticate } from "./fixtures/project-p1";
+import { openHelpMenu, openSidebarNavigation } from "./fixtures/sidebar-navigation";
 
 type AppearanceWindow = Window & typeof globalThis & { desktopAPI: { appearance: AppearanceAPI; openIssueWindow(request: IssueWindowRequest): Promise<void> }; __appearanceFirstFrame?: { skin?: string; dark: boolean; background: string } };
 
@@ -69,7 +70,7 @@ test("desktop skin matrix, independent modes, persisted native windows and real 
     page.on("pageerror", (error) => errors.push(error.message));
     await p1Authenticate(page, fixture.api, "zh-Hans");
     await page.reload();
-    await expect(page.getByRole("button", { name: "帮助", exact: true })).toBeVisible({ timeout: 45000 });
+    await openSidebarNavigation(page, { timeout: 45_000 });
     const capture = async (target: Page, name: string) => {
       await target.evaluate(() => document.fonts.ready);
       const path = info.outputPath(`${name}.png`); await target.screenshot({ path, animations: "disabled", scale: "css" });
@@ -120,8 +121,9 @@ test("desktop skin matrix, independent modes, persisted native windows and real 
     await capture(detail, "paper-light-independent-detail");
     await detail.evaluate(async () => { await (window as AppearanceWindow).desktopAPI.appearance.set({ skin: "nord", colorMode: "dark" }); });
     await expect(page.locator("html")).toHaveAttribute("data-desktop-skin", "nord");
-    await page.getByRole("button", { name: "帮助", exact: true }).click();
-    await capture(page, "nord-dark-menu"); await page.keyboard.press("Escape");
+    await openHelpMenu(page);
+    await capture(page, "nord-dark-menu");
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
     // Existing keyboard command opens real settings; navigation is retained.
     await (await app.browserWindow(page)).evaluate((window) => window.focus());
     await page.getByRole("link", { name: "设置", exact: true }).and(page.locator('[data-sidebar="menu-button"]')).click();

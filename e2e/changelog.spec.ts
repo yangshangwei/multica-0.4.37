@@ -1,14 +1,17 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { TestApiClient } from "./fixtures";
+import { openHelpMenu } from "./fixtures/sidebar-navigation";
 
 const root = resolve(import.meta.dirname, "..");
 const fixtureApi = process.env.CHANGELOG_E2E_API_URL;
 const fixtureFeed = process.env.CHANGELOG_E2E_FEED;
 const artifactDir = resolve(root, ".omx/state/desktop-changelog");
+
+test.beforeEach(() => { mkdirSync(artifactDir, { recursive: true }); });
 
 // This relay sends requests to the actual isolated Go server. It changes no
 // response data and lets acceptance reuse the running web renderer without
@@ -46,8 +49,7 @@ async function openAuthenticated(page: Page, api: TestApiClient, slug: string) {
     localStorage.setItem("multica:chat:isOpen", "false");
   }, token);
   await page.goto(`/${slug}/issues`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: "帮助", exact: true })).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("button", { name: "帮助", exact: true }).click();
+  await openHelpMenu(page, { timeout: 45_000 });
   await page.getByRole("menuitem", { name: "变更说明", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${slug}/changelog$`), { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "变更说明", exact: true })).toBeVisible();
