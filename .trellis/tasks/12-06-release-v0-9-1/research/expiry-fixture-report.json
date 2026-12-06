@@ -1,0 +1,107 @@
+{
+  "scope": "short-lived test setup clock alignment; production unchanged",
+  "worktree": "/Users/artisan/.codex/worktrees/release-091-service-fix/multica-0.4.37",
+  "database": "multica_release_091_expiry_diagnostic_1796576368767",
+  "handler_source_unchanged": true,
+  "handler_repeats": [
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/authorization",
+      "Action": "pass",
+      "Elapsed": 2.22
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/consumer",
+      "Action": "pass",
+      "Elapsed": 2.11
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry",
+      "Action": "pass",
+      "Elapsed": 4.33
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/authorization",
+      "Action": "pass",
+      "Elapsed": 2.17
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/consumer",
+      "Action": "pass",
+      "Elapsed": 2.12
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry",
+      "Action": "pass",
+      "Elapsed": 4.29
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/authorization",
+      "Action": "pass",
+      "Elapsed": 2.12
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry/consumer",
+      "Action": "pass",
+      "Elapsed": 2.13
+    },
+    {
+      "Test": "TestDeliveryCompletionAuthorizationTerminalInsertRechecksExpiry",
+      "Action": "pass",
+      "Elapsed": 4.24
+    }
+  ],
+  "service_phase_observations": [
+    "collaboration_knowledge_view_test.go:80: [expiry-diagnostic] phase=before_propose database_clock=2026-12-06T17:05:56.709823Z host_clock=2026-12-06T17:05:56.712242Z expiry=2026-12-06T17:05:58.709823Z",
+    "collaboration_knowledge_view_test.go:84: [expiry-diagnostic] phase=proposal_returned host_clock=2026-12-06T17:05:56.719323Z",
+    "collaboration_knowledge_view_test.go:86: [expiry-diagnostic] phase=initial_view host_clock=2026-12-06T17:05:56.725216Z stored_proposed_at=2026-12-06T17:05:56.715491Z stored_expiry=2026-12-06 17:05:58.709823 +0000 UTC",
+    "collaboration_knowledge_view_test.go:95: [expiry-diagnostic] phase=both_clocks_past_expiry database_clock=2026-12-07T01:05:58.7747+08:00 host_clock=2026-12-06T17:05:58.777477Z",
+    "collaboration_knowledge_view_test.go:80: [expiry-diagnostic] phase=before_propose database_clock=2026-12-06T17:05:58.964061Z host_clock=2026-12-06T17:05:58.966469Z expiry=2026-12-06T17:06:00.964061Z",
+    "collaboration_knowledge_view_test.go:84: [expiry-diagnostic] phase=proposal_returned host_clock=2026-12-06T17:05:58.975335Z",
+    "collaboration_knowledge_view_test.go:86: [expiry-diagnostic] phase=initial_view host_clock=2026-12-06T17:05:58.980995Z stored_proposed_at=2026-12-06T17:05:58.971326Z stored_expiry=2026-12-06 17:06:00.964061 +0000 UTC",
+    "collaboration_knowledge_view_test.go:95: [expiry-diagnostic] phase=both_clocks_past_expiry database_clock=2026-12-07T01:06:01.019564+08:00 host_clock=2026-12-06T17:06:01.022123Z",
+    "collaboration_knowledge_view_test.go:80: [expiry-diagnostic] phase=before_propose database_clock=2026-12-06T17:06:01.19127Z host_clock=2026-12-06T17:06:01.193675Z expiry=2026-12-06T17:06:03.19127Z",
+    "collaboration_knowledge_view_test.go:84: [expiry-diagnostic] phase=proposal_returned host_clock=2026-12-06T17:06:01.201262Z",
+    "collaboration_knowledge_view_test.go:86: [expiry-diagnostic] phase=initial_view host_clock=2026-12-06T17:06:01.208376Z stored_proposed_at=2026-12-06T17:06:01.197028Z stored_expiry=2026-12-06 17:06:03.19127 +0000 UTC",
+    "collaboration_knowledge_view_test.go:95: [expiry-diagnostic] phase=both_clocks_past_expiry database_clock=2026-12-07T01:06:03.247024+08:00 host_clock=2026-12-06T17:06:03.249847Z"
+  ],
+  "handler_exit": 0,
+  "service_diagnostic_exit": 0,
+  "service_final_source_sha256": "11e76bd7503a792086e5e7ffc7f91994e01f8c2332a03101273e613be1bfea9e",
+  "production_diff_files": [
+    "server/internal/service/collaboration_knowledge_view_test.go"
+  ],
+  "raw_logs_private": "/private/tmp/multica-release-091-expiry-diagnostic-20261206T170120Z",
+  "service_final": {
+    "command": [
+      "bash",
+      "/Users/artisan/.codex/worktrees/release-091-service-fix/multica-0.4.37/scripts/go-test-with-agent-cli-guard.sh",
+      "--",
+      "/Users/artisan/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.11.darwin-arm64/bin/go",
+      "test",
+      "-race",
+      "-count=1",
+      "-p",
+      "1",
+      "-parallel",
+      "1",
+      "-timeout=5m",
+      "-json",
+      "./internal/service",
+      "-run",
+      "^TestKnowledgeWithdrawnOrExpiredHistoryRemainsReadableWhenSourceAvailable$"
+    ],
+    "exit": 0,
+    "seconds": 36.542
+  },
+  "service_final_events": [
+    {
+      "Test": "TestKnowledgeWithdrawnOrExpiredHistoryRemainsReadableWhenSourceAvailable",
+      "Action": "pass",
+      "Elapsed": 2.38
+    },
+    {
+      "Action": "pass",
+      "Elapsed": 4.541
+    }
+  ]
+}

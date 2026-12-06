@@ -743,3 +743,10 @@ that exact runtime before invoking the five payload/ordering cases and restores
 the earlier timestamp afterward. This makes the long-suite failure reproducible
 without waiting150seconds; the owning handler package still needs a fresh-DB
 full race replay after such a fixture repair.
+
+Knowledge-history expiry fixtures derive the existing two-second TTL from
+`knowledgeDBNow`, prove the admitted candidate is readable and approvable, then
+wait with `knowledgeSleepPastDB` and the host clock before asserting expired
+history. A failed positive setup is not expiry-boundary coverage. After reducing
+verification contention, replay actual short-TTL terminal-insert tests unchanged;
+never rewrite immutable expiry or relax production admission to fix a test.
