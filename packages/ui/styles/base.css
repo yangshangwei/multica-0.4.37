@@ -46,6 +46,10 @@
     height: calc(100dvh - 2rem) !important;
     max-height: calc(100dvh - 2rem) !important;
     min-height: 0 !important;
+    /* CSS optimization can fold translate:none into transform:none. Reset
+     * Tailwind's independent centering offsets so either output stays put. */
+    --tw-translate-x: 0px !important;
+    --tw-translate-y: 0px !important;
     translate: none !important;
     transform: none !important;
   }
