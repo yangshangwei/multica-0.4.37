@@ -316,7 +316,13 @@ test("Gap 7: hidden manager actions POSTed by the wrong role are refused and cha
     await pages.handler!.page.getByRole("button", { name: "Use my Agent", exact: true }).click();
     const personalDialog = pages.handler!.page.getByRole("dialog", { name: "Create my development issue", exact: true });
     await expect(personalDialog).toBeVisible();
-    await expect(personalDialog.getByText("No available workspaces. You can still deliver manually.", { exact: true })).toBeVisible();
+    await personalDialog.getByRole("button", { name: "Target workspace", exact: true }).click();
+    const workspaceOptions = pages.handler!.page.getByRole("listbox", { name: "Target workspace", exact: true });
+    await expect(workspaceOptions.getByText("No available workspaces. You can still deliver manually.", { exact: true })).toBeVisible();
+    await expect(workspaceOptions.getByRole("option")).toHaveCount(0);
+    await pages.handler!.page.keyboard.press("Escape");
+    await expect(workspaceOptions).toHaveCount(0);
+    await expect(personalDialog).toBeVisible();
     await expect(personalDialog.getByRole("button", { name: "Create and open", exact: true })).toHaveCount(0);
     await personalDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(await businessState(creator, issueId)).toEqual(personalBefore);
