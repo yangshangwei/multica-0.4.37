@@ -37,9 +37,8 @@ export const SQUAD_SORT_DEFAULT_DIRECTION: Record<
 // are always visible.
 export type SquadColumnKey = "members" | "creator" | "created";
 
-/** Provenance is opt-in so the default view emphasizes the working roster.
- * Existing persisted column preferences remain unchanged. */
-export const SQUAD_DEFAULT_HIDDEN_COLUMNS: SquadColumnKey[] = ["creator", "created"];
+/** Show roster and provenance columns by default. */
+export const SQUAD_DEFAULT_HIDDEN_COLUMNS: SquadColumnKey[] = [];
 
 /** Multi-select filters — the categorical columns (leader, creator). Empty
  *  array per dimension = inactive. */
@@ -125,6 +124,21 @@ export const useSquadsViewStore = create<SquadsViewState>()(
     }),
     {
       name: "multica_squads_view",
+      version: 1,
+      migrate: (persisted, version) => {
+        const p = persisted as Partial<SquadsViewState> | undefined;
+        // Only the previous default pair adopts the new default. Preserve
+        // other saved choices, and never reinterpret choices saved in v1.
+        if (
+          version === 0 &&
+          p?.hiddenColumns?.length === 2 &&
+          p.hiddenColumns.includes("creator") &&
+          p.hiddenColumns.includes("created")
+        ) {
+          return { ...p, hiddenColumns: SQUAD_DEFAULT_HIDDEN_COLUMNS } as SquadsViewState;
+        }
+        return persisted as SquadsViewState;
+      },
       storage: createJSONStorage(() =>
         createWorkspaceAwareStorage(defaultStorage),
       ),
@@ -143,6 +157,7 @@ export const useSquadsViewStore = create<SquadsViewState>()(
         const p = persisted as Partial<SquadsViewState>;
         return {
           ...current,
+          ...DEFAULTS,
           ...p,
           filters: { ...EMPTY_SQUAD_FILTERS, ...(p.filters ?? {}) },
         };

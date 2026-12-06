@@ -42,13 +42,13 @@ test("squad discovery keeps keyboard navigation, saved choices and project setup
 
     await page.getByRole("button", { name: "Display", exact: true }).click();
     const creatorColumn = page.getByRole("switch", { name: "Created by", exact: true });
-    await expect(creatorColumn).not.toBeChecked();
-    await expect(page.getByRole("switch", { name: "Created", exact: true })).not.toBeChecked();
+    await expect(creatorColumn).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Created", exact: true })).toBeChecked();
     await creatorColumn.click();
     await page.keyboard.press("Escape");
     await page.reload();
     await page.getByRole("button", { name: "Display", exact: true }).click();
-    await expect(page.getByRole("switch", { name: "Created by", exact: true })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Created by", exact: true })).not.toBeChecked();
     await page.keyboard.press("Escape");
 
     const squadLink = page.getByRole("link", { name: squad.name, exact: true });
