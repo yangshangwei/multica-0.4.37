@@ -1,7 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { ApiClient, setApiInstance } from "../api";
+import { getCurrentSlug, getCurrentWsId, setCurrentWorkspace } from "../platform/workspace-storage";
 import type { Agent, Workspace } from "../types";
-import { agentListOptions, workspaceBySlugOptions } from "./queries";
+import { agentListOptions, squadListOptions, workspaceBySlugOptions } from "./queries";
 
 function makeWorkspace(slug: string): Workspace {
   return {
@@ -73,4 +76,61 @@ it("does not crash assignment discovery polling on malformed agent collections",
   for (const data of [null, {}, "invalid", [null]]) {
     expect(interval({ state: { data } } as never)).toBe(false);
   }
+});
+
+describe("cross-workspace discovery transport", () => {
+  const targetId = "00000000-0000-4000-8000-000000000003";
+  const clients: QueryClient[] = [];
+  const catalogs = [
+    { name: "agents", options: agentListOptions },
+    { name: "squads", options: squadListOptions },
+  ];
+  afterEach(() => {
+    for (const client of clients.splice(0)) client.clear();
+    setCurrentWorkspace(null, null);
+    vi.unstubAllGlobals();
+  });
+  function client() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(queryClient);
+    setApiInstance(new ApiClient("https://server.example"));
+    return queryClient;
+  }
+
+  it.each(catalogs)("loads cold $name in target B with ambient A or no ambient workspace", async ({ name, options }) => {
+    for (const ambientSlug of ["source-a", null]) {
+      setCurrentWorkspace(ambientSlug, ambientSlug ? "source-a-id" : null);
+      const fetcher = vi.fn().mockResolvedValue(new Response("[]"));
+      vi.stubGlobal("fetch", fetcher);
+      await client().fetchQuery<unknown>({ queryKey: options(targetId).queryKey, queryFn: options(targetId).queryFn });
+      expect(fetcher).toHaveBeenCalledOnce();
+      const [url, init] = fetcher.mock.calls[0]!;
+      expect(new URL(url).pathname).toBe(`/api/${name}`);
+      expect(new Headers(init.headers).get("X-Workspace-ID")).toBe(targetId);
+      expect(new Headers(init.headers).get("X-Workspace-Slug")).toBe("");
+      expect(getCurrentSlug()).toBe(ambientSlug);
+      expect(getCurrentWsId()).toBe(ambientSlug ? "source-a-id" : null);
+    }
+  });
+
+  it.each(catalogs)("cancels the actual $name request and retains other workspace data on denial", async ({ options }) => {
+    const fetcher = vi.fn().mockImplementation(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetcher);
+    const queryClient = client();
+    const target = options(targetId);
+    const result = queryClient.fetchQuery<unknown>({ queryKey: target.queryKey, queryFn: target.queryFn }).catch(() => undefined);
+    const signal = fetcher.mock.calls[0]?.[1].signal;
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal.aborted).toBe(false);
+    await queryClient.cancelQueries({ queryKey: target.queryKey, exact: true });
+    expect(signal.aborted).toBe(true);
+    await result;
+
+    fetcher.mockResolvedValue(new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 }));
+    queryClient.setQueryData(target.queryKey, []);
+    queryClient.setQueryData(options("source-a-id").queryKey, []);
+    await expect(queryClient.fetchQuery<unknown>({ queryKey: target.queryKey, queryFn: target.queryFn, staleTime: 0 })).rejects.toMatchObject({ status: 403 });
+    expect(queryClient.getQueryData(target.queryKey)).toBeUndefined();
+    expect(queryClient.getQueryData(options("source-a-id").queryKey)).toEqual([]);
+  });
 });

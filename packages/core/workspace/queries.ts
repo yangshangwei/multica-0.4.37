@@ -54,8 +54,8 @@ export function memberListOptions(wsId: string) {
 }
 
 export function agentListOptions(wsId: string) {
-  const queryFn = withQueryAccessBoundary(() =>
-    api.listAgents({ workspace_id: wsId, include_archived: true }),
+  const queryFn = withQueryAccessBoundary(({ signal }) =>
+    api.listAgents({ workspace_id: wsId, include_archived: true }, { workspaceId: wsId, signal }),
   );
   return queryOptions({
     queryKey: workspaceKeys.agents(wsId),
@@ -110,7 +110,7 @@ export function cacheAgentResponse(
 export function squadListOptions(wsId: string) {
   return queryOptions<Squad[]>({
     queryKey: workspaceKeys.squads(wsId),
-    queryFn: withQueryAccessBoundary(() => api.listSquads()),
+    queryFn: withQueryAccessBoundary(({ signal }) => api.listSquads({ workspaceId: wsId, signal })),
     enabled: !!wsId,
   });
 }

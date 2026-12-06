@@ -34,6 +34,37 @@ Forward results are `create`, `available` (with navigation IDs) or `unavailable`
 
 Core owns identity/server scoped query keys and retained request snapshots. Mapping existence alone never proves a particular request's input was accepted. Preserve exact request recovery even when a refreshed mapping is available. Unknown outcomes keep their original request ID and text. Confirmed stale authority can release the request only after exact recovery is absent and current authorized state is `create`.
 
+The shared creation form uses a searchable workspace picker and places the full
+initial-status directory beside the individual Agent picker. Workspace identity
+is its UUID; names and slugs are search/display values. Preserve per-workspace
+title, description, Agent and status drafts. A deliberate workspace change
+remounts that workspace's fields and returns keyboard focus to the replacement
+workspace trigger. Search, selection and preview never create an issue.
+
+Status, Agent and squad directory queries must pass the target `workspaceId` and
+AbortSignal through the API's `workspaceRequestInit`. A workspace-bearing Query
+key or query parameter alone is insufficient: the server resolves an ambient
+workspace slug before the query parameter. Explicit requests clear that slug;
+never change the global route workspace mirror to make this account form work.
+
+Only this confirmation form opts into `previewIssueTrigger`'s
+`requireValidResult`. Its schema requires a nonnegative integer count equal to
+the trigger-array length, validates any blocked entries and accepts additive
+fields. New-issue trigger entries may have an empty issue ID. A malformed result
+or a single creation containing both blocked and triggered entries is an error,
+not a zero-trigger confirmation. Other preview consumers retain their existing
+compatible parsing. Loading/refetch/error and unconfirmed current selections
+disable both the button and the create handler; retrying the preview only reads.
+
+An empty/compatible-fallback status directory still offers existing built-in
+options, subject to strict preview confirmation. Preserve an unresolved custom
+key and offer refresh/reselection; do not silently choose Todo or assert deletion.
+An explicitly archived entry is unavailable. Custom names and category-based
+descriptions come from the target catalog. Backlog means no trigger from this
+creation; Todo means ordinary rule-dependent triggering, not immediate running.
+Other status outcomes come from the server preview. Unknown blocked reasons use
+generic copy without exposing their technical code or inventing a creation ban.
+
 Transfers carry selected plain text and explicit ordinary links, never source comment IDs, private attachment references or executable mentions. Recipient drafts must be reviewed before append; reads and refresh never send. Save appended content and its transfer ID in the same destination storage write before retiring the proposal. Reopening after a failure between those writes must not duplicate text. Recheck persisted destination drafts after preview; another tab's changes require renewed confirmation. Return proposals identify the actual decision using submission ID plus event sequence.
 
 ## 4. Validation and error matrix

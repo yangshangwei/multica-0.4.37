@@ -1180,6 +1180,17 @@ export const IssueTriggerPreviewSchema = z.object({
   total_count: z.number().default(0),
 }).loose();
 
+/** Confirmation surfaces must distinguish an invalid response from no triggers. */
+export const ConfirmedIssueTriggerPreviewSchema = z.object({
+  // Creation previews have no persisted issue ID yet; the empty string is valid.
+  triggers: z.array(IssueTriggerPreviewItemSchema),
+  total_count: z.number().int().nonnegative(),
+  blocked: z.array(IssueTriggerBlockedItemSchema).optional(),
+}).loose().refine((preview) => preview.total_count === preview.triggers.length, {
+  message: "Preview count must match its triggers",
+  path: ["total_count"],
+});
+
 // Metadata is primitive-only by API/DB contract. Stay lenient on shape:
 // unknown keys land as `unknown` to a caller, but the field itself defaults
 // to {} so consumers never need to nil-guard `issue.metadata`.

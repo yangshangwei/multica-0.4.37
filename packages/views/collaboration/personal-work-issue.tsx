@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@multica/core/api";
 import { personalWorkIssueOptions, preparePersonalWorkCreation, executePersonalWorkCreation, personalWorkPlainText, preparePersonalWorkTransfer, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, personalWorkDraftRevision, subscribePersonalWorkDrafts, isCollaborationScopeCurrent, type PersonalWorkCreationDraft, type PersonalWorkIssue, type PersonalWorkForm, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
-import { workspaceListOptions, agentListOptions, memberListOptions } from "@multica/core/workspace/queries";
+import { workspaceListOptions, agentListOptions, memberListOptions, squadListOptions } from "@multica/core/workspace/queries";
 import { useIssueDraftStore } from "@multica/core/issues/stores/draft-store";
 import { isAgentRuntimeBound } from "@multica/core/agents";
 import { canAssignAgentToIssue } from "@multica/core/permissions";
@@ -14,9 +14,15 @@ import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { ArrowUpRight } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@multica/ui/components/ui/select";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
+import { StatusIcon } from "../issues/components/status-icon";
+import { useStatusLabel } from "../issues/utils/status-label";
+import { useStatusOptions, type StatusOption } from "../issues/utils/status-options";
+import { PersonalWorkWorkspacePicker } from "./personal-work-workspace-picker";
 import { StatusPicker } from "../issues/components/pickers/status-picker";
+import { QuickCreateActorPicker } from "../modals/quick-create-actor-picker";
+import { ActorAvatar } from "../common/actor-avatar";
 import { useNavigation } from "../navigation";
 import { useT } from "../i18n";
 
@@ -72,28 +78,54 @@ function PersonalWorkCreation({ scope, issue, close, navigate, onConflict }: { s
   const { t } = useT("collaboration");
   const workspaces = useQuery(workspaceListOptions());
   const [workspaceId, setWorkspaceId] = useState("");
-  const workspace = workspaces.data?.find((item) => item.id === workspaceId);
+  const [creating, setCreating] = useState(false);
+  const restoreWorkspaceFocus = useRef(false);
+  const workspaceTriggerRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node && restoreWorkspaceFocus.current) {
+      restoreWorkspaceFocus.current = false;
+      node.focus();
+    }
+  }, []);
+  const accessDenied = workspaces.error instanceof ApiError && (workspaces.error.status === 401 || workspaces.error.status === 403);
+  const workspace = accessDenied ? undefined : workspaces.data?.find((item) => item.id === workspaceId);
   useSyncExternalStore(subscribePersonalWorkDrafts, personalWorkDraftRevision, () => 0);
   const draftScope = { server: scope.server, userId: scope.userId, issueId: issue.id };
   let pending: PersonalWorkCreationDraft[] = [];
   let storageFailed = false;
   try { pending = readPersonalWorkCreations(draftScope); } catch { storageFailed = true; }
-  return <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
-    <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.title)}</DialogTitle>
-    <div className="shrink-0 space-y-4">
+  const locked = creating || pending.length > 0 || storageFailed;
+  const workspaceFields = <>
     {storageFailed && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
     {pending.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.workspace)}
-      <Select value={workspaceId} onValueChange={(value) => setWorkspaceId(value ?? "")} disabled={pending.length > 0 || storageFailed} items={(workspaces.data ?? []).map((item) => ({ value: item.id, label: item.name }))}>
-        <SelectTrigger aria-label={t(($) => $.personalWork.workspace)}><SelectValue placeholder={t(($) => $.personalWork.chooseWorkspace)} /></SelectTrigger>
-        <SelectContent>{workspaces.data?.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
-      </Select>
-    </label>
-    {workspaces.error && <p role="alert">{t(($) => $.personalWork.failed)} <Button variant="link" onClick={() => void workspaces.refetch()}>{t(($) => $.personalWork.refresh)}</Button></p>}
-    {workspaces.isSuccess && workspaces.data.length === 0 && <p role="status">{t(($) => $.personalWork.noWorkspace)}</p>}
-    </div>
-    {workspace ? <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} workspace={workspace} locked={pending.length > 0 || storageFailed} navigate={navigate} onConflict={onConflict} onCancel={close} /></WorkspaceSlugProvider>
-      : <Button variant="outline" onClick={close}>{t(($) => $.personalWork.cancel)}</Button>}
+    <PersonalWorkWorkspacePicker
+      workspaces={accessDenied ? [] : workspaces.data ?? []}
+      selectedId={workspaceId}
+      triggerRef={workspaceTriggerRef}
+      onSelect={(value) => {
+        if (locked) return;
+        restoreWorkspaceFocus.current = value !== workspaceId;
+        setWorkspaceId(value);
+      }}
+      disabled={locked}
+      pending={workspaces.isPending}
+      error={workspaces.isError}
+      hasData={!accessDenied && workspaces.data !== undefined}
+      onRetry={() => { void workspaces.refetch(); }}
+    />
+  </>;
+  return <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-3xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
+    <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.title)}</DialogTitle>
+    {workspace ? <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} workspace={workspace} workspaceFields={workspaceFields} locked={locked} onBusyChange={setCreating} navigate={navigate} onConflict={onConflict} onCancel={close} /></WorkspaceSlugProvider>
+      : <>
+        <div className="-m-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1">
+          {workspaceFields}
+          <section className="space-y-1 text-caption" aria-label={t(($) => $.personalWork.previewTitle)}>
+            <h3 className="text-body font-medium">{t(($) => $.personalWork.previewTitle)}</h3>
+            <p role="status" className="text-muted-foreground">{t(($) => $.personalWork.previewNotReady)}</p>
+          </section>
+        </div>
+        <div className="flex shrink-0 justify-end border-t border-border pt-4"><Button variant="outline" className="min-h-11" onClick={close}>{t(($) => $.personalWork.cancel)}</Button></div>
+      </>}
   </DialogContent>;
 }
 
@@ -109,11 +141,17 @@ function PersonalWorkRecovery({ scope, draft, navigate }: { scope: Collaboration
   return <div className="space-y-2"><p role="status">{t(($) => $.personalWork.unknown)}</p><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void run(true)}>{t(($) => $.personalWork.recover)}</Button><Button variant="outline" disabled={busy} onClick={() => void run(false)}>{t(($) => $.personalWork.retry)}</Button></div>{failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}</div>;
 }
 
-function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; workspace: Workspace; locked: boolean; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
+function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, locked, onBusyChange, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; workspace: Workspace; workspaceFields: ReactNode; locked: boolean; onBusyChange: (busy: boolean) => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
   const { t } = useT("collaboration");
+  const agentValueId = useId();
+  const statusValueId = useId();
   const client = useQueryClient();
   const agents = useQuery(agentListOptions(workspace.id));
   const members = useQuery(memberListOptions(workspace.id));
+  const squads = useQuery(squadListOptions(workspace.id));
+  const statuses = useIssueStatuses(workspace.id);
+  const statusOptions = useStatusOptions(workspace.id);
+  const statusLabel = useStatusLabel(workspace.id);
   const role = members.data?.find((member) => member.user_id === scope.userId)?.role ?? null;
   const callable = (agents.data ?? []).filter((agent) => !agent.archived_at && isAgentRuntimeBound(agent) && canAssignAgentToIssue(agent, { userId: scope.userId, role }).allowed);
   const [storageError, setStorageError] = useState(false);
@@ -125,17 +163,33 @@ function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate,
   });
   useEffect(() => { useIssueDraftStore.getState().beginIsolatedDraft(); return () => useIssueDraftStore.getState().endIsolatedDraft(); }, []);
   const [busy, setBusy] = useState(false);
+  const [actorOpen, setActorOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
   const sending = useRef(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const frozen = locked || busy;
+  if (frozen && actorOpen) setActorOpen(false);
+  if (frozen && statusOpen) setStatusOpen(false);
   const selectedAgent = callable.find((agent) => agent.id === form.agentId);
-  const preview = useQuery({ queryKey: ["personal-work-preview", scope.apiScope, scope.userId, workspace.id, form.agentId, form.status], queryFn: ({ signal }) => api.previewIssueTrigger({ isCreate: true, assigneeType: "agent", assigneeId: form.agentId, status: form.status }, { workspaceId: workspace.id, signal }), enabled: Boolean(selectedAgent), retry: false });
+  const selectedStatus = statuses.entryOf(form.status);
+  const statusArchived = Boolean(selectedStatus?.archived_at);
+  const statusReady = statuses.isLoaded && !statuses.isError && !statusArchived && statusOptions.some((option) => option.key === form.status);
+  const ready = Boolean(selectedAgent) && members.data !== undefined && statusReady;
+  const preview = useQuery({
+    queryKey: ["personal-work-preview", scope.apiScope, scope.userId, workspace.id, form.agentId, form.status],
+    queryFn: ({ signal }) => api.previewIssueTrigger({ isCreate: true, assigneeType: "agent", assigneeId: form.agentId, status: form.status }, { workspaceId: workspace.id, signal, requireValidResult: true }),
+    enabled: ready,
+    retry: false,
+  });
+  const disabled = frozen || storageError || !ready || !form.title.trim() || !preview.data || Boolean(preview.error) || preview.isFetching;
   function update(patch: Partial<PersonalWorkForm>) {
+    if (frozen) return;
     const next = { ...form, ...patch }; setForm(next); setErrorCode(null);
     try { savePersonalWorkForm(next); setStorageError(false); } catch { setStorageError(true); }
   }
   async function create(allowDuplicate = false) {
-    if (sending.current || locked || !selectedAgent) return;
-    sending.current = true; setBusy(true); setErrorCode(null);
+    if (sending.current || disabled || !selectedAgent || !isCollaborationScopeCurrent(scope)) return;
+    sending.current = true; setBusy(true); onBusyChange(true); setErrorCode(null);
     try {
       const draft = preparePersonalWorkCreation(scope, issue, { target_workspace_id: workspace.id, agent_id: selectedAgent.id, title: form.title, description: form.description, status: form.status, priority: form.priority, allow_duplicate: allowDuplicate });
       const result = await executePersonalWorkCreation(client, scope, draft);
@@ -144,25 +198,94 @@ function PersonalWorkCreationFields({ scope, issue, workspace, locked, navigate,
       const code = error instanceof ApiError && error.body && typeof error.body === "object" && "code" in error.body ? String(error.body.code) : "unknown";
       setErrorCode(code);
       if (code === "work_issue_exists") { onConflict(); void client.invalidateQueries({ queryKey: personalWorkIssueOptions(client, scope, issue.id).queryKey }); }
-    } finally { sending.current = false; setBusy(false); }
+    } finally { sending.current = false; setBusy(false); onBusyChange(false); }
   }
-  const disabled = busy || locked || storageError || !selectedAgent || !form.title.trim() || !preview.data || Boolean(preview.error) || preview.isFetching;
+  function describeStatus(option: StatusOption): string {
+    switch (option.category) {
+      case "backlog": return t(($) => $.personalWork.statusDescriptions.backlog);
+      case "todo": return t(($) => $.personalWork.statusDescriptions.todo);
+      case "in_progress": return t(($) => $.personalWork.statusDescriptions.in_progress);
+      case "in_review": return t(($) => $.personalWork.statusDescriptions.in_review);
+      case "done": return t(($) => $.personalWork.statusDescriptions.done);
+      case "blocked": return t(($) => $.personalWork.statusDescriptions.blocked);
+      case "cancelled": return t(($) => $.personalWork.statusDescriptions.cancelled);
+      default: return t(($) => $.personalWork.statusDescriptions.other);
+    }
+  }
+  const statusMessage = statuses.isError ? t(($) => $.personalWork.statusFailed)
+    : !statuses.isLoaded ? t(($) => $.personalWork.statusLoading)
+      : statusArchived ? t(($) => $.personalWork.statusUnavailable)
+        : !statusReady ? t(($) => $.personalWork.statusUnconfirmed)
+          : statuses.statuses.length === 0 ? t(($) => $.personalWork.statusFallback) : null;
+  const previewMessage = !selectedAgent || members.data === undefined ? t(($) => $.personalWork.previewNotReady)
+    : !statusReady ? t(($) => $.personalWork.previewNotReadyStatus)
+      : preview.isFetching || preview.isPending ? t(($) => $.personalWork.previewLoading)
+        : preview.error || !preview.data ? t(($) => $.personalWork.previewFailed)
+          : preview.data.blocked?.length ? t(($) => $.personalWork.previewBlocked)
+            : preview.data.total_count > 0 ? t(($) => $.personalWork.willRun) : t(($) => $.personalWork.parked);
+  const previewFailed = ready && !preview.isFetching && Boolean(preview.error);
+  const willTrigger = ready && !preview.isFetching && !preview.error && (preview.data?.total_count ?? 0) > 0;
   return <div className="flex min-h-0 flex-1 flex-col gap-4">
     <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-1">
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.agent)}<Select value={selectedAgent?.id ?? ""} onValueChange={(value) => update({ agentId: value ?? "" })} disabled={locked || busy} items={callable.map((agent) => ({ value: agent.id, label: agent.name }))}><SelectTrigger aria-label={t(($) => $.personalWork.agent)}><SelectValue placeholder={t(($) => $.personalWork.chooseAgent)} /></SelectTrigger><SelectContent>{callable.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>)}</SelectContent></Select></label>
-    {agents.isSuccess && members.isSuccess && callable.length === 0 && <p role="status">{t(($) => $.personalWork.noAgent)}</p>}
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.issueTitle)}<Input aria-label={t(($) => $.personalWork.issueTitle)} disabled={locked || busy} value={form.title} onChange={(event) => update({ title: event.target.value })} /></label>
-    <label className="block space-y-2 text-body">{t(($) => $.personalWork.requirements)}<Textarea aria-label={t(($) => $.personalWork.requirements)} disabled={locked || busy} value={form.description} onChange={(event) => update({ description: event.target.value })} className="min-h-60 group-data-[maximized=true]/popup:min-h-[45dvh]" /></label>
-    <div className={locked || busy ? "pointer-events-none opacity-60" : ""}><StatusPicker status={form.status} onUpdate={(patch) => { if (!locked && !busy && patch.status) update({ status: patch.status }); }} /></div>
-    <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.audience, { workspace: workspace.name })}</p>
-    {selectedAgent && <p role="status" className="text-caption text-muted-foreground">{preview.isFetching ? t(($) => $.personalWork.previewLoading) : preview.error ? t(($) => $.personalWork.previewFailed) : preview.data ? preview.data.total_count > 0 ? t(($) => $.personalWork.willRun) : t(($) => $.personalWork.parked) : ""}</p>}
-    {(preview.error || agents.error || members.error) && <Button variant="outline" onClick={() => { void preview.refetch(); void agents.refetch(); void members.refetch(); }}>{t(($) => $.personalWork.refresh)}</Button>}
-    {storageError && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
-    {errorCode && <p role="alert">{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
+      {workspaceFields}
+      <div className="space-y-2">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-2 text-body">
+            <span className="block">{t(($) => $.personalWork.agent)}</span>
+            <QuickCreateActorPicker
+              actor={selectedAgent ? { type: "agent", id: selectedAgent.id } : null}
+              visibleAgents={callable}
+              visibleSquads={(squads.data ?? []).filter((squad) => !squad.archived_at)}
+              agentsOnly hint={null} favoriteActors={[]} recentActors={[]} preferencesReady={false}
+              open={actorOpen && !frozen}
+              onOpenChange={(open) => { if (!frozen) setActorOpen(open); }}
+              onPick={(actor) => { if (!frozen && actor.type === "agent" && callable.some((agent) => agent.id === actor.id)) update({ agentId: actor.id }); }}
+              triggerRender={<Button variant="outline" disabled={frozen} aria-label={t(($) => $.personalWork.agent)} aria-describedby={agentValueId} className="min-h-11 w-full min-w-0 justify-start" />}
+              trigger={<>
+                {selectedAgent && <ActorAvatar actorType="agent" actorId={selectedAgent.id} size="sm" profileLink={false} />}
+                <span id={agentValueId} className="min-w-0 flex-1 truncate text-left">{selectedAgent?.name ?? t(($) => $.personalWork.chooseAgent)}</span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              </>}
+              agentState={{ pending: agents.isPending || members.isPending, error: agents.isError || members.isError, hasData: agents.data !== undefined && members.data !== undefined, onRetry: () => { void agents.refetch(); void members.refetch(); } }}
+              squadState={{ pending: squads.isPending, error: squads.isError, hasData: squads.data !== undefined, onRetry: () => { void squads.refetch(); } }}
+            />
+          </div>
+          <div className="min-w-0 space-y-2 text-body">
+            <span className="block">{t(($) => $.personalWork.initialStatus)}</span>
+            <StatusPicker status={form.status} open={statusOpen && !frozen} onOpenChange={(open) => { if (!frozen) setStatusOpen(open); }} align="start"
+              onUpdate={(patch) => { if (!frozen && patch.status) update({ status: patch.status }); }}
+              getOptionDescription={describeStatus}
+              triggerRender={<Button variant="outline" disabled={frozen} aria-label={t(($) => $.personalWork.initialStatus)} aria-describedby={statusValueId} className="min-h-11 w-full min-w-0 justify-start" />}
+              trigger={<>
+                <StatusIcon status={form.status} category={statuses.categoryOf(form.status)} color={statuses.colorOf(form.status)} className="size-4 shrink-0" />
+                <span id={statusValueId} className="min-w-0 flex-1 truncate text-left">{statusLabel(form.status)}</span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              </>}
+            />
+          </div>
+        </div>
+        <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.statusHint)}</p>
+        {statusMessage && <div className="space-y-1 text-caption">
+          <p role={statuses.isError || statusArchived || (statuses.isLoaded && !statusReady) ? "alert" : "status"} className="text-muted-foreground">{statusMessage}</p>
+          {statuses.isLoaded || statuses.isError ? <Button variant="outline" className="min-h-11" disabled={frozen} onClick={statuses.retry}>{t(($) => $.personalWork.retryStatuses)}</Button> : null}
+        </div>}
+      </div>
+      {agents.isSuccess && members.isSuccess && callable.length === 0 && <p role="status">{t(($) => $.personalWork.noAgent)}</p>}
+      <label className="block space-y-2 text-body">{t(($) => $.personalWork.issueTitle)}<Input aria-label={t(($) => $.personalWork.issueTitle)} disabled={frozen} value={form.title} onChange={(event) => update({ title: event.target.value })} /></label>
+      <label className="block space-y-2 text-body">{t(($) => $.personalWork.requirements)}<Textarea aria-label={t(($) => $.personalWork.requirements)} disabled={frozen} value={form.description} onChange={(event) => update({ description: event.target.value })} className="min-h-36 group-data-[maximized=true]/popup:min-h-[45dvh]" /></label>
+      <section className="space-y-2 rounded-lg bg-muted/40 p-3 text-caption" aria-label={t(($) => $.personalWork.previewTitle)}>
+        <h3 className="text-body font-medium">{t(($) => $.personalWork.previewTitle)}</h3>
+        <p role={previewFailed ? "alert" : "status"} className={previewFailed ? "text-destructive" : "text-muted-foreground"}>{previewMessage}</p>
+        {willTrigger && <p className="text-muted-foreground">{t(($) => $.personalWork.previewTiming)}</p>}
+        {previewFailed && <Button variant="outline" className="min-h-11" disabled={frozen} onClick={() => void preview.refetch()}>{t(($) => $.personalWork.retryPreview)}</Button>}
+      </section>
+      {storageError && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
+      {errorCode && <p role="alert">{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
     </div>
-    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border pt-4">
-      <Button variant="outline" onClick={onCancel}>{t(($) => $.personalWork.cancel)}</Button>
-      <Button disabled={disabled} onClick={() => void create(errorCode === "active_duplicate_issue")}>{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.confirmDuplicate) : t(($) => $.personalWork.create)}</Button>
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+      <p className="min-w-0 basis-full text-caption text-muted-foreground [overflow-wrap:anywhere] sm:flex-1 sm:basis-0">{t(($) => $.personalWork.audience, { workspace: workspace.name })}</p>
+      <Button variant="outline" className="min-h-11" onClick={onCancel}>{t(($) => $.personalWork.cancel)}</Button>
+      <Button className="min-h-11" disabled={disabled} onClick={() => void create(errorCode === "active_duplicate_issue")}>{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.confirmDuplicate) : t(($) => $.personalWork.create)}</Button>
     </div>
   </div>;
 }

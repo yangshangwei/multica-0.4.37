@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { collaborationIssueFixture } from "../collaboration/test-fixtures";
 import { PersonalWorkCreationInputSchema, PersonalWorkSourceSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
@@ -75,4 +75,77 @@ it("refuses a write when credentials change during capability read", async () =>
   api.setToken("another-identity"); finish(json({ ...collaborationIssueFixture, personal_work_issue_version: 1 }));
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   expect(fetcher).toHaveBeenCalledOnce();
+});
+
+describe("confirmed creation previews", () => {
+  const params = { isCreate: true, assigneeType: "agent" as const, assigneeId: id(6), status: "todo" };
+  const options = { workspaceId: id(3), requireValidResult: true };
+  const trigger = { issue_id: "", agent_id: id(6), source: "assignment", handoff_supported: false };
+  const blocked = { issue_id: id(4), reason_code: "future_reason" };
+
+  it.each([
+    ["empty object", {}],
+    ["null", null],
+    ["missing count", { triggers: [] }],
+    ["missing triggers", { total_count: 0 }],
+    ["negative count", { triggers: [], total_count: -1 }],
+    ["fractional count", { triggers: [trigger], total_count: 1.5 }],
+    ["string count", { triggers: [], total_count: "0" }],
+    ["null count", { triggers: [], total_count: null }],
+    ["count exceeds length", { triggers: [], total_count: 1 }],
+    ["count below length", { triggers: [trigger], total_count: 0 }],
+    ["invalid collection", { triggers: {}, total_count: 0 }],
+    ["null collection", { triggers: null, total_count: 0 }],
+    ["invalid trigger", { triggers: [{}], total_count: 1 }],
+    ["invalid trigger issue id", { triggers: [{ ...trigger, issue_id: 3 }], total_count: 1 }],
+    ["invalid blocked collection", { triggers: [], total_count: 0, blocked: {} }],
+    ["invalid blocked reason", { triggers: [], total_count: 0, blocked: [{ ...blocked, reason_code: 3 }] }],
+    ["missing blocked identity", { triggers: [], total_count: 0, blocked: [{ reason_code: "future_reason" }] }],
+    ["contradictory single creation", { triggers: [trigger], total_count: 1, blocked: [blocked] }],
+  ])("rejects %s rather than confirming zero execution", async (_name, response) => {
+    const fetcher = vi.fn().mockResolvedValue(json(response));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(new ApiClient("https://server.example").previewIssueTrigger(params, options)).rejects.toThrow(/preview/i);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { triggers: [], total_count: 0 },
+    { triggers: [trigger], total_count: 1 },
+    { triggers: [{ ...trigger, future_field: true }], total_count: 1, future_metadata: {} },
+    { triggers: [], total_count: 0, blocked: [{ ...blocked, future_detail: "kept" }] },
+  ])("accepts a complete preview without requiring a saved issue UUID", async (response) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(response)));
+    expect(await new ApiClient("https://server.example").previewIssueTrigger(params, options)).toEqual(response);
+  });
+
+  it.each([{}, null, { triggers: "invalid" }])("preserves the legacy fallback without confirmation mode", async (response) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(response)));
+    expect(await new ApiClient("https://server.example").previewIssueTrigger(params)).toMatchObject({ triggers: [], total_count: 0 });
+  });
+
+  it("keeps valid mixed batch results outside the single-creation contract", async () => {
+    const response = { triggers: [trigger], total_count: 1, blocked: [blocked] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(response)));
+    expect(await new ApiClient("https://server.example").previewIssueTrigger({ issueIds: [id(4), id(7)] }, options)).toEqual(response);
+  });
+
+  it("propagates HTTP failure instead of confirming zero execution", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ error: "Unavailable" }, 503)));
+    await expect(new ApiClient("https://server.example").previewIssueTrigger(params, options)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("forwards cancellation and only sends server preview fields", async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn().mockResolvedValue(json({ triggers: [], total_count: 0 }));
+    vi.stubGlobal("fetch", fetcher);
+    await new ApiClient("https://server.example").previewIssueTrigger(params, { ...options, signal: controller.signal });
+    const init = fetcher.mock.calls[0]?.[1];
+    expect(JSON.parse(init.body)).toEqual({ is_create: true, assignee_type: "agent", assignee_id: id(6), status: "todo" });
+    expect(new Headers(init.headers).get("X-Workspace-ID")).toBe(id(3));
+    expect(new Headers(init.headers).get("X-Workspace-Slug")).toBe("");
+    expect(init.signal.aborted).toBe(false);
+    controller.abort();
+    expect(init.signal.aborted).toBe(true);
+  });
 });

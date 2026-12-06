@@ -390,6 +390,7 @@ import {
   CommentsListSchema,
   CommentTriggerPreviewSchema,
   IssueTriggerPreviewSchema,
+  ConfirmedIssueTriggerPreviewSchema,
   AgentRuntimeListSchema,
   CloudRuntimeNodeListSchema,
   CloudRuntimeNodeSchema,
@@ -3536,7 +3537,7 @@ export class ApiClient {
    *  (create / single assign / single status / batch). Returns the runs that
    *  would start; no side effect. The four entry points consult this instead
    *  of re-implementing the rule (MUL-3375). */
-  async previewIssueTrigger(params: IssueTriggerPreviewParams, options?: { workspaceId: string; signal?: AbortSignal }): Promise<IssueTriggerPreview> {
+  async previewIssueTrigger(params: IssueTriggerPreviewParams, options?: { workspaceId: string; signal?: AbortSignal; requireValidResult?: boolean }): Promise<IssueTriggerPreview> {
     const raw = await this.fetch<unknown>("/api/issues/preview-trigger", {
       ...(options ? workspaceRequestInit(options) : {}),
       method: "POST",
@@ -3548,6 +3549,17 @@ export class ApiClient {
         ...(params.status ? { status: params.status } : {}),
       }),
     });
+    if (options?.requireValidResult) {
+      const preview = parseWithFallback<IssueTriggerPreview | null>(raw, ConfirmedIssueTriggerPreviewSchema, null, {
+        endpoint: "POST /api/issues/preview-trigger",
+      });
+      // A single creation cannot both trigger and be blocked. Batch previews may
+      // legitimately contain different outcomes, so keep their existing scope.
+      if (!preview || (params.isCreate && preview.triggers.length > 0 && (preview.blocked?.length ?? 0) > 0)) {
+        throw new Error("Issue trigger preview could not be confirmed");
+      }
+      return preview;
+    }
     return parseWithFallback(raw, IssueTriggerPreviewSchema, { triggers: [], total_count: 0 }, {
       endpoint: "POST /api/issues/preview-trigger",
     });
@@ -6400,9 +6412,9 @@ export class ApiClient {
 
   // Issue status catalog (MUL-6243). Reads are open to any workspace member;
   // the mutations below are owner/admin only and return 403 otherwise.
-  async listIssueStatuses(includeArchived = false): Promise<ListIssueStatusesResponse> {
+  async listIssueStatuses(includeArchived = false, options?: { workspaceId: string; signal?: AbortSignal }): Promise<ListIssueStatusesResponse> {
     const query = includeArchived ? "?include_archived=true" : "";
-    const raw = await this.fetch<unknown>(`/api/issue-statuses${query}`);
+    const raw = await this.fetch<unknown>(`/api/issue-statuses${query}`, workspaceRequestInit(options));
     return parseWithFallback(raw, ListIssueStatusesResponseSchema, EMPTY_LIST_ISSUE_STATUSES_RESPONSE, {
       endpoint: "GET /api/issue-statuses",
     });

@@ -20,7 +20,7 @@ export const issueStatusKeys = {
 };
 
 export function issueStatusListOptions(wsId: string) {
-  const queryFn = withQueryAccessBoundary(() => api.listIssueStatuses(true));
+  const queryFn = withQueryAccessBoundary(({ signal }) => api.listIssueStatuses(true, { workspaceId: wsId, signal }));
   return queryOptions({
     queryKey: issueStatusKeys.list(wsId),
     // ARCHIVED entries included on purpose. Archiving retires a status from
