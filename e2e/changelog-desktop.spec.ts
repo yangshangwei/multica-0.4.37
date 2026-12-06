@@ -1,13 +1,15 @@
 import { test, expect, _electron as electron } from "@playwright/test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { TestApiClient } from "./fixtures";
+import { openHelpMenu } from "./fixtures/sidebar-navigation";
 
 test("desktop Help, tab restoration and updater action use the in-app reader", async () => {
   test.skip(!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, "Requires built desktop preload and a local renderer/API fixture");
   test.setTimeout(90_000);
   const root = resolve(import.meta.dirname, "..");
+  mkdirSync(join(root, ".omx/state/desktop-changelog"), { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "multica-changelog-electron-"));
   const api = new TestApiClient();
   await api.login(`changelog-desktop-${Date.now()}@example.invalid`, "Desktop changelog acceptance");
@@ -34,8 +36,7 @@ test("desktop Help, tab restoration and updater action use the in-app reader", a
       localStorage.setItem("multica:chat:isOpen", "false");
     }, api.getToken());
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "帮助", exact: true })).toBeVisible({ timeout: 45_000 });
-    await page.getByRole("button", { name: "帮助", exact: true }).click();
+    await openHelpMenu(page, { timeout: 45_000 });
     await page.getByRole("menuitem", { name: "变更说明", exact: true }).click();
     await expect(page.getByRole("heading", { name: "变更说明", exact: true })).toBeVisible();
     await expect(page.locator('[data-tab-active="true"]')).toHaveAttribute("aria-label", "变更说明");

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron as electron, test, expect, type ElectronApplication } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
+import { openHelpMenu } from "./fixtures/sidebar-navigation";
 
 for (const retired of ["ja", "ko"]) {
   test(`Desktop keeps retained languages after upgrading ${retired} preferences`, async ({}, testInfo) => {
@@ -72,7 +73,7 @@ for (const retired of ["ja", "ko"]) {
       }, { token, locale: retired });
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      await page.getByRole("button", { name: "Help", exact: true }).click();
+      await openHelpMenu(page);
       await page.getByRole("menuitem", { name: "Desktop version 0.4.40-test", exact: true }).click();
       await page.getByRole("tab", { name: "Preferences", exact: true }).click();
       await page.getByRole("combobox", { name: "Language", exact: true }).click();

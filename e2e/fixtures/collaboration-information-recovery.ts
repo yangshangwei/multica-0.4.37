@@ -255,13 +255,13 @@ async function submitForm(fixture: InformationFixture, opened: InformationForm, 
       refreshedIssue = opened.session.page.waitForResponse(async response => {
         if (response.request().method() !== "GET" || new URL(response.url()).pathname !== issuePath(fixture.issueId)
           || response.status() !== 200 || response.request().timing().startTime < forwardedAt) return false;
-        let raw: unknown;
-        try { raw = await response.json(); }
+        let bytes: Buffer;
+        try { bytes = await response.body(); }
         catch (error) {
           if (response.request().failure()?.errorText === "net::ERR_ABORTED") return false;
           throw error;
         }
-        const issue = CollaborationIssueSchema.parse(raw);
+        const issue = CollaborationIssueSchema.parse(JSON.parse(bytes.toString()));
         return issue.id === fixture.issueId && BigInt(issue.collaboration_revision) > BigInt(opened.baseline.collaboration_revision);
       }).then(async response => ({ at: now(), issue: CollaborationIssueSchema.parse(await response.json()) }));
       // Keep any rejection observable below without an unhandled promise if the

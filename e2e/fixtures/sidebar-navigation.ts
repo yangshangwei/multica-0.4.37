@@ -51,12 +51,28 @@ export async function openNewCollaborationIssue(page: Page, options: SidebarOpti
   await navigation.getByRole("button", { name: /^(Start collaboration|发起协作)$/ }).click(options);
 }
 
-export async function openAccountMenu(page: Page) {
-  const navigation = await openSidebarNavigation(page);
+export async function openAccountMenu(page: Page, options: SidebarOptions & { keyboard?: boolean } = {}) {
+  const navigation = await openSidebarNavigation(page, options);
   const account = navigation.getByTestId("sidebar-footer-row").getByRole("button")
     .filter({ has: page.locator('[data-slot="avatar"]') });
   await expect(account).toHaveCount(1);
   await expect(account).toHaveAccessibleName(/\S/);
-  await account.click();
+  if (options.keyboard) await account.press("ArrowDown");
+  else await account.click();
   await expect(page.getByRole("menuitem", { name: /^(Log out|退出登录)$/ })).toBeVisible();
+  return account;
+}
+
+export async function openHelpMenu(page: Page, options: SidebarOptions & { keyboard?: boolean } = {}) {
+  const account = await openAccountMenu(page, options);
+  const trigger = page.getByRole("menuitem", { name: /^(Help and feedback|帮助与反馈)$/ });
+  if (options.keyboard) {
+    await trigger.focus();
+    await trigger.press("ArrowRight");
+  } else await trigger.click();
+  // Feedback exists in account scope too; workspace reference links do not.
+  const feedback = page.getByRole("menuitem", { name: /^(Feedback|意见反馈)$/ });
+  const menu = page.getByRole("menu").filter({ has: feedback });
+  await expect(menu).toBeVisible();
+  return { account, trigger, menu };
 }

@@ -7,7 +7,7 @@ import pg from "pg";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
 import { deepLink, nativeScreenshot, openDesktop } from "./fixtures/collaboration-native";
-import { openSidebarNavigation } from "./fixtures/sidebar-navigation";
+import { openHelpMenu, openSidebarNavigation } from "./fixtures/sidebar-navigation";
 
 const apiUrl = process.env.COLLABORATION_E2E_API_URL;
 const databaseUrl = process.env.DATABASE_URL;
@@ -435,7 +435,7 @@ for (const platform of ["Web", "Desktop"] as const) {
       await capture(`${platform.toLowerCase()}-scope-start-work-chat.png`);
       await restoreParticipating();
       await expect(ordinaryCreation).toHaveCount(0);
-      await globalNav(page).getByRole("button", { name: "Help", exact: true }).click();
+      await openHelpMenu(page);
       await page.getByRole("menuitem", { name: "Feedback", exact: true }).click();
       const feedback = page.getByRole("dialog", { name: "Feedback", exact: true });
       await expect(feedback).toBeVisible();

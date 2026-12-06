@@ -1,0 +1,5213 @@
+{
+  "scope": "Root e2e/*.spec.ts only; no tests executed",
+  "date": "2026-12-07",
+  "source": "Original source be1+reviewed followup test edits; application equivalent to clean140f",
+  "files": [
+    {
+      "file": "e2e/admin-collaboration-switches.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_AUTH_MODE",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 24,
+          "text": "test.skip(adminLaneMissing() !== null, adminLaneMissing() ?? \"\");"
+        },
+        {
+          "line": 32,
+          "text": "await member.registerPassword(`sgate${suffix}`, `Gate-${randomUUID()}!`, \"Gate switch member\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-administration.ts",
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/admin-resource-publishing.spec.ts",
+      "mode": "password-admin",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_RESOURCE_DESKTOP_BUILD",
+        "E2E_RESOURCE_NATIVE",
+        "E2E_RESOURCE_PUBLISHING",
+        "E2E_RESOURCE_PUBLISHING_OUTPUT_DIR",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 170,
+          "text": "test.skip(process.env.E2E_RESOURCE_PUBLISHING !== \"1\", \"Requires task-owned API, Web, database and managed storage\");"
+        },
+        {
+          "line": 241,
+          "text": "await consumer.registerPassword(username, password, `Publishing QA ${id}`);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/agent-autonomy-gates.spec.ts",
+      "mode": "legacy",
+      "case_count": 25,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-categories.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "await api.login(`${slug}@multica.ai`, \"分类验证员\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-category-grouping.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 27,
+          "text": "await api.login(`${slug}@multica.ai`, \"分类回归验证\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-mcp.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 35,
+          "text": "const data = await api.login(EMAIL, NAME);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-role-template.spec.ts",
+      "mode": "legacy",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 70,
+          "text": "await api.login(EMAIL, NAME);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-template-marketplace-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "test.skip(!rendererUrl || !apiUrl, \"Requires a task-owned production Desktop renderer and local API\");"
+        },
+        {
+          "line": 29,
+          "text": "await api.login(`agent-template-desktop-${run}@multica.ai`, \"Agent template desktop acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agent-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "await api.login(`e2e-agent-welcome-${run}@multica.ai`, \"Agent welcome tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/agents-discovery.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 106,
+          "text": "const session = await api.login(`e2e-agent-discovery-${run}@multica.ai`, \"智能体目录测试员\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/auth-device.spec.ts",
+      "mode": "device",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_DEVICE_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 6,
+          "text": "test.skip(process.env.E2E_DEVICE_AUTH !== \"1\", \"Requires a dedicated API with MULTICA_DEVICE_AUTH_ENABLED=true\");"
+        },
+        {
+          "line": 14,
+          "text": "const owner = await api.login(`${slug}@example.invalid`, \"Device auth workspace owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/auth-qa.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 16,
+          "text": "await api.login(email, \"Email login QA\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/auth.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 17,
+          "text": "const workspaceSlug = await loginAsDefault(page);"
+        },
+        {
+          "line": 24,
+          "text": "const api = await createTestApi();"
+        },
+        {
+          "line": 36,
+          "text": "await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/autopilot-lifecycle-branches.spec.ts",
+      "mode": "legacy",
+      "case_count": 9,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 49,
+          "text": "await api.login(`${slug}@multica.ai`, \"Autopilot lifecycle user\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/autopilot-template-zh.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 191,
+          "text": "await api.login(`${slug}@multica.ai`, \"中文自动化验收用户\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/autopilot-template.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 72,
+          "text": "const auth = await api.login(EMAIL, NAME);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/avatar-menu-c.spec.ts",
+      "mode": "password",
+      "case_count": 4,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 41,
+          "text": "await api.registerPassword(username, `Avatar-${key}-123!`, name);"
+        },
+        {
+          "line": 346,
+          "text": "test.beforeEach(() => test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires the isolated password API and production Web/native renderer\"));"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/builtin-agent-concurrency.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "MULTICA_AUTH_MODE",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 2,
+          "text": "import { legacyLaneMissing, loginLegacyOwner, openLegacySession, sql } from \"./fixtures/lane-guards\";"
+        },
+        {
+          "line": 20,
+          "text": "test.skip(legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/canonical-issue-interaction.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/core-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/capability-market-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "await api.login(`${slug}@example.invalid`, \"Market welcome reviewer\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/capability-market.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "await api.login(`${slug}@multica.ai`, \"Capability market tester\");"
+        },
+        {
+          "line": 136,
+          "text": "await api.login(`market-isolation-${run}@multica.ai`, \"Market isolation tester\");"
+        },
+        {
+          "line": 256,
+          "text": "await api.login(`${slug}@multica.ai`, \"Market recovery tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/changelog-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "test.skip(!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built desktop preload and a local renderer/API fixture\");"
+        },
+        {
+          "line": 13,
+          "text": "await api.login(`changelog-desktop-${Date.now()}@example.invalid`, \"Desktop changelog acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/changelog.spec.ts",
+      "mode": "legacy-feed",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_E2E_FEED",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 59,
+          "text": "await api.login(`changelog-read-${Date.now()}@example.invalid`, \"Changelog acceptance\");"
+        },
+        {
+          "line": 100,
+          "text": "test.skip(!fixtureApi || !fixtureFeed, \"Requires a task-owned CHANGELOG_E2E_API_URL and CHANGELOG_E2E_FEED\");"
+        },
+        {
+          "line": 132,
+          "text": "await api.login(`changelog-live-${Date.now()}@example.invalid`, \"Changelog live acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/chat-actor-picker.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "ACTOR_PICKER_EVIDENCE_DIR",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 42,
+          "text": "const session = await api.login(`${slug}@multica.ai`, \"Chat picker verifier\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/chat-attachments.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 47,
+          "text": "api = await createTestApi();"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/chat-recovery-branches.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 6,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 27,
+          "text": "const user = await api.registerPassword(username, \"Chat recovery password 2026!\", \"Chat recovery verifier\");"
+        },
+        {
+          "line": 36,
+          "text": "await api.login(`${slug}@multica.ai`, \"Chat recovery verifier\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/cli-forbidden-reason.spec.ts",
+      "mode": "legacy-cli",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_AUTH_MODE",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_E2E_CLI_BINARY",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "import { legacyLaneMissing, loginLegacyOwner, sql } from \"./fixtures/lane-guards\";"
+        },
+        {
+          "line": 80,
+          "text": "test.skip(!suppliedBinary || legacyLaneMissing() !== null,"
+        },
+        {
+          "line": 81,
+          "text": "legacyLaneMissing() ?? \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-account-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 9,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 104,
+          "text": "test.skip(!apiUrl || !rendererUrl || !databaseUrl || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/collaboration-editing.ts",
+        "e2e/fixtures/collaboration-records.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-notifications.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-administration-desktop.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 13,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-administration.ts",
+        "e2e/fixtures/collaboration-native.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-administration-web.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 63,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\" || process.env.E2E_PASSWORD_AUTH !== \"1\","
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-administration.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-boundaries-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [
+        {
+          "line": 27,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        },
+        {
+          "line": 37,
+          "text": "await api.login(email, name);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-editing.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/core-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-business-scenarios.spec.ts",
+      "mode": "password",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 77,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        },
+        {
+          "line": 181,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        },
+        {
+          "line": 231,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/collaboration-handoff-chain.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-memory.ts",
+        "e2e/fixtures/collaboration-knowledge.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-conversion-compatibility.spec.ts",
+      "mode": "historical-compatibility",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "DISPATCH_COMPAT_NEW_WEB",
+        "DISPATCH_COMPAT_OLD_API",
+        "DISPATCH_COMPAT_OLD_WEB",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!oldAPI || !oldWeb || !newWeb, \"Requires pinned task-owned compatibility environments\");"
+        },
+        {
+          "line": 24,
+          "text": "const actor = await api.registerPassword(username, password, \"Compatibility reviewer\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-conversion.spec.ts",
+      "mode": "password",
+      "case_count": 9,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_DETAIL_ALLOCATION_FILE",
+        "COLLABORATION_DETAIL_PROVENANCE_FILE",
+        "COLLABORATION_DETAIL_TASK",
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "DISPATCH_E2E_DATABASE",
+        "E2E_PASSWORD_AUTH",
+        "FRONTEND_ORIGIN",
+        "MULTICA_AUTH_MODE",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_MANAGED_INSTALLATIONS_ENABLED",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 13,
+          "text": "test.skip(!process.env.DISPATCH_E2E_DATABASE, \"Requires an explicitly allocated conversion database and password API\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-conversion.ts",
+        "e2e/fixtures/collaboration-detail-journey.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-creation-default.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "MULTICA_AUTH_MODE",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 4,
+          "text": "import { legacyLaneMissing, loginLegacyOwner, openLegacySession, rawRequest, readCollaborationGate,"
+        },
+        {
+          "line": 24,
+          "text": "test.skip(legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-delivery-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 26,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        },
+        {
+          "line": 200,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-disclosures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-detail-journey.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_DETAIL_ALLOCATION_FILE",
+        "COLLABORATION_DETAIL_PROVENANCE_FILE",
+        "COLLABORATION_DETAIL_TASK",
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "FRONTEND_ORIGIN",
+        "MULTICA_AUTH_MODE",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_MANAGED_INSTALLATIONS_ENABLED",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "seedDetailJourney() defaults authMode legacy; supplied provenance must report legacy, regardless of E2E_PASSWORD_AUTH",
+      "evidence": [
+        {
+          "line": 86,
+          "text": "test.skip(!process.env.COLLABORATION_DETAIL_PROVENANCE_FILE,"
+        },
+        {
+          "line": 88,
+          "text": "const fixture = await seedDetailJourney();"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-detail-journey.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-drawer-pointer.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 28,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        },
+        {
+          "line": 36,
+          "text": "const user = await actor.registerPassword(`drawer${suffix}`, `Drawer-${randomUUID()}!`, \"Drawer pointer owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-editing-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        },
+        {
+          "line": 105,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-comment-menu.ts",
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-editing.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-four-role-acceptance.spec.ts",
+      "mode": "password",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_FOUR_ROLE_ACCEPTANCE",
+        "E2E_PASSWORD_AUTH",
+        "FOUR_ROLE_CONTEXT_DIR",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 17,
+          "text": "test.skip(process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Explicit retained four-role password environment required\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-handoff-chain.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-memory.ts",
+        "e2e/fixtures/collaboration-notifications.ts",
+        "e2e/fixtures/collaboration-four-role-acceptance.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-four-role-desktop.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_FOUR_ROLE_ACCEPTANCE",
+        "E2E_PASSWORD_AUTH",
+        "FOUR_ROLE_CONTEXT_DIR",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 102,
+          "text": "test.skip(process.env.E2E_FOUR_ROLE_ACCEPTANCE !== \"1\", \"Requires explicit retained four-role acceptance opt-in\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-four-role-acceptance.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-disclosures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-handoff-chain-desktop.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 18,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-handoff-chain.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-handoff-chain-web.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-handoff-chain.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-disclosures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-information-recovery.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_INFORMATION_RECOVERY_ACCEPTANCE",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 40,
+          "text": "test.skip(!informationRecoveryEnvironmentReady(), \"Requires the fresh PAY-241 S3 password API, production Web and matching real Desktop information candidate\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-information-recovery.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-information-visibility.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 90,
+          "text": "test.skip(!process.env.COLLABORATION_E2E_API_URL || !process.env.TASK_DATABASE_NAME || platform === \"Desktop\" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-editing.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-notifications.ts",
+        "e2e/fixtures/collaboration-native.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-knowledge.spec.ts",
+      "mode": "legacy",
+      "case_count": 8,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "MULTICA_AUTH_MODE",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "beforeAll throws unless legacyLaneMissing()==null; native case requires renderer/source unconditionally",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "import { setCollaborationGate, legacyLaneMissing } from \"./fixtures/lane-guards\";"
+        },
+        {
+          "line": 20,
+          "text": "const missing = legacyLaneMissing();"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/lane-guards.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-records.ts",
+        "e2e/fixtures/collaboration-memory.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-knowledge.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-leave-web.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 13,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-machine-boundary.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [
+        {
+          "line": 22,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || process.env.E2E_PASSWORD_AUTH === \"1\","
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/core-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-memory-web.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 11,
+          "text": "test.skip(!configured(), \"Requires the isolated memory API/database and production Web\");"
+        },
+        {
+          "line": 156,
+          "text": "test.skip(!configured(), \"Requires the isolated memory API/database and production Web\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-memory.ts",
+        "e2e/fixtures/collaboration-disclosures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-mention-journeys-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 16,
+          "text": "test.skip(!mentionEnvironmentReady() || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-mention-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-mention-journeys-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!mentionEnvironmentReady(), \"Requires task-owned loopback API/DB and a matching production Web build\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-mention-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-notifications-page.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Imported collaboration editing/records/mention fixture uses legacy email-code actor; inspect listed evidence/fixture files",
+      "evidence": [
+        {
+          "line": 26,
+          "text": "test.skip(!process.env.COLLABORATION_E2E_API_URL || !process.env.DATABASE_URL || !process.env.TASK_DATABASE_NAME"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-editing.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-notifications.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-offline-handoff.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-offline-result-notifications.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 16,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-offline-result-notifications.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-participants-native.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "PARTICIPANTS_CONTEXT_DIR",
+        "PARTICIPANTS_ELECTRON_EXECUTABLE",
+        "PARTICIPANTS_NATIVE_HOLD",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 17,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\" || !process.env.COLLABORATION_ELECTRON_RENDERER_URL, \"Requires task-owned password API and current built renderer/preload\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-participants.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-participants.spec.ts",
+      "mode": "password",
+      "case_count": 3,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_SOURCE_CLI",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PARTICIPANTS_CONTEXT_DIR",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.beforeEach(() => test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires the isolated password API and production Web\"));"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-source-surface.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-participants.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-pay-creation.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "PAY241_TC01_CREATION_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!payCreationEnvironmentReady(),"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-pay-creation.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-personal-work-compat.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_FOUR_ROLE_ACCEPTANCE",
+        "E2E_PASSWORD_AUTH",
+        "FOUR_ROLE_CONTEXT_DIR",
+        "MULTICA_PERSONAL_WORK_E2E",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "test.skip(process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires task-owned personal-work API and built clients\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-four-role-acceptance.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-personal-work.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_FOUR_ROLE_ACCEPTANCE",
+        "E2E_PASSWORD_AUTH",
+        "FOUR_ROLE_CONTEXT_DIR",
+        "MULTICA_PERSONAL_WORK_E2E",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 24,
+          "text": "test.skip(process.env.MULTICA_PERSONAL_WORK_E2E !== \"1\", \"Requires the personal-work task-owned password API, production Web and native renderer\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-four-role-acceptance.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-recipient-picker-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 18,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-records-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Imported collaboration editing/records/mention fixture uses legacy email-code actor; inspect listed evidence/fixture files",
+      "evidence": [
+        {
+          "line": 11,
+          "text": "test.skip(!apiUrl || !process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-editing.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-records.ts",
+        "e2e/fixtures/collaboration-notifications.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/collaboration-recovery-extras.spec.ts",
+      "mode": "password",
+      "case_count": 6,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "MULTICA_DEPLOYMENT_ID",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "PAY241_S3_RECOVERY_EXTRAS_A_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 17,
+          "text": "test.skip(!recoveryExtrasEnvironmentReady(), \"Requires the separately authorized PAY-241 S3 managed password Extras-A allocation\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-recovery-extras.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_ORDINARY_UI_CAS_ACCEPTANCE",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 51,
+          "text": "test.skip(!recoveryOrdinaryUIEnvironmentReady(),"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-recovery-ordinary-ui.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-recovery-subscriptions.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "PAY241_S3_SUBSCRIPTION_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 37,
+          "text": "test.skip(!recoverySubscriptionsEnvironmentReady(), \"Requires PAY241_S3_SUBSCRIPTION_ACCEPTANCE=1 and the existing explicit S3 password/source/database allocation\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-recovery-subscriptions.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-recovery.spec.ts",
+      "mode": "password",
+      "case_count": 6,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 38,
+          "text": "test.skip(!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\");"
+        },
+        {
+          "line": 45,
+          "text": "test.skip(!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\");"
+        },
+        {
+          "line": 52,
+          "text": "test.skip(!recoveryEnvironmentReady(), \"Requires the newly allocated PAY-241 S3 password API, production Web and matching Desktop source\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-requirements-history.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PAY241_S3_PROFILE_ROOT",
+        "PAY241_S3_RECOVERY_ACCEPTANCE",
+        "PAY241_TC02_REQUIREMENTS_ACCEPTANCE",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!requirementsHistoryEnvironmentReady(),"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-recovery.ts",
+        "e2e/fixtures/collaboration-requirements-history.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-retained-attachment.spec.ts",
+      "mode": "password",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 143,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        },
+        {
+          "line": 158,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-retained-attachments.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-runtime-handoff-desktop.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 16,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-runtime-handoff.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-runtime-handoff-web.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        },
+        {
+          "line": 47,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-runtime-handoff.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-selection-boundary.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires the task-owned password production Web and actual Electron environment\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-selection-boundary.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-source-surface.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "COLLABORATION_SOURCE_CLI",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 13,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires explicit task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-source-surface.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-terminal-reopen-web.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires task-owned password production services\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts",
+        "e2e/fixtures/collaboration-business-scenarios.ts",
+        "e2e/fixtures/collaboration-disclosures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/collaboration-workbench-web.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 29,
+          "text": "test.skip(!apiUrl || !databaseUrl || !process.env.NEXT_PUBLIC_API_URL,"
+        },
+        {
+          "line": 160,
+          "text": "test.skip(!apiUrl || !databaseUrl || !process.env.NEXT_PUBLIC_API_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-offline-handoff.ts",
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-human-workflow.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/comments.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "api = await createTestApi();"
+        },
+        {
+          "line": 18,
+          "text": "workspaceSlug = await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/core-business-agent-loops.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/core-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/core-business-journeys.spec.ts",
+      "mode": "legacy",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/core-journeys.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/core-business-workflow.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_SOURCE_CLI",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Core journey actor uses email-code login (core-journeys.ts:23)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/core-journeys.ts",
+        "e2e/fixtures/collaboration-source-surface.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/desktop-appearance.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Unconditional registerPassword at line25; NO skip guard: exclude from legacy explicitly",
+      "evidence": [
+        {
+          "line": 25,
+          "text": "const owner = await api.registerPassword(username, `Test-${randomUUID()}-123!`, \"皮肤验证\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/desktop-audit-recovery.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!renderer || !process.env.CHANGELOG_E2E_API_URL, \"Requires the local desktop renderer and API fixture\");"
+        },
+        {
+          "line": 15,
+          "text": "await api.login(`${slug}@example.invalid`, \"Desktop recovery\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/desktop-settings.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 1,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 30,
+          "text": "test.skip("
+        },
+        {
+          "line": 50,
+          "text": "await api.registerPassword(username, `Desktop-${randomUUID()}-123!`, \"Desktop settings regression\");"
+        },
+        {
+          "line": 52,
+          "text": "} else await api.login(`${slug}@example.invalid`, \"Desktop settings regression\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/global-scope-navigation.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 23,
+          "text": "await api.registerPassword(passwordUsername, `Scope-${key}-Navigation!`, \"Navigation viewer\");"
+        },
+        {
+          "line": 25,
+          "text": "await api.login(`scope-${key}@example.invalid`, \"Navigation viewer\");"
+        },
+        {
+          "line": 223,
+          "text": "test.skip(!apiUrl || !databaseUrl || (platform === \"Desktop\" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL), \"Requires the task-owned API/database and matching production clients\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iframe-scroll-bridge.spec.ts",
+      "mode": "self-contained",
+      "case_count": 6,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "Synthetic local API or page.setContent; external authentication mode not consumed",
+      "evidence": [],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/inbox-snooze.spec.ts",
+      "mode": "password",
+      "case_count": 6,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "INBOX_SNOOZE_E2E_ALLOCATION",
+        "INBOX_SNOOZE_E2E_RUNTIME_READY",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PLAYWRIGHT_BROWSERS_PATH",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 73,
+          "text": "test.skip(process.env.INBOX_SNOOZE_E2E_RUNTIME_READY !== \"1\", \"Requires the explicit owned inbox-snooze runtime permit\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/inbox-snooze.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/issue-assist-flow.spec.ts",
+      "mode": "legacy-provider",
+      "case_count": 8,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_ASSIST_PROVIDER_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 25,
+          "text": "await api.login(`e2e-assist-${suffix}@multica.ai`, \"AI flow owner\");"
+        },
+        {
+          "line": 57,
+          "text": "test.skip(!process.env.E2E_ASSIST_PROVIDER_URL, \"Requires the deterministic AI provider and isolated API configuration\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/issue-completion-authorization.spec.ts",
+      "mode": "explicit-artifact-fixture",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "M1_DESKTOP_RENDERER_ORIGIN",
+        "M1_FIXTURE_FILE",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 210,
+          "text": "test.skip(!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\");"
+        },
+        {
+          "line": 221,
+          "text": "test.skip(!fixtureFile, \"Requires an explicit task-owned M1 fixture from m1-renderer-fixture-20261113.mjs\");"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/issue-mention-picker.spec.ts",
+      "mode": "legacy-opt-in",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "ISSUE_MENTION_E2E",
+        "ISSUE_MENTION_EVIDENCE_DIR"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 11,
+          "text": "test.skip(process.env.ISSUE_MENTION_E2E !== \"1\", \"Requires an isolated mention acceptance environment\");"
+        },
+        {
+          "line": 174,
+          "text": "test.skip(!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL, \"Requires built renderer/preload and isolated API\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/issue-mention-picker.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/issue-mutation-branches.spec.ts",
+      "mode": "legacy",
+      "case_count": 7,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 33,
+          "text": "await api.login(`e2e-mutations-${suffix}@example.invalid`, \"Mutation QA\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/issue-optimistic-status.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 24,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 102,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/issue-table.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 79,
+          "text": "api = await createTestApi();"
+        },
+        {
+          "line": 80,
+          "text": "await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/issues.spec.ts",
+      "mode": "legacy",
+      "case_count": 7,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 38,
+          "text": "api = await createTestApi();"
+        },
+        {
+          "line": 39,
+          "text": "await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-history-navigation-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/iteration-scope-business.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-history-navigation.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 13,
+          "text": "const session = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-scope-business-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/iteration-scope-business.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-scope-business.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const session = await p1Session(page, locale);"
+        },
+        {
+          "line": 17,
+          "text": "const session = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/iteration-scope-business.ts",
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-settings.spec.ts",
+      "mode": "legacy",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "const { api, workspace } = await p1Session(page, copy.locale);"
+        },
+        {
+          "line": 65,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 146,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/iterations-i1.ts",
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iteration-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 5,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iterations-audit-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "DATABASE_URL",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/iterations-i1.ts",
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/iteration-scope-business.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iterations-i1-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures.ts",
+        "e2e/fixtures/iterations-i1.ts",
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iterations-i1-history.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 7,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/iterations-i1.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 34,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 48,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/iterations-i1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/lifecycle-handoff.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 53,
+          "text": "await api.login(users[0], \"Lifecycle owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/localized-template-defaults.spec.ts",
+      "mode": "legacy",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 36,
+          "text": "await api.login(`${slug}@multica.ai`, \"Localized template regression owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/main-supplemental-qa.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 43,
+          "text": "await api.login(`e2e-main-${label}-${suffix}@example.invalid`, `Main ${label} QA`);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/mcp-desktop.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_MCP_TEMPLATE_DIR",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 80,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode API and freshly built desktop renderer/preload\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/mcp-deployment.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/mcp-market.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_MCP_TEMPLATE_DIR",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 72,
+          "text": "test.skip(!process.env.E2E_MCP_TEMPLATE_DIR, \"Requires a task-owned directory mounted by the local API\");"
+        },
+        {
+          "line": 101,
+          "text": "await api.login(`${slug}@multica.ai`, \"MCP market tester\");"
+        },
+        {
+          "line": 441,
+          "text": "await member.registerPassword(username, \"mcp-member-test-password\", \"MCP member tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/mcp-deployment.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/mcp-welcome-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/collaboration-native.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/mcp-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 34,
+          "text": "await api.login(`mcp-welcome-${run}@example.invalid`, \"MCP welcome acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/missing-user-session.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "JWT_SECRET",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "await api.login(email, \"Session recovery tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/navigation.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/onboarding-shell.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 55,
+          "text": "await api.login(`widths-${Date.now()}@localhost`, \"Width Guard\");"
+        },
+        {
+          "line": 92,
+          "text": "await api.login(`shell-${Date.now()}@localhost`, \"Shell Guard\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/onboarding-smoke.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "await api.login(EMAIL, \"OBv3 Tester\");"
+        },
+        {
+          "line": 119,
+          "text": "await api.login(`skip-${Date.now()}@localhost`, \"Skipper\");"
+        },
+        {
+          "line": 146,
+          "text": "await api.login(`zh-${Date.now()}@localhost`, \"中文用户\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/password-binding-desktop.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "APP_ENV",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "JWT_SECRET",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_PASSWORD_MIGRATION_CUTOFF",
+        "MULTICA_PASSWORD_MIGRATION_DEADLINE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 11,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires a local password-mode server and migration window\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/password-branches.spec.ts",
+      "mode": "password",
+      "case_count": 12,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 39,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment with signup enabled\");"
+        },
+        {
+          "line": 150,
+          "text": "const original = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        },
+        {
+          "line": 176,
+          "text": "const user = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        },
+        {
+          "line": 208,
+          "text": "const user = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        },
+        {
+          "line": 259,
+          "text": "const user = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        },
+        {
+          "line": 289,
+          "text": "const user = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        },
+        {
+          "line": 322,
+          "text": "const user = await api.registerPassword(username, PASSWORD, DISPLAY_NAME);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/password-migration.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PASSWORD_SERVER_BINARY",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "JWT_SECRET",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_PASSWORD_MIGRATION_CUTOFF",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/password-registration.spec.ts",
+      "mode": "password",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 6,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Requires isolated password-mode deployment\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/password-server-switch.spec.ts",
+      "mode": "password",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "E2E_PASSWORD_AUTH"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 17,
+          "text": "test.skip(process.env.E2E_PASSWORD_AUTH !== \"1\", \"Opt-in isolated password acceptance\");"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/password-session-persistence.spec.ts",
+      "mode": "self-contained",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "Synthetic local API or page.setContent; external authentication mode not consumed",
+      "evidence": [],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/platform-admin-accounts.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 22,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password-mode production build\");"
+        },
+        {
+          "line": 40,
+          "text": "const user = await candidate.registerPassword(username, originalPassword, name);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin-controls.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\");"
+        },
+        {
+          "line": 23,
+          "text": "const ownerUser = await owner.registerPassword(ownerName, `fixture-${randomUUID()}`, \"Control acceptance owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin-executions.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\");"
+        },
+        {
+          "line": 26,
+          "text": "const ownerUser = await owner.registerPassword(ownerName, `fixture-${randomUUID()}`, \"Execution acceptance owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin-initialization.spec.ts",
+      "mode": "admin-initialization",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_ADMIN_AUTO_INIT",
+        "E2E_PASSWORD_SERVER_BINARY",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.skip(process.env.E2E_ADMIN_AUTO_INIT !== \"1\", \"Requires a fresh isolated administrator-initialization deployment\");"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin-installations-read.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 12,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production deployment\");"
+        },
+        {
+          "line": 27,
+          "text": "const ownerUser = await owner.registerPassword(username, `fixture-${randomUUID()}`, \"Installation acceptance owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin-observability.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires the isolated password-mode production snapshot\");"
+        },
+        {
+          "line": 29,
+          "text": "const ownerUser = await owner.registerPassword(ownerName, `fixture-${randomUUID()}`, \"Observability fixture owner\");"
+        },
+        {
+          "line": 33,
+          "text": "const observerUser = await observer.registerPassword(observerName, observerPassword, \"Observability fixture observer\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/platform-admin.spec.ts",
+      "mode": "password-admin",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 34,
+          "text": "test.skip(process.env.E2E_PLATFORM_ADMIN !== \"1\", \"Requires a task-owned password deployment and bootstrapped administrator\");"
+        },
+        {
+          "line": 74,
+          "text": "candidateUser = await candidate.registerPassword(username, password, \"Platform access acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/plugin-surface-document.spec.ts",
+      "mode": "self-contained",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "Synthetic local API or page.setContent; external authentication mode not consumed",
+      "evidence": [],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/plugin-surface-security.spec.ts",
+      "mode": "self-contained",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "Synthetic local API or page.setContent; external authentication mode not consumed",
+      "evidence": [],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/progress-reporting.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 113,
+          "text": "await api.login(`${slug}@multica.ai`, \"进展报告验收用户\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/project-knowledge-automation.spec.ts",
+      "mode": "password-knowledge-automation",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_DETAIL_ALLOCATION_FILE",
+        "COLLABORATION_DETAIL_PROVENANCE_FILE",
+        "COLLABORATION_DETAIL_TASK",
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "FRONTEND_ORIGIN",
+        "HOME",
+        "MULTICA_AUTH_MODE",
+        "MULTICA_CLAUDE_PATH",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_MANAGED_INSTALLATIONS_ENABLED",
+        "NEXT_PUBLIC_API_URL",
+        "P6_BINARY",
+        "P6_DATABASE",
+        "P6_MODEL_URL",
+        "P6_PROVIDER_CAPTURE",
+        "P6_RUN_DIRECTORY",
+        "PLAYWRIGHT_BASE_URL",
+        "TMPDIR"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 36,
+          "text": "test.skip(!process.env.P6_RUN_DIRECTORY, \"Requires the active task's isolated production runtime\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/collaboration-disclosures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/collaboration-detail-journey.ts",
+        "e2e/fixtures/project-knowledge-automation.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/project-squad-workspace.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 24,
+          "text": "await api.login(`${slug}@multica.ai`, \"Project squad tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 6,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "FRONTEND_ORIGIN",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/project-p1-progress.ts",
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-goals.spec.ts",
+      "mode": "legacy",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 32,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 58,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 74,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 109,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/project-p1-health.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-health.spec.ts",
+      "mode": "legacy",
+      "case_count": 11,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 9,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 29,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 53,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 76,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 97,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 124,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/project-p1-health.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-lifecycle.spec.ts",
+      "mode": "legacy",
+      "case_count": 17,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const session = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-progress.spec.ts",
+      "mode": "legacy",
+      "case_count": 15,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "FRONTEND_ORIGIN",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/project-p1-progress.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1-risk.spec.ts",
+      "mode": "legacy",
+      "case_count": 8,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "const { api, workspace, owner } = await p1Session(page);"
+        },
+        {
+          "line": 58,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 91,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 116,
+          "text": "const { api, workspace } = await p1Session(page);"
+        },
+        {
+          "line": 150,
+          "text": "const { api, workspace } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/project-p1-health.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/projects-p1.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "const { api, workspace, owner } = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/property-icons.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 5,
+          "text": "const workspaceSlug = await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/quick-actions.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "QUICK_ACTIONS_SCREENSHOT_PATH"
+      ],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 16,
+          "text": "const api: TestApiClient = await createTestApi();"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/quick-create-actor-picker-phase2.spec.ts",
+      "mode": "legacy-provider",
+      "case_count": 4,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "ACTOR_RECOMMENDATION_PROVIDER_URL",
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "await api.login(`creator-p2-${suffix}@example.invalid`,'Creator phase2');"
+        },
+        {
+          "line": 80,
+          "text": "test.skip(!provider,'Requires the deterministic local recommendation provider');"
+        },
+        {
+          "line": 120,
+          "text": "test.skip(!provider||!process.env.CHANGELOG_ELECTRON_RENDERER_URL||!process.env.CHANGELOG_E2E_API_URL,'Requires isolated desktop renderer and provider');"
+        },
+        {
+          "line": 136,
+          "text": "test.skip(!provider,'Requires deterministic local provider');"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/quick-create-actor-picker.spec.ts",
+      "mode": "legacy",
+      "case_count": 8,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "ACTOR_PICKER_BUILD_MODE",
+        "ACTOR_PICKER_EVIDENCE_DIR",
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 30,
+          "text": "const session = await api.login(`${slug}@multica.ai`, \"Actor picker verifier\");"
+        },
+        {
+          "line": 430,
+          "text": "test.skip(!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL,"
+        },
+        {
+          "line": 442,
+          "text": "await api.login(`${slug}@example.invalid`, \"Desktop actor picker verifier\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/quick-create-autonomy.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "MULTICA_AUTH_MODE",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 3,
+          "text": "import { legacyLaneMissing, loginLegacyOwner, openLegacySession, rawRequest, sql } from \"./fixtures/lane-guards\";"
+        },
+        {
+          "line": 50,
+          "text": "test.skip(legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/quick-create-blocked-feedback.spec.ts",
+      "mode": "legacy",
+      "case_count": 18,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "ACTOR_RECOMMENDATION_PROVIDER_URL",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_PLATFORM_ADMIN",
+        "E2E_PLATFORM_ADMIN_PASSWORD",
+        "E2E_PLATFORM_ADMIN_USERNAME",
+        "MULTICA_AUTH_MODE",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 4,
+          "text": "import { legacyLaneMissing, loginLegacyOwner, openLegacySession, sql } from \"./fixtures/lane-guards\";"
+        },
+        {
+          "line": 17,
+          "text": "test.skip(legacyLaneMissing() !== null, legacyLaneMissing() ?? \"\");"
+        },
+        {
+          "line": 233,
+          "text": "test.skip(!process.env.ACTOR_RECOMMENDATION_PROVIDER_URL, \"Requires deterministic provider\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures/lane-guards.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/retained-languages-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "CHANGELOG_E2E_API_URL",
+        "CHANGELOG_ELECTRON_RENDERER_URL",
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "test.skip(!process.env.CHANGELOG_ELECTRON_RENDERER_URL || !process.env.CHANGELOG_E2E_API_URL"
+        },
+        {
+          "line": 39,
+          "text": "await api.login(`${slug}@example.invalid`, \"Desktop language regression\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/retained-languages.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 15,
+          "text": "await api.login(`${slug}@example.invalid`, \"Language regression owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/runtime-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 10,
+          "text": "await api.login(`e2e-runtime-welcome-${run}@multica.ai`, \"Runtime welcome tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/security-remediation-squad.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 36,
+          "text": "await api.login(`${slug}@multica.ai`, \"Security squad tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/settings-integration-catalog.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 31,
+          "text": "await api.login(`${slug}@example.invalid`, \"Integration catalog test\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/settings-preferences.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 15,
+          "text": "await api.login(`${slug}@multica.ai`, \"Preferences regression owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/settings.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [],
+      "why": "helpers loginAsDefault/createTestApi uses email-code TestApiClient.login (helpers.ts:40,67)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const workspaceSlug = await loginAsDefault(page);"
+        },
+        {
+          "line": 71,
+          "text": "const workspaceSlug = await loginAsDefault(page);"
+        }
+      ],
+      "fixture_files": [],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/sidebar-display-mode.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 4,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 26,
+          "text": "if (username) await api.registerPassword(username, `Navigation-${key}!`, \"Navigation viewer\");"
+        },
+        {
+          "line": 27,
+          "text": "else await api.login(`navigation-${key}@example.invalid`, \"Navigation viewer\");"
+        },
+        {
+          "line": 111,
+          "text": "test.skip(!apiUrl || !databaseUrl || !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        },
+        {
+          "line": 186,
+          "text": "test.skip(!apiUrl || !databaseUrl, \"Requires the isolated API/database and production Web\");"
+        },
+        {
+          "line": 266,
+          "text": "test.skip(!apiUrl || !databaseUrl || platform === \"Desktop\" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/sidebar-icon-rail.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 49,
+          "text": "await api.registerPassword(passwordUsername, `Rail-${key}-Navigation!`, \"Rail viewer\");"
+        },
+        {
+          "line": 51,
+          "text": "await api.login(`rail-${key}@example.invalid`, \"Rail viewer\");"
+        },
+        {
+          "line": 279,
+          "text": "test.skip(!apiUrl || !databaseUrl || platform === \"Desktop\" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/iterations-i1.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/sidebar-navigation-identity.spec.ts",
+      "mode": "dual-auth",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "DATABASE_URL",
+        "E2E_PASSWORD_AUTH",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit E2E_PASSWORD_AUTH branch selects password actors; otherwise legacy email-code",
+      "evidence": [
+        {
+          "line": 38,
+          "text": "if (process.env.E2E_PASSWORD_AUTH === \"1\") await api.registerPassword(username, password, label);"
+        },
+        {
+          "line": 39,
+          "text": "else await api.login(email, label);"
+        },
+        {
+          "line": 112,
+          "text": "test.skip(!apiUrl || !databaseUrl || platform === \"Desktop\" && !process.env.COLLABORATION_ELECTRON_RENDERER_URL,"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts",
+        "e2e/fixtures/collaboration-native.ts",
+        "e2e/fixtures/sidebar-navigation.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-category-taxonomy.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "FRONTEND_ORIGIN",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PLAYWRIGHT_BASE_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 110,
+          "text": "await api.login("
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-library-accessibility.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 20,
+          "text": "await api.login(`${slug}@multica.ai`, \"技能库验证\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-market.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 94,
+          "text": "await api.login(`${slug}@multica.ai`, \"E2E Skill Market User\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-template-creation.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_RUN_ID",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "TEST_PARALLEL_INDEX",
+        "TEST_WORKER_INDEX"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 119,
+          "text": "const login = await api.login("
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-welcome-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "COLLABORATION_E2E_API_URL",
+        "COLLABORATION_ELECTRON_RENDERER_URL",
+        "COLLABORATION_ELECTRON_SOURCE_ROOT",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/collaboration-native.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/skill-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 34,
+          "text": "await api.login(`skill-welcome-${run}@example.invalid`, \"Skill welcome acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/squad-welcome.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 7,
+          "text": "await api.login(`e2e-squad-welcome-${run}@multica.ai`, \"Squad welcome tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/squads-audit.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT",
+        "SQUAD_AUDIT_PHASE"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 33,
+          "text": "await api.login(`e2e-squad-audit-${run}@multica.ai`, \"Squad audit tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/squads-design.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 7,
+          "text": "await api.login(`e2e-squads-design-${run}@multica.ai`, \"Squad design tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/task-lifecycle-qa.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 26,
+          "text": "await api.login(`lifecycle-${suffix}@multica.ai`, \"Lifecycle QA owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-branches.spec.ts",
+      "mode": "legacy",
+      "case_count": 10,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 54,
+          "text": "await api.login(`${identity}@example.invalid`, \"Triage branch reviewer\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 1,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 46,
+          "text": "await api.login(`${slug}@example.invalid`, \"Desktop triage acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-duplicate-picker-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/triage-duplicate-picker.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-duplicate-picker.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const session = await p1Session(page, locale);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/triage-duplicate-picker.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-layout.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 38,
+          "text": "await api.login(`${slug}@example.invalid`, zh ? \"审核测试\" : \"Review tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-quick-confirm-desktop.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "DATABASE_URL",
+        "MULTICA_E2E_DESKTOP_OUTPUT_DIR",
+        "NEXT_PUBLIC_API_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [],
+      "fixture_files": [
+        "e2e/fixtures/project-p1-desktop.ts",
+        "e2e/fixtures/triage-quick-confirm.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage-quick-confirm.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": true,
+      "prereqs": [
+        "DATABASE_URL",
+        "NEXT_PUBLIC_API_URL",
+        "TASK_DATABASE_NAME"
+      ],
+      "why": "P1 session/native fixture uses email-code login (project-p1.ts:24; project-p1-desktop.ts:18)",
+      "evidence": [
+        {
+          "line": 8,
+          "text": "const session = await p1Session(page,locale);"
+        },
+        {
+          "line": 16,
+          "text": "const session = await p1Session(page);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/project-p1.ts",
+        "e2e/fixtures/triage-quick-confirm.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/triage.spec.ts",
+      "mode": "legacy",
+      "case_count": 7,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 19,
+          "text": "await api.login(`${name}@example.invalid`, \"Triage E2E\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/upstream-backports-cli.spec.ts",
+      "mode": "legacy-cli",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "MULTICA_E2E_CLI_BINARY",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Explicit specialized fixture/auth admission; requires separate lane and recorded prerequisites",
+      "evidence": [
+        {
+          "line": 91,
+          "text": "const login = await api.login(`${slug}@example.test`, \"B1 CLI owner\");"
+        },
+        {
+          "line": 160,
+          "text": "test.skip(!suppliedBinary, \"Requires an explicitly supplied task-owned MULTICA_E2E_CLI_BINARY\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": false
+    },
+    {
+      "file": "e2e/upstream-selected-fixes.spec.ts",
+      "mode": "legacy",
+      "case_count": 5,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 35,
+          "text": "await api.login(\"e2e-upstream-\" + suffix + \"@multica.ai\", \"Upstream fixes owner\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/workspace-access-branches.spec.ts",
+      "mode": "legacy",
+      "case_count": 10,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 21,
+          "text": "await api.login(`${slug}@multica.ai`, `Access ${role}`);"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures/sidebar-navigation.ts",
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/workspace-defaults.spec.ts",
+      "mode": "legacy",
+      "case_count": 3,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 14,
+          "text": "await api.login(`e2e-defaults-${run}@multica.ai`, \"Workspace defaults tester\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    },
+    {
+      "file": "e2e/workspace-name-series.spec.ts",
+      "mode": "legacy",
+      "case_count": 2,
+      "changed_since_v0_9_0": false,
+      "prereqs": [
+        "DATABASE_URL",
+        "E2E_WAIT_FOR_REGISTRATION_WINDOW",
+        "MULTICA_DEV_VERIFICATION_CODE",
+        "NEXT_PUBLIC_API_URL",
+        "PORT"
+      ],
+      "why": "Direct email-code login or explicit legacy lane guard",
+      "evidence": [
+        {
+          "line": 18,
+          "text": "await api.login(`naming-${suffix}@example.invalid`, \"Naming acceptance\");"
+        }
+      ],
+      "fixture_files": [
+        "e2e/fixtures.ts"
+      ],
+      "legacy_default": true
+    }
+  ],
+  "groups": {
+    "admin-initialization": [
+      "e2e/platform-admin-initialization.spec.ts"
+    ],
+    "device": [
+      "e2e/auth-device.spec.ts"
+    ],
+    "dual-auth": [
+      "e2e/chat-actor-picker.spec.ts",
+      "e2e/chat-recovery-branches.spec.ts",
+      "e2e/collaboration-memory-web.spec.ts",
+      "e2e/desktop-settings.spec.ts",
+      "e2e/global-scope-navigation.spec.ts",
+      "e2e/mcp-market.spec.ts",
+      "e2e/sidebar-display-mode.spec.ts",
+      "e2e/sidebar-icon-rail.spec.ts",
+      "e2e/sidebar-navigation-identity.spec.ts"
+    ],
+    "explicit-artifact-fixture": [
+      "e2e/issue-completion-authorization.spec.ts"
+    ],
+    "historical-compatibility": [
+      "e2e/collaboration-conversion-compatibility.spec.ts"
+    ],
+    "legacy": [
+      "e2e/agent-autonomy-gates.spec.ts",
+      "e2e/agent-categories.spec.ts",
+      "e2e/agent-category-grouping.spec.ts",
+      "e2e/agent-mcp.spec.ts",
+      "e2e/agent-role-template.spec.ts",
+      "e2e/agent-template-marketplace-desktop.spec.ts",
+      "e2e/agent-welcome.spec.ts",
+      "e2e/agents-discovery.spec.ts",
+      "e2e/auth-qa.spec.ts",
+      "e2e/auth.spec.ts",
+      "e2e/autopilot-lifecycle-branches.spec.ts",
+      "e2e/autopilot-template-zh.spec.ts",
+      "e2e/autopilot-template.spec.ts",
+      "e2e/builtin-agent-concurrency.spec.ts",
+      "e2e/canonical-issue-interaction.spec.ts",
+      "e2e/capability-market-welcome.spec.ts",
+      "e2e/capability-market.spec.ts",
+      "e2e/changelog-desktop.spec.ts",
+      "e2e/chat-attachments.spec.ts",
+      "e2e/collaboration-account-desktop.spec.ts",
+      "e2e/collaboration-boundaries-web.spec.ts",
+      "e2e/collaboration-creation-default.spec.ts",
+      "e2e/collaboration-delivery-web.spec.ts",
+      "e2e/collaboration-detail-journey.spec.ts",
+      "e2e/collaboration-editing-web.spec.ts",
+      "e2e/collaboration-information-visibility.spec.ts",
+      "e2e/collaboration-knowledge.spec.ts",
+      "e2e/collaboration-machine-boundary.spec.ts",
+      "e2e/collaboration-mention-journeys-desktop.spec.ts",
+      "e2e/collaboration-mention-journeys-web.spec.ts",
+      "e2e/collaboration-notifications-page.spec.ts",
+      "e2e/collaboration-recipient-picker-web.spec.ts",
+      "e2e/collaboration-records-web.spec.ts",
+      "e2e/collaboration-workbench-web.spec.ts",
+      "e2e/comments.spec.ts",
+      "e2e/core-business-agent-loops.spec.ts",
+      "e2e/core-business-journeys.spec.ts",
+      "e2e/core-business-workflow.spec.ts",
+      "e2e/desktop-audit-recovery.spec.ts",
+      "e2e/issue-mutation-branches.spec.ts",
+      "e2e/issue-optimistic-status.spec.ts",
+      "e2e/issue-table.spec.ts",
+      "e2e/issues.spec.ts",
+      "e2e/iteration-history-navigation-desktop.spec.ts",
+      "e2e/iteration-history-navigation.spec.ts",
+      "e2e/iteration-scope-business-desktop.spec.ts",
+      "e2e/iteration-scope-business.spec.ts",
+      "e2e/iteration-settings.spec.ts",
+      "e2e/iteration-welcome.spec.ts",
+      "e2e/iterations-audit-desktop.spec.ts",
+      "e2e/iterations-i1-desktop.spec.ts",
+      "e2e/iterations-i1-history.spec.ts",
+      "e2e/iterations-i1.spec.ts",
+      "e2e/lifecycle-handoff.spec.ts",
+      "e2e/localized-template-defaults.spec.ts",
+      "e2e/main-supplemental-qa.spec.ts",
+      "e2e/mcp-welcome-desktop.spec.ts",
+      "e2e/mcp-welcome.spec.ts",
+      "e2e/missing-user-session.spec.ts",
+      "e2e/navigation.spec.ts",
+      "e2e/onboarding-shell.spec.ts",
+      "e2e/onboarding-smoke.spec.ts",
+      "e2e/progress-reporting.spec.ts",
+      "e2e/project-squad-workspace.spec.ts",
+      "e2e/projects-p1-desktop.spec.ts",
+      "e2e/projects-p1-goals.spec.ts",
+      "e2e/projects-p1-health.spec.ts",
+      "e2e/projects-p1-lifecycle.spec.ts",
+      "e2e/projects-p1-progress.spec.ts",
+      "e2e/projects-p1-risk.spec.ts",
+      "e2e/projects-p1.spec.ts",
+      "e2e/property-icons.spec.ts",
+      "e2e/quick-actions.spec.ts",
+      "e2e/quick-create-actor-picker.spec.ts",
+      "e2e/quick-create-autonomy.spec.ts",
+      "e2e/quick-create-blocked-feedback.spec.ts",
+      "e2e/retained-languages-desktop.spec.ts",
+      "e2e/retained-languages.spec.ts",
+      "e2e/runtime-welcome.spec.ts",
+      "e2e/security-remediation-squad.spec.ts",
+      "e2e/settings-integration-catalog.spec.ts",
+      "e2e/settings-preferences.spec.ts",
+      "e2e/settings.spec.ts",
+      "e2e/skill-category-taxonomy.spec.ts",
+      "e2e/skill-library-accessibility.spec.ts",
+      "e2e/skill-market.spec.ts",
+      "e2e/skill-template-creation.spec.ts",
+      "e2e/skill-welcome-desktop.spec.ts",
+      "e2e/skill-welcome.spec.ts",
+      "e2e/squad-welcome.spec.ts",
+      "e2e/squads-audit.spec.ts",
+      "e2e/squads-design.spec.ts",
+      "e2e/task-lifecycle-qa.spec.ts",
+      "e2e/triage-branches.spec.ts",
+      "e2e/triage-desktop.spec.ts",
+      "e2e/triage-duplicate-picker-desktop.spec.ts",
+      "e2e/triage-duplicate-picker.spec.ts",
+      "e2e/triage-layout.spec.ts",
+      "e2e/triage-quick-confirm-desktop.spec.ts",
+      "e2e/triage-quick-confirm.spec.ts",
+      "e2e/triage.spec.ts",
+      "e2e/upstream-selected-fixes.spec.ts",
+      "e2e/workspace-access-branches.spec.ts",
+      "e2e/workspace-defaults.spec.ts",
+      "e2e/workspace-name-series.spec.ts"
+    ],
+    "legacy-cli": [
+      "e2e/cli-forbidden-reason.spec.ts",
+      "e2e/upstream-backports-cli.spec.ts"
+    ],
+    "legacy-feed": [
+      "e2e/changelog.spec.ts"
+    ],
+    "legacy-opt-in": [
+      "e2e/issue-mention-picker.spec.ts"
+    ],
+    "legacy-provider": [
+      "e2e/issue-assist-flow.spec.ts",
+      "e2e/quick-create-actor-picker-phase2.spec.ts"
+    ],
+    "password": [
+      "e2e/avatar-menu-c.spec.ts",
+      "e2e/collaboration-business-scenarios.spec.ts",
+      "e2e/collaboration-conversion.spec.ts",
+      "e2e/collaboration-drawer-pointer.spec.ts",
+      "e2e/collaboration-four-role-acceptance.spec.ts",
+      "e2e/collaboration-four-role-desktop.spec.ts",
+      "e2e/collaboration-handoff-chain-desktop.spec.ts",
+      "e2e/collaboration-handoff-chain-web.spec.ts",
+      "e2e/collaboration-information-recovery.spec.ts",
+      "e2e/collaboration-leave-web.spec.ts",
+      "e2e/collaboration-offline-handoff.spec.ts",
+      "e2e/collaboration-offline-result-notifications.spec.ts",
+      "e2e/collaboration-participants-native.spec.ts",
+      "e2e/collaboration-participants.spec.ts",
+      "e2e/collaboration-pay-creation.spec.ts",
+      "e2e/collaboration-personal-work-compat.spec.ts",
+      "e2e/collaboration-personal-work.spec.ts",
+      "e2e/collaboration-recovery-extras.spec.ts",
+      "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+      "e2e/collaboration-recovery-subscriptions.spec.ts",
+      "e2e/collaboration-recovery.spec.ts",
+      "e2e/collaboration-requirements-history.spec.ts",
+      "e2e/collaboration-retained-attachment.spec.ts",
+      "e2e/collaboration-runtime-handoff-desktop.spec.ts",
+      "e2e/collaboration-runtime-handoff-web.spec.ts",
+      "e2e/collaboration-selection-boundary.spec.ts",
+      "e2e/collaboration-source-surface.spec.ts",
+      "e2e/collaboration-terminal-reopen-web.spec.ts",
+      "e2e/desktop-appearance.spec.ts",
+      "e2e/inbox-snooze.spec.ts",
+      "e2e/mcp-desktop.spec.ts",
+      "e2e/password-binding-desktop.spec.ts",
+      "e2e/password-branches.spec.ts",
+      "e2e/password-migration.spec.ts",
+      "e2e/password-registration.spec.ts",
+      "e2e/password-server-switch.spec.ts"
+    ],
+    "password-admin": [
+      "e2e/admin-collaboration-switches.spec.ts",
+      "e2e/admin-resource-publishing.spec.ts",
+      "e2e/collaboration-administration-desktop.spec.ts",
+      "e2e/collaboration-administration-web.spec.ts",
+      "e2e/platform-admin-accounts.spec.ts",
+      "e2e/platform-admin-controls.spec.ts",
+      "e2e/platform-admin-executions.spec.ts",
+      "e2e/platform-admin-installations-read.spec.ts",
+      "e2e/platform-admin-observability.spec.ts",
+      "e2e/platform-admin.spec.ts"
+    ],
+    "password-knowledge-automation": [
+      "e2e/project-knowledge-automation.spec.ts"
+    ],
+    "self-contained": [
+      "e2e/iframe-scroll-bridge.spec.ts",
+      "e2e/password-session-persistence.spec.ts",
+      "e2e/plugin-surface-document.spec.ts",
+      "e2e/plugin-surface-security.spec.ts"
+    ]
+  },
+  "legacy_run_files": [
+    "e2e/agent-autonomy-gates.spec.ts",
+    "e2e/agent-categories.spec.ts",
+    "e2e/agent-category-grouping.spec.ts",
+    "e2e/agent-mcp.spec.ts",
+    "e2e/agent-role-template.spec.ts",
+    "e2e/agent-template-marketplace-desktop.spec.ts",
+    "e2e/agent-welcome.spec.ts",
+    "e2e/agents-discovery.spec.ts",
+    "e2e/auth-qa.spec.ts",
+    "e2e/auth.spec.ts",
+    "e2e/autopilot-lifecycle-branches.spec.ts",
+    "e2e/autopilot-template-zh.spec.ts",
+    "e2e/autopilot-template.spec.ts",
+    "e2e/builtin-agent-concurrency.spec.ts",
+    "e2e/canonical-issue-interaction.spec.ts",
+    "e2e/capability-market-welcome.spec.ts",
+    "e2e/capability-market.spec.ts",
+    "e2e/changelog-desktop.spec.ts",
+    "e2e/chat-actor-picker.spec.ts",
+    "e2e/chat-attachments.spec.ts",
+    "e2e/chat-recovery-branches.spec.ts",
+    "e2e/collaboration-account-desktop.spec.ts",
+    "e2e/collaboration-boundaries-web.spec.ts",
+    "e2e/collaboration-creation-default.spec.ts",
+    "e2e/collaboration-delivery-web.spec.ts",
+    "e2e/collaboration-detail-journey.spec.ts",
+    "e2e/collaboration-editing-web.spec.ts",
+    "e2e/collaboration-information-visibility.spec.ts",
+    "e2e/collaboration-knowledge.spec.ts",
+    "e2e/collaboration-machine-boundary.spec.ts",
+    "e2e/collaboration-memory-web.spec.ts",
+    "e2e/collaboration-mention-journeys-desktop.spec.ts",
+    "e2e/collaboration-mention-journeys-web.spec.ts",
+    "e2e/collaboration-notifications-page.spec.ts",
+    "e2e/collaboration-recipient-picker-web.spec.ts",
+    "e2e/collaboration-records-web.spec.ts",
+    "e2e/collaboration-workbench-web.spec.ts",
+    "e2e/comments.spec.ts",
+    "e2e/core-business-agent-loops.spec.ts",
+    "e2e/core-business-journeys.spec.ts",
+    "e2e/core-business-workflow.spec.ts",
+    "e2e/desktop-audit-recovery.spec.ts",
+    "e2e/desktop-settings.spec.ts",
+    "e2e/global-scope-navigation.spec.ts",
+    "e2e/iframe-scroll-bridge.spec.ts",
+    "e2e/issue-mutation-branches.spec.ts",
+    "e2e/issue-optimistic-status.spec.ts",
+    "e2e/issue-table.spec.ts",
+    "e2e/issues.spec.ts",
+    "e2e/iteration-history-navigation-desktop.spec.ts",
+    "e2e/iteration-history-navigation.spec.ts",
+    "e2e/iteration-scope-business-desktop.spec.ts",
+    "e2e/iteration-scope-business.spec.ts",
+    "e2e/iteration-settings.spec.ts",
+    "e2e/iteration-welcome.spec.ts",
+    "e2e/iterations-audit-desktop.spec.ts",
+    "e2e/iterations-i1-desktop.spec.ts",
+    "e2e/iterations-i1-history.spec.ts",
+    "e2e/iterations-i1.spec.ts",
+    "e2e/lifecycle-handoff.spec.ts",
+    "e2e/localized-template-defaults.spec.ts",
+    "e2e/main-supplemental-qa.spec.ts",
+    "e2e/mcp-market.spec.ts",
+    "e2e/mcp-welcome-desktop.spec.ts",
+    "e2e/mcp-welcome.spec.ts",
+    "e2e/missing-user-session.spec.ts",
+    "e2e/navigation.spec.ts",
+    "e2e/onboarding-shell.spec.ts",
+    "e2e/onboarding-smoke.spec.ts",
+    "e2e/password-session-persistence.spec.ts",
+    "e2e/plugin-surface-document.spec.ts",
+    "e2e/plugin-surface-security.spec.ts",
+    "e2e/progress-reporting.spec.ts",
+    "e2e/project-squad-workspace.spec.ts",
+    "e2e/projects-p1-desktop.spec.ts",
+    "e2e/projects-p1-goals.spec.ts",
+    "e2e/projects-p1-health.spec.ts",
+    "e2e/projects-p1-lifecycle.spec.ts",
+    "e2e/projects-p1-progress.spec.ts",
+    "e2e/projects-p1-risk.spec.ts",
+    "e2e/projects-p1.spec.ts",
+    "e2e/property-icons.spec.ts",
+    "e2e/quick-actions.spec.ts",
+    "e2e/quick-create-actor-picker.spec.ts",
+    "e2e/quick-create-autonomy.spec.ts",
+    "e2e/quick-create-blocked-feedback.spec.ts",
+    "e2e/retained-languages-desktop.spec.ts",
+    "e2e/retained-languages.spec.ts",
+    "e2e/runtime-welcome.spec.ts",
+    "e2e/security-remediation-squad.spec.ts",
+    "e2e/settings-integration-catalog.spec.ts",
+    "e2e/settings-preferences.spec.ts",
+    "e2e/settings.spec.ts",
+    "e2e/sidebar-display-mode.spec.ts",
+    "e2e/sidebar-icon-rail.spec.ts",
+    "e2e/sidebar-navigation-identity.spec.ts",
+    "e2e/skill-category-taxonomy.spec.ts",
+    "e2e/skill-library-accessibility.spec.ts",
+    "e2e/skill-market.spec.ts",
+    "e2e/skill-template-creation.spec.ts",
+    "e2e/skill-welcome-desktop.spec.ts",
+    "e2e/skill-welcome.spec.ts",
+    "e2e/squad-welcome.spec.ts",
+    "e2e/squads-audit.spec.ts",
+    "e2e/squads-design.spec.ts",
+    "e2e/task-lifecycle-qa.spec.ts",
+    "e2e/triage-branches.spec.ts",
+    "e2e/triage-desktop.spec.ts",
+    "e2e/triage-duplicate-picker-desktop.spec.ts",
+    "e2e/triage-duplicate-picker.spec.ts",
+    "e2e/triage-layout.spec.ts",
+    "e2e/triage-quick-confirm-desktop.spec.ts",
+    "e2e/triage-quick-confirm.spec.ts",
+    "e2e/triage.spec.ts",
+    "e2e/upstream-selected-fixes.spec.ts",
+    "e2e/workspace-access-branches.spec.ts",
+    "e2e/workspace-defaults.spec.ts",
+    "e2e/workspace-name-series.spec.ts"
+  ],
+  "legacy_optional_files": [
+    "e2e/changelog.spec.ts",
+    "e2e/cli-forbidden-reason.spec.ts",
+    "e2e/issue-assist-flow.spec.ts",
+    "e2e/issue-mention-picker.spec.ts",
+    "e2e/quick-create-actor-picker-phase2.spec.ts",
+    "e2e/upstream-backports-cli.spec.ts"
+  ],
+  "legacy_exclude_files": [
+    "e2e/admin-collaboration-switches.spec.ts",
+    "e2e/admin-resource-publishing.spec.ts",
+    "e2e/auth-device.spec.ts",
+    "e2e/avatar-menu-c.spec.ts",
+    "e2e/collaboration-administration-desktop.spec.ts",
+    "e2e/collaboration-administration-web.spec.ts",
+    "e2e/collaboration-business-scenarios.spec.ts",
+    "e2e/collaboration-conversion-compatibility.spec.ts",
+    "e2e/collaboration-conversion.spec.ts",
+    "e2e/collaboration-drawer-pointer.spec.ts",
+    "e2e/collaboration-four-role-acceptance.spec.ts",
+    "e2e/collaboration-four-role-desktop.spec.ts",
+    "e2e/collaboration-handoff-chain-desktop.spec.ts",
+    "e2e/collaboration-handoff-chain-web.spec.ts",
+    "e2e/collaboration-information-recovery.spec.ts",
+    "e2e/collaboration-leave-web.spec.ts",
+    "e2e/collaboration-offline-handoff.spec.ts",
+    "e2e/collaboration-offline-result-notifications.spec.ts",
+    "e2e/collaboration-participants-native.spec.ts",
+    "e2e/collaboration-participants.spec.ts",
+    "e2e/collaboration-pay-creation.spec.ts",
+    "e2e/collaboration-personal-work-compat.spec.ts",
+    "e2e/collaboration-personal-work.spec.ts",
+    "e2e/collaboration-recovery-extras.spec.ts",
+    "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+    "e2e/collaboration-recovery-subscriptions.spec.ts",
+    "e2e/collaboration-recovery.spec.ts",
+    "e2e/collaboration-requirements-history.spec.ts",
+    "e2e/collaboration-retained-attachment.spec.ts",
+    "e2e/collaboration-runtime-handoff-desktop.spec.ts",
+    "e2e/collaboration-runtime-handoff-web.spec.ts",
+    "e2e/collaboration-selection-boundary.spec.ts",
+    "e2e/collaboration-source-surface.spec.ts",
+    "e2e/collaboration-terminal-reopen-web.spec.ts",
+    "e2e/desktop-appearance.spec.ts",
+    "e2e/inbox-snooze.spec.ts",
+    "e2e/issue-completion-authorization.spec.ts",
+    "e2e/mcp-desktop.spec.ts",
+    "e2e/password-binding-desktop.spec.ts",
+    "e2e/password-branches.spec.ts",
+    "e2e/password-migration.spec.ts",
+    "e2e/password-registration.spec.ts",
+    "e2e/password-server-switch.spec.ts",
+    "e2e/platform-admin-accounts.spec.ts",
+    "e2e/platform-admin-controls.spec.ts",
+    "e2e/platform-admin-executions.spec.ts",
+    "e2e/platform-admin-initialization.spec.ts",
+    "e2e/platform-admin-installations-read.spec.ts",
+    "e2e/platform-admin-observability.spec.ts",
+    "e2e/platform-admin.spec.ts",
+    "e2e/project-knowledge-automation.spec.ts"
+  ],
+  "totals": {
+    "files": 175,
+    "cases": 532,
+    "legacy_default_files": 118
+  }
+}
