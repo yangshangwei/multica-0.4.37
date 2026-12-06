@@ -5,17 +5,18 @@ import { useAuthStore } from "@multica/core/auth";
 import { renderWithI18n } from "../../test/i18n";
 
 const updateMe = vi.hoisted(() => vi.fn());
+const session = vi.hoisted(() => ({ value: "session-1" }));
 const notices = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("@multica/core/api", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@multica/core/api")>(),
-  api: { updateMe, getBaseUrl: () => "https://api.example.com" },
-}));
+vi.mock("@multica/core/api", async (importOriginal) => {
+  const client = { updateMe, getBaseUrl: () => "https://api.example.com", getSessionScope: () => session.value };
+  return { ...await importOriginal<typeof import("@multica/core/api")>(), api: client, getApi: () => client };
+});
 vi.mock("sonner", () => ({ toast: notices }));
 vi.mock("@multica/core/auth", async () => {
   const { create } = await import("zustand");
   return {
-    useAuthStore: create<{ user: User | null; setUser: (user: User) => void }>((set) => ({
-      user: null, setUser: (user) => set({ user }),
+    useAuthStore: create<{ user: User | null; status: string; setUser: (user: User) => void }>((set) => ({
+      user: null, status: "authenticated", setUser: (user) => set({ user }),
     })),
   };
 });
@@ -30,7 +31,7 @@ vi.mock("../../common/avatar-crop-dialog", () => ({
   }) => open ? <button disabled={busy} onClick={() => onCropped(new File(["image"], "avatar.png", { type: "image/png" }))}>Save cropped avatar</button> : null,
 }));
 
-import { AccountTab } from "./account-tab";
+import { AccountTab, type ProfileLeaveGuard } from "./account-tab";
 
 const account: User = {
   id: "user-1", name: "Alex", email: "alex@example.com", avatar_url: null,
@@ -42,6 +43,7 @@ const account: User = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  session.value = "session-1";
   useAuthStore.setState({ user: account });
   updateMe.mockImplementation(async (patch: Partial<User>) => ({ ...account, ...patch }));
 });
@@ -89,5 +91,60 @@ describe("AccountTab save recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save cropped avatar" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save cropped avatar" })).not.toBeInTheDocument());
     expect(useAuthStore.getState().user?.avatar_url).toBe("/avatar.png");
+  });
+
+  it("saves the latest draft before leaving even when it reverts during an earlier write", async () => {
+    let complete!: (user: User) => void;
+    updateMe.mockReturnValueOnce(new Promise<User>((resolve) => { complete = resolve; }));
+    let guard: ProfileLeaveGuard | null = null;
+    renderWithI18n(<AccountTab onLeaveGuardChange={(next) => { guard = next; }} />);
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Pending edit" } });
+    fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Alex" } });
+    let saved!: Promise<boolean>;
+    act(() => { saved = guard!.save(); });
+    expect(name).toBeDisabled();
+    fireEvent.change(name, { target: { value: "Cannot replace the close transaction" } });
+    expect(name).toHaveValue("Alex");
+    await act(async () => complete({ ...account, name: "Pending edit" }));
+    await expect(saved).resolves.toBe(true);
+    expect(updateMe).toHaveBeenLastCalledWith({ name: "Alex", profile_description: "Original profile" });
+    expect(useAuthStore.getState().user?.name).toBe("Alex");
+  });
+
+  it("keeps invalid or failed drafts available until an explicit discard", async () => {
+    let guard: ProfileLeaveGuard | null = null;
+    renderWithI18n(<AccountTab onLeaveGuardChange={(next) => { guard = next; }} />);
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "" } });
+    await act(async () => { expect(await guard!.save()).toBe(false); });
+    expect(updateMe).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: "Keep me" } });
+    updateMe.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { expect(await guard!.save()).toBe(false); });
+    expect(name).toHaveValue("Keep me");
+    act(() => { expect(guard!.discard()).toBe(true); vi.advanceTimersByTime(1000); });
+    expect(updateMe).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects old results and queued saves after the same viewer logs in again", async () => {
+    let complete!: (user: User) => void;
+    updateMe.mockReturnValueOnce(new Promise<User>((resolve) => { complete = resolve; }));
+    const rendered = renderWithI18n(<AccountTab />);
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Old request" } });
+    fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Old queue" } });
+    fireEvent.blur(name);
+    session.value = "session-2";
+    act(() => useAuthStore.setState({ user: { ...account, name: "New login" } }));
+    rendered.rerender(<AccountTab />);
+    await act(async () => complete({ ...account, name: "Old request" }));
+    expect(useAuthStore.getState().user?.name).toBe("New login");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("New login");
+    expect(updateMe).toHaveBeenCalledTimes(1);
+    expect(notices.success).not.toHaveBeenCalled();
+    expect(notices.error).not.toHaveBeenCalled();
   });
 });

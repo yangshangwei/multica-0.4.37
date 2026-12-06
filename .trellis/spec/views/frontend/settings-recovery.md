@@ -103,6 +103,50 @@ Avatar save callbacks must propagate persistence rejection to
 `AvatarUploadControl`; swallowing it falsely closes the crop dialog and
 announces upload success.
 
+### Personal panel dismissal and session ownership
+
+`AccountTab` accepts an optional `onLeaveGuardChange` registration so the shared
+personal-settings panel can await `saveNow(latestDraft)` on close or section
+change. Equality with auth state alone is insufficient: A → pending B → A
+requires a serialized write of A. Lock editing during this leave transaction
+and reject double dismissal synchronously. Invalid or failed saves retain the
+complete draft and expose correction/retry plus explicit discard once writes
+settle. Cancel only unissued debounce/queue work on discard or teardown.
+
+After ten seconds of unresolved close-save, offer continued waiting or Close
+with an explicit “save result unconfirmed” label. Closing does not cancel an
+accepted server write. The always-mounted panel host retains the pending
+operation; reopening discloses uncertainty and blocks overlapping profile
+writes. Once it settles, reconcile through the existing account read before
+opening a new editable draft. A fresh read while the earlier write is pending
+does not prove failure. A late completion must not replace newer unsaved input.
+If another personal control publishes a newer auth-user snapshot while the
+reconciliation read is pending, discard that older full-user response and read
+again before releasing the profile editor. Session identity alone cannot detect
+this same-account ordering race; otherwise an old read can undo a newly saved
+timezone in the client store.
+
+Recovery controls disappear on retry, discard or continued waiting. Transfer
+focus from the activating recovery button to the retained destination tab (or
+Close for a pending dismissal) synchronously before removing it. Reconciliation
+Retry returns to the Profile tab. Native focus otherwise falls back to the Sheet
+root after a successful section switch. Do not repair this with timers or steal
+focus later when a request settles.
+
+Personal profile/avatar, timezone and language actions capture the actual API
+instance, `getSessionScope()`, authenticated viewer and status. Check that owner
+before dispatch/queued writes and after awaits, including toast/auth writes and
+language reload timers. Same-user relogin is a new session. Session replacement
+immediately removes old content and bypasses ordinary leave confirmation;
+same-session closing preserves the existing delayed language reload semantics.
+This is bounded personal-flow protection, not a generic global save system.
+
+Canonical regressions cover close before debounce, pending reversion, failed
+close and explicit discard, indefinite save and reopen reconciliation,
+same-user session replacement, and child shortcut/avatar dialog Escape. Run
+the account, autosave, personal panel and personal preference suites; production
+Web and actual Electron supply focus, geometry and real persistence evidence.
+
 ### Personal access tokens
 
 List records require string `id`, `name`, `token_prefix` and `created_at`;

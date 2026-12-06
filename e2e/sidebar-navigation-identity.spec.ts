@@ -14,14 +14,18 @@ type Native = Awaited<ReturnType<typeof openDesktop>>;
 const navigation = (page: Page) => page.getByRole("navigation", { name: "Application navigation", exact: true });
 async function mode(page: Page, value: "Simple" | "Full") {
   await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sidebar settings", exact: true }).click();
   const item = page.getByRole("menuitemradio", { name: value, exact: true });
   await item.click();
   await expect(item).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 }
 async function expectMode(page: Page, value: "Simple" | "Full") {
   await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sidebar settings", exact: true }).click();
   await expect(page.getByRole("menuitemradio", { name: value, exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 }
 
@@ -85,6 +89,7 @@ async function logout(page: Page) {
 async function customize(page: Page) {
   await mode(page, "Simple");
   await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sidebar settings", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit simple navigation", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Customize navigation", exact: true });
   await editor.getByRole("checkbox", { name: "Projects", exact: true }).uncheck();

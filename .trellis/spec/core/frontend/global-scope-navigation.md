@@ -531,19 +531,29 @@ personal favorites, More, independent Inbox and collaboration notifications,
 existing entity pins and the original footer tools. Content mode does not key or
 remount route content or the source-owned collaboration creation dialog.
 
-Navigation mode lives directly in the bottom account menu, beside the user
-identity. Simple/Full are native menu radio items styled as a segmented choice,
-with `closeOnClick={false}` so selection previews the directory while keeping the
-menu open. The current mode has a localized explanation. Only Simple exposes
-Edit simple navigation. There is no standalone sidebar mode or editor control;
-Settings retains the existing preference controls. Mode changes never discard
-favorites, change routes, remount drafts or change sidebar width.
+Navigation mode lives in Sidebar settings inside the bottom account menu.
+Simple/Full are native menu radio items styled as a segmented choice, with
+`closeOnClick={false}` so selection previews the directory while keeping the
+menu open. The current mode has a localized explanation. Both modes expose
+Edit simple navigation; Full explains that favorites appear in Simple, without
+switching modes. The same submenu contains the existing width presets on wide
+layouts. Settings retains its existing preference controls. Mode changes never
+discard favorites, change routes, remount drafts or change sidebar width.
 
 Opening the editor closes the account menu and suppresses its final focus. The
 editor returns focus to the visible account trigger, or the platform sidebar
 trigger after the compact drawer has unmounted. Use real menu radio semantics
 for arrow/Enter navigation, not ordinary buttons inside a menu. Escape and outside
-click dismiss the account menu normally; coarse targets remain at least 44px.
+click dismiss the account menu normally; Escape closes a submenu before its
+parent. Compact and coarse targets remain at least 44px.
+The avatar Sidebar settings and Help submenus are opened by click or keyboard.
+Their Escape event restores their own trigger before child removal; suppress
+delayed child final focus so sibling changes and panel handoffs keep ownership.
+Do not rely on a hover corridor to preserve a pointer-selected personal control.
+Root Escape restores the visible avatar only after native close completion has
+committed if focus was left on body/disconnected content. Reopen, route/session
+replacement and surface handoff clear that intent; never steal focus from a
+live outside control or use a timeout to repair nested portal cleanup.
 
 `sidebar-navigation.ts` owns stable entry IDs and normalization. The shared
 sidebar preference store keeps its existing key/version and groups, adding
@@ -591,3 +601,48 @@ node identity, More/current location, compact focus transfer and 200% native zoo
 The existing global-scope/icon-rail/pin recovery suites remain required regressions.
 Actual run status belongs in task validation; authored tests alone are not
 acceptance evidence or proof of packaged Electron Main/installer behavior.
+
+## Personal account menu and settings panel
+
+`SidebarAccountMenu` presents a clickable identity followed by six visual rows:
+Theme, Sidebar settings, Preferences, Keyboard shortcuts, Help and feedback,
+and Logout. Theme has three native menu radio items; six visual rows does not
+mean six ARIA menuitems. Selection reads the stored `theme`, never
+`resolvedTheme`. Await `void | Promise<boolean>` from the existing adapter:
+false retains the committed choice and its native error feedback; pending
+activation is serialized while focus and the menu remain usable.
+
+`PersonalSettingsPanel({ section, onClose, appearanceSlot, finalFocus })` is a
+transient shared Sheet, mounted outside responsive Sidebar replacement even
+when closed. Profile, Preferences and Shortcuts open directly without changing
+route, workspace, or desktop tabs. Desktop injects its existing appearance
+content; shared views import no platform router or Electron APIs. Personal
+content works with zero, pending or failed workspace discovery. Only the
+extracted `PersonalPreferences` General section belongs here; workspace create
+fields and chat configuration remain on the full Settings page.
+The panel section strip uses a content-sized, start-aligned tablist inside its
+horizontal scrollport, with a full-width minimum. Do not center overflowing tabs
+inside a forced-width list: this clips the first label beyond the reachable
+scroll origin at 320px. Native keyboard focus and scrolling must reveal the
+first, selected and last tabs without shrinking or clipping their labels.
+
+The panel protects profile edits on user dismissal/section change, including
+an in-flight change followed by a return to the original value. The detailed
+save, unconfirmed-result and session ownership rules live in
+[settings recovery](../../views/frontend/settings-recovery.md). Route or
+session replacement closes old content immediately. No account settings route,
+persisted panel state or global unsaved-navigation blocker is introduced.
+
+`HelpMenuContent` serves both the question mark and avatar submenu, preserving
+Menu.Group ancestry for version slots. Documentation and changelog require
+the actual route workspace; account previews never supply authority or invented
+links. Feedback and factual version information remain available without a
+workspace. Width belongs to Sidebar settings, not Help.
+
+Menu-to-panel/editor/feedback transitions close the outgoing menu and compact
+navigation and suppress their final focus. Restore to a visible avatar or
+visible sidebar trigger after dismissal; width expansion may replace the
+original avatar. Shortcut recording and nested avatar dialogs own their first
+Escape. Test real primitives and post-animation browser focus, not flattened
+menu mocks. `e2e/avatar-menu-c.spec.ts` owns the personal-menu journeys;
+`e2e/desktop-appearance.spec.ts` owns native restart/persistence proof.

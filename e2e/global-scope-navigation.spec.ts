@@ -144,10 +144,21 @@ async function setSidebarTheme(page: Page, theme: "light" | "dark" | "system", n
   await expect.poll(() => page.evaluate(desktop => desktop
     ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().colorMode
     : localStorage.getItem("theme"), native)).toBe(theme);
-  await expect.poll(() => page.evaluate((value) => {
-    const resolved = value === "system" ? matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : value;
+  await expect.poll(() => page.evaluate(({ value, desktop }) => {
+    // Electron Main resolves System through nativeTheme; Playwright's renderer
+    // media emulation/default can differ from that native operating-system state.
+    const resolved = desktop
+      ? (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get().resolvedTheme
+      : value === "system" ? matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : value;
     return document.documentElement.classList.contains(resolved);
-  }, theme)).toBe(true);
+  }, { value: theme, desktop: native })).toBe(true);
+  if (native && theme === "system") await test.info().attach("native-system-theme-authority", {
+    body: JSON.stringify(await page.evaluate(() => ({
+      appearance: (window as unknown as { desktopAPI: { appearance: AppearanceAPI } }).desktopAPI.appearance.get(),
+      rendererPrefersDark: matchMedia("(prefers-color-scheme: dark)").matches,
+      documentClasses: document.documentElement.className,
+    })), null, 2), contentType: "application/json",
+  });
 }
 
 async function expectCompactStartWorkBounds(navigation: Locator, locale: "en" | "zh-Hans" = "en") {

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -6,7 +6,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  SidebarWidthMenu,
+  SidebarWidthOptions,
 } from "@multica/ui/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@multica/ui/components/ui/dropdown-menu";
 import { renderWithI18n } from "../test/i18n";
@@ -73,17 +73,14 @@ describe("sidebar accessible controls", () => {
       <SidebarTrigger />
       <Sidebar collapsible="icon">
         <DropdownMenu>
-          <DropdownMenuTrigger>Help</DropdownMenuTrigger>
-          <DropdownMenuContent><SidebarWidthMenu /></DropdownMenuContent>
+          <DropdownMenuTrigger>Sidebar settings</DropdownMenuTrigger>
+          <DropdownMenuContent><SidebarWidthOptions /></DropdownMenuContent>
         </DropdownMenu>
       </Sidebar>
     </SidebarProvider>);
     const trigger = screen.getByRole("button", { name: "Toggle left sidebar" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await user.click(screen.getByRole("button", { name: "Help" }));
-    const submenu = await screen.findByRole("menuitem", { name: "Sidebar width" });
-    act(() => submenu.focus());
-    await user.keyboard("{ArrowRight}");
+    await user.click(screen.getByRole("button", { name: "Sidebar settings" }));
     await user.click(await screen.findByRole("menuitemradio", { name: `${width} pixels` }));
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(container.querySelector('[data-slot="sidebar-wrapper"]')).toHaveStyle({ "--sidebar-width": `${width}px` });

@@ -142,7 +142,7 @@ vi.mock("@multica/ui/components/ui/dropdown-menu", async (importOriginal) => {
   DropdownMenuItem: ({ children, onClick, disabled, render, "aria-description": ariaDescription, "aria-current": current }: React.HTMLAttributes<HTMLElement> & { disabled?: boolean; render?: React.ReactElement<React.HTMLAttributes<HTMLElement>> }) => render ? cloneElement(render, { onClick, role: "menuitem", "aria-description": ariaDescription, "aria-current": current }, children) : <button type="button" onClick={onClick} disabled={disabled} aria-description={ariaDescription}>{children}</button>,
   DropdownMenuLabel: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   DropdownMenuSeparator: () => null,
-  DropdownMenuTrigger: ({ render, children, ...props }: React.ComponentProps<"button"> & { render?: React.ReactElement }) => render ? <>{render}</> : <button type="button" {...props}>{children}</button>,
+  DropdownMenuTrigger: ({ render, children, ...props }: React.ComponentProps<"button"> & { render?: React.ReactElement }) => render ? (children === undefined ? cloneElement(render, props) : cloneElement(render, props, children)) : <button type="button" {...props}>{children}</button>,
   DropdownMenuSub: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   DropdownMenuSubContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   DropdownMenuSubTrigger: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
@@ -183,7 +183,7 @@ vi.mock("@multica/ui/components/ui/tooltip", async (importOriginal) => {
   const mocks = {
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   TooltipContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ children, render, ...props }: React.ComponentProps<"button"> & { render?: React.ReactElement<React.ComponentProps<"button">> }) => render ? cloneElement(render, props, children) : <button type="button" {...props}>{children}</button>,
+  TooltipTrigger: ({ children, render, ...props }: React.ComponentProps<"button"> & { render?: React.ReactElement<React.ComponentProps<"button">> }) => render ? (children === undefined ? cloneElement(render, props) : cloneElement(render, props, children)) : <button type="button" {...props}>{children}</button>,
   };
   function choose<Props extends object>(Mock: React.ComponentType<Props>, Real: React.ComponentType<Props>) {
     function SelectedTooltipPrimitive(props: Props) { return menuState.real ? <Real {...props} /> : <Mock {...props} />; }
@@ -201,10 +201,16 @@ vi.mock("../common/use-app-foreground", () => ({
 vi.mock("./help-launcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./help-launcher")>();
   return {
+    ...actual,
     HelpLauncher: (props: React.ComponentProps<typeof actual.HelpLauncher>) => menuState.real
       ? <actual.HelpLauncher {...props} /> : <div data-testid="help-launcher">{props?.versionSlot}</div>,
   };
 });
+// Panel save behavior lives in personal-settings-panel.test.tsx; keep the real
+// dialog focus boundary here to verify the sidebar's destination and handoff.
+vi.mock("./personal-settings-panel", () => ({
+  PersonalSettingsPanel: ({ section, onClose, appearanceSlot, finalFocus }: { section: string | null; onClose: () => void; appearanceSlot?: React.ReactNode; finalFocus?: () => HTMLElement | null }) => <Dialog open={section !== null} onOpenChange={(open) => { if (!open) onClose(); }}><DialogContent aria-describedby={undefined} finalFocus={finalFocus}><DialogTitle>Personal settings {section}</DialogTitle>{appearanceSlot}<button type="button" onClick={onClose}>Close personal settings</button></DialogContent></Dialog>,
+}));
 vi.mock("../auth", () => ({ useLogout: () => logout }));
 vi.mock("../issues/components/status-icon", () => ({ StatusIcon: () => <span /> }));
 vi.mock("../navigation", async (importOriginal) => ({
@@ -463,6 +469,7 @@ describe("collaboration draft across responsive sidebar branches", () => {
     const opener = screen.getByRole("button", { name: "Open navigation sheet" });
     await user.click(opener);
     await user.click(await screen.findByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     await user.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     expect(screen.getByRole("menuitemradio", { name: "Simple" })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
@@ -471,6 +478,56 @@ describe("collaboration draft across responsive sidebar branches", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.getByTestId("sheet-open")).toHaveTextContent("false");
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each(["question-mark", "account-submenu"])("hands compact %s feedback to one modal and restores the shell opener", async (source) => {
+    function FeedbackHost() {
+      const modal = useModalStore((state) => state.modal);
+      const data = useModalStore((state) => state.data);
+      return modal === "feedback" ? <Dialog open onOpenChange={(open) => { if (!open) useModalStore.getState().close(); }}><DialogContent aria-describedby={undefined} finalFocus={() => {
+        const target: unknown = typeof data?.returnFocus === "function" ? data.returnFocus() : null;
+        return target instanceof HTMLElement ? target : false;
+      }}><DialogTitle>Feedback handoff</DialogTitle><button type="button" onClick={() => useModalStore.getState().close()}>Close feedback handoff</button></DialogContent></Dialog> : null;
+    }
+    const user = userEvent.setup();
+    resize(390);
+    menuState.real = true;
+    renderWithI18n(<>{shell()}<FeedbackHost /></>);
+    const opener = screen.getByRole("button", { name: "Open navigation sheet" });
+    await user.click(opener);
+    if (source === "account-submenu") {
+      await user.click(await screen.findByRole("button", { name: "Alex" }));
+      const help = await screen.findByRole("menuitem", { name: "Help and feedback" });
+      act(() => help.focus());
+      await user.keyboard("{ArrowRight}");
+    } else await user.click(await screen.findByRole("button", { name: "Help" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Feedback" }));
+    const feedback = await screen.findByRole("dialog", { name: "Feedback handoff" });
+    await waitFor(() => expect(feedback).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByTestId("sheet-open")).toHaveTextContent("false");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Close feedback handoff" }));
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("hands compact personal preferences to one dialog and returns to the visible sidebar opener", async () => {
+    const user = userEvent.setup();
+    resize(390);
+    menuState.real = true;
+    renderWithI18n(shell());
+    const opener = screen.getByRole("button", { name: "Open navigation sheet" });
+    await user.click(opener);
+    await user.click(await screen.findByRole("button", { name: "Alex" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Preferences" }));
+    const settings = await screen.findByRole("dialog", { name: "Personal settings preferences" });
+    await waitFor(() => expect(settings).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByTestId("sheet-open")).toHaveTextContent("false");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Close personal settings" }));
     await waitFor(() => expect(opener).toHaveFocus());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -1515,8 +1572,9 @@ describe("simple navigation presentation", () => {
     renderWithI18n(<AppSidebar />);
     const before = useSidebarPreferences.getState().groups;
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}");
     expect(screen.getByRole("link", {name:"My Issues"})).toBeInTheDocument();
     expect(screen.queryByRole("link", {name:"Workspace issues"})).not.toBeInTheDocument();
     expect(screen.getByRole("link", {name:/^Inbox/})).toBeInTheDocument();
@@ -1524,8 +1582,9 @@ describe("simple navigation presentation", () => {
     expect(screen.getByRole("button", {name:"More"})).toHaveAttribute("aria-current","location");
     expect(navigationPush).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Full" }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}");
     expect(screen.getByRole("link", {name:"Workspace issues"})).toBeInTheDocument();
     expect(useSidebarPreferences.getState().groups).toEqual(before);
   });
@@ -1554,8 +1613,9 @@ describe("simple navigation presentation", () => {
     enabledQueryLog.length = 0;
     renderWithI18n(<AppSidebar navigationWorkspace={preview ? workspace : null} onAccountResume={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}");
     const more = screen.getByRole("button", { name: "More" });
     fireEvent.click(more);
     await screen.findByRole("textbox", { name: "Search features" });
@@ -1565,6 +1625,7 @@ describe("simple navigation presentation", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Search features" })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit simple navigation" }));
     const dialog = await screen.findByRole("dialog", { name: "Customize navigation" });
     expect(within(dialog).getByRole("checkbox", { name: /^My Issues/ })).toHaveAttribute("aria-disabled", "true");
@@ -1586,6 +1647,14 @@ describe("simple navigation presentation", () => {
 });
 
 
+async function openSidebarSettings() {
+  if (screen.queryByRole("menuitemradio", { name: "Full" })) return;
+  const trigger = await screen.findByRole("menuitem", { name: "Sidebar settings" });
+  act(() => trigger.focus());
+  await userEvent.keyboard("{ArrowRight}");
+  await screen.findByRole("menuitemradio", { name: "Full" });
+}
+
 describe("account-menu navigation preferences", () => {
   beforeEach(() => { menuState.real = true; });
 
@@ -1603,9 +1672,10 @@ describe("account-menu navigation preferences", () => {
     expect(screen.queryByRole("button", { name: "Navigation mode" })).not.toBeInTheDocument();
     const account = screen.getByRole("button", { name: "Alex" });
     fireEvent.click(account);
+    await openSidebarSettings();
     const full = await screen.findByRole("menuitemradio", { name: "Full" });
     expect(full).toHaveAttribute("aria-checked", "true");
-    expect(screen.queryByRole("menuitem", { name: "Edit simple navigation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Edit simple navigation" })).toBeVisible();
     expect(screen.getByText("Show all available navigation groups and features.")).toBeVisible();
     const simple = screen.getByRole("menuitemradio", { name: "Simple" });
     await userEvent.click(simple);
@@ -1620,8 +1690,8 @@ describe("account-menu navigation preferences", () => {
     simple.focus();
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(full).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("menu")).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    expect(screen.getAllByRole("menu")).toHaveLength(2);
+    await userEvent.keyboard("{Escape}{Escape}");
     await waitFor(() => expect(account).toHaveFocus());
   });
 
@@ -1633,28 +1703,31 @@ describe("account-menu navigation preferences", () => {
     expect(draft).toHaveFocus();
     const account = screen.getByRole("button", { name: "Alex" });
     await userEvent.click(account);
+    await openSidebarSettings();
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}");
     await waitFor(() => expect(account).toHaveFocus());
     expect(draft).toHaveTextContent("Keep this comment");
   });
 
-  it("returns Escape focus before the selected menu row is removed", async () => {
+  it("closes the submenu before the root menu on Escape", async () => {
     renderWithI18n(<AppSidebar />);
     const account = screen.getByRole("button", { name: "Alex" });
     await userEvent.click(account);
-    const simple = await screen.findByRole("menuitemradio", { name: "Simple" });
-    await userEvent.click(simple);
-    let selectedRowStillConnected = false;
-    account.addEventListener("focus", () => { selectedRowStillConnected = simple.isConnected; }, { once: true });
+    await openSidebarSettings();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Simple" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menuitemradio", { name: "Simple" })).not.toBeInTheDocument());
+    expect(screen.getByRole("menuitem", { name: "Sidebar settings" })).toHaveFocus();
+    expect(screen.getByRole("menu")).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(account).toHaveFocus());
-    expect(selectedRowStillConnected).toBe(true);
   });
 
   it("preserves an outside pointer focus target when the account menu closes", async () => {
     renderWithI18n(<><input aria-label="Outside field" /><AppSidebar /></>);
     await userEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSidebarSettings();
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     const outside = screen.getByRole("textbox", { name: "Outside field" });
     await userEvent.click(outside);
@@ -1668,12 +1741,31 @@ describe("account-menu navigation preferences", () => {
     renderWithI18n(<AppSidebar />);
     const account = screen.getByRole("button", { name: "Alex" });
     await user.click(account);
+    await openSidebarSettings();
     await user.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     await user.click(screen.getByRole("menuitem", { name: "Edit simple navigation" }));
     const editor = await screen.findByRole("dialog", { name: "Customize navigation" });
     await waitFor(() => expect(editor).toContainElement(document.activeElement as HTMLElement));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Escape}{Escape}");
+    await waitFor(() => expect(account).toHaveFocus());
+  });
+
+  it("opens personal content without a workspace and returns to the same avatar", async () => {
+    navigation.current = { pathname: "/account", search: "view=participating" };
+    setCurrentWorkspace(null, null);
+    enabledQueryLog.length = 0;
+    renderWithI18n(<AppSidebar navigationWorkspace={null} />);
+    const account = screen.getByRole("button", { name: "Alex" });
+    await userEvent.click(account);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit profile" }));
+    const dialog = await screen.findByRole("dialog", { name: "Personal settings profile" });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+    expect(getCurrentWsId()).toBeNull();
+    expect(navigationPush).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Close personal settings" }));
     await waitFor(() => expect(account).toHaveFocus());
   });
 

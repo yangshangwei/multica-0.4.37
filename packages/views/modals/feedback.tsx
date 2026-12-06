@@ -57,6 +57,8 @@ export function FeedbackModal({
   data?: Record<string, unknown> | null;
   initialMessage?: string;
 }) {
+  // Transient modal callers may replace a menu/drawer before this dialog opens.
+  const returnFocus = typeof data?.returnFocus === "function" ? data.returnFocus : null;
   const sendShortcut = useShortcut("send");
   const { t } = useT("modals");
   const { t: tEditor } = useT("editor");
@@ -141,7 +143,10 @@ export function FeedbackModal({
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-2xl !h-[28rem] p-0 gap-0 flex flex-col overflow-hidden">
+      <DialogContent finalFocus={returnFocus ? () => {
+        const target: unknown = returnFocus();
+        return target instanceof HTMLElement && target.isConnected ? target : false;
+      } : undefined} className="sm:max-w-2xl !h-[28rem] p-0 gap-0 flex flex-col overflow-hidden">
         <DialogHeader className="px-5 pt-4 pb-2 shrink-0">
           <DialogTitle>{t(($) => $.feedback.title)}</DialogTitle>
         </DialogHeader>

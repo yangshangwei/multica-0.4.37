@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bot, Camera, ImagePlus, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@multica/core/api";
@@ -56,6 +56,8 @@ interface AvatarUploadControlProps {
   ariaLabel?: string;
   /** Optional shared presentation for the resting avatar; persistence is unchanged. */
   preview?: React.ReactNode;
+  /** Personal callers fence asynchronous upload work to their opening session. */
+  isCurrent?: () => boolean;
 }
 
 function initialsOf(name: string): string {
@@ -136,6 +138,7 @@ export function AvatarUploadControl({
   className,
   ariaLabel,
   preview,
+  isCurrent,
 }: AvatarUploadControlProps) {
   const { t } = useT("common");
   const { upload } = useFileUpload(api);
@@ -145,6 +148,12 @@ export function AvatarUploadControl({
   const [busy, setBusy] = useState(false);
   const [previewError, setPreviewError] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const active = () => mounted.current && (isCurrent?.() ?? true);
 
   // Same rule as ActorAvatar, so the editor shows the avatar every other
   // surface shows rather than the raw seal image.
@@ -184,21 +193,23 @@ export function AvatarUploadControl({
   };
 
   const handleCropped = async (cropped: File) => {
+    if (!active()) return;
     setBusy(true);
     try {
       const result = await upload(cropped);
-      if (!result) return;
+      if (!result || !active()) return;
       if (!(await persistedByCaller(() => onUploaded(result.link)))) return;
+      if (!active()) return;
       setDialogOpen(false);
       setPickedFile(null);
       toast.success(t(($) => $.avatar_upload.updated));
     } catch (err) {
       // Only the upload above can land here — see persistedByCaller.
-      toast.error(
+      if (active()) toast.error(
         err instanceof Error ? err.message : t(($) => $.avatar_upload.failed),
       );
     } finally {
-      setBusy(false);
+      if (active()) setBusy(false);
     }
   };
 
@@ -211,6 +222,7 @@ export function AvatarUploadControl({
   // No success toast on purpose: the avatar swaps to the chosen icon in place,
   // so the change is already visible.
   const handleIconSelected = async (picked: AvatarIconName) => {
+    if (!active()) return;
     closePicker();
     setPreviewError(false);
     setBusy(true);
@@ -219,7 +231,7 @@ export function AvatarUploadControl({
         (onIconSelected ?? onUploaded)(formatAvatarIcon(picked)),
       );
     } finally {
-      setBusy(false);
+      if (active()) setBusy(false);
     }
   };
 
