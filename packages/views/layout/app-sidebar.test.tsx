@@ -198,14 +198,6 @@ vi.mock("@multica/ui/components/ui/tooltip", async (importOriginal) => {
 vi.mock("../common/use-app-foreground", () => ({
   useAppForeground: () => appForeground.current,
 }));
-vi.mock("./help-launcher", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./help-launcher")>();
-  return {
-    ...actual,
-    HelpLauncher: (props: React.ComponentProps<typeof actual.HelpLauncher>) => menuState.real
-      ? <actual.HelpLauncher {...props} /> : <div data-testid="help-launcher">{props?.versionSlot}</div>,
-  };
-});
 // Panel save behavior lives in personal-settings-panel.test.tsx; keep the real
 // dialog focus boundary here to verify the sidebar's destination and handoff.
 vi.mock("./personal-settings-panel", () => ({
@@ -482,7 +474,7 @@ describe("collaboration draft across responsive sidebar branches", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it.each(["question-mark", "account-submenu"])("hands compact %s feedback to one modal and restores the shell opener", async (source) => {
+  it("hands compact account-submenu feedback to one modal and restores the shell opener", async () => {
     function FeedbackHost() {
       const modal = useModalStore((state) => state.modal);
       const data = useModalStore((state) => state.data);
@@ -497,12 +489,10 @@ describe("collaboration draft across responsive sidebar branches", () => {
     renderWithI18n(<>{shell()}<FeedbackHost /></>);
     const opener = screen.getByRole("button", { name: "Open navigation sheet" });
     await user.click(opener);
-    if (source === "account-submenu") {
-      await user.click(await screen.findByRole("button", { name: "Alex" }));
-      const help = await screen.findByRole("menuitem", { name: "Help and feedback" });
-      act(() => help.focus());
-      await user.keyboard("{ArrowRight}");
-    } else await user.click(await screen.findByRole("button", { name: "Help" }));
+    await user.click(await screen.findByRole("button", { name: "Alex" }));
+    const help = await screen.findByRole("menuitem", { name: "Help and feedback" });
+    act(() => help.focus());
+    await user.keyboard("{ArrowRight}");
     await user.click(await screen.findByRole("menuitem", { name: "Feedback" }));
     const feedback = await screen.findByRole("dialog", { name: "Feedback handoff" });
     await waitFor(() => expect(feedback).toContainElement(document.activeElement as HTMLElement));
@@ -654,7 +644,6 @@ describe("common icon navigation", () => {
   });
 
   it.each([
-    ["Help", "Help"],
     ["Alex", "Alex"],
     ["Toggle sidebar", "Toggle left sidebar"],
   ])("shows the %s icon name on real keyboard focus", async (action, label) => {
@@ -669,14 +658,17 @@ describe("common icon navigation", () => {
     expect(control.querySelector("button")).toBeNull();
   });
 
-  it("shows Help on hover while the icon rail keeps its original menu action", async () => {
+  it.each(["collapsed", "expanded"] as const)("keeps help in the account menu without a standalone button when %s", async (state) => {
+    sidebarState.state = state;
     menuState.real = true;
     renderWithI18n(<AppSidebar />);
-    const control = screen.getByRole("button", { name: "Help" });
-    await userEvent.hover(control);
-    expect(await screen.findByText("Help", { selector: '[data-slot="tooltip-content"]' })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Help" })).not.toBeInTheDocument();
+    const control = screen.getByRole("button", { name: "Alex" });
     control.focus();
     await userEvent.keyboard("{Enter}");
+    const help = await screen.findByRole("menuitem", { name: "Help and feedback" });
+    act(() => help.focus());
+    await userEvent.keyboard("{ArrowRight}");
     expect(await screen.findByRole("menuitem", { name: "Feedback" })).toBeVisible();
   });
 
@@ -1441,8 +1433,8 @@ describe("nav structure", () => {
   // Analytics and Settings belong to SidebarFooter, not SidebarContent: the
   // footer sits outside the scroll area, so no number of pins can push Settings
   // out of reach. SidebarFooter is a fragment here, so the evidence is that both
-  // rows precede the footer's own help row in document order.
-  it("puts Analytics and Settings in the footer, above the help row", () => {
+  // rows precede the footer's own account row in document order.
+  it("puts Analytics and Settings in the footer, above the account row", () => {
     const { container } = render(<AppSidebar />);
     const footerRow = container.querySelector("[data-testid='sidebar-footer-row']");
     expect(footerRow).not.toBeNull();
@@ -1452,7 +1444,7 @@ describe("nav structure", () => {
       expect(row, href).not.toBeNull();
       expect(
         row!.compareDocumentPosition(footerRow!) & Node.DOCUMENT_POSITION_FOLLOWING,
-        `${href} should render before the footer help row`,
+        `${href} should render before the footer account row`,
       ).toBeTruthy();
     }
   });
@@ -1470,18 +1462,24 @@ describe("nav structure", () => {
   });
 });
 
-// Build info rides inside the left help menu, beside the server version; the
-// right footer control owns account actions. AppSidebar only forwards the
-// version slot — its rendering contract is covered in help-launcher.test.tsx.
+// Build info rides inside the account menu's help submenu, beside the server
+// version. Its rendering contract is covered in sidebar-account-menu.test.tsx.
 describe("version slot", () => {
-  it("forwards the platform's build info to the help menu", () => {
-    render(<AppSidebar versionSlot={<span>v0.4.40</span>} />);
-    expect(screen.getByTestId("help-launcher")).toHaveTextContent("v0.4.40");
+  it("forwards the platform's build info to the account help submenu", async () => {
+    menuState.real = true;
+    renderWithI18n(<AppSidebar versionSlot={<span>v0.4.40</span>} />);
+    await userEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Help and feedback" }));
+    expect(await screen.findByText("v0.4.40")).toBeVisible();
   });
 
-  it("leaves the help menu without build info on web", () => {
-    render(<AppSidebar />);
-    expect(screen.getByTestId("help-launcher")).toBeEmptyDOMElement();
+  it("leaves the account help submenu without desktop build info on web", async () => {
+    menuState.real = true;
+    renderWithI18n(<AppSidebar />);
+    await userEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Help and feedback" }));
+    expect(await screen.findByRole("menuitem", { name: "Feedback" })).toBeVisible();
+    expect(screen.queryByText("v0.4.40")).not.toBeInTheDocument();
   });
 });
 

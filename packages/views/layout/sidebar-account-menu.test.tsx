@@ -9,7 +9,6 @@ import { Sidebar, SidebarProvider } from "@multica/ui/components/ui/sidebar";
 import { renderWithI18n } from "../test/i18n";
 import { NavigationProvider, type NavigationAdapter } from "../navigation";
 import { SidebarAccountMenu } from "./sidebar-account-menu";
-import { HelpLauncher } from "./help-launcher";
 
 const mocks = vi.hoisted(() => ({
   auth: { status: "authenticated", user: { id: "viewer", name: "Alex", email: "alex@example.test" } },
@@ -32,7 +31,7 @@ function Menu({ ready = true, version = false }: { ready?: boolean; version?: bo
     versionSlot={version ? <span>Desktop version 1.0</span> : undefined} />;
 }
 function shell({ collapsed = false, ready = true, workspace = "acme" as string | null, version = false } = {}) {
-  return <WorkspaceSlugProvider slug={workspace}><NavigationProvider value={navigation}><SidebarProvider defaultOpen={!collapsed}><Sidebar collapsible="icon"><HelpLauncher /><Menu ready={ready} version={version} /></Sidebar></SidebarProvider></NavigationProvider></WorkspaceSlugProvider>;
+  return <WorkspaceSlugProvider slug={workspace}><NavigationProvider value={navigation}><SidebarProvider defaultOpen={!collapsed}><Sidebar collapsible="icon"><Menu ready={ready} version={version} /></Sidebar></SidebarProvider></NavigationProvider></WorkspaceSlugProvider>;
 }
 async function openSubmenu(name: string) {
   const trigger = await screen.findByRole("menuitem", { name });
