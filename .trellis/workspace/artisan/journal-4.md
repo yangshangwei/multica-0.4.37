@@ -1338,3 +1338,40 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 功能已交付至本地main；未推送或发布。按需独立处理Agent间歇测试和knip基线。
+
+
+## Session 221: 完成协作任务创建开发任务方案 A 并交付 main
+<!-- trellis-session: v=2 fp=5cd8a1f61c94179e -->
+
+**Date**: 2026-12-06
+**Task**: 完成协作任务创建开发任务方案 A 并交付 main
+**Branch**: `main`
+
+### Summary
+
+按用户确认的清单直接提交到 main；方案 A 需求、代码、测试及验收已完成并归档，未推送远端。
+
+### Main Changes
+
+- 复用工作空间、智能体和状态选择器，保持分空间草稿和严格创建预览。
+- 修复生产 CSS 优化导致的最大化位移，补充实际编译布局回归。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f2b9069661222322406c433e5ae3ed0cb8c6f87a` | feat(collaboration): make personal development creation choices trustworthy |
+| `d76bfadd690937d3b9f8a6e4d51c0d76b8a1901e` | fix(ui): keep maximized popups inside the viewport after CSS optimization |
+
+### Testing
+
+- [OK] 170 项针对性测试、4 项 Go 测试、4 项生产 Web/原生 Electron E2E 全部通过。
+- [OK] 全仓 typecheck/lint 通过；四组双语主题和宽窄屏验收通过；提交前 21 项源码指纹一致。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 如需发布，另行安排远端推送与发布；本次不含真实模型及安装包/升级器验证。
