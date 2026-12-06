@@ -99,6 +99,106 @@ the full downloaded history. This base selection never permits resetting
 history to the seed. Existing ancestral publications still take precedence;
 incomparable ancestral bases require an explicit `--base`.
 
+### Hold a fork release until its exact offline package is qualified
+
+For `yangshangwei/multica-0.4.37`, set repository variable
+`RELEASE_HOLD_FOR_TAG` to the exact tag **before pushing that tag**. Matching
+tags still run verification, changelog preparation and both image builds by
+digest, but skip both image-manifest merge jobs. Their default dependency gate
+also skips `publish-changelog`, so neither the named version/`latest` images nor
+the GitHub Release are promoted. The Git tag and digest-addressed build images
+can already exist; the hold is a publication gate, not private artifact storage.
+It does not gate the upstream-only GoReleaser path in `multica-ai/multica`.
+
+A second variable, `RELEASE_QUALIFIED_CHANGELOG`, has the form
+`vX.Y.Z:<lowercase SHA-256 of changelog-metadata.json>`. It binds the preparation
+to the exact feed, notes, commit, base and publication timestamp selected for
+offline qualification. The check runs after `prepare` and before uploading the
+artifact or building either image. A matching-tag digest mismatch or missing
+metadata fails the run; malformed configured pins also fail. An unset pin, or
+a valid pin for another tag, leaves normal release behavior unchanged. The pin
+remains active after the hold is cleared.
+
+Example sequence for v0.9.1, after all source/browser/native gates pass:
+
+```bash
+gh variable set RELEASE_HOLD_FOR_TAG --body v0.9.1 --repo yangshangwei/multica-0.4.37
+gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
+# Create/push the immutable tag on the reviewed main commit only after confirming the hold.
+```
+
+1. Wait for the held run's `verify`, `changelog` and all backend/web digest builds
+   to succeed. Confirm both merge jobs and `publish-changelog` are skipped.
+   A successful held run is not a published release. Download its
+   `release-changelog` artifact with `gh run download <run-id> --name
+   release-changelog --dir <feed-dir> --repo yangshangwei/multica-0.4.37`.
+2. Verify metadata repository/tag/full commit, feed/Markdown hashes and the
+   matching cumulative release entry. Set the independent pin from those exact
+   metadata bytes before proceeding:
+
+   ```bash
+   release_metadata_sha=$(shasum -a 256 <feed-dir>/changelog-metadata.json | awk '{print $1}')
+   gh variable set RELEASE_QUALIFIED_CHANGELOG --body "v0.9.1:$release_metadata_sha" --repo yangshangwei/multica-0.4.37
+   ```
+
+3. While the hold remains set, create a matching **draft** with `--verify-tag`
+   and `--target <full-commit>`, then upload all three exact changelog files.
+   Verify `isDraft=true`, the exact target and the downloaded asset hashes.
+   Do not use `--clobber` to replace unknown draft bytes or point the draft at
+   the moving name `main`. If a draft already exists, inspect it first.
+
+   ```bash
+   gh release create v0.9.1 --draft --verify-tag --target <full-commit> \
+     --title 'Multica v0.9.1' --notes-file <feed-dir>/changelog.md \
+     --repo yangshangwei/multica-0.4.37
+   gh release upload v0.9.1 <feed-dir>/changelog.json <feed-dir>/changelog.md \
+     <feed-dir>/changelog-metadata.json --repo yangshangwei/multica-0.4.37
+   ```
+
+4. Build the final offline archive from immutable tag-source bytes with explicit
+   `VERSION=v0.9.1`, full `COMMIT`, `--platform linux/amd64` and `--changelog`
+   pointing to that downloaded JSON. Run the final upgrade/restart/backup-restore
+   rehearsal on the exact packaged images, verify packaged guides and SQL/config
+   inventories, and hash the final archives. Upload the qualified Linux package,
+   exact accepted Windows bytes, update metadata, guides and evidence to the
+   still-draft release. Verify draft asset names, sizes and digests before release.
+5. Only after these gates pass, delete `RELEASE_HOLD_FOR_TAG`, **retain
+   `RELEASE_QUALIFIED_CHANGELOG`**, and rerun the held run from its `changelog`
+   job. GitHub's [job rerun endpoint](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
+   reruns that job and its dependent jobs, so preparation/pin, both image builds,
+   merges and publication run again while the same immutable run's successful
+   `verify` result is retained. Select the job's `databaseId`, not a job number
+   copied from its browser URL:
+
+   ```bash
+   release_changelog_job=$(gh run view <run-id> --json jobs --jq '.jobs[] | select(.name == "changelog") | .databaseId' --repo yangshangwei/multica-0.4.37)
+   gh run rerun <run-id> --job "$release_changelog_job" --repo yangshangwei/multica-0.4.37
+   ```
+
+   Require exactly one completed successful `changelog` job and confirm the
+   run still names the qualified tag/full SHA before rerunning. A complete
+   `gh run rerun <run-id>` remains a valid fallback. Do not select only a merge
+   or publish job, and do not use `--failed`: preparation and its pin check
+   must run again. The helper reads
+   the draft's verified metadata and reuses `published_at`; with unchanged
+   history and tag, the generated feed, notes and metadata are byte-identical.
+   `generated_at` is derived from that timestamp and the prior history, not a
+   new wall-clock sample. Any history/content drift fails the independent pin
+   before image builds or promotion.
+6. Monitor through both manifest merges and final publication. Download the
+   second run's triplet and published assets to fresh directories and compare
+   them with the qualified bytes. The publisher leaves other uploaded assets
+   intact and revalidates current published history before changing the draft
+   to public. Keep the tag immutable and retain the tag-scoped pin for retries.
+
+Precreating a draft alone does **not** hold publication: the existing publisher
+finishes by setting `draft=false`. Cancelling a run after the feed appears is
+also a race, not a gate. Local-only tag preparation is insufficient because
+`prepare` verifies that the remote tag resolves to the same full commit. If the
+pin rejects a later re-preparation, restore the hold, investigate history drift,
+and repeat package qualification before deliberately updating the pin/draft;
+never clear the pin just to get a green workflow.
+
 ## Windows desktop verification
 
 Fork tag publication does not run the upstream-only Desktop release job. Use

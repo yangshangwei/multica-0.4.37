@@ -85,6 +85,20 @@ stable-release badge.
    cannot be replaced as one transaction; retain documented recovery and
    fail-closed verification instead of claiming multi-asset atomicity.
 
+For fork offline qualification, set `RELEASE_HOLD_FOR_TAG` to the exact tag
+before pushing it. Both image merge jobs then remain skipped, which also holds
+the dependent Release publication; verification, changelog preparation and
+digest-only builds still run. Preserve the generated JSON, Markdown and metadata
+as one complete matching draft triplet, then qualify the offline package using
+those bytes. Before clearing the hold, set `RELEASE_QUALIFIED_CHANGELOG` to
+`<tag>:<metadata SHA-256>`. The independent check runs after preparation and
+before artifact upload/build consumers, and rejects malformed or differing
+metadata. A reprepare can reuse the draft's publication timestamp but must still
+match the qualified bytes; changed cumulative history requires qualification
+again. Upstream-only GoReleaser/Homebrew publication uses a separate path and is
+not held by this fork staging gate.
+See `.github/RELEASING.md` for the staged procedure and remaining asset checks.
+
 ## Offline installation
 
 - Default local bundles carry the checked-in preview. A release bundle uses
