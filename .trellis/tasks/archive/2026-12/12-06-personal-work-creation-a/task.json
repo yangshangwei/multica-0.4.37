@@ -1,0 +1,34 @@
+{
+  "id": "personal-work-creation-a",
+  "name": "personal-work-creation-a",
+  "title": "协作任务创建我的开发任务方案 A",
+  "description": "沿用已批准的方案 A 需求、设计和研发规划，继续既有代码，完成测试、Web/Desktop 验收与交付记录。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-06",
+  "completedAt": "2026-12-06",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "d76bfadd690937d3b9f8a6e4d51c0d76b8a1901e",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "AC-01..12 verified; implementation commits are on main. User authorized commit and archive. Original baselines and raw run artifacts remain local; unrelated changes excluded.",
+  "meta": {
+    "verification": "passed",
+    "commit_status": "committed",
+    "work_commits": {
+      "feature": "f2b9069661222322406c433e5ae3ed0cb8c6f87a",
+      "popup": "d76bfadd690937d3b9f8a6e4d51c0d76b8a1901e"
+    },
+    "integration": "Committed directly on main as authorized by user; no separate feature branch or merge commit."
+  }
+}

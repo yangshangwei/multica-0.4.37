@@ -1,0 +1,29 @@
+{
+  "files": {
+    "packages/core/api/client.ts": "d75d218dc2f696cadc4a27e0d0aba3f668f80b82090b4ec3fdac1d50bdaf1dfd",
+    "packages/core/api/schemas.ts": "582677ee223f6efe093dc58f1a2dfa1b1eeac609e41784ac4f8f2365944e9613",
+    "packages/core/api/personal-work.test.ts": "84cbda6cad0d7eef8a59fff79be96a30c71696f29930711b892b3ff7932f6dc9",
+    "packages/core/api/issue-statuses.test.ts": "52c6b9e8e38736524e2fe3b86d38eb7c83e95cede9143c089f58c37a67a81bc2",
+    "packages/core/issue-statuses/queries.ts": "8084ba7980b04d24b6db9dc68eb31608d5bb018dbd40c1495545f3e82183989b",
+    "packages/core/issue-statuses/queries.test.ts": "c85d2766765c5daf73ec1c6e41bcd5e2d94a03f5cbdb91470f16d5691c47ed9f",
+    "packages/core/workspace/queries.ts": "01e7da5bec48606f9385a5c25449d7c3f36197a1ac2d3e5e53fbd10a2cc9bcbe",
+    "packages/core/workspace/queries.test.ts": "e56256601e7948902de0b5e617f97282c440051dd4d03c60e99df97f50d0c09e",
+    "packages/views/collaboration/personal-work-issue.tsx": "ae6ad9b4af44ad614dddbc21398dff018a8ddc2793decbf49249049017778bd3",
+    "packages/views/collaboration/personal-work-issue.test.tsx": "03bc2546613a20a6a7320101630a371168a9f780da7a8fcdcfadb47a31de8902",
+    "packages/views/collaboration/personal-work-workspace-picker.tsx": "53e50b07432a0562adb5715ed52f8cb5d21c227e49a6d13d5da2a7e9f987960d",
+    "packages/views/collaboration/personal-work-workspace-picker.test.tsx": "9c0c668406fbab1364b0fb9012627c7e4523e7db4be59f1dfd6ae32d96530fca",
+    "packages/views/modals/quick-create-actor-picker.tsx": "ec828e2839597948c4b7346b28ec11e99453aca0f991097716739d7bd2c244c1",
+    "packages/views/issues/components/pickers/status-picker.tsx": "02fd9d60906d5154d6133385bcc072e426641809e041aa36facf20943b7faa94",
+    "packages/views/issues/components/pickers/status-picker.test.tsx": "7206a0cc1bf09a0d3aa5270819dbf8f93bf00d79d9ef888e68d2b297c40d30e6",
+    "packages/views/locales/en/collaboration.json": "1251748c1140b812d1183659efc6c9fa878985038daa668acedb3920db608a02",
+    "packages/views/locales/zh-Hans/collaboration.json": "39541fe27aaf12eb8af467d6e43281a8579aa2007838755533851310efa9cb46",
+    "packages/ui/styles/base.css": "5d364ed6f6a4c7d2ecf8f0f51eb91f0fc4e188e3152a67ce68e9001103f3a13e",
+    "scripts/popup-maximize-css.test.mjs": "334189a4f07179e8cff1398520597e2c9eaf3c09e6567b7360f48dfbdfc2b1ac",
+    "e2e/collaboration-personal-work.spec.ts": "598061b31280f9b00f80755ca9fbac487c15fa299e5488635bea562bdf4ceacf",
+    "e2e/collaboration-personal-work-compat.spec.ts": "812b7e779b0f682337fa3fda0ef7dd71a1924af4ab11ba15f1df2ab3cc80a4d7"
+  },
+  "unrelated_hunks": [],
+  "initial_head": "dba7c8e400c561937d31f327d61e0d7b90e0b0c3",
+  "final_head": "dba7c8e400c561937d31f327d61e0d7b90e0b0c3",
+  "source_unchanged_since_visual": true
+}

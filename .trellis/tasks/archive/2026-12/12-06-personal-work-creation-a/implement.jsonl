@@ -1,0 +1,9 @@
+{"file": "CLAUDE.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/server/collaboration-personal-work.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/views/frontend/component-guidelines.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/views/frontend/quality-guidelines.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/views/frontend/quick-create-actor-picker.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/views/frontend/core-ui-state-contracts.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/core/frontend/collaboration-workbench.md", "reason": "Existing implementation and acceptance contract"}
+{"file": ".trellis/spec/web/frontend/e2e-run-environment.md", "reason": "Existing implementation and acceptance contract"}
+{"file": "apps/docs/content/docs/developers/conventions.zh.mdx", "reason": "Existing implementation and acceptance contract"}
