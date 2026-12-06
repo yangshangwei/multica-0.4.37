@@ -1129,28 +1129,34 @@ their epoch monotonic, and stop only the recorded owned services.
    archived task path and a newly computed digest. Archive only after current
    verification and owned-resource cleanup are complete.
 
-### Evidence collectors must distinguish cancelled catalog reads
+### Evidence collectors must distinguish cancelled reads
 
 The PAY creation fixture observes real creation-options responses while source
 and project selection change the query key. The owning hook passes TanStack's
 abort signal through to fetch, so replacing the selection or closing the form
-can cancel a response whose headers were already observed.
+can cancel a response whose headers were already observed. A real page reload
+can also cancel an in-flight read of the current issue detail.
 
 - Classify cancellation only from the exact request's transport failure. The
-  PAY collector permits only a GET to `/api/collaboration/creation-options`, in
-  the response-body phase, with `request.failure().errorText ===
+  PAY collector permits only a GET to `/api/collaboration/creation-options` or
+  the exact nonempty current fixture issue-detail path, in the response-body
+  phase, with `request.failure().errorText ===
   "net::ERR_ABORTED"`. A bounded wait for that same request's `requestfailed`
   event is acceptable when event delivery lags the body rejection.
-- Record cancelled reads separately. Never append them to successful catalogs,
-  suppress schema/detail/write errors, or infer cancellation from a generic
+- Record cancelled reads separately. Never append them to successful catalogs
+  or details, suppress JSON/schema/write errors, or infer cancellation from a generic
   `response.body()` exception. The final source/project catalog must still be
-  successfully parsed and asserted before submission.
+  successfully parsed and asserted before submission. After each actual reload,
+  require a successful complete current detail whose request started at or after
+  that reload boundary before asserting the business fields and rendered UI.
+  Pre-reload successes cannot satisfy this requirement.
 - Error diagnostics must not await `response.finished()` after a body rejection:
   a cancelled CDP response can leave that diagnostic pending until test teardown.
   Keep bounded, credential-free error facts and preserve the original failure.
 
 Executable reference: `e2e/fixtures/collaboration-pay-creation.ts` (`Traffic`),
-exercised by `e2e/collaboration-pay-creation.spec.ts` on Web and real Electron.
+with collector regressions in `collaboration-pay-observation.node-test.mjs` and
+complete Web/real Electron journeys in `e2e/collaboration-pay-creation.spec.ts`.
 
 ### Readiness before geometry and post-write dismissal
 

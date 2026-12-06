@@ -109,7 +109,7 @@ const trafficErrorMessage = (error: unknown) => (error instanceof Error ? error.
   })
   .replace(/(?:Bearer\s+|(?:authorization|cookie|password|token|secret)\s*[:=]\s*)[^\s,;]+/gi, "[redacted credential]");
 class Traffic {
-  readonly details: { at: string; body_sha256: string; issue: CollaborationIssue }[] = [];
+  readonly details: { at: string; request_started_at: number; body_sha256: string; issue: CollaborationIssue }[] = [];
   readonly options: z.infer<typeof CollaborationCreationOptionsSchema>[] = [];
   readonly writes: WriteFact[] = [];
   readonly errors: TrafficError[] = [];
@@ -117,9 +117,10 @@ class Traffic {
   constructor(readonly session: RecoverySession) { session.page.on("request", this.request); session.page.on("response", this.response); }
   private track(promise: Promise<void>, context: { path: string; stage: string; request: Request }) {
     const pending = promise.catch(async (error) => {
-      const catalogBody = context.path === "/api/collaboration/creation-options" && context.stage === "response_body"
-        && context.request.method() === "GET";
-      if (catalogBody && !context.request.failure()) {
+      const currentDetail = this.session.fixture.issueId !== "" && context.path === issuePath(this.session.fixture.issueId);
+      const cancellableBody = (currentDetail || context.path === "/api/collaboration/creation-options")
+        && context.stage === "response_body" && context.request.method() === "GET";
+      if (cancellableBody && !context.request.failure()) {
         try {
           await this.session.page.waitForEvent("requestfailed", { predicate: (request) => request === context.request, timeout: 1_000 });
         } catch {
@@ -130,7 +131,7 @@ class Traffic {
       const fact = { path: context.path, stage: context.stage,
         name: error instanceof Error ? error.name : "traffic_error", message: trafficErrorMessage(error),
         request_failure: requestFailure ? trafficErrorMessage(requestFailure.errorText) : null };
-      if (catalogBody && requestFailure?.errorText === "net::ERR_ABORTED") this.cancelledReads.push(fact);
+      if (cancellableBody && requestFailure?.errorText === "net::ERR_ABORTED") this.cancelledReads.push(fact);
       else this.errors.push(fact);
     });
     this.session.pendingReads.add(pending); void pending.finally(() => this.session.pendingReads.delete(pending));
@@ -155,7 +156,8 @@ class Traffic {
     this.track((async () => {
       const bytes = await response.body();
       context.stage = detail ? "detail_schema" : "creation_options_schema";
-      if (detail) this.details.push({ at: now(), body_sha256: sha(bytes), issue: CollaborationIssueSchema.parse(JSON.parse(bytes.toString())) });
+      if (detail) this.details.push({ at: now(), request_started_at: context.request.timing().startTime,
+        body_sha256: sha(bytes), issue: CollaborationIssueSchema.parse(JSON.parse(bytes.toString())) });
       else this.options.push(CollaborationCreationOptionsSchema.parse(JSON.parse(bytes.toString())));
     })(), context);
   };
@@ -229,9 +231,11 @@ async function field(container: Locator, label: string, value: string) {
   await expect(row).toHaveCount(1); await expect(row.locator("dd")).toHaveText(value);
 }
 
-async function observe(session: RecoverySession, traffic: Traffic, fixture: Fixture, info: TestInfo, evidence: RecoveryEvidence) {
-  await expect.poll(() => traffic.details.some((read) => read.issue.id === fixture.surface.issueId && read.issue.description === fixture.description)).toBe(true);
-  const read = traffic.details.findLast((item) => item.issue.id === fixture.surface.issueId)!; assertIssue(read.issue, fixture);
+async function observe(session: RecoverySession, traffic: Traffic, fixture: Fixture, info: TestInfo, evidence: RecoveryEvidence, reloadedAt: number) {
+  await expect.poll(() => traffic.details.some((read) => read.request_started_at >= reloadedAt &&
+    read.issue.id === fixture.surface.issueId && read.issue.description === fixture.description)).toBe(true);
+  const read = traffic.details.findLast((item) => item.request_started_at >= reloadedAt && item.issue.id === fixture.surface.issueId)!;
+  assertIssue(read.issue, fixture);
   const root = session.page.getByRole("heading", { name: fixture.title, exact: true }).locator("../../..");
   await expect(root.locator("#description [data-rich-content] > p")).toHaveText(fixture.paragraphs);
   const header = root.locator(":scope > header");
@@ -361,7 +365,8 @@ export async function exercisePayCreation(browser: Browser, platform: RecoveryPl
       expect(new Set(sessions.map((session) => session.context)).size).toBe(3);
       if (platform === "Desktop") expect(new Set(sessions.map((session) => session.lifecycle.native_pid)).size).toBe(3);
       for (const [index, session] of sessions.entries()) {
-        await session.page.reload(); await observe(session, traffic[index]!, fixture, info, evidence);
+        const reloadedAt = Date.now();
+        await session.page.reload(); await observe(session, traffic[index]!, fixture, info, evidence, reloadedAt);
       }
       const drawer = await revealCollaborationDisclosure(product.page, "Activity");
       const history = CollaborationActivitySchema.parse((await sessionRequest(product, `${issuePath(issue.id)}/activity`)).body);
