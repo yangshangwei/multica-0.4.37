@@ -734,3 +734,12 @@ and leave the first actual PostgreSQL conflict observable. Randomized production
 backoff is not test synchronization. Keep the exact attempt count and single
 event assertion; do not accept an arbitrary larger count or change production
 retry limits to hide a second conflict caused by the fixture itself.
+
+Claim payload fixtures that reuse `TestMain`'s runtime refresh only its
+`last_seen_at` immediately before their intended-positive claim. Do not change
+its online/status flag or run a suite-wide heartbeat: expiry rejection remains
+production behavior. `TestClaimPayloadFixturesRenewExpiredHeartbeat` expires
+that exact runtime before invoking the five payload/ordering cases and restores
+the earlier timestamp afterward. This makes the long-suite failure reproducible
+without waiting150seconds; the owning handler package still needs a fresh-DB
+full race replay after such a fixture repair.

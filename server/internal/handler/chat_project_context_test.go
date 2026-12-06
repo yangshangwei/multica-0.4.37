@@ -335,6 +335,8 @@ func TestClaimTaskByRuntime_ChatProjectContext(t *testing.T) {
 		"chat-project-context-test",
 	)
 	req = withURLParam(req, "runtimeId", runtimeID)
+	// Payload coverage needs a current heartbeat from the shared fixture.
+	dbfx.Exec(t, `UPDATE agent_runtime SET last_seen_at = now() WHERE id = $1`, runtimeID)
 	testHandler.ClaimTaskByRuntime(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("ClaimTaskByRuntime: expected 200, got %d: %s", w.Code, w.Body.String())

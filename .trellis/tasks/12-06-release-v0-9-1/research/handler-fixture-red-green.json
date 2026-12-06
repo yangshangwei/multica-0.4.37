@@ -1,0 +1,122 @@
+{
+  "scope": "test-fixture heartbeat renewal only",
+  "production_changed": false,
+  "red": {
+    "exit": 1,
+    "tests": [
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/pending_queue_head",
+        "Action": "fail",
+        "Elapsed": 0.14
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/chat_project_context",
+        "Action": "fail",
+        "Elapsed": 0.05
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_issue_project",
+        "Action": "fail",
+        "Elapsed": 0.06
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_project_resource",
+        "Action": "fail",
+        "Elapsed": 0.05
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_autopilot",
+        "Action": "fail",
+        "Elapsed": 0.06
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat",
+        "Action": "fail",
+        "Elapsed": 0.37
+      }
+    ],
+    "source_files": {
+      "server/internal/handler/chat_pending_tasks_test.go": "baa5b1797967ad8f26a6a8b1716256e862a51e5f70ff787a2ea7b756ae9fc9c4",
+      "server/internal/handler/chat_project_context_test.go": "d0c7d4fbdd16450a3c6e69e1591e8ad51b3d0c35920f9af88b0896b84227c42f",
+      "server/internal/handler/claim_project_context_test.go": "e9a319031fad77b27022bf88d5f70f8c9c58c62d73b3bc144b1239f1fd469b1e",
+      "server/internal/handler/claim_payload_fixture_test.go": "85c175428f2175f1b281de906e17f2f68839c1ec9aa1e0c18cf55b11f5de171b"
+    },
+    "raw_log_sha256": "0bb3ec556b08ad469390713191f8d76bc23b940d9e67754bec24f3ad8d87c9d0"
+  },
+  "green": {
+    "exit": 0,
+    "tests": [
+      {
+        "Test": "TestPendingQueueHeadMatchesClaimForEqualCreatedAt",
+        "Action": "pass",
+        "Elapsed": 0.07
+      },
+      {
+        "Test": "TestClaimTaskByRuntime_ChatProjectContext",
+        "Action": "pass",
+        "Elapsed": 0.13
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/pending_queue_head",
+        "Action": "pass",
+        "Elapsed": 0.03
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/chat_project_context",
+        "Action": "pass",
+        "Elapsed": 0.1
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_issue_project",
+        "Action": "pass",
+        "Elapsed": 0.12
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_project_resource",
+        "Action": "pass",
+        "Elapsed": 0.12
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat/foreign_autopilot",
+        "Action": "pass",
+        "Elapsed": 0.06
+      },
+      {
+        "Test": "TestClaimPayloadFixturesRenewExpiredHeartbeat",
+        "Action": "pass",
+        "Elapsed": 0.43
+      },
+      {
+        "Test": "TestClaimTask_IssueProjectInForeignWorkspace_DegradesToWorkspaceRepos",
+        "Action": "pass",
+        "Elapsed": 0.09
+      },
+      {
+        "Test": "TestClaimTask_QuickCreateProjectInForeignWorkspace_DegradesToWorkspaceRepos",
+        "Action": "pass",
+        "Elapsed": 0.11
+      },
+      {
+        "Test": "TestClaimTask_ProjectResourceFromForeignWorkspace_IsFilteredOut",
+        "Action": "pass",
+        "Elapsed": 0.1
+      },
+      {
+        "Test": "TestClaimTask_AutopilotRunOnlyForeignWorkspace_CancelsTask",
+        "Action": "pass",
+        "Elapsed": 0.04
+      }
+    ],
+    "source_files": {
+      "server/internal/handler/chat_pending_tasks_test.go": "48f487cac6772f5abd4c5eb28cfa9c024f255c37df6b0d91de58fd7b26460ba6",
+      "server/internal/handler/chat_project_context_test.go": "aeac11df33d0dd6eb2e07617990ea828f29dc001e08f1b9fd3c9fe35e35caaec",
+      "server/internal/handler/claim_project_context_test.go": "1fde5b86ce8d68095addd0ffea3622cdecdb135e943be101139756aba964dc52",
+      "server/internal/handler/claim_payload_fixture_test.go": "85c175428f2175f1b281de906e17f2f68839c1ec9aa1e0c18cf55b11f5de171b"
+    },
+    "raw_log_sha256": "33bff06a9a4c2261762e1df5d4ecaef67bc68979e4cc8908977699906179e1e6"
+  },
+  "database_identity_verified": true,
+  "database": "multica_release_091_handler_diagnostic_1796573545343",
+  "raw_logs_private": "/private/tmp/multica-release-091-handler-fixture",
+  "full_handler_rerun": "pending coordinator fresh database"
+}
