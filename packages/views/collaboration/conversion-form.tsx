@@ -10,12 +10,16 @@ import {
 import { ChevronDown, FileText, GitBranch, LockKeyhole, MessageSquare, Paperclip } from "lucide-react";
 import { ApiError } from "@multica/core/api";
 import { accountPath } from "@multica/core/paths";
+import { PRIORITY_CONFIG, PRIORITY_DISPLAY_ORDER } from "@multica/core/issues/config";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@multica/ui/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@multica/ui/components/ui/select";
 import { useT } from "../i18n";
 import { useNavigation } from "../navigation";
+import { PriorityIcon } from "../issues/components/priority-icon";
 import { CollaborationAccountPicker } from "./account-picker";
+import { useCollaborationLabels } from "./labels";
 import { CollaborationIterationInput, CollaborationLabelInput, collaborationSelectClass } from "./field-inputs";
 
 export function CollaborationConversionEntry({ scope, sourceId, issueId, open, onOpenChange, hideTrigger = true, renderTrigger }: {
@@ -153,7 +157,7 @@ export function CollaborationConversionPanel({ scope, sourceId, issueId, open, o
               <p className="text-caption text-muted-foreground">{t(($) => $.conversion.responsibility)}</p>
               <p role="status" className="text-caption text-muted-foreground">{!recipient || recipient.user_id === scope.userId ? t(($) => $.conversion.self) : t(($) => $.conversion.other)}</p>
             </div>
-            {available.mode === "accept_and_convert" && available.acceptance_context && fields && <AcceptanceFields options={available} value={fields} onChange={changeFields} disabled={locked} rejectedFields={rejectedFields} />}
+            {available.mode === "accept_and_convert" && available.acceptance_context && fields && <AcceptanceFields options={available} value={fields} onChange={changeFields} active={open} disabled={locked} rejectedFields={rejectedFields} />}
             <p className="text-caption text-muted-foreground">{available.mode === "accept_and_convert"
               ? (selectedTriageIterationName ? t(($) => $.conversion.willJoinIteration, { name: selectedTriageIterationName }) : t(($) => $.conversion.noIteration))
               : (available.source_structure.iteration ? t(($) => $.conversion.inIteration, { name: available.source_structure.iteration.name }) : t(($) => $.conversion.noIteration))}</p>
@@ -214,8 +218,17 @@ function ConversionRejection({ result }: { result: Extract<ConversionResult, { o
   </div>;
 }
 
-function AcceptanceFields({ options, value, onChange, disabled, rejectedFields }: { options: ConversionOptions; value: ConversionAcceptanceValues; onChange: (value: ConversionAcceptanceValues) => void; disabled: boolean; rejectedFields: string[] }) {
+function AcceptanceFields({ options, value, onChange, active, disabled, rejectedFields }: { options: ConversionOptions; value: ConversionAcceptanceValues; onChange: (value: ConversionAcceptanceValues) => void; active: boolean; disabled: boolean; rejectedFields: string[] }) {
   const { t } = useT("collaboration"); const id = useId(); const context = options.acceptance_context!;
+  const labels = useCollaborationLabels();
+  const priorityItems = PRIORITY_DISPLAY_ORDER.map(priority => ({
+    value: priority,
+    label: <span className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${PRIORITY_CONFIG[priority].badgeBg} ${priority === "urgent" ? "text-destructive-foreground" : priority === "high" || priority === "medium" ? "text-warning-foreground" : priority === "low" ? "text-info-foreground" : PRIORITY_CONFIG[priority].badgeText}`}>
+      <span aria-hidden="true"><PriorityIcon priority={priority} className="size-3" inheritColor /></span><span className="truncate">{t(($) => $.conversion.priorities[priority])}</span>
+    </span>,
+  }));
+  const [priorityOpen, setPriorityOpen] = useState(false);
+  useEffect(() => { if (!active || disabled) setPriorityOpen(false); }, [active, disabled]);
   const dateInvalid = Boolean(value.start_date && value.due_date && value.start_date > value.due_date);
   const priorityMissing = context.settings.require_priority && value.priority === "none";
   const optionalRejected = rejectedFields.some(field => ["acceptance_fields.start_date", "acceptance_fields.due_date", "acceptance_fields.label_ids"].includes(field));
@@ -224,8 +237,20 @@ function AcceptanceFields({ options, value, onChange, disabled, rejectedFields }
   useEffect(() => { if (dateInvalid || optionalRejected || hasOptionalValues) setOptionalOpen(true); }, [dateInvalid, optionalRejected, hasOptionalValues]);
   return <fieldset disabled={disabled} className="space-y-4"><legend className="mb-3 text-body font-semibold">{t(($) => $.conversion.fields)}</legend>
     <div className="grid grid-cols-2 gap-4">
-      <label htmlFor={`${id}-status`} className="min-w-0 space-y-2"><span className="text-caption">{t(($) => $.conversion.status)}</span><select id={`${id}-status`} className={collaborationSelectClass} value={value.status} onChange={e => onChange({ ...value, status: e.target.value })}>{context.fields.statuses.map(status => <option key={status.key} value={status.key}>{status.name}</option>)}</select></label>
-      <label htmlFor={`${id}-priority`} className="min-w-0 space-y-2"><span className="text-caption">{t(($) => $.conversion.priority)}{context.settings.require_priority && <span aria-hidden="true"> *</span>}</span><select id={`${id}-priority`} className={collaborationSelectClass} required={context.settings.require_priority} aria-invalid={priorityMissing} aria-describedby={priorityMissing ? `${id}-priority-error` : undefined} value={value.priority} onChange={e => onChange({ ...value, priority: ConversionAcceptanceValuesSchema.shape.priority.parse(e.target.value) })}>{(["none", "low", "medium", "high", "urgent"] as const).map(priority => <option key={priority} value={priority}>{t(($) => $.conversion.priorities[priority])}</option>)}</select></label>
+      <label htmlFor={`${id}-status`} className="min-w-0 space-y-2"><span className="text-caption">{t(($) => $.conversion.status)}</span><select id={`${id}-status`} className={collaborationSelectClass} value={value.status} onChange={e => onChange({ ...value, status: e.target.value })}>{context.fields.statuses.map(status => <option key={status.key} value={status.key}>{labels.status(status.key, status.name)}</option>)}</select></label>
+      <div className="min-w-0 space-y-2">
+        <label htmlFor={`${id}-priority`} className="text-caption">{t(($) => $.conversion.priority)}{context.settings.require_priority && <span aria-hidden="true"> *</span>}</label>
+        <Select items={priorityItems} value={value.priority} disabled={disabled} required={context.settings.require_priority}
+          open={active && !disabled && priorityOpen} onOpenChange={setPriorityOpen}
+          onValueChange={priority => { if (priority !== null && active && !disabled) onChange({ ...value, priority }); }}>
+          <SelectTrigger id={`${id}-priority`} className="min-h-11 w-full min-w-0 rounded-md bg-background px-2 sm:px-3" aria-required={context.settings.require_priority} aria-invalid={priorityMissing} aria-describedby={priorityMissing ? `${id}-priority-error` : undefined}>
+            <SelectValue className="min-w-0" />
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false}>
+            {priorityItems.map(item => <SelectItem key={item.value} value={item.value} className="pointer-coarse:min-h-11">{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       <label htmlFor={`${id}-project`} className="min-w-0 space-y-2"><span className="text-caption">{t(($) => $.conversion.project)}</span><select id={`${id}-project`} className={collaborationSelectClass} value={value.project_id ?? ""} onChange={e => onChange({ ...value, project_id: e.target.value || null })}><option value="">{t(($) => $.conversion.none)}</option>{context.fields.source_options.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
       <CollaborationIterationInput options={context.fields.source_options} selectedId={value.current_iteration_id} disabled={disabled} allowClearWhenDisabled onChange={selected => { const period = context.fields.source_options.iterations.find(item => item.id === selected); const { expected_iteration_revision: _revision, ...rest } = value; onChange({ ...rest, current_iteration_id: selected, ...(period ? { expected_iteration_revision: period.revision } : {}) }); }} />
     </div>
