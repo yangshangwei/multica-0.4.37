@@ -1,0 +1,19 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:00:09.046Z",
+    "duration": 1565.4970000000003,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "errors": [],
+  "run_errors": [
+    {
+      "message": "Error: No tests found.\nMake sure that arguments are regular expressions matching test files.\nYou may need to escape symbols like \"$\" or \"*\" and quote the arguments.",
+      "stack": "Error: No tests found.\nMake sure that arguments are regular expressions matching test files.\nYou may need to escape symbols like \"$\" or \"*\" and quote the arguments."
+    }
+  ],
+  "raw_report": "/private/tmp/avatar-menu-c-native-r1.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

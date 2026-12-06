@@ -1,0 +1,25 @@
+{
+  "command": "knip in current-source acceptance checkout",
+  "exit": 1,
+  "unused_files": 10,
+  "unused_dev_dependencies": 1,
+  "unlisted_dependencies": 3,
+  "task_findings": 0,
+  "finding_files_unchanged_from_HEAD": {
+    "apps/desktop/scripts/verify-renderer-file-access.mjs": true,
+    "apps/desktop/scripts/windows-business.mjs": true,
+    "apps/docs/components/architecture-diagram.tsx": true,
+    "apps/web/test/helpers.tsx": true,
+    "packages/plugin-sdk/eslint.config.mjs": true,
+    "packages/views/agents/components/inspector/concurrency-picker.tsx": true,
+    "packages/views/agents/components/inspector/skill-attach.tsx": true,
+    "packages/views/agents/components/inspector/visibility-picker.tsx": true,
+    "packages/views/chat/components/quick-agent-bar.tsx": true,
+    "packages/views/labels/index.ts": true,
+    "packages/plugin-sdk/package.json": true,
+    "e2e/collaboration-recovery-ordinary-ui.spec.ts": true,
+    "e2e/collaboration-recovery-subscriptions.spec.ts": true,
+    "scripts/agent-critical-path-workflow.test.mjs": true
+  },
+  "original_checkout_extra_findings": "643 unlisted imports including historical source snapshots; no source cleanup attempted"
+}

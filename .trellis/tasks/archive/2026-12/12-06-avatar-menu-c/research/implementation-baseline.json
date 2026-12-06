@@ -1,0 +1,8 @@
+{
+  "head": "d6dd6c33f746cab860ab0e1369ae15645fa3bb02",
+  "branch": "codex/collaboration-dispatch-split-dialog",
+  "preserved_unrelated_source": {
+    "packages/views/collaboration/conversion-form.tsx": "b7309b4b688783cfe4a2b1ababad0b7744d448fc20696eb51395fdca3c132fb1",
+    "packages/views/collaboration/conversion-form.test.tsx": "4e5fa6b17d1ff928e3546c2562e5fa60700d0496152ca209985c0868701e44b6"
+  }
+}

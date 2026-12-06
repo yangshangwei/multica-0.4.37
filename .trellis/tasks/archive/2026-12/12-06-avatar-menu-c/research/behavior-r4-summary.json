@@ -1,0 +1,25 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:22:42.916Z",
+    "duration": 53847.557,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "test": "Web avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "Error: page.goto: net::ERR_ABORTED at http://localhost:13310/account\nCall log:\n\u001b[2m  - navigating to \"http://localhost:13310/account\", waiting until \"load\"\u001b[22m\n"
+    },
+    {
+      "test": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "Error: page.reload: net::ERR_ABORTED; maybe frame was detached?\nCall log:\n\u001b[2m  - waiting for navigation until \"load\"\u001b[22m\n"
+    }
+  ],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-behavior-r4.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

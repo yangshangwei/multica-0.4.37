@@ -1,0 +1,14 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:16:12.476Z",
+    "duration": 65182.761,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "errors": [],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-native-visual-r1.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

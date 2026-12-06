@@ -1,0 +1,14 @@
+{
+  "score": 92,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Accepted: existing product tokens, actual shell and deliberate long synthetic identity differ from the enlarged illustrative concept.",
+    "Additional 320px stress case: native English personal-panel tab strip partially clips Profile at the left and Appearance at the right; requested 390px and native 200% panel samples remain readable."
+  ],
+  "suggestions": [
+    "Make the extra-narrow native panel tab list content-sized and start-aligned within its horizontal scroll region so both end labels can be revealed without negative centered overflow.",
+    "Keep final Web review and remaining behavioral acceptance separate from this native visual result."
+  ],
+  "reasoning": "Native final-r7 samples pass the approved C menu hierarchy and requested 390px/short/native-200 readability: theme labels are single-line with measured internal padding, and genuine API-read seeded email occupies its own line. All five skin menu samples remain readable; the added 320px menu also fits, with an explicitly recorded extra-narrow panel-tab limitation."
+}

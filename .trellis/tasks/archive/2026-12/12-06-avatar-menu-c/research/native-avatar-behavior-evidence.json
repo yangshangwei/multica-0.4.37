@@ -1,0 +1,12 @@
+{
+  "platform": "Desktop",
+  "syntheticActor": "avatar2a4da81d6a",
+  "workspaceDeleted": true,
+  "savedProfile": "Account failed 2a4da81d6a",
+  "injectedFailures": [
+    "503 profile save",
+    "held profile transport",
+    "pending/503 workspace directory"
+  ],
+  "errors": []
+}

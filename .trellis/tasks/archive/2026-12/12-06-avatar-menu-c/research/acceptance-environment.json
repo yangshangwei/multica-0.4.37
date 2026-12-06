@@ -1,0 +1,12 @@
+{
+  "acceptance_root": "/private/tmp/multica-avatar-menu-c-acceptance",
+  "environment": "check-20261206123734-29935",
+  "registry": "/private/tmp/multica-avatar-menu-c-runtime/registry",
+  "api_port": 18390,
+  "web_port": 13310,
+  "renderer_port": 5484,
+  "auth": "password",
+  "configuration": "private task-owned copy; no credentials recorded",
+  "prepare": "bash /private/tmp/multica-avatar-menu-c-runtime/prepare.sh",
+  "reason": "Existing source checkout has a 1,680,690,051-byte historical diff; sparse detached acceptance checkout preserves application source and excludes historical task/evidence artifacts."
+}

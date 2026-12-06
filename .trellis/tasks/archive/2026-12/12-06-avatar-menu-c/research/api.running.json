@@ -1,0 +1,12 @@
+{
+  "component": "api",
+  "mode": "development",
+  "build_id": "",
+  "command": "go run -ldflags '-X main.commit=d6dd6c33f7' ./cmd/server (cwd: /private/tmp/multica-avatar-menu-c-acceptance/server)",
+  "source_id": "362d92fc0c8d3db80c2e4ff713135fafb701241f44e84e1c9bba02bffc0f5afd",
+  "configuration_id": "130efb624666b2710a45a0e67990ce16dc008fbe7ea2b9ffd84bb0a8ab655c1a",
+  "commit": "d6dd6c33f7",
+  "launcher_pid": 36039,
+  "started_at": "2026-12-06T12:43:32Z",
+  "listener_pid": 38670
+}

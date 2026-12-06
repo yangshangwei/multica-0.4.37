@@ -1,0 +1,20 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:14:03.191Z",
+    "duration": 29020.661,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "test": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeFocused\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('dialog', { name: /^(Personal settings|个人设置)$/ }).getByRole('tab', { name: 'Shortcuts', exact: true })\nExpected: focused\nReceived: inactive\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeFocused\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: /^(Personal settings|个人设置)$/ }).getByRole('tab', { name: 'Shortcuts', exact: true })\u001b[22m\n\u001b[2m    9 × locator resolved to <button role=\"tab\" tabindex=\"0\" type=\"button\" data-active=\"\" id=\"base-ui-_r_eb_\" aria-selected=\"true\" aria-disabled=\"false\" data-slot=\"tabs-trigger\" data-orientation=\"horizontal\" data-composite-item-active=\"\" aria-controls=\"base-ui-_r_ej_\" class=\"relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent py-0.5 text-body font-medium text-muted-foreground transition-[color,background-color,border-color,box-shadow] data-[orientation=vertical]:…>Shortcuts</button>\u001b[22m\n\u001b[2m      - unexpected value \"inactive\"\u001b[22m\n"
+    }
+  ],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-native-r3.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

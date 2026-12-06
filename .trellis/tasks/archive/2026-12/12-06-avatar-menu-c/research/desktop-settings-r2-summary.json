@@ -1,0 +1,19 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:37:28.768Z",
+    "duration": 6472.316,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "desktop Help selects Updates by keyboard and grouped settings show the stopped daemon in Chinese",
+      "status": "passed",
+      "duration_ms": 5731,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-desktop-settings-r2.json"
+}

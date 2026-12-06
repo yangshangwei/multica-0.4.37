@@ -1,0 +1,12 @@
+{
+  "component": "web",
+  "mode": "production",
+  "build_id": "Im2fkJ2TDKe6f6KJD16aa",
+  "command": "pnpm --filter @multica/web exec next start --port 13310",
+  "source_id": "41717c3ef3c757e6b1e5118a05bcdfaad1a90cb0f80a20e15f21d63d7eddc3c9",
+  "configuration_id": "6f172c14d0823b83156bf7e95213be481dbad128cfdeda22a22cb85352db2a9c",
+  "commit": "d6dd6c33f7",
+  "launcher_pid": 82714,
+  "started_at": "2026-12-06T14:03:00Z",
+  "listener_pid": 82740
+}

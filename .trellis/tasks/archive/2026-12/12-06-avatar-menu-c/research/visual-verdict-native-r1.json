@@ -1,0 +1,12 @@
+{
+  "score": 88,
+  "verdict": "revise",
+  "category_match": true,
+  "differences": [
+    "Chinese theme option 跟随系统 wraps into two lines in wide, compact, short and 200% native screenshots, making the selector taller and less compact than the selected C layout."
+  ],
+  "suggestions": [
+    "Keep theme radio labels on one line, then rerun compiled 320/390px and native 200% geometry checks so the full Chinese label fits without horizontal overflow or smaller touch targets."
+  ],
+  "reasoning": "The identity header and six-row hierarchy match C, with readable foregrounds and no clipped menu actions in sampled native sizes and all five skins. The Chinese theme label wrap is an avoidable density mismatch; the mock background, larger concept scale and sample avatar are intentionally outside comparison scope."
+}

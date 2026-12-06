@@ -1,0 +1,25 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:03:07.056Z",
+    "duration": 198554.66400000002,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "test": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "TimeoutError: page.waitForURL: Timeout 20000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"http://127.0.0.1:5484/\" until \"domcontentloaded\"\n  navigated to \"http://127.0.0.1:5484/\"\n============================================================"
+    },
+    {
+      "test": "Desktop avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "status": "failed",
+      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('navigation', { name: /^(Application navigation|应用导航)$/ })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('navigation', { name: /^(Application navigation|应用导航)$/ })\u001b[22m\n"
+    }
+  ],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-native-r2.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

@@ -1,0 +1,2539 @@
+{
+  "snapshots": [
+    {
+      "stage": "after click",
+      "active": "<div role=\"menuitemradio\" id=\"base-ui-_r_58_\" tabindex=\"0\" aria-checked=\"true\" data-slot=\"dropdown-menu-radio-item\" class=\"relative flex cursor-default items-center gap-1.5 rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&amp;_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" data-highlighted=\"\" data-checked=\"\"><span class=\"pointer-events-none absolute right-2 flex items-center justify-center\" data-slot=\"dropdown-menu-radio-item-indicator\"><span data-checked=\"\" data-highlighted=\"\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-check\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"></path></svg></span></span>Simple</div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow your favorites. Find every feature in More.Edit simple navigationSidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after escape",
+      "active": "<div role=\"menuitem\" id=\"base-ui-_r_4s_\" tabindex=\"0\" data-slot=\"dropdown-menu-sub-trigger\" aria-label=\"Sidebar settings\" class=\"flex cursor-default items-center rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-9 gap-2.5 px-2 max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-highlighted=\"\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-panel-left\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M9 3v18\"></path></svg><span class=\"flex-1\">Sidebar settings</span><span class=\"text-caption text-muted-foreground\">Simple</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right ml-auto\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg></div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow your favorites. Find every feature in More.Edit simple navigationSidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after root escape",
+      "active": "<button type=\"button\" id=\"base-ui-_r_25_\" data-slot=\"dropdown-menu-trigger\" tabindex=\"0\" aria-haspopup=\"menu\" aria-label=\"Submenu diagnostic\" title=\"Submenu diagnostic\" class=\"ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11\" aria-expanded=\"false\" data-popup-open=\"\"><span aria-hidden=\"true\"><div data-slot=\"avatar\" class=\"inline-flex shrink-0 items-center justify-center font-medium overflow-hidden bg-muted text-muted-foreground rounded-full\" style=\"width: 20px; height: 20px; font-size: 9px;\">S</div></span><span class=\"min-w-0 truncate\">Submenu diagnostic</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-up size-3 shrink-0 text-muted-foreground\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"></path></svg></button>",
+      "menus": []
+    },
+    {
+      "stage": "after click",
+      "active": "<div role=\"menuitemradio\" id=\"base-ui-_r_6d_\" tabindex=\"0\" aria-checked=\"true\" data-slot=\"dropdown-menu-radio-item\" class=\"relative flex cursor-default items-center gap-1.5 rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&amp;_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" data-highlighted=\"\" data-checked=\"\"><span class=\"pointer-events-none absolute right-2 flex items-center justify-center\" data-slot=\"dropdown-menu-radio-item-indicator\"><span data-checked=\"\" data-highlighted=\"\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-check\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"></path></svg></span></span>Full</div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow all available navigation groups and features.Edit simple navigationFavorites appear in Simple mode. Editing them keeps your current mode.Sidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after escape",
+      "active": "<div role=\"menuitem\" id=\"base-ui-_r_60_\" tabindex=\"0\" data-slot=\"dropdown-menu-sub-trigger\" aria-label=\"Sidebar settings\" class=\"flex cursor-default items-center rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-9 gap-2.5 px-2 max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-highlighted=\"\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-panel-left\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M9 3v18\"></path></svg><span class=\"flex-1\">Sidebar settings</span><span class=\"text-caption text-muted-foreground\">Full</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right ml-auto\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg></div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow all available navigation groups and features.Edit simple navigationFavorites appear in Simple mode. Editing them keeps your current mode.Sidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after root escape",
+      "active": "<button type=\"button\" id=\"base-ui-_r_25_\" data-slot=\"dropdown-menu-trigger\" tabindex=\"0\" aria-haspopup=\"menu\" aria-label=\"Submenu diagnostic\" title=\"Submenu diagnostic\" class=\"ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11\" aria-expanded=\"false\" data-popup-open=\"\"><span aria-hidden=\"true\"><div data-slot=\"avatar\" class=\"inline-flex shrink-0 items-center justify-center font-medium overflow-hidden bg-muted text-muted-foreground rounded-full\" style=\"width: 20px; height: 20px; font-size: 9px;\">S</div></span><span class=\"min-w-0 truncate\">Submenu diagnostic</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-up size-3 shrink-0 text-muted-foreground\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"></path></svg></button>",
+      "menus": []
+    },
+    {
+      "stage": "after click",
+      "active": "<div role=\"menuitemradio\" id=\"base-ui-_r_7o_\" tabindex=\"0\" aria-checked=\"true\" data-slot=\"dropdown-menu-radio-item\" class=\"relative flex cursor-default items-center gap-1.5 rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&amp;_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" data-highlighted=\"\" data-checked=\"\"><span class=\"pointer-events-none absolute right-2 flex items-center justify-center\" data-slot=\"dropdown-menu-radio-item-indicator\"><span data-checked=\"\" data-highlighted=\"\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-check\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"></path></svg></span></span>Simple</div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow your favorites. Find every feature in More.Edit simple navigationSidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after escape",
+      "active": "<div role=\"menuitem\" id=\"base-ui-_r_7c_\" tabindex=\"0\" data-slot=\"dropdown-menu-sub-trigger\" aria-label=\"Sidebar settings\" class=\"flex cursor-default items-center rounded-md py-1 text-body outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&amp;_svg]:pointer-events-none [&amp;_svg]:shrink-0 [&amp;_svg:not([class*='size-'])]:size-4 min-h-9 gap-2.5 px-2 max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-highlighted=\"\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-panel-left\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect><path d=\"M9 3v18\"></path></svg><span class=\"flex-1\">Sidebar settings</span><span class=\"text-caption text-muted-foreground\">Simple</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right ml-auto\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg></div>",
+      "menus": [
+        "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguageShortcutsHelp and feedbackLog out",
+        "Navigation modeSimpleFullShow your favorites. Find every feature in More.Edit simple navigationSidebar width200 pixels256 pixels300 pixels360 pixels"
+      ]
+    },
+    {
+      "stage": "after root escape",
+      "active": "<button type=\"button\" id=\"base-ui-_r_25_\" data-slot=\"dropdown-menu-trigger\" tabindex=\"0\" aria-haspopup=\"menu\" aria-label=\"Submenu diagnostic\" title=\"Submenu diagnostic\" class=\"ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11\" aria-expanded=\"false\" data-popup-open=\"\"><span aria-hidden=\"true\"><div data-slot=\"avatar\" class=\"inline-flex shrink-0 items-center justify-center font-medium overflow-hidden bg-muted text-muted-foreground rounded-full\" style=\"width: 20px; height: 20px; font-size: 9px;\">S</div></span><span class=\"min-w-0 truncate\">Submenu diagnostic</span><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-up size-3 shrink-0 text-muted-foreground\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"></path></svg></button>",
+      "menus": []
+    }
+  ],
+  "events": [
+    {
+      "t": 1046.800000011921,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1051.4000000059605,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1052.6000000238419,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1053.7000000178814,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1069.4000000059605,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 1069.4000000059605,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": null,
+        "text": "Help and feedback",
+        "id": "base-ui-_r_53_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 1100.2000000178814,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1101.300000011921,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1221.4000000059605,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1221.6000000238419,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1223.800000011921,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1224.1000000238419,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1225.1000000238419,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1235.6000000238419,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1242.6000000238419,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "value": "true"
+    },
+    {
+      "t": 1371.300000011921,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1371.9000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1372.9000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_4s_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1374,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1374.9000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1376.300000011921,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      }
+    },
+    {
+      "t": 1377,
+      "event": "mousedown",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      }
+    },
+    {
+      "t": 1377.1000000238419,
+      "event": "click",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      }
+    },
+    {
+      "t": 1408.2000000178814,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      }
+    },
+    {
+      "t": 1408.6000000238419,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1410.2000000178814,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1413.9000000059605,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 1417.5,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1417.800000011921,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_58_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1428.7000000178814,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1429.2000000178814,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1430.800000011921,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1435.1000000238419,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1436.6000000238419,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1442.2000000178814,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1442.300000011921,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      }
+    },
+    {
+      "t": 1551.4000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_4s_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1555,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1721.2000000178814,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1721.4000000059605,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1724.9000000059605,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1725.800000011921,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 1743,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 1743,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": null,
+        "text": "Help and feedback",
+        "id": "base-ui-_r_67_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 1751.6000000238419,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1752.6000000238419,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1872.2000000178814,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1872.4000000059605,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1875.1000000238419,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 1875.2000000178814,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 1876.9000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 1877.300000011921,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 1888.6000000238419,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "value": "true"
+    },
+    {
+      "t": 2027.1000000238419,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2027.4000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2028.4000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_60_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2029.5,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2030.9000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2032.6000000238419,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsSimplePreferencesLanguage",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      }
+    },
+    {
+      "t": 2033.4000000059605,
+      "event": "mousedown",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      }
+    },
+    {
+      "t": 2033.6000000238419,
+      "event": "click",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      }
+    },
+    {
+      "t": 2054.5,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      }
+    },
+    {
+      "t": 2054.600000023842,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2055.600000023842,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2057.300000011921,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 2063.2000000178814,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2063.300000011921,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2064.4000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2067.300000011921,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2067.9000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2071.800000011921,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "related": {
+        "tag": "A",
+        "role": null,
+        "label": null,
+        "text": "Explore the issue guide",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2075.4000000059605,
+      "event": "pointerover",
+      "target": {
+        "tag": "A",
+        "role": null,
+        "label": null,
+        "text": "Explore the issue guide",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Full",
+        "id": "base-ui-_r_6d_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      }
+    },
+    {
+      "t": 2168.7000000178814,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_60_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2171.9000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2372,
+      "event": "pointerout",
+      "target": {
+        "tag": "A",
+        "role": null,
+        "label": null,
+        "text": "Explore the issue guide",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2372.4000000059605,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": {
+        "tag": "A",
+        "role": null,
+        "label": null,
+        "text": "Explore the issue guide",
+        "id": ""
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2375.600000023842,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2376.4000000059605,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2396.7000000178814,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 2396.7000000178814,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": null,
+        "text": "Help and feedback",
+        "id": "base-ui-_r_7j_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 2401.7000000178814,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2403.4000000059605,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2521.2000000178814,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2521.300000011921,
+      "event": "pointerover",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Submenu diagnostic",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2524.9000000059605,
+      "event": "mousedown",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2525.100000023842,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2526.600000023842,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2527.2000000178814,
+      "event": "click",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2541.600000023842,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "value": "true"
+    },
+    {
+      "t": 2691.4000000059605,
+      "event": "pointerout",
+      "target": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2691.600000023842,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2692.800000011921,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsFull",
+        "id": "base-ui-_r_7c_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2693.7000000178814,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": {
+        "tag": "SPAN",
+        "role": null,
+        "label": null,
+        "text": "Sidebar settings",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      }
+    },
+    {
+      "t": 2694.9000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2696.5,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menu",
+        "label": null,
+        "text": "SSubmenu diagnosticThemeLightDarkSystemSidebar settingsFullPreferencesLanguageSh",
+        "id": "_r_22_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      }
+    },
+    {
+      "t": 2697.4000000059605,
+      "event": "mousedown",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      }
+    },
+    {
+      "t": 2697.7000000178814,
+      "event": "click",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      }
+    },
+    {
+      "t": 2713.600000023842,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      }
+    },
+    {
+      "t": 2713.600000023842,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2714.5,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2715.800000011921,
+      "event": "attribute",
+      "name": "aria-expanded",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "value": "false"
+    },
+    {
+      "t": 2717.5,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2717.600000023842,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitemradio",
+        "label": null,
+        "text": "Simple",
+        "id": "base-ui-_r_7o_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2721.9000000059605,
+      "event": "keydown",
+      "key": "Escape",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": null,
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2721.9000000059605,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2723.100000023842,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    },
+    {
+      "t": 2726.600000023842,
+      "event": "focusout",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2727.5,
+      "event": "focusin",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2734.600000023842,
+      "event": "pointerout",
+      "target": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2734.7000000178814,
+      "event": "pointerover",
+      "target": {
+        "tag": "DIV",
+        "role": null,
+        "label": null,
+        "text": "Good work starts with one issueGive an idea a clear goal, bring in the right per",
+        "id": ""
+      },
+      "related": {
+        "tag": "DIV",
+        "role": "presentation",
+        "label": null,
+        "text": "",
+        "id": ""
+      },
+      "active": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      }
+    },
+    {
+      "t": 2851.5,
+      "event": "focusout",
+      "target": {
+        "tag": "DIV",
+        "role": "menuitem",
+        "label": "Sidebar settings",
+        "text": "Sidebar settingsSimple",
+        "id": "base-ui-_r_7c_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "text": "((a,b,c,d,e,f,g,h)=>{let i=document.documentElement,j=[\"light\",\"dark\"];function ",
+        "id": ""
+      }
+    },
+    {
+      "t": 2856.5,
+      "event": "focusin",
+      "target": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      },
+      "related": null,
+      "active": {
+        "tag": "BUTTON",
+        "role": null,
+        "label": "Submenu diagnostic",
+        "text": "SSubmenu diagnostic",
+        "id": "base-ui-_r_25_"
+      }
+    }
+  ]
+}

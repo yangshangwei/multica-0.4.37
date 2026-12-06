@@ -1,0 +1,25 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:58:30.504Z",
+    "duration": 71937.525,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "Web avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "passed",
+      "duration_ms": 34442,
+      "error": ""
+    },
+    {
+      "title": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "passed",
+      "duration_ms": 35786,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-behavior-final-r8.json"
+}

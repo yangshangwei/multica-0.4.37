@@ -1,0 +1,13 @@
+{
+  "score": 86,
+  "verdict": "revise",
+  "category_match": true,
+  "differences": [
+    "Measured production Web final-r6 Chinese 跟随系统 text starts 1.328125px outside its own theme radio item (left inset -1.328125px; required minimum 2px). The nowrap-only fix removes line wrapping but equal flex widths still permit content overlap."
+  ],
+  "suggestions": [
+    "Use theme-only content-sized radio items with min-w-max and flex-none, retaining whitespace-nowrap and existing 44px compact/coarse height.",
+    "Rerun real per-item text bounds and overall popup bounds at 320px, 390px and native 200% before marking the current visual result passed."
+  ],
+  "reasoning": "Actual browser text-range geometry supersedes the earlier screenshot-only Web pass: the Chinese label is painted but exceeds its own selectable region. The remaining approved menu hierarchy and identity layout remain intact; current native and final submenu acceptance remain pending."
+}

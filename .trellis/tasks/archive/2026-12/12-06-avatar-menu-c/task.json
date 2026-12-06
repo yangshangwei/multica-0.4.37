@@ -1,0 +1,48 @@
+{
+  "id": "avatar-menu-c",
+  "name": "avatar-menu-c",
+  "title": "头像菜单方案 C：轻量快捷入口",
+  "description": "基于已批准的 C 版效果图实现轻量头像菜单、共享个人设置面板、复用帮助与侧栏设置，并完成 Web/Desktop 验收。",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "avatar-menu",
+  "package": "views",
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-06",
+  "completedAt": "2026-12-06",
+  "branch": "codex/collaboration-dispatch-split-dialog",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "33fdfab0a4e3794e674f5381578cc68dd59ffdea",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "packages/views/layout/app-sidebar.tsx",
+    "packages/views/layout/help-launcher.tsx",
+    "packages/views/settings/components/preferences-tab.tsx",
+    "apps/desktop/src/renderer/src/components/desktop-layout.tsx"
+  ],
+  "notes": "Final plan approved and implemented. Unified production Web/real Electron acceptance16/16 passed, zero skips; visual95/pass. Baseline Views/static-analysis findings documented. Code commit 33fdfab0a4e3794e674f5381578cc68dd59ffdea",
+  "meta": {
+    "design_choice": "C",
+    "planning_authorized_at": "2026-12-06",
+    "implementation_authorized": true,
+    "planning_artifacts_ready": true,
+    "context_validation": "passed",
+    "acceptance_criteria_count": 8,
+    "planning_review": "approved",
+    "planning_review_artifact": "research/plan-review.md",
+    "implementation_authorized_at": "2026-12-06",
+    "verification": {
+      "runtime_passed": 16,
+      "runtime_failed": 0,
+      "runtime_skipped": 0,
+      "visual_score": 95,
+      "quality_gate": "passed_with_documented_preexisting_baselines"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:53:49.777Z",
+    "duration": 74135.879,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "desktop skin matrix, independent modes, persisted native windows and real product surfaces",
+      "status": "passed",
+      "duration_ms": 13761,
+      "error": ""
+    },
+    {
+      "title": "Web sidebar disclosure and navigation history preserve collaboration filters and scroll positions",
+      "status": "passed",
+      "duration_ms": 17095,
+      "error": ""
+    },
+    {
+      "title": "Desktop sidebar disclosure and navigation history preserve collaboration filters and scroll positions",
+      "status": "failed",
+      "duration_ms": 11724,
+      "error": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mtrue\u001b[39m\nReceived: \u001b[31mfalse\u001b[39m\n\nCall Log:\n- Timeout 5000ms exceeded while waiting on the predicate"
+    },
+    {
+      "title": "Web collapsed sidebar keeps common icons, overflow navigation and restored width",
+      "status": "passed",
+      "duration_ms": 12367,
+      "error": ""
+    },
+    {
+      "title": "Desktop collapsed sidebar keeps common icons, overflow navigation and restored width",
+      "status": "passed",
+      "duration_ms": 15929,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-retained-r1.json"
+}

@@ -1,0 +1,13 @@
+{
+  "score": 85,
+  "verdict": "revise",
+  "category_match": true,
+  "differences": [
+    "Native final-r7 English personal preferences at 320px clips Profile at the left edge and Appearance at the right edge of the centered tab list. The horizontal scrollbar does not make the negative left overflow reliably reachable."
+  ],
+  "suggestions": [
+    "Use a content-sized tab list with minimum width equal to the container and start alignment inside the existing horizontal scroll wrapper. Preserve the existing tab semantics, active state and 44px compact targets.",
+    "Recapture 320px English and Chinese personal panels, verify each tab can be fully revealed by scrolling and keyboard focus, and retain 390px/native200 regression checks."
+  ],
+  "reasoning": "The C menu itself passes current native visual inspection, but the added320 panel acceptance exposes a real label-clipping defect. Overall visual acceptance remains pending this bounded panel fix and refreshed screenshots."
+}

@@ -1,0 +1,43 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:51:11.019Z",
+    "duration": 111082.99,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "Web avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "duration_ms": 31728,
+      "error": "Error: route.continue: Route is already handled!"
+    },
+    {
+      "title": "Web avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "status": "passed",
+      "duration_ms": 43176,
+      "error": ""
+    },
+    {
+      "title": "Web account menu keeps both modes, editor focus and compact controls",
+      "status": "passed",
+      "duration_ms": 8202,
+      "error": ""
+    },
+    {
+      "title": "Web simple navigation preserves work, favorites, discovery and compact focus",
+      "status": "passed",
+      "duration_ms": 16956,
+      "error": ""
+    },
+    {
+      "title": "Web navigation choices survive logout and isolate a second account",
+      "status": "passed",
+      "duration_ms": 7781,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-web-final-r7.json"
+}

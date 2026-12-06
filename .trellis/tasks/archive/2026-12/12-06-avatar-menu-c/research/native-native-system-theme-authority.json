@@ -1,0 +1,11 @@
+{
+  "appearance": {
+    "skin": "graphite",
+    "colorMode": "system",
+    "resolvedTheme": "dark",
+    "revision": 6,
+    "backgroundColor": "#1e2127"
+  },
+  "rendererPrefersDark": false,
+  "documentClasses": "h-full dark"
+}

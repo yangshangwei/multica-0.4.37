@@ -1,0 +1,30 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:28:51.521Z",
+    "duration": 104876.287,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "test": "Web avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('navigation', { name: /^(Application navigation|应用导航)$/ }).getByText('Choose a workspace to access its issues and resources.', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('navigation', { name: /^(Application navigation|应用导航)$/ }).getByText('Choose a workspace to access its issues and resources.', { exact: true })\u001b[22m\n"
+    },
+    {
+      "test": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Object {\u001b[22m\n\u001b[32m-   \"path\": \"/account\",\u001b[39m\n\u001b[31m+   \"path\": \"/account?view=current\",\u001b[39m\n\u001b[2m    \"scope\": \"account\",\u001b[22m\n\u001b[2m    \"workspace\": null,\u001b[22m\n\u001b[2m  }\u001b[22m\n\nCall Log:\n- Timeout 5000ms exceeded while waiting on the predicate"
+    },
+    {
+      "test": "Desktop avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "status": "failed",
+      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('navigation', { name: /^(Application navigation|应用导航)$/ })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('navigation', { name: /^(Application navigation|应用导航)$/ })\u001b[22m\n"
+    }
+  ],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-final-r5.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

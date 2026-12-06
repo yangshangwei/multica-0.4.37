@@ -1,0 +1,20 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:17:20.443Z",
+    "duration": 2338.7599999999998,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "errors": [
+    {
+      "test": "Web avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "status": "failed",
+      "message": "Error: browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /Volumes/artisan/dev-cache/playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,Translate,AutoDeElevate,RenderDocument,OptimizationHints --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --enable-automation --disable-infobars --disable-search-engine-choice-screen --disable-sync --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/private/tmp/multica-avatar-menu-c-runtime/tmp/playwright_chromiumdev_profile-QND8Oy --remote-debugging-pipe --no-startup-window\n<launched> pid=58637\n[pid=58637][err] [1206/211722.450663:ERROR:base/power_monitor/thermal_state_observer_mac.mm:140] ThermalStateObserverMac unable to register to power notifications. Result: 9\n[pid=58637][err] [1206/211722.457265:ERROR:net/dns/dns_config_service_posix.cc:138] DNS config watch failed to start.\n[pid=58637][err] [1206/211722.458929:WARNING:net/dns/dns_config_service_posix.cc:"
+    }
+  ],
+  "run_errors": [],
+  "raw_report": "/private/tmp/avatar-menu-c-web-visual-r1.json",
+  "artifacts_root": "artifacts/qa/avatar-menu-c-20261206"
+}

@@ -1,0 +1,26 @@
+{
+  "status": "in_progress",
+  "preferences_agent_report": {
+    "tests": 51,
+    "skipped": 0
+  },
+  "panel_agent_interim": {
+    "tests": 20,
+    "pending": "nested avatar test"
+  },
+  "desktop_integration_agent_report": {
+    "tests": 35
+  },
+  "root": {
+    "ui_typecheck": "pass",
+    "ui_exports": "pass 64 files",
+    "views_typecheck": "running, output currently empty",
+    "knip": "failed; preexisting snapshot imports and unused files; clean acceptance rerun pending"
+  },
+  "runtime": {
+    "Web_visual_latest": "passed r5 with long email and nowrap",
+    "Desktop_visual": "passed pre-nowrap native-visual-r1; updated long-email fixture CORS failure under diagnosis",
+    "behavior": "profile/recovery focus passed before no-workspace fixture assertion failures; rerun required",
+    "sidebar_regression": "2 icon-rail pass;6 submenu/identity fails being diagnosed;1 desktop-settings skipped needs dedicated configured run"
+  }
+}

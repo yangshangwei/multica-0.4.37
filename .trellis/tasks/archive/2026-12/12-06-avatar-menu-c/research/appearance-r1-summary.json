@@ -1,0 +1,19 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:36:20.177Z",
+    "duration": 12701.305,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "desktop skin matrix, independent modes, persisted native windows and real product surfaces",
+      "status": "passed",
+      "duration_ms": 11980,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-appearance-r1.json"
+}

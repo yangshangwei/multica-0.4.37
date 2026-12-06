@@ -1,0 +1,12 @@
+{
+  "score": 95,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Accepted: production typography, skin tokens and unchanged application shell differ from the enlarged illustrative C drawing.",
+    "Accepted: 320px native English settings use a horizontally scrollable tab strip; an unselected end label can be partially outside the captured scroll position, while measured first/last/selected tab and text bounds prove all entries can be fully revealed and activated.",
+    "Accepted: deliberate long test nickname and seeded email ellipsize on separate lines without covering the avatar or entry arrow."
+  ],
+  "suggestions": [],
+  "reasoning": "Final-r9 production Web and real Electron samples preserve the approved identity-plus-six-row hierarchy, readable theme selection and bounded panels in both languages, both themes, 320/390px, short windows and native200; five native skin samples remain clear. Real text-range and tab reachability assertions resolve the earlier theme overflow and negative tab overflow findings, and the unified runtime report records16 passed with zero failures or skips."
+}

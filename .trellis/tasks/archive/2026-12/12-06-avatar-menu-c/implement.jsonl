@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/views/frontend/component-guidelines.md", "reason": "Shared component ownership and existing settings IA; preserve URL contracts."}
+{"file": ".trellis/spec/views/frontend/settings-recovery.md", "reason": "Awaited saves, drafts, native control semantics and error feedback."}
+{"file": ".trellis/spec/core/frontend/global-scope-navigation.md", "reason": "Account authority, responsive portal focus, intentional mode relocation and preference ownership."}
+{"file": ".trellis/spec/views/frontend/core-ui-state-contracts.md", "reason": "Retained popup lifecycle and accessible keyboard/focus handling."}
+{"file": ".trellis/spec/desktop/frontend/appearance.md", "reason": "Native theme/skin persistence and shared adapter; desktop-only slots."}
+{"file": ".trellis/spec/desktop/frontend/account-navigation.md", "reason": "No workspace dependency for account content and native scope boundaries."}
+{"file": ".trellis/spec/ui/frontend/popup-sizing.md", "reason": "Viewport bounds and optimized popup visibility."}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Extract existing settings/help/width components without parallel sources of truth."}
+{"file": ".trellis/tasks/12-06-avatar-menu-c/research/settings-entrypoints.md", "reason": "Verified account-safe setting extraction, scope and save-lifecycle risks."}
+{"file": ".trellis/tasks/12-06-avatar-menu-c/research/menu-contracts.md", "reason": "Current root menu, theme, help, width and evidence ownership."}

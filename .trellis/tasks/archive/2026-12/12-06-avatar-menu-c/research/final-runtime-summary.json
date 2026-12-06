@@ -1,0 +1,986 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T14:03:45.774Z",
+    "duration": 325865.45200000005,
+    "expected": 16,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "Web avatar menu C preserves context, saves current drafts and works without workspaces",
+      "file": "avatar-menu-c.spec.ts",
+      "status": "passed",
+      "duration_ms": 34536
+    },
+    {
+      "title": "Web avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "file": "avatar-menu-c.spec.ts",
+      "status": "passed",
+      "duration_ms": 44435
+    },
+    {
+      "title": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "file": "avatar-menu-c.spec.ts",
+      "status": "passed",
+      "duration_ms": 34078
+    },
+    {
+      "title": "Desktop avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "file": "avatar-menu-c.spec.ts",
+      "status": "passed",
+      "duration_ms": 68673
+    },
+    {
+      "title": "desktop skin matrix, independent modes, persisted native windows and real product surfaces",
+      "file": "desktop-appearance.spec.ts",
+      "status": "passed",
+      "duration_ms": 11131
+    },
+    {
+      "title": "desktop Help selects Updates by keyboard and grouped settings show the stopped daemon in Chinese",
+      "file": "desktop-settings.spec.ts",
+      "status": "passed",
+      "duration_ms": 2778
+    },
+    {
+      "title": "Web sidebar disclosure and navigation history preserve collaboration filters and scroll positions",
+      "file": "global-scope-navigation.spec.ts",
+      "status": "passed",
+      "duration_ms": 15783
+    },
+    {
+      "title": "Desktop sidebar disclosure and navigation history preserve collaboration filters and scroll positions",
+      "file": "global-scope-navigation.spec.ts",
+      "status": "passed",
+      "duration_ms": 19161
+    },
+    {
+      "title": "Desktop More toggles favorites and account editing remains usable",
+      "file": "sidebar-display-mode.spec.ts",
+      "status": "passed",
+      "duration_ms": 8094
+    },
+    {
+      "title": "Web account menu keeps both modes, editor focus and compact controls",
+      "file": "sidebar-display-mode.spec.ts",
+      "status": "passed",
+      "duration_ms": 8126
+    },
+    {
+      "title": "Web simple navigation preserves work, favorites, discovery and compact focus",
+      "file": "sidebar-display-mode.spec.ts",
+      "status": "passed",
+      "duration_ms": 15614
+    },
+    {
+      "title": "Desktop simple navigation preserves work, favorites, discovery and compact focus",
+      "file": "sidebar-display-mode.spec.ts",
+      "status": "passed",
+      "duration_ms": 17092
+    },
+    {
+      "title": "Web collapsed sidebar keeps common icons, overflow navigation and restored width",
+      "file": "sidebar-icon-rail.spec.ts",
+      "status": "passed",
+      "duration_ms": 11450
+    },
+    {
+      "title": "Desktop collapsed sidebar keeps common icons, overflow navigation and restored width",
+      "file": "sidebar-icon-rail.spec.ts",
+      "status": "passed",
+      "duration_ms": 12757
+    },
+    {
+      "title": "Web navigation choices survive logout and isolate a second account",
+      "file": "sidebar-navigation-identity.spec.ts",
+      "status": "passed",
+      "duration_ms": 7204
+    },
+    {
+      "title": "Desktop navigation choices survive logout and isolate a second account",
+      "file": "sidebar-navigation-identity.spec.ts",
+      "status": "passed",
+      "duration_ms": 12555
+    }
+  ],
+  "source_manifest": "acceptance-source-manifest.json",
+  "task_source_hashes": "task-source-sha256.json",
+  "web_provenance": "web.running.json",
+  "native_provenance": "desktop-renderer.running.json",
+  "raw_report": "/private/tmp/avatar-menu-c-final-r9.json",
+  "artifact_root": "artifacts/qa/avatar-menu-c-20261206/final-r9",
+  "attachments": [
+    {
+      "name": "Web-failed-draft-retained",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-350ef-nd-works-without-workspaces-chromium/attachments/Web-failed-draft-retained-367fd51d9f25294d759f5eb5cdde146a68fdacb6.png",
+      "sha256": "be8348f62d47dbd2fb153ba7e9526f629ea47a6197244f6ba8800451369d3526"
+    },
+    {
+      "name": "Web-account-empty",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-350ef-nd-works-without-workspaces-chromium/attachments/Web-account-empty-0881cda4e40fceab13b5e549a67575d4b375f480.png",
+      "sha256": "9586ad117a7681253ab647dd9b6b64612fd2343072449009fcb54a130bdd021c"
+    },
+    {
+      "name": "Web-account-pending",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-350ef-nd-works-without-workspaces-chromium/attachments/Web-account-pending-d68dc4fcff36149fd86094091c20773505ae382c.png",
+      "sha256": "50281100ab82f7de38c0af7615f2b35adbefdd82cc4e3ea908f67b8ef8ac1b2c"
+    },
+    {
+      "name": "Web-account-failed",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-350ef-nd-works-without-workspaces-chromium/attachments/Web-account-failed-03c9612f21404a00f68e1a9adda4504b7164a408.png",
+      "sha256": "ba29fb075a1a61dc3a717d2ecd87dcb506f20c4401b23e15c8fa4a51f60ec590"
+    },
+    {
+      "name": "Web-en-light-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-wide-menu-f57acd20973cfb0c924068331c1117277a65cdb7.png",
+      "sha256": "adeb9dfe67b7e94a3e3bb8f8b2aab718fc2748f6d8d7bbb37b395997a79dadac"
+    },
+    {
+      "name": "Web-en-light-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-wide-preferences-ace683cf4b985217dfd0a57a1f8a89d62237f10c.png",
+      "sha256": "c1082f22e1bf760096d03765093b373eac375019634eda75261a32d85a28806f"
+    },
+    {
+      "name": "Web-en-light-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-rail-menu-c44aac735bcbc51df74aace0758ae7e344c4c88f.png",
+      "sha256": "a64a95601b355b265ddacb7e750e135d27b4ef640db484b5a334f3643845c8ec"
+    },
+    {
+      "name": "Web-en-light-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-rail-preferences-fd174b6060e054277d1043149fa410f98fcf1287.png",
+      "sha256": "f54f7a7310d74e0c982605a7fe87483e27c544fc7d112006e74bd8dca02cc9a6"
+    },
+    {
+      "name": "Web-en-light-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-compact-menu-6ffd2dfd03ceda5f05cf75b30c4b88e23890242b.png",
+      "sha256": "1690890809b36a9f7d41fe63438072ca17618e271b419bbe96516c21e6f38afa"
+    },
+    {
+      "name": "Web-en-light-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-compact-preferences-17e808f48fdd4d03edd9f994efe40644dd3ff508.png",
+      "sha256": "5d6888110d92d697098899b722b7c4dcb785b9dd2a1e3b957f794f43aa63dc17"
+    },
+    {
+      "name": "Web-en-light-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-compact320-menu-3a357982f51e1bb3be40cc0950460ddea377a854.png",
+      "sha256": "1436feca32949023db0fd28190383113677d859ca4acc0d892ebc5ae86bf68f2"
+    },
+    {
+      "name": "Web-en-light-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-compact320-preferences-dbf15280b2406c3539ede3cdecad38bf07d2a555.png",
+      "sha256": "2bd861ae89a9fa2393d047624936f73e2791362a28f5cb5ba138f59cbd6fdcba"
+    },
+    {
+      "name": "Web-en-light-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-short-menu-b281e628e58a31e23dfae0c47dce28b71366796b.png",
+      "sha256": "3e8756174d108e9d7f6fdb9f68bd654257ed4e2761b6e2420e040d594a8d793f"
+    },
+    {
+      "name": "Web-en-light-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-light-short-preferences-38f8dda598792b602e68fc07b61afe07a86f5ffa.png",
+      "sha256": "a43867ebac42f467ba6f542a96c0c6afca87016d86fc559d2b4651ef5048591a"
+    },
+    {
+      "name": "Web-en-dark-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-wide-menu-3c2fd898555889ef6f9bcdd4b311155e1ced6bbe.png",
+      "sha256": "f3a23301f56c3c9177124b1ec32b8b38bb204e97570ad698aa5de7b8b99d96c5"
+    },
+    {
+      "name": "Web-en-dark-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-wide-preferences-cf0215597ab851f6c3ccd91f74b2c045a4baf9b6.png",
+      "sha256": "b83bcbc654047be270024950048bf4243cd9c308a88f7b3d7713e6451dbea168"
+    },
+    {
+      "name": "Web-en-dark-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-rail-menu-5692fae065f3d9d6265b04a4158ecd2eeb793cac.png",
+      "sha256": "19e2d4b0b7d576b26ba1b1fcfe0a02119aa2399e0cffd5690ee50aa3bd3e320f"
+    },
+    {
+      "name": "Web-en-dark-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-rail-preferences-54da782bf419ea4121aaae7738fbb1d6f546b48d.png",
+      "sha256": "e145dad03aa229e49ec578c376750ca026094a7c42dcf5ab47412fcdccdbde97"
+    },
+    {
+      "name": "Web-en-dark-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-compact-menu-943c7ae56a69d17e83bb76ce97290bd1989d2348.png",
+      "sha256": "1fac361295204ad6c0bc436063c5524732381018fbb8efd6470db5a916e87a37"
+    },
+    {
+      "name": "Web-en-dark-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-compact-preferences-aa2d28bd00d563e49c23e94e8d4cd3166d942521.png",
+      "sha256": "91bc38ef7f5532eda850ec5c1608aea16698bf4ae500167edce213cdd37f4eae"
+    },
+    {
+      "name": "Web-en-dark-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-compact320-menu-cd90f9d5b6fef2dc20119295f2740d8b7c96b347.png",
+      "sha256": "ca71b265c1d62f75de6040eaf2d82eb4030cc2f5dd7258109e6d165a718167ce"
+    },
+    {
+      "name": "Web-en-dark-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-compact320-preferences-2c7ed6a433c300c0424e3ea394026d47c6788f70.png",
+      "sha256": "1ee6466285638daeb01bf8a497d8a3ca3af562f77b4f6715235105130465b09e"
+    },
+    {
+      "name": "Web-en-dark-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-short-menu-200b776d497cb3b411537a122b1a4623ecc00a83.png",
+      "sha256": "683333e2b6ecff172cc73f60f4e23a9ee3ddaccbac039ef8130452e057fcf509"
+    },
+    {
+      "name": "Web-en-dark-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-en-dark-short-preferences-85e30aed1522ddd96d8ee70a0bbb3f4ba75a1a88.png",
+      "sha256": "d822a0ae4486d4a344c017630a1bc8aad83359c0b82cfcc0d377a528f6caba3e"
+    },
+    {
+      "name": "Web-zh-Hans-light-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-wide-menu-5fe1af1760ff32f700a07dedb539191b3a835b77.png",
+      "sha256": "9a054f86c12aec218bb420603f15d1254f5570b715b49eb23fdd690538c5a55a"
+    },
+    {
+      "name": "Web-zh-Hans-light-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-wide-preferences-5c8700cbdb80abf0aa949907b5dc8c7be6d0e51d.png",
+      "sha256": "4a019fe30ae91759200b77e2c8da005a28b41fc908c2d6a73b112ffddf9008ae"
+    },
+    {
+      "name": "Web-zh-Hans-light-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-rail-menu-8f061887f7c76a295551ae93015b1032c7fdf81b.png",
+      "sha256": "f7b230b16a02043762a77a003cba6db1580bb2a8e514e206659f702d273eedfe"
+    },
+    {
+      "name": "Web-zh-Hans-light-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-rail-preferences-d716031f5378a22d21d1fc5e9cee49107d4464bd.png",
+      "sha256": "5dc2795b93cf2044185b1b19eda72002cc1de89a20a22c7f3bb3941cf2632af0"
+    },
+    {
+      "name": "Web-zh-Hans-light-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-compact-menu-2e184ead054265aecfd0efdcb50c489e37d8fdcf.png",
+      "sha256": "dc79d19583c49f1f95a0f0421d5812f35531097a17e6128af053194c4548b58e"
+    },
+    {
+      "name": "Web-zh-Hans-light-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-compact-preferences-c02d1269b2b2c13cfd59d67bf005c95321582a7a.png",
+      "sha256": "30b2b18429183967f8448cc1e8e74583ed5a26960588e88634a038ee76684139"
+    },
+    {
+      "name": "Web-zh-Hans-light-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-compact320-menu-46f77b913f1df6022c1cd41b778aceb0c26b2a2e.png",
+      "sha256": "daf394a82db447584cd20c6943001a95f2f21e4d74f5832e2fcd21d86a579638"
+    },
+    {
+      "name": "Web-zh-Hans-light-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-compact320-preferences-b4cc0dd6f2da162ff5ff19071e71bd8ca79ffe88.png",
+      "sha256": "94f6f01227d08be29b37b95396396ae4635a0b6d89716370a4e93b4813166780"
+    },
+    {
+      "name": "Web-zh-Hans-light-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-short-menu-09c844ac891c413319a5debc628f8a3b4c846742.png",
+      "sha256": "260624d8a4f6f972e9a170a9b3ea076e989f41014102702e22d4db39392f5040"
+    },
+    {
+      "name": "Web-zh-Hans-light-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-light-short-preferences-1d1eef71fe25d177326b0ed751e883b63e3cdb43.png",
+      "sha256": "419ba0e140944a256d1fdc31cf501979187c17b0b6ca02f665fc876607602139"
+    },
+    {
+      "name": "Web-zh-Hans-dark-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-wide-menu-ae726c4575381fe84d2143d98ba57feb13eb1dcc.png",
+      "sha256": "71b64fefe7bfa27719877678f3756e09ea8306e0b6a6c6f8a7aa9b31d5c009a3"
+    },
+    {
+      "name": "Web-zh-Hans-dark-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-wide-preferences-859ceecfead5023a3208b2e106cff1fbbd2cdfcb.png",
+      "sha256": "7e4fd29b7f693cba4fc7f0889bd65e5b01b83b39b2cb2887f0ae8e48967d895c"
+    },
+    {
+      "name": "Web-zh-Hans-dark-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-rail-menu-47f860d984886c59e42111849f20c9a827bc589f.png",
+      "sha256": "9d568c69fd6f7c08584e651cba4ae3a62191b3c1cfbb52484aedc6ba78cd3a30"
+    },
+    {
+      "name": "Web-zh-Hans-dark-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-rail-preferences-6db8a8bb6e7f38ee956183c1e285f330d63e3100.png",
+      "sha256": "ae99e1da6d8ca2ca8313b7cb29b78cb4eb40dbb8e8d38f2cbcd1bdeea3972adc"
+    },
+    {
+      "name": "Web-zh-Hans-dark-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-compact-menu-8220814b12a375115f6f411d88be8d10d4a08ed8.png",
+      "sha256": "4b57a17a7a475d1794204feffbeb1d31b2bf216637e1f00e819c373cb7694b19"
+    },
+    {
+      "name": "Web-zh-Hans-dark-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-compact-preferences-43d3f42ee35ff3a42a01a1451f861ac61b7ceb60.png",
+      "sha256": "6076bb05feee3e83015156cb94a601dc893384e9a5b0f36cf6fe8e57af97f994"
+    },
+    {
+      "name": "Web-zh-Hans-dark-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-compact320-menu-b3400f2553170f3d2923709bba0914477b359f85.png",
+      "sha256": "9ff0f6bef5a00ceb9576d6a7774f021c26e447f612b0070fbe56fdde74bbb160"
+    },
+    {
+      "name": "Web-zh-Hans-dark-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-compact320-preferences-0d4ef7ba3a568877df3086e45b75760696164e05.png",
+      "sha256": "596d3c2f86b0df8f5c7f7782a4a64c68c789cdb75cd28c12156f06f7d1f98da4"
+    },
+    {
+      "name": "Web-zh-Hans-dark-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-short-menu-17a7a1d41b42ca9dfb484e8e9a974cdbbae9f682.png",
+      "sha256": "245b95a7038e17de8d0dfd55f8b3d220f22aec7a6a4843f32de6f44eecef8973"
+    },
+    {
+      "name": "Web-zh-Hans-dark-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-zh-Hans-dark-short-preferences-646f60cf55d79dd6bfa12fab743f1b9d6357489c.png",
+      "sha256": "c81b14f53ecef24327a5159e1402cbc6fc775ddf59334602e89a928a7b493e21"
+    },
+    {
+      "name": "Web-compact-feedback-focus",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Web-avatar-m-8b499-les-themes-and-window-sizes-chromium/attachments/Web-compact-feedback-focus-ebef6dfe702dd9e507da652c42da924ad2b8b654.png",
+      "sha256": "f07e0ad630d7a8c4d0463ca386099366efffa7d9a07f9fd98d766cd4602c09f9"
+    },
+    {
+      "name": "Desktop-failed-draft-retained",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-584f5-nd-works-without-workspaces-chromium/attachments/Desktop-failed-draft-retained-02d6fd22b6cb912e24e4dc589a9bad1b0d70581c.png",
+      "sha256": "d080b8fecd942478c6659375b7b06562f8f5c2c0012688684185a0cf51a014b7"
+    },
+    {
+      "name": "Desktop-account-empty",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-584f5-nd-works-without-workspaces-chromium/attachments/Desktop-account-empty-e6f0ddfb8791717b3dd2d40b867ab5f1d0d15893.png",
+      "sha256": "9d81b90d14a1caddd5981d08e69382924b4e0f9425b050bc6a299e10eaf70e99"
+    },
+    {
+      "name": "Desktop-account-pending",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-584f5-nd-works-without-workspaces-chromium/attachments/Desktop-account-pending-74b70ed4f3226782b06c93ab3fd91996bb978d79.png",
+      "sha256": "6ba69951672e80a41218fa2f18e62d4eab8a636dc3c06f081a10df911393f065"
+    },
+    {
+      "name": "Desktop-account-failed",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-584f5-nd-works-without-workspaces-chromium/attachments/Desktop-account-failed-22ccaf348390098d8d06cf66aa76dba3612063cb.png",
+      "sha256": "b0356cc826149d8fad937630e9767515a068db053fde4e7738b279df745e1e16"
+    },
+    {
+      "name": "Desktop-en-light-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-wide-menu-8ed5ab5265ea1fe21d4bf9480f4ffedcd750a4af.png",
+      "sha256": "2bfb331dd87e8b64e361e829a39404f18344e917b742bad23801be6a406b727e"
+    },
+    {
+      "name": "Desktop-en-light-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-wide-preferences-11ccd7593d54d274c21d08a1d823b0f563d97657.png",
+      "sha256": "98930df6a7d8465613c0b9118956bf03e2fa9d5678cb197d50c97d9a03a9f4cd"
+    },
+    {
+      "name": "Desktop-en-light-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-rail-menu-11555fb0c34f01c98897485fe5820ee2ea272889.png",
+      "sha256": "557f2c32ee41583bd750f91d8d577b0e54826fad634f2e5f27533d79552d7bec"
+    },
+    {
+      "name": "Desktop-en-light-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-rail-preferences-cf2ba40dc063dbcb9e93331e9da9cb71162a88bd.png",
+      "sha256": "124dffcb289924505dbd223c034a22d9aa0434ff8133a2f87bdcf4c46c3dad6e"
+    },
+    {
+      "name": "Desktop-en-light-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-compact-menu-e1684d33c03023eb2242b469a1b963ae9bda40dd.png",
+      "sha256": "7110962173f52a1b2516b82314ca2fb3dcfa38753a91e6dfb0ee052a91e738fa"
+    },
+    {
+      "name": "Desktop-en-light-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-compact-preferences-8419feb0c47eb99cf4301d95a482e7f9a77fb511.png",
+      "sha256": "87e6e2e58e38147acc1d1227873c33c410a78e6e1a2d1bfa8b0703f33df6dbd4"
+    },
+    {
+      "name": "Desktop-en-light-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-compact320-menu-b1cb22eb6b4806140074be23b0f8d617aa1f38ba.png",
+      "sha256": "3d94c2c6150aad95dc3e0f73e33d862ac60d6fc6c74f9c6c8a55a590763852f3"
+    },
+    {
+      "name": "Desktop-en-light-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-compact320-preferences-f61915f872447f163fd5eec319c128df0d7cdb68.png",
+      "sha256": "0c162521b2e52d79cf62aecd632a77408c8fd67775a94569ef240a643fef0115"
+    },
+    {
+      "name": "Desktop-en-light-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-short-menu-a82b5d1851122b2f7d244c0be1306175a7a80a0f.png",
+      "sha256": "86c7c98223e02c4344ee2170dab077c0ad8e833702a94eaca3462d96a1c20d28"
+    },
+    {
+      "name": "Desktop-en-light-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-short-preferences-bd22cce5d25d2bae62e51db50cd75f2507c7e332.png",
+      "sha256": "f055f6043aa3fb683dfbaa4b0e498a6091d8c65bd6e0145026ec01460fa034d4"
+    },
+    {
+      "name": "Desktop-en-light-zoom200-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-zoom200-menu-34115701bc6800accf47ea6f252f6bfa9c6da6b3.png",
+      "sha256": "ab405ee1d01bf9222225b933cf6da4380d65aa23a3ede358ceb9052cf8039b52"
+    },
+    {
+      "name": "Desktop-en-light-zoom200-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-light-zoom200-preferences-9523cc648cf5c24616e0e58d3260cae1dc6975f7.png",
+      "sha256": "b6a1de8388c6d61a26350e0fb30c7709ba76d567c04b9dfed3aaebb737361efa"
+    },
+    {
+      "name": "Desktop-en-dark-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-wide-menu-1859c9988690eb373d23b63a1ddbeba91c679cb1.png",
+      "sha256": "e67c61ac44da83e11b85bea1206ab7f22bfe041222b0bf0179e76cf1c982d395"
+    },
+    {
+      "name": "Desktop-en-dark-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-wide-preferences-ae2e66e1184d76d5c4bec5b3ce02e0025e80ba2d.png",
+      "sha256": "4f9f86c1c801ff60aa9470f42a345b0eff041e1401af45de9179ee34aa65b2fb"
+    },
+    {
+      "name": "Desktop-en-dark-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-rail-menu-1d24c5852e66d7a9d5e3f58471add15c5999ed68.png",
+      "sha256": "002e0e1ec79ba041f4bb74d75468d3f551cdc1c4ec69cbc5f61d6154f2155542"
+    },
+    {
+      "name": "Desktop-en-dark-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-rail-preferences-d0e4ff1dc43289f59bb836fda01554d5f73752cd.png",
+      "sha256": "a3e1ebee322c374d15dc9cbe7a5b25f43b42262f1ba75a4cf8dc6b1cb5e73218"
+    },
+    {
+      "name": "Desktop-en-dark-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-compact-menu-ec875fa6e58927d8e944c4ad67ac8d807cfd51d5.png",
+      "sha256": "ccb435b4d820dd0ca7925a22be2afb4018038ca0129e69dd33dbe5addd235577"
+    },
+    {
+      "name": "Desktop-en-dark-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-compact-preferences-de2683945869fa52aac99a472dfb82bba5949b93.png",
+      "sha256": "45177b36a824b883be4bf942e5c398469b67cf317d566f259153ca5cc44f1ec2"
+    },
+    {
+      "name": "Desktop-en-dark-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-compact320-menu-9cf8d8173049eac78cbae0b5890756d8eeac352a.png",
+      "sha256": "28b65b8188d466c55222634dc3e705234d40aca829203001a12e974c44efdccf"
+    },
+    {
+      "name": "Desktop-en-dark-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-compact320-preferences-9538e406cb39d275aa8efb3b921f40af5d6688df.png",
+      "sha256": "fe5135458ffb9b28eb3a273ced033d6f0d12f8a795e222334e44255dce24573e"
+    },
+    {
+      "name": "Desktop-en-dark-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-short-menu-220c35b919ab93b15eaf7b23837bb91af4db8a25.png",
+      "sha256": "3ea05d1b38c67bdff0c0f60436b52867ab22b2738ba9890550a760a93052d656"
+    },
+    {
+      "name": "Desktop-en-dark-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-short-preferences-fd87cf9abbfc2aeed4d3922d03915922708602f1.png",
+      "sha256": "cc1284c8c6b6709249b9a58aa18fbe6681bdd1f25e34d0a0d178b1f06f94e926"
+    },
+    {
+      "name": "Desktop-en-dark-zoom200-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-zoom200-menu-db849d682077366eaed489c86313f05cf484beb9.png",
+      "sha256": "71cdb3100c8356b33c081e211a0e2d7a7808166aab06a47f8f7cdf5b2f3c01b4"
+    },
+    {
+      "name": "Desktop-en-dark-zoom200-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-en-dark-zoom200-preferences-d843a79f7ca88ff1cac72395d003b66f8687ebe1.png",
+      "sha256": "49f554aaea8113586fd87b7ba40f1e669c84990c6c82c2ca5478cfd617806f7b"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-wide-menu-7e7a6766f26d417ddd0572c6246a8173112d5f46.png",
+      "sha256": "a1a490540edf0b81e9d85842c90f8f043c4ac403b669e621d6909e99989d01dc"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-wide-preferences-a25f8b34badbd338298098b00ac1d0786b8307fd.png",
+      "sha256": "3757c849439e675f38f76b92fef2af23ebd70ac41235d97f9240fe9ecfbc315d"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-rail-menu-4a910076f585942c2be1e3229a4e8c990e59fb5c.png",
+      "sha256": "8392ac1c7bb8877944b1492d469e30c9530f951a4ff31959599fbbb3e1b361fc"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-rail-preferences-3ef2e36d65c02e02bcc26fbe4d84fb8bc3999cab.png",
+      "sha256": "8935bf161b7b59c4a71c0ddcb31cf93c5dca52fa6039b1fce259a10c77e67827"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-compact-menu-a11a3fede5bc978d4ad8783b329421ab4771df87.png",
+      "sha256": "2b8f5afe46491d1b75e482c685dabd3f92a4d146ca3ce6e5577c1fc69d547dd7"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-compact-preferences-0c6b7e5db54c3a32f23c6985c178bb258ade173e.png",
+      "sha256": "6abec40f4e8d887fe749535efc30b2fd99c8e28181afae9ed2032a92c173f07f"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-compact320-menu-0c8553c35a9c52c178fa5c1c102d25ac1f201f7a.png",
+      "sha256": "5ff618d277e433839fc85d91dcb7b45d75fc67a5ce469f2157e30dfff3de62ea"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-compact320-preferences-21678e458cee9cd58235756396305022b48772be.png",
+      "sha256": "8058e0b7ea42e9f441bccfed3f78029c41a584cd181b80ac38c152129d13bfc6"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-short-menu-52b6c12eee817f9ec9b4f145017621e8702ad3b9.png",
+      "sha256": "8c1fd76a0628b5f508420b096082c0a0654b27b698ed38ead79c178b68fe27a1"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-short-preferences-62ccb7a9bb9363b0cc35b1e0f38d3a050c5d209d.png",
+      "sha256": "a250a40c81dde7a5e69dc7e13ffee8d86ca4917f300cbd45ea8e88775f1faed2"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-zoom200-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-zoom200-menu-9323de5f7d65e431e67ec74d2953ab3177de3e9f.png",
+      "sha256": "d1cbf9395a385923bfefeb8a5cb62217464e5e03b62a0069b74ac3625937a6d9"
+    },
+    {
+      "name": "Desktop-zh-Hans-light-zoom200-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-light-zoom200-preferences-76a9829890360f46ca5d4a3999f4ac6910794d3a.png",
+      "sha256": "e4598b252900adbd9153fd94c226bcbf811eba19711c95fe78c7730debb6dd6f"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-wide-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-wide-menu-0171b196a47ffe1b770afc5f8bad78b0a4e5f6c8.png",
+      "sha256": "8f50270b1057ac081d76f8fbb23ecff905b462b072c1b4a98b97eec734d3e80e"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-wide-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-wide-preferences-388ba32e64ae57661d4621a56e63a86bbe2189eb.png",
+      "sha256": "c8dbe5c032ce4bdf94346db14b1d422754bde07bdab910cc918f36eaeec4eb33"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-rail-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-rail-menu-c5ec150023857dfcd3086306d8c4b09bfe6e873b.png",
+      "sha256": "d050ac4742e6d0fab02c8db35a1c480c0f67af02b3b2d43abb662708b195cef6"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-rail-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-rail-preferences-5ab73690245b24bc20a4207364f7da51058cfc66.png",
+      "sha256": "1b0c8e7fe63c63822813fb09afa2808345208aaccafa671ede9cb7fcd15625a4"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-compact-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-compact-menu-5bf68539384613bc33c2404e59c86a77f052a357.png",
+      "sha256": "55c87755c8eab1283b0a6a0ca00c198158ac72bff77855e28c7086c3fe57afc5"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-compact-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-compact-preferences-a4cc9635f8d1f9fd0eff5440f866da1a02d7c399.png",
+      "sha256": "59a47b80ef57e7f413c4012e676e5ee73a8e630ec06a20a6513b9f19a78f07a7"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-compact320-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-compact320-menu-7937bae4f898bc0042507c50f997c1483a046fe5.png",
+      "sha256": "f2cf31c4bbc37498f30568420a45c669ccc2a239c00b63193f50e01c7bc4054a"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-compact320-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-compact320-preferences-4328d3d9dc0a573e4b1464d7738df38dcb5a4850.png",
+      "sha256": "783e65cbb91707a116726f322ea3871c1b7a0bd1e1a78ad2871cb659b86caedc"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-short-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-short-menu-402d385264d437da4e01f4fd4262a42bb1d4cb48.png",
+      "sha256": "9aada873c18ab33c1f82778fb9ce537aa39d52360b679ba628aa3ce82bb30c68"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-short-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-short-preferences-87cbfd12fc684c5c248aa673d3a8b6d5f7abc4fc.png",
+      "sha256": "8a99b75242b1de4d966546fbb5aa5f424985e09e899eaf147360e3956e03a14e"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-zoom200-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-zoom200-menu-d4735b98b022ac02fb5d1c3959b1328109744e1e.png",
+      "sha256": "6d6aec8122f4f8a25d6c7e606a360435abab8c350ea91f9a2b7611bb95e16340"
+    },
+    {
+      "name": "Desktop-zh-Hans-dark-zoom200-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-zh-Hans-dark-zoom200-preferences-67ac0f340531f8fc5ec3c9a528b0a6028d22932a.png",
+      "sha256": "2f19d68d7abebb2263003e3c78e25f460edefdab3733468eee3b1af902538c3b"
+    },
+    {
+      "name": "Desktop-graphite-light-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-graphite-light-menu-c0b07fdd90561ef69680fcbddaf51f63533733be.png",
+      "sha256": "10149a043eb498c17841da65c99eb5bdd26b9ea13dd9916b739052d1be88bcf4"
+    },
+    {
+      "name": "Desktop-graphite-light-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-graphite-light-preferences-f6fbb1eca7209cbfe9647890ad4488fb298ab587.png",
+      "sha256": "3fe4dc4ee8024874e5f14b0754257be9e9000d5a2da1f5be54189815b2b6c780"
+    },
+    {
+      "name": "Desktop-graphite-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-graphite-dark-menu-d43b0ff47ffadf3be6b63266fd9e1c05d98ea5ae.png",
+      "sha256": "a55fd54c682282bc9d5d5de2f49dc8935bee3d6082f160fd4f1139eb78908ce2"
+    },
+    {
+      "name": "Desktop-graphite-dark-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-graphite-dark-preferences-807f48fe458cd988b237f467373defce7dd6c9a8.png",
+      "sha256": "aab533206f08a2607be0ba43fcafd4a674c4b44ffdccba4e70c73722132bef99"
+    },
+    {
+      "name": "Desktop-paper-light-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-paper-light-menu-4f2d1c4c152275710e4b0194f838cc309aa19225.png",
+      "sha256": "03cf36ce5f7715a9cbaf69b5a7df9b487a4236fb4ef826b922259a154becda47"
+    },
+    {
+      "name": "Desktop-paper-light-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-paper-light-preferences-85c40627d1fd7c9262605e901c81918a3b3417c2.png",
+      "sha256": "411eeac7b28044c5fc6979fffa809edd097e9a68a143cb5b67ba86ed5c46954b"
+    },
+    {
+      "name": "Desktop-paper-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-paper-dark-menu-5ca4895ce3b26a7b8b4da422ce1e8f46aa5bb604.png",
+      "sha256": "d3ab27bdcdb691d6eb3b745aed92f5588dc3685ede745f10695e0a80c09fa44a"
+    },
+    {
+      "name": "Desktop-paper-dark-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-paper-dark-preferences-6a6e2484825540719547bc5ed4cb8c2610766cdf.png",
+      "sha256": "53970dc9ea176f8bb208cf8277baf8750aca4afb2768afa3ffc87184a07281ba"
+    },
+    {
+      "name": "Desktop-grove-light-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-grove-light-menu-2edcb7c1b8248d862608abda88b694c2a9b6fb42.png",
+      "sha256": "97e7be71c5f774a0fc14b12e881824b8a2c28ac9f7785ae2f57f4bcbcf835ad3"
+    },
+    {
+      "name": "Desktop-grove-light-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-grove-light-preferences-f46b2fa4d3a35eba3651a8b08b5d6cea6fb01a11.png",
+      "sha256": "df40b02ef2a4f5df6a27c1366514fd50bba4281b67878b9cc75799af6b7f5bee"
+    },
+    {
+      "name": "Desktop-grove-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-grove-dark-menu-ea4f91f617e9a0d307f44938ffaa15e8cc32b163.png",
+      "sha256": "efcfffd50d0072580cb25253bcb9152c87ab190aa06a60e98211d7c4ca70005c"
+    },
+    {
+      "name": "Desktop-grove-dark-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-grove-dark-preferences-e79228c47dad1d789933351f9f5a6b531037944e.png",
+      "sha256": "d6e6ee29d2f6e89df92a55be84807b243ee68ae2a57a348dbb7033f1e9f93675"
+    },
+    {
+      "name": "Desktop-nord-light-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-nord-light-menu-9083527116e91397c88ad31f2f89023bd2df5dab.png",
+      "sha256": "880f93826a57e7987923636fa3cc2a96e8eb8424e7e21768daad74549a7a7514"
+    },
+    {
+      "name": "Desktop-nord-light-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-nord-light-preferences-9bd94eaa1636b36814f237bf7cd48935d8b605e6.png",
+      "sha256": "f49a6a38282a8226ac5863285dcc327a8bb0094316685feca9921c8ce7e4937b"
+    },
+    {
+      "name": "Desktop-nord-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-nord-dark-menu-aced64b06794c6dc69ce73d5996ac6b23531e0bc.png",
+      "sha256": "7c8973100f8cb4aed28228c650fa280bf63d663a317a9cfec07efd0c5fa2a444"
+    },
+    {
+      "name": "Desktop-nord-dark-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-nord-dark-preferences-113370a9f3d30f1496a17590a0e00513a64582db.png",
+      "sha256": "fc8ccc01d162c98b7eff0cfc1a1ee945f9096cf747286a7d3aac0948c8e93ce8"
+    },
+    {
+      "name": "Desktop-glass-light-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-glass-light-menu-4b336940e3c4d41496dbcaee78a75d13bf813c2d.png",
+      "sha256": "0d0d713886be0a91564cdb86e80fd7e491cd80484a69c07d20a00233d6b8e4f3"
+    },
+    {
+      "name": "Desktop-glass-light-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-glass-light-preferences-81d4573153b8bf1a98f73e13d434f305a6a4094d.png",
+      "sha256": "cafd86aed0e04c82eda138d8f96f0dce5f2990c2f55738bf962dfe86fa488d2e"
+    },
+    {
+      "name": "Desktop-glass-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-glass-dark-menu-8d4aab95fb80927141599992aa17a20fc14880f6.png",
+      "sha256": "335befad4e3beae4b6f0f1a002f084f5f25139706e7c88dc10245620bd2b0f32"
+    },
+    {
+      "name": "Desktop-glass-dark-preferences",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-glass-dark-preferences-9b44d6839ec543aa0c3b49b94328b45c717bdd86.png",
+      "sha256": "bd288196e68e997374d5a1fe45db476592022bd9be932ca24708e51742048995"
+    },
+    {
+      "name": "Desktop-compact-feedback-focus",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/avatar-menu-c-Desktop-avat-8ee3f-les-themes-and-window-sizes-chromium/attachments/Desktop-compact-feedback-focus-9e9db7ec710d93053c7bfefcd017f1f602a21151.png",
+      "sha256": "40f2654a23b04a4e96e89d1e41bb57df087ce35c70f1799ddf77601d63028c59"
+    },
+    {
+      "name": "graphite-light-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/graphite-light-tasks-08f2806a63f9300feff7c97be3f0126c07ce4aaf.png",
+      "sha256": "d6a6a1ddc425f419a77a7f771948f063349029e27d45ba6dce84ce9cbbd18bf2"
+    },
+    {
+      "name": "graphite-dark-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/graphite-dark-tasks-efeb3cf18ad18f3418c24fe0d174cd438a37354f.png",
+      "sha256": "1a6331950ab380e7a9bd2d394ba68a7d308a17b27e4a233b853b6f0fd116d076"
+    },
+    {
+      "name": "paper-light-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/paper-light-tasks-fb14f88a8f977a8dc30ca0bab3b6970018125a0b.png",
+      "sha256": "047d37c7f7528f8551cfc9c958a0d7159e936276c4df2affbde396f745b75992"
+    },
+    {
+      "name": "paper-dark-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/paper-dark-tasks-1a45fd34db7b199fd9695c3c1906f3d3ae8d96d5.png",
+      "sha256": "56b5f651a26a5d89817169c8eeaf633a92524b871eca48a5da0ae7d0b76ae61b"
+    },
+    {
+      "name": "grove-light-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/grove-light-tasks-b9d337aaa57cd4005c8bc6415aa9cd2a9cc84564.png",
+      "sha256": "166add707ae5d2a28e94e2d8bea3a7c57943da8550173a26b6231af96550cf6e"
+    },
+    {
+      "name": "grove-dark-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/grove-dark-tasks-5ec4bcf04303181520557ff916023cee2ae82f31.png",
+      "sha256": "0111769c0ecbe3824f959b75891553cab71f600a733c97506d9f8f259e79076c"
+    },
+    {
+      "name": "nord-light-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/nord-light-tasks-1edfc549fcc500a2129d5b4b946a276a239a31ee.png",
+      "sha256": "629d96df20961d4ec7065c89a6ede2508d27ede6c38d577a5bfef5741757b951"
+    },
+    {
+      "name": "nord-dark-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/nord-dark-tasks-487cc5861a40e8dd4aaf39b23e086e564c281531.png",
+      "sha256": "8ecd5e47b389741f272b87b07f4c5e07ff6ba605b0e8dbaceb0cf5cfc0675d3d"
+    },
+    {
+      "name": "glass-light-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/glass-light-tasks-effe52ac0b50a7b00d41e1274ea730e99918db5e.png",
+      "sha256": "5c6f0f5f5de7504aa96289739711a5319e211d84ad87bf4b83304d92954f8319"
+    },
+    {
+      "name": "glass-dark-tasks",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/glass-dark-tasks-8122b577d45a598ff26a52567bb8dd45b1e576b1.png",
+      "sha256": "0d1ad7dccc22e6d9c1090fedb033e5e71e112d5479c687906755babdea61a6cd"
+    },
+    {
+      "name": "glass-dark-opaque-fallback",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/glass-dark-opaque-fallback-9ebf8f9b31f9a9dabd25d676950289772b210ceb.png",
+      "sha256": "adb2b1ae97fe35e55de886754a08385921b35100081b7d9636f7c490de6cf786"
+    },
+    {
+      "name": "glass-dark-charts",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/glass-dark-charts-f8c083c99fd2a74704a526c527ef566a1d97d840.png",
+      "sha256": "071e2b67e18abe08ec76fcf850cf6899e60de1f63f481386d29c7fcc903afa9f"
+    },
+    {
+      "name": "glass-dark-detail",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/glass-dark-detail-c7082f003af8351a9a0f49f5bbb7e2a8254262d4.png",
+      "sha256": "abbb19ece0277fad013b34c135318b393e1917dec0a2cbfee250ea27b2d6de38"
+    },
+    {
+      "name": "paper-light-independent-detail",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/paper-light-independent-detail-2a7920c880d773a42f2455addffc549cc3f77e54.png",
+      "sha256": "adac2f407ea4367245be39a04980bb826f72c15666735766dfb4eedec49a3c44"
+    },
+    {
+      "name": "nord-dark-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/nord-dark-menu-d9fa693e8ad0a880f14b6e58157702d32b51c377.png",
+      "sha256": "ef04448a1b3bfb20bda5a78853689f0cb03cac0c5318c3fde41528155e4f5a95"
+    },
+    {
+      "name": "grove-dark-appearance-focus",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/grove-dark-appearance-focus-c8b76a4e6d20c44bce699f3bba246a587406ccfd.png",
+      "sha256": "8554a24a9a458f25f64b9f8a26e3c6ff9a83ce932dd81abfa2dfeff545bea3ef"
+    },
+    {
+      "name": "grove-light-appearance",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/grove-light-appearance-63f488defb148f38712687aba7cf53ecc8f9ca48.png",
+      "sha256": "c26155acf3653800b1e6840b240b6bc0214736913537cfa05c9559888e87c6ef"
+    },
+    {
+      "name": "appearance-narrow",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/appearance-narrow-3680799e7745fea6aa789e221837427ffcfa4665.png",
+      "sha256": "9db1e138a24cf48b09fb8c7cbd89624247ba22d23a891039629604a6154d9ba5"
+    },
+    {
+      "name": "grove-light-create-dialog",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/grove-light-create-dialog-97120bb07e39a999960aa61b2132a4624858c44f.png",
+      "sha256": "249dac648d10c4764b9a6b8c96c50e76905827ece1b355ac42e164da3b0884fa"
+    },
+    {
+      "name": "nord-dark-restart",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-appearance-desktop-3cd70-s-and-real-product-surfaces-chromium/attachments/nord-dark-restart-4f8f02b473353f01b36b7fe98cff1f2a830b376f.png",
+      "sha256": "1ce8878ae929802552d891a4c9e39976f1475a25629ef0b8766ffb689a3e8bbd"
+    },
+    {
+      "name": "desktop-version-menu",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-settings-desktop-H-39e6b-e-stopped-daemon-in-Chinese-chromium/attachments/desktop-version-menu-67d71e9f9d69a356b057f9a9724ca53824080b5d.png",
+      "sha256": "0dfc2cf9252ac53fb8fe58e321dc4c9f41b339e80edd920fb01379566e6909ca"
+    },
+    {
+      "name": "desktop-daemon-settings",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/desktop-settings-desktop-H-39e6b-e-stopped-daemon-in-Chinese-chromium/attachments/desktop-daemon-settings-f0cf08855ae87b916b7500333d94c2d6a4220164.png",
+      "sha256": "f45cf0c77270edc68e8313baabd37382fa2cb60bfa93380d6e1f18a32ce91a7f"
+    },
+    {
+      "name": "editor-open",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3b97f-ount-editing-remains-usable-chromium/attachments/editor-open-8045fae7bf390f9f2857c1e535b63dad46b61e41.png",
+      "sha256": "8b7f13422d6637ed2178065f3569c177bb8f7aba14f2878e84f9be20cb808a13"
+    },
+    {
+      "name": "more-pins",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3b97f-ount-editing-remains-usable-chromium/attachments/more-pins-f4cab586e7727196b45c2d44fb7c55dba535e375.png",
+      "sha256": "042ecc30102ecead15151e18226e73de3e1c76ccbcfebcfaef7ff22fadd20832"
+    },
+    {
+      "name": "more-pins-zh",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3b97f-ount-editing-remains-usable-chromium/attachments/more-pins-zh-7f7319500317f0af787625c25c1ac38a0ac8f382.png",
+      "sha256": "00b6e16fbe75edda70ba411389344c1c3f5f88a15b3640d19431c1a2175fb64c"
+    },
+    {
+      "name": "compact-more-pins-zh",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3b97f-ount-editing-remains-usable-chromium/attachments/compact-more-pins-zh-5c7c2fc045fd36dd2589595a4eb29d3dc364e3a5.png",
+      "sha256": "be5358e3b32063d10fe8e410ea131c6e0a603eed473dc06bbf9687d3bfc5278b"
+    },
+    {
+      "name": "account-menu-en-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-a-832ac--focus-and-compact-controls-chromium/attachments/account-menu-en-light-545d4e3b697084387735b76c8564f5cb8b5ac99a.png",
+      "sha256": "c505215964e102b4ab6eda5745f6d2e676445c2a8e626fb1322189e56778b5b6"
+    },
+    {
+      "name": "account-menu-compact",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-a-832ac--focus-and-compact-controls-chromium/attachments/account-menu-compact-998bf80a19e321474dbf893522b0190b2ad0165f.png",
+      "sha256": "36455e3033e6d50f23fb42d2e8557c9a4fc87ec30a4ff9dea2676ccd575df78a"
+    },
+    {
+      "name": "account-menu-zh-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-a-832ac--focus-and-compact-controls-chromium/attachments/account-menu-zh-dark-ef195643cfbcba4513d4a7c33bd162feb1c291fb.png",
+      "sha256": "0f03cd360824852e1b17473bdd35a61d01d35fb6d0f8ab82a824afee35719e2b"
+    },
+    {
+      "name": "Web-simple-en-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-simple-en-light-a289e5a139e6071bbfeba95f16f9e51072ab890a.png",
+      "sha256": "13b27d20c420049beebc32780e676ae5cc1b349e8a07ec19495ae6bda162b9ae"
+    },
+    {
+      "name": "Web-account-menu-en-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-account-menu-en-light-970a828d2600a8085b36c507ef3c0f298ff582ac.png",
+      "sha256": "55b6af1baa932f9a3fd56bf6179d6090f06645c0b317bc180eb311b2126c8ba2"
+    },
+    {
+      "name": "Web-simple-rail",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-simple-rail-5fa85246e65093aa1adf2e2343bc04ae846f4805.png",
+      "sha256": "a38cf5dc371d2f5dcf34794fbacaca2a3877fa92bec101720ff8c59955d1071a"
+    },
+    {
+      "name": "Web-simple-compact-editor",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-simple-compact-editor-b824c3dedbd739795b9a60531756cc8b0b500916.png",
+      "sha256": "ec9570f7b2c68d70f95d979744781a6f7d7194fe1739f98e31aabf52bc14ba6c"
+    },
+    {
+      "name": "Web-simple-zh-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-simple-zh-dark-81c96769e5bb7bcfe687e4094681190fbfda8356.png",
+      "sha256": "8f103d1522f8f9ba331b2499b022860f8818d61520cebc320287d68433580e20"
+    },
+    {
+      "name": "Web-account-menu-zh-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Web-s-8352d-discovery-and-compact-focus-chromium/attachments/Web-account-menu-zh-dark-4ae98b734b4fa5925f719499a0e0c66bec341eb3.png",
+      "sha256": "125369e3d34e2a78b6d113c7bc71582a5d738d6b105c8d993f2f421b4ef9246e"
+    },
+    {
+      "name": "Desktop-simple-en-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-simple-en-light-e01396605a0f4cdc6ef780022872153786278fd1.png",
+      "sha256": "7d7212f2df06201648a2cc03181f42b8419b46522eb047fd97906d41b806e985"
+    },
+    {
+      "name": "Desktop-account-menu-en-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-account-menu-en-light-7338f24ac25b070a4b761b035694206ca66ba79c.png",
+      "sha256": "81bffa3e7c87fa7d7bce30d8298cc3043e4235fdc961308730d6e82d93a2f529"
+    },
+    {
+      "name": "Desktop-simple-rail",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-simple-rail-784dcf2114d12c5e344ad4ed777ec6a5061f4646.png",
+      "sha256": "aead6a387100d583354c574d9fd2f503f333f66d876f95d37b9c9a755c755ea6"
+    },
+    {
+      "name": "Desktop-simple-compact-editor",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-simple-compact-editor-4c0e67fd71c52c6464c2716039758218446721e9.png",
+      "sha256": "36bd91cd65effd8e9c79d9eb88cdfb2c974c218fa07b75faa8d15d7325621935"
+    },
+    {
+      "name": "Desktop-simple-zh-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-simple-zh-dark-7d0c66ecb302611a5900c78d7eee1fe654387438.png",
+      "sha256": "88eef725f15a76156dd0a7d9b8fc1c0b8cd025e20e404b7d6e0cab1bb1184aca"
+    },
+    {
+      "name": "Desktop-account-menu-zh-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-display-mode-Deskt-3cb2e-discovery-and-compact-focus-chromium/attachments/Desktop-account-menu-zh-dark-5ba602364c4ce53b6fbe85310279080590dd5cf3.png",
+      "sha256": "b7f4ac95634c4c7fbb03c16ddc01bd1aa5668fa177acb6f2afe5c7b7cbcbb433"
+    },
+    {
+      "name": "web-rail-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-light-1a6b9ec93fc2974d9b1f1157091230d5060d9c49.png",
+      "sha256": "db6d644f308fac4e3da157a8c93ef4a7f7df503689817ad9c638da9f542144b6"
+    },
+    {
+      "name": "web-rail-more",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-more-50bed3d8fd2e99db7be630585cec410af198ecc3.png",
+      "sha256": "02ad0c85c457ef8c10e53e366cbc33cd9766aa53ccb0f8382f6fc81e48e43e0c"
+    },
+    {
+      "name": "web-rail-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-dark-9b9055e122e9453ad09ad8adb37ba4b75e03bec3.png",
+      "sha256": "e62b698b3b37f592cbf1b12d435740a5cca35428c8fe736ac3aa5f5703f69cb4"
+    },
+    {
+      "name": "web-rail-coarse-short",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-coarse-short-260a20b498463f4158176a3138f9d28bff211948.png",
+      "sha256": "d119b18692f342cf5de3b9dcffda5cafd34dec6598e7b07e105624286c8b423d"
+    },
+    {
+      "name": "web-rail-compact-full",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-compact-full-fa9075abc3be5a11460d693efb321bbde8fe93b8.png",
+      "sha256": "761c456f6df07373cde8e9e1913237f1e910bc29ac3c77c0b92daff0f50f8420"
+    },
+    {
+      "name": "web-rail-zh",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Web-coll-0bdd5-vigation-and-restored-width-chromium/attachments/web-rail-zh-3a79c778ec374bac6206446af7c542c619aa0dd3.png",
+      "sha256": "b8c5682e053b652f8d34e8d5cb47a0558c6587e27313773bb559db713cd10a01"
+    },
+    {
+      "name": "desktop-rail-light",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-light-a9641ec6a1fd74fd567fa21b2192f7ddfe9aa2bf.png",
+      "sha256": "82b14ab728d285dfc8aeeff9736a21293f69a2558f34c2403d47defc0c8c2e8a"
+    },
+    {
+      "name": "desktop-rail-more",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-more-8e652077be1035d1c1a3f41101631af819283259.png",
+      "sha256": "a151cfb99452d2fb4a2af2d00b12e29b3448c28e89dd3945fb0fbb4d79d47a8b"
+    },
+    {
+      "name": "desktop-rail-dark",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-dark-8c2e00c4dc47d76ac524a56cbbc0ae72442a73a8.png",
+      "sha256": "004a58006e6f6281e9bedcae6e3fbd0072b1fb04636b714d8ae0a981f7711d91"
+    },
+    {
+      "name": "desktop-rail-coarse-short",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-coarse-short-275983387dac6b94acd8d5fec1d00b518c6ee908.png",
+      "sha256": "b7de7506ffee7e6c07ef4620abc9502546482015709b3305e6723a7cd47bd942"
+    },
+    {
+      "name": "desktop-rail-compact-full",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-compact-full-d22cd3bfe51eba97966989951639bee20375b077.png",
+      "sha256": "ad25743553d0a71174a8e40a2d62dd5889f720699c4351f7468005d2367fa7b3"
+    },
+    {
+      "name": "desktop-rail-zh",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-icon-rail-Desktop--e2fd8-vigation-and-restored-width-chromium/attachments/desktop-rail-zh-5c61d7bd2c4ac1f21574406a12ee486a7f035e24.png",
+      "sha256": "9b76379efc520dc1e06bd0c1b29b74630bc5a53ab6bd2dafe78973e84c0c40db"
+    },
+    {
+      "name": "account-identity",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-navigation-identit-6b692-nd-isolate-a-second-account-chromium/attachments/account-identity-914181bde3ed7e658996570456c945156ae3f16d.json",
+      "sha256": "dbad060b5cd9ac29ceb2d6a85073afbf970a99d55da0868e512f93f15b503cd6"
+    },
+    {
+      "name": "server-identity",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-navigation-identit-0d9b9-nd-isolate-a-second-account-chromium/attachments/server-identity-0dab533a4dbdbc1aa9a9911dfcbb48577dc9286a.json",
+      "sha256": "35be1d335cf5571af3ea60c7fee14355a1ae9279901147c62e3a1e40e447bf2b"
+    },
+    {
+      "name": "account-identity",
+      "path": "/Volumes/artisan/code/2026/multica-0.4.37/artifacts/qa/avatar-menu-c-20261206/final-r9/sidebar-navigation-identit-0d9b9-nd-isolate-a-second-account-chromium/attachments/account-identity-253d131077843cb09145952471d63267a0ffec37.json",
+      "sha256": "1d91c2439485515dab4205515eef3c5198d62416cf21b867fc25ee619cdd8f60"
+    }
+  ]
+}

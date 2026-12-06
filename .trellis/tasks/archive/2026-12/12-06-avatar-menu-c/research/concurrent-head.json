@@ -1,0 +1,6 @@
+{
+  "initial_head": "d6dd6c33f746cab860ab0e1369ae15645fa3bb02",
+  "current_head": "55d4a83ef2779b1c4d3f1bae7920dbd5e84b26cb",
+  "reason": "Independent collaboration task committed55d4a83ef2 during avatar verification; preserved without reset. Acceptance snapshot remains bound to initial HEAD plus recorded current-source overlay.",
+  "task_commit_policy": "Only owned avatar product/tests/spec/task docs staged; exclude unrelated paths."
+}

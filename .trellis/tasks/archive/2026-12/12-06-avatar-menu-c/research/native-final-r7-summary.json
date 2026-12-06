@@ -1,0 +1,43 @@
+{
+  "stats": {
+    "startTime": "2026-12-06T13:49:37.575Z",
+    "duration": 143314.77,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "tests": [
+    {
+      "title": "Desktop avatar menu C preserves context, saves current drafts and works without workspaces",
+      "status": "failed",
+      "duration_ms": 31653,
+      "error": "Error: route.continue: Route is already handled!"
+    },
+    {
+      "title": "Desktop avatar menu C visual and focus matrix across locales, themes and window sizes",
+      "status": "passed",
+      "duration_ms": 66719,
+      "error": ""
+    },
+    {
+      "title": "Desktop More toggles favorites and account editing remains usable",
+      "status": "passed",
+      "duration_ms": 9557,
+      "error": ""
+    },
+    {
+      "title": "Desktop simple navigation preserves work, favorites, discovery and compact focus",
+      "status": "passed",
+      "duration_ms": 18078,
+      "error": ""
+    },
+    {
+      "title": "Desktop navigation choices survive logout and isolate a second account",
+      "status": "passed",
+      "duration_ms": 14413,
+      "error": ""
+    }
+  ],
+  "report": "/private/tmp/avatar-menu-c-native-final-r7.json"
+}

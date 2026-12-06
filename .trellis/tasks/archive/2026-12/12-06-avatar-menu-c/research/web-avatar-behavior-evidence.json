@@ -1,0 +1,12 @@
+{
+  "platform": "Web",
+  "syntheticActor": "avatar89155ffdd2",
+  "workspaceDeleted": true,
+  "savedProfile": "Account failed 89155ffdd2",
+  "injectedFailures": [
+    "503 profile save",
+    "held profile transport",
+    "pending/503 workspace directory"
+  ],
+  "errors": []
+}
