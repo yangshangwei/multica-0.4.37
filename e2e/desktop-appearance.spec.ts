@@ -9,7 +9,7 @@ import { extname, join, resolve } from "node:path";
 import { _electron as electron, test, expect, type ElectronApplication, type Page } from "@playwright/test";
 import { p1DB, p1Authenticate } from "./fixtures/project-p1";
 
-type AppearanceWindow = Window & { desktopAPI: { appearance: AppearanceAPI; openIssueWindow(request: IssueWindowRequest): Promise<void> }; __appearanceFirstFrame?: { skin?: string; dark: boolean; background: string } };
+type AppearanceWindow = Window & typeof globalThis & { desktopAPI: { appearance: AppearanceAPI; openIssueWindow(request: IssueWindowRequest): Promise<void> }; __appearanceFirstFrame?: { skin?: string; dark: boolean; background: string } };
 
 // Real production renderer/preload + appearance IPC/store. Unrelated native
 // daemon/updater services are isolated by the existing changelog fixture.

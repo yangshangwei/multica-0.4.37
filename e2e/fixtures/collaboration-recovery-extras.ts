@@ -460,6 +460,19 @@ async function deliverUploadedComment(session: RecoverySession, fixture: ExtrasF
   return { sent, file, plaintext_sha256: sha(bytes), explicit_comment_replay_effects: 0 };
 }
 
+async function reloadUploadIssue(session: RecoverySession, fixture: ExtrasFixture, evidence: RecoveryEvidence) {
+  const startedAt = Date.now();
+  const responseReady = session.page.waitForResponse(response => response.request().method() === "GET"
+    && new URL(response.url()).pathname === rootPath(fixture) && response.status() === 200
+    && response.request().timing().startTime >= startedAt);
+  const [response] = await Promise.all([responseReady, session.page.reload()]);
+  const issue = CollaborationIssueSchema.parse(await response.json());
+  expect(issue).toMatchObject({ id: fixture.issueId, title: fixture.surface.title });
+  evidence.checkpoint("upload_recovery_reload_current_issue_read", { issue_id: issue.id,
+    collaboration_revision: issue.collaboration_revision, elapsed_ms: Date.now() - startedAt });
+  await expect(session.page.getByRole("heading", { name: fixture.surface.title, exact: true })).toBeVisible();
+}
+
 export async function exerciseRecoveryUploads(browser: Browser, platform: RecoveryPlatform, info: TestInfo, evidence: RecoveryEvidence) {
   const run = caseInventory(evidence, ["committed_upload_GET_reload", "same_bytes_unknown_retry", "changed_reselection_matching_retry"]);
   const fixture = await seedExtras(evidence), tuples: unknown[] = [], attachmentIds: string[] = [], draftIds: string[] = [];
@@ -470,7 +483,7 @@ export async function exerciseRecoveryUploads(browser: Browser, platform: Recove
         const filename = `${name}.txt`, bytes = Buffer.from(`Original upload ${name} ${randomUUID()}`);
         const original = await lostUpload(author, fixture, evidence, filename, bytes), beforePOSTs = await uploadPOSTCount(author);
         if (name !== "same_bytes_unknown_retry") {
-          await author.page.reload(); await expect(author.page.getByRole("heading", { name: fixture.surface.title, exact: true })).toBeVisible();
+          await reloadUploadIssue(author, fixture, evidence);
           expect(await uploadRecords(author)).toEqual([original.saved]);
           await expect(composer(author.page).getByRole("button", { name: "Retry upload", exact: true })).toHaveCount(0);
         }
@@ -490,7 +503,7 @@ export async function exerciseRecoveryUploads(browser: Browser, platform: Recove
             evidence.checkpoint("same_name_size_changed_bytes_reselection_refused_without_POST_or_key_replacement", { original: original.fact, changed_sha256: changedFingerprint, POSTs: beforePOSTs });
             // The picker stores the chosen File before validating it. A real
             // reload preserves the original intent and exposes reselect again.
-            await author.page.reload(); await expect(author.page.getByRole("heading", { name: fixture.surface.title, exact: true })).toBeVisible();
+            await reloadUploadIssue(author, fixture, evidence);
             expect(await uploadRecords(author)).toEqual([original.saved]);
           }
           const { response, fact: retry } = await continueUpload(author, evidence, "actual_retry_multipart_before_forward", () => name === "same_bytes_unknown_retry"

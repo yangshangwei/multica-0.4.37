@@ -239,6 +239,7 @@ async function submitForm(fixture: InformationFixture, opened: InformationForm, 
   const held = new HeldRequest(opened.session, path, "POST", `INFORMATION_UI_${opened.action}`);
   await held.install();
   let original: OriginalOperation;
+  let refreshedIssue: Promise<{ at: string; issue: CollaborationIssue }> | undefined;
   try {
     const name = opened.action === "submit_acceptance" ? "Submit result"
       : opened.action === "request_information" ? "Send information request"
@@ -247,6 +248,26 @@ async function submitForm(fixture: InformationFixture, opened: InformationForm, 
     const fact = await held.captured(); fixture.evidence.checkpoint("original_ui_request_built", { fact });
     expect(fact.request_id).toMatch(/^[a-f0-9-]{36}$/); expect(fact.body).toMatchObject(observations(opened.baseline));
     expect(fact.body.status_options_version).toBe(opened.options.status_options_version);
+    if (!loseReply) {
+      const forwardedAt = Date.now();
+      // Core keeps the action busy until its current issue refresh settles.
+      // Observe that exact read before applying the existing DOM-close budget.
+      refreshedIssue = opened.session.page.waitForResponse(async response => {
+        if (response.request().method() !== "GET" || new URL(response.url()).pathname !== issuePath(fixture.issueId)
+          || response.status() !== 200 || response.request().timing().startTime < forwardedAt) return false;
+        let raw: unknown;
+        try { raw = await response.json(); }
+        catch (error) {
+          if (response.request().failure()?.errorText === "net::ERR_ABORTED") return false;
+          throw error;
+        }
+        const issue = CollaborationIssueSchema.parse(raw);
+        return issue.id === fixture.issueId && BigInt(issue.collaboration_revision) > BigInt(opened.baseline.collaboration_revision);
+      }).then(async response => ({ at: now(), issue: CollaborationIssueSchema.parse(await response.json()) }));
+      // Keep any rejection observable below without an unhandled promise if the
+      // held mutation itself fails before its successful-response assertions.
+      void refreshedIssue.catch(() => undefined);
+    }
     const result = await held.forward(loseReply);
     fixture.evidence.checkpoint("original_ui_request_completed", { fact, result,
       transport: loseReply ? "actual_upstream_commit_then_aborted_ack" : "unchanged_continue_actual_browser_response" });
@@ -256,7 +277,14 @@ async function submitForm(fixture: InformationFixture, opened: InformationForm, 
     fixture.operations.push(original);
   } finally { await held.close(); }
   if (loseReply) await settleOriginalUI(opened.session, fixture, original);
-  else await expect(opened.form).toHaveCount(0);
+  else {
+    const refreshed = await refreshedIssue!;
+    fixture.evidence.checkpoint("original_ui_post_write_issue_refresh", { at: refreshed.at, actor_id: opened.session.actor.id,
+      issue_id: refreshed.issue.id, collaboration_revision: refreshed.issue.collaboration_revision,
+      receipt_revision: original.receipt.collaboration_revision, form_present_before_dom_settle: await opened.form.count() });
+    expect(refreshed.issue.collaboration_revision).toBe(original.receipt.collaboration_revision);
+    await expect(opened.form).toHaveCount(0);
+  }
   const after = await current(fixture); unchangedExecution(opened.baseline, after);
   return { ...original, before: opened.baseline, after };
 }

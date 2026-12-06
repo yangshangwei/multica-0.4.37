@@ -1,0 +1,18 @@
+{
+  "product_commit": "140fda3d19f9788b9e0921ff1114fafb7a1fa00b",
+  "platform": "Web",
+  "status": "PASSED",
+  "duration_seconds": 13.8,
+  "completed_observations": 9,
+  "completed_activity_sessions": 3,
+  "complete_history_pages_per_session": 5,
+  "observer_errors": [
+    [],
+    [],
+    []
+  ],
+  "source_sha256": "b780101c4bb12e9feb39cbbda6b09368e160cdb25347d7c3e44985b27669ef87",
+  "private_evidence_sha256": "962947704b92220c62d50383d8237c6dc28e5c455cb622ac452dbdaddd287a9d",
+  "cancellation_policy_changed": false,
+  "primary_api_stopped": true
+}
