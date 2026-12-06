@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/views/frontend/index.md", "reason": "Shared Views boundaries and existing interaction contracts"}
+{"file": ".trellis/spec/ui/frontend/popup-sizing.md", "reason": "Compiled popup geometry and hidden retained portals"}
+{"file": ".trellis/spec/ui/frontend/input-styles.md", "reason": "Semantic input boundaries, focus, brand and touch targets"}
+{"file": ".trellis/spec/server/collaboration-conversion.md", "reason": "Conversion contracts, snapshot completeness, original requests and privacy"}
+{"file": ".trellis/tasks/archive/2026-12/12-06-collaboration-dispatch-split-dialog/research/design-approval.md", "reason": "Approved visual direction and limits"}
+{"file": ".trellis/spec/views/frontend/collaboration-conversion.md", "reason": "Final presentation, authorized summary and material disclosure contract"}

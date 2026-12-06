@@ -1,0 +1,19 @@
+{
+  "head": "5502dd3517b4cd645b81b4ec63455f6314114476",
+  "trackedChangeCount": 17555,
+  "changesOutsideArchives": [
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/asm@go1.27.0-go1.27.0-darwin-arm64-2026-11-02.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/compile@go1.27.0-go1.27.0-darwin-arm64-2026-11-02.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/go@go1.27.0-go1.27.0-darwin-arm64-2026-11-02.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/link@go1.27.0-go1.27.0-darwin-arm64-2026-11-02.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/upload.token\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/vet@go1.27.0-go1.27.0-darwin-arm64-2026-11-02.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/10-30-collaboration-context-handoff-runtime/research/continuation-20261102/adapter-v6/pool-precedence/home/Library/Application Support/go/telemetry/local/weekends\"",
+    " D \".trellis/tasks/archive/2026-11/11-01-collaboration-knowledge-audit-fixes/research/execution-20261103/v13-clearance-review/fixtures/multica-v13-adapter-fake-ai7_p_wg/home/Library/Application Support/go/telemetry/local/go@go1.26.6-go1.26.6-darwin-arm64-2026-11-03.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/11-01-collaboration-knowledge-audit-fixes/research/execution-20261103/v13-clearance-review/fixtures/multica-v13-adapter-fake-ai7_p_wg/home/Library/Application Support/go/telemetry/local/weekends\"",
+    " D \".trellis/tasks/archive/2026-11/11-01-collaboration-knowledge-audit-fixes/research/resume-20261103-2100/candidate-v14/independent-review/controlled-test-temp/multica-v14-adapter-fake-351_5ckb/home/Library/Application Support/go/telemetry/local/go@go1.26.6-go1.26.6-darwin-arm64-2026-11-03.v1.count\"",
+    " D \".trellis/tasks/archive/2026-11/11-01-collaboration-knowledge-audit-fixes/research/resume-20261103-2100/candidate-v14/independent-review/controlled-test-temp/multica-v14-adapter-fake-351_5ckb/home/Library/Application Support/go/telemetry/local/weekends\""
+  ],
+  "targetFilesInitiallyClean": true,
+  "baselineTests": "conversion-form.test.tsx 14/14 passed"
+}

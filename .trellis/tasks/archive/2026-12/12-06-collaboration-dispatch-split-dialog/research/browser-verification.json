@@ -1,0 +1,640 @@
+[
+  {
+    "name": "zh-desktop",
+    "locale": "zh-Hans",
+    "width": 1280,
+    "height": 900,
+    "before": {
+      "dialog": {
+        "x": 160,
+        "y": 66,
+        "width": 960,
+        "height": 768,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "footer": {
+        "x": 160,
+        "y": 769,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 未设置",
+          "open": false
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 932,
+          "y": 786,
+          "width": 50,
+          "height": 32,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "准备共享资料",
+          "x": 990,
+          "y": 786,
+          "width": 106,
+          "height": 32,
+          "scrollWidth": 104,
+          "clientWidth": 104,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "prepared": {
+      "dialog": {
+        "x": 160,
+        "y": 66,
+        "width": 960,
+        "height": 768,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "footer": {
+        "x": 160,
+        "y": 769,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 已设置",
+          "open": true
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 946,
+          "y": 786,
+          "width": 50,
+          "height": 32,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "确认并派发",
+          "x": 1004,
+          "y": 786,
+          "width": 92,
+          "height": 32,
+          "scrollWidth": 90,
+          "clientWidth": 90,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "zh-narrow",
+    "locale": "zh-Hans",
+    "width": 390,
+    "height": 844,
+    "touch": true,
+    "before": {
+      "dialog": {
+        "x": 12,
+        "y": 42.203125,
+        "width": 366,
+        "height": 759.59375,
+        "scrollWidth": 366,
+        "clientWidth": 366,
+        "scrollHeight": 760,
+        "clientHeight": 760
+      },
+      "footer": {
+        "x": 12,
+        "y": 700.796875,
+        "width": 366,
+        "height": 101,
+        "scrollWidth": 366,
+        "clientWidth": 366,
+        "scrollHeight": 100,
+        "clientHeight": 100
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 未设置",
+          "open": false
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 190,
+          "y": 741.796875,
+          "width": 50,
+          "height": 44,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        },
+        {
+          "name": "准备共享资料",
+          "x": 248,
+          "y": 741.796875,
+          "width": 106,
+          "height": 44,
+          "scrollWidth": 104,
+          "clientWidth": 104,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        }
+      ]
+    },
+    "prepared": {
+      "dialog": {
+        "x": 12,
+        "y": 42.203125,
+        "width": 366,
+        "height": 759.59375,
+        "scrollWidth": 366,
+        "clientWidth": 366,
+        "scrollHeight": 760,
+        "clientHeight": 760
+      },
+      "footer": {
+        "x": 12,
+        "y": 700.796875,
+        "width": 366,
+        "height": 101,
+        "scrollWidth": 366,
+        "clientWidth": 366,
+        "scrollHeight": 100,
+        "clientHeight": 100
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 未设置",
+          "open": false
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 204,
+          "y": 741.796875,
+          "width": 50,
+          "height": 44,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        },
+        {
+          "name": "确认并派发",
+          "x": 262,
+          "y": 741.796875,
+          "width": 92,
+          "height": 44,
+          "scrollWidth": 90,
+          "clientWidth": 90,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "en-small",
+    "locale": "en",
+    "width": 320,
+    "height": 568,
+    "touch": true,
+    "before": {
+      "dialog": {
+        "x": 12,
+        "y": 28.40625,
+        "width": 296,
+        "height": 511.1875,
+        "scrollWidth": 296,
+        "clientWidth": 296,
+        "scrollHeight": 511,
+        "clientHeight": 511
+      },
+      "footer": {
+        "x": 12,
+        "y": 422.59375,
+        "width": 296,
+        "height": 117,
+        "scrollWidth": 296,
+        "clientWidth": 296,
+        "scrollHeight": 116,
+        "clientHeight": 116
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "Dates and labels Not set",
+          "open": false
+        },
+        {
+          "name": "Description1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "Close",
+          "x": 39.015625,
+          "y": 479.59375,
+          "width": 57.796875,
+          "height": 44,
+          "scrollWidth": 56,
+          "clientWidth": 56,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        },
+        {
+          "name": "Prepare shared materials",
+          "x": 104.8125,
+          "y": 479.59375,
+          "width": 179.1875,
+          "height": 44,
+          "scrollWidth": 177,
+          "clientWidth": 177,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        }
+      ]
+    },
+    "prepared": {
+      "dialog": {
+        "x": 12,
+        "y": 28.40625,
+        "width": 296,
+        "height": 511.1875,
+        "scrollWidth": 296,
+        "clientWidth": 296,
+        "scrollHeight": 511,
+        "clientHeight": 511
+      },
+      "footer": {
+        "x": 12,
+        "y": 438.59375,
+        "width": 296,
+        "height": 101,
+        "scrollWidth": 296,
+        "clientWidth": 296,
+        "scrollHeight": 100,
+        "clientHeight": 100
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "Dates and labels Not set",
+          "open": false
+        },
+        {
+          "name": "Description1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "Close",
+          "x": 63.90625,
+          "y": 479.59375,
+          "width": 57.796875,
+          "height": 44,
+          "scrollWidth": 56,
+          "clientWidth": 56,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        },
+        {
+          "name": "Confirm and dispatch",
+          "x": 129.703125,
+          "y": 479.59375,
+          "width": 154.296875,
+          "height": 44,
+          "scrollWidth": 152,
+          "clientWidth": 152,
+          "scrollHeight": 42,
+          "clientHeight": 42
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "en-dark",
+    "locale": "en",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "before": {
+      "dialog": {
+        "x": 160,
+        "y": 66,
+        "width": 960,
+        "height": 768,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "footer": {
+        "x": 160,
+        "y": 769,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "Dates and labels Not set",
+          "open": false
+        },
+        {
+          "name": "Description1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "Close",
+          "x": 851.015625,
+          "y": 786,
+          "width": 57.796875,
+          "height": 32,
+          "scrollWidth": 56,
+          "clientWidth": 56,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "Prepare shared materials",
+          "x": 916.8125,
+          "y": 786,
+          "width": 179.1875,
+          "height": 32,
+          "scrollWidth": 177,
+          "clientWidth": 177,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "prepared": {
+      "dialog": {
+        "x": 160,
+        "y": 66,
+        "width": 960,
+        "height": 768,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "footer": {
+        "x": 160,
+        "y": 769,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "Dates and labels Not set",
+          "open": false
+        },
+        {
+          "name": "Description1",
+          "open": true
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "Close",
+          "x": 875.90625,
+          "y": 786,
+          "width": 57.796875,
+          "height": 32,
+          "scrollWidth": 56,
+          "clientWidth": 56,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "Confirm and dispatch",
+          "x": 941.703125,
+          "y": 786,
+          "width": 154.296875,
+          "height": 32,
+          "scrollWidth": 152,
+          "clientWidth": 152,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "name": "zh-long",
+    "locale": "zh-Hans",
+    "width": 1024,
+    "height": 768,
+    "populated": true,
+    "long": true,
+    "before": {
+      "dialog": {
+        "x": 32,
+        "y": 38.40625,
+        "width": 960,
+        "height": 691.1875,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 691,
+        "clientHeight": 691
+      },
+      "footer": {
+        "x": 32,
+        "y": 664.59375,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 未设置",
+          "open": false
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        },
+        {
+          "name": "历史评论2",
+          "open": false
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 804,
+          "y": 681.59375,
+          "width": 50,
+          "height": 32,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "准备共享资料",
+          "x": 862,
+          "y": 681.59375,
+          "width": 106,
+          "height": 32,
+          "scrollWidth": 104,
+          "clientWidth": 104,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "prepared": {
+      "dialog": {
+        "x": 32,
+        "y": 38.40625,
+        "width": 960,
+        "height": 691.1875,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 691,
+        "clientHeight": 691
+      },
+      "footer": {
+        "x": 32,
+        "y": 664.59375,
+        "width": 960,
+        "height": 65,
+        "scrollWidth": 960,
+        "clientWidth": 960,
+        "scrollHeight": 64,
+        "clientHeight": 64
+      },
+      "pageOverflow": false,
+      "dialogOverflow": false,
+      "footerInside": true,
+      "visibleDetails": [
+        {
+          "name": "日期与标签 未设置",
+          "open": false
+        },
+        {
+          "name": "任务描述1",
+          "open": true
+        },
+        {
+          "name": "历史评论2",
+          "open": false
+        }
+      ],
+      "touchTargets": [
+        {
+          "name": "关闭",
+          "x": 818,
+          "y": 681.59375,
+          "width": 50,
+          "height": 32,
+          "scrollWidth": 48,
+          "clientWidth": 48,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        },
+        {
+          "name": "确认并派发",
+          "x": 876,
+          "y": 681.59375,
+          "width": 92,
+          "height": 32,
+          "scrollWidth": 90,
+          "clientWidth": 90,
+          "scrollHeight": 30,
+          "clientHeight": 30
+        }
+      ]
+    },
+    "errors": []
+  }
+]

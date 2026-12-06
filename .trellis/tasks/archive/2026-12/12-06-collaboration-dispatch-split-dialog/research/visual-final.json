@@ -1,0 +1,14 @@
+{
+  "score": 94,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "Production semantic colors and native shared controls intentionally differ from the illustrative prototype.",
+    "Compact English preparation cancellation now belongs to material status; fixed footer stays one action row."
+  ],
+  "suggestions": [],
+  "reasoning": "Approved split information architecture is implemented with stable task context, compact materials, explicit recipient consent and responsive scrolling. Five compiled browser variants pass geometry checks; the final bounded correction resolves the narrow footer issue.",
+  "threshold": 90,
+  "passed": true,
+  "next_actions": []
+}

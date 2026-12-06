@@ -1,0 +1,21 @@
+{
+  "score": 86,
+  "verdict": "revise",
+  "category_match": true,
+  "differences": [
+    "Desktop implements approved split, fixed authorized title, compact material rows and project tokens.",
+    "At 320px the prepared footer occupies three action rows (~200px), reducing available material review space.",
+    "Narrow confirmation does not repeat the selected recipient; it is far above in the stacked settings."
+  ],
+  "suggestions": [
+    "Move preparation cancellation beside preparation status inside the material pane, leaving Close and final primary action in fixed footer.",
+    "Repeat the selected recipient directly with ready confirmation, preserving explicit consent."
+  ],
+  "reasoning": "Structural design A is implemented and desktop, dark mode and 390px layouts are sound. One bounded correction pass is needed for compact English confirmation and recipient context.",
+  "threshold": 90,
+  "passed": false,
+  "next_actions": [
+    "Apply the two scoped changes together.",
+    "Build and run final wide/narrow/locale/theme validation and record final verdict."
+  ]
+}

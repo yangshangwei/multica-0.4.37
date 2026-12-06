@@ -1,0 +1,32 @@
+{
+  "id": "collaboration-dispatch-split-dialog",
+  "name": "collaboration-dispatch-split-dialog",
+  "title": "Collaboration dispatch split dialog",
+  "description": "Implement approved design A with persistent task identity, split settings and shared-material review, progressive optional fields, and unchanged conversion safeguards.",
+  "status": "completed",
+  "dev_type": "frontend",
+  "scope": "collaboration",
+  "package": "views",
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-06",
+  "completedAt": "2026-12-06",
+  "branch": "codex/collaboration-dispatch-split-dialog",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "db33cee873182e849d007faaadc044f2535ec197",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "packages/views/collaboration/conversion-form.tsx",
+    "packages/views/collaboration/conversion-form.test.tsx",
+    "packages/views/locales/en/collaboration.json",
+    "packages/views/locales/zh-Hans/collaboration.json",
+    ".trellis/spec/views/frontend/collaboration-conversion.md"
+  ],
+  "notes": "Approved design A implemented and independently checked. Evidence: research/verification.md; compiled shared-component fixture passed five variants. Live backend/native Electron not run.",
+  "meta": {}
+}
