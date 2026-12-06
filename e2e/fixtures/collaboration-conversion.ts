@@ -6,13 +6,14 @@ import pg from "pg";
 import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { TestApiClient } from "../fixtures";
 import { CollaborationIssueSchema, CollaborationOperationSchema } from "../../packages/core/collaboration/schema";
-import { ConversionResultSchema } from "../../packages/core/collaboration/conversion-schema";
+import { ConversionMaterialsPageSchema, ConversionPreparationSchema, ConversionResultSchema } from "../../packages/core/collaboration/conversion-schema";
 import { deepLink, nativeScreenshot, openDesktop, selectDesktopWorkspace } from "./collaboration-native";
 import type { DetailJourneySession } from "./collaboration-detail-journey";
 import { iterationDateRange } from "./iterations-i1";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
 import { selectHandoffRecipient } from "./collaboration-offline-handoff";
 import { assertDispatchAllocation, dispatchOtherOrigin } from "./collaboration-conversion-allocation";
+import { settleParticipantPaint } from "./collaboration-participants";
 
 export const dispatchAPI = process.env.COLLABORATION_E2E_API_URL!;
 export const dispatchIssuePath = (id: string) => `/api/collaboration/issues/${id}`;
@@ -133,6 +134,12 @@ export async function openDispatchSession(browser: Browser, f: DispatchFixture, 
 }
 
 export async function openConversion(session: DispatchSession, f: DispatchFixture, issue: DispatchIssue, triage = false) {
+  // The summary is authorized description data, so observe that exact read
+  // before applying the usual DOM assertion budget to its rendered title.
+  const descriptionReady = session.page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().method() === "GET" && url.pathname === `/api/issues/${issue.id}/collaboration-conversion/materials` && url.searchParams.get("section") === "description" && response.status() === 200;
+  });
   if (triage) {
     await session.navigateWorkspace("triage");
     await session.page.getByRole("button").filter({ hasText: issue.title }).first().click();
@@ -144,13 +151,19 @@ export async function openConversion(session: DispatchSession, f: DispatchFixtur
     await session.page.getByRole("menuitem", { name: "Convert and dispatch", exact: true }).click();
   }
   const dialog = session.page.getByRole("dialog", { name: "Dispatch as collaboration", exact: true });
+  const description = ConversionMaterialsPageSchema.parse(await (await descriptionReady).json());
+  expect(description).toMatchObject({ section: "description", issue_id: issue.id, source_workspace_id: f.workspace.id, items: [{ issue_id: issue.id, title: issue.title }] });
   await expect(dialog.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
   await expect(dialog.getByText(`${f.workspace.name} · Original author:`, { exact: false })).toBeVisible();
   return dialog;
 }
 
 export async function prepareMaterials(dialog: Locator) {
-  await dialog.getByRole("button", { name: "Prepare shared materials", exact: true }).click();
+  const [preparation] = await Promise.all([
+    dialog.page().waitForResponse(response => response.request().method() === "GET" && /\/collaboration-conversion\/preparations\/[^/]+$/.test(new URL(response.url()).pathname) && response.status() === 200),
+    dialog.getByRole("button", { name: "Prepare shared materials", exact: true }).click(),
+  ]);
+  ConversionPreparationSchema.parse(await preparation.json());
   const confirm = dialog.getByRole("checkbox", { name: "I reviewed and confirm sharing all task materials", exact: true });
   for (let batch = 0; batch < 8; batch++) {
     const next = dialog.getByRole("button", { name: "Prepare next batch", exact: true });
@@ -192,6 +205,7 @@ export async function captureDispatchDialogLayouts(session: DispatchSession, dia
       const settings = dialog.getByRole("region", { name: "Collaboration settings", exact: true });
       const materials = dialog.getByRole("region", { name: "Shared materials", exact: true });
       await expect(settings).toBeVisible(); await expect(materials).toBeVisible();
+      await settleParticipantPaint(page);
       const geometry = await dialog.evaluate(element => {
         const box = (node: Element) => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
         return { dialog: box(element), settings: box(element.querySelector('[aria-label="Collaboration settings"]')!),

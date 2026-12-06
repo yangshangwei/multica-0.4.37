@@ -23,7 +23,12 @@ test("Participants A real 20-person bilingual theme and touch matrix", async ({ 
     page.on("request", request => { if (new URL(request.url()).pathname === `${issuePath(fixture.roster.id)}/participants`) reads.push(request.method()); });
     page.on("pageerror", error => errors.push(error.message));
     try {
+      // The initial comments read removes the temporary unknown-discussion
+      // notice above these sections. It is not a roster-induced layout shift.
+      const commentsReady = page.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname === `${issuePath(fixture.roster.id)}/comments` && response.status() === 200);
       await showParticipantIssue(page, fixture.roster);
+      expect((await (await commentsReady).json()).items).toEqual([]);
+      await expect(page.locator("#discussion").getByText(copy.detail.noComments, { exact: true })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
       const trigger = page.getByRole("button", { name: copy.participants.title, exact: true, includeHidden: true });
       await expect(trigger).toBeVisible(); expect(reads).toEqual([]);

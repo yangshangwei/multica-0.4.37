@@ -653,6 +653,18 @@ export async function submitJourneyAction(opened: JourneyActionForm) {
   const button = form.getByRole("button", { name: label, exact: true });
   await expect(button).toBeEnabled();
   await button.focus();
+  const submittedAt = Date.now();
+  // A successful write deliberately stays busy until its current issue re-read
+  // settles. Observe that read before asserting the form has closed.
+  const refreshedIssue = session.page.waitForResponse(async response => {
+    if (response.request().method() !== "GET" || new URL(response.url()).pathname !== issuePath(baseline.id)
+      || response.status() !== 200 || response.request().timing().startTime < submittedAt) return false;
+    try { return CollaborationIssueSchema.parse(await response.json()).id === baseline.id; }
+    catch (error) {
+      if (response.request().failure()?.errorText === "net::ERR_ABORTED") return false;
+      throw error;
+    }
+  });
   await button.press("Enter");
   const response = await responsePending;
   expect(response.status()).toBe(200);
@@ -662,6 +674,7 @@ export async function submitJourneyAction(opened: JourneyActionForm) {
   if (!requestId) throw new Error("The workflow omitted its original request identity");
   expect(requestId).toMatch(/^[a-f0-9-]{36}$/i);
   expect(input).toMatchObject({ ...gapWorkflowObservations(baseline), status_options_version: opened.options.status_options_version });
+  await refreshedIssue;
   await expect(form).toHaveCount(0);
   return { receipt, input, requestId, status: response.status(), authentication: journeyAuthentication(response.request(), session) };
 }
