@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   Check,
   CircleHelp,
@@ -301,8 +301,6 @@ export function TriageItemHistory({
 }) {
   const { t } = useT("triage");
   const query = useQuery(triageItemHistoryOptions(wsId, issueId));
-  const retry = useRetryTriageExecution(wsId);
-  const { userId } = useCurrentMember(wsId);
   return (
     <div className="space-y-2">
       {query.isPending ? (
@@ -326,35 +324,8 @@ export function TriageItemHistory({
                   </span>
                 </div>
                 <TriageHistoryRecord wsId={wsId} entry={event}>
-                  {(event.execution_status === "failed" ||
-                    event.execution_status === "pending") && (
-                    <div className="space-y-2 rounded-md bg-muted p-3" role="status">
-                      <p className="font-medium">
-                        {event.execution_status === "failed"
-                          ? t(($) => $.execution_failed)
-                          : t(($) => $.execution_pending)}
-                      </p>
-                      {event.execution_error && (
-                        <p className="text-caption text-destructive">
-                          {event.execution_error}
-                        </p>
-                      )}
-                      {userId === event.actor_id && (
-                        <Button
-                          variant="outline"
-                          className={TRIAGE_CONTROL}
-                          disabled={retry.isPending}
-                          onClick={() => retry.mutate(event.id)}
-                        >
-                          {t(($) => $.retry_execution)}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                  {event.execution_status === "queued" && (
-                    <p className="text-caption text-muted-foreground">
-                      {t(($) => $.execution_queued)}
-                    </p>
+                  {(event.execution_status === "failed" || event.execution_status === "pending" || event.execution_status === "queued") && (
+                    <TriageExecutionActionStatus key={`${wsId}:${event.id}`} wsId={wsId} issueId={issueId} event={event} />
                   )}
                 </TriageHistoryRecord>
               </li>
@@ -362,59 +333,48 @@ export function TriageItemHistory({
           })}
         </ol>
       )}
-      {retry.isError && (
-        <p role="alert" className="text-destructive">
-          {retry.error.message}
-        </p>
-      )}
     </div>
   );
 }
 
-export function TriageExecutionStatus({
-  wsId,
-  issueId,
-}: {
-  wsId: string;
-  issueId: string;
-}) {
+function TriageFormalTaskLink({ issueId }: { issueId: string }) {
   const { t } = useT("triage");
-  const { data } = useQuery(triageItemHistoryOptions(wsId, issueId));
+  const paths = useWorkspacePaths();
+  return <AppLink className="underline" href={paths.issueDetail(issueId)}>{t(($) => $.open_task)}</AppLink>;
+}
+
+function TriageExecutionActionStatus({ wsId, issueId, event }: { wsId: string; issueId: string; event: TriageAction }) {
+  const { t } = useT("triage");
   const { userId } = useCurrentMember(wsId);
   const retry = useRetryTriageExecution(wsId);
-  const event = data?.events.find(
-    (event) =>
-      event.execution_status === "failed" ||
-      event.execution_status === "pending",
-  );
-  if (!event) return null;
+  const inFlight = useRef(false);
+  const contextConflict = /execution assignment or context changed; make a fresh explicit run decision/i;
+  const contextChanged = contextConflict.test(event.execution_error ?? "") ||
+    (retry.isError && retry.error instanceof ApiError && retry.error.status === 409 && contextConflict.test(retry.error.message));
+  const retryable = event.execution_status === "failed" || event.execution_status === "pending";
   return (
     <div role="status" className="space-y-2 rounded-md bg-muted p-3 text-body">
-      <p className="font-medium">
-        {event.execution_status === "failed"
-          ? t(($) => $.execution_failed)
-          : t(($) => $.execution_pending)}
-      </p>
-      {event.execution_error && (
-        <p className="text-caption text-destructive">{event.execution_error}</p>
-      )}
-      {userId === event.actor_id && (
-        <Button
-          variant="outline"
-          className={TRIAGE_CONTROL}
-          disabled={retry.isPending}
-          onClick={() => retry.mutate(event.id)}
-        >
-          {t(($) => $.retry_execution)}
-        </Button>
-      )}
-      {retry.isError && (
-        <p role="alert" className="text-destructive">
-          {retry.error.message}
-        </p>
-      )}
+      <p className="font-medium">{event.execution_status === "queued" ? t(($) => $.execution_queued) :
+        event.execution_status === "failed" ? t(($) => $.execution_failed) : t(($) => $.execution_pending)}</p>
+      {event.execution_error && <p className="text-caption text-destructive">{event.execution_error}</p>}
+      {contextChanged ? <div className="space-y-2"><p>{t(($) => $.execution_context_changed)}</p><TriageFormalTaskLink issueId={issueId} /></div> :
+        retryable && userId === event.actor_id && <Button variant="outline" className={TRIAGE_CONTROL}
+          disabled={retry.isPending} onClick={() => {
+            if (inFlight.current) return;
+            inFlight.current = true;
+            retry.mutate(event.id, { onSettled: () => { inFlight.current = false; } });
+          }}>{t(($) => $.retry_execution)}</Button>}
+      {retry.isError && !contextChanged && <p role="alert" className="text-destructive">{retry.error.message}</p>}
     </div>
   );
+}
+
+export function TriageExecutionStatus({ wsId, issueId }: { wsId: string; issueId: string }) {
+  const query = useQuery(triageItemHistoryOptions(wsId, issueId));
+  const event = !query.isError ? query.data?.events.find(event =>
+    event.action === "accept_and_execute" && ["failed", "pending", "queued"].includes(event.execution_status)) : undefined;
+  if (!event) return null;
+  return <TriageExecutionActionStatus key={`${wsId}:${issueId}:${event.id}`} wsId={wsId} issueId={issueId} event={event} />;
 }
 
 export function TriageDuplicateTarget({

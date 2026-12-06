@@ -63,6 +63,14 @@ one transaction. Plain accept never enqueues, inherits a project squad, or emits
 an ordinary execution-triggering event. Use `triage:updated` after commit for
 cache refresh. Batch items commit separately and preserve per-item outcomes.
 
+The shared Web/Desktop quick-confirm dialog may explicitly place the project's
+first configured squad in `fields`, only when ready, for `accept_and_execute` entry. This is a
+local form suggestion, not backend inheritance: its secondary `accept` action
+saves the same legal assignment without execution. Offline/unbound valid AI
+assignment remains acceptable. Invalid references require explicit repair.
+See [the quick-confirm client contract](../views/frontend/triage-quick-confirm.md)
+for selection precedence, scoped drafts and frozen uncertain-request replay.
+
 I1 adds optional `fields.current_iteration_id` only to accept/accept-and-execute
 when `iteration_assignment` is advertised. Target locks precede pending issue
 locks; final field validation and membership preparation precede the single

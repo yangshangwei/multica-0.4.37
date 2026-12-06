@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { isValidTriageDate } from "./triage-ui";
 import { ApiError } from "@multica/core/api";
 import {
-  isValidTriageDate,
   isValidTriageSourceUrl,
   triageCreateServerFieldErrors,
   validateTriageCreateInput,

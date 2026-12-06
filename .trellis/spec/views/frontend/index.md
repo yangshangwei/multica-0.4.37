@@ -46,6 +46,7 @@ Current collaboration contract: [human delivery and permanent shared execution r
 | [Desktop Core Interaction](./desktop-core-accessibility.md) | Hidden-chat focus/portals, collection recovery/selection, detail tabs, shell motion and bounded Gantt | Active |
 | [Core UI State Contracts](./core-ui-state-contracts.md) | Retained sidebar portals, picker/editor semantics, squad drafts and protected recovery | Active |
 | [Triage History](./triage-history.md) | Date-grouped event identity, snapshot reuse, applied filters and truthful empty-page recovery | Active |
+| [Triage Quick Confirmation](./triage-quick-confirm.md) | Executor defaults, assignment versus readiness, frozen acceptance intents and original-action recovery | Active |
 | [Triage Welcome](./triage-welcome.md) | Confirmed first-use gate, invalidated history probes, intake entry and everyday empty-queue focus | Active |
 | [Project Welcome](./project-welcome.md) | Successful-empty directory, individual-agent/squad introduction, passive registration example and existing create/docs actions | Active |
 | [Pending-task Creation](./triage-create-form.md) | Candidate fields, accessible names, validation, upload/retry preservation and scoped form IDs | Active |

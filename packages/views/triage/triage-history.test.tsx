@@ -143,7 +143,7 @@ it("keeps single-item failed execution attached to its original decision and ret
   expect(screen.getByRole("article")).toHaveTextContent("Round 2");
   expect(screen.getByRole("article")).toHaveTextContent("Avery");
   await user.click(screen.getByRole("button", { name: en.retry_execution }));
-  expect(state.retry).toHaveBeenCalledExactlyOnceWith("decision-1");
+  expect(state.retry).toHaveBeenCalledExactlyOnceWith("decision-1", expect.objectContaining({ onSettled: expect.any(Function) }));
 });
 
 const historyEntry: TriageHistoryEntry = {

@@ -218,7 +218,24 @@ func TestTriageExecutionFailureKeepsAcceptanceAndContext(t *testing.T) {
 	if n != 0 {
 		t.Fatal("changed context retry enqueued work")
 	}
-
+	var recovered TriageActionResult
+	testutil.Call(t, testHandler.RetryTriageExecution, withURLParam(newRequest("POST", "/api/triage/actions/retry", map[string]any{}), "actionId", result.Action.ID)).Want(200).JSON(&recovered)
+	if recovered.Item.Issue.AdmissionStatus != "accepted" || recovered.Action.ID != result.Action.ID || recovered.Action.ExecutionStatus != "queued" || recovered.Action.TaskID == nil {
+		t.Fatalf("restored original context must recover the accepted action's first execution: %+v", recovered)
+	}
+	dbfx.QueryRow(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, item.Issue.ID).Scan(&n)
+	if n != 1 {
+		t.Fatalf("first successful recovery created %d tasks", n)
+	}
+	var replay TriageActionResult
+	testutil.Call(t, testHandler.RetryTriageExecution, withURLParam(newRequest("POST", "/api/triage/actions/retry", map[string]any{}), "actionId", result.Action.ID)).Want(200).JSON(&replay)
+	if replay.Action.TaskID == nil || *replay.Action.TaskID != *recovered.Action.TaskID {
+		t.Fatal("recovered action replay changed its first execution identity")
+	}
+	dbfx.QueryRow(t, `SELECT count(*) FROM agent_task_queue WHERE issue_id=$1`, item.Issue.ID).Scan(&n)
+	if n != 1 {
+		t.Fatalf("recovered action replay created %d tasks", n)
+	}
 }
 func TestTriageActionReplayAndDeletedTombstones(t *testing.T) {
 	triageEnableForTest(t)

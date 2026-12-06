@@ -38,6 +38,20 @@ describe("triage response and transport contracts", () => {
     expect(result).toMatchObject(good);
     expect(vi.mocked(fetch).mock.calls[0]?.[1]?.headers).toMatchObject({ "X-Workspace-ID": "ws-1" });
   });
+  it.each(["agents", "squads", "runtimes"])("keeps %s discovery on the captured workspace and forwards cancellation", async (kind) => {
+    respond([]);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const c = client();
+    if (kind === "agents") await c.listAgents({ workspace_id: "ws-1" }, { workspaceId: "ws-1", signal });
+    else if (kind === "squads") await c.listSquads({ workspaceId: "ws-1", signal });
+    else await c.listRuntimes({ workspace_id: "ws-1" }, "another-workspace", { workspaceId: "ws-1", signal });
+    const init = vi.mocked(fetch).mock.calls[0]?.[1];
+    expect(init?.headers).toMatchObject({ "X-Workspace-ID": "ws-1", "X-Workspace-Slug": "" });
+    expect(init?.signal?.aborted).toBe(false);
+    controller.abort();
+    expect(init?.signal?.aborted).toBe(true);
+  });
   it.each(endpoints)("rejects malformed $name instead of inventing success", async ({ call }) => {
     respond({});
     await expect(call(client())).rejects.toThrow(/malformed/i);

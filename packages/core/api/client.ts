@@ -3672,11 +3672,11 @@ export class ApiClient {
   }
 
   // Agents
-  async listAgents(params?: { workspace_id?: string; include_archived?: boolean }): Promise<Agent[]> {
+  async listAgents(params?: { workspace_id?: string; include_archived?: boolean }, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Agent[]> {
     const search = new URLSearchParams();
     if (params?.workspace_id) search.set("workspace_id", params.workspace_id);
     if (params?.include_archived) search.set("include_archived", "true");
-    const raw = await this.fetch<unknown>(`/api/agents?${search}`);
+    const raw = await this.fetch<unknown>(`/api/agents?${search}`, workspaceRequestInit(options));
     return parseWithFallback(raw, AgentListSchema, [] as Agent[], { endpoint: "GET /api/agents", redact: true });
   }
 
@@ -3981,6 +3981,7 @@ export class ApiClient {
   async listRuntimes(
     params?: { workspace_id?: string; owner?: "me" },
     workspaceSlug?: string,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<AgentRuntime[]> {
     const search = new URLSearchParams();
     if (params?.workspace_id) search.set("workspace_id", params.workspace_id);
@@ -3989,7 +3990,10 @@ export class ApiClient {
     // the slug header first, so a caller listing another workspace's runtimes
     // must override the header too.
     const raw = await this.fetch<unknown>(`/api/runtimes?${search}`, {
-      headers: workspaceHeader(workspaceSlug),
+      ...workspaceRequestInit(options),
+      headers: options?.workspaceId === undefined
+        ? workspaceHeader(workspaceSlug)
+        : workspaceRequestInit(options).headers,
     });
     const runtimes = parseWithFallback<AgentRuntime[] | null>(
       raw,
@@ -6773,8 +6777,8 @@ export class ApiClient {
   }
 
   // Squads
-  async listSquads(): Promise<Squad[]> {
-    const raw = await this.fetch<unknown>(`/api/squads`);
+  async listSquads(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Squad[]> {
+    const raw = await this.fetch<unknown>(`/api/squads`, workspaceRequestInit(options));
     return parseWithFallback(raw, SquadListSchema, EMPTY_SQUAD_LIST, {
       endpoint: "GET /api/squads",
     }) as Squad[];

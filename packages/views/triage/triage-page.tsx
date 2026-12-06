@@ -3,6 +3,7 @@ import { openConversion, useCollaborationScope } from "@multica/core/collaborati
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@multica/core/api";
+import { toast } from "sonner";
 import { DOCS_SLUGS } from "@multica/core/docs";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useWorkspacePaths } from "@multica/core/paths";
@@ -252,6 +253,7 @@ function TriageWorkspacePage({ wsId }: { wsId: string }) {
     return () => cancelAnimationFrame(frame);
   }, [action, focusTarget, rows]);
   const afterDecision = (result: TriageActionResult) => {
+    if (result.action.execution_status === "queued" && result.action.task_id) toast.success(t(($) => $.execution_queued));
     setSelected((old) => {
       const next = new Set(old);
       next.delete(result.item.issue.id);
@@ -1049,6 +1051,7 @@ function TriageWorkspacePage({ wsId }: { wsId: string }) {
       )}
       {action && item && settings.data && (
         <TriageActionDialog
+          key={`${wsId}:${item.issue.id}:${action}`}
           wsId={wsId}
           item={item}
           action={action}

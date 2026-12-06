@@ -13,10 +13,11 @@ vi.mock("@multica/core/api", async (original) => ({
   ...(await original<typeof import("@multica/core/api")>()),
   api: { listIssues: vi.fn(), getIssue: vi.fn() },
 }));
-vi.mock("@multica/core/paths", () => ({ useCurrentWorkspace: () => ({ slug: "acme" }) }));
+vi.mock("@multica/core/paths", () => ({ useCurrentWorkspace: () => ({ slug: "acme" }), useWorkspacePaths: () => ({ issueDetail: (id: string) => `/acme/issues/${id}` }) }));
 vi.mock("@multica/core/triage", async (original) => ({
   ...(await original<typeof import("@multica/core/triage")>()),
   useTriageAction: () => ({ mutateAsync: mutate, isPending: false }),
+  useTriageExecutionContext: () => ({ canExecute: false, proposal: null }),
   triageDetailOptions: () => ({ queryKey: ["test-detail"], queryFn: async () => null, enabled: false }),
 }));
 vi.mock("../i18n", () => ({
