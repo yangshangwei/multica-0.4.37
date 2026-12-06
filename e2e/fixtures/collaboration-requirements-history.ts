@@ -136,36 +136,59 @@ class Traffic {
   readonly details: DetailRead[] = [];
   readonly activities: z.infer<typeof CollaborationActivitySchema>[] = [];
   readonly writes: Write[] = [];
-  readonly errors: string[] = [];
+  readonly errors: { path: string; stage: string; method: string; status: number | null; name: string; message: string;
+    request_failure: string | null; confirmed_transport_abort: boolean; client_request_id: string | null }[] = [];
   constructor(readonly session: RecoverySession) {
     session.page.on("response", this.response); session.page.on("request", this.request);
   }
-  private track(promise: Promise<void>) {
-    const guarded = promise.catch((error) => { this.errors.push(error instanceof Error ? error.name : "traffic_error"); });
+  private track(promise: Promise<void>, context: { path: string; stage: string; request: Request; status?: number }) {
+    const guarded = promise.catch(async (error) => {
+      // Record the exact request and phase; a generic body error alone cannot
+      // establish cancellation or justify accepting an incomplete observation.
+      if (context.stage === "response_body" && !context.request.failure()) {
+        try {
+          await this.session.page.waitForEvent("requestfailed", { predicate: request => request === context.request, timeout: 1_000 });
+        } catch { /* An unconfirmed abort remains an observer failure. */ }
+      }
+      const failure = context.request.failure()?.errorText ?? null;
+      const safe = (value: string) => value.replace(/https?:\/\/[^\s"'<>]+/g, raw => {
+        try { return new URL(raw).pathname; } catch { return "[redacted URL]"; }
+      }).replace(/(?:Bearer\s+|(?:authorization|cookie|password|token|secret)\s*[:=]\s*)[^\s,;]+/gi, "[redacted credential]").slice(0, 1000);
+      this.errors.push({ path: context.path, stage: context.stage, method: context.request.method(), status: context.status ?? null,
+        name: error instanceof Error ? error.name : "traffic_error", message: safe(error instanceof Error ? error.message : String(error)),
+        request_failure: failure ? safe(failure) : null, confirmed_transport_abort: context.stage === "response_body" && failure === "net::ERR_ABORTED",
+        client_request_id: context.request.headers()["x-request-id"] ?? null });
+    });
     this.session.pendingReads.add(guarded); void guarded.finally(() => this.session.pendingReads.delete(guarded));
   }
   private request = (request: Request) => {
     const path = new URL(request.url()).pathname;
     if (!path.startsWith("/api/") || ["GET", "HEAD", "OPTIONS"].includes(request.method())) return;
+    const context = { path, stage: "request_headers", request };
     this.track((async () => {
       const headers = await request.allHeaders();
+      context.stage = "request_body";
       this.writes.push({ at: now(), path, method: request.method(), request_id: headers["idempotency-key"] ?? null,
         body: request.postData() === null ? null : request.postDataJSON() });
-    })());
+    })(), context);
   };
   private response = (response: Response) => {
     const url = new URL(response.url()), path = rootPath(this.session.fixture.issueId);
     if (response.request().method() !== "GET" || response.status() !== 200 || ![path, `${path}/activity`].includes(url.pathname)) return;
     // Diagnostic limit=1 requests are retained separately, never mistaken for a UI Activity read.
     if (url.searchParams.get("limit") === "1") return;
+    const context = { path: url.pathname, stage: "response_body", request: response.request(), status: response.status() };
     this.track((async () => {
       const bytes = await response.body();
+      context.stage = "response_json";
+      const value: unknown = JSON.parse(bytes.toString());
+      context.stage = url.pathname === path ? "detail_schema" : "activity_schema";
       if (url.pathname === path) {
-        const issue = CollaborationIssueSchema.parse(JSON.parse(bytes.toString()));
+        const issue = CollaborationIssueSchema.parse(value);
         this.details.push({ at: now(), body_sha256: sha(bytes), description: issue.description,
           collaboration_revision: issue.collaboration_revision, event_seq: issue.realtime?.event_seq ?? null });
-      } else this.activities.push(CollaborationActivitySchema.parse(JSON.parse(bytes.toString())));
-    })());
+      } else this.activities.push(CollaborationActivitySchema.parse(value));
+    })(), context);
   };
   async settle() { await Promise.allSettled([...this.session.pendingReads]); expect(this.errors).toEqual([]); }
   close() { this.session.page.off("response", this.response); this.session.page.off("request", this.request); }

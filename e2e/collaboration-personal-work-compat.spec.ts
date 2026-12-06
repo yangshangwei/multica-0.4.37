@@ -25,7 +25,8 @@ for (const platform of ["Web", "Electron"] as const) {
     const previousGate = (await db.query("SELECT creation_enabled FROM collaboration_execution_gate WHERE id=1")).rows[0].creation_enabled;
     await db.query("UPDATE collaboration_execution_gate SET creation_enabled=true WHERE id=1");
     const key = randomUUID().replaceAll("-", "").slice(0, 10);
-    const [zhou, li, wang, zhang] = await Promise.all(["zhou", "li", "wang", "zhang"].map(name => passwordActor(api, `compat${key}${name}`, `${name} compat ${platform}`)));
+    const actor = (name: string) => passwordActor(api, `compat${key}${name}`, `${name} compat ${platform}`);
+    const [zhou, li, wang, zhang] = await Promise.all([actor("zhou"), actor("li"), actor("wang"), actor("zhang")]);
     const workspace = await zhou.client.ensureWorkspace(`Self ${key}`, `compat-${key}`);
     const runtime = await zhou.client.seedProjectRuntime();
     const agent = await zhou.client.requestJSON<{ id: string; name: string }>("/api/agents", { method: "POST", body: { name: `Controlled ${key}`, runtime_id: runtime.id, permission_mode: "private" } });
