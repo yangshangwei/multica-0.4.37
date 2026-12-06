@@ -1473,6 +1473,22 @@
       "authorization_changed": "你的权限已变化，目前仅可恢复原结果。"
     },
     "originalAuthor": "原创建人：{{name}}",
-    "openTransfer": "打开协作并转交"
+    "openTransfer": "打开协作并转交",
+    "settings": "协作设置",
+    "handling": "交给谁处理",
+    "materials": "本次共享资料",
+    "wholeTask": "整单共享",
+    "sharedScope": "任务描述、历史评论、全部附件及可共享子任务摘要将一并共享。",
+    "privateTitle": "以下内容不开放",
+    "privateScope": "普通运行日志、私有开发关联、无关子任务详情。",
+    "materialsLoaded": "资料已加载，尚未派发。",
+    "reviewMaterials": "请加载全部资料后再准备。",
+    "prepareHint": "准备资料后，可核对并确认派发。",
+    "confirmHint": "确认整单资料共享后，即可派发。",
+    "optionalFields": "日期与标签",
+    "optionalSet": "已设置",
+    "optionalUnset": "未设置",
+    "priorityRequired": "派发前请选择优先级。",
+    "materialLoadFailed": "加载失败"
   }
 }
