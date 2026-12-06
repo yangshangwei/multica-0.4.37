@@ -307,7 +307,7 @@ export function AutopilotTemplateCatalog({
                         <span className={welcome ? "contents" : "flex min-w-0 items-center gap-3"}>
                           <IconTile
                             icon={presentation?.icon ?? Zap}
-                            tone={welcome ? "bg-muted text-foreground" : GROUP_ICON_TONES[presentation?.group ?? "all"]}
+                            tone={GROUP_ICON_TONES[presentation?.group ?? "all"]}
                             className={welcome ? "row-span-3 self-start" : undefined}
                           />
                           <span className="min-w-0 break-words">
