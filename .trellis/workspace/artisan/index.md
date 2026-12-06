@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 219
+- **Total Sessions**: 220
 - **Last Active**: 2026-12-06
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1305 | Active |
+| `journal-4.md` | ~1340 | Active |
 | `journal-3.md` | ~1928 | Archived |
 | `journal-2.md` | ~1968 | Archived |
 | `journal-1.md` | ~2037 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 220 | 2026-12-06 | 完成分拣台快捷确认验收与交付 | `cd4e3cf6e4` | `main` |
 | 219 | 2026-12-06 | 协作详情方案 A：结果优先与验收阅读优化 | `1095dc7ff6` | `codex/collaboration-detail-result-first` |
 | 218 | 2026-12-05 | 协作参与者方案 A 实现与 Web/Electron 验收 | `0a2dc92e58` | `codex/collaboration-participants-a` |
 | 217 | 2026-12-05 | 完成分拣与迭代协作派发及跨平台验收 | `241280e666`, `8a105cf7cb` | `codex/triage-collaboration-dispatch` |

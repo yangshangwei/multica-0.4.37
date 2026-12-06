@@ -1303,3 +1303,38 @@ Implemented three contextual welcome states with inline guide and illustrative c
 ### Next Steps
 
 - 本地分支已交付，未推送或合并；证据与限制见归档任务delivery-report.md
+
+
+## Session 220: 完成分拣台快捷确认验收与交付
+<!-- trellis-session: v=2 fp=212db2f533e7d023 -->
+
+**Date**: 2026-12-06
+**Task**: 完成分拣台快捷确认验收与交付
+**Branch**: `main`
+
+### Summary
+
+接续已实现功能，核实38个文件与已验收快照一致；补齐19项验收映射、独立复核与归档，仅提交本功能差异。
+
+### Main Changes
+
+- 显式执行者选择、项目默认、仅接受、冻结意图恢复；复用预检与执行状态，保留其他工作区修改。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cd4e3cf6e4` | feat(triage): let reviewers confirm an executor without leaving triage |
+
+### Testing
+
+- [OK] Web 22/22、native 3/3、全量TS 14891；本轮core/views 370；类型/lint/vet通过。
+- [OK] 全量Go常规包通过，未修改的Agent启动计数测试一次失败、定向3次复跑通过；knip既有问题保留。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 功能已交付至本地main；未推送或发布。按需独立处理Agent间歇测试和knip基线。
