@@ -1,0 +1,26 @@
+{
+  "head": "9392af1befc286394c8259d327e75eeac598b4e6",
+  "web_build_id": "waCDv0CMI2k-1NYfkuk4t",
+  "worktree": "/Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37",
+  "test_sources": {
+    "e2e/fixtures/triage-quick-confirm.ts": "ec2f36293f1afccb0969a131d7c03d53740c4163713d1e0a9a5b98012fdeb6e0",
+    "e2e/triage-quick-confirm.spec.ts": "f3141562b1312833d0b3703da64e18ce402dad759d66eb019756252939b946af",
+    "e2e/triage.spec.ts": "db1685701f475c044dc3e201da1037aa85bd28bd61700b82577fe3822c67646f",
+    "e2e/triage-branches.spec.ts": "ae724e1481d7f0e55f995610db4981820c2604294c0030070cd866f544fd05f1",
+    "e2e/triage-layout.spec.ts": "a4804a215e3cdea1db9cff8639a5a402a8fe2e8983612110c39407bc79458efe"
+  },
+  "test_receipt": {
+    "command": [
+      "bash",
+      "/tmp/multica-triage-env.sh",
+      "run",
+      "bash",
+      "-c",
+      "cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37 && pnpm exec playwright test e2e/triage-quick-confirm.spec.ts e2e/triage.spec.ts e2e/triage-branches.spec.ts e2e/triage-layout.spec.ts --workers=1 --retries=0 --output=/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-06-triage-quick-confirm/research/playwright-web-isolated"
+    ],
+    "started_at": "2026-12-06T06:02:51.117898+00:00",
+    "runner_pid": 87364,
+    "exit_code": 0,
+    "finished_at": "2026-12-06T06:03:43.359173+00:00"
+  }
+}

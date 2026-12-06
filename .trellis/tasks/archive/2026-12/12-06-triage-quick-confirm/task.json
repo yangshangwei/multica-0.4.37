@@ -1,0 +1,28 @@
+{
+  "id": "triage-quick-confirm",
+  "name": "triage-quick-confirm",
+  "title": "分拣台接受并执行快捷确认",
+  "description": "沿用已选快捷确认方案，实施执行者选择、项目默认、仅接受、幂等恢复及 Web/Desktop 验收，保留 R1-R9 AC01-AC19 D1-D6。",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "artisan",
+  "assignee": "artisan",
+  "createdAt": "2026-12-06",
+  "completedAt": "2026-12-06",
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": "cd4e3cf6e4b2570eb254fec0d28b0311ff55cdf1",
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "verification": "Feature acceptance passed; full Go unchanged Agent fixture intermittent failure retained; knip baseline findings retained"
+  }
+}

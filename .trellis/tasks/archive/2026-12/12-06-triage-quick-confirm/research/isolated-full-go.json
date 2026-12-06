@@ -1,0 +1,10 @@
+{
+  "command": [
+    "bash",
+    "/tmp/multica-triage-full-go-final.sh"
+  ],
+  "started_at": "2026-12-06T06:10:29.248087+00:00",
+  "runner_pid": 96576,
+  "exit_code": 1,
+  "finished_at": "2026-12-06T06:36:54.927895+00:00"
+}

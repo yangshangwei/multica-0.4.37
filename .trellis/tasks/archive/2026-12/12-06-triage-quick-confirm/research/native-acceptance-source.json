@@ -1,0 +1,27 @@
+{
+  "head": "9392af1befc286394c8259d327e75eeac598b4e6",
+  "worktree": "/Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37",
+  "artifact_and_fixture_hashes": {
+    "apps/desktop/out/renderer/index.html": "2fd6ff325a7c4e92edce93d2dba2c396d23fd8fdedeb7464c7deafaca01406f3",
+    "apps/desktop/out/preload/index.js": "b66a51128da01a249ae4b18fcb242268e8ffc0844225c8bcc102467097f184de",
+    "e2e/fixtures/changelog-electron.cjs": "9ec43b24ac1fa035a1f7995b3145606f533cad7781a7f12d78c7971fafc3dfdc",
+    "e2e/fixtures/project-p1-desktop.ts": "203775c50aff5e4bbc1a9c83bbe18604c0174490a5d92f7e2f7081894d39083f",
+    "e2e/triage-desktop.spec.ts": "a3276e43236b24400d2d5b14e67815d0d4c31f2be8d757e41ecf439826a9c86b",
+    "e2e/triage-quick-confirm-desktop.spec.ts": "f4c402c6cad574f4839ed7a6982dbfe1bcdc3d090abff2642a0d005f99e51fc3",
+    "e2e/fixtures/triage-quick-confirm.ts": "ec2f36293f1afccb0969a131d7c03d53740c4163713d1e0a9a5b98012fdeb6e0"
+  },
+  "test_receipt": {
+    "command": [
+      "bash",
+      "/tmp/multica-triage-env.sh",
+      "run",
+      "bash",
+      "-c",
+      "cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37 && MULTICA_E2E_DESKTOP_OUTPUT_DIR=/Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37/apps/desktop/out CHANGELOG_ELECTRON_PRELOAD=/Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37/apps/desktop/out/preload/index.js pnpm exec playwright test e2e/triage-desktop.spec.ts e2e/triage-quick-confirm-desktop.spec.ts --workers=1 --retries=0 --output=/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-06-triage-quick-confirm/research/playwright-native-isolated"
+    ],
+    "started_at": "2026-12-06T06:11:24.247844+00:00",
+    "runner_pid": 97023,
+    "exit_code": 0,
+    "finished_at": "2026-12-06T06:11:50.962590+00:00"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "command": [
+    "bash",
+    "/tmp/multica-triage-env.sh",
+    "go",
+    "bash",
+    "-c",
+    "export TMPDIR=/Users/artisan/.multica/dev-tmp/triage-quick-confirm; cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37; bash scripts/go-test-with-agent-cli-guard.sh -- go -C server test -json ./internal/handler -run \"^TestTriage\" -count=1 -timeout=10m"
+  ],
+  "started_at": "2026-12-06T06:03:09.348321+00:00",
+  "runner_pid": 88261,
+  "exit_code": 0,
+  "finished_at": "2026-12-06T06:03:54.427752+00:00"
+}

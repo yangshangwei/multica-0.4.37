@@ -1,0 +1,14 @@
+{
+  "command": [
+    "bash",
+    "/tmp/multica-triage-env.sh",
+    "run",
+    "bash",
+    "-c",
+    "cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37 && pnpm exec playwright test e2e/triage-quick-confirm.spec.ts e2e/triage.spec.ts e2e/triage-branches.spec.ts e2e/triage-layout.spec.ts --workers=1 --retries=0 --output=/Volumes/artisan/code/2026/multica-0.4.37/.trellis/tasks/12-06-triage-quick-confirm/research/playwright-web-isolated"
+  ],
+  "started_at": "2026-12-06T06:02:51.117898+00:00",
+  "runner_pid": 87364,
+  "exit_code": 0,
+  "finished_at": "2026-12-06T06:03:43.359173+00:00"
+}

@@ -1,0 +1,159 @@
+{
+  "base": "9392af1befc286394c8259d327e75eeac598b4e6",
+  "branch": "codex/triage-quick-confirm",
+  "root": "/Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37",
+  "files": {
+    ".trellis/spec/server/triage.md": {
+      "sha256": "058345c7f728f5cdb664851b247863c3fe550cef5b2e53f9a5fe792b32a3ffda",
+      "bytes": 15243
+    },
+    ".trellis/spec/views/frontend/index.md": {
+      "sha256": "456462fb8496925557ce8b0daa08b8bdc3d66bca8386ba4deb73edf74a91471c",
+      "bytes": 8464
+    },
+    ".trellis/spec/views/frontend/triage-quick-confirm.md": {
+      "sha256": "dbab91432dec952d01221871d82b5a847d3409777ec3317c4b9d3db0ded7b8b0",
+      "bytes": 5117
+    },
+    "apps/docs/content/docs/triage.zh.mdx": {
+      "sha256": "b7a59ce08f1e3f010c170c7138d7726d5ca96b4755448c90b9324e7df89127f6",
+      "bytes": 14707
+    },
+    "docs/triage.zh-CN.md": {
+      "sha256": "2983294b668b2caa8d0cf90f40c9b4121aa090004da23121b4feb719d87ae8a9",
+      "bytes": 14086
+    },
+    "e2e/fixtures/triage-quick-confirm.ts": {
+      "sha256": "ec2f36293f1afccb0969a131d7c03d53740c4163713d1e0a9a5b98012fdeb6e0",
+      "bytes": 13856
+    },
+    "e2e/triage-quick-confirm-desktop.spec.ts": {
+      "sha256": "f4c402c6cad574f4839ed7a6982dbfe1bcdc3d090abff2642a0d005f99e51fc3",
+      "bytes": 479
+    },
+    "e2e/triage-quick-confirm.spec.ts": {
+      "sha256": "f3141562b1312833d0b3703da64e18ce402dad759d66eb019756252939b946af",
+      "bytes": 2791
+    },
+    "packages/core/api/client.ts": {
+      "sha256": "390617fb91b3bcecbb6475f26313146075405837dc9f7d3d09fdde3a75c0b4ba",
+      "bytes": 357055
+    },
+    "packages/core/api/triage-client.test.ts": {
+      "sha256": "c31fe86de9569f43df93c1f402e61553c2f83b8e349993fad8b9e21d9bc1b563",
+      "bytes": 17025
+    },
+    "packages/core/triage/execution-context.test.tsx": {
+      "sha256": "6ff444d12ab33b4040ddc645479abfa8c18863441efe91b390687b5546dc769d",
+      "bytes": 11625
+    },
+    "packages/core/triage/execution-context.ts": {
+      "sha256": "6807ae459a96f02aa3fc83c5929b4041565002cbeedd3515786d24766f40557e",
+      "bytes": 12961
+    },
+    "packages/core/triage/executor-selection.test.ts": {
+      "sha256": "34e0c31e1f8fa71d77f77ba0dc2571ee1a63afb9a6c3b8ee451b5e676c1e75d1",
+      "bytes": 4360
+    },
+    "packages/core/triage/executor-selection.ts": {
+      "sha256": "d7aae2f3a32a83544642303dcd1fe9f837688fc321eec126cf24489af1149844",
+      "bytes": 2640
+    },
+    "packages/core/triage/index.ts": {
+      "sha256": "e9cb22aa9d4a0b2d2e6094509d5291dd301dc82aa9b6089981aabad7f4bf4155",
+      "bytes": 568
+    },
+    "packages/views/iterations/iteration-assignment.tsx": {
+      "sha256": "0074c5f34e58d87c9d3293b62de0dc3253c7e0a2030c1cdc8b1ecc83b4b407a3",
+      "bytes": 18427
+    },
+    "packages/views/locales/en/triage.json": {
+      "sha256": "d690af4f6aa5f9d1bfec433bf96e637c05385080667d4435fd3bb4816f17c731",
+      "bytes": 17417
+    },
+    "packages/views/locales/zh-Hans/triage.json": {
+      "sha256": "92a4662ec11ef65b3c66960d12d4afaed1c0dc94ba347ccf0ba17e9837d82ba5",
+      "bytes": 17067
+    },
+    "packages/views/triage/triage-action-dialog.test.tsx": {
+      "sha256": "dc458fe823b1ef9523df65c70d46e4e9f008379a7f9a18e1100012d56371892c",
+      "bytes": 16784
+    },
+    "packages/views/triage/triage-action-dialog.tsx": {
+      "sha256": "3a54ed9223486126b7b80d67f82bf11ac6b4cb285b2a7d398d69a3abb28722d0",
+      "bytes": 20240
+    },
+    "packages/views/triage/triage-create-dialog.tsx": {
+      "sha256": "4850a5f40d908a13c921aa18baaadca2404f981d59534822727f6865e90e231d",
+      "bytes": 16727
+    },
+    "packages/views/triage/triage-create-dialog.validation.test.ts": {
+      "sha256": "4662d0f60277697296c6df55e1fd859d74cd0f4d98ec9bd058a9a59f48cc71db",
+      "bytes": 5099
+    },
+    "packages/views/triage/triage-duplicate-picker.test.tsx": {
+      "sha256": "1b406b723081c916894152a71d529f1a2c30fd22cb2e56220b8f484d3f7d5d36",
+      "bytes": 14644
+    },
+    "packages/views/triage/triage-execute-form.test.tsx": {
+      "sha256": "45370930b7eb73d01f37e0171be4ad9f40327e443ee12af167f839fc0a91f65c",
+      "bytes": 10911
+    },
+    "packages/views/triage/triage-execute-form.tsx": {
+      "sha256": "d19d1373fcee41d57cfda79bc2a7253d0e26f2e007f3652718588a77667d44af",
+      "bytes": 7660
+    },
+    "packages/views/triage/triage-execution-preview.test.tsx": {
+      "sha256": "2e80d082042ee63d6eaa80334757bdb038e09651f9d7446adb78791b1856e029",
+      "bytes": 10980
+    },
+    "packages/views/triage/triage-execution-preview.tsx": {
+      "sha256": "af86e1e30fec5a7ac0086acfe5ce2f956139381cee8dc31bf8985eac35065b86",
+      "bytes": 5794
+    },
+    "packages/views/triage/triage-execution-status.test.tsx": {
+      "sha256": "78402f5ee4119dabea355bfbe9081c317305eade606314b854b5616348f01ea3",
+      "bytes": 5042
+    },
+    "packages/views/triage/triage-executor-picker.test.tsx": {
+      "sha256": "e6e39285dfd6d3379ebce239859dacf4851b6f5e1b891d318757f14af06df0cc",
+      "bytes": 5736
+    },
+    "packages/views/triage/triage-executor-picker.tsx": {
+      "sha256": "da6b02b3f97e3bd97f986eba5c748e073c00ca57c64873c6b1813b9eb5aef9db",
+      "bytes": 6964
+    },
+    "packages/views/triage/triage-fields.tsx": {
+      "sha256": "c90c0a5d2110115877f302c0ea59ed67f0ef1a9fd03e8f2c7c77630a680b7a91",
+      "bytes": 9506
+    },
+    "packages/views/triage/triage-history.test.tsx": {
+      "sha256": "30e8a2a76b9ef6c84c5b908d459105af121446445cd2d5bcaa3bf57248a6f778",
+      "bytes": 10114
+    },
+    "packages/views/triage/triage-history.tsx": {
+      "sha256": "41dddadfe067ca84a59f6727b00de72afe6499bf24aabb984d22cf9318f7ef1b",
+      "bytes": 15084
+    },
+    "packages/views/triage/triage-page.tsx": {
+      "sha256": "1c6c6cee46476f10d9c0ab16047bc621112cb09d8641565d44d2d9f073b0edfd",
+      "bytes": 42491
+    },
+    "packages/views/triage/triage-quick-confirm-races.test.tsx": {
+      "sha256": "87b32377700b57882a7d2e1dd56746b30e1929ffd692f116c567921abe5a02f1",
+      "bytes": 7913
+    },
+    "packages/views/triage/triage-ui.ts": {
+      "sha256": "444c547703ff7e9bf749b598446b75e3842e53286e5938eb6321b284a18fb711",
+      "bytes": 6257
+    },
+    "server/internal/docs/content/pages/triage.json": {
+      "sha256": "57c7d759bd867f23d7a0de2a73c746cf303bb8c44765ed3271fac2c91a088ce9",
+      "bytes": 16629
+    },
+    "server/internal/handler/triage_test.go": {
+      "sha256": "9c1e28f3678c40b1dc7623cdcd419ff43e43b8e26197b804717461f2b90c08b0",
+      "bytes": 51107
+    }
+  }
+}

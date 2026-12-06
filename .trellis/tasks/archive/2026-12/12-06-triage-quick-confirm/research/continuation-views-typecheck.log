@@ -1,0 +1,5 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+
+> @multica/views@0.0.0 typecheck /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37/packages/views
+> tsc --noEmit
+

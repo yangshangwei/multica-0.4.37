@@ -1,0 +1,105 @@
+{
+  "total_reported_paths": 489,
+  "historical_artifact_paths": 475,
+  "active_paths": [
+    {
+      "file": "apps/desktop/scripts/verify-renderer-file-access.mjs",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "apps/desktop/scripts/windows-business.mjs",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "apps/web/test/helpers.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/views/labels/index.ts",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/views/chat/components/quick-agent-bar.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/views/agents/components/inspector/concurrency-picker.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/views/agents/components/inspector/skill-attach.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/views/agents/components/inspector/visibility-picker.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "apps/docs/components/architecture-diagram.tsx",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/plugin-sdk/eslint.config.mjs",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "files": 1
+      }
+    },
+    {
+      "file": "packages/plugin-sdk/package.json",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "devDependencies": 1
+      }
+    },
+    {
+      "file": "e2e/collaboration-recovery-ordinary-ui.spec.ts",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "unlisted": 1
+      }
+    },
+    {
+      "file": "e2e/collaboration-recovery-subscriptions.spec.ts",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "unlisted": 1
+      }
+    },
+    {
+      "file": "scripts/agent-critical-path-workflow.test.mjs",
+      "same_as_pre_feature_head": true,
+      "issues": {
+        "unlisted": 1
+      }
+    }
+  ],
+  "feature_paths_reported": []
+}

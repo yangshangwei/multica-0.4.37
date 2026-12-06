@@ -1,0 +1,10 @@
+{
+  "packages/core/triage/execution-context.ts": "6807ae459a96f02aa3fc83c5929b4041565002cbeedd3515786d24766f40557e",
+  "packages/core/triage/executor-selection.ts": "d7aae2f3a32a83544642303dcd1fe9f837688fc321eec126cf24489af1149844",
+  "packages/core/api/client.ts": "d75d218dc2f696cadc4a27e0d0aba3f668f80b82090b4ec3fdac1d50bdaf1dfd",
+  "packages/views/triage/triage-action-dialog.tsx": "3a54ed9223486126b7b80d67f82bf11ac6b4cb285b2a7d398d69a3abb28722d0",
+  "packages/views/triage/triage-history.tsx": "41dddadfe067ca84a59f6727b00de72afe6499bf24aabb984d22cf9318f7ef1b",
+  "packages/views/triage/triage-execute-form.tsx": "d19d1373fcee41d57cfda79bc2a7253d0e26f2e007f3652718588a77667d44af",
+  "packages/views/triage/triage-executor-picker.tsx": "da6b02b3f97e3bd97f986eba5c748e073c00ca57c64873c6b1813b9eb5aef9db",
+  "packages/views/triage/triage-quick-confirm-races.test.tsx": "2f8db791d3aef932369d490d649cf50b195c33ed44bdd92f42e8837521fbbade"
+}

@@ -1,0 +1,14 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies", "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+
+> @multica/core@0.0.0 test /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37/packages/core
+> vitest run triage api/triage-client.test.ts projects/execution-squad.test.ts --maxWorkers=1
+
+
+ RUN  v4.1.0 /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37/packages/core
+
+
+ Test Files  8 passed (8)
+      Tests  140 passed (140)
+   Start at  14:30:44
+   Duration  7.56s (transform 2.24s, setup 0ms, import 4.41s, tests 1.20s, environment 993ms)
+

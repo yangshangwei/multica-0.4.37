@@ -1,0 +1,14 @@
+{
+  "command": [
+    "bash",
+    "/tmp/multica-triage-env.sh",
+    "run",
+    "bash",
+    "-c",
+    "cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37 && pnpm --filter @multica/desktop build"
+  ],
+  "started_at": "2026-12-06T06:10:06.714998+00:00",
+  "runner_pid": 96207,
+  "exit_code": 0,
+  "finished_at": "2026-12-06T06:10:21.801678+00:00"
+}

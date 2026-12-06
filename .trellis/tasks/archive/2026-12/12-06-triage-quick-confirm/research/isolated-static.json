@@ -1,0 +1,11 @@
+{
+  "command": [
+    "bash",
+    "-c",
+    "cd /Users/artisan/.codex/worktrees/triage-quick-confirm-verify/multica-0.4.37 && pnpm typecheck && pnpm lint && pnpm check:ui-exports"
+  ],
+  "started_at": "2026-12-06T05:57:58.463985+00:00",
+  "runner_pid": 79665,
+  "exit_code": 0,
+  "finished_at": "2026-12-06T06:00:27.672461+00:00"
+}
