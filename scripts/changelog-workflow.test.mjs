@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { scripts } from "./changelog-test-helpers.mjs";
+import { commit, git, gitFixture, repository, scripts } from "./changelog-test-helpers.mjs";
 
 const workflow = readFileSync(resolve(scripts, "../.github/workflows/release.yml"), "utf8");
 // The workflow uses two-space job keys and scalar/inline-list needs. Parse that
@@ -92,6 +95,122 @@ test("fork publication requires verified backend/frontend manifests but no upstr
   assert.match(jobs.get("publish-changelog"), /--verify "\$VERIFY_RESULT"/);
   assert.match(jobs.get("publish-changelog"), /--backend "\$BACKEND_RESULT"/);
   assert.match(jobs.get("publish-changelog"), /--web "\$WEB_RESULT"/);
+});
+
+test("an exact tag hold stops both version/latest manifests and dependent fork publication", () => {
+  for (const name of ["docker-backend-merge", "docker-web-merge"]) {
+    const body = jobs.get(name);
+    assert.match(body, /^ {4}if: \$\{\{ vars\.RELEASE_HOLD_FOR_TAG != github\.ref_name \}\}$/m);
+    assert.match(body, /type=raw,value=latest/);
+    assert.match(body, /docker buildx imagetools create/);
+  }
+  assert.ok(needs("publish-changelog").includes("docker-backend-merge"));
+  assert.ok(needs("publish-changelog").includes("docker-web-merge"));
+  assert.doesNotMatch(jobs.get("publish-changelog"), /^ {4}if:/m,
+    "default success dependency semantics must keep publication skipped while either merge is held");
+  for (const name of ["verify", "changelog", "docker-backend-build", "docker-web-build"]) {
+    assert.doesNotMatch(jobs.get(name), /RELEASE_HOLD_FOR_TAG/,
+      `${name} must still produce verification and immutable candidate artifacts during a hold`);
+  }
+});
+
+test("rerunning changelog rechecks the pin and every consuming build without rerunning its verified ancestor", () => {
+  const descendants = new Set(["changelog"]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const name of jobs.keys()) {
+      if (!descendants.has(name) && needs(name).some(dependency => descendants.has(dependency))) {
+        descendants.add(name);
+        changed = true;
+      }
+    }
+  }
+  for (const name of ["docker-backend-build", "docker-web-build", "docker-backend-merge", "docker-web-merge", "publish-changelog"]) {
+    assert.ok(descendants.has(name), `${name} must rerun from the pinned preparation job`);
+  }
+  assert.equal(descendants.has("verify"), false, "the already successful immutable verification is an ancestor, not a dependent");
+  assert.match(jobs.get("changelog"), /Verify qualified changelog identity/);
+});
+
+test("qualified metadata pin is checked before consumers and survives clearing the publication hold", (t) => {
+  const body = jobs.get("changelog");
+  const prepare = body.indexOf("release-changelog.mjs prepare");
+  const gate = body.indexOf("- name: Verify qualified changelog identity");
+  const upload = body.indexOf("- name: Preserve exact generated build and publication artifacts");
+  assert.ok(prepare >= 0 && prepare < gate && gate < upload);
+  const step = body.slice(gate, upload);
+  assert.match(step, /QUALIFIED_CHANGELOG_PIN: \$\{\{ vars\.RELEASE_QUALIFIED_CHANGELOG \}\}/);
+  assert.match(step, /TAG_NAME: \$\{\{ needs\.verify\.outputs\.tag_name \}\}/);
+  assert.doesNotMatch(step, /RELEASE_HOLD_FOR_TAG|continue-on-error|if:/);
+  for (const name of ["docker-backend-build", "docker-web-build"]) assert.ok(needs(name).includes("changelog"));
+  const run = /\n {8}run: \|\n([\s\S]*)/.exec(step)?.[1];
+  assert.ok(run, "missing executable qualified-feed check");
+  const directory = mkdtempSync(join(tmpdir(), "multica-qualified-feed-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  mkdirSync(join(directory, ".release-changelog"));
+  const metadata = JSON.stringify({ schema_version: 1, version: "v0.9.1", feed_sha256: "a".repeat(64), markdown_sha256: "b".repeat(64) }) + "\n";
+  const filename = join(directory, ".release-changelog/changelog-metadata.json");
+  writeFileSync(filename, metadata);
+  const pin = "v0.9.1:" + createHash("sha256").update(metadata).digest("hex");
+  const execute = (value, tag = "v0.9.1") => spawnSync("bash", ["-e", "-c", run.replace(/^ {10}/gm, "")], {
+    cwd: directory, env: { ...process.env, QUALIFIED_CHANGELOG_PIN: value, TAG_NAME: tag, RELEASE_HOLD_FOR_TAG: "" }, encoding: "utf8",
+  });
+  assert.equal(execute("").status, 0, "an unconfigured pin retains normal release behavior");
+  assert.equal(execute(pin, "v0.9.2").status, 0, "a valid old pin must not block a different tag");
+  const matched = execute(pin);
+  assert.equal(matched.status, 0, matched.stderr);
+  assert.match(matched.stdout, /matches the qualified offline package/);
+  for (const invalid of ["v0.9.1", "v0.9.1:bad", "v0.9.1:" + "A".repeat(64), pin + "\n"]) {
+    assert.notEqual(execute(invalid).status, 0, "malformed configured pins fail closed");
+  }
+  writeFileSync(filename, metadata.replace("a".repeat(64), "c".repeat(64)));
+  const changed = execute(pin);
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /differs from the qualified offline package/);
+  assert.equal(readFileSync(filename, "utf8"), metadata.replace("a".repeat(64), "c".repeat(64)), "verification must not regenerate or mutate metadata");
+  rmSync(filename);
+  assert.notEqual(execute(pin).status, 0, "a missing qualified metadata file cannot publish");
+});
+
+test("preparation reuses a complete draft triplet byte-for-byte after the wall clock changes", async (t) => {
+  const { prepareRelease } = await import("./release-changelog.mjs");
+  const fixture = gitFixture(t);
+  const target = commit(fixture.cwd, "feat: qualify the exact offline package");
+  git(fixture.cwd, "tag", "v1.0.0", target);
+  const assetNames = ["changelog.json", "changelog.md", "changelog-metadata.json"];
+  let releases = [];
+  const assets = new Map();
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    assert.equal(request.method, "GET", "preparation must not mutate a draft");
+    const asset = /\/releases\/assets\/(\d+)$/.exec(url.pathname);
+    let value;
+    if (url.pathname === `/repos/${repository}/releases`) value = Number(url.searchParams.get("page")) > 1 ? [] : releases;
+    else if (url.pathname === `/repos/${repository}/git/ref/tags/v1.0.0`) value = { object: { type: "commit", sha: target } };
+    else if (asset) value = assets.get(Number(asset[1]));
+    else { response.writeHead(404); response.end(); return; }
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(Buffer.isBuffer(value) ? value : JSON.stringify(value));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+  const context = { apiURL: `http://127.0.0.1:${server.address().port}`, token: "fixture-token" };
+  const options = { repository, tag: "v1.0.0", seed: fixture.history, "first-base": fixture.base, "output-dir": join(fixture.cwd, "first") };
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-09-14T00:00:00Z") });
+  await prepareRelease(options, context, fixture.cwd);
+  const originals = assetNames.map(name => readFileSync(join(options["output-dir"], name)));
+  originals.forEach((bytes, index) => assets.set(index + 1, bytes));
+  releases = [{ id: 1, tag_name: "v1.0.0", target_commitish: target, draft: true, prerelease: false,
+    assets: assetNames.map((name, index) => ({ id: index + 1, name })) }];
+  t.mock.timers.setTime(Date.parse("2026-09-15T00:00:00Z"));
+  const retry = { ...options, "output-dir": join(fixture.cwd, "retry") };
+  await prepareRelease(retry, context, fixture.cwd);
+  for (const [index, name] of assetNames.entries()) {
+    assert.deepEqual(readFileSync(join(retry["output-dir"], name)), originals[index], `${name} must preserve qualified bytes`);
+  }
+  assert.equal(JSON.parse(originals[0]).generated_at, "2026-09-14T00:00:00.000Z");
 });
 
 test("one generated artifact reaches every consuming build before compilation", () => {

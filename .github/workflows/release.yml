@@ -165,6 +165,26 @@ jobs:
             --first-base f1c059edee4ec39d464915e9c9a83cf6c0c37925 \
             --output-dir .release-changelog
 
+      # A tag-scoped pin survives clearing the publication hold. It binds the
+      # second preparation to the exact feed/notes verified in the offline pack.
+      - name: Verify qualified changelog identity
+        env:
+          QUALIFIED_CHANGELOG_PIN: ${{ vars.RELEASE_QUALIFIED_CHANGELOG }}
+          TAG_NAME: ${{ needs.verify.outputs.tag_name }}
+        run: |
+          node <<'JS'
+          const { createHash } = require('node:crypto');
+          const { readFileSync } = require('node:fs');
+          const pin = process.env.QUALIFIED_CHANGELOG_PIN || '';
+          if (!pin) process.exit(0);
+          const match = /^(v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?):([a-f0-9]{64})$/.exec(pin);
+          if (!match || match[0] !== pin) throw new Error('Invalid qualified changelog pin; expected tag:metadata-sha256');
+          if (match[1] !== process.env.TAG_NAME) process.exit(0);
+          const digest = createHash('sha256').update(readFileSync('.release-changelog/changelog-metadata.json')).digest('hex');
+          if (digest !== match[2]) throw new Error('Prepared changelog differs from the qualified offline package; keep publication held and repeat qualification');
+          console.log('Prepared changelog matches the qualified offline package');
+          JS
+
       - name: Preserve exact generated build and publication artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -296,6 +316,9 @@ jobs:
 
   docker-backend-merge:
     needs: [verify, docker-backend-build]
+    # Keep version/latest discovery and the dependent Release unpublished while
+    # the exact generated feed is being qualified in an offline upgrade pack.
+    if: ${{ vars.RELEASE_HOLD_FOR_TAG != github.ref_name }}
     runs-on: ubuntu-latest
     concurrency:
       group: release-docker-backend-${{ github.ref }}
@@ -422,6 +445,7 @@ jobs:
 
   docker-web-merge:
     needs: [verify, docker-web-build]
+    if: ${{ vars.RELEASE_HOLD_FOR_TAG != github.ref_name }}
     runs-on: ubuntu-latest
     concurrency:
       group: release-docker-web-${{ github.ref }}
