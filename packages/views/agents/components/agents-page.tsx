@@ -279,7 +279,7 @@ function PageHeaderBar({
   const { t } = useT("agents");
   const paths = useWorkspacePaths();
   return (
-    <CollectionPageHeader
+    <CollectionPageHeader guide={{ id: "agents" }}
       icon={Bot}
       title={t(($) => $.page.title)}
       count={totalCount}

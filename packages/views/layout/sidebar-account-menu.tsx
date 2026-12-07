@@ -20,13 +20,14 @@ import { useLogout } from "../auth";
 import { useT } from "../i18n";
 import { currentPath, useNavigation } from "../navigation";
 import { HelpMenuContent } from "./help-launcher";
+import type { PageGuideContext } from "../help/page-guide-catalog";
 import type { PersonalSettingsSection } from "./personal-settings-panel";
 import type { useSidebarNavigationPreferences } from "./use-sidebar-navigation-preferences";
 
 const rowClass = "min-h-9 gap-2.5 px-2 max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11";
 const radioClass = "min-h-8 min-w-0 flex-1 justify-center px-2 text-muted-foreground data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:focus:bg-background focus-visible:ring-2 focus-visible:ring-ring [&_[data-slot=dropdown-menu-radio-item-indicator]]:hidden max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11";
 
-export function SidebarAccountMenu({ preferences, triggerRef, onEditNavigation, onOpenSettings, onFeedback, returnFocus, versionSlot, appearanceAvailable = false }: {
+export function SidebarAccountMenu({ preferences, triggerRef, onEditNavigation, onOpenSettings, onFeedback, returnFocus, versionSlot, appearanceAvailable = false, pageGuide, onPageIntroduction }: {
   preferences: ReturnType<typeof useSidebarNavigationPreferences>;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onEditNavigation: () => void;
@@ -35,6 +36,8 @@ export function SidebarAccountMenu({ preferences, triggerRef, onEditNavigation, 
   returnFocus: () => HTMLElement | null;
   versionSlot?: ReactNode;
   appearanceAvailable?: boolean;
+  pageGuide?: PageGuideContext | null;
+  onPageIntroduction?: () => void;
 }) {
   const { t } = useT("layout");
   const { t: settings } = useT("settings");
@@ -179,7 +182,7 @@ export function SidebarAccountMenu({ preferences, triggerRef, onEditNavigation, 
         if (!next && details.reason === "escape-key") helpTrigger.current?.focus({ preventScroll: true });
       }}>
         <DropdownMenuSubTrigger ref={helpTrigger} openOnHover={false} className={rowClass}><CircleHelp aria-hidden />{t(($) => $.account_menu.help_feedback)}</DropdownMenuSubTrigger>
-        <DropdownMenuSubContent finalFocus={false} className="min-w-48 max-w-64 max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11"><HelpMenuContent versionSlot={versionSlot} onFeedback={() => handoff(onFeedback)} /></DropdownMenuSubContent>
+        <DropdownMenuSubContent finalFocus={false} className="min-w-48 max-w-64 max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11"><HelpMenuContent versionSlot={versionSlot} pageGuide={pageGuide} onPageIntroduction={onPageIntroduction ? () => handoff(onPageIntroduction) : undefined} onFeedback={() => handoff(onFeedback)} /></DropdownMenuSubContent>
       </DropdownMenuSub>
       <DropdownMenuItem variant="destructive" className={rowClass} onClick={logout}><LogOut aria-hidden />{t(($) => $.sidebar.log_out)}</DropdownMenuItem>
     </DropdownMenuContent>

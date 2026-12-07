@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -121,7 +122,7 @@ const EMPTY_DRAFT: StatusDraft = {
   color: COLOR_PICKER_PRESETS[6]!,
 };
 
-export function IssueStatusesTab() {
+export function IssueStatusesTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const { t: tIssues } = useT("issues");
   const wsId = useWorkspaceId();
@@ -174,7 +175,7 @@ export function IssueStatusesTab() {
   const archivedCount = statuses.filter((s) => !s.is_system && s.archived_at).length;
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.issue_statuses.title)}
       description={t(($) => $.issue_statuses.description)}
     >

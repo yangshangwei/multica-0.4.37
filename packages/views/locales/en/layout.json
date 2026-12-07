@@ -85,7 +85,18 @@
     "docs": "Docs",
     "feedback": "Feedback",
     "server_version": "Server version {{version}}",
-    "changelog": "Changelog"
+    "changelog": "Changelog",
+    "introduction": "Feature introduction",
+    "introduction_for": "About {{name}}",
+    "current_introduction": "Current page introduction",
+    "full_introduction": "View full introduction",
+    "guide_title": "{{name}} · Introduction",
+    "close_introduction": "Close introduction",
+    "back_to_work": "Back to work",
+    "loading_introduction": "Loading introduction...",
+    "load_failed": "Could not load the introduction.",
+    "retry_introduction": "Try again",
+    "read_documentation": "Read full documentation"
   },
   "workspace_loader": {
     "loading_workspace": "Loading workspace…",

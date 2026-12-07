@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCurrentWorkspace } from "@multica/core/paths";
@@ -27,10 +28,10 @@ import {
   SettingsTab,
 } from "./settings-layout";
 
-export function PreferencesTab() {
+export function PreferencesTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   return (
-    <SettingsTab title={t(($) => $.page.tabs.preferences)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.preferences)}>
       <PersonalPreferences />
       <NavigationPreferencesSection />
       <IssueCreateFieldsSections />

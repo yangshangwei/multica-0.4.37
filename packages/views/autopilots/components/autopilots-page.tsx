@@ -667,7 +667,7 @@ export function AutopilotsPage() {
     // not viewport-centered).
     <div className="relative flex flex-1 min-h-0 flex-col">
       {/* Header */}
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "autopilots" }}
         icon={Zap}
         title={t(($) => $.page.title)}
         count={totalCount}

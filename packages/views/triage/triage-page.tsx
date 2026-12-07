@@ -821,7 +821,7 @@ function TriageWorkspacePage({ wsId }: { wsId: string }) {
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "triage" }}
         icon={Inbox}
         title={t(($) => $.title)}
         description={t(($) => $.tagline)}

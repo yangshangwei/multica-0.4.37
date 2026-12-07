@@ -1,4 +1,5 @@
 "use client";
+import type { SettingsIntroductionProps } from "../settings/components/settings-layout";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
@@ -29,12 +30,12 @@ import {
 } from "./triage-fields";
 import { TRIAGE_CONTROL } from "./triage-ui";
 
-export function TriageSettingsTab() {
+export function TriageSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const wsId = useWorkspaceId();
-  return <WorkspaceTriageSettings key={wsId} wsId={wsId} />;
+  return <WorkspaceTriageSettings key={wsId} wsId={wsId} introduction={introduction} />;
 }
 
-function WorkspaceTriageSettings({ wsId }: { wsId: string }) {
+function WorkspaceTriageSettings({ wsId, introduction }: { wsId: string } & SettingsIntroductionProps) {
   const { t } = useT("triage");
   const { t: settingsT } = useT("settings");
   const paths = useWorkspacePaths();
@@ -63,7 +64,7 @@ function WorkspaceTriageSettings({ wsId }: { wsId: string }) {
   const patch = (next: Partial<TriageSettings>) =>
     editable && value && setDraft({ ...value, ...next });
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.settings)}
       description={t(($) => $.settings_description)}
     >

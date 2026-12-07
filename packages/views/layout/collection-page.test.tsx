@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { Plus, Users } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithI18n } from "../test/i18n";
 import {
   CollectionPageHeader,
   CollectionPageHeaderAction,
@@ -36,6 +37,16 @@ describe("CollectionPageHeader", () => {
       "https://example.com/docs",
     );
     expect(screen.getByRole("button", { name: "New team" })).toBeInTheDocument();
+  });
+
+  it("keeps the introduction in the title row and moves the old docs link into it", () => {
+    renderWithI18n(<CollectionPageHeader icon={Users} title="MCP" count={3} description="Configured services" guide={{ id: "mcp" }} learnMore={{ href: "/acme/docs/mcp", label: "Learn more" }} />);
+    const entry = screen.getByRole("button", { name: "About MCP" });
+    expect(entry).toBeInTheDocument();
+    expect(entry.closest("p")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Learn more" })).not.toBeInTheDocument();
+    expect(screen.getByText("Configured services")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "MCP", level: 1 })).toBeInTheDocument();
   });
 
   it("does not render a zero count", () => {

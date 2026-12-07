@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
@@ -38,7 +39,7 @@ export interface ProfileLeaveGuard {
   cancelUnissued: () => void;
 }
 
-interface AccountTabProps {
+interface AccountTabProps extends SettingsIntroductionProps {
   onLeaveGuardChange?: (guard: ProfileLeaveGuard | null) => void;
   onPendingSave?: (operation: Promise<void>) => void;
 }
@@ -48,7 +49,7 @@ export function AccountTab(props: AccountTabProps) {
   return <AccountTabContent key={owner.generation} owner={owner} {...props} />;
 }
 
-function AccountTabContent({ owner, onLeaveGuardChange, onPendingSave }: AccountTabProps & { owner: PersonalSettingsOwner }) {
+function AccountTabContent({ owner, onLeaveGuardChange, onPendingSave, introduction }: AccountTabProps & { owner: PersonalSettingsOwner }) {
   const { t } = useT("settings");
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
@@ -157,7 +158,7 @@ function AccountTabContent({ owner, onLeaveGuardChange, onPendingSave }: Account
   }, [cancelPending, onLeaveGuardChange, owner, saveNow]);
 
   return (
-    <SettingsTab title={t(($) => $.page.tabs.profile)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.profile)}>
       <SettingsSection
         title={t(($) => $.account.section_profile)}
         action={

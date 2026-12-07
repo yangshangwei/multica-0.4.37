@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   auth: { status: "authenticated", user: { id: "viewer", name: "Alex", email: "alex@example.test" } },
   theme: { theme: "system", resolvedTheme: "dark", setTheme: vi.fn<(value: string) => void | Promise<boolean>>() },
   toast: { success: vi.fn(), error: vi.fn() },
-  logout: vi.fn(), settings: vi.fn(), edit: vi.fn(), feedback: vi.fn(),
+  logout: vi.fn(), settings: vi.fn(), edit: vi.fn(), feedback: vi.fn(), introduction: vi.fn(),
 }));
 vi.mock("@multica/core/auth", () => ({ useAuthStore: Object.assign((selector: (state: typeof mocks.auth) => unknown) => selector(mocks.auth), { getState: () => mocks.auth }) }));
 vi.mock("@multica/ui/components/common/theme-provider", () => ({ useTheme: () => mocks.theme }));
@@ -22,16 +22,17 @@ vi.mock("../auth", () => ({ useLogout: () => mocks.logout }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 let client: ApiClient;
 const navigation: NavigationAdapter = { pathname: "/acme/issues", searchParams: new URLSearchParams(), hash: "", push: vi.fn(), replace: vi.fn(), back: vi.fn(), getShareableUrl: (path) => path };
-function Menu({ ready = true, version = false }: { ready?: boolean; version?: boolean }) {
+function Menu({ ready = true, version = false, guide = false }: { ready?: boolean; version?: boolean; guide?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [mode, setMode] = useState<"simple" | "full">("full");
   return <SidebarAccountMenu triggerRef={trigger} returnFocus={() => trigger.current}
     preferences={{ owner: "viewer", ready, mode, pinnedEntryIds: ["myIssues"], setMode, setPinnedEntryIds: vi.fn(), resetPinnedEntryIds: vi.fn() }}
+    pageGuide={guide ? { id: "mcp" } : undefined} onPageIntroduction={guide ? mocks.introduction : undefined}
     onOpenSettings={mocks.settings} onEditNavigation={mocks.edit} onFeedback={mocks.feedback}
     versionSlot={version ? <span>Desktop version 1.0</span> : undefined} />;
 }
-function shell({ collapsed = false, ready = true, workspace = "acme" as string | null, version = false } = {}) {
-  return <WorkspaceSlugProvider slug={workspace}><NavigationProvider value={navigation}><SidebarProvider defaultOpen={!collapsed}><Sidebar collapsible="icon"><Menu ready={ready} version={version} /></Sidebar></SidebarProvider></NavigationProvider></WorkspaceSlugProvider>;
+function shell({ collapsed = false, ready = true, workspace = "acme" as string | null, version = false, guide = false } = {}) {
+  return <WorkspaceSlugProvider slug={workspace}><NavigationProvider value={navigation}><SidebarProvider defaultOpen={!collapsed}><Sidebar collapsible="icon"><Menu ready={ready} version={version} guide={guide} /></Sidebar></SidebarProvider></NavigationProvider></WorkspaceSlugProvider>;
 }
 async function openSubmenu(name: string) {
   const trigger = await screen.findByRole("menuitem", { name });
@@ -52,6 +53,20 @@ beforeEach(() => {
 });
 
 describe("C account menu", () => {
+  it("puts the contextual introduction first and hands off without navigating", async () => {
+    renderWithI18n(shell({ guide: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Alex" }));
+    await openSubmenu("Help and feedback");
+    const entry = await screen.findByRole("menuitem", { name: "Current page introduction" });
+    expect(entry).toHaveTextContent("MCP");
+    const menu = entry.closest('[role="menu"]');
+    expect(menu && within(menu as HTMLElement).getAllByRole("menuitem")[0]).toBe(entry);
+    await userEvent.click(entry);
+    expect(mocks.introduction).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
   it("offers the clickable identity and six rows in order with account-safe destinations", async () => {
     renderWithI18n(shell({ workspace: null }));
     await userEvent.click(screen.getByRole("button", { name: "Alex" }));

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -108,7 +109,7 @@ function typeHasOptions(type: string): boolean {
   return type === "select" || type === "multi_select";
 }
 
-export function PropertiesTab() {
+export function PropertiesTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const wsId = useWorkspaceId();
   const user = useAuthStore((s) => s.user);
@@ -150,7 +151,7 @@ export function PropertiesTab() {
   }, [properties, query, showArchived]);
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.properties.title)}
       description={t(($) => $.properties.description)}
     >

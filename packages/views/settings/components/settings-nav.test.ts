@@ -7,6 +7,8 @@ import {
 import {
   SETTINGS_NAV_GROUPS,
   visibleSettingsNavGroups,
+  resolveSettingsTab,
+  resolveSettingsGuideTab,
   type InjectedSettingsTab,
   type SettingsNavGroupDef,
 } from "./settings-nav";
@@ -114,5 +116,32 @@ describe("visibleSettingsNavGroups", () => {
     const groups = visibleSettingsNavGroups(SETTINGS_NAV_GROUPS, {}, []);
 
     expect(groups.map((g) => g.id)).not.toContain("desktop");
+  });
+});
+
+describe("settings destination normalization", () => {
+  const flags = { [PLUGINS_V1_FLAG]: false, [BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG]: false };
+  const valid = new Set(visibleSettingsNavGroups(SETTINGS_NAV_GROUPS, flags).flatMap((group) => group.items.map((entry) => entry.value)));
+
+  it.each([
+    [null, "profile"], ["unknown", "profile"], ["github", "integrations"],
+    ["lark", "integrations"], ["billing", "workspace"], ["plugins", "profile"],
+    ["issue-statuses", "issue-statuses"], ["mcp", "mcp"],
+  ])("keeps page and guide aligned for %s", (requested, expected) => {
+    expect(resolveSettingsTab(requested, valid, false)).toBe(expected);
+    expect(resolveSettingsGuideTab(requested, flags).variant).toBe(expected);
+  });
+
+  it("recognizes enabled destinations and only describes explicitly supplied desktop guides", () => {
+    const enabled = { [PLUGINS_V1_FLAG]: true, [BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG]: true };
+    expect(resolveSettingsGuideTab("billing", enabled)).toEqual({ variant: "billing" });
+    expect(resolveSettingsGuideTab("plugins", enabled)).toEqual({ variant: "plugins" });
+    const desktop = [
+      { value: "appearance", label: "Desktop appearance", guide: { variant: "appearance" } },
+      { value: "extension", label: "An extension" },
+    ];
+    expect(resolveSettingsGuideTab("appearance", enabled, desktop)).toEqual({ variant: "appearance", label: "Desktop appearance" });
+    expect(resolveSettingsGuideTab("extension", enabled, desktop)).toEqual({ variant: "overview" });
+    expect(resolveSettingsGuideTab("appearance", enabled)).toEqual({ variant: "profile" });
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -186,7 +187,7 @@ function toFormState(action: QuickAction): FormState {
   };
 }
 
-export function QuickActionsTab() {
+export function QuickActionsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const wsId = useWorkspaceId();
   const catalogQuery = useQuery(quickActionListOptions(wsId, true));
@@ -253,7 +254,7 @@ export function QuickActionsTab() {
   };
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.quick_actions.title)}
       description={t(($) => $.quick_actions.description)}
     >

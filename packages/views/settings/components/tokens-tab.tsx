@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Copy, Check, Info } from "lucide-react";
@@ -50,12 +51,12 @@ import { getSettingsQueryState, SettingsQueryFeedback } from "./settings-query-f
 
 const EXPIRY_KEYS = ["30", "90", "365", "never"] as const;
 
-export function TokensTab() {
+export function TokensTab({ introduction }: SettingsIntroductionProps = {}) {
   const userId = useAuthStore((state) => state.user?.id ?? null);
-  return <TokenSettings key={userId} userId={userId} />;
+  return <TokenSettings key={userId} userId={userId} introduction={introduction} />;
 }
 
-function TokenSettings({ userId }: { userId: string | null }) {
+function TokenSettings({ userId, introduction }: { userId: string | null } & SettingsIntroductionProps) {
   const { t } = useT("settings");
   const queryClient = useQueryClient();
   const tokenOptions = personalAccessTokensOptions(userId);
@@ -163,7 +164,7 @@ function TokenSettings({ userId }: { userId: string | null }) {
   };
 
   return (
-    <SettingsTab title={t(($) => $.tokens.title)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.tokens.title)}>
       <SettingsSection
         description={
           <>

@@ -22,13 +22,16 @@ import { useConfigStore } from "@multica/core/config";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
 import { AppLink } from "../navigation";
 import { useT } from "../i18n";
+import type { PageGuideContext } from "../help/page-guide-catalog";
+import { useGuideSummary } from "../help/content-summary";
 
 /** One assistance directory for the question mark and account submenu. */
-export function HelpMenuContent({ versionSlot, onFeedback }: { versionSlot?: ReactNode; onFeedback?: () => void }) {
+export function HelpMenuContent({ versionSlot, onFeedback, pageGuide, onPageIntroduction }: { versionSlot?: ReactNode; onFeedback?: () => void; pageGuide?: PageGuideContext | null; onPageIntroduction?: () => void }) {
   const { t } = useT("layout");
   const serverVersion = useConfigStore((state) => state.serverVersion);
   const workspaceSlug = useWorkspaceSlug();
   return <>
+        {pageGuide && onPageIntroduction ? <CurrentPageIntroduction context={pageGuide} onOpen={onPageIntroduction} /> : null}
         {/* Reference pages and feedback are served by this deployment. */}
         {workspaceSlug ? (
           <>
@@ -74,11 +77,19 @@ export function HelpMenuContent({ versionSlot, onFeedback }: { versionSlot?: Rea
   </>;
 }
 
-export function HelpLauncher({ versionSlot, tooltip = false, onFeedback, lifecycleKey }: {
+function CurrentPageIntroduction({ context, onOpen }: { context: PageGuideContext; onOpen: () => void }) {
+  const { t } = useT("layout");
+  const summary = useGuideSummary(context);
+  return <><DropdownMenuItem aria-label={t(($) => $.help.current_introduction)} onClick={onOpen} className="gap-2.5 py-2"><CircleHelp aria-hidden className="size-4" /><span className="min-w-0"><span className="block">{t(($) => $.help.current_introduction)}</span><span className="mt-0.5 block text-caption text-muted-foreground [overflow-wrap:anywhere]">{summary.title}</span></span></DropdownMenuItem><DropdownMenuSeparator /></>;
+}
+
+export function HelpLauncher({ versionSlot, tooltip = false, onFeedback, lifecycleKey, pageGuide, onPageIntroduction }: {
   versionSlot?: ReactNode;
   tooltip?: boolean;
   onFeedback?: () => void;
   lifecycleKey?: string;
+  pageGuide?: PageGuideContext | null;
+  onPageIntroduction?: () => void;
 } = {}) {
   const { t } = useT("layout");
   const [open, setOpen] = useState(false);
@@ -100,7 +111,7 @@ export function HelpLauncher({ versionSlot, tooltip = false, onFeedback, lifecyc
     <DropdownMenuContent align="start" side="top" sideOffset={8}
       finalFocus={() => handingOff.current ? false : true}
       className="min-w-40 max-w-56 max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
-      <HelpMenuContent versionSlot={versionSlot} onFeedback={() => {
+      <HelpMenuContent versionSlot={versionSlot} pageGuide={pageGuide} onPageIntroduction={onPageIntroduction ? () => { handingOff.current = true; setOpen(false); onPageIntroduction(); } : undefined} onFeedback={() => {
         handingOff.current = true;
         setOpen(false);
         if (onFeedback) onFeedback();

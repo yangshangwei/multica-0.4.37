@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { PageGuideEntry, PageGuideHost, usePageGuideController } from "../help/page-guide-entry";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
@@ -58,6 +59,7 @@ import { RuntimeRequiredBanner } from "./components/runtime-required-banner";
  * style).
  */
 export function ChatPage() {
+  const pageGuide = usePageGuideController();
   const { t } = useT("chat");
   const { searchParams, replace } = useNavigation();
   const wsPaths = useWorkspacePaths();
@@ -222,9 +224,17 @@ export function ChatPage() {
     />
   );
 
+  const withPageGuide = (content: ReactNode) => <>
+    <PageGuideHost context={{ id: "chat" }} controller={pageGuide} />
+    {content}
+  </>;
+
   const listHeader = (
     <PageHeader>
-      <h1 className="flex-1 text-body font-semibold">{t(($) => $.page.title)}</h1>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <h1 className="truncate text-body font-semibold">{t(($) => $.page.title)}</h1>
+        <PageGuideEntry context={{ id: "chat" }} controller={pageGuide} />
+      </div>
       {newChatButton}
     </PageHeader>
   );
@@ -376,7 +386,7 @@ export function ChatPage() {
     && c.sessions.length === 0 && !c.activeSessionId && !composingNew
     && !urlSession && !urlAgent;
   if (showWelcome) {
-    return (
+    return withPageGuide(
       <div className="flex min-h-0 flex-1 flex-col">
         {listHeader}
         <ChatWelcome action={
@@ -394,7 +404,7 @@ export function ChatPage() {
   // -- Compact: list / conversation toggle -----------------------------------
   if (isCompact) {
     if (c.activeSessionId || composingNew) {
-      return (
+      return withPageGuide(
         <div className="flex flex-1 flex-col min-h-0">
           <div className="flex h-12 shrink-0 items-center border-b px-2">
             <Button
@@ -409,12 +419,13 @@ export function ChatPage() {
               <ArrowLeft className="h-4 w-4" />
               {t(($) => $.page.title)}
             </Button>
+            <PageGuideEntry context={{ id: "chat" }} controller={pageGuide} />
           </div>
           {conversation}
         </div>
       );
     }
-    return (
+    return withPageGuide(
       <div className="flex flex-1 flex-col min-h-0">
         {listHeader}
         <div className="flex-1 min-h-0 overflow-y-auto">{listBody}</div>
@@ -427,7 +438,7 @@ export function ChatPage() {
   // picked via ⊕. With nothing selected there is no agent, so we show a neutral
   // prompt instead of an orphaned compose box. -------------------------------
   const hasTarget = !!c.activeSessionId || composingNew;
-  return (
+  return withPageGuide(
     <ResizablePanelGroup
       orientation="horizontal"
       className="flex-1 min-h-0"

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useId, useMemo, useState } from "react";
 import { Keyboard, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
@@ -48,7 +49,7 @@ type CaptureError =
   | { kind: "unsafe" }
   | null;
 
-export function KeyboardShortcutsTab() {
+export function KeyboardShortcutsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const [query, setQuery] = useState("");
   const [recording, setRecording] = useState<ShortcutActionId | null>(null);
@@ -113,7 +114,7 @@ export function KeyboardShortcutsTab() {
   };
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.shortcuts.title)}
       description={t(($) => $.shortcuts.description)}
     >

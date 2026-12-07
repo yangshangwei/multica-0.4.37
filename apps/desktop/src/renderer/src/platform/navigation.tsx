@@ -208,6 +208,7 @@ export function DesktopNavigationProvider({
   const isScopeResume = useTabStore((state) => state.isScopeResume);
   const isHistoryTraversal = useTabStore((state) => state.isHistoryTraversal);
   const navigationKey = useTabStore((state) => state.navigationKey);
+  const viewInstanceKey = useTabStore((state) => `${getActiveTab(state)?.id ?? "none"}:${state.mountGeneration}`);
   const location = useMemo(() => {
     const url = activeUrl ?? "/";
     const { pathname, suffix } = splitTabUrl(url);
@@ -268,6 +269,7 @@ export function DesktopNavigationProvider({
       isScopeResume,
       isHistoryTraversal,
       navigationKey,
+      viewInstanceKey,
       openInNewTab: (
         path: string,
         title?: string,
@@ -299,7 +301,7 @@ export function DesktopNavigationProvider({
       },
       getShareableUrl: (path: string) => `${appUrl}${path}`,
     }),
-    [appUrl, location, isScopeResume, isHistoryTraversal, navigationKey],
+    [appUrl, location, isScopeResume, isHistoryTraversal, navigationKey, viewInstanceKey],
   );
 
   return <NavigationProvider value={adapter}>{children}</NavigationProvider>;

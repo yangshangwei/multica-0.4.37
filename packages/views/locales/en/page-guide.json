@@ -1,0 +1,299 @@
+{
+  "overview": "How it works",
+  "examples": "Examples",
+  "example": "Illustrative example",
+  "previous": "Previous example",
+  "next": "Next example",
+  "position": "Example {{number}} of {{total}}: {{title}}",
+  "select_example": "Show example {{number}}: {{title}}",
+  "current_view": "About this view",
+  "difference": "How the concepts differ",
+  "boundaries": "Keep in mind",
+  "example_note": "These examples explain the workflow. They do not create or change your data.",
+  "distinctions": {
+    "mcp": "MCP connects tools and data. A skill describes reusable steps for doing the work.",
+    "skills": "A skill describes how to do the work; MCP supplies external tools. Assign each capability to the agents that need it.",
+    "runtimes": "A runtime supplies the execution environment. An agent supplies a role and instructions; an issue supplies the goal.",
+    "projects": "A project groups work and context around a goal. An iteration plans a slice of work within a time box.",
+    "iterations": "An iteration is a time box for selected work. A project keeps related issues and context together beyond a single iteration.",
+    "agents": "An agent works on its runtime. A squad coordinates members by role; assigning a squad does not start every member at once.",
+    "squads": "A squad coordinates several roles through a leader. Only members called on take the next step.",
+    "triage": "A pending item enters the main task list after acceptance. Reading this guide does not accept or execute it.",
+    "collaboration": "The current handler owns the next step. Participants can follow the work after handing it over. A comment is not a formal result submission.",
+    "inbox": "Reading or archiving an update organizes your inbox; it does not complete the underlying issue.",
+    "marketplace": "The market contains reusable templates. Your workspace libraries hold the resources you have added and configured."
+  },
+  "views": {
+    "inbox": {
+      "inbox": "Review incoming updates and return to their issue or conversation.",
+      "archived": "Archived updates have been put aside after review; the related work keeps its own status.",
+      "snoozed": "Snoozed updates are reminders set aside until their chosen time."
+    },
+    "issues": {
+      "all": "This view includes workspace issues. Filters and saved views can narrow what you see.",
+      "members": "This scope focuses on issues assigned to members. Filters can narrow it further.",
+      "agents": "This scope focuses on issues assigned to agents and AI squads. Filters can narrow it further."
+    },
+    "notifications": {
+      "unread": "Unread shows notifications you have not marked as read.",
+      "all": "All shows the non-archived collaboration notification list, including read updates.",
+      "archived": "Archived shows collaboration notifications you have put aside after review."
+    }
+  },
+  "automation": {
+    "trigger": {
+      "title": "Choose the trigger",
+      "body": "Use a schedule for recurring work, or a webhook for an external event."
+    },
+    "execution": {
+      "title": "Choose the work and owner",
+      "body": "Select an agent or squad, set the instructions, and choose whether each trigger creates an issue or runs directly."
+    },
+    "review": {
+      "title": "Review timing and results",
+      "body": "Check the timezone and upcoming scheduled runs. Use run history to follow outcomes and investigate failures."
+    },
+    "example_title": "A scheduled review",
+    "example_goal": "Review the latest changes and report risks",
+    "example_trigger": "Schedule in the chosen timezone",
+    "example_result": "A new issue assigned to the selected agent",
+    "boundary": "Templates are starting points. Review instructions, execution mode and timezone before enabling an automation."
+  },
+  "triage": {
+    "collect": "Collect requests",
+    "collect_body": "Create a pending item or import a CSV list with its original context.",
+    "review": "Review before accepting",
+    "review_body": "Check the goal, priority and intended owner. You can also snooze, reject or mark a duplicate.",
+    "accept": "Accept into the task list",
+    "accept_body": "Acceptance keeps the item ID, comments and attachments. Execution is a separate explicit choice."
+  },
+  "usage": {
+    "usage": "Read usage, cost and run time for the selected period and project.",
+    "errors": "Investigate failed runs for the selected period and project.",
+    "scope": "The period and project filters apply to both Usage and Errors. The header shows the viewing timezone and refresh time.",
+    "cost": "Cost and token figures reflect recorded usage. They are not a replacement for your provider invoice.",
+    "rate": "Failure rate is failed runs divided by all runs in the selected scope. A small sample can make the rate misleading.",
+    "rank": "Use the agent rankings and error-code breakdown to see where failures are concentrated.",
+    "refresh": "Refresh updates the current scope; an empty filtered period does not mean the workspace has never run work.",
+    "example_title": "Read the failure rate",
+    "example_body": "If 2 of 10 runs failed in the selected scope, the failure rate is 20%. Compare the run count as well as the percentage."
+  },
+  "settings": {
+    "overview": {
+      "title": "Settings",
+      "purpose": "Adjust personal preferences and manage workspace configuration. The selected section determines which changes affect you or the workspace.",
+      "points": {
+        "p1": "Choose the section that matches what you want to change.",
+        "p2": "Check its scope and required permissions before saving.",
+        "p3": "Use the section’s own save and confirmation controls."
+      }
+    },
+    "profile": {
+      "title": "Profile",
+      "purpose": "Edit how you appear to collaborators and the background shared with agents working on your behalf.",
+      "points": {
+        "p1": "Your name and avatar identify you to collaborators.",
+        "p2": "Your profile can describe your role and working preferences.",
+        "p3": "Check save feedback before leaving after a change."
+      }
+    },
+    "preferences": {
+      "title": "Preferences",
+      "purpose": "Adjust your language, theme and everyday working preferences.",
+      "points": {
+        "p1": "These controls customize your own experience.",
+        "p2": "Some changes, such as language, may reload the app.",
+        "p3": "Workspace rules remain in their own sections."
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "purpose": "Choose which events produce inbox notifications.",
+      "points": {
+        "p1": "Muting an event type filters those inbox notifications.",
+        "p2": "The underlying issue and its discussion remain available.",
+        "p3": "Review each event type before changing it."
+      }
+    },
+    "shortcuts": {
+      "title": "Shortcuts",
+      "purpose": "Review and customize product shortcuts on this device.",
+      "points": {
+        "p1": "Select a shortcut and press the new key combination.",
+        "p2": "Use Esc to cancel recording and Delete to clear a binding.",
+        "p3": "Message submission and newline behavior have separate settings."
+      }
+    },
+    "tokens": {
+      "title": "API Tokens",
+      "purpose": "Authenticate the CLI or an external integration with your account.",
+      "points": {
+        "p1": "Use tokens only in the tools you intend to authorize.",
+        "p2": "Copy a newly issued secret when the interface makes it available.",
+        "p3": "Revoke a token when the integration no longer needs access."
+      }
+    },
+    "workspace": {
+      "title": "General",
+      "purpose": "Manage the workspace identity and settings shared by its members.",
+      "points": {
+        "p1": "Owners and admins manage workspace configuration.",
+        "p2": "Changing the issue prefix affects existing task numbers and external references.",
+        "p3": "Leaving and deleting a workspace have different confirmation flows."
+      }
+    },
+    "members": {
+      "title": "Members",
+      "purpose": "Manage who can access this workspace and the role each member holds.",
+      "points": {
+        "p1": "Invitations, members and share links have separate controls.",
+        "p2": "Roles determine which workspace actions are available.",
+        "p3": "Removing a member ends their workspace access."
+      }
+    },
+    "labels": {
+      "title": "Labels",
+      "purpose": "Organize issues and skills with their own workspace label catalogs.",
+      "points": {
+        "p1": "Issue labels and skill labels are separate catalogs.",
+        "p2": "Use labels for categories you want to filter or recognize.",
+        "p3": "Review affected items before changing a label."
+      }
+    },
+    "triage": {
+      "title": "Triage settings",
+      "purpose": "Configure how incoming work is reviewed before entering the main task list.",
+      "points": {
+        "p1": "The workspace controls whether triage is available.",
+        "p2": "Review responsibility and required fields shape acceptance.",
+        "p3": "These settings do not accept an item on your behalf."
+      }
+    },
+    "iterations": {
+      "title": "Iteration settings",
+      "purpose": "Configure planning cycles and how the workspace runs iterations.",
+      "points": {
+        "p1": "Enabling iterations does not create a cycle or start execution.",
+        "p2": "Only one iteration can be active at a time.",
+        "p3": "Disabling affects active and planned iterations; read the confirmation."
+      }
+    },
+    "billing": {
+      "title": "Billing",
+      "purpose": "Review the workspace subscription, seats and available billing actions.",
+      "points": {
+        "p1": "Availability depends on this deployment and your permissions.",
+        "p2": "Review price and seat changes in the provided confirmation.",
+        "p3": "Use displayed billing status rather than estimates from analytics."
+      }
+    },
+    "issue-statuses": {
+      "title": "Issue statuses",
+      "purpose": "Define the workflow stages issues move through.",
+      "points": {
+        "p1": "Each status gets its behavior from its category.",
+        "p2": "Ordering helps the team read the workflow.",
+        "p3": "Archived statuses stay on existing issues but cannot be newly assigned."
+      }
+    },
+    "properties": {
+      "title": "Properties",
+      "purpose": "Add typed fields to issues in this workspace.",
+      "points": {
+        "p1": "Define the field type before adding values to issues.",
+        "p2": "Members and agents can read and write values with validation.",
+        "p3": "Changing the definition affects how the workspace uses that property."
+      }
+    },
+    "quick-actions": {
+      "title": "Quick actions",
+      "purpose": "Save an agent and prompt for repeated work from an issue sidebar.",
+      "points": {
+        "p1": "Choose the agent and the instruction it should receive.",
+        "p2": "Public and private actions have different visibility.",
+        "p3": "Triggering an action sends a comment like an @mention; reading help does not run it."
+      }
+    },
+    "repositories": {
+      "title": "Repositories",
+      "purpose": "Associate Git repositories with the workspace so agents can work on their code.",
+      "points": {
+        "p1": "Owners and admins manage repository entries.",
+        "p2": "Repository access depends on the configured integration and credentials.",
+        "p3": "Removing a workspace entry does not delete the remote repository."
+      }
+    },
+    "integrations": {
+      "title": "Integrations",
+      "purpose": "Connect the team’s tools with issues, code and conversations.",
+      "points": {
+        "p1": "Choose a provider to see its actual configuration instructions.",
+        "p2": "Review the account or workspace being authorized.",
+        "p3": "Connection status and provider-specific controls remain in the selected integration."
+      }
+    },
+    "mcp": {
+      "title": "MCP",
+      "purpose": "Manage shared tool connections and assign them to agents.",
+      "points": {
+        "p1": "Select a service or add a custom configuration.",
+        "p2": "Save the connection information in the workspace.",
+        "p3": "Choose agents explicitly; saving a server does not assign it automatically."
+      }
+    },
+    "plugins": {
+      "title": "Plugins",
+      "purpose": "Install a specific plugin version and review what it can access.",
+      "points": {
+        "p1": "Published versions and installed instances are different.",
+        "p2": "Review the requested access before installation.",
+        "p3": "Owners and admins manage installation and configuration."
+      }
+    },
+    "appearance": {
+      "title": "Appearance",
+      "purpose": "Adjust the desktop app’s theme and visual appearance.",
+      "points": {
+        "p1": "Choose appearance controls available on this device.",
+        "p2": "Theme and skin settings affect how the interface is displayed.",
+        "p3": "They do not change workspace content or task status."
+      }
+    },
+    "daemon": {
+      "title": "Daemon",
+      "purpose": "Review the local service that connects this computer with Multica.",
+      "points": {
+        "p1": "Connection and service status describe this computer.",
+        "p2": "Use the existing controls and their confirmation messages.",
+        "p3": "Stopping a local service can affect work running on this computer."
+      }
+    },
+    "server": {
+      "title": "Server connection",
+      "purpose": "Choose which Multica deployment the desktop app connects to.",
+      "points": {
+        "p1": "Check the target address before changing the connection.",
+        "p2": "A different deployment can have different accounts and workspaces.",
+        "p3": "Use the existing connection flow to validate and switch."
+      }
+    },
+    "updates": {
+      "title": "Updates",
+      "purpose": "Check the installed desktop version and available update actions.",
+      "points": {
+        "p1": "Availability depends on this installation and deployment.",
+        "p2": "Read the version information before installing an update.",
+        "p3": "A check by itself does not confirm that an update was installed."
+      }
+    },
+    "behavior": {
+      "title": "Behavior",
+      "purpose": "Adjust desktop window behavior supported by this operating system.",
+      "points": {
+        "p1": "Available controls depend on the operating system.",
+        "p2": "Review what closing or minimizing the window will do.",
+        "p3": "These preferences do not change workspace membership or permissions."
+      }
+    }
+  }
+}

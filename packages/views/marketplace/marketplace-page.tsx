@@ -48,7 +48,7 @@ function WorkspaceMarketplace({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", styles.marketplace)}>
-      <CollectionPageHeader icon={Store} title={t(($) => $.nav.marketplace)} />
+      <CollectionPageHeader guide={{ id: "marketplace", variant: type }} icon={Store} title={t(($) => $.nav.marketplace)} />
       <Tabs value={type} onValueChange={selectType} className="min-h-0 min-w-0 flex-1 gap-0">
         <MarketplaceWelcome category={category} />
         {MARKETPLACE_CATEGORIES.map((item) => {

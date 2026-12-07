@@ -13,8 +13,12 @@ import { renderWithI18n } from "../../test/i18n";
 // This file tests the settings SHELL — the chrome around the tabs — so every
 // tab panel is stubbed out. Their contents have their own test files.
 const stub = vi.hoisted(
-  () => (name: string) => () => ({ [name]: () => <div>{name}</div> }),
+  () => (name: string) => () => ({ [name]: ({ introduction }: { introduction?: React.ReactNode }) => <div>{name}{introduction}</div> }),
 );
+vi.mock("../../help/page-guide-entry", () => ({
+  PageGuideEntry: ({ context }: { context: { id: string; variant?: string } }) =>
+    <button type="button" aria-label="Section introduction" data-guide={context.id} data-guide-variant={context.variant} />,
+}));
 vi.mock("./account-tab", stub("AccountTab"));
 vi.mock("./preferences-tab", stub("PreferencesTab"));
 vi.mock("./tokens-tab", stub("TokensTab"));
@@ -113,6 +117,28 @@ describe("SettingsPage nav trigger", () => {
 });
 
 describe("SettingsPage nav groups", () => {
+  it("supplies exactly one contextual introduction to the resolved section", () => {
+    navigationState.search = "tab=github";
+    renderWithI18n(<SettingsPage />);
+    const introduction = screen.getAllByRole("button", { name: "Section introduction" });
+    expect(introduction).toHaveLength(1);
+    expect(introduction[0]).toHaveAttribute("data-guide", "settings");
+    expect(introduction[0]).toHaveAttribute("data-guide-variant", "integrations");
+    expect(screen.getByText("IntegrationsTab")).toContainElement(introduction[0]!);
+  });
+
+  it("passes a declared desktop section guide into its existing content factory", () => {
+    navigationState.search = "tab=appearance";
+    renderWithI18n(<SettingsPage extraDesktopTabs={[{
+      value: "appearance", label: "Appearance", icon: () => null,
+      guide: { variant: "appearance" },
+      content: (introduction) => <section aria-label="Appearance settings">{introduction}<input aria-label="Retained value" defaultValue="custom" /></section>,
+    }]} />);
+    const panel = screen.getByRole("region", { name: "Appearance settings" });
+    expect(within(panel).getByRole("button", { name: "Section introduction" })).toHaveAttribute("data-guide-variant", "appearance");
+    expect(within(panel).getByRole("textbox", { name: "Retained value" })).toHaveValue("custom");
+  });
+
   // The full ordering matrix — groups, items, flag gating, injected tabs —
   // is pinned canonically in settings-nav.test.ts (node environment). This
   // suite covers only what the DOM shell adds on top: the headings render,

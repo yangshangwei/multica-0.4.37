@@ -41,6 +41,8 @@ describe("DesktopSettingsRoute", () => {
 
     const props = settingsPage.mock.lastCall?.[0];
     expect(props?.extraDesktopTabs?.map((tab) => tab.value)).toEqual(expectedTabs);
+    expect(props?.extraDesktopTabs?.map((tab) => tab.guide?.variant)).toEqual(expectedTabs);
+    expect(props?.extraDesktopTabs?.every((tab) => typeof tab.content === "function")).toBe(true);
   });
 
   it.each([

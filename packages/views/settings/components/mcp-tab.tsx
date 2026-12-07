@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Compass, Loader2, Plus, Server } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -57,31 +58,31 @@ import { getSettingsQueryState, SettingsQueryFeedback } from "./settings-query-f
  *    complete configuration again. Renaming stays separate and never touches
  *    the write-only entry.
  */
-export function McpTab({ presentation = "settings" }: {
+export function McpTab({ presentation = "settings", introduction }: {
   presentation?: "page" | "settings";
-}) {
+} & SettingsIntroductionProps) {
   const workspace = useCurrentWorkspace();
   const wsId = workspace?.id ?? "";
-  return <McpWorkspaceTab key={wsId} wsId={wsId} presentation={presentation} />;
+  return <McpWorkspaceTab key={wsId} wsId={wsId} presentation={presentation} introduction={introduction} />;
 }
 
-function McpWorkspaceLayout({ presentation, action, children }: {
+function McpWorkspaceLayout({ presentation, action, children, introduction }: {
   presentation: "page" | "settings";
   action: ReactNode;
   children: ReactNode;
-}) {
+} & SettingsIntroductionProps) {
   const { t } = useT("settings");
   const paths = useWorkspacePaths();
   if (presentation === "settings") {
     return (
-      <SettingsTab title={t(($) => $.mcp.title)} description={t(($) => $.mcp.description)}>
+      <SettingsTab introduction={introduction} title={t(($) => $.mcp.title)} description={t(($) => $.mcp.description)}>
         {children}
       </SettingsTab>
     );
   }
   return (
     <div className="@container/mcp-library flex min-h-0 min-w-0 flex-1 flex-col pointer-coarse:[&_[data-slot=button]]:min-h-11 pointer-coarse:[&_[data-slot=button]]:min-w-11">
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "mcp" }}
         icon={Server}
         title={t(($) => $.mcp.title)}
         description={t(($) => $.mcp.description)}
@@ -96,10 +97,10 @@ function McpWorkspaceLayout({ presentation, action, children }: {
   );
 }
 
-function McpWorkspaceTab({ wsId, presentation }: {
+function McpWorkspaceTab({ wsId, presentation, introduction }: {
   wsId: string;
   presentation: "page" | "settings";
-}) {
+} & SettingsIntroductionProps) {
   const { t } = useT("settings");
   const paths = useWorkspacePaths();
   const { push } = useNavigation();
@@ -317,7 +318,7 @@ function McpWorkspaceTab({ wsId, presentation }: {
 
   if (!currentMember || !serversState.hasData) {
     return (
-      <McpWorkspaceLayout presentation={presentation} action={marketAction}>
+      <McpWorkspaceLayout introduction={introduction} presentation={presentation} action={marketAction}>
         <div className={presentation === "page" ? "px-4 py-4" : "space-y-5"}>
           {presentation === "settings" ? marketAction : null}
           {feedback}
@@ -327,7 +328,7 @@ function McpWorkspaceTab({ wsId, presentation }: {
   }
 
   return (
-    <McpWorkspaceLayout presentation={presentation} action={showWelcome ? null : actions}>
+    <McpWorkspaceLayout introduction={introduction} presentation={presentation} action={showWelcome ? null : actions}>
       <div className={cn(
         "min-w-0 space-y-5 pointer-coarse:[&_[data-slot=button]]:min-h-11 pointer-coarse:[&_[data-slot=button]]:min-w-11 pointer-coarse:[&_[data-slot=input]]:min-h-11",
         presentation === "page" && "min-h-0 flex-1",

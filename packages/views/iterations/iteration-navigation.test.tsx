@@ -23,6 +23,13 @@ import issues from "../locales/en/issues.json";
 import chineseIssues from "../locales/zh-Hans/issues.json";
 import collaboration from "../locales/en/collaboration.json";
 import chineseCollaboration from "../locales/zh-Hans/collaboration.json";
+
+// Reading/focus is canonical in help/page-guide-entry.test.tsx. This suite
+// owns the overview wiring and keeps its domain-only translation harness.
+vi.mock("../help/page-guide-entry", () => ({
+  PageGuideEntry: ({ context }: { context: { id: string; docsHref?: string } }) =>
+    <button type="button" aria-label={`Introduction: ${context.id}`} data-docs-href={context.docsHref} />,
+}));
 const membership = vi.hoisted(() => ({ role: "member" }));
 const language = vi.hoisted(() => ({ locale: "en" }));
 const route = vi.hoisted(() => ({ pathname: "/acme/iterations", push: vi.fn(), getShareableUrl: (path: string) => `https://multica.test${path}` }));
@@ -172,6 +179,8 @@ describe("iteration pagination and access", () => {
     vi.mocked(api.createIteration).mockResolvedValue({ ...receipt, operation: "create" });
     const { user } = mount();
     expect(screen.queryByLabelText("Planning timezone")).not.toBeInTheDocument();
+    const introduction = await screen.findByRole("button", { name: "Introduction: iterations" });
+    expect(introduction).toHaveAttribute("data-docs-href", "/acme/docs/iterations");
     await user.click(await screen.findByRole("button", { name: "Create iteration" }));
     await user.type(screen.getByLabelText("Name"), "Shanghai plan");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Create iteration" }));
@@ -978,6 +987,7 @@ describe("iteration page review regressions", () => {
     const { user } = mount();
 
     expect(await screen.findByRole("heading", { name: projects.iterations.welcome.title })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Introduction: iterations" })).toHaveAttribute("data-docs-href", "/acme/docs/iterations");
     expect(screen.getByText(projects.iterations.welcome.example)).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Create iteration" })).toHaveLength(1);
     expect(screen.getAllByRole("link", { name: projects.iterations.settings })).toHaveLength(1);

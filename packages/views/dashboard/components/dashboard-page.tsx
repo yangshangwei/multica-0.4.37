@@ -465,7 +465,7 @@ export function DashboardPage() {
       onValueChange={handleTabChange}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "usage", variant: tab }}
         icon={BarChart3}
         title={t(($) => $.title)}
         description={t(($) => $.header.tagline)}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, GitBranch, Plug } from "lucide-react";
@@ -43,7 +44,7 @@ type CatalogEntry = { id: Provider; planned?: false } | {
 
 // Only the selected provider mounts its form. Composio keeps its existing
 // deployment-gated surface and callback handling, outside this catalog change.
-export function IntegrationsTab() {
+export function IntegrationsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const navigation = useNavigation();
   const messagingEnabled = useConfigStore((s) => s.messagingIntegrationsEnabled);
@@ -80,7 +81,7 @@ export function IntegrationsTab() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t(($) => $.integrations.back)}
         </AppLink>
-        <SettingsTab
+        <SettingsTab introduction={introduction}
           title={<span className="flex items-center gap-3"><ProviderIcon id={selected} />{t(($) => $.integrations.providers[selected].name)}</span>}
           description={t(($) => $[selected].page_description)}
         >
@@ -98,7 +99,7 @@ export function IntegrationsTab() {
 
   return (
     <div className="@container [overflow-wrap:anywhere]">
-      <SettingsTab title={t(($) => $.page.tabs.integrations)} description={t(($) => $.integrations.description)}>
+      <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.integrations)} description={t(($) => $.integrations.description)}>
         {requested && !selected && (
           <p role="status" className="text-body text-muted-foreground">{t(($) => $.integrations.unavailable)}</p>
         )}

@@ -211,7 +211,7 @@ function PageHeaderBar({
   const { t } = useT("skills");
   const paths = useWorkspacePaths();
   return (
-    <CollectionPageHeader
+    <CollectionPageHeader guide={{ id: "skills" }}
       icon={SkillIcon}
       title={t(($) => $.page.title)}
       description={t(($) => $.page.tagline)}

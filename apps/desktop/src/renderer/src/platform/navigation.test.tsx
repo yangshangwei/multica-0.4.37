@@ -77,6 +77,51 @@ function acmeGroup() {
   return useTabStore.getState().byWorkspace.acme;
 }
 
+describe("view instance identity", () => {
+  it("changes for same-URL tab activation and active-tab close without changing route identity", () => {
+    const getAdapter = renderProvider();
+    const originalKey = getAdapter().viewInstanceKey;
+    const originalPath = getAdapter().pathname;
+    let secondId = "";
+    act(() => {
+      secondId = useTabStore.getState().addTab("/acme/issues", "Issues");
+      useTabStore.getState().setActiveTab(secondId);
+    });
+    const secondKey = getAdapter().viewInstanceKey;
+    expect(secondKey).not.toBe(originalKey);
+    expect(getAdapter().pathname).toBe(originalPath);
+
+    const navigationKey = getAdapter().navigationKey;
+    act(() => useTabStore.getState().closeTab(secondId));
+    expect(getAdapter().viewInstanceKey).toBe(originalKey);
+    expect(getAdapter().navigationKey).toBe(navigationKey);
+    expect(getAdapter().pathname).toBe(originalPath);
+  });
+
+  it("changes when the final tab is reseeded or the active view is reloaded", () => {
+    const getAdapter = renderProvider();
+    const originalKey = getAdapter().viewInstanceKey;
+    act(() => useTabStore.getState().closeTab(acmeGroup().activeTabId));
+    const reseededKey = getAdapter().viewInstanceKey;
+    expect(reseededKey).not.toBe(originalKey);
+    expect(getAdapter().pathname).toBe("/acme/issues");
+    act(() => useTabStore.getState().reloadActiveTab());
+    expect(getAdapter().viewInstanceKey).not.toBe(reseededKey);
+    expect(getAdapter().pathname).toBe("/acme/issues");
+  });
+
+  it("changes when openTab activates an existing session without a navigation-key increment", () => {
+    const getAdapter = renderProvider();
+    act(() => useTabStore.getState().openTab("/acme/agents", "Agents", { activate: true }));
+    const agentKey = getAdapter().viewInstanceKey;
+    const navigationKey = getAdapter().navigationKey;
+    act(() => useTabStore.getState().openTab("/acme/issues", "Issues"));
+    expect(getAdapter().viewInstanceKey).not.toBe(agentKey);
+    expect(getAdapter().navigationKey).toBe(navigationKey);
+    expect(getAdapter().pathname).toBe("/acme/issues");
+  });
+});
+
 describe("openInNewTab", () => {
   it("opens a background tab (active tab unchanged) for a same-workspace path", () => {
     const getAdapter = renderProvider();

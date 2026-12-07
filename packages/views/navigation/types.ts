@@ -5,6 +5,8 @@ export interface NavigationAdapter {
   isHistoryTraversal?: boolean;
   /** Changes for explicit opens even when the destination URL is unchanged. */
   navigationKey?: number;
+  /** Identity of the mounted platform view, including same-URL tab replacement. */
+  viewInstanceKey?: string;
   push(path: string): void;
   /**
    * `preserveView` only normalizes an alias for the already-rendered resource.

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CalendarClock, Loader2, Trash2, Upload } from "lucide-react";
@@ -668,7 +669,7 @@ function InstalledPlugin({
   );
 }
 
-export function PluginsTab() {
+export function PluginsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const workspace = useCurrentWorkspace();
   const wsId = workspace?.id ?? "";
@@ -679,7 +680,7 @@ export function PluginsTab() {
   const installations = useMemo(() => data?.plugins ?? [], [data]);
 
   return (
-    <SettingsTab title={t(($) => $.plugins.title)} description={t(($) => $.plugins.description)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.plugins.title)} description={t(($) => $.plugins.description)}>
       {!canManage ? (
         <Alert>
           <AlertCircle />

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MoreHorizontal, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
@@ -67,7 +68,7 @@ const EMPTY_DRAFT: LabelDraft = {
   color: COLOR_PICKER_PRESETS[6],
 };
 
-export function LabelsTab() {
+export function LabelsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const wsId = useWorkspaceId();
 
@@ -99,7 +100,7 @@ export function LabelsTab() {
   const scopeLabel = t(($) => $.labels.scopes[resourceType]);
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.labels.title)}
       description={t(($) => $.labels.description)}
     >

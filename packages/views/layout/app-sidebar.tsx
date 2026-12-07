@@ -9,6 +9,10 @@ import { cn } from "@multica/ui/lib/utils";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { AppLink, useNavigation, currentPath } from "../navigation";
 import { SidebarAccountMenu } from "./sidebar-account-menu";
+import { PageGuideSheet } from "../help/page-guide-sheet";
+import { useCurrentPageGuide } from "../help/use-current-page-guide";
+import type { PageGuideContext } from "../help/page-guide-catalog";
+import type { SettingsGuideTab } from "../settings/components/settings-nav";
 import { PersonalSettingsPanel, type PersonalSettingsSection } from "./personal-settings-panel";
 import { NavigationGroup, useNavigationGroupDisclosure } from "./sidebar-navigation-group";
 import { SidebarPinList, SortablePinItem, type PinMoveActions } from "./sidebar-pins";
@@ -415,6 +419,7 @@ interface AppSidebarProps {
   searchSlot?: React.ReactNode;
   versionSlot?: React.ReactNode;
   personalAppearanceSlot?: React.ReactNode;
+  pageGuideSettingsTabs?: readonly SettingsGuideTab[];
   headerClassName?: string;
   headerStyle?: React.CSSProperties;
   /** A navigation preview only; never installs a workspace route/provider. */
@@ -426,7 +431,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanceSlot, headerClassName, headerStyle,
-  navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable = false, onRetryWorkspaces }: AppSidebarProps = {}) {
+  navigationWorkspace, onWorkspaceSelect, onAccountResume, workspaceListUnavailable = false, onRetryWorkspaces, pageGuideSettingsTabs }: AppSidebarProps = {}) {
   const { t } = useT("layout");
   const { t: ui } = useT("ui");
   const preferences = useSidebarNavigationPreferences();
@@ -435,6 +440,8 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
   const [editorOpen, setEditorOpen] = useState(false);
   const [personalSection, setPersonalSection] = useState<PersonalSettingsSection | null>(null);
   const feedbackOpen = useModalStore((state) => state.modal === "feedback");
+  const pageGuide = useCurrentPageGuide(pageGuideSettingsTabs);
+  const [guideRequest, setGuideRequest] = useState<PageGuideContext | null>(null);
   const navigationOpener = useRef<HTMLElement | null>(null);
   const creationOpener = useRef<HTMLElement | null>(null);
   const accountTrigger = useRef<HTMLButtonElement>(null);
@@ -468,6 +475,13 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
     get current() { return visibleFocusTarget(creationOpener.current); },
   }), [visibleFocusTarget]);
   const personalReturnFocus = useCallback(() => visibleFocusTarget(accountTrigger.current), [visibleFocusTarget]);
+  const openPageIntroduction = () => {
+    if (!pageGuide) return;
+    setOpenMobile(false);
+    setPanel(null);
+    setEditorOpen(false);
+    setGuideRequest(pageGuide);
+  };
   const openPersonalSettings = (section: PersonalSettingsSection) => {
     setOpenMobile(false);
     setPanel(null);
@@ -549,7 +563,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
     </div>
     {!workspace && collaborationNavigation}
   </>;
-  return <><Sidebar variant="inset" collapsible="icon" compactFinalFocus={personalSection !== null || editorOpen || feedbackOpen ? false : undefined} compactInitialFocus={() => {
+  return <><Sidebar variant="inset" collapsible="icon" compactFinalFocus={personalSection !== null || editorOpen || feedbackOpen || guideRequest !== null ? false : undefined} compactInitialFocus={() => {
     const requested = restoreCollaborationFocus.current;
     restoreCollaborationFocus.current = false;
     return requested ? visibleFocusTarget(simple ? moreTrigger.current : collaborationTrigger.current) : true;
@@ -573,6 +587,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
         })}</SidebarMenu>}
         <div data-testid="sidebar-footer-row" className={cn("flex min-w-0 items-center gap-2", iconCollapsed && "flex-col")}>
           <SidebarAccountMenu preferences={preferences} triggerRef={accountTrigger} versionSlot={versionSlot}
+            pageGuide={pageGuide} onPageIntroduction={openPageIntroduction}
             appearanceAvailable={personalAppearanceSlot != null} onOpenSettings={openPersonalSettings} onFeedback={openFeedback} returnFocus={personalReturnFocus}
             onEditNavigation={() => { if (accountTrigger.current) openEditor(accountTrigger.current); }} />
         </div>
@@ -583,6 +598,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
     <NavigationSurfaces workspace={workspace} panel={panel} setPanel={setPanel} editorOpen={editorOpen} setEditorOpen={setEditorOpen}
       preferences={preferences} compact={isCompact} anchor={navigationOpener} finalFocus={collaborationOpen ? false : () => visibleFocusTarget(navigationOpener.current)}
       onStartCollaboration={onStartCollaboration} onAccountResume={onAccountResume} editorFinalFocus={() => visibleFocusTarget(accountTrigger.current)} />
+    {guideRequest && <PageGuideSheet context={pageGuide ?? guideRequest} open onClose={() => setGuideRequest(null)} finalFocus={personalReturnFocus} />}
     {/* The host retains ownership of unresolved saves even after its Sheet closes. */}
     <PersonalSettingsPanel section={personalSection} onClose={() => setPersonalSection(null)} appearanceSlot={personalAppearanceSlot} finalFocus={personalReturnFocus} />
     {/* Sidebar replaces its children when it switches to a compact Sheet. */}

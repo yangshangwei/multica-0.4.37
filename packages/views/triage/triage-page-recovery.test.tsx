@@ -7,6 +7,13 @@ import en from "../locales/en/triage.json";
 import collaboration from "../locales/en/collaboration.json";
 import { TriagePage } from "./triage-page";
 
+// The shared help suite owns reader behavior; this recovery harness retains
+// its domain translations and verifies the real header's guide context.
+vi.mock("../help/page-guide-entry", () => ({
+  PageGuideEntry: ({ context }: { context: { id: string; docsHref?: string } }) =>
+    <button type="button" aria-label={`Introduction: ${context.id}`} data-docs-href={context.docsHref} />,
+}));
+
 const state = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 vi.mock("../i18n", () => ({
   useT: (namespace: string) => ({
@@ -96,6 +103,7 @@ it("waits for unfiltered review history before welcoming a first submission", as
   expect(screen.queryByRole("heading", { name: welcomeTitle })).not.toBeInTheDocument();
   await act(async () => finishHistory(emptyHistory));
   expect(await screen.findByRole("heading", { name: welcomeTitle })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Introduction: triage" })).toHaveAttribute("data-docs-href", "/acme/docs/triage");
   expect(screen.getByRole("link", { name: "Read docs" })).toHaveAttribute("href", "/acme/docs/triage");
   expect(screen.queryByRole("region", { name: en.queue_label })).not.toBeInTheDocument();
 

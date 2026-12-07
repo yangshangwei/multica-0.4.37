@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Clock,
@@ -367,7 +368,7 @@ function ShareLinkRow({
   );
 }
 
-export function MembersTab() {
+export function MembersTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const { t: billingT } = useT("billing");
   const locale = useLocale();
@@ -855,7 +856,7 @@ export function MembersTab() {
   if (!workspace) return null;
 
   return (
-    <SettingsTab title={t(($) => $.page.tabs.members)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.members)}>
       <SettingsSection title={membersState.hasData ? t(($) => $.members.section_title, { count: members.length }) : undefined}>
         <SettingsQueryFeedback
           query={membersQuery}

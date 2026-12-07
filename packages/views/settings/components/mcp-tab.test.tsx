@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@multica/core/i18n/react";
-import { ApiError } from "@multica/core/api/client";
+import { ApiClient, ApiError } from "@multica/core/api/client";
+import { setApiInstance } from "@multica/core/api";
 import enCommon from "../../locales/en/common.json";
 import enSettings from "../../locales/en/settings.json";
 import enAgents from "../../locales/en/agents.json";
 import enLayout from "../../locales/en/layout.json";
+import enGuide from "../../locales/en/page-guide.json";
 import { NavigationProvider } from "../../navigation";
 
 const mockCreate = vi.hoisted(() => vi.fn());
@@ -76,6 +78,7 @@ vi.mock("@multica/core/workspace/mutations", () => ({
 }));
 
 vi.mock("@multica/core/paths", () => ({
+  useWorkspaceSlug: () => "acme",
   useCurrentWorkspace: () => ({ id: data.wsId, name: "Acme", slug: "acme" }),
   useWorkspacePaths: () => ({
     docsPage: (slug: string) => `/acme/docs/${slug}`,
@@ -84,7 +87,7 @@ vi.mock("@multica/core/paths", () => ({
 }));
 
 vi.mock("@multica/core/auth", () => {
-  const state = { user: { id: "user-1" } };
+  const state = { user: { id: "user-1" }, status: "authenticated" };
   return { useAuthStore: Object.assign(
     (selector: (value: typeof state) => unknown) => selector(state),
     { getState: () => state },
@@ -97,7 +100,7 @@ import { McpTab } from "./mcp-tab";
 import { McpPage } from "../../mcp/mcp-page";
 
 const TEST_RESOURCES = {
-  en: { common: enCommon, settings: enSettings, agents: enAgents, layout: enLayout },
+  en: { common: enCommon, settings: enSettings, agents: enAgents, layout: enLayout, "page-guide": enGuide },
 };
 
 function Wrapper({ children }: { children: ReactNode }) {
@@ -121,6 +124,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 describe("McpTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setApiInstance(new ApiClient("https://mcp-test.example"));
     data.wsId = "workspace-1";
     data.role = "owner";
     data.isLoading = false;
@@ -145,9 +149,12 @@ describe("McpTab", () => {
 
     expect(screen.getAllByRole("heading", { name: "MCP" })).toHaveLength(1);
     const header = screen.getByRole("heading", { level: 1, name: "MCP" }).closest("header")!;
-    const guide = within(header).getByRole("link", { name: "Learn more →" });
-    expect(guide).toHaveAttribute("href", "/acme/docs/mcp");
+    const guide = within(header).getByRole("button", { name: "About MCP" });
+    expect(within(header).queryByRole("link", { name: "Learn more →" })).not.toBeInTheDocument();
     await user.click(guide);
+    const docs = await screen.findByRole("link", { name: "Read full documentation" });
+    expect(docs).toHaveAttribute("href", "/acme/docs/mcp");
+    await user.click(docs);
     expect(data.push).toHaveBeenCalledExactlyOnceWith("/acme/docs/mcp");
     const add = screen.getByRole("button", { name: enSettings.mcp.add_server });
     expect(header).toContainElement(add);

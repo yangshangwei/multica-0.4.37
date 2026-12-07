@@ -119,7 +119,7 @@ export function IssuesPage() {
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "issues", variant: scope }}
         icon={ListTodo}
         title={t(($) => $.page.breadcrumb_title)}
         description={t(($) => $.page.tagline)}

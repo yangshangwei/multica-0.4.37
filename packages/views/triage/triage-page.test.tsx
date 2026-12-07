@@ -6,6 +6,13 @@ import en from "../locales/en/triage.json";
 import collaboration from "../locales/en/collaboration.json";
 import { TriagePage } from "./triage-page";
 
+// Shared help tests own reading and focus. This suite checks the page's topic
+// and documentation handoff while retaining its domain-only translations.
+vi.mock("../help/page-guide-entry", () => ({
+  PageGuideEntry: ({ context }: { context: { id: string; docsHref?: string } }) =>
+    <button type="button" aria-label={`Introduction: ${context.id}`} data-docs-href={context.docsHref} />,
+}));
+
 const state = vi.hoisted(() => ({
   conversionOpen: vi.fn(),
   enabled: true,
@@ -215,17 +222,18 @@ beforeEach(() => {
   state.replace.mockClear();
   state.conversionOpen.mockClear();
 });
-it("describes triage and links to its guide", () => {
+it("describes triage and passes its documentation to the introduction", () => {
   render(<TriagePage />);
   expect(
     screen.getByText(
       "Collect and review incoming requests and bug reports before they join your task list.",
     ),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Learn more →" })).toHaveAttribute(
-    "href",
+  expect(screen.getByRole("button", { name: "Introduction: triage" })).toHaveAttribute(
+    "data-docs-href",
     "/acme/docs/triage",
   );
+  expect(screen.queryByRole("link", { name: "Learn more →" })).not.toBeInTheDocument();
 });
 it("keeps history available but hides intake controls when disabled", () => {
   state.enabled = false;

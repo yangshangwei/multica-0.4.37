@@ -1,3 +1,4 @@
+import { useDesktopSettingsDirectory } from "./desktop-settings-directory";
 import { useTabStore } from "../stores/tab-store";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -268,6 +269,7 @@ function DesktopInboxBridge() {
 }
 
 export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorkspaceList?: () => void }) {
+  const pageGuideSettingsTabs = useDesktopSettingsDirectory();
   const activeScope = useTabStore((state) => state.activeScope);
   const lastWorkspaceSlug = useTabStore((state) => state.lastWorkspaceSlug);
   useInternalLinkHandler();
@@ -349,6 +351,7 @@ export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorks
             {slug && <GlobalShortcuts />}
             <WindowToolbar />
             <AppSidebar
+              pageGuideSettingsTabs={pageGuideSettingsTabs}
               navigationWorkspace={navigationWorkspace}
               onAccountResume={() => { resumeDesktopScope("account"); }}
               onWorkspaceSelect={(targetSlug) => {

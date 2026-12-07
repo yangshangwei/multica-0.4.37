@@ -1,5 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
+
+import { PageGuideEntry, PageGuideHost, usePageGuideController } from "../../help/page-guide-entry";
 import {
   useState,
   useEffect,
@@ -113,6 +116,7 @@ import { useT } from "../../i18n";
 import { useIssueLimitUpgradePrompt } from "../../modals/use-issue-limit-upgrade-prompt";
 
 export function InboxPage() {
+  const pageGuide = usePageGuideController();
   const { t, i18n } = useT("inbox");
   const showIssueLimitUpgradePrompt = useIssueLimitUpgradePrompt();
   const { searchParams, replace, push } = useNavigation();
@@ -690,10 +694,16 @@ export function InboxPage() {
 
   // -- Shared sub-components --------------------------------------------------
 
+  const withPageGuide = (content: ReactNode) => <>
+    <PageGuideHost context={{ id: "inbox", variant: view }} controller={pageGuide} />
+    {content}
+  </>;
+
   const listHeader = (
     <PageHeader>
       <div className="flex flex-1 items-center gap-2">
         <h1 className="text-body font-semibold">{t(($) => $.page.title)}</h1>
+        <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />
         {unreadCount > 0 && (
           <NumberFlow
             value={unreadCount}
@@ -864,6 +874,7 @@ export function InboxPage() {
   const compactBackBar = compactBackAction ? (
     <div className={cn("flex h-12 shrink-0 items-center gap-2 border-b", PAGE_GUTTER)}>
       {compactBackAction}
+      <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />
     </div>
   ) : null;
 
@@ -914,7 +925,7 @@ export function InboxPage() {
         // Host controls replace the detail's fallback navigation trigger; the
         // split layout already owns navigation in the list header.
         leadingAction={compactBackAction || detailSnoozeControls
-          ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{detailSnoozeControls}</div>
+          ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{isCompact && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}{detailSnoozeControls}</div>
           : false}
         onDelete={() => {
           // Issue cleanup deletes its inbox rows server-side, and the
@@ -1043,7 +1054,7 @@ export function InboxPage() {
   ) : null;
 
   if (viewLoadFailed) {
-    return <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>;
+    return withPageGuide(<div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
   }
 
   // Empty filtered/sub-views are not first-use states. Wait for all existing
@@ -1054,7 +1065,7 @@ export function InboxPage() {
       query.data !== undefined && !query.isLoading && !query.isError && query.data.length === 0,
     );
   if (showWelcome) {
-    return (
+    return withPageGuide(
       <div data-inbox-page="" className="flex min-h-0 flex-1 flex-col">
         {listHeader}
         <InboxWelcome onOpenIssues={() => push(wsPaths.myIssues())} onOpenSnoozed={openSnoozed} />
@@ -1066,11 +1077,9 @@ export function InboxPage() {
 
   if (isCompact) {
     if (viewLoading) {
-      return (
+      return withPageGuide(
         <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">
-          <div className={cn("flex h-12 shrink-0 items-center border-b", PAGE_GUTTER)}>
-            <Skeleton className="h-5 w-16" />
-          </div>
+          {listHeader}
           <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-2 py-2.5">
@@ -1100,13 +1109,13 @@ export function InboxPage() {
       // no-op, and pointed both scroll restoration and the timeline
       // virtualizer at an element that never scrolls. This wrapper only has to
       // give the detail a definite height to fill.
-      return <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{refreshError}{detailContent}{snoozePicker}</div>;
+      return withPageGuide(<div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{refreshError}{detailContent}{snoozePicker}</div>);
     }
 
     if (detailItem) {
       // A notification body is a plain block with no header to host a leading
       // slot and no scroller of its own, so this branch keeps supplying both.
-      return (
+      return withPageGuide(
         <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">
           {compactBackBar}
           {refreshError}
@@ -1117,19 +1126,17 @@ export function InboxPage() {
     }
 
     // Compact: full-screen list
-    return <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>;
+    return withPageGuide(<div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
   }
 
   // -- Desktop layout: resizable two-panel -----------------------------------
 
   if (viewLoading) {
-    return (
+    return withPageGuide(
       <><ResizablePanelGroup data-inbox-page="" orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         <ResizablePanel id="list" defaultSize={320} minSize={240} maxSize={480} groupResizeBehavior="preserve-pixel-size">
           <div className="flex flex-col border-r h-full">
-            <div className={cn("flex h-12 shrink-0 items-center border-b", PAGE_GUTTER)}>
-              <Skeleton className="h-5 w-16" />
-            </div>
+            {listHeader}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-3 px-2 py-2.5">
@@ -1154,7 +1161,7 @@ export function InboxPage() {
     );
   }
 
-  return (
+  return withPageGuide(
     <><ResizablePanelGroup data-inbox-page="" orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
       <ResizablePanel id="list" defaultSize={320} minSize={240} maxSize={480} groupResizeBehavior="preserve-pixel-size">
       <div className="flex flex-col border-r h-full">

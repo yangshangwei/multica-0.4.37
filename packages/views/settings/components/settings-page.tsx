@@ -36,6 +36,9 @@ import { BillingTab } from "./billing-tab";
 import {
   SETTINGS_NAV_GROUPS,
   visibleSettingsNavGroups,
+  resolveSettingsTab,
+  resolveSettingsGuideTab,
+  type SettingsGuideTab,
 } from "./settings-nav";
 import {
   buildSettingsHref,
@@ -43,12 +46,11 @@ import {
 } from "./settings-integration-navigation";
 import { CollapsedNavTrigger } from "../../layout/page-header";
 import { useT } from "../../i18n";
+import { PageGuideEntry } from "../../help/page-guide-entry";
 
-export interface ExtraSettingsTab {
-  value: string;
-  label: string;
+export interface ExtraSettingsTab extends SettingsGuideTab {
   icon: React.ComponentType<{ className?: string }>;
-  content: React.ReactNode;
+  content: (introduction: React.ReactNode) => React.ReactNode;
 }
 
 interface SettingsPageProps {
@@ -56,19 +58,7 @@ interface SettingsPageProps {
   extraDesktopTabs?: ExtraSettingsTab[];
 }
 
-const DEFAULT_TAB = "profile";
 const TAB_QUERY_KEY = "tab";
-
-// Legacy `?tab=…` values that no longer name a tab of their own. Lark used to
-// be its own top-level workspace tab; it now lives inside Integrations. So
-// did GitHub — and the Go backend still redirects installing users back to
-// `/settings?tab=github` after the GitHub App install callback
-// (server/internal/handler/github.go, githubSettingsURL), so the GitHub
-// mapping is a backend-driven URL contract, not an internal shim.
-const LEGACY_WORKSPACE_TAB_REDIRECTS: Record<string, string> = {
-  lark: "integrations",
-  github: "integrations",
-};
 
 const SETTINGS_TAB_TRIGGER_CLASS =
   "h-auto min-h-11 w-full flex-none justify-start px-2 py-1.5 text-left whitespace-normal [overflow-wrap:anywhere] hover:bg-surface-hover data-active:!bg-surface-selected data-active:!text-surface-selected-foreground data-active:hover:!bg-surface-selected focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-offset-2 focus-visible:ring-0 after:hidden md:min-h-8 md:py-1 pointer-coarse:min-h-11";
@@ -114,19 +104,14 @@ export function SettingsPage({ extraDesktopTabs }: SettingsPageProps = {}) {
   );
 
   const tabFromUrl = navigation.searchParams.get(TAB_QUERY_KEY);
-  const candidateTab = tabFromUrl
-    ? tabFromUrl === "billing" && !billingEnabled
-      ? "workspace"
-      : LEGACY_WORKSPACE_TAB_REDIRECTS[tabFromUrl] ?? tabFromUrl
-    : null;
-  const activeTab =
-    candidateTab && validTabs.has(candidateTab) ? candidateTab : DEFAULT_TAB;
+  const activeTab = resolveSettingsTab(tabFromUrl, validTabs, billingEnabled);
   const requestedIntegration = getRequestedIntegration(navigation.searchParams);
   const activeEntry = visibleGroups.flatMap((group) => group.items)
     .find((item) => item.value === activeTab);
   const activeLabel = activeEntry?.kind === "injected"
     ? activeEntry.label
     : t(($) => $.page.tabs[activeEntry?.tabKey ?? "profile"]);
+  const introduction = <PageGuideEntry context={{ id: "settings", ...resolveSettingsGuideTab(tabFromUrl, flagState, extraDesktopTabs) }} />;
 
   // replace (not push) so settings tab switches don't pollute browser history.
   // Clear provider selection while preserving unrelated URL context.
@@ -241,29 +226,31 @@ export function SettingsPage({ extraDesktopTabs }: SettingsPageProps = {}) {
         <div className={`mx-auto w-full p-4 sm:p-6 md:p-8 ${activeTab === "labels" || activeTab === "issue-statuses" || activeTab === "properties" || activeTab === "quick-actions" || (activeTab === "integrations" && requestedIntegration === null)
               ? "max-w-5xl"
               : "max-w-3xl"}`}>
-          <TabsContent aria-label={activeLabel} value="profile"><AccountTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="preferences"><PreferencesTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="shortcuts"><KeyboardShortcutsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="notifications"><NotificationsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="tokens"><TokensTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="workspace"><WorkspaceTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="triage"><TriageSettingsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="iterations"><IterationSettingsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="members"><MembersTab /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="profile"><AccountTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="preferences"><PreferencesTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="shortcuts"><KeyboardShortcutsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="notifications"><NotificationsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="tokens"><TokensTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="workspace"><WorkspaceTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="triage"><TriageSettingsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="iterations"><IterationSettingsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="members"><MembersTab introduction={introduction} /></TabsContent>
           {/* Flag-gated tabs render their content unconditionally: validTabs
               already excludes a gated value, so the panel can never activate
               while the flag is off. */}
-          <TabsContent aria-label={activeLabel} value="billing"><BillingTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="issue-statuses"><IssueStatusesTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="labels"><LabelsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="properties"><PropertiesTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="quick-actions"><QuickActionsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="repositories"><RepositoriesTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="integrations"><IntegrationsTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="mcp"><McpTab /></TabsContent>
-          <TabsContent aria-label={activeLabel} value="plugins"><PluginsTab /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="billing"><BillingTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="issue-statuses"><IssueStatusesTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="labels"><LabelsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="properties"><PropertiesTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="quick-actions"><QuickActionsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="repositories"><RepositoriesTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="integrations"><IntegrationsTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="mcp"><McpTab introduction={introduction} /></TabsContent>
+          <TabsContent aria-label={activeLabel} value="plugins"><PluginsTab introduction={introduction} /></TabsContent>
           {extraDesktopTabs?.map((tab) => (
-            <TabsContent aria-label={activeLabel} key={tab.value} value={tab.value}>{tab.content}</TabsContent>
+            <TabsContent aria-label={activeLabel} key={tab.value} value={tab.value}>
+              {tab.content(introduction)}
+            </TabsContent>
           ))}
         </div>
       </div>

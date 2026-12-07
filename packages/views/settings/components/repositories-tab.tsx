@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GitBranch, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
 import { Input } from "@multica/ui/components/ui/input";
@@ -110,7 +111,7 @@ export function repositoryIdentity(rawURL: string): string | null {
   return `${host.toLowerCase()}/${normalizedPath}`;
 }
 
-export function RepositoriesTab() {
+export function RepositoriesTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const user = useAuthStore((state) => state.user);
   const workspace = useCurrentWorkspace();
@@ -426,7 +427,7 @@ export function RepositoriesTab() {
   if (!workspace) return null;
 
   return (
-    <SettingsTab title={t(($) => $.page.tabs.repositories)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.repositories)}>
       <SettingsQueryFeedback
         query={membersQuery}
         loadingMessage={t(($) => $.query_feedback.permissions_loading)}

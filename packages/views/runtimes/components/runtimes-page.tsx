@@ -431,7 +431,7 @@ function PageHeaderBar({
   const workspaceSlug = useWorkspaceSlug();
   const docsHref = daemonRuntimesDocsHref(workspaceSlug);
   return (
-    <CollectionPageHeader
+    <CollectionPageHeader guide={{ id: "runtimes" }}
       icon={Server}
       title={t(($) => $.page.title)}
       count={totalCount}

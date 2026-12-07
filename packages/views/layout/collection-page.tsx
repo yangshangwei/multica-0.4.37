@@ -14,6 +14,8 @@ import {
 import { cn } from "@multica/ui/lib/utils";
 import { AppLink } from "../navigation";
 import { PageHeader } from "./page-header";
+import { PageGuideEntry } from "../help/page-guide-entry";
+import type { PageGuideContext } from "../help/page-guide-catalog";
 
 const LEARN_MORE_CLASS =
   "shrink-0 whitespace-nowrap underline decoration-muted-foreground/30 underline-offset-4 transition-colors hover:text-foreground";
@@ -53,6 +55,7 @@ interface CollectionPageHeaderProps {
   title: ReactNode;
   count?: number;
   description?: ReactNode;
+  guide?: PageGuideContext;
   /**
    * Supporting "learn more" link after the description.
    *
@@ -80,6 +83,7 @@ export function CollectionPageHeader({
   count,
   description,
   learnMore,
+  guide,
   actions,
   className,
 }: CollectionPageHeaderProps) {
@@ -96,10 +100,11 @@ export function CollectionPageHeader({
             {count}
           </span>
         ) : null}
+        {guide ? <PageGuideEntry context={{ ...guide, docsHref: guide.docsHref ?? learnMore?.href }} /> : null}
         {description ? (
           <p className="ml-2 hidden min-w-0 flex-1 items-baseline gap-1 text-caption text-muted-foreground md:flex">
             <span className="min-w-0 truncate">{description}</span>
-            {learnMore ? <LearnMoreLink {...learnMore} /> : null}
+            {learnMore && !guide ? <LearnMoreLink {...learnMore} /> : null}
           </p>
         ) : null}
       </div>

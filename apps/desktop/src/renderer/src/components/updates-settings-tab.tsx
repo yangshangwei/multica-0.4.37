@@ -1,3 +1,4 @@
+import type { SettingsIntroductionProps } from "@multica/views/settings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowDownToLine, Check, Loader2 } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
@@ -7,7 +8,7 @@ import { SettingsCard, SettingsRow, SettingsTab } from "@multica/views/settings"
 import { toast } from "sonner";
 import type { UpdateStatus } from "../../../shared/updater-types";
 
-export function UpdatesSettingsTab() {
+export function UpdatesSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const [state, setState] = useState<UpdateStatus>({ status: "idle" });
   const [automaticUpdates, setAutomaticUpdates] = useState(true);
@@ -102,7 +103,7 @@ export function UpdatesSettingsTab() {
   }, [state, t]);
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.desktop.updates.title)}
       description={t(($) => $.desktop.updates.description)}
     >

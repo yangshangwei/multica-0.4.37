@@ -52,7 +52,7 @@ export function IterationOverview({ wsId, enabled, planningTimezone }: { wsId: s
   const openCreateDialog = () => { setCreateVisited(true); setCreateOpen(true); };
   const reset = () => { setSearch(""); setFrom(""); setTo(""); setStatus(""); setVisible(50); };
   return <div className="@container flex h-full min-h-0 flex-col">
-    <CollectionPageHeader
+    <CollectionPageHeader guide={{ id: "iterations" }}
       icon={CalendarRange}
       title={t(($) => $.iterations.title)}
       description={t(($) => $.iterations.tagline)}

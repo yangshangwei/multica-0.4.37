@@ -1,5 +1,6 @@
 "use client";
 
+import { PageGuideEntry } from "../help/page-guide-entry";
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { Archive, ArrowLeft, Bell, Check, Inbox, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -69,7 +70,9 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
   return <main className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground">
     <PageHeader>
       <Bell aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      <h1 className="min-w-0 flex-1 truncate text-body font-medium">{t(($) => $.notifications.title)}</h1>
+      <div className="flex min-w-0 flex-1 items-center gap-2"><h1 className="min-w-0 truncate text-body font-medium">{t(($) => $.notifications.title)}</h1>
+        <PageGuideEntry context={{ id: "collaboration-notifications", variant: destination.notificationView }} />
+      </div>
       {unread !== undefined && unread > 0 && <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{t(($) => $.page.unread, { count: unread })}</span>}
       <Button type="button" size="icon" variant="ghost" aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)}
         className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" className="size-4" /></Button>

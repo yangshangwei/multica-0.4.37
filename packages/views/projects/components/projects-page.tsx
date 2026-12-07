@@ -959,7 +959,7 @@ export function ProjectsPage() {
   return (
     // relative: positioning anchor for the page-centered batch toolbar.
     <div className="relative flex flex-1 min-h-0 flex-col">
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "projects" }}
         icon={FolderKanban}
         title={t(($) => $.page.title)}
         count={projects.length}

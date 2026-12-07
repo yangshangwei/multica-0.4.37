@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { Input } from "@multica/ui/components/ui/input";
@@ -67,7 +68,7 @@ function workspaceDetailsEqual(
   );
 }
 
-export function WorkspaceTab() {
+export function WorkspaceTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const user = useAuthStore((s) => s.user);
   const workspace = useCurrentWorkspace();
@@ -346,7 +347,7 @@ export function WorkspaceTab() {
   if (!workspace) return null;
 
   return (
-    <SettingsTab title={t(($) => $.page.tabs.general)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.general)}>
       <SettingsQueryFeedback
         query={membersQuery}
         loadingMessage={t(($) => $.query_feedback.permissions_loading)}

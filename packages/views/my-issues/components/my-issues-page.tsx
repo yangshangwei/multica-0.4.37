@@ -1,5 +1,6 @@
 "use client";
 
+import { PageGuideEntry } from "../../help/page-guide-entry";
 import { useStore } from "zustand";
 import { ListTodo } from "lucide-react";
 import { useAuthStore } from "@multica/core/auth";
@@ -48,6 +49,7 @@ function MyIssuesEmpty({ controller, scope, confirmedEmpty = controller.isEmptyR
 
 export function MyIssuesPage() {
   const { t } = useT("my-issues");
+  const paths = useWorkspacePaths();
   const user = useAuthStore((s) => s.user);
   const scope = useStore(myIssuesViewStore, (s) => s.scope);
   const setScope = useStore(myIssuesViewStore, (s) => s.setScope);
@@ -57,6 +59,7 @@ export function MyIssuesPage() {
       <PageHeader>
         <ListTodo className="h-4 w-4 text-muted-foreground" />
         <h1 className="text-body font-medium">{t(($) => $.page.breadcrumb)}</h1>
+        <PageGuideEntry context={{ id: "my-issues", variant: scope, docsHref: paths.docsPage(DOCS_SLUGS.issues) }} />
       </PageHeader>
 
       {user ? (

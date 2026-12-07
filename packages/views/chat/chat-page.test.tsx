@@ -8,12 +8,13 @@ import type { Agent, ChatSession } from "@multica/core/types";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enCommon from "../locales/en/common.json";
 import enChat from "../locales/en/chat.json";
+import enLayout from "../locales/en/layout.json";
 import {
   NavigationProvider,
   type NavigationAdapter,
 } from "../navigation";
 
-const TEST_RESOURCES = { en: { common: enCommon, chat: enChat } };
+const TEST_RESOURCES = { en: { common: enCommon, chat: enChat, layout: enLayout } };
 
 // These tests target the page-level URL wiring (`?agent=` / `?session=`), so
 // the conversation internals are stubbed and the controller is replaced with
@@ -254,6 +255,14 @@ beforeEach(() => {
 });
 
 describe("ChatPage first conversation welcome", () => {
+  it.each([DESKTOP, FOLD_INNER])("retains one introduction entry alongside an active conversation at width %s", (width) => {
+    layout.width = width;
+    renderPage("session=session-1");
+    expect(screen.getAllByRole("button", { name: `About ${enLayout.nav.chat}` })).toHaveLength(1);
+    expect(screen.getByText("chat-input")).toBeInTheDocument();
+    expect(mockStartNewChat).not.toHaveBeenCalled();
+  });
+
   it.each([DESKTOP, FOLD_INNER])("shows the welcome after empty history resolves at width %s and opens compose from its action", (width) => {
     layout.width = width;
     const { rerender } = renderPage("");

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { notificationPreferenceOptions } from "@multica/core/notification-preferences/queries";
@@ -29,7 +30,7 @@ const INBOX_GROUP_KEYS = [
 ] as const;
 type InboxGroupKey = (typeof INBOX_GROUP_KEYS)[number];
 
-export function NotificationsTab() {
+export function NotificationsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const wsId = useWorkspaceId();
   const query = useQuery(notificationPreferenceOptions(wsId));
@@ -79,14 +80,14 @@ export function NotificationsTab() {
 
   if (data === undefined) {
     return (
-      <SettingsTab title={t(($) => $.page.tabs.notifications)}>
+      <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.notifications)}>
         {feedback ?? <p role="status" className="text-body text-muted-foreground">{t(($) => $.notifications.loading)}</p>}
       </SettingsTab>
     );
   }
 
   return (
-    <SettingsTab title={t(($) => $.page.tabs.notifications)}>
+    <SettingsTab introduction={introduction} title={t(($) => $.page.tabs.notifications)}>
       {feedback}
       <SettingsSection
         title={t(($) => $.notifications.title)}

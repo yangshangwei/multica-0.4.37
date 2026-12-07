@@ -1,3 +1,4 @@
+import type { SettingsIntroductionProps } from "@multica/views/settings";
 import { useEffect, useState } from "react";
 import {
   Select,
@@ -21,7 +22,7 @@ import type { CloseBehavior } from "../../../shared/close-behavior";
  * Lives in the desktop renderer, not packages/views — this is platform
  * plumbing, not business UI, so it should not be renderable from web.
  */
-export function DesktopBehaviorSettingsTab() {
+export function DesktopBehaviorSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("desktop");
   const [behavior, setBehavior] = useState<CloseBehavior | null>(null);
   const [traySupported, setTraySupported] = useState<boolean | null>(null);
@@ -65,7 +66,7 @@ export function DesktopBehaviorSettingsTab() {
 
   if (behavior === null || traySupported === null) {
     return (
-      <SettingsTab
+      <SettingsTab introduction={introduction}
         title={t(($) => $.close_behavior.title)}
         description={t(($) => $.close_behavior.description)}
       >
@@ -82,7 +83,7 @@ export function DesktopBehaviorSettingsTab() {
   const availableItems = items.filter((item) => traySupported || item.value !== "minimize");
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.close_behavior.title)}
       description={t(($) => $.close_behavior.description)}
     >

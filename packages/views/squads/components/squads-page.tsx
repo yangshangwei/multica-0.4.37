@@ -935,7 +935,7 @@ export function SquadsPage() {
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
-      <CollectionPageHeader
+      <CollectionPageHeader guide={{ id: "squads" }}
         icon={Users}
         title={t(($) => $.page.title)}
         count={squads.length}

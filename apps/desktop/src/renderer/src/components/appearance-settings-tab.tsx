@@ -1,3 +1,4 @@
+import type { SettingsIntroductionProps } from "@multica/views/settings";
 import { useId, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -57,7 +58,7 @@ function SkinPreview({ skin, dark }: { skin: DesktopSkin; dark: boolean }) {
   );
 }
 
-export function AppearanceSettingsTab() {
+export function AppearanceSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const { skin, setSkin } = useDesktopAppearance();
   const { theme, resolvedTheme, setTheme } = useTheme();
@@ -89,7 +90,7 @@ export function AppearanceSettingsTab() {
   ];
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.desktop.tabs.appearance)}
       description={t(($) => $.desktop.appearance.description)}
     >

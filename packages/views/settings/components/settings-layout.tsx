@@ -5,19 +5,29 @@ import { cn } from "@multica/ui/lib/utils";
 
 export type SettingsSaveStatus = "idle" | "saving" | "saved" | "error";
 
+/** Only the owning settings page supplies its contextual introduction. */
+export interface SettingsIntroductionProps {
+  introduction?: ReactNode;
+}
+
 export function SettingsTab({
   title,
   description,
+  introduction,
   children,
 }: {
   title: ReactNode;
   description?: ReactNode;
+  introduction?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-8">
       <header>
-        <h2 className="text-title-lg font-semibold tracking-tight">{title}</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="min-w-0 text-title-lg font-semibold tracking-tight">{title}</h2>
+          {introduction}
+        </div>
         {description ? (
           <p className="mt-1 max-w-2xl text-body leading-6 text-muted-foreground">
             {description}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "./settings-layout";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -154,15 +155,15 @@ function statusBadgeVariant(
  * Settings shell also omits this component and its navigation entry while the
  * flag is absent, so no subscription request is issued in either path.
  */
-export function BillingTab() {
+export function BillingTab({ introduction }: SettingsIntroductionProps = {}) {
   const enabled = useFeatureEnabled(
     BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG,
     false,
   );
-  return enabled ? <BillingTabContent /> : null;
+  return enabled ? <BillingTabContent introduction={introduction} /> : null;
 }
 
-function BillingTabContent() {
+function BillingTabContent({ introduction }: SettingsIntroductionProps) {
   const { t } = useT("billing");
   const locale = useLocale();
   const navigation = useNavigation();
@@ -730,7 +731,7 @@ function BillingTabContent() {
 
   if (summaryQuery.isPending) {
     return (
-      <SettingsTab
+      <SettingsTab introduction={introduction}
         title={t(($) => $.workspace.title)}
         description={t(($) => $.workspace.description)}
       >
@@ -750,7 +751,7 @@ function BillingTabContent() {
 
   if (summaryQuery.isError || !entitlements) {
     return (
-      <SettingsTab
+      <SettingsTab introduction={introduction}
         title={t(($) => $.workspace.title)}
         description={t(($) => $.workspace.description)}
       >
@@ -843,7 +844,7 @@ function BillingTabContent() {
     : null;
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.workspace.title)}
       description={t(($) => $.workspace.description)}
     >

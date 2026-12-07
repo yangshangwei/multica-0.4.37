@@ -7,6 +7,15 @@ import type { InboxItem } from "@multica/core/types";
 import { useInboxFilterStore } from "@multica/core/inbox/filter-store";
 import { InboxPage } from "./inbox-page";
 
+// The shared guide suite owns reading/focus; this suite verifies inbox context
+// wiring without replacing its deliberately minimal translation/mock harness.
+vi.mock("../../help/page-guide-entry", () => ({
+  usePageGuideController: () => ({}),
+  PageGuideHost: () => null,
+  PageGuideEntry: ({ context }: { context: { id: string; variant?: string } }) =>
+    <button type="button" aria-label={`Introduction: ${context.id}`} data-guide-variant={context.variant} />,
+}));
+
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -273,6 +282,16 @@ function reset() {
 }
 
 describe("InboxPage", () => {
+  it("keeps a contextual introduction on a populated snoozed list without changing its selection", () => {
+    reset();
+    listData.snoozed = [item({ id: "snoozed-item", snoozed_until: "2027-01-01T00:00:00Z" })];
+    searchParams = new URLSearchParams("view=snoozed");
+    render(<InboxPage />);
+    expect(screen.getByRole("button", { name: "Introduction: inbox" })).toHaveAttribute("data-guide-variant", "snoozed");
+    expect(screen.getByTestId("list")).toHaveAttribute("data-view", "snoozed");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("includes filtered-out groups in bulk counts and undoes the returned batch", async () => {
     reset();
     listData.active = [item({ read: false }), item({ id: "hidden", issue_id: "issue-2", issue_status: "done" })];

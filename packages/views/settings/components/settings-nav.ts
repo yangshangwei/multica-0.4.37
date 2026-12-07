@@ -36,9 +36,13 @@ export type SettingsNavGroupId = keyof SettingsPage["groups"];
  * in settings-page.tsx satisfies this structurally (it adds `content`); the
  * narrower shape keeps the filtering logic free of React nodes.
  */
-export interface InjectedSettingsTab {
+export interface SettingsGuideTab {
   value: string;
   label: string;
+  guide?: { variant: string; label?: string };
+}
+
+export interface InjectedSettingsTab extends SettingsGuideTab {
   icon: ComponentType<{ className?: string }>;
 }
 
@@ -85,7 +89,7 @@ export interface SettingsNavGroup {
 // Group and item order is part of the design contract — do not reorder casually.
 // `value ?? key` keeps every historical `?tab=` URL stable, including the
 // backend-driven GitHub App callback (`/settings?tab=github` is redirected
-// to Integrations in settings-page.tsx).
+// to Integrations through resolveSettingsTab).
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroupDef[] = [
   {
     id: "account",
@@ -166,4 +170,37 @@ export function visibleSettingsNavGroups(
       return { id: group.id, items };
     })
     .filter((group) => group.items.length > 0);
+}
+
+// Backend-built GitHub/Lark callback URLs retain their historical tab values.
+const LEGACY_WORKSPACE_TAB_REDIRECTS: Record<string, string> = {
+  lark: "integrations",
+  github: "integrations",
+};
+
+/** The page and contextual help resolve the same visible destination. */
+export function resolveSettingsTab(
+  requested: string | null,
+  validTabs: ReadonlySet<string>,
+  billingEnabled: boolean,
+): string {
+  const candidate = requested === "billing" && !billingEnabled
+    ? "workspace"
+    : requested ? LEGACY_WORKSPACE_TAB_REDIRECTS[requested] ?? requested : null;
+  return candidate && validTabs.has(candidate) ? candidate : "profile";
+}
+
+export function resolveSettingsGuideTab(
+  requested: string | null,
+  flags: Readonly<Record<string, boolean>>,
+  injectedTabs: readonly SettingsGuideTab[] = [],
+): { variant: string; label?: string } {
+  const staticTabs = visibleSettingsNavGroups(SETTINGS_NAV_GROUPS, flags)
+    .flatMap((group) => group.items.map((item) => item.value));
+  const tab = resolveSettingsTab(requested, new Set([...staticTabs, ...injectedTabs.map((item) => item.value)]), flags[BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG] === true);
+  if (staticTabs.includes(tab)) return { variant: tab };
+  const injected = injectedTabs.find((item) => item.value === tab);
+  return injected?.guide
+    ? { variant: injected.guide.variant, label: injected.guide.label ?? injected.label }
+    : { variant: "overview" };
 }

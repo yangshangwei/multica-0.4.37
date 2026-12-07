@@ -1,5 +1,6 @@
 "use client";
 
+import type { SettingsIntroductionProps } from "../settings/components/settings-layout";
 import { useId, useState } from "react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { isIterationAccessDenied } from "@multica/core/api";
@@ -23,12 +24,12 @@ import { IterationError } from "./iteration-error";
 import { IterationOperation } from "./iteration-operation";
 import { IterationRecovery } from "./iteration-recovery";
 
-export function IterationSettingsTab() {
+export function IterationSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const wsId = useWorkspaceId();
-  return <WorkspaceIterationSettings key={wsId} wsId={wsId} />;
+  return <WorkspaceIterationSettings key={wsId} wsId={wsId} introduction={introduction} />;
 }
 
-function WorkspaceIterationSettings({ wsId }: { wsId: string }) {
+function WorkspaceIterationSettings({ wsId, introduction }: { wsId: string } & SettingsIntroductionProps) {
   const { t } = useT("settings");
   const paths = useWorkspacePaths();
   const statusId = useId();
@@ -74,7 +75,7 @@ function WorkspaceIterationSettings({ wsId }: { wsId: string }) {
     } catch { /* The error and durable recovery controls remain on the page. */ }
   }
 
-  return <SettingsTab title={t(($) => $.iterations.title)} description={t(($) => $.iterations.description)}>
+  return <SettingsTab introduction={introduction} title={t(($) => $.iterations.title)} description={t(($) => $.iterations.description)}>
     <IterationRecovery wsId={wsId} />
     {error && <div className="space-y-2">
       <IterationError error={error} />

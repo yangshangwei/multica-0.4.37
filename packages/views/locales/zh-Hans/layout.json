@@ -85,7 +85,18 @@
     "docs": "使用文档",
     "feedback": "意见反馈",
     "server_version": "服务器版本 {{version}}",
-    "changelog": "变更说明"
+    "changelog": "变更说明",
+    "introduction": "功能介绍",
+    "introduction_for": "了解{{name}}",
+    "current_introduction": "当前页面介绍",
+    "full_introduction": "查看完整介绍",
+    "guide_title": "{{name}} · 功能介绍",
+    "close_introduction": "关闭介绍",
+    "back_to_work": "回到工作",
+    "loading_introduction": "正在加载介绍...",
+    "load_failed": "无法加载介绍。",
+    "retry_introduction": "重试",
+    "read_documentation": "阅读完整文档"
   },
   "workspace_loader": {
     "loading_workspace": "正在加载工作空间...",

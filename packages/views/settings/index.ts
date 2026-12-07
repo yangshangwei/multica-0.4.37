@@ -9,4 +9,6 @@ export {
 } from "./components/settings-layout";
 export type {
   SettingsSaveStatus,
+  SettingsIntroductionProps,
 } from "./components/settings-layout";
+export type { SettingsGuideTab } from "./components/settings-nav";

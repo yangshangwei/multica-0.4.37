@@ -1,3 +1,4 @@
+import type { SettingsIntroductionProps } from "@multica/views/settings";
 import { MANAGEMENT_PENDING_LABEL_KEYS } from "../../../shared/daemon-types";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { AlertCircle, Info, LogIn } from "lucide-react";
@@ -73,7 +74,7 @@ function DiagnosticCard({ kind, diagnostic }: { kind: "cli" | "connection"; diag
   );
 }
 
-export function DaemonSettingsTab() {
+export function DaemonSettingsTab({ introduction }: SettingsIntroductionProps = {}) {
   const { t } = useT("settings");
   const [prefs, setPrefs] = useState<DaemonPrefs>({ autoStart: true, autoStop: false });
   const [cli, setCli] = useState<
@@ -152,7 +153,7 @@ export function DaemonSettingsTab() {
   );
 
   return (
-    <SettingsTab
+    <SettingsTab introduction={introduction}
       title={t(($) => $.desktop.daemon.title)}
       description={t(($) => $.desktop.daemon.description)}
     >

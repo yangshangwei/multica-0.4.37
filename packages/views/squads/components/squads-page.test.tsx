@@ -7,6 +7,13 @@ import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { renderWithI18n } from "../../test/i18n";
 import { SquadsPage } from "./squads-page";
 
+// Shared help tests own the reader lifecycle. Here the saved directory owns
+// selecting the squad topic and forwarding the existing docs destination.
+vi.mock("../../help/page-guide-entry", () => ({
+  PageGuideEntry: ({ context }: { context: { id: string; docsHref?: string } }) =>
+    <button type="button" aria-label={`Introduction: ${context.id}`} data-docs-href={context.docsHref} />,
+}));
+
 const mocks = vi.hoisted(() => ({
   workspace: { id: "ws-1", slug: "acme" },
   squads: [] as Squad[],
@@ -186,7 +193,8 @@ describe("SquadsPage discovery and management", () => {
     renderPage();
 
     expect(screen.getByText("Give work to a squad and let the leader coordinate each role.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Learn more →" })).toHaveAttribute("href", "/acme/docs/squads");
+    expect(screen.getByRole("button", { name: "Introduction: squads" })).toHaveAttribute("data-docs-href", "/acme/docs/squads");
+    expect(screen.queryByRole("link", { name: "Learn more →" })).not.toBeInTheDocument();
   });
 
   it("provides a native squad link and only navigates once for keyboard and pointer activation", async () => {
