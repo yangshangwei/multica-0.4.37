@@ -1,7 +1,6 @@
 import { focusManager, onlineManager, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { collaborationKeys, isCollaborationScopeCurrent, protectCollaborationRead, type CollaborationScope } from "./access";
-import { KnowledgeProjectionPolicy, knowledgeProjectionExpired, type KnowledgeProjectionBoundary } from "./knowledge-lease";
-import type { CollaborationKnowledgeProjection } from "./knowledge-schema";
+import { KnowledgeProjectionPolicy, knowledgeProjectionExpired, type KnowledgeProjectionBoundary, type KnowledgeLeaseFields } from "./knowledge-lease";
 
 export interface AuthorizedKnowledgeProjection<T> { value: T; boundary: KnowledgeProjectionBoundary }
 interface ProjectionState {
@@ -48,7 +47,7 @@ export function expireKnowledgeProjections(client: QueryClient, scope: Collabora
   });
 }
 
-export async function readKnowledgeProjection<T extends CollaborationKnowledgeProjection>(
+export async function readKnowledgeProjection<T extends KnowledgeLeaseFields>(
   client: QueryClient, scope: CollaborationScope, groupKey: QueryKey, queryKey: QueryKey,
   request: () => Promise<T | null>, parent?: KnowledgeProjectionBoundary, issueId: string | null = null,
 ): Promise<AuthorizedKnowledgeProjection<T>> {

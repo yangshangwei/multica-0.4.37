@@ -15,8 +15,8 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
   await fixture.creator.authenticate(page);
   await page.goto(fixture.path);
   const panel = page.locator("#memory");
-  await expect(panel.getByRole("heading", { name: "Shared context", exact: true })).toBeVisible();
-  await expect(panel).toContainText("No shared context yet.");
+  await expect(panel.getByRole("heading", { name: "Handoff notes", exact: true })).toBeVisible();
+  await expect(panel).toContainText("No handoff notes yet.");
   expect(await fixture.read()).toMatchObject({ version: "0", content: "", bytes: 0 });
   const firstContent = "Decision A: retain the shared handoff document.";
   await saveMemoryInUI(page, firstContent, "0");
@@ -33,8 +33,8 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
     await otherPanel.getByRole("button", { name: "Version history", exact: true }).click();
     await expect(otherPanel.getByRole("button", { name: /^Purge v/ })).toHaveCount(0);
     const draft = "Creator draft must survive another participant's update.";
-    await panel.getByRole("button", { name: "Edit shared context", exact: true }).click();
-    await panel.getByLabel("Shared context (Markdown)", { exact: true }).fill(draft);
+    await panel.getByRole("button", { name: /^(?:Add|Edit) handoff notes$/ }).click();
+    await panel.getByLabel("Handoff notes (Markdown)", { exact: true }).fill(draft);
     const hold = new Promise<void>(resolve => { releaseOriginal = resolve; });
     let intercepted = false;
     await page.route(`**${fixture.root}/memory`, async route => {
@@ -44,7 +44,7 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
       await route.continue();
     });
     const staleResponse = page.waitForResponse(response => new URL(response.url()).pathname === `${fixture.root}/memory` && response.request().method() === "PUT");
-    await panel.getByRole("button", { name: "Save shared context", exact: true }).click();
+    await panel.getByRole("button", { name: "Save handoff notes", exact: true }).click();
     const secondContent = "Decision B: the next owner must merge with decision A.";
     await saveMemoryInUI(participant, secondContent, "1");
     releaseOriginal();
@@ -52,19 +52,19 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
     await page.unroute(`**${fixture.root}/memory`);
     expect(refused.status()).toBe(409);
     expect(refused.request().postDataJSON()).toEqual({ expected_version: "1", content: draft });
-    await expect(panel.getByLabel("Shared context (Markdown)", { exact: true })).toHaveValue(draft);
-    await expect(panel.getByText(/Someone updated the shared context after you started/)).toBeVisible();
+    await expect(panel.getByLabel("Handoff notes (Markdown)", { exact: true })).toHaveValue(draft);
+    await expect(panel.getByText(/Someone updated the handoff notes after you started/)).toBeVisible();
     await panel.getByRole("button", { name: "Use current version", exact: true }).click();
-    await expect(panel.getByLabel("Shared context (Markdown)", { exact: true })).toHaveValue(draft);
+    await expect(panel.getByLabel("Handoff notes (Markdown)", { exact: true })).toHaveValue(draft);
     const merged = `${secondContent}\n\n${draft}`;
-    await panel.getByLabel("Shared context (Markdown)", { exact: true }).fill(merged);
+    await panel.getByLabel("Handoff notes (Markdown)", { exact: true }).fill(merged);
     const mergedResponse = page.waitForResponse(response => new URL(response.url()).pathname === `${fixture.root}/memory` && response.request().method() === "PUT");
-    await panel.getByRole("button", { name: "Save shared context", exact: true }).click();
+    await panel.getByRole("button", { name: "Save handoff notes", exact: true }).click();
     const accepted = await mergedResponse;
     expect(accepted.status()).toBe(200);
     expect(accepted.request().postDataJSON()).toEqual({ expected_version: "2", content: merged });
     expect(accepted.request().headers()["idempotency-key"]).not.toBe(refused.request().headers()["idempotency-key"]);
-    await expect(panel.getByLabel("Shared context (Markdown)", { exact: true })).toHaveCount(0);
+    await expect(panel.getByLabel("Handoff notes (Markdown)", { exact: true })).toHaveCount(0);
     await expect(otherPanel.getByText("Creator draft must survive another participant's update.", { exact: false })).toBeVisible();
     await panel.getByRole("button", { name: "Version history", exact: true }).click();
     await panel.getByRole("button", { name: "Restore v1", exact: true }).click();
@@ -78,7 +78,7 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
     // The current external handler delivers through the UI before the creator
     // accepts the exact result; shared-context writes alone are not delivery.
     await participant.keyboard.press("Escape");
-    await expect(participant.getByRole("dialog", { name: "Shared context", exact: true })).toBeHidden();
+    await expect(participant.getByRole("dialog", { name: "Handoff notes", exact: true })).toBeHidden();
     await participant.getByRole("button", { name: "Submit result", exact: true }).click();
     const delivery = participant.getByRole("form", { name: "Submit result", exact: true });
     const resultText = "The shared context has been reviewed and restored.";
@@ -97,9 +97,9 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
     expect(await submissionResponse.json()).toMatchObject({ code: "acceptance_submitted", delivery_confirmation: { submission_id: submission.id, attachment_ids: [] } });
     await expect(delivery).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("dialog", { name: "Shared context", exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Handoff notes", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Shared context", exact: true })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Handoff notes", exact: true })).toBeHidden();
     await page.getByRole("button", { name: "Accept and complete", exact: true }).click();
     const completion = page.getByRole("form", { name: "Accept and complete", exact: true });
     await expect(completion.locator(`[data-submission-id="${submission.id}"]`)).toHaveCount(1);
@@ -114,16 +114,16 @@ test("shared context keeps concurrent edits, restores versions, and permits hist
     expect(await fixture.creator.client.requestJSON<CollaborationIssue>(fixture.root)).toMatchObject({ status_category: "done", handler: { user_id: fixture.creator.id },
       delivery: { current: null, latest: { id: submission.id, decision: { kind: "accepted", submission_id: submission.id, actor_user_id: fixture.creator.id } } } });
     // Completion keeps the explicitly dismissed resource drawer closed.
-    await expect(page.getByRole("dialog", { name: "Shared context", exact: true })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Handoff notes", exact: true })).toBeHidden();
     await revealCollaborationDisclosure(page, "More actions");
     await expect(page.getByRole("button", { name: "Reopen issue", exact: true }).or(page.getByRole("menuitem", { name: "Reopen issue", exact: true }))).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await page.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Shared context", exact: true }).click();
+    await page.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Handoff notes", exact: true }).click();
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Edit shared context", exact: true })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: /^(?:Add|Edit) handoff notes$/ })).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /^Restore v/ })).toHaveCount(0);
-    await expect(panel).toContainText("This issue is closed, so its shared context is read-only.");
+    await expect(panel).toContainText("This issue is closed, so its handoff notes are read-only.");
     await panel.getByRole("button", { name: "Version history", exact: true }).click();
     await expect(panel.getByRole("button", { name: /^Restore v/ })).toHaveCount(0);
     await panel.getByRole("button", { name: "Purge v2", exact: true }).click();
@@ -158,9 +158,9 @@ test("shared context recovers a lost save response with its original request aft
   await fixture.creator.authenticate(page);
   await page.goto(fixture.path);
   const panel = page.locator("#memory");
-  await panel.getByRole("button", { name: "Edit shared context", exact: true }).click();
+  await panel.getByRole("button", { name: /^(?:Add|Edit) handoff notes$/ }).click();
   const content = "Keep this exact write and request identity through an uncertain response.";
-  await panel.getByLabel("Shared context (Markdown)", { exact: true }).fill(content);
+  await panel.getByLabel("Handoff notes (Markdown)", { exact: true }).fill(content);
   let writes = 0;
   let key = "";
   let committed = false;
@@ -177,7 +177,7 @@ test("shared context recovers a lost save response with its original request aft
       await route.abort("failed");
     } finally { await response.dispose(); }
   });
-  await panel.getByRole("button", { name: "Save shared context", exact: true }).click();
+  await panel.getByRole("button", { name: "Save handoff notes", exact: true }).click();
   await expect.poll(() => committed).toBe(true);
   await expect(panel.getByRole("button", { name: "Retry original request", exact: true })).toBeVisible();
   expect(key).not.toBe("");

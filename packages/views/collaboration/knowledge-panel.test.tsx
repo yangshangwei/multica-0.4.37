@@ -81,6 +81,40 @@ function receipt(requestId: string, action: CollaborationKnowledgeReceipt["actio
     state: action === "approve" ? "approved" : action === "reject" ? "rejected" : action === "withdraw" ? "withdrawn" : "pending", target_knowledge_revision: "1" };
 }
 
+it("filters only the current authorized page and keeps proposal drafts mounted", async () => {
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" }));
+  const summaryInput = screen.getByRole("textbox", { name: "Summary" });
+  fireEvent.change(summaryInput, { target: { value: "Draft survives filters" } });
+  await userEvent.click(screen.getByRole("button", { name: "Adopted" }));
+  expect(screen.queryByRole("button", { name: /PRIVATE SUMMARY/ })).not.toBeInTheDocument();
+  expect(screen.getByText("Filters apply to the currently loaded page." )).toBeVisible();
+  expect(summaryInput).toHaveValue("Draft survives filters");
+  await userEvent.click(screen.getByRole("button", { name: "Awaiting confirmation" }));
+  expect(screen.getByRole("button", { name: /PRIVATE SUMMARY/ })).toBeVisible();
+});
+
+it("defaults a new learning to the lawful source project and ordinary issues only", async () => {
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" }));
+  expect(screen.getByRole("combobox", { name: "Destination" })).toHaveTextContent("Lawful current project");
+  expect(screen.getByRole("checkbox", { name: "Issues" })).toBeChecked();
+  expect(screen.queryByRole("checkbox", { name: /collaboration/i })).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Chats" })).not.toBeChecked();
+});
+
+it("requires explicit active applicability when revising a legacy collaboration-only candidate", async () => {
+  if (candidate.availability !== "available") throw new Error("Available fixture required");
+  candidate = { ...candidate, applicability: { surfaces: ["collaboration"] } };
+  const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
+  mount(); await openReview(); await userEvent.click(screen.getByRole("button", { name: "Propose correction" })); await fillProposal();
+  expect(screen.getByRole("checkbox", { name: "Issues" })).not.toBeChecked();
+  expect(screen.getByText(/Explicitly choose an active surface/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Submit candidate" })); expect(send).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("checkbox", { name: "Issues" }));
+  await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
+  await waitFor(() => expect(send).toHaveBeenCalledOnce());
+  expect(send.mock.calls[0]![1].applicability.surfaces).toEqual(["issue"]);
+});
+
 it("shows system adoption and paused usage and reuses the exact delivery source in a human correction", async () => {
   knowledgeVersion = 2;
   const source = { kind: "delivery" as const, issue_id: issue.id, submission_id: commentId,
@@ -156,7 +190,7 @@ it("reloads the list and opens a newly submitted candidate for confirmation", as
     return { ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id };
   });
   mount(); await openReview();
-  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  await userEvent.click(screen.getByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await screen.findByText("Candidate proposed. It is not active until approved.");
   await screen.findByRole("button", { name: /Human conclusion/ });
@@ -194,7 +228,7 @@ it("requires keyboard confirmation of the displayed version and awaits the exact
   const send = vi.spyOn(api, "approveCollaborationKnowledge").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
   mount(); await openReview();
   const button = screen.getByRole("button", { name: "Approve exact version" }); expect(button).toBeDisabled();
-  expect(screen.getByRole("link", { name: /Shared context.*Version 7/ })).toHaveAttribute("href", expect.stringContaining("#memory-v7"));
+  expect(screen.getByRole("link", { name: /Handoff notes.*Version 7/ })).toHaveAttribute("href", expect.stringContaining("#memory-v7"));
   screen.getByRole("checkbox", { name: /I reviewed this exact version/ }).focus(); await userEvent.keyboard(" ");
   expect(button).toBeEnabled(); await userEvent.click(button);
   await waitFor(() => expect(send).toHaveBeenCalledOnce()); expect(screen.queryByText("Decision recorded.")).not.toBeInTheDocument();
@@ -496,10 +530,10 @@ async function fillProposal() {
 }
 
 async function openOtherDestination() {
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("combobox", { name: "Destination" }));
   await userEvent.click(await screen.findByRole("option", { name: "Another visible destination" }));
-  return screen.getByRole("form", { name: "Propose knowledge" });
+  return screen.getByRole("form", { name: "Capture a learning" });
 }
 
 it("announces workspace loading and permits local retry to an empty catalog while preserving the proposal", async () => {
@@ -578,7 +612,7 @@ it("does not submit a removed destination after resolving sources or silently re
 it("lets an external handler propose from comments to the lawful current project without a private catalog", async () => {
   const workspaces = vi.spyOn(api, "listWorkspaces"); const projects = vi.spyOn(api, "listProjects");
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("combobox", { name: "Destination" }));
   await userEvent.click(await screen.findByRole("option", { name: "Source project: Lawful current project" }));
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
@@ -619,7 +653,7 @@ it("allows only content-free target withdrawal and shows a known refusal as a re
 it("keeps unsupported knowledge separate from the surrounding collaboration and reports truncated history", async () => {
   vi.mocked(api.getCollaborationKnowledgeCandidates).mockResolvedValueOnce(null);
   mount(); await screen.findByText("Knowledge is unavailable on this server. Existing context is unchanged.");
-  expect(screen.getByRole("heading", { name: "Knowledge candidates" })).toBeInTheDocument(); expect(screen.queryByText(/No candidates yet/)).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Task learnings" })).toBeInTheDocument(); expect(screen.queryByText(/No candidates yet/)).not.toBeInTheDocument();
   historyTruncated = true; await userEvent.click(screen.getByRole("button", { name: "Refresh" })); await openReview();
   await userEvent.click(screen.getByText("Version history"));
   expect(screen.getByText(/Only 50 versions are shown/)).toBeInTheDocument();
@@ -654,7 +688,7 @@ it("preserves historical run sources in existing knowledge without reopening exe
     sources: [{ kind: "run_record", issue_id: issue.id, run_id: runId, record_id: "result:1", sha256: "a".repeat(64) }] };
   mount(); await openReview();
   expect(screen.getByText(/result:1/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" }));
+  await userEvent.click(screen.getByRole("button", { name: "Capture a learning" }));
   await userEvent.click(screen.getByRole("combobox", { name: "Sources" }));
   expect(screen.queryByRole("option", { name: "Run record" })).not.toBeInTheDocument();
 });
@@ -677,7 +711,7 @@ it("keeps a selected source project pinned and requires a new selection if the r
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
   const view = (current: typeof issue) => <QueryClientProvider client={client}><CollaborationKnowledgePanel scope={scope} issue={current} /></QueryClientProvider>;
   const mounted = renderWithI18n(view(issue));
-  await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("combobox", { name: "Destination" }));
   await userEvent.click(await screen.findByRole("option", { name: "Source project: Lawful current project" }));
   const nextProject = { id: "00000000-0000-4000-8000-000000000097", name: "Changed project" };
@@ -695,7 +729,7 @@ it("keeps a selected source project pinned and requires a new selection if the r
 it("unlocks a definitively rejected first proposal for editing and a new explicit request", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockRejectedValueOnce(new ApiError("invalid", 400, "Bad Request", { code: "invalid_knowledge_request", error: "invalid" }))
     .mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Summary" })).toBeEnabled());
   expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
@@ -710,7 +744,7 @@ it("unlocks a definitively rejected first proposal for editing and a new explici
 it("keeps a prior lost proposal locked to its original identity after a later rejection and not-found recovery", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockRejectedValueOnce(new TypeError("Lost response"))
     .mockRejectedValue(new ApiError("invalid", 400, "Bad Request", { code: "invalid_knowledge_request", error: "invalid" }));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await userEvent.click(await screen.findByRole("button", { name: "Retry same request" }));
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
@@ -734,7 +768,7 @@ it("shows known success when receipt cleanup fails instead of calling the write 
 
 it("unlocks the human draft after storage fails before POST", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge");
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("storage full"); });
   try {
     await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
@@ -747,13 +781,13 @@ it("unlocks the human draft after storage fails before POST", async () => {
 // M5: only this panel's own in-memory intent closes its proposal form; ownership never comes from a render-time closure.
 it("checking the panel's own lost proposal closes its locked form without another POST", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockRejectedValue(new TypeError("Lost response"));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await screen.findByRole("button", { name: "Retry same request" });
   const lost = send.mock.calls[0]![1];
   vi.mocked(api.getCollaborationKnowledgeOperation).mockResolvedValue({ ...receipt(lost.request_id, "propose"), candidate_id: lost.candidate_id });
   await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
-  await waitFor(() => expect(screen.queryByRole("form", { name: "Propose knowledge" })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Capture a learning" })).not.toBeInTheDocument());
   expect(send).toHaveBeenCalledOnce();
 });
 
@@ -761,7 +795,7 @@ it("a review decision leaves an open proposal draft intact and only the panel's 
   vi.spyOn(api, "approveCollaborationKnowledge").mockImplementation(async (_id, input) => receipt(input.request_id, "approve"));
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
   mount(); await openReview();
-  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  await userEvent.click(screen.getByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("checkbox", { name: /I reviewed/ }));
   await userEvent.click(screen.getByRole("button", { name: "Approve exact version" }));
   await screen.findByText("Decision recorded.");
@@ -770,13 +804,13 @@ it("a review decision leaves an open proposal draft intact and only the panel's 
   await screen.findByRole("button", { name: /PRIVATE SUMMARY/ });
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await waitFor(() => expect(send).toHaveBeenCalledOnce());
-  await waitFor(() => expect(screen.queryByRole("form", { name: "Propose knowledge" })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("form", { name: "Capture a learning" })).not.toBeInTheDocument());
   await waitFor(() => expect(api.getCollaborationKnowledgeCandidate).toHaveBeenCalledWith(send.mock.calls[0]![1].candidate_id, expect.anything()));
 });
 
 it("recovering an older stored proposal while hidden keeps the new draft without reading or focusing the recovered candidate", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockRejectedValue(new TypeError("Lost response"));
-  const mounted = mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  const mounted = mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await screen.findByRole("button", { name: "Retry same request" }); const lost = send.mock.calls[0]![1];
   mounted.unmount();
@@ -784,7 +818,7 @@ it("recovering an older stored proposal while hidden keeps the new draft without
   vi.mocked(api.getCollaborationKnowledgeCandidates).mockImplementation(async () => parseCollaborationKnowledgeCandidates({ ...lease(), issue_id: issue.id,
     items: [summary(), { ...summary(), candidate_id: lost.candidate_id, summary: "Recovered proposal" }], next_cursor: null, capabilities: { can_propose: true } }));
   const remounted = renderWithI18n(visibilityView(true)); await screen.findByRole("button", { name: /Recovered proposal/ });
-  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" }));
+  await userEvent.click(screen.getByRole("button", { name: "Capture a learning" }));
   const summaryInput = screen.getByRole("textbox", { name: "Summary" });
   fireEvent.change(summaryInput, { target: { value: "Fresh draft" } });
   let finish!: () => void;
@@ -818,8 +852,8 @@ it("recovering a request from the same source opens it even when it is outside t
   mounted.unmount();
   vi.mocked(api.getCollaborationKnowledgeCandidates).mockImplementation(async () => parseCollaborationKnowledgeCandidates({ ...lease(), issue_id: issue.id,
     items: [], next_cursor: null, capabilities: { can_propose: true } }));
-  mount(); await screen.findByRole("button", { name: "Propose knowledge" });
-  await userEvent.click(screen.getByRole("button", { name: "Propose knowledge" }));
+  mount(); await screen.findByRole("button", { name: "Capture a learning" });
+  await userEvent.click(screen.getByRole("button", { name: "Capture a learning" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Summary" }), { target: { value: "Fresh draft" } });
   vi.mocked(api.getCollaborationKnowledgeOperation).mockResolvedValue(receipt(key, "approve"));
   await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
@@ -885,7 +919,7 @@ it("lets a human remove a stored identity only after a check finds no result, wi
 const sourceChangedText = "A selected source is unavailable. Review the selection and try again.";
 it("reports a selected source that disappears as source-changed and preserves the draft", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge");
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   vi.mocked(api.getCollaborationComment).mockResolvedValueOnce(null);
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await screen.findByText(sourceChangedText);
@@ -895,7 +929,7 @@ it("reports a selected source that disappears as source-changed and preserves th
 
 it("reports lost authority at intent preparation as proposal-unavailable and preserves the draft", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge");
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   vi.spyOn(collaboration, "prepareKnowledgeProposal").mockImplementationOnce(() => { throw new collaboration.CollaborationUnavailableError(); });
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
   await screen.findByText("Proposing knowledge is not available right now. Your draft is kept.");
@@ -913,7 +947,7 @@ function holdSourceList(page: () => ReturnType<typeof sourcePage>) {
 
 it("submit waits for a refreshing source list instead of reporting a changed source", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   const releaseList = holdSourceList(sourcePage);
   await waitFor(() => expect(screen.queryByRole("button", { name: /PRIVATE SUMMARY/ })).not.toBeInTheDocument());
   const digest = vi.spyOn(crypto.subtle, "digest");
@@ -928,7 +962,7 @@ it("submit waits for a refreshing source list instead of reporting a changed sou
 
 it("reports local validation failure as invalid input, not as an unavailable source", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge");
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   // The click-time precheck accepts NUL; only the schema inside prepareKnowledgeProposal rejects it.
   fireEvent.change(screen.getByRole("textbox", { name: "Summary" }), { target: { value: `Human${String.fromCharCode(0)}conclusion` } });
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
@@ -938,7 +972,7 @@ it("reports local validation failure as invalid input, not as an unavailable sou
 
 it("fails closed with a proposal-unavailable notice when the refreshed list withdraws the grant", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge");
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   const releaseList = holdSourceList(() => parseCollaborationKnowledgeCandidates({ ...lease(), issue_id: issue.id, items: [summary()], next_cursor: null, capabilities: { can_propose: false } }));
   await waitFor(() => expect(screen.queryByRole("button", { name: /PRIVATE SUMMARY/ })).not.toBeInTheDocument());
   await userEvent.click(screen.getByRole("button", { name: "Submit candidate" }));
@@ -954,7 +988,7 @@ const utf8 = (count: number) => "知".repeat(Math.floor(count / 3)) + "a".repeat
 
 it("attributes over-byte summary, conclusion and evidence to the field instead of a source failure", async () => {
   const send = vi.spyOn(api, "proposeCollaborationKnowledge").mockImplementation(async (_issue, input) => ({ ...receipt(input.request_id, "propose"), candidate_id: input.candidate_id }));
-  mount(); await userEvent.click(await screen.findByRole("button", { name: "Propose knowledge" })); await fillProposal();
+  mount(); await userEvent.click(await screen.findByRole("button", { name: "Capture a learning" })); await fillProposal();
   const digest = vi.spyOn(crypto.subtle, "digest");
   const submit = screen.getByRole("button", { name: "Submit candidate" });
   for (const [name, max, used] of [["Summary", 2048, 2100], ["Conclusion (Markdown)", 65_536, 65_538], ["Evidence note (optional)", 2048, 2049]] as const) {
@@ -969,7 +1003,7 @@ it("attributes over-byte summary, conclusion and evidence to the field instead o
     expect(field).not.toHaveAttribute("aria-invalid", "true");
   }
   fireEvent.change(screen.getByRole("textbox", { name: "Summary" }), { target: { value: utf8(2049) } });
-  fireEvent.submit(screen.getByRole("form", { name: "Propose knowledge" }));
+  fireEvent.submit(screen.getByRole("form", { name: "Capture a learning" }));
   await new Promise((resolve) => setTimeout(resolve, 50));
   // Blocked before source resolution: no hash, no request, no source-unavailable blame.
   expect(digest).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled(); expect(screen.queryByText(sourceChangedText)).not.toBeInTheDocument();

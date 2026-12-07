@@ -14,7 +14,7 @@ export const knowledgeSourceSelectionKey = (source: KnowledgeSourceSelection) =>
   : source.kind === "comment" ? `comment:${source.comment_id}:${source.version}`
     : source.kind === "delivery" ? `delivery:${source.candidate_id}:${source.submission_id}:${source.accepted_event_seq}` : `run_record:${source.run_id}:${source.record_id}`;
 
-async function sourceText(source: Exclude<KnowledgeSourceSelection, { kind: "delivery" }>, signal: AbortSignal): Promise<string> {
+export async function readKnowledgeSourceText(source: Exclude<KnowledgeSourceSelection, { kind: "delivery" }>, signal: AbortSignal): Promise<string> {
   const api = getApi();
   if (source.kind === "memory") {
     const value = await api.getCollaborationMemoryVersion(source.issue_id, source.version, { signal });
@@ -75,7 +75,7 @@ export async function buildKnowledgeSources(client: QueryClient, scope: Collabor
         readSignal.throwIfAborted();
         return reference;
       }
-      const content = await sourceText(source, readSignal);
+      const content = await readKnowledgeSourceText(source, readSignal);
       const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
       readSignal.throwIfAborted();
       const sha256 = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");

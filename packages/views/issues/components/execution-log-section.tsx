@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskKnowledgePanel } from "./task-knowledge-panel";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Loader2, RotateCcw, Square } from "lucide-react";
@@ -56,6 +57,7 @@ import { useStatusLabel, useTriggerText } from "./task-run-labels";
 
 interface ExecutionLogSectionProps {
   issueId: string;
+  workspaceId?: string;
   /** Shown in the usage dialog's subtitle so the panel names what it totals. */
   identifier?: string;
 }
@@ -69,7 +71,7 @@ const PAST_STATUS_RANK: Record<string, number> = {
   completed: 2,
 };
 
-export function ExecutionLogSection({ issueId, identifier }: ExecutionLogSectionProps) {
+export function ExecutionLogSection({ issueId, identifier, workspaceId }: ExecutionLogSectionProps) {
   const { t } = useT("issues");
   const [open, setOpen] = useState(true);
   const [showPast, setShowPast] = useState(false);
@@ -170,7 +172,7 @@ export function ExecutionLogSection({ issueId, identifier }: ExecutionLogSection
       {open && (
         <div className="space-y-0.5 pl-2">
           {activeTasks.map((task) => (
-            <ActiveTaskRow key={task.id} task={task} issueId={issueId} />
+            <ActiveTaskRow key={task.id} task={task} issueId={issueId} workspaceId={workspaceId} />
           ))}
 
           {pastTasks.length > 0 && (
@@ -195,7 +197,7 @@ export function ExecutionLogSection({ issueId, identifier }: ExecutionLogSection
               {showPast && (
                 <div className="mt-0.5 space-y-0.5">
                   {pastTasks.map((task) => (
-                    <PastRow key={task.id} task={task} issueId={issueId} />
+                    <PastRow key={task.id} task={task} issueId={issueId} workspaceId={workspaceId} />
                   ))}
                 </div>
               )}
@@ -308,10 +310,12 @@ export function ActiveTaskRow({
   task,
   issueId,
   onTranscriptOpenChange,
+  workspaceId,
 }: {
   task: AgentTask;
   issueId: string;
   onTranscriptOpenChange?: (open: boolean) => void;
+  workspaceId?: string;
 }) {
   const { t } = useT("issues");
   const [cancelling, setCancelling] = useState(false);
@@ -382,6 +386,7 @@ export function ActiveTaskRow({
         {showTranscript && (
           <TranscriptButton
             task={task}
+            headerSlot={workspaceId ? <TaskKnowledgePanel workspaceId={workspaceId} issueId={issueId} taskId={task.id} /> : undefined}
             agentName=""
             isLive={task.status === "running"}
             title={t(($) => $.execution_log.transcript_tooltip)}
@@ -425,7 +430,7 @@ export function ActiveTaskRow({
 
 // ─── Past row ──────────────────────────────────────────────────────────────
 
-function PastRow({ task, issueId }: { task: AgentTask; issueId: string }) {
+function PastRow({ task, issueId, workspaceId }: { task: AgentTask; issueId: string; workspaceId?: string }) {
   const { t } = useT("issues");
   const { t: tAgents } = useT("agents");
   const timeAgo = useTimeAgo();
@@ -519,7 +524,7 @@ function PastRow({ task, issueId }: { task: AgentTask; issueId: string }) {
         )}
       </RowStatus>
       <RowActions>
-        <TranscriptButton task={task} agentName="" title={t(($) => $.execution_log.transcript_tooltip)} />
+        <TranscriptButton task={task} headerSlot={workspaceId ? <TaskKnowledgePanel workspaceId={workspaceId} issueId={issueId} taskId={task.id} /> : undefined} agentName="" title={t(($) => $.execution_log.transcript_tooltip)} />
         {canRetry && (
           <Tooltip>
             <TooltipTrigger

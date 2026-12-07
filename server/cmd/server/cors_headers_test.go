@@ -35,6 +35,21 @@ func TestCORSKnowledgeVersionNegotiation(t *testing.T) {
 	}
 }
 
+func TestCORSPersonalWorkInputsNegotiation(t *testing.T) {
+	const origin = "https://app.example.test"
+	const header = "X-Multica-Personal-Work-Inputs-Version"
+	server := cors.Handler(cors.Options{
+		AllowedOrigins: []string{origin}, AllowedMethods: []string{"POST"},
+		AllowedHeaders: corsAllowedHeaders, AllowCredentials: true,
+	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	request := testutil.WithHeaders(testutil.JSONRequest("OPTIONS", "/api/collaboration/issues/issue/my-work-issue", nil),
+		"Origin", origin, "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", header)
+	response := testutil.Call(t, server.ServeHTTP, request).Want(http.StatusOK)
+	if !strings.Contains(strings.ToLower(response.Header().Get("Access-Control-Allow-Headers")), strings.ToLower(header)) {
+		t.Fatal("browser personal-work inputs preflight was rejected")
+	}
+}
+
 // The app advertises its capabilities on the cancel request (#5219). Browsers
 // preflight a custom request header, so an entry missing from AllowedHeaders is
 // not a degraded feature — it is a failed request: the cancel never reaches the

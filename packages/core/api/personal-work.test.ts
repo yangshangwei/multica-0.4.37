@@ -2,13 +2,56 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "./client";
 import { collaborationIssueFixture } from "../collaboration/test-fixtures";
-import { PersonalWorkCreationInputSchema, PersonalWorkSourceSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
+import { PersonalWorkCreationInputSchema, PersonalWorkInputsCreationInputSchema, PersonalWorkSourceSchema, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const input: PersonalWorkCreationInput = { request_id: id(5), target_workspace_id: id(3), agent_id: id(6), title: "Confirmed", description: "Selected text", status: "backlog", priority: "none", allow_duplicate: false,
   expected_collaboration_revision: "1", expected_lifecycle_epoch: "1", expected_participant_epoch: "1", expected_account_epoch: "1" };
 const available = { personal_work_issue_version: 1, state: "available", request_id: id(5), work_issue: { id: id(4), workspace_id: id(3), workspace_slug: "development", identifier: "DEV-142", title: "Confirmed" } };
 afterEach(() => vi.unstubAllGlobals());
+
+const expandedInput = { ...input, project_id: id(8), source_refs: [{ kind: "memory" as const, version: "7", sha256: "a".repeat(64) }] };
+const sealed = { personal_work_issue_version: 1, personal_work_inputs_version: 1, state: "create", request_id: input.request_id, code: "source_unavailable",
+  inputs_receipt: { version: 1, issue_id: id(1), request_id: input.request_id, outcome: "refused", code: "source_unavailable" } };
+it("negotiates the independent inputs header and keeps the v1 body strict", async () => {
+  expect(PersonalWorkCreationInputSchema.safeParse(expandedInput).success).toBe(false);
+  expect(PersonalWorkInputsCreationInputSchema.safeParse(expandedInput).success).toBe(true);
+  const result = { ...available, personal_work_inputs_version: 1, work_issue: { ...available.work_issue, project_id: id(8) },
+    inputs_receipt: { ...sealed.inputs_receipt, outcome: "created", code: "work_issue_created" } };
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ ...collaborationIssueFixture, personal_work_issue_version: 1, personal_work_inputs_version: 1 }))
+    .mockResolvedValueOnce(json({ human_delivery_version: 1 })).mockResolvedValueOnce(json(result, 201)); vi.stubGlobal("fetch", fetcher);
+  expect(await new ApiClient("https://server.example").createPersonalWorkIssue(id(1), expandedInput, 1)).toEqual(result);
+  const init = fetcher.mock.calls.at(-1)?.[1];
+  expect(new Headers(init.headers).get("X-Multica-Personal-Work-Inputs-Version")).toBe("1");
+  expect(JSON.parse(init.body)).toEqual(expandedInput);
+});
+it("never downgrades selected inputs on an old server", async () => {
+  const fetcher = vi.fn().mockResolvedValue(json({ ...collaborationIssueFixture, personal_work_issue_version: 1 })); vi.stubGlobal("fetch", fetcher);
+  await expect(new ApiClient("https://server.example").createPersonalWorkIssue(id(1), expandedInput, 1)).rejects.toMatchObject({ body: { code: "personal_work_inputs_upgrade_required" } });
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+it("recovers a sealed refusal through GET while ordinary create remains unknown", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(json(sealed)).mockResolvedValueOnce(json({ personal_work_issue_version: 1, state: "create" })); vi.stubGlobal("fetch", fetcher);
+  const api = new ApiClient("https://server.example");
+  expect(await api.getPersonalWorkCreation(id(1), input.request_id)).toEqual(sealed);
+  expect(await api.getPersonalWorkCreation(id(1), input.request_id)).toBeNull();
+  expect(fetcher.mock.calls.every(([, init]) => (init.method ?? "GET") === "GET")).toBe(true);
+});
+it.each([
+  { ...sealed, inputs_receipt: { ...sealed.inputs_receipt, issue_id: id(9) } },
+  { ...sealed, inputs_receipt: { ...sealed.inputs_receipt, request_id: id(9) } },
+  { ...sealed, inputs_receipt: { ...sealed.inputs_receipt, code: "future_refusal" } },
+  { ...sealed, code: "project_unavailable" },
+])("rejects a mismatched or unknown sealed recovery", async (value) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(value)));
+  expect(await new ApiClient("https://server.example").getPersonalWorkCreation(id(1), input.request_id)).toBeNull();
+});
+it("does not treat an HTTP 202 with a plausible created receipt as committed", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ ...collaborationIssueFixture, personal_work_issue_version: 1, personal_work_inputs_version: 1 }))
+    .mockResolvedValueOnce(json({ human_delivery_version: 1 })).mockResolvedValueOnce(json({ ...available, personal_work_inputs_version: 1,
+      inputs_receipt: { ...sealed.inputs_receipt, outcome: "created", code: "work_issue_created" } }, 202)); vi.stubGlobal("fetch", fetcher);
+  await expect(new ApiClient("https://server.example").createPersonalWorkIssue(id(1), expandedInput, 1)).resolves.toBeNull();
+});
 
 it("accepts an authorized empty reverse lookup as a valid null response", async () => {
   expect(PersonalWorkSourceSchema.safeParse(null).success).toBe(true);

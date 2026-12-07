@@ -22,11 +22,11 @@ credentials cannot fall back to ordinary execution or human credentials.
 Before working on a converted issue, read [Conversion](references/collaboration-workflow.md#conversion): a human can dispatch the same ordinary or triage issue as collaboration; the dispatcher owns acceptance while original authorship remains. Recheck current classification before ordinary writes or execution.
 
 For a person's associated development issue, use ordinary issue commands; the person selects and submits results.
-Read [Personal development](references/collaboration-workflow.md#personal-development) before treating the private association as permission to read or deliver elsewhere.
+Read [Personal development](references/collaboration-workflow.md#personal-development) before copying selected handoff materials, choosing a target project, recovering a creation request or treating the private association as permission to read or deliver elsewhere.
 
 Project acceptance may trigger independent server-side knowledge adoption. Read
 [Managed knowledge](references/collaboration-workflow.md#managed-knowledge) for
-source authority, historical manual exclusion and reopen validity.
+source authority, historical manual exclusion, reopen validity and the limits of execution preparation evidence.
 
 ## Triage admission precedes formal issue work
 

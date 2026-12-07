@@ -18,7 +18,7 @@ const issue = parseCollaborationIssue(collaborationIssueFixture)!;
 const commentId = "00000000-0000-4000-8000-000000000098";
 const author = { kind: "member", member: issue.creator, agent: null, resource_owner: null };
 const sourceKinds = [
-  { kind: "memory", label: "Shared context", source: /Shared context.*Version 7/ },
+  { kind: "memory", label: "Handoff notes", source: /Handoff notes.*Version 7/ },
   { kind: "comment", label: "Comment", source: /Readable source comment/ },
   { kind: "delivery", label: "Delivery", source: /Delivery/ },
 ] as const;

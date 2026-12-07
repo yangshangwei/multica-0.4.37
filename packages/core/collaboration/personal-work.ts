@@ -4,7 +4,7 @@ import { ApiError, getApi } from "../api";
 import type { StorageAdapter } from "../types/storage";
 import { collaborationAccessEpoch, collaborationKeys, CollaborationUnavailableError, isCollaborationScopeCurrent, type CollaborationScope } from "./access";
 import type { CollaborationIssue } from "./schema";
-import type { PersonalWorkCreationInput } from "./personal-work-schema";
+import { validatePersonalWorkInputsResult, type PersonalWorkCreationInput, type PersonalWorkInputsCreationInput, type PersonalWorkIssue } from "./personal-work-schema";
 import { PersonalWorkCreationDraftSchema, readPersonalWorkCreations, removePersonalWorkCreation, savePersonalWorkCreation, type PersonalWorkCreationDraft } from "./personal-work-draft";
 import { issueKeys } from "../issues/queries";
 
@@ -40,14 +40,29 @@ export function personalWorkSourceOptions(client: QueryClient, scope: Collaborat
 }
 
 export function preparePersonalWorkCreation(scope: CollaborationScope, issue: CollaborationIssue,
-  selection: Pick<PersonalWorkCreationInput, "target_workspace_id" | "agent_id" | "title" | "description" | "status" | "priority" | "allow_duplicate">,
+  selection: Pick<PersonalWorkCreationInput, "target_workspace_id" | "agent_id" | "title" | "description" | "status" | "priority" | "allow_duplicate"> &
+    ({ inputsVersion?: never } | { inputsVersion: 1; project_id: PersonalWorkInputsCreationInput["project_id"]; source_refs: PersonalWorkInputsCreationInput["source_refs"] }),
   requestId = crypto.randomUUID()): PersonalWorkCreationDraft {
   if (issue.personal_work_issue_version !== 1 || issue.human_delivery_version !== 1 || issue.handler.user_id !== scope.userId || !issue.write_context) throw new CollaborationUnavailableError();
-  return PersonalWorkCreationDraftSchema.parse({ kind: "request", scope: { server: scope.server, userId: scope.userId, issueId: issue.id }, createdAt: Date.now(), input: {
-    ...selection, request_id: requestId, expected_collaboration_revision: issue.collaboration_revision,
+  const { inputsVersion, ...input } = selection;
+  if (inputsVersion === 1 && issue.personal_work_inputs_version !== 1) throw new CollaborationUnavailableError();
+  return PersonalWorkCreationDraftSchema.parse({ kind: "request", scope: { server: scope.server, userId: scope.userId, issueId: issue.id }, createdAt: Date.now(), ...(inputsVersion === 1 ? { inputsVersion } : {}), input: {
+    ...input, request_id: requestId, expected_collaboration_revision: issue.collaboration_revision,
     expected_lifecycle_epoch: issue.lifecycle_epoch, expected_participant_epoch: issue.write_context.participant_epoch,
     expected_account_epoch: issue.write_context.account_epoch,
   } });
+}
+
+const settledCreations = new Set<string>();
+const settlementKey = (draft: PersonalWorkCreationDraft) => JSON.stringify([draft.scope.server, draft.scope.userId, draft.scope.issueId, draft.input.request_id]);
+export const isPersonalWorkCreationSettled = (draft: PersonalWorkCreationDraft) => settledCreations.has(settlementKey(draft));
+export class PersonalWorkReceiptCleanupError extends Error {
+  constructor(readonly result: PersonalWorkIssue) { super("The original result is known, but local recovery cleanup failed"); this.name = "PersonalWorkReceiptCleanupError"; }
+}
+function settleCreation(draft: PersonalWorkCreationDraft, result: PersonalWorkIssue, storage?: StorageAdapter) {
+  settledCreations.add(settlementKey(draft));
+  try { removePersonalWorkCreation(draft, storage); settledCreations.delete(settlementKey(draft)); }
+  catch { throw new PersonalWorkReceiptCleanupError(result); }
 }
 
 /** Persist the exact intent before transport. An absent GET is still unknown. */
@@ -61,10 +76,17 @@ export async function executePersonalWorkCreation(client: QueryClient, scope: Co
   savePersonalWorkCreation(draft, storage);
   let result;
   try {
-    result = recovery ? await getApi().getPersonalWorkCreation(draft.scope.issueId, draft.input.request_id)
-      : await getApi().createPersonalWorkIssue(draft.scope.issueId, draft.input);
+    result = recovery || isPersonalWorkCreationSettled(draft) ? await getApi().getPersonalWorkCreation(draft.scope.issueId, draft.input.request_id)
+      : draft.inputsVersion === 1 ? await getApi().createPersonalWorkIssue(draft.scope.issueId, draft.input, 1)
+        : await getApi().createPersonalWorkIssue(draft.scope.issueId, draft.input);
   } catch (error) {
     assertCurrent();
+    if (draft.inputsVersion === 1) {
+      const refused = error instanceof ApiError && !error.isStaleAuthResponse && error.status === 409
+        ? validatePersonalWorkInputsResult(error.body, draft.scope.issueId, draft.input.request_id) : null;
+      if (refused?.inputs_receipt?.outcome === "refused") settleCreation(draft, refused, storage);
+      throw error;
+    }
     // These are explicit pre-commit refusals, not network failures or absent receipts.
     const rejection = error instanceof ApiError && !error.isStaleAuthResponse && z.object({ code: z.enum(["active_duplicate_issue", "work_issue_exists", "personal_work_issue_upgrade_required"]) }).safeParse(error.body).success;
     if (!recovery && rejection) removePersonalWorkCreation(draft, storage);
@@ -88,7 +110,9 @@ export async function executePersonalWorkCreation(client: QueryClient, scope: Co
   }
   assertCurrent();
   if (!result || result.request_id !== draft.input.request_id) throw new CollaborationUnavailableError();
-  removePersonalWorkCreation(draft, storage);
+  if (draft.inputsVersion === 1 && !validatePersonalWorkInputsResult(result, draft.scope.issueId, draft.input.request_id)) throw new CollaborationUnavailableError();
+  if (draft.inputsVersion !== 1 && result.state === "create") throw new CollaborationUnavailableError();
+  settleCreation(draft, result, storage);
   void client.invalidateQueries({ queryKey: personalWorkKeys.issue(scope, draft.scope.issueId) });
   if (result.state === "available") void client.invalidateQueries({ queryKey: issueKeys.all(result.work_issue.workspace_id) });
   return result;

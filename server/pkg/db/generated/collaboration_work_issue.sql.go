@@ -12,8 +12,8 @@ import (
 )
 
 const createCollaborationWorkIssue = `-- name: CreateCollaborationWorkIssue :one
-INSERT INTO collaboration_work_issue (collaboration_issue_id,source_workspace_id,actor_user_id,target_workspace_id,work_issue_id,request_id,payload_hash)
-VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at
+INSERT INTO collaboration_work_issue (collaboration_issue_id,source_workspace_id,actor_user_id,target_workspace_id,work_issue_id,request_id,payload_hash,input_snapshot)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at, input_snapshot
 `
 
 type CreateCollaborationWorkIssueParams struct {
@@ -24,6 +24,7 @@ type CreateCollaborationWorkIssueParams struct {
 	WorkIssueID          pgtype.UUID `json:"work_issue_id"`
 	RequestID            string      `json:"request_id"`
 	PayloadHash          string      `json:"payload_hash"`
+	InputSnapshot        []byte      `json:"-"`
 }
 
 func (q *Queries) CreateCollaborationWorkIssue(ctx context.Context, arg CreateCollaborationWorkIssueParams) (CollaborationWorkIssue, error) {
@@ -35,6 +36,7 @@ func (q *Queries) CreateCollaborationWorkIssue(ctx context.Context, arg CreateCo
 		arg.WorkIssueID,
 		arg.RequestID,
 		arg.PayloadHash,
+		arg.InputSnapshot,
 	)
 	var i CollaborationWorkIssue
 	err := row.Scan(
@@ -46,12 +48,13 @@ func (q *Queries) CreateCollaborationWorkIssue(ctx context.Context, arg CreateCo
 		&i.RequestID,
 		&i.PayloadHash,
 		&i.CreatedAt,
+		&i.InputSnapshot,
 	)
 	return i, err
 }
 
 const getCollaborationWorkIssue = `-- name: GetCollaborationWorkIssue :one
-SELECT collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at FROM collaboration_work_issue WHERE collaboration_issue_id=$1 AND actor_user_id=$2
+SELECT collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at, input_snapshot FROM collaboration_work_issue WHERE collaboration_issue_id=$1 AND actor_user_id=$2
 `
 
 type GetCollaborationWorkIssueParams struct {
@@ -71,12 +74,13 @@ func (q *Queries) GetCollaborationWorkIssue(ctx context.Context, arg GetCollabor
 		&i.RequestID,
 		&i.PayloadHash,
 		&i.CreatedAt,
+		&i.InputSnapshot,
 	)
 	return i, err
 }
 
 const getWorkIssueCollaboration = `-- name: GetWorkIssueCollaboration :one
-SELECT collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at FROM collaboration_work_issue WHERE target_workspace_id=$1 AND work_issue_id=$2 AND actor_user_id=$3
+SELECT collaboration_issue_id, source_workspace_id, actor_user_id, target_workspace_id, work_issue_id, request_id, payload_hash, created_at, input_snapshot FROM collaboration_work_issue WHERE target_workspace_id=$1 AND work_issue_id=$2 AND actor_user_id=$3
 `
 
 type GetWorkIssueCollaborationParams struct {
@@ -97,6 +101,7 @@ func (q *Queries) GetWorkIssueCollaboration(ctx context.Context, arg GetWorkIssu
 		&i.RequestID,
 		&i.PayloadHash,
 		&i.CreatedAt,
+		&i.InputSnapshot,
 	)
 	return i, err
 }

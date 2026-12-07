@@ -8,7 +8,7 @@ import { CollaborationUnavailableError, collaborationMemoryKeys, collaborationSc
   prepareCollaborationMemoryChange, readCollaborationDrafts, saveCollaborationDraft, type CollaborationMemoryReceipt } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
-import { CollaborationMemoryPanel } from "./memory-panel";
+import { CollaborationHandoffPreview, CollaborationMemoryPanel } from "./memory-panel";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 vi.mock("@multica/core/auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
@@ -43,38 +43,88 @@ function receipt(requestId: string, version: string | null, code = "memory_updat
     current_version: version ?? "2", code, status, max_bytes: 131072, ...(status === 200 ? { bytes: 8, event_seq: "3" } : {}) };
 }
 
+it.each(["en", "zh-Hans"] as const)("inserts a handoff template into an empty draft without writing in %s", async (locale) => {
+  vi.mocked(api.getCollaborationMemory).mockResolvedValue(memory("1", ""));
+  const update = vi.spyOn(api, "updateCollaborationMemory").mockImplementation(async (_id, key) => receipt(key, "2"));
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationMemoryPanel scope={scope} issue={issue} /></QueryClientProvider>, { locale });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: locale === "en" ? "Insert handoff template" : "插入交接模板" }));
+  const editor = screen.getByRole("textbox", { name: locale === "en" ? "Handoff notes (Markdown)" : "交接说明（Markdown）" });
+  expect(editor).toHaveValue(locale === "en" ? "## Current progress\n\n## Confirmed decisions\n\n## Open questions\n\n## Next steps\n"
+    : "## 当前进展\n\n## 已确认决定\n\n## 待确认问题\n\n## 下一步\n");
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: locale === "en" ? "Insert handoff template" : "插入交接模板" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: locale === "en" ? "Save handoff notes" : "保存交接说明" }));
+  await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  expect(update.mock.calls[0]?.[2]).toMatchObject({ expected_version: "1", content: expect.stringContaining("## ") });
+});
+
+it("never offers a template over existing notes or while notes are read-only", async () => {
+  const mounted = mount();
+  await screen.findByText("Initial decision");
+  expect(screen.queryByRole("button", { name: "Insert handoff template" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Edit handoff notes" }));
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toHaveValue("Initial decision");
+  expect(screen.queryByRole("button", { name: "Insert handoff template" })).not.toBeInTheDocument();
+  mounted.unmount();
+  vi.mocked(api.getCollaborationMemory).mockResolvedValue(memory("2", "", false));
+  mount({ ...issue, status: "done", status_category: "done" });
+  await screen.findByText("This issue is closed, so its handoff notes are read-only.");
+  expect(screen.queryByRole("button", { name: "Insert handoff template" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add handoff notes" })).not.toBeInTheDocument();
+});
+
+it("keeps a read-only transfer preview protected and erases it on source denial", async () => {
+  vi.mocked(api.getCollaborationMemory).mockResolvedValue(memory("7", "Saved private handoff", false));
+  const update = vi.spyOn(api, "updateCollaborationMemory");
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationHandoffPreview scope={scope} issue={issue} /></QueryClientProvider>);
+  const panel = screen.getByRole("region", { name: "Saved handoff notes" });
+  expect(await within(panel).findByText("Saved private handoff")).toBeVisible();
+  expect(panel).toHaveTextContent("v7");
+  await userEvent.click(within(panel).getByRole("button", { name: "View handoff notes" }));
+  expect(within(panel).getByText("Saved private handoff")).toBeVisible();
+  expect(within(panel).queryByRole("textbox")).not.toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Edit handoff notes" })).not.toBeInTheDocument();
+  expect(update).not.toHaveBeenCalled();
+  vi.mocked(api.getCollaborationMemory).mockRejectedValue(new ApiError("Access lost", 403, "Forbidden"));
+  await act(async () => { await client.invalidateQueries({ queryKey: collaborationMemoryKeys.root(scope, issue.id) }); });
+  await waitFor(() => expect(screen.queryByText("Saved private handoff")).not.toBeInTheDocument());
+  expect(panel).not.toHaveTextContent("v7");
+  expect(within(panel).queryByRole("button", { name: "View handoff notes" })).not.toBeInTheDocument();
+});
+
 it("keeps a named loading region, reports an initial read failure and refreshes explicitly", async () => {
   let rejectRead!: (reason: Error) => void;
   vi.mocked(api.getCollaborationMemory).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRead = reject; }));
   const update = vi.spyOn(api, "updateCollaborationMemory");
   mount();
-  const panel = screen.getByRole("region", { name: "Shared context" });
-  expect(within(panel).getByRole("status")).toHaveTextContent("Loading shared context...");
+  const panel = screen.getByRole("region", { name: "Handoff notes" });
+  expect(within(panel).getByRole("status")).toHaveTextContent("Loading handoff notes...");
   await act(async () => rejectRead(new TypeError("Offline")));
   expect(await within(panel).findByRole("alert")).toHaveTextContent("Could not load collaboration. Try again.");
-  expect(screen.queryByRole("button", { name: "Edit shared context" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit handoff notes" })).not.toBeInTheDocument();
   await userEvent.click(within(panel).getByRole("button", { name: "Refresh" }));
   expect(await within(panel).findByText("Initial decision")).toBeVisible();
   expect(api.getCollaborationMemory).toHaveBeenCalledTimes(2);
   expect(update).not.toHaveBeenCalled();
 });
 
-it.each(["unsupported response", "unavailable response"])("reports an %s without inventing empty shared context", async (kind) => {
+it.each(["unsupported response", "unavailable response"])("reports an %s without inventing empty handoff notes", async (kind) => {
   if (kind === "unsupported response") vi.mocked(api.getCollaborationMemory).mockResolvedValue(null);
   else vi.mocked(api.getCollaborationMemory).mockRejectedValue(new CollaborationUnavailableError());
   mount();
   expect(await screen.findByRole("alert")).toHaveTextContent("This collaboration response is unavailable. Refresh to check again.");
-  expect(screen.getByRole("region", { name: "Shared context" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Handoff notes" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
-  expect(screen.queryByText(/No shared context yet/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Edit shared context" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/No handoff notes yet/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit handoff notes" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Version history" })).not.toBeInTheDocument();
 });
 
-it("hides stale shared context after a failed refresh and preserves the editor for a successful retry", async () => {
+it("hides stale handoff notes after a failed refresh and preserves the editor for a successful retry", async () => {
   mount();
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Shared context (Markdown)" }), { target: { value: "Unsent draft" } });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), { target: { value: "Unsent draft" } });
   vi.mocked(api.getCollaborationMemory).mockRejectedValueOnce(new TypeError("Offline"));
   await act(async () => { await client.invalidateQueries({ queryKey: collaborationMemoryKeys.root(scope, issue.id) }); });
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load collaboration. Try again.");
@@ -82,7 +132,7 @@ it("hides stale shared context after a failed refresh and preserves the editor f
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(screen.queryByText("v1")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-  expect(await screen.findByRole("textbox", { name: "Shared context (Markdown)" })).toHaveValue("Unsent draft");
+  expect(await screen.findByRole("textbox", { name: "Handoff notes (Markdown)" })).toHaveValue("Unsent draft");
 });
 
 it("reveals original recovery through enclosing disclosures while the current read fails", async () => {
@@ -102,7 +152,7 @@ it("reveals original recovery through enclosing disclosures while the current re
   expect(update).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Check original result" }));
   await waitFor(() => expect(api.getCollaborationMemoryOperation).toHaveBeenCalledWith(issue.id, requestId));
-  expect(await screen.findByText("Shared context saved as v2.")).toBeVisible();
+  expect(await screen.findByText("Handoff notes saved as v2.")).toBeVisible();
   expect(readCollaborationDrafts({ ...scope, issueId: issue.id })).toEqual([]);
   expect(update).not.toHaveBeenCalled();
 });
@@ -137,17 +187,17 @@ it("keeps the editing base and text after a stale save until the user explicitly
   const update = vi.spyOn(api, "updateCollaborationMemory").mockImplementationOnce(async (_id, key) => receipt(key, null, "stale_memory_version", 409))
     .mockImplementationOnce(async (_id, key) => receipt(key, "3"));
   mount();
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Shared context (Markdown)" }), { target: { value: "My decision to merge" } });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), { target: { value: "My decision to merge" } });
   vi.mocked(api.getCollaborationMemory).mockResolvedValue(memory("2", "Another writer's decision"));
-  await userEvent.click(screen.getByRole("button", { name: "Save shared context" }));
-  await screen.findByText(/Someone updated the shared context after you started/);
+  await userEvent.click(screen.getByRole("button", { name: "Save handoff notes" }));
+  await screen.findByText(/Someone updated the handoff notes after you started/);
   expect(update).toHaveBeenCalledWith(issue.id, expect.any(String), { expected_version: "1", content: "My decision to merge" });
-  expect(screen.getByRole("textbox", { name: "Shared context (Markdown)" })).toHaveValue("My decision to merge");
-  expect(screen.getByRole("button", { name: "Save shared context" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toHaveValue("My decision to merge");
+  expect(screen.getByRole("button", { name: "Save handoff notes" })).toBeDisabled();
   await userEvent.click(await screen.findByRole("button", { name: "Use current version" }));
-  expect(screen.getByRole("textbox", { name: "Shared context (Markdown)" })).toHaveValue("My decision to merge");
-  await userEvent.click(screen.getByRole("button", { name: "Save shared context" }));
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toHaveValue("My decision to merge");
+  await userEvent.click(screen.getByRole("button", { name: "Save handoff notes" }));
   await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
   expect(update.mock.calls[1]?.[2]).toEqual({ expected_version: "2", content: "My decision to merge" });
   expect(update.mock.calls[1]?.[1]).not.toBe(update.mock.calls[0]?.[1]);
@@ -156,13 +206,13 @@ it("keeps the editing base and text after a stale save until the user explicitly
 it("requires explicit review when realtime refreshes the current version during editing", async () => {
   const update = vi.spyOn(api, "updateCollaborationMemory").mockImplementation(async (_id, key) => receipt(key, "3"));
   mount();
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Shared context (Markdown)" }), { target: { value: "Unmerged local text" } });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), { target: { value: "Unmerged local text" } });
   act(() => client.setQueryData(collaborationMemoryKeys.root(scope, issue.id), memory("2", "New remote text")));
-  expect(await screen.findByText(/Someone updated the shared context after you started/)).toBeVisible();
-  expect(screen.getByRole("textbox", { name: "Shared context (Markdown)" })).toHaveValue("Unmerged local text");
+  expect(await screen.findByText(/Someone updated the handoff notes after you started/)).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toHaveValue("Unmerged local text");
   expect(screen.getByText("New remote text")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save shared context" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save handoff notes" })).toBeDisabled();
   expect(update).not.toHaveBeenCalled();
 });
 
@@ -170,15 +220,15 @@ it("restores an uncertain update after remount and retries its original key and 
   const update = vi.spyOn(api, "updateCollaborationMemory").mockRejectedValueOnce(new TypeError("Response lost"))
     .mockImplementationOnce(async (_id, key) => receipt(key, "2"));
   const view = mount();
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Shared context (Markdown)" }), { target: { value: "Retained request" } });
-  await userEvent.click(screen.getByRole("button", { name: "Save shared context" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), { target: { value: "Retained request" } });
+  await userEvent.click(screen.getByRole("button", { name: "Save handoff notes" }));
   await screen.findByRole("button", { name: "Retry original request" });
   const original = readCollaborationDrafts({ ...scope, issueId: issue.id })[0]!;
   view.unmount(); mount();
   await screen.findByRole("button", { name: "Check original result" });
   expect(update).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole("button", { name: "Edit shared context" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit handoff notes" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Retry original request" }));
   await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
   expect(update.mock.calls[1]).toEqual(update.mock.calls[0]);
@@ -199,8 +249,8 @@ it("confirms restore and keeps closed content read-only while permitting histori
   vi.mocked(api.getCollaborationMemory).mockResolvedValue(memory("2", "Closed decision", false));
   await act(async () => { await client.invalidateQueries({ queryKey: collaborationMemoryKeys.root(scope, issue.id) }); });
   view.rerender(<QueryClientProvider client={client}><CollaborationMemoryPanel scope={scope} issue={{ ...issue, status: "done", status_category: "done" }} /></QueryClientProvider>);
-  expect(await screen.findByText("This issue is closed, so its shared context is read-only.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Edit shared context" })).not.toBeInTheDocument();
+  expect(await screen.findByText("This issue is closed, so its handoff notes are read-only.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Edit handoff notes" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Restore v1" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Purge v1" }));
   const purge = await screen.findByRole("alertdialog", { name: "Purge the text of v1?" });
@@ -260,8 +310,8 @@ it("suspends hidden historical pages across polling, invalidation and refocus wh
     <CollaborationMemoryPanel scope={scope} issue={issue} active={active} />
   </div></QueryClientProvider>;
   const mounted = renderWithI18n(view(true));
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  const editor = screen.getByRole("textbox", { name: "Shared context (Markdown)" });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  const editor = screen.getByRole("textbox", { name: "Handoff notes (Markdown)" });
   fireEvent.change(editor, { target: { value: "Unsent historical review draft" } });
   await userEvent.click(screen.getByRole("button", { name: "Version history" }));
   await userEvent.click(await screen.findByRole("button", { name: "Load more versions" }));
@@ -295,7 +345,7 @@ it("suspends hidden historical pages across polling, invalidation and refocus wh
   expect(screen.getByRole("button", { name: "Version history" })).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByRole("button", { name: "View v1" })).toBeVisible();
   expect(screen.getByRole("button", { name: "View v2" })).toBeVisible();
-  expect(screen.getByRole("textbox", { name: "Shared context (Markdown)" })).toBe(editor);
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toBe(editor);
   expect(editor).toHaveValue("Unsent historical review draft");
 });
 
@@ -308,12 +358,12 @@ it("suspends a hidden selected version across invalidation, refocus and reconnec
     <CollaborationMemoryPanel scope={scope} issue={issue} active={active} />
   </div></QueryClientProvider>;
   const mounted = renderWithI18n(view(true));
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  const editor = screen.getByRole("textbox", { name: "Shared context (Markdown)" });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  const editor = screen.getByRole("textbox", { name: "Handoff notes (Markdown)" });
   fireEvent.change(editor, { target: { value: "Unsent selected-version draft" } });
   await userEvent.click(screen.getByRole("button", { name: "Version history" }));
   await userEvent.click(await screen.findByRole("button", { name: "View v1" }));
-  const dialog = screen.getByRole("dialog", { name: "Shared context v1" });
+  const dialog = screen.getByRole("dialog", { name: "Handoff notes v1" });
   expect(await within(dialog).findByText("Earlier decision")).toBeVisible();
   expect(version).toHaveBeenCalledTimes(1);
   mounted.rerender(view(false));
@@ -331,20 +381,20 @@ it("suspends a hidden selected version across invalidation, refocus and reconnec
   expect(outside).toHaveFocus();
 
   mounted.rerender(view(true));
-  expect(await screen.findByRole("dialog", { name: "Shared context v1" })).toBeVisible();
+  expect(await screen.findByRole("dialog", { name: "Handoff notes v1" })).toBeVisible();
   await waitFor(() => expect(version).toHaveBeenCalledTimes(2));
   expect(editor).toBeInTheDocument();
   expect(editor).toHaveValue("Unsent selected-version draft");
   await userEvent.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Version history" })).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("textbox", { name: "Shared context (Markdown)" })).toBe(editor);
+  expect(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" })).toBe(editor);
 });
 
 it("removes private editor content after access is revoked", async () => {
   mount();
-  await userEvent.click(await screen.findByRole("button", { name: "Edit shared context" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Shared context (Markdown)" }), { target: { value: "PRIVATE_EDITOR" } });
+  await userEvent.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), { target: { value: "PRIVATE_EDITOR" } });
   vi.mocked(api.getCollaborationMemory).mockRejectedValue(new ApiError("Access lost", 403, "Forbidden"));
   await act(async () => { await client.invalidateQueries({ queryKey: collaborationMemoryKeys.root(scope, issue.id) }); });
   await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());

@@ -1,5 +1,7 @@
 import { KNOWLEDGE_MAX_VISIBLE_MS, type CollaborationKnowledgeProjection } from "./knowledge-schema";
 
+export type KnowledgeLeaseFields = Pick<CollaborationKnowledgeProjection, "projection_checked_at" | "valid_until" | "next_expiry_at">;
+
 export interface KnowledgeProjectionBoundary {
   readonly generation: number;
   readonly groupGeneration: number;
@@ -42,7 +44,7 @@ export class KnowledgeProjectionPolicy {
       this.isCurrent(boundary) && this.now() < boundary.deadline;
   }
 
-  accept(token: KnowledgeReadToken, value: CollaborationKnowledgeProjection): KnowledgeProjectionBoundary {
+  accept(token: KnowledgeReadToken, value: KnowledgeLeaseFields): KnowledgeProjectionBoundary {
     const now = this.now();
     if (!this.isCurrent(token) || !Number.isFinite(now) || now < token.startedAt) throw knowledgeProjectionExpired();
     const checkedAt = Date.parse(value.projection_checked_at);

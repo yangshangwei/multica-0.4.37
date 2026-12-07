@@ -97,7 +97,10 @@ for (const platform of ["Web", "Electron"] as const) {
       expect(backlogPreview.request().headers()["x-workspace-slug"] ?? "").toBe("");
       expect(await backlogPreview.json()).toMatchObject({ total_count: 0, triggers: [] });
       await expect(dialog.getByText("Only the issue will be created; the Agent will not be triggered.", { exact: true })).toBeVisible();
-      await dialog.getByRole("button", { name: "Create and open", exact: true }).click();
+      await dialog.getByRole("combobox", { name: "Target project", exact: true }).click();
+        await page.getByRole("option", { name: "No project for now", exact: true }).click();
+        await dialog.getByRole("checkbox", { name: "I reviewed the target project and final task text.", exact: true }).check();
+        await dialog.getByRole("button", { name: "Create and open", exact: true }).click();
       await expect(page.getByRole("button", { name: "Prepare collaboration delivery", exact: true })).toBeVisible();
       const linked = await zhou.client.requestJSON<{ work_issue: { id: string; workspace_id: string } }>(`/api/collaboration/issues/${self.id}/my-work-issue`);
       expect(linked.work_issue.workspace_id).toBe(workspace.id);

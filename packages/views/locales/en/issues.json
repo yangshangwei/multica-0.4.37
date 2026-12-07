@@ -1,4 +1,41 @@
 {
+  "taskKnowledge": {
+    "title": "Knowledge prepared for this run",
+    "description": "This records server preparation and execution facts. It does not prove that a model received or used the material.",
+    "loading": "Loading preparation record…",
+    "unavailable": "Preparation information is unavailable.",
+    "retry": "Try again",
+    "notRecorded": "This run has no recorded knowledge preparation.",
+    "claimed": "Preparation has not been recorded for this claim.",
+    "prepared": "Prepared on the server",
+    "restricted": "Reference material cannot currently be viewed.",
+    "empty": "No available knowledge was prepared.",
+    "version": "Version {{version}}",
+    "claim": "Claim {{generation}}",
+    "attempt": "Attempt {{sequence}}",
+    "authorized": "Launch authorized",
+    "started": "Process started",
+    "session": "Session confirmed",
+    "source": "Open source",
+    "targets": {
+      "project": "Project knowledge",
+      "workspace": "Workspace knowledge"
+    },
+    "outcomes": {
+      "open": "No ending recorded",
+      "ended": "Execution ended",
+      "not_started": "Not started",
+      "unknown": "Outcome unknown",
+      "refused": "Execution refused"
+    },
+    "currentStatus": {
+      "active": "Currently active",
+      "withdrawn": "Prepared then; now withdrawn",
+      "expired": "Prepared then; now expired",
+      "superseded": "Prepared then; now superseded",
+      "paused_review": "Prepared then; now paused for review"
+    }
+  },
   "status_catalog_error": {
     "title": "Couldn't load the status list",
     "hint": "Issues are hidden until it loads, because a status filter can't be applied without it.",

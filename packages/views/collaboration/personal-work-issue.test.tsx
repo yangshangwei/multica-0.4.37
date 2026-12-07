@@ -3,7 +3,8 @@ import { screen, fireEvent, waitFor, within, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
-import { collaborationScope, parseCollaborationIssue, savePersonalWorkCreation, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm } from "@multica/core/collaboration";
+import { collaborationScope, parseCollaborationIssue, savePersonalWorkCreation, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, type CollaborationIssue, type PersonalWorkForm } from "@multica/core/collaboration";
+import { projectKeys } from "@multica/core/projects/queries";
 import { issueStatusKeys } from "@multica/core/issue-statuses/queries";
 import type { IssueStatusEntry } from "@multica/core/types";
 import { workspaceKeys } from "@multica/core/workspace/queries";
@@ -152,9 +153,10 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 const zeroPreview = { triggers: [], total_count: 0 };
 const positivePreview = { triggers: [{ issue_id: "", agent_id: testAgent.id, source: "assignment" }], total_count: 1 };
 
-async function openSavedForm({ status = "todo", catalog, respond }: {
+async function openSavedForm({ status = "todo", catalog, respond, currentIssue = issue, extraForm = {}, inputsSupported = false }: {
   status?: string;
   catalog?: IssueStatusEntry[];
+  currentIssue?: CollaborationIssue; extraForm?: Partial<PersonalWorkForm>; inputsSupported?: boolean;
   respond?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined;
 } = {}) {
   setApiInstance(new ApiClient("https://personal.example"));
@@ -165,17 +167,76 @@ async function openSavedForm({ status = "todo", catalog, respond }: {
   client.setQueryData(workspaceKeys.squads(testWorkspace.id), []);
   if (catalog !== undefined) client.setQueryData(issueStatusKeys.list(testWorkspace.id), { statuses: catalog });
   savePersonalWorkForm({ kind: "form", scope: { server: scope.server, userId: id, issueId: id }, targetWorkspaceId: testWorkspace.id,
-    agentId: testAgent.id, title: "Saved development issue", description: "Saved requirements", status, priority: "none" });
+    agentId: testAgent.id, title: "Saved development issue", description: "Saved requirements", status, priority: "none", ...extraForm });
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => await respond?.(String(url), init)
-    ?? json(String(url).includes("/creation-options") ? { human_delivery_version: 1 } : new URL(String(url)).pathname.endsWith(`/collaboration/issues/${id}`) ? issue : String(url).includes("preview-trigger") ? zeroPreview : String(url).includes("issue-statuses") ? { statuses: [] } : { personal_work_issue_version: 1, state: "create" }));
+    ?? json(String(url).includes("/creation-options") ? { human_delivery_version: 1 } : new URL(String(url)).pathname.endsWith(`/collaboration/issues/${id}`) ? currentIssue : String(url).includes("preview-trigger") ? zeroPreview : String(url).includes("issue-statuses") ? { statuses: [] } : String(url).includes("/api/projects") ? { projects: [], total: 0 } : { personal_work_issue_version: 1, ...(inputsSupported ? { personal_work_inputs_version: 1 } : {}), state: "create" }));
   vi.stubGlobal("fetch", fetcher);
   const user = userEvent.setup();
-  renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={issue} /></QueryClientProvider>);
+  renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={currentIssue} /></QueryClientProvider>);
   await user.click(await screen.findByRole("button", { name: "Use my Agent" }));
   await user.click(screen.getByRole("button", { name: "Target workspace" }));
   await user.click(screen.getByRole("option", { name: "Personal A personal-a" }));
   return { user, scope, fetcher, create: screen.getByRole("button", { name: "Create and open" }) };
 }
+
+it("requires an explicit cross-workspace project choice and final text confirmation before expanded creation", async () => {
+  const advanced = { ...issue, personal_work_inputs_version: 1 as const,
+    source_structure: { issue_revision: "1", project: { id: "00000000-0000-4000-8000-000000000041", name: "Source-only project" }, parent_issue: null, iteration: null, stage: null } };
+  const { user, create, fetcher } = await openSavedForm({ currentIssue: advanced, inputsSupported: true, status: "backlog", catalog: [], respond: (url, init) => {
+    if (url.endsWith("my-work-issue") && init?.method === "POST") {
+      const input = JSON.parse(String(init.body));
+      return json({ ...target, request_id: input.request_id, personal_work_inputs_version: 1,
+        work_issue: { ...target.work_issue, workspace_id: testWorkspace.id, project_id: null },
+        inputs_receipt: { version: 1, issue_id: id, request_id: input.request_id, outcome: "created", code: "work_issue_created" } }, 201);
+    }
+    return undefined;
+  } });
+  await screen.findByText("Only the issue will be created; the Agent will not be triggered.");
+  expect(screen.getByRole("combobox", { name: "Target project" })).toHaveTextContent("Choose a project or no project");
+  expect(create).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Target project" })).toBeEnabled());
+  await user.click(screen.getByRole("combobox", { name: "Target project" }));
+  await user.click(await screen.findByRole("option", { name: "No project for now" }));
+  await user.click(screen.getByRole("checkbox", { name: "I reviewed the target project and final task text." }));
+  expect(create).toBeEnabled();
+  await user.type(screen.getByLabelText("Requirements and acceptance criteria"), " plus my edits");
+  expect(create).toBeDisabled();
+  await user.click(screen.getByRole("checkbox", { name: "I reviewed the target project and final task text." }));
+  await user.click(create);
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledOnce());
+  const writes = fetcher.mock.calls.filter(([url, init]) => url.endsWith("my-work-issue") && init?.method === "POST");
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({ target_workspace_id: testWorkspace.id, project_id: null, source_refs: [], description: "Saved requirements plus my edits" });
+  expect(new Headers(writes[0]?.[1]?.headers).get("X-Multica-Personal-Work-Inputs-Version")).toBe("1");
+});
+
+it("preselects a readable source project only in the same workspace", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000041";
+  client.setQueryData(projectKeys.list(testWorkspace.id), { projects: [{ id: projectId, workspace_id: testWorkspace.id, title: "Source project" }], total: 1 });
+  const sameSpace = { ...issue, personal_work_inputs_version: 1 as const, source_workspace: { ...issue.source_workspace, id: testWorkspace.id },
+    source_structure: { issue_revision: "1", project: { id: projectId, name: "Source project" }, parent_issue: null, iteration: null, stage: null } };
+  const { scope, create } = await openSavedForm({ currentIssue: sameSpace, inputsSupported: true, catalog: [] });
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Target project" })).toHaveTextContent("Source project"));
+  expect(readPersonalWorkForm({ ...scope, issueId: id }, testWorkspace.id)?.projectId).toBe(projectId);
+  expect(create).toBeDisabled();
+});
+
+it("preserves advanced drafts and blocks submission when inputs support disappears", async () => {
+  const { scope, create, fetcher } = await openSavedForm({ catalog: [], extraForm: { projectId: null, sourceRefs: [{ kind: "memory", version: "7", sha256: "a".repeat(64) }], sourceObservedVersions: ["7"] } });
+  expect(await screen.findByText("This server cannot create issues with project or source selections. Your selections and text are kept.")).toBeVisible();
+  expect(create).toBeDisabled();
+  expect(readPersonalWorkForm({ ...scope, issueId: id }, testWorkspace.id)).toMatchObject({ description: "Saved requirements", projectId: null, sourceRefs: [{ kind: "memory", version: "7" }] });
+  expect(fetcher.mock.calls.some(([url, init]) => url.endsWith("my-work-issue") && init?.method === "POST")).toBe(false);
+});
+
+it("retains an unavailable selected project instead of silently choosing no project", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000041";
+  const { scope, create } = await openSavedForm({ currentIssue: { ...issue, personal_work_inputs_version: 1 }, inputsSupported: true, catalog: [], extraForm: { projectId } });
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Target project" })).toBeEnabled());
+  expect(screen.getByRole("combobox", { name: "Target project" })).toHaveTextContent("The selected project is unavailable");
+  expect(create).toBeDisabled();
+  expect(readPersonalWorkForm({ ...scope, issueId: id }, testWorkspace.id)).toMatchObject({ projectId, description: "Saved requirements" });
+});
 
 it("allows built-in fallback only after a strict preview and preserves the current status", async () => {
   const { create, fetcher } = await openSavedForm({ status: "backlog", catalog: [] });

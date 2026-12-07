@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { defaultStorage } from "../platform/storage";
 import type { StorageAdapter } from "../types/storage";
-import { PersonalWorkCreationInputSchema } from "./personal-work-schema";
+import { PersonalWorkCreationInputSchema, PersonalWorkInputsCreationInputSchema, PersonalWorkSourceRefsSchema } from "./personal-work-schema";
+import { positiveVersion } from "./version";
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 // Callers may pass the live CollaborationScope; persist only durable identity.
@@ -11,14 +12,19 @@ const text = z.string().max(1_000_000);
 const base = { scope: scopeSchema, transferId: uuid, createdAt: z.number(), applied: z.boolean() };
 const transferSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("delivery"), target: targetSchema, result: text, basis: text }),
+  z.strictObject({ ...base, kind: z.literal("memory"), version: positiveVersion, result: text, basis: text }),
   z.strictObject({ ...base, kind: z.literal("revision"), target: targetSchema, decisionId: z.string().min(1).max(200), content: text }),
 ]);
-export const PersonalWorkCreationDraftSchema = z.strictObject({
-  kind: z.literal("request"), scope: scopeSchema, createdAt: z.number(), input: PersonalWorkCreationInputSchema,
-});
+const requestFields = { kind: z.literal("request"), scope: scopeSchema, createdAt: z.number() };
+export const PersonalWorkCreationDraftSchema = z.union([
+  z.strictObject({ ...requestFields, inputsVersion: z.never().optional(), input: PersonalWorkCreationInputSchema }),
+  z.strictObject({ ...requestFields, inputsVersion: z.literal(1), input: PersonalWorkInputsCreationInputSchema }),
+]);
 export const PersonalWorkFormSchema = z.strictObject({
   kind: z.literal("form"), scope: scopeSchema, targetWorkspaceId: uuid,
   agentId: z.string(), title: z.string(), description: text, status: z.string(), priority: z.string(),
+  projectId: uuid.nullable().optional(), sourceRefs: PersonalWorkSourceRefsSchema.optional(),
+  sourceObservedVersions: z.array(z.string()).max(32).optional(),
 });
 const recordSchema = z.union([transferSchema, PersonalWorkCreationDraftSchema, PersonalWorkFormSchema]);
 export type PersonalWorkScope = z.infer<typeof scopeSchema>;
@@ -80,6 +86,8 @@ function remove(record: Record, storage: StorageAdapter) {
  */
 export function personalWorkPlainText(value: string): string {
   return value
+    .replace(/\[([^\]]*)\]\((?:https?:\/\/[^/\s)]+)?\/account(?:[?#][^)]*)?\)/gi, "$1")
+    .replace(/(?:https?:\/\/[^/\s<>)]*)?\/account[?#][^\s<>)]*/gi, "")
     .replace(/!\s*(?:file|video|audio)?\[[^\]]*\]\([^)]*\)/gi, "")
     .replace(/\[@\s+id="[^"]*"\s+label="([^"]*)"\]/g, "$1")
     .replace(/\[(@?[^\]]*)\]\(mention:[^)]*\)/gi, (_match, label: string) => label.replace(/^@/, ""))
@@ -106,6 +114,17 @@ export function preparePersonalWorkTransfer(scope: PersonalWorkScope, input: Tra
 export function readPersonalWorkTransfers(scope: PersonalWorkScope, storage: StorageAdapter = defaultStorage) {
   return read(scope, storage).filter((entry): entry is Extract<PersonalWorkTransfer, { kind: "delivery" }> => entry.kind === "delivery" && entry.scope.issueId === scope.issueId && !entry.applied);
 }
+export type MemoryWorkTransfer = Extract<PersonalWorkTransfer, { kind: "memory" }>;
+/** Called only after the human confirms the complete destination preview. */
+export function prepareMemoryWorkTransfer(scope: PersonalWorkScope, version: string, selected: { result: string; basis: string }, storage: StorageAdapter = defaultStorage): MemoryWorkTransfer {
+  const record = transferSchema.parse({ kind: "memory", scope, version, transferId: crypto.randomUUID(), createdAt: Date.now(), applied: false,
+    result: personalWorkPlainText(selected.result), basis: personalWorkPlainText(selected.basis) });
+  if (record.kind !== "memory") throw new PersonalWorkDraftError();
+  save(record, storage); return record;
+}
+export function readMemoryWorkTransfers(scope: PersonalWorkScope, storage: StorageAdapter = defaultStorage): MemoryWorkTransfer[] {
+  return read(scope, storage).filter((entry): entry is MemoryWorkTransfer => entry.kind === "memory" && entry.scope.issueId === scope.issueId && !entry.applied);
+}
 export function readPersonalWorkRevisions(identity: Pick<PersonalWorkScope, "server" | "userId">, target: z.infer<typeof targetSchema>, storage: StorageAdapter = defaultStorage) {
   return read(identity, storage).filter((entry): entry is Extract<PersonalWorkTransfer, { kind: "revision" }> => entry.kind === "revision" && entry.target.workspaceId === target.workspaceId && entry.target.issueId === target.issueId && !entry.applied);
 }
@@ -120,7 +139,7 @@ export function retireAppliedPersonalWorkTransfers(identity: Pick<PersonalWorkSc
   if (transferIds.length === 0) return;
   const applied = new Set(transferIds);
   for (const record of read(identity, storage)) {
-    if ((record.kind === "delivery" || record.kind === "revision") && !record.applied && applied.has(record.transferId)) {
+    if ((record.kind === "delivery" || record.kind === "revision" || record.kind === "memory") && !record.applied && applied.has(record.transferId)) {
       consumePersonalWorkTransfer(record, storage);
     }
   }

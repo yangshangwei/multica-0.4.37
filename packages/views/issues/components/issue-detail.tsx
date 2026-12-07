@@ -2625,7 +2625,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
           own token spend, with the issue total on the section header.
           Self-contained; owns its own collapse state and WS subscriptions.
           Hides itself when there are no runs to show. */}
-      {executionAllowed && <ExecutionLogSection issueId={id} identifier={issue.identifier} />}
+      {executionAllowed && <ExecutionLogSection issueId={id} workspaceId={wsId} identifier={issue.identifier} />}
 
       {/* Details — creator and timestamps. Sits below the execution log
           because it is the least-read block in the sidebar: the values

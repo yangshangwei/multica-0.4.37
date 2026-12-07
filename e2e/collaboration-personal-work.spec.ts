@@ -100,6 +100,9 @@ for (const platform of ["Web", "Electron"] as const) {
           await route.abort("failed");
           finishDrop?.();
         });
+        await dialog.getByRole("combobox", { name: "Target project", exact: true }).click();
+        await p.getByRole("option", { name: "No project for now", exact: true }).click();
+        await dialog.getByRole("checkbox", { name: "I reviewed the target project and final task text.", exact: true }).check();
         await dialog.getByRole("button", { name: "Create and open", exact: true }).click();
         if (loseResponse) {
           await dropped;

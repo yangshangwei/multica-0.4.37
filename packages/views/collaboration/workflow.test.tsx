@@ -12,7 +12,9 @@ import { CollaborationWorkflow } from "./workflow";
 import { CollaborationCommentList } from "./comment-list";
 import { SourceCollaborationActionDialog } from "./source-bridge";
 import { PopupVisibilityProvider } from "@multica/ui/components/ui/popup-visibility";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach } from "vitest";
+import { CollaborationMemoryPanel } from "./memory-panel";
+import { parseCollaborationMemory } from "@multica/core/collaboration";
 
 vi.mock("../rich-content", () => ({ RichContent: ({ content }: { content: string }) => <p>{content}</p> }));
 
@@ -24,6 +26,7 @@ vi.mock("@multica/core/auth", () => {
 });
 vi.mock("@multica/core/realtime", () => ({ useCollaborationRealtime: vi.fn() }));
 const client = new QueryClient();
+beforeEach(() => { vi.spyOn(ApiClient.prototype, "getCollaborationMemory").mockResolvedValue(null); });
 afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); delete (Element.prototype as { getAnimations?: unknown }).getAnimations; });
 const account = { user_id: id, name: "Creator", avatar_url: "", external: true };
 const caps = { reference: true, read: true, comment: true, control_ai: true, submit_command: true, invite: true, transfer: true, remove_participants: true, leave: false, edit: true, edit_source_structure: false, reorder: false, change_status: true, complete: true, cancel: true, reopen: false, resolve_thread: true, react: true };
@@ -555,7 +558,15 @@ async function chooseExactRecipient(user: ReturnType<typeof userEvent.setup>, va
 }
 
 it("resolves one exact recipient, preserves an unknown transfer, and recovers its original receipt", async () => {
-  setApiInstance(new ApiClient("https://server.example"));
+  const api = new ApiClient("https://server.example"); setApiInstance(api);
+  let saved = parseCollaborationMemory({ issue_id: id, version: "1", content: "Original notes", bytes: 14, max_bytes: 131072,
+    author: { kind: "member", member: account }, created_at: "2026-12-07T00:00:00Z", restored_from_version: null, can_edit: true, can_purge: false })!;
+  vi.mocked(api.getCollaborationMemory).mockImplementation(async () => saved);
+  const save = vi.spyOn(api, "updateCollaborationMemory").mockImplementation(async (_id, requestId, input) => {
+    saved = { ...saved, version: "2", content: input.content, bytes: new TextEncoder().encode(input.content).length };
+    return { protocol_version: 1, request_id: requestId, action: "memory_update", issue_id: id, version: "2", current_version: "2",
+      code: "memory_updated", status: 200, max_bytes: 131072, bytes: saved.bytes, event_seq: "2" };
+  });
   const scope = collaborationScope(id);
   const fetch = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async (input) => {
     if (input.includes("/recipients/search")) return new Response(JSON.stringify({ issue_id: id, source_workspace_id: id, scope: "directory", source_member: true, recent: [], recipients: [], next_cursor: null }));
@@ -565,15 +576,28 @@ it("resolves one exact recipient, preserves an unknown transfer, and recovers it
     throw new Error(`Unexpected request ${input}`);
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
-  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationMemoryPanel scope={scope} issue={issue} /><CollaborationWorkflow scope={scope} issue={issue} /></QueryClientProvider>);
   const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Edit handoff notes" }));
+  await user.clear(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }));
+  await user.type(screen.getByRole("textbox", { name: "Handoff notes (Markdown)" }), "Saved next steps");
+  await user.click(screen.getByRole("button", { name: "Save handoff notes" }));
+  await screen.findByText("Handoff notes saved as v2.");
   await user.click(screen.getByRole("button", { name: "Transfer" }));
+  const savedNotes = screen.getByRole("region", { name: "Saved handoff notes" });
+  expect(await within(savedNotes).findByText("Saved next steps")).toBeVisible();
+  expect(savedNotes).toHaveTextContent("v2");
+  await user.click(within(savedNotes).getByRole("button", { name: "View handoff notes" }));
+  expect(within(savedNotes).getByText("Saved next steps")).toBeVisible();
   expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   await chooseExactRecipient(user, "new-handler");
   expect(await screen.findByText("Selected account: New handler")).toBeInTheDocument();
   await user.type(screen.getByLabelText("Note"), "Keep original note");
   await user.click(screen.getByRole("button", { name: "Confirm" }));
   expect(await screen.findByText(/The result is not confirmed/)).toBeInTheDocument();
+  expect(save).toHaveBeenCalledOnce();
+  expect(saved.version).toBe("2");
+  expect(savedNotes).toHaveTextContent("Saved next steps");
   const [draft] = readCollaborationDrafts({ ...scope, issueId: id });
   expect(draft?.payload).toMatchObject({ targetUserId: recipientId, note: "Keep original note", expectedCollaborationRevision: "9007199254740993" });
   const dialog = screen.getByRole("dialog", { name: "Transfer" });
@@ -584,6 +608,8 @@ it("resolves one exact recipient, preserves an unknown transfer, and recovers it
   expect(recoveryCall?.[1]?.method ?? "GET").toBe("GET");
   expect(screen.getByText("Action confirmed.")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(save).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls.filter(([input]) => input.endsWith("/handoffs"))).toHaveLength(1);
 });
 
 it("discards an in-flight exact lookup after the recipient text changes", async () => {

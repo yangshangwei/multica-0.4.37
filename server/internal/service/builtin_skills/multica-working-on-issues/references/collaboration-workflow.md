@@ -38,7 +38,7 @@ execution. Ordinary project/child completion contracts remain in force.
 
 Human authority derives from active account, participation, role and lifecycle.
 Only source membership does not grant transfer, acceptance or participant control.
-Active participants may edit shared context while the task is open. Historical
+Active participants may edit handoff notes (the existing versioned Markdown document) while the task is open. Historical
 context versions preserve their original authors, including old Agent authors.
 
 ## Conversion
@@ -77,6 +77,8 @@ one ordinary issue in an authorized workspace. The private association is not
 an execution credential, a parent relationship or shared collaboration content.
 Agents work on that ordinary issue using its existing permissions, comments and
 execution rules. Do not infer or query a private collaboration source from it.
+
+The human explicitly chooses a target project and any exact handoff-note/comment versions, reviews full source text and the final description, then confirms copying. Cross-workspace creation never inherits the source project ID. Private source references belong only to the association metadata, never ordinary task output. Source changes do not synchronize copied text. Basic personal-work v1 and its canonical digest remain stable; extended inputs require their independent capability/header. All writers share the original-request fence, including during rollback. A sealed refusal cannot be bypassed by reusing its key through another protocol.
 
 The human reviews selected result text and links, confirms any draft append,
 and submits the collaboration delivery. An Agent reply or ordinary issue
@@ -122,7 +124,7 @@ background failure cannot undo acceptance. No-project and historical manual task
 stay excluded, including manual drafts first submitted after upgrade. Reopen,
 retry or migration must not silently remove that historical exclusion.
 
-A source-authorized creator/current handler can propose exact shared-context,
+A source-authorized creator/current handler can propose exact handoff-note,
 comment or retained historical sources. A target project lead or workspace
 owner/admin with source access reviews the exact version. Corrections create a
 reviewed replacement; withdrawals, expiry and source access loss suppress future
@@ -132,3 +134,5 @@ Ordinary authorized Agent execution may consume valid knowledge under its existi
 runtime and per-launch checks. Knowledge does not authorize collaboration shared
 execution, human acceptance, policy changes or copying private material into base
 files. There is no new Agent knowledge command or personal AI workspace.
+
+Human ordinary execution details may show exact historical knowledge preparation and launch facts under current source access. Preparation, started processes and observed sessions never prove model receipt or adoption. Missing or unreadable records are not zero knowledge; restricted preparation groups hide material metadata and counts. Input submission receipts are not part of this feature.

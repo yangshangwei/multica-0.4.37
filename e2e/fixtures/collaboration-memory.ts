@@ -64,14 +64,14 @@ export async function seedMemoryIssue() {
 
 export async function saveMemoryInUI(page: Page, content: string, expectedVersion: string) {
   const panel = page.locator("#memory");
-  await panel.getByRole("button", { name: "Edit shared context", exact: true }).click();
-  await panel.getByLabel("Shared context (Markdown)", { exact: true }).fill(content);
+  await panel.getByRole("button", { name: /^(?:Add|Edit) handoff notes$/ }).click();
+  await panel.getByLabel("Handoff notes (Markdown)", { exact: true }).fill(content);
   const response = page.waitForResponse(response => /\/api\/collaboration\/issues\/[^/]+\/memory$/.test(new URL(response.url()).pathname)
     && response.request().method() === "PUT");
-  await panel.getByRole("button", { name: "Save shared context", exact: true }).click();
+  await panel.getByRole("button", { name: "Save handoff notes", exact: true }).click();
   const saved = await response;
   expect(saved.status()).toBe(200);
   expect(saved.request().postDataJSON()).toEqual({ expected_version: expectedVersion, content });
-  await expect(panel.getByLabel("Shared context (Markdown)", { exact: true })).toHaveCount(0);
+  await expect(panel.getByLabel("Handoff notes (Markdown)", { exact: true })).toHaveCount(0);
   return saved;
 }

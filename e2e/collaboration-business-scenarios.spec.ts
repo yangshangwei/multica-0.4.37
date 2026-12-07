@@ -286,13 +286,13 @@ test("S1 outsourcing: client, vendor manager and workspace-less engineer revise 
     await showIssue(c, baseURL, issue);
     await commentThroughUI(c, issue.id, "Accessibility notes added: keyboard paging and screen-reader totals.");
     const conclusion = `Export pagination rule ${suffix}: use cursor pages and recompute totals per page; document keyboard paging for accessibility.`;
-    await c.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Shared context", exact: true }).click();
+    await c.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Handoff notes", exact: true }).click();
     await saveMemoryInUI(c, conclusion, "0");
     await c.keyboard.press("Escape");
     await expect(c.getByRole("dialog").filter({ has: c.getByRole("group", { name: "Browse issue resources", exact: true }) })).toBeHidden();
-    await revealCollaborationDisclosure(c, "Knowledge candidates");
-    await sourcePanel(c).getByRole("button", { name: "Propose knowledge", exact: true }).click();
-    await fillKnowledge(c, `Export pagination rule ${suffix}`, conclusion, "Shared context");
+    await revealCollaborationDisclosure(c, "Task learnings");
+    await sourcePanel(c).getByRole("button", { name: "Capture a learning", exact: true }).click();
+    await fillKnowledge(c, `Export pagination rule ${suffix}`, conclusion, "Handoff notes", /^Source workspace:/);
     const proposed = await submitKnowledge(c);
     expect(proposed.sent.target).toMatchObject({ kind: "workspace", workspace_id: clientWs.id });
     const candidateId = proposed.receipt.candidate_id;
@@ -308,7 +308,7 @@ test("S1 outsourcing: client, vendor manager and workspace-less engineer revise 
 
     // 7. The client approves the exact knowledge version and accepts the revision.
     await showIssue(a, baseURL, issue);
-    await revealCollaborationDisclosure(a, "Knowledge candidates");
+    await revealCollaborationDisclosure(a, "Task learnings");
     await chooseCandidate(a, `Export pagination rule ${suffix}`);
     await approveKnowledge(a, A.client, candidateId);
     const accepted = await decideClosureResult(a, issue.id);

@@ -1,4 +1,41 @@
 {
+  "taskKnowledge": {
+    "title": "本次参考知识",
+    "description": "这里只记录服务端准备和执行事实，不能证明模型已收到或采用这些资料。",
+    "loading": "正在读取准备记录…",
+    "unavailable": "暂时无法查看知识准备信息。",
+    "retry": "重试",
+    "notRecorded": "此执行未记录知识准备信息。",
+    "claimed": "本次领取尚无知识准备记录。",
+    "prepared": "服务端已准备",
+    "restricted": "参考材料当前不可查看。",
+    "empty": "未准备可用知识。",
+    "version": "版本 {{version}}",
+    "claim": "第 {{generation}} 次领取",
+    "attempt": "第 {{sequence}} 次尝试",
+    "authorized": "已授权启动",
+    "started": "进程已启动",
+    "session": "会话已确认",
+    "source": "查看来源",
+    "targets": {
+      "project": "项目知识",
+      "workspace": "工作空间知识"
+    },
+    "outcomes": {
+      "open": "尚无结束记录",
+      "ended": "执行已结束",
+      "not_started": "未启动",
+      "unknown": "结果不明",
+      "refused": "执行被拒绝"
+    },
+    "currentStatus": {
+      "active": "当前有效",
+      "withdrawn": "当时已准备，当前已撤回",
+      "expired": "当时已准备，当前已到期",
+      "superseded": "当时已准备，当前已被替代",
+      "paused_review": "当时已准备，当前暂停待复查"
+    }
+  },
   "status_catalog_error": {
     "title": "状态列表加载失败",
     "hint": "没有它就无法应用状态筛选，因此暂时不显示议题。",

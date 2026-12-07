@@ -49,6 +49,30 @@ function MemoryAttribution({ author, createdAt, issueId }: { author: Collaborati
   </dl>;
 }
 
+/** Read the saved document without coupling it to the transfer mutation. */
+export function CollaborationHandoffPreview({ scope, issue }: { scope: CollaborationScope; issue: CollaborationIssue }) {
+  const { t } = useT("collaboration");
+  const client = useQueryClient();
+  const query = useQuery({ ...collaborationMemoryOptions(client, scope, issue.id), enabled: issue.capabilities.read === true });
+  const [expanded, setExpanded] = useState(false);
+  const memory = query.isError ? undefined : query.data;
+  const denied = issue.capabilities.read !== true || collaborationIssueAccessDenied(client, scope, issue.id) || isCollaborationDenied(query.error);
+  return <section aria-label={t(($) => $.memory.savedNotes)} className="min-w-0 space-y-3 rounded-md bg-muted/30 p-3">
+    <p className="text-body font-medium">{t(($) => $.memory.savedNotes)}{!denied && memory && <> · {t(($) => $.memory.versionLabel, { version: memory.version })}</>}</p>
+    {denied ? <CollaborationQueryState denied error={query.error} /> : query.isPending ? <p role="status" className="text-caption text-muted-foreground">{t(($) => $.memory.loading)}</p>
+      : !memory ? <CollaborationQueryState error={query.error ?? new CollaborationUnavailableError()} retry={() => void query.refetch()} />
+      : <>
+        <MemoryAttribution author={memory.author} createdAt={memory.created_at} issueId={issue.id} />
+        {memory.content ? <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 space-y-2">
+          {!expanded && <p className="line-clamp-3 whitespace-pre-wrap text-caption [overflow-wrap:anywhere]">{memory.content.slice(0, 240)}</p>}
+          <CollapsibleTrigger render={<Button type="button" variant="outline" className="h-auto min-h-9 whitespace-normal pointer-coarse:min-h-11" />}>{expanded ? t(($) => $.memory.collapse) : t(($) => $.memory.viewNotes)}</CollapsibleTrigger>
+          <CollapsibleContent className="max-h-64 overflow-auto"><RichContent content={memory.content} resourcePolicy="restricted" /></CollapsibleContent>
+        </Collapsible> : <p className="text-caption text-muted-foreground">{t(($) => $.memory.empty)}</p>}
+      </>}
+    <p className="text-caption text-muted-foreground">{t(($) => $.memory.separateSave)}</p>
+  </section>;
+}
+
 function MemoryPanel({ scope, issue, destination, isScopeResume = false, navigationKey = 0, active = true, onStatusChange }: PanelProps) {
   const { t } = useT("collaboration");
   const client = useQueryClient();
@@ -164,8 +188,15 @@ function MemoryPanel({ scope, issue, destination, isScopeResume = false, navigat
     {memory && <>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <p className="text-caption text-muted-foreground">{t(($) => $.memory.versionLabel, { version: memory.version })} · {t(($) => $.memory.bytes, { used: bytes, max: memory.max_bytes })}</p>
-      {canEdit && !editor && drafts.memory.length === 0 && <Button ref={editButton} type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => { send.reset(); setFeedback(null); setEditor({ baseVersion: memory.version, content: memory.content }); recoverFocus(() => editorField.current); }}>{t(($) => $.memory.edit)}</Button>}
+      <div className="flex flex-wrap gap-2">
+        {canEdit && !editor && drafts.memory.length === 0 && <Button ref={editButton} type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => { send.reset(); setFeedback(null); setEditor({ baseVersion: memory.version, content: memory.content }); recoverFocus(() => editorField.current); }}>{memory.content ? t(($) => $.memory.edit) : t(($) => $.memory.add)}</Button>}
+        {canEdit && (editor?.content ?? memory.content) === "" && drafts.memory.length === 0 && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={locked || stale} onClick={() => {
+          if (locked || stale || !canEdit || (editor?.content ?? memory.content) !== "") return;
+          send.reset(); setFeedback(null); setEditor({ baseVersion: editor?.baseVersion ?? memory.version, content: t(($) => $.memory.template) }); recoverFocus(() => editorField.current);
+        }}>{t(($) => $.memory.insertTemplate)}</Button>}
+      </div>
     </div>
+    <MemoryAttribution author={memory.author} createdAt={memory.created_at} issueId={issue.id} />
     {memory.bytes > memory.max_bytes && <p className="text-caption text-destructive">{t(($) => $.memory.overLimit)}</p>}
     {editor ? <form aria-label={t(($) => $.memory.edit)} className="space-y-3" onSubmit={event => {
       event.preventDefault(); if (canEdit && !stale && !overLimit) submit({ action: "update", baseVersion: editor.baseVersion, content: editor.content });
@@ -180,7 +211,6 @@ function MemoryPanel({ scope, issue, destination, isScopeResume = false, navigat
       <div className="flex flex-wrap gap-2"><Button type="submit" className="pointer-coarse:min-h-11" disabled={locked || stale || overLimit || !canEdit}>{t(($) => $.memory.save)}</Button><Button type="button" variant="ghost" className="pointer-coarse:min-h-11" disabled={locked} onClick={() => { setEditor(null); setFeedback(null); send.reset(); recoverFocus(() => editButton.current, () => root.current); }}>{t(($) => $.memory.cancel)}</Button></div>
     </form> : <>
       {memory.content ? <div className="space-y-2"><div id={`${fieldId}-content`} className={`min-w-0 overflow-auto rounded-md bg-muted/30 p-3 ${expanded ? "" : "max-h-64"}`}><RichContent content={memory.content} resourcePolicy="restricted" /></div><Button type="button" variant="ghost" size="sm" className="pointer-coarse:min-h-11" aria-expanded={expanded} aria-controls={`${fieldId}-content`} onClick={() => setExpanded(!expanded)}>{expanded ? t(($) => $.memory.collapse) : t(($) => $.memory.expand)}</Button></div> : <p className="text-body text-muted-foreground">{t(($) => $.memory.empty)}</p>}
-      <MemoryAttribution author={memory.author} createdAt={memory.created_at} issueId={issue.id} />
       {memory.restored_from_version !== null && <p className="text-caption text-muted-foreground">{t(($) => $.memory.restoredFrom, { version: memory.restored_from_version })}</p>}
     </>}
     {closed && <p className="text-caption text-muted-foreground">{t(($) => $.memory.closed)}</p>}

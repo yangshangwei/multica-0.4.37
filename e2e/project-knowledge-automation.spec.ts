@@ -66,14 +66,14 @@ for (const platform of ["web", "desktop"] as const) {
         expect(job.attempts.every((attempt) => attempt.state === "succeeded" && attempt.model === "p6-local-controlled-v1" && attempt.usage.status === "known")).toBe(true);
         await refreshJourneyIssue(creator, fixture.shared.issue.id);
         await expect(creator.page.getByRole("region", { name: "Project knowledge", exact: true })).toContainText("1 saved");
-        await revealCollaborationDisclosure(creator.page, "Knowledge candidates");
+        await revealCollaborationDisclosure(creator.page, "Task learnings");
         const candidate = await knowledgeCandidate(fixture);
         expect(candidate).toMatchObject({ state: "approved", proposal_origin: "automation", decision_origin: "automation",
           proposed_by_user_id: null, approved_by_user_id: null, usage_status: "active", content: fixture.result,
           automation: { job_id: job.id }, evidence: [], sources: [{ kind: "delivery", issue_id: fixture.shared.issue.id, submission_id: job.submission_id }] });
         evidence.candidate = candidate;
         if (candidate.availability !== "available" || !("automation" in candidate) || !candidate.automation) throw new Error("Expected available automatic knowledge");
-        const candidates = creator.page.getByRole("region", { name: "Knowledge candidates", exact: true });
+        const candidates = creator.page.getByRole("region", { name: "Task learnings", exact: true });
         await candidates.getByRole("button").filter({ hasText: candidate.summary }).click();
         const review = candidates.getByRole("region", { name: "Review candidate", exact: true });
         await expect(review).toContainText("Server AI");
@@ -87,7 +87,7 @@ for (const platform of ["web", "desktop"] as const) {
         expect(await source.getAttribute("href")).toContain(job.submission_id);
         expect(await source.getAttribute("href")).toContain(fixture.shared.issue.id);
         captures.push(await captureAutomation(creator, info, "automatically-saved", "Review candidate"));
-        const drawer = creator.page.getByRole("dialog", { name: "Knowledge candidates", exact: true });
+        const drawer = creator.page.getByRole("dialog", { name: "Task learnings", exact: true });
         await drawer.getByRole("button", { name: "Close resources", exact: true }).click();
         await expect(drawer).toBeHidden();
         return job;
@@ -111,11 +111,11 @@ for (const platform of ["web", "desktop"] as const) {
         expect(candidate).toMatchObject({ candidate_id: first.entry.candidate_id, state: "approved", usage_status: "paused_review" });
         await refreshJourneyIssue(creator, fixture.shared.issue.id);
         await expect(creator.page.getByRole("region", { name: "Project knowledge", exact: true })).toContainText("paused");
-        await revealCollaborationDisclosure(creator.page, "Knowledge candidates");
-        await expect(creator.page.getByRole("region", { name: "Knowledge candidates", exact: true })).toContainText("Paused for review");
+        await revealCollaborationDisclosure(creator.page, "Task learnings");
+        await expect(creator.page.getByRole("region", { name: "Task learnings", exact: true })).toContainText("Paused for review");
         evidence.reopen = { result, candidate, refused: await refuseOldContinuation(fixture, first.issueId) };
-        captures.push(await captureAutomation(creator, info, "reopened-paused", "Knowledge candidates"));
-        const drawer = creator.page.getByRole("dialog", { name: "Knowledge candidates", exact: true });
+        captures.push(await captureAutomation(creator, info, "reopened-paused", "Task learnings"));
+        const drawer = creator.page.getByRole("dialog", { name: "Task learnings", exact: true });
         await drawer.getByRole("button", { name: "Close resources", exact: true }).click();
         await expect(drawer).toBeHidden();
       });

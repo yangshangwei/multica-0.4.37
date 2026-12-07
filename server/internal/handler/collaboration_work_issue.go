@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/multica-ai/multica/server/internal/collaboration"
 	"github.com/multica-ai/multica/server/internal/issuestatus"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/service"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -25,6 +27,12 @@ type collaborationWorkIssueBody struct {
 	Status            string `json:"status"`
 	Priority          string `json:"priority"`
 	AllowDuplicate    bool   `json:"allow_duplicate"`
+}
+
+type collaborationWorkInputsBody struct {
+	collaborationWorkIssueBody
+	ProjectID  json.RawMessage                 `json:"project_id"`
+	SourceRefs []service.PersonalWorkSourceRef `json:"source_refs"`
 }
 
 func (h *Handler) GetPersonalWorkIssue(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +67,38 @@ func (h *Handler) CreatePersonalWorkIssue(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var body collaborationWorkIssueBody
-	if !decodeCollaborationWorkflowBodyLimit(w, r, &body, 2<<20) {
+	var inputs *service.PersonalWorkInputs
+	switch r.Header.Get("X-Multica-Personal-Work-Inputs-Version") {
+	case "":
+		if !decodeCollaborationWorkflowBodyLimit(w, r, &body, 2<<20) {
+			return
+		}
+	case "1":
+		var extended collaborationWorkInputsBody
+		if !decodeCollaborationWorkflowBodyLimit(w, r, &extended, 2<<20) {
+			return
+		}
+		if len(extended.ProjectID) == 0 || extended.SourceRefs == nil {
+			writeJSON(w, 400, map[string]string{"code": "invalid_personal_work_inputs"})
+			return
+		}
+		var project pgtype.UUID
+		if string(extended.ProjectID) != "null" {
+			var id string
+			if json.Unmarshal(extended.ProjectID, &id) != nil {
+				writeJSON(w, 400, map[string]string{"code": "invalid_personal_work_inputs"})
+				return
+			}
+			var ok bool
+			project, ok = parseUUIDOrBadRequest(w, id, "project_id")
+			if !ok {
+				return
+			}
+		}
+		body = extended.collaborationWorkIssueBody
+		inputs = &service.PersonalWorkInputs{ProjectID: project, SourceRefs: extended.SourceRefs}
+	default:
+		writeJSON(w, 400, map[string]string{"code": "personal_work_inputs_version_unsupported"})
 		return
 	}
 	r.Header.Set("Idempotency-Key", body.RequestID)
@@ -91,14 +130,18 @@ func (h *Handler) CreatePersonalWorkIssue(w http.ResponseWriter, r *http.Request
 		body.Priority = "none"
 	}
 	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
-	out, created, err := svc.CreatePersonalWorkIssue(r.Context(), service.CollaborationWorkIssueParams{
+	params := service.CollaborationWorkIssueParams{
 		CollaborationWorkflowRequest: request, TargetWorkspaceID: target, AgentID: agent, Title: body.Title, Description: body.Description, Status: strings.ToLower(strings.TrimSpace(body.Status)), Priority: body.Priority, AllowDuplicate: body.AllowDuplicate,
-	}, service.IssueCreateOpts{
+	}
+	opts := service.IssueCreateOpts{
 		PrepareInTx: func(_ context.Context, tx pgx.Tx, p *service.IssueCreateParams) error {
 			scoped := *h
 			scoped.Queries, scoped.DB = h.Queries.WithTx(tx), tx
 			entry, err := issuestatus.Resolve(r.Context(), scoped.Queries, p.WorkspaceID, p.Status)
 			if errors.Is(err, issuestatus.ErrUnknownStatus) {
+				if inputs != nil {
+					return &service.CollaborationError{Status: 409, Code: "status_unavailable"}
+				}
 				return &issueUpdateAccessError{400, "invalid status"}
 			}
 			if err != nil {
@@ -115,7 +158,15 @@ func (h *Handler) CreatePersonalWorkIssue(w http.ResponseWriter, r *http.Request
 			h.fillStatusCategory(r.Context(), target, &response)
 			return map[string]any{"issue": response}
 		},
-	})
+	}
+	var out service.CollaborationWorkIssueView
+	var created bool
+	var err error
+	if inputs == nil {
+		out, created, err = svc.CreatePersonalWorkIssue(r.Context(), params, opts)
+	} else {
+		out, created, err = svc.CreatePersonalWorkIssueWithInputs(r.Context(), params, *inputs, opts)
+	}
 	if writeIssueDeliveryError(w, err) || writeIssueIterationOperationError(w, err) || writeIssueUpdateAccessError(w, err) || writeIssueAdmissionError(w, err) || writeIssueLimitReached(w, err) {
 		return
 	}
@@ -136,6 +187,10 @@ func (h *Handler) CreatePersonalWorkIssue(w http.ResponseWriter, r *http.Request
 		return
 	}
 	code := http.StatusOK
+	if out.InputsReceipt != nil && out.InputsReceipt.Outcome == "refused" {
+		writeJSON(w, http.StatusConflict, out)
+		return
+	}
 	if created {
 		code = http.StatusCreated
 	}

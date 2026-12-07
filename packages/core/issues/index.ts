@@ -11,6 +11,8 @@ export * from "./completion-schema";
 export * from "./completion-draft";
 export * from "./completion";
 export * from "./completion-queries";
+export { useTaskKnowledgePreparation } from "./task-knowledge-queries";
+export type { TaskKnowledgePreparationView } from "./task-knowledge-schema";
 
 export {
   issueBehavesAs,

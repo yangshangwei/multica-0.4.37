@@ -1,5 +1,7 @@
 import { retireAppliedPersonalWorkTransfers } from "@multica/core/collaboration";
 import { PersonalWorkResultMerge, type PersonalWorkResult } from "./personal-work-merge";
+import { CollaborationHandoffPreview } from "./memory-panel";
+import { HandoffResultPicker } from "./handoff-result-picker";
 import { Fragment, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, ChevronDown, CircleDot, CornerUpRight, FolderTree, LogOut, MessageSquare, Pencil, Reply, RotateCcw, Send, Undo2, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
@@ -613,6 +615,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
         {informationRequest.return_status_fallback === true && informationRequest.return_status && <p className="text-caption text-muted-foreground">{t(($) => $.workflow.returnStatusFallback,
           { status: statusLabel(informationRequest.return_status) })}</p>}
       </div>}
+      {action === "transfer" && <CollaborationHandoffPreview scope={scope} issue={issue} />}
       {needsRecipient && <div className="space-y-2"><label className="text-body">{t(($) => $.workflow.recipient)}</label>{action === "request_information" && requiredMark}
         <CollaborationAccountPicker scope={scope} context={{ kind: "issue", issueId: issue.id }} selected={recipient} label={t(($) => $.workflow.recipient)} disabled={locked}
           onSelect={(person) => { if (action === "request_information") onInput(); recipientWasChosen.current = true; setRecipient(person); }} />
@@ -670,6 +673,7 @@ function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAc
       </div>}
       {action === "request_information" && <CollaborationInformationFields condition={unblockCondition} estimate={estimatedResolutionAt} required={fullInformationFields} replyTimeOnly={simpleInformation} onCondition={setUnblockCondition} onEstimate={setEstimatedResolutionAt} onIncomplete={setEstimateIncomplete} />}
       {needsResult && <>
+        <HandoffResultPicker scope={scope} issue={issue} form={result.form} disabled={resultLocked} />
         {retirementFailed && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
         {resultFromWork && resultFromWork.scope.issueId === issue.id && <PersonalWorkResultMerge proposal={resultFromWork} form={result.form} locked={resultLocked} done={() => onResultPrepared?.()} />}
         {!selfComplete && <p id={`${fieldId}-result-hint`} className="text-caption text-muted-foreground">{t(($) => $.delivery.hint)}</p>}

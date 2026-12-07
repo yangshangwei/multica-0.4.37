@@ -223,6 +223,7 @@ export const CollaborationIssueSchema = z.object({
   description: z.string(),
   human_delivery_version: z.literal(1).optional().catch(undefined),
   personal_work_issue_version: z.literal(1).optional().catch(undefined),
+  personal_work_inputs_version: z.literal(1).optional().catch(undefined),
   ai_policy: CollaborationAIPolicySchema.nullish(),
   // Legacy ai_policy is an inert compatibility projection, not knowledge intent.
   legacy_knowledge_excluded: z.boolean().optional().default(true),

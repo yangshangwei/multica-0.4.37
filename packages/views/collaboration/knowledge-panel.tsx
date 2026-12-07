@@ -50,6 +50,7 @@ function KnowledgeCollection({ scope, issue, target, active = true, query, page,
   const [feedback, setFeedback] = useState<{ text: string; failed: boolean } | null>(null);
   const [settledRequests, setSettledRequests] = useState<string[]>([]), [cleanupFailed, setCleanupFailed] = useState(false);
   const [openedElsewhere, setOpenedElsewhere] = useState(false);
+  const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
   // Stored requests whose check in this mount settled nothing; only these may be removed locally.
   const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
   // These are client-generated identities only, never a second server projection.
@@ -63,6 +64,7 @@ function KnowledgeCollection({ scope, issue, target, active = true, query, page,
   });
   const locked = mutation.isPending || intent !== null;
   const current = query.data;
+  const visibleItems = current?.value.items.filter((candidate) => !issue || filter === "all" || candidate.state === filter) ?? [];
   const loadFailed = query.error !== null || !query.isFetching;
   const recoveryAttention = pending.length > 0 || storageError || cleanupFailed || feedback?.failed === true;
   const panelAttention = recoveryAttention || query.isError || !current && loadFailed;
@@ -172,12 +174,17 @@ function KnowledgeCollection({ scope, issue, target, active = true, query, page,
       {loadFailed && <Button type="button" variant="outline" onClick={() => { setPage({}); void query.refetch(); }}>{t(($) => $.knowledge.refresh)}</Button>}</div>}
     {current && <>
       {current.value.protocol_version === 1 && <p className="text-caption text-muted-foreground">{t(($) => $.knowledge.legacyOnly)}</p>}
-      {current.value.items.length === 0 && <p className="text-body text-muted-foreground">{issue ? t(($) => $.knowledge.empty) : t(($) => $.knowledge.targetEmpty)}</p>}
-      <ul className="space-y-2">{current.value.items.map((candidate) => <li key={candidate.candidate_id}>
+      {issue && <div className="space-y-2"><div role="group" aria-label={t(($) => $.knowledge.filterLabel)} className="flex flex-wrap gap-2">
+        {(["all", "pending", "approved"] as const).map((value) => <Button key={value} type="button" variant={filter === value ? "secondary" : "ghost"} aria-pressed={filter === value}
+          className={filter === value ? "font-semibold" : undefined} onClick={() => setFilter(value)}>{t(($) => $.knowledge.filters[value])}</Button>)}</div>
+        <p className="text-caption text-muted-foreground">{t(($) => $.knowledge.loadedFilterHint)}</p></div>}
+      {visibleItems.length === 0 && <p className="text-body text-muted-foreground">{issue ? filter === "all" ? t(($) => $.knowledge.empty) : t(($) => $.knowledge.noFilterMatches) : t(($) => $.knowledge.targetEmpty)}</p>}
+      <ul className="space-y-2">{visibleItems.map((candidate) => <li key={candidate.candidate_id}>
         <button type="button" aria-pressed={selectedId === candidate.candidate_id} onClick={() => setSelectedId(candidate.candidate_id)}
           className={`flex w-full min-w-0 flex-wrap items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-body hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 ${selectedId === candidate.candidate_id ? "bg-accent font-medium" : ""}`}>
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{candidate.availability === "available" ? candidate.summary : candidate.availability === "restricted" ? t(($) => $.knowledge.restricted) : t(($) => $.knowledge.sourceUnavailable)}
-            {candidate.availability !== "restricted" && <span className="mt-1 block text-caption text-muted-foreground">{t(($) => $.knowledge.version, { version: candidate.version })}</span>}</span><KnowledgeState candidate={candidate} />
+            {candidate.availability !== "restricted" && <span className="mt-1 block text-caption text-muted-foreground">{t(($) => $.knowledge.version, { version: candidate.version })} · {t(($) => $.knowledge[candidate.target.kind])}
+              {"proposal_origin" in candidate && candidate.proposal_origin === "automation" ? <> · {t(($) => $.knowledge.automatedProposal)}</> : <> · {t(($) => $.knowledge.humanProposal)}</>}</span>}</span><KnowledgeState candidate={candidate} />
         </button></li>)}</ul>
       <div className="flex flex-wrap gap-2">{page.cursor && <Button type="button" variant="outline" size="sm" onClick={() => setPage({})}>{t(($) => $.knowledge.latest)}</Button>}
         {current.value.next_cursor && <Button type="button" variant="outline" size="sm" disabled={query.isFetching} onClick={() => setPage({ cursor: current.value.next_cursor!, boundary: current.boundary })}>{t(($) => $.knowledge.more)}</Button>}</div>

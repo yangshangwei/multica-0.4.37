@@ -81,9 +81,9 @@ export function KnowledgeReview({ scope, candidateId, issue, active = true, canP
         </li>)}</ul></div>}
         <details className="text-caption"><summary className="cursor-pointer text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:py-3">{t(($) => $.knowledge.digest)}</summary><code className="mt-2 block break-all">{candidate.content_sha256}</code></details>
         {canPropose && issue?.id === candidate.source_issue_id && <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={locked} onClick={() => onProposal({ target: candidate.target, supersedesId: candidate.candidate_id,
+          <Button type="button" variant="outline" disabled={locked} onClick={() => onProposal({ target: candidate.target, supersedesId: candidate.candidate_id, surfaces: candidate.applicability.surfaces,
             deliveryCandidateId: candidate.sources.some((source) => source.kind === "delivery") ? candidate.candidate_id : undefined })}>{t(($) => $.knowledge.correct)}</Button>
-          {candidate.state === "approved" && candidate.target.kind === "project" && <Button type="button" variant="outline" disabled={locked} onClick={() => onProposal({ target: { kind: "workspace", workspace_id: candidate.target.workspace_id }, derivedId: candidate.candidate_id,
+          {candidate.state === "approved" && candidate.target.kind === "project" && <Button type="button" variant="outline" disabled={locked} onClick={() => onProposal({ target: { kind: "workspace", workspace_id: candidate.target.workspace_id }, derivedId: candidate.candidate_id, surfaces: candidate.applicability.surfaces,
             deliveryCandidateId: candidate.sources.some((source) => source.kind === "delivery") ? candidate.candidate_id : undefined })}>{t(($) => $.knowledge.derive)}</Button>}
         </div>}
       </>}

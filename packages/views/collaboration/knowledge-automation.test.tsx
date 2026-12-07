@@ -84,6 +84,20 @@ it("does not request automatic status or show processing for no-project or manua
   expect(read).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["queued", "Organizing knowledge…"], ["generating", "Organizing knowledge…"], ["checking", "Organizing knowledge…"],
+  ["review_pending", "Knowledge needs review."], ["waiting_configuration", "Configure the server AI model to organize knowledge."],
+  ["completed", "No new knowledge to add."], ["skipped", "Automatic organization was skipped."], ["cancelled", "Knowledge organization stopped."],
+] as const)("shows the exact %s automation outcome without changing acceptance", async (phase, label) => {
+  const issue = acceptedIssue();
+  const job = { ...knowledgeJobFixture, issue_id: issue.id, phase, can_retry: false, counts: { saved: 0, restored: 0, revised: 0, pending: 0, skipped: 0 } };
+  vi.spyOn(api, "getCollaborationKnowledgeJobs").mockImplementation(async () => ({ ...knowledgeJobsFixture, ...lease(), issue_id: issue.id, items: [job] }));
+  mount(<KnowledgeAutomationStatus scope={collaborationScope(userId)} issue={issue} />);
+  expect(await screen.findByText(label)).toBeVisible();
+  expect(issue.delivery?.latest?.decision?.kind).toBe("accepted");
+  expect(screen.queryByRole("button", { name: "Retry organization" })).not.toBeInTheDocument();
+});
+
 it("sends an authorized retry with the displayed job revision and waits for its receipt", async () => {
   const issue = acceptedIssue();
   let job: KnowledgeAutomationJob = { ...knowledgeJobFixture, issue_id: issue.id, phase: "review_pending", can_retry: true };

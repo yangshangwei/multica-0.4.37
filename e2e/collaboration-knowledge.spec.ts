@@ -35,7 +35,7 @@ async function externalProposal(page: Page, f: KnowledgeFixture) {
     const path = new URL(r.url()).pathname;
     if (/^\/api\/(projects|members)(\/|$)/.test(path)) forbidden.push(path);
   });
-  await sourcePanel(page).getByRole("button", { name: "Propose knowledge", exact: true }).click();
+  await sourcePanel(page).getByRole("button", { name: "Capture a learning", exact: true }).click();
   const form = await fillKnowledge(page, "Recover writes with the original request", conclusion, "Comment", /^Source project:/);
   await form.getByLabel("Evidence note (optional)", { exact: true }).fill("Observed one candidate after replaying the original request in an isolated fixture.");
   await selectKnowledgeOption(page, form, "Verification claim", "Observed");
@@ -58,7 +58,7 @@ async function ownerVersions(page: Page, f: KnowledgeFixture, first: Awaited<Ret
   expect(old.state).toBe("approved");
   await reviewPanel(page).getByRole("button", { name: "Propose correction", exact: true }).click();
   await expect(page.getByLabel("Conclusion (Markdown)", { exact: true })).toHaveValue("");
-  await fillKnowledge(page, "Corrected recovery decision", "A confirmed original receipt closes recovery. A new intent requires a new request identity.", "Shared context");
+  await fillKnowledge(page, "Corrected recovery decision", "A confirmed original receipt closes recovery. A new intent requires a new request identity.", "Handoff notes");
   const corrected = await submitKnowledge(page);
   expect(corrected.sent.supersedes_candidate_id).toBe(first.receipt.candidate_id);
   expect(corrected.receipt.version).toBe("2");
@@ -66,7 +66,7 @@ async function ownerVersions(page: Page, f: KnowledgeFixture, first: Awaited<Ret
   await approveKnowledge(page, f.owner, corrected.receipt.candidate_id);
   expect((await f.owner.requestJSON<CollaborationKnowledgeDetail>(`/api/collaboration/knowledge-candidates/${first.receipt.candidate_id}`)).candidate.state).toBe("superseded");
   await reviewPanel(page).getByRole("button", { name: "Propose workspace version", exact: true }).click();
-  await fillKnowledge(page, "Workspace recovery guidance", "Check the original result before attempting a new write.", "Shared context");
+  await fillKnowledge(page, "Workspace recovery guidance", "Check the original result before attempting a new write.", "Handoff notes");
   const derived = await submitKnowledge(page);
   expect(derived.sent.derived_from_candidate_id).toBe(corrected.receipt.candidate_id);
   expect(derived.sent.target).toEqual({ kind: "workspace", workspace_id: f.workspace.id });
@@ -108,8 +108,8 @@ test("Web required memory purge clears open source and managed target material",
   test.setTimeout(120_000);
   const f = await seedKnowledge();
   await openKnowledge(page, f.handler, f.path);
-  await sourcePanel(page).getByRole("button", { name: "Propose knowledge", exact: true }).click();
-  await fillKnowledge(page, "Private memory-derived conclusion", "PURGE_SENTINEL_must_disappear_from_every_projection", "Shared context");
+  await sourcePanel(page).getByRole("button", { name: "Capture a learning", exact: true }).click();
+  await fillKnowledge(page, "Private memory-derived conclusion", "PURGE_SENTINEL_must_disappear_from_every_projection", "Handoff notes", /^Source workspace:/);
   const submitted = await submitKnowledge(page);
   const created = { receipt: submitted.receipt, body: submitted.sent };
   expect(created.body.target).toEqual({ kind: "workspace", workspace_id: f.workspace.id });
@@ -140,7 +140,7 @@ test("Web original-key recovery stays locked after ambiguity and recovers by GET
   test.setTimeout(120_000);
   const f = await seedKnowledge();
   await openKnowledge(page, f.handler, f.path);
-  await sourcePanel(page).getByRole("button", { name: "Propose knowledge", exact: true }).click();
+  await sourcePanel(page).getByRole("button", { name: "Capture a learning", exact: true }).click();
   await fillKnowledge(page, "Recover exactly one pending candidate", "A lost response must preserve the original client-selected identity.");
   const calls: CollaborationKnowledgeProposal[] = [];
   const url = `**${f.root}/knowledge-candidates`;
@@ -170,7 +170,7 @@ test("Web original-key recovery stays locked after ambiguity and recovers by GET
     await page.reload();
     const attention = page.getByRole("status").filter({ hasText: "Needs attention:" });
     await expect(attention).toBeVisible();
-    await attention.getByRole("button", { name: "Knowledge candidates", exact: true }).click();
+    await attention.getByRole("button", { name: "Task learnings", exact: true }).click();
     await expect(page.getByRole("button", { name: "Check original result", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Retry same request", exact: true })).toHaveCount(0);
     const recovered = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/operations/${calls[0]!.request_id}`));
@@ -190,7 +190,7 @@ test("Web definitive unapplied refusal unlocks the draft for a new request", asy
   test.setTimeout(120_000);
   const f = await seedKnowledge();
   await openKnowledge(page, f.handler, f.path);
-  await sourcePanel(page).getByRole("button", { name: "Propose knowledge", exact: true }).click();
+  await sourcePanel(page).getByRole("button", { name: "Capture a learning", exact: true }).click();
   await fillKnowledge(page, "Editable after definitive refusal", "The corrected human intent gets a fresh request identity.");
   let rejected: CollaborationKnowledgeProposal | undefined;
   const url = `**${f.root}/knowledge-candidates`;
@@ -237,7 +237,7 @@ test("Web recorded-run source retains authorized provenance and human withdrawal
   await expect(page.locator("#description")).toBeFocused();
   await expect(page.getByRole("heading", { name: f.issue.title, exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Run records", exact: true })).toHaveCount(0);
-  await revealCollaborationDisclosure(page, "Knowledge candidates");
+  await revealCollaborationDisclosure(page, "Task learnings");
   await chooseCandidate(page, body.summary);
   await reviewPanel(page).getByLabel("Decision reason", { exact: true }).fill("Withdraw the retained-source contribution after human review.");
   const withdrawal = page.waitForResponse(response => response.request().method() === "POST"
@@ -334,7 +334,7 @@ test("Desktop native source review and independent project/workspace contributio
     await deepLink(native.app, f.path);
     await native.page.bringToFront();
     await expect.poll(() => connected.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await revealCollaborationDisclosure(native.page, "Knowledge candidates");
+    await revealCollaborationDisclosure(native.page, "Task learnings");
     await expect(sourcePanel(native.page)).toBeVisible();
     const first = await externalProposal(native.page, f);
     expect(native.errors).toEqual([]);
@@ -347,7 +347,7 @@ test("Desktop native source review and independent project/workspace contributio
     traceStarted = true;
     await native.start();
     await deepLink(native.app, f.path);
-    await revealCollaborationDisclosure(native.page, "Knowledge candidates");
+    await revealCollaborationDisclosure(native.page, "Task learnings");
     await ownerVersions(native.page, f, first, info, native);
     const previous = (await targetItems(f.owner, f.workspace.id)).knowledge_revision;
     await f.owner.requestJSON(`${f.root}/memory`, { method: "PUT", headers: { "Idempotency-Key": randomUUID() }, body: { expected_version: "1", content: "Replacement source without the old conclusion." } });

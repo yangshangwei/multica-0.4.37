@@ -119,3 +119,88 @@ func TestPersonalWorkHTTPRechecksAgentInvocationAndMembership(t *testing.T) {
 		t.Fatal("denied creation committed work")
 	}
 }
+
+func TestPersonalWorkHTTPInputsNegotiationAndProject(t *testing.T) {
+	h, fx, _, actor, issue := deliveryHTTPFixture(t)
+	target := fx.Workspace(t, "Inputs target", "inputs-"+uuid.NewString())
+	fx.Member(t, target, actor, "owner")
+	targetFX := testutil.New(testPool, target, actor)
+	agent := targetFX.Agent(t, "Inputs agent", "")
+	project := targetFX.Project(t, "Chosen project")
+	fx.Cleanup(t, `DELETE FROM collaboration_work_issue WHERE collaboration_issue_id=$1`, issue)
+	fx.Cleanup(t, `DELETE FROM issue WHERE workspace_id=$1`, target)
+	body := collaborationEditBodyValues()
+	body["request_id"], body["target_workspace_id"], body["agent_id"] = uuid.NewString(), target, agent
+	body["title"], body["description"], body["status"], body["priority"] = "Explicit project", "Only reviewed text", "backlog", "none"
+	body["project_id"], body["source_refs"] = project, []any{}
+	get := testutil.Call(t, h.GetPersonalWorkIssue, deliveryHTTPRequest("GET", issue, "/my-work-issue", actor, "", nil)).Want(200).Map()
+	if get["personal_work_issue_version"] != float64(1) || get["personal_work_inputs_version"] != float64(1) {
+		t.Fatalf("missing additive input capability: %v", get)
+	}
+	post := func(version string) *testutil.Response {
+		r := deliveryHTTPRequest("POST", issue, "/my-work-issue", actor, "", body)
+		if version != "" {
+			r.Header.Set("X-Multica-Personal-Work-Inputs-Version", version)
+		}
+		return testutil.Call(t, h.CreatePersonalWorkIssue, r)
+	}
+	post("").Want(400)
+	post("2").Want(400)
+	first := post("1").Want(201).Map()
+	if first["inputs_receipt"].(map[string]any)["outcome"] != "created" {
+		t.Fatalf("missing sealed success: %v", first)
+	}
+	work := first["work_issue"].(map[string]any)
+	if work["project_id"] != project || fx.Count(t, `SELECT count(*) FROM issue WHERE id=$1 AND project_id=$2`, work["id"], project) != 1 {
+		t.Fatalf("project not applied: %v", work)
+	}
+	post("1").Want(200)
+	delete(body, "project_id")
+	delete(body, "source_refs")
+	if post("").Want(409).Map()["code"] != "idempotency_conflict" {
+		t.Fatal("v1 bypassed extension request fence")
+	}
+}
+
+func TestPersonalWorkHTTPInputsRefusalRecovery(t *testing.T) {
+	h, fx, _, actor, issue := deliveryHTTPFixture(t)
+	target := fx.Workspace(t, "Refusal target", "refused-"+uuid.NewString())
+	fx.Member(t, target, actor, "owner")
+	targetFX := testutil.New(testPool, target, actor)
+	agent := targetFX.Agent(t, "Refusal agent", "")
+	body := collaborationEditBodyValues()
+	key := uuid.NewString()
+	body["request_id"], body["target_workspace_id"], body["agent_id"] = key, target, agent
+	body["title"], body["status"], body["project_id"] = "Source refusal", "backlog", nil
+	body["source_refs"] = []any{map[string]any{"kind": "memory", "version": "1", "sha256": strings.Repeat("a", 64)}}
+	post := func() *testutil.Response {
+		r := deliveryHTTPRequest("POST", issue, "/my-work-issue", actor, "", body)
+		r.Header.Set("X-Multica-Personal-Work-Inputs-Version", "1")
+		return testutil.Call(t, h.CreatePersonalWorkIssue, r)
+	}
+	refusal := post().Want(409).Map()
+	if refusal["state"] != "create" || refusal["code"] != "source_unavailable" || refusal["request_id"] != key {
+		t.Fatalf("wrong sealed refusal: %v", refusal)
+	}
+	r := deliveryHTTPRequest("GET", issue, "/my-work-issue/operations/"+key, actor, key, nil)
+	recovery := testutil.Call(t, h.GetPersonalWorkIssue, r).Want(200).Map()
+	if recovery["inputs_receipt"].(map[string]any)["outcome"] != "refused" || recovery["inputs_receipt"].(map[string]any)["issue_id"] != issue || recovery["request_id"] != key {
+		t.Fatalf("original refusal recovery mismatch: %v", recovery)
+	}
+	post().Want(409)
+	if fx.Count(t, `SELECT count(*) FROM collaboration_operation WHERE scope_id=$1 AND actor_user_id=$2 AND request_id=$3 AND completed_at IS NOT NULL`, issue, actor, key) != 1 {
+		t.Fatal("refusal was not sealed exactly once")
+	}
+	if fx.Count(t, `SELECT count(*) FROM issue WHERE workspace_id=$1`, target) != 0 {
+		t.Fatal("refusal created task")
+	}
+	for _, bad := range []any{nil, []any{map[string]any{"kind": "memory", "version": "1", "sha256": strings.Repeat("a", 64), "private_field": "x"}}, []any{map[string]any{"kind": "run_record", "version": "1", "sha256": strings.Repeat("a", 64)}}} {
+		body["source_refs"] = bad
+		post().Want(400)
+	}
+	body["request_id"], body["source_refs"], body["status"] = uuid.NewString(), []any{}, "removed_custom_status"
+	missingStatus := post().Want(409).Map()
+	if missingStatus["inputs_receipt"].(map[string]any)["code"] != "status_unavailable" {
+		t.Fatalf("removed status stranded request: %v", missingStatus)
+	}
+}

@@ -98,7 +98,7 @@ test("four real roles complete handoffs, information, QA rework, exact V1 return
     await expect(pages.test.locator(`#comment-${mentionReceipt.comment_id}`)).toBeVisible();
     ev.record("研发通过真实提及控件通知测试；测试从通知打开精确任务与评论", { comment_id: mentionReceipt.comment_id, notification_id: mentionNotice.id });
 
-    await pages.dev.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Shared context", exact: true }).click();
+    await pages.dev.getByRole("group", { name: "Issue resources", exact: true }).getByRole("button", { name: "Handoff notes", exact: true }).click();
     await expect(pages.dev.locator("#memory")).toBeVisible();
     const memory = await actors.dev.client.requestJSON<{ version: string }>(`${root(issue.id)}/memory`);
     await saveMemoryInUI(pages.dev, "# 四岗位共享上下文\n合成订单导出：90天、上海时区、空数据保留表头。", memory.version);

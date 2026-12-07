@@ -10,7 +10,7 @@ import { nativeScreenshot, selectDesktopWorkspace } from "./collaboration-native
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
 
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
-export const sourcePanel = (page: Page) => page.getByRole("region", { name: "Knowledge candidates", exact: true });
+export const sourcePanel = (page: Page) => page.getByRole("region", { name: "Task learnings", exact: true });
 export const targetPanel = (page: Page) => page.getByRole("region", { name: "Managed contributions", exact: true });
 export const reviewPanel = (page: Page) => page.getByRole("region", { name: "Review candidate", exact: true });
 const signals = new WeakMap<Page, { frames: unknown[]; changes: { issue_id: string; event_seq: string }[]; created: Set<string> }>();
@@ -92,7 +92,7 @@ export async function openKnowledge(page: Page, actor: TestApiClient, path: stri
   observeKnowledgeHints(page);
   await authenticateCollaborationEditor(page, actor.getToken()!);
   await page.goto(path);
-  await revealCollaborationDisclosure(page, "Knowledge candidates");
+  await revealCollaborationDisclosure(page, "Task learnings");
   await expect(sourcePanel(page)).toBeVisible();
 }
 
@@ -103,8 +103,8 @@ export async function selectKnowledgeOption(page: Page, form: Locator, name: str
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 
-export async function fillKnowledge(page: Page, summary: string, content: string, kind: "Comment" | "Shared context" = "Comment", destination?: RegExp) {
-  const form = page.getByRole("form", { name: "Propose knowledge", exact: true });
+export async function fillKnowledge(page: Page, summary: string, content: string, kind: "Comment" | "Handoff notes" = "Comment", destination?: RegExp) {
+  const form = page.getByRole("form", { name: "Capture a learning", exact: true });
   await expect(form.getByLabel("Summary", { exact: true })).toBeFocused();
   await form.getByLabel("Summary", { exact: true }).fill(summary);
   await form.getByLabel("Conclusion (Markdown)", { exact: true }).fill(content);
@@ -117,14 +117,14 @@ export async function fillKnowledge(page: Page, summary: string, content: string
 export async function submitKnowledge(page: Page) {
   const [received] = await Promise.all([
     page.waitForResponse((r) => /\/knowledge-candidates$/.test(new URL(r.url()).pathname) && r.request().method() === "POST"),
-    page.getByRole("form", { name: "Propose knowledge", exact: true }).getByRole("button", { name: "Submit candidate", exact: true }).click(),
+    page.getByRole("form", { name: "Capture a learning", exact: true }).getByRole("button", { name: "Submit candidate", exact: true }).click(),
   ]);
   expect(received.status()).toBe(201);
   const receipt: CollaborationKnowledgeReceipt = await received.json();
   const sent: CollaborationKnowledgeProposal = received.request().postDataJSON();
   expect(receipt).toMatchObject({ code: "knowledge_proposed", state: "pending", candidate_id: sent.candidate_id, request_id: sent.request_id });
   signals.get(page)?.created.add(receipt.candidate_id);
-  await expect(page.getByRole("form", { name: "Propose knowledge", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Capture a learning", exact: true })).toHaveCount(0);
   return { receipt, sent };
 }
 
@@ -210,7 +210,7 @@ export async function openTarget(page: Page, f: KnowledgeFixture, kind: "project
     await window.evaluate(w => w.setContentSize(1380, 960));
     await window.dispose();
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1380);
-    const sourceDrawer = page.getByRole("dialog", { name: "Knowledge candidates", exact: true });
+    const sourceDrawer = page.getByRole("dialog", { name: "Task learnings", exact: true });
     if (await sourceDrawer.isVisible()) {
       await page.keyboard.press("Escape");
       await expect(sourceDrawer).toBeHidden();

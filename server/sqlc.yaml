@@ -68,6 +68,8 @@ sql:
             go_struct_tag: 'json:"-"'
           - column: "*.knowledge_delivery"
             go_struct_tag: 'json:"-"'
+          - column: "collaboration_work_issue.input_snapshot"
+            go_struct_tag: 'json:"-"'
           - column: "*.knowledge_context_version"
             go_struct_tag: 'json:"-"'
           - column: "*.api_capability"

@@ -1,5 +1,6 @@
 export { CollaborationIssueSchema, CollaborationWorkbenchSchema, CollaborationOperationSchema, CollaborationStatusOptionsSchema, parseCollaborationIssue, parseCollaborationWorkbench, parseCollaborationOperation, parseCollaborationStatusOptions } from "./schema";
 export * from "./delivery-schema";
+export * from "./handoff-draft";
 export * from "./knowledge-automation-schema";
 export * from "./knowledge-automation-queries";
 export * from "./knowledge-automation-actions";
@@ -89,6 +90,7 @@ export * from "./comment-threads";
 export * from "./personal-work-schema";
 export * from "./personal-work-draft";
 export * from "./personal-work";
+export * from "./personal-work-materials";
 export * from "./conversion-schema";
 export * from "./conversion";
 export * from "./conversion-overlay";

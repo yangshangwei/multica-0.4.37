@@ -1,7 +1,8 @@
 import { hasBatchIssueMutation, isBatchUpdateComplete, parseBatchUpdateOutcome, validBatchCompletionOptions } from "./issue-batch-update";
 import { parseIteration, IterationCapabilitiesSchema, IterationSettingsSchema, IterationListSchema, IterationDetailSchema, IterationIssuesSchema, IterationEventsSchema, IterationPreviewSchema, IterationWriteResultSchema, type IterationCreateInput, type IterationDraft, type IterationWriteInput } from "./iteration-schemas";
 import { z } from "zod";
-import { PersonalWorkCreationInputSchema, parsePersonalWorkIssue, parsePersonalWorkSource, type PersonalWorkCreationInput } from "../collaboration/personal-work-schema";
+import { parseTaskKnowledgePreparation, TaskKnowledgeProtocolError, type TaskKnowledgePreparationView } from "../issues/task-knowledge-schema";
+import { PersonalWorkCreationInputSchema, PersonalWorkInputsCreationInputSchema, parsePersonalWorkIssue, parsePersonalWorkSource, validatePersonalWorkInputsResult, type PersonalWorkCreationWireInput } from "../collaboration/personal-work-schema";
 import {
   CompletionAuthorizationSchema, CompletionAuthorizationRequestSchema, CompletionBindingSchema,
   CompletionCandidatesSchema, CompletionPreviewInputSchema, CompletionPreviewSchema, CompletionReceiptSchema,
@@ -988,7 +989,7 @@ export class ApiClient {
     }
   }
 
-  private async fetchCollaboration(path: string, options?: RequestInit, expectedStatus?: number, maxJSONBytes?: number): Promise<unknown> {
+  private async fetchCollaboration(path: string, options?: RequestInit, expectedStatus?: number | readonly number[], maxJSONBytes?: number): Promise<unknown> {
     const scope = this.getSessionScope();
     const authEpoch = this.authEpoch;
     try {
@@ -1001,7 +1002,7 @@ export class ApiClient {
       else if (expectedStatus === undefined) data = await this.fetchCollaborationVersionedRead(path, options, (candidate) => this.fetch<unknown>(candidate, options));
       else {
         const response = await this.fetchRaw(path, { ...options, extraHeaders: { "Content-Type": "application/json" } });
-        data = response.status === expectedStatus ? await response.json() : undefined;
+        data = (typeof expectedStatus === "number" ? response.status === expectedStatus : expectedStatus.includes(response.status)) ? await response.json() : undefined;
       }
       if (scope !== this.getSessionScope() || authEpoch !== this.authEpoch) {
         throw new DOMException("Collaboration request superseded", "AbortError");
@@ -1046,6 +1047,7 @@ export class ApiClient {
 
   async getPersonalWorkCreation(id: string, requestId: string, options?: { signal?: AbortSignal }) {
     const result = parsePersonalWorkIssue(await this.fetchCollaborationRecovery(`/api/collaboration/issues/${encodeURIComponent(id)}/my-work-issue/operations/${encodeURIComponent(requestId)}`, options));
+    if (result?.inputs_receipt) return validatePersonalWorkInputsResult(result, id, requestId);
     return result && result.state !== "create" && result.request_id === requestId.toLowerCase() ? result : null;
   }
 
@@ -1053,17 +1055,21 @@ export class ApiClient {
     return parsePersonalWorkSource(await this.fetchCollaboration(`/api/issues/${encodeURIComponent(issueId)}/my-collaboration`, workspaceRequestInit({ workspaceId, ...options })));
   }
 
-  async createPersonalWorkIssue(id: string, value: PersonalWorkCreationInput) {
-    const input = PersonalWorkCreationInputSchema.parse(value);
+  async createPersonalWorkIssue(id: string, value: PersonalWorkCreationWireInput, inputsVersion?: 1) {
+    const input = inputsVersion === 1 ? PersonalWorkInputsCreationInputSchema.parse(value) : PersonalWorkCreationInputSchema.parse(value);
     const session = this.getSessionScope();
     const issue = await this.getCollaborationIssue(id);
     if (session !== this.getSessionScope()) throw new DOMException("Collaboration session changed", "AbortError");
     if (issue?.human_delivery_version !== 1 || issue.personal_work_issue_version !== 1) {
       throw new ApiError("Server upgrade required for personal work issues", 409, "Conflict", { code: "personal_work_issue_upgrade_required" });
     }
+    if (inputsVersion === 1 && issue.personal_work_inputs_version !== 1) {
+      throw new ApiError("Server upgrade required for personal work inputs", 409, "Conflict", { code: "personal_work_inputs_upgrade_required" });
+    }
     const result = parsePersonalWorkIssue(await this.fetchCollaboration(`/api/collaboration/issues/${encodeURIComponent(id)}/my-work-issue`, {
-      method: "POST", body: JSON.stringify(input),
-    }));
+      method: "POST", body: JSON.stringify(input), ...(inputsVersion === 1 ? { headers: { "X-Multica-Personal-Work-Inputs-Version": "1" } } : {}),
+    }, inputsVersion === 1 ? [200, 201] : undefined));
+    if (inputsVersion === 1 && (!validatePersonalWorkInputsResult(result, issue.id, input.request_id) || result?.inputs_receipt?.outcome !== "created")) return null;
     return result && result.state !== "create" && result.request_id === input.request_id &&
       (result.state !== "available" || result.work_issue.workspace_id === input.target_workspace_id) ? result : null;
   }
@@ -1525,6 +1531,29 @@ export class ApiClient {
           if (recovery && z.object({ code: z.literal("operation_not_found") }).safeParse(error.body).success) return undefined;
           if (!z.object({ code: z.string() }).safeParse(error.body).success) return undefined;
         }
+        throw error;
+      }
+    });
+  }
+
+  async getTaskKnowledgePreparation(workspaceId: string, issueId: string, taskId: string, options?: { signal?: AbortSignal }): Promise<TaskKnowledgePreparationView | null> {
+    const workspace = z.uuid().parse(workspaceId).toLowerCase();
+    const task = z.uuid().parse(taskId).toLowerCase();
+    const path = `/api/issues/${encodeURIComponent(issueId)}/tasks/${task}/knowledge-preparation`;
+    const session = this.getSessionScope(), authEpoch = this.authEpoch;
+    return withRequestDeadline({ signal: options?.signal, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS }, this.endpointController.signal, async (signal) => {
+      try {
+        const response = await this.fetchRaw(path, { ...workspaceRequestInit({ workspaceId: workspace, signal }), cache: "no-store" });
+        const raw: unknown = await response.json();
+        if (session !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Knowledge request superseded", "AbortError");
+        signal.throwIfAborted();
+        if (response.status !== 200) throw new TaskKnowledgeProtocolError();
+        return parseTaskKnowledgePreparation(raw, task);
+      } catch (error) {
+        if (session !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Knowledge request superseded", "AbortError");
+        signal.throwIfAborted();
+        if (error instanceof SyntaxError) throw new TaskKnowledgeProtocolError();
+        if (error instanceof ApiError && error.status === 404 && !z.object({ code: z.string() }).safeParse(error.body).success) return null;
         throw error;
       }
     });

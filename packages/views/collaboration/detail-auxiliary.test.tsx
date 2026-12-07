@@ -65,7 +65,7 @@ it("keeps one editor mounted through category switches and close, with inactive 
   await user.click(files);
   expect(screen.getByRole("dialog", { name: "Attachments" })).toBeVisible();
   await user.type(screen.getByRole("textbox", { name: "File note" }), "Keep this draft");
-  await user.click(within(categories()).getByRole("button", { name: "Shared context" }));
+  await user.click(within(categories()).getByRole("button", { name: "Handoff notes" }));
   expect(screen.queryByRole("textbox", { name: "File note" })).toBeNull();
   expect(screen.getByText("Visible memory")).toBeVisible();
   await user.click(within(categories()).getByRole("button", { name: "Attachments" }));
@@ -139,14 +139,14 @@ it("passes knowledge visibility through open, category switch and close without 
   renderWithI18n(setup());
   const hidden = screen.getByText("Hidden knowledge");
   expect(hidden).not.toBeVisible();
-  const knowledge = within(resources()).getByRole("button", { name: "Knowledge candidates" });
+  const knowledge = within(resources()).getByRole("button", { name: "Task learnings" });
   await user.click(knowledge);
   expect(screen.getByText("Visible knowledge")).toBeVisible();
   const panel = screen.getByText("Visible knowledge").closest("section");
-  await user.click(within(categories()).getByRole("button", { name: "Shared context" }));
+  await user.click(within(categories()).getByRole("button", { name: "Handoff notes" }));
   expect(screen.getByText("Hidden knowledge").closest("section")).toBe(panel);
   expect(screen.getByText("Hidden knowledge")).not.toBeVisible();
-  await user.click(within(categories()).getByRole("button", { name: "Knowledge candidates" }));
+  await user.click(within(categories()).getByRole("button", { name: "Task learnings" }));
   expect(screen.getByText("Visible knowledge").closest("section")).toBe(panel);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(knowledge).toHaveFocus());

@@ -1661,6 +1661,7 @@ type CollaborationWorkIssue struct {
 	RequestID            string             `json:"request_id"`
 	PayloadHash          string             `json:"payload_hash"`
 	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	InputSnapshot        []byte             `json:"-"`
 }
 
 type Comment struct {

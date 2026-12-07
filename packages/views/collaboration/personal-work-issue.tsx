@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@multica/core/api";
-import { personalWorkIssueOptions, preparePersonalWorkCreation, executePersonalWorkCreation, personalWorkPlainText, preparePersonalWorkTransfer, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, personalWorkDraftRevision, subscribePersonalWorkDrafts, isCollaborationScopeCurrent, type PersonalWorkCreationDraft, type PersonalWorkIssue, type PersonalWorkForm, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
+import { personalWorkIssueOptions, preparePersonalWorkCreation, executePersonalWorkCreation, personalWorkPlainText, preparePersonalWorkTransfer, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, personalWorkDraftRevision, subscribePersonalWorkDrafts, isCollaborationScopeCurrent, personalWorkMaterialsOptions, personalWorkMaterialSelection, PersonalWorkReceiptCleanupError, isPersonalWorkCreationSettled, type PersonalWorkCreationDraft, type PersonalWorkIssue, type PersonalWorkForm, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
+import { projectListOptions } from "@multica/core/projects/queries";
 import { workspaceListOptions, agentListOptions, memberListOptions, squadListOptions } from "@multica/core/workspace/queries";
 import { useIssueDraftStore } from "@multica/core/issues/stores/draft-store";
 import { isAgentRuntimeBound } from "@multica/core/agents";
@@ -11,6 +12,7 @@ import { canAssignAgentToIssue } from "@multica/core/permissions";
 import { WorkspaceSlugProvider, paths } from "@multica/core/paths";
 import type { Workspace } from "@multica/core/types";
 import { Button } from "@multica/ui/components/ui/button";
+import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
@@ -25,6 +27,8 @@ import { QuickCreateActorPicker } from "../modals/quick-create-actor-picker";
 import { ActorAvatar } from "../common/actor-avatar";
 import { useNavigation } from "../navigation";
 import { useT } from "../i18n";
+import { KnowledgeSelect } from "./knowledge-controls";
+import { PersonalWorkMaterials } from "./personal-work-materials";
 
 export function PersonalWorkIssueEntry({ scope, issue }: { scope: CollaborationScope; issue: CollaborationIssue }) {
   if (issue.personal_work_issue_version !== 1 || issue.human_delivery_version !== 1 || issue.handler.user_id !== scope.userId) return null;
@@ -40,11 +44,13 @@ function PersonalWorkIssueContent({ scope, issue }: { scope: CollaborationScope;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const [refused, setRefused] = useState(false);
   useSyncExternalStore(subscribePersonalWorkDrafts, personalWorkDraftRevision, () => 0);
   let retained: PersonalWorkCreationDraft[] = [];
   try { retained = readPersonalWorkCreations({ ...scope, issueId: issue.id }); } catch { /* The creation dialog shows storage failure. */ }
   const decision = issue.delivery?.latest?.decision;
   function navigate(result: PersonalWorkIssue) {
+    if (result.inputs_receipt?.outcome === "refused") setRefused(true);
     if (isCollaborationScopeCurrent(scope) && result.state === "available") navigation.push(paths.workspace(result.work_issue.workspace_slug).issueDetail(result.work_issue.id));
   }
   async function continueWork(withRevision: boolean) {
@@ -63,18 +69,24 @@ function PersonalWorkIssueContent({ scope, issue }: { scope: CollaborationScope;
   return <div className="space-y-2">
     {retained.length > 0 && !open && retained.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
     {conflict && <p role="status">{t(($) => $.personalWork.existing)}</p>}
+    {refused && <p role="status">{t(($) => $.personalWork.sealedRefused)}</p>}
     {query.data.state === "create" && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" onClick={() => setOpen(true)}>{t(($) => $.personalWork.useAgent)}</Button>}
     {query.data.state === "unavailable" && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.unavailable)}</p>}
     {query.data.state === "available" && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2"><span className="min-w-0 text-body [overflow-wrap:anywhere]">{t(($) => $.personalWork.linked, { identifier: query.data.work_issue.identifier })}</span><div className="flex min-w-0 flex-wrap items-center gap-2"><Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(false)}>{t(($) => $.personalWork.continue)}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Button>
       {decision?.kind === "returned" && decision.target_user_id === scope.userId && decision.reason && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(true)}>{t(($) => $.personalWork.revision)}</Button>}
       </div>
     </div>}
+    {query.data.state === "available" && query.data.work_issue.project_id && <Button type="button" variant="link" onClick={() => {
+      if (query.data?.state === "available" && query.data.work_issue.project_id) navigation.push(paths.workspace(query.data.work_issue.workspace_slug).projectDetail(query.data.work_issue.project_id));
+    }}>{t(($) => $.personalWork.project)}</Button>}
+    {query.data.input_summary?.sources.length ? <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.selectedSources)}: {query.data.input_summary.sources.map((source) =>
+      `${source.kind === "memory" ? t(($) => $.memory.title) : t(($) => $.knowledge.comment)} · ${t(($) => $.knowledge.version, { version: source.version })}`).join(" / ")}</p> : null}
     {failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
-    <Dialog open={open} onOpenChange={setOpen}>{open && <PersonalWorkCreation scope={scope} issue={issue} close={() => setOpen(false)} navigate={navigate} onConflict={() => { setConflict(true); setOpen(false); }} />}</Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>{open && <PersonalWorkCreation scope={scope} issue={issue} inputsSupported={query.data.personal_work_inputs_version === 1} close={() => setOpen(false)} navigate={navigate} onConflict={() => { setConflict(true); setOpen(false); }} />}</Dialog>
   </div>;
 }
 
-function PersonalWorkCreation({ scope, issue, close, navigate, onConflict }: { scope: CollaborationScope; issue: CollaborationIssue; close: () => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void }) {
+function PersonalWorkCreation({ scope, issue, inputsSupported, close, navigate, onConflict }: { scope: CollaborationScope; issue: CollaborationIssue; inputsSupported: boolean; close: () => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void }) {
   const { t } = useT("collaboration");
   const workspaces = useQuery(workspaceListOptions());
   const [workspaceId, setWorkspaceId] = useState("");
@@ -115,7 +127,7 @@ function PersonalWorkCreation({ scope, issue, close, navigate, onConflict }: { s
   </>;
   return <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-3xl" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
     <DialogTitle className="shrink-0 pr-24">{t(($) => $.personalWork.title)}</DialogTitle>
-    {workspace ? <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} workspace={workspace} workspaceFields={workspaceFields} locked={locked} onBusyChange={setCreating} navigate={navigate} onConflict={onConflict} onCancel={close} /></WorkspaceSlugProvider>
+    {workspace ? <WorkspaceSlugProvider slug={workspace.slug}><PersonalWorkCreationFields key={workspace.id} scope={scope} issue={issue} inputsSupported={inputsSupported} workspace={workspace} workspaceFields={workspaceFields} locked={locked} onBusyChange={setCreating} navigate={navigate} onConflict={onConflict} onCancel={close} /></WorkspaceSlugProvider>
       : <>
         <div className="-m-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1">
           {workspaceFields}
@@ -134,14 +146,18 @@ function PersonalWorkRecovery({ scope, draft, navigate }: { scope: Collaboration
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
   async function run(recovery: boolean) {
     setBusy(true); setFailed(false);
-    try { navigate(await executePersonalWorkCreation(client, scope, draft, recovery)); } catch { setFailed(true); } finally { setBusy(false); }
+    try { navigate(await executePersonalWorkCreation(client, scope, draft, recovery)); } catch (error) {
+      if (error instanceof PersonalWorkReceiptCleanupError) { setCleanupFailed(true); navigate(error.result); }
+      else setFailed(true);
+    } finally { setBusy(false); }
   }
-  return <div className="space-y-2"><p role="status">{t(($) => $.personalWork.unknown)}</p><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void run(true)}>{t(($) => $.personalWork.recover)}</Button><Button variant="outline" disabled={busy} onClick={() => void run(false)}>{t(($) => $.personalWork.retry)}</Button></div>{failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}</div>;
+  return <div className="space-y-2"><p role="status">{cleanupFailed ? t(($) => $.personalWork.cleanupFailed) : t(($) => $.personalWork.unknown)}</p><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void run(true)}>{t(($) => $.personalWork.recover)}</Button>{!isPersonalWorkCreationSettled(draft) && <Button variant="outline" disabled={busy} onClick={() => void run(false)}>{t(($) => $.personalWork.retry)}</Button>}</div>{failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}</div>;
 }
 
-function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, locked, onBusyChange, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; workspace: Workspace; workspaceFields: ReactNode; locked: boolean; onBusyChange: (busy: boolean) => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
+function PersonalWorkCreationFields({ scope, issue, inputsSupported, workspace, workspaceFields, locked, onBusyChange, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; inputsSupported: boolean; workspace: Workspace; workspaceFields: ReactNode; locked: boolean; onBusyChange: (busy: boolean) => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
   const { t } = useT("collaboration");
   const agentValueId = useId();
   const statusValueId = useId();
@@ -149,6 +165,7 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
   const agents = useQuery(agentListOptions(workspace.id));
   const members = useQuery(memberListOptions(workspace.id));
   const squads = useQuery(squadListOptions(workspace.id));
+  const projects = useQuery({ ...projectListOptions(workspace.id), enabled: inputsSupported });
   const statuses = useIssueStatuses(workspace.id);
   const statusOptions = useStatusOptions(workspace.id);
   const statusLabel = useStatusLabel(workspace.id);
@@ -167,6 +184,19 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
   const [statusOpen, setStatusOpen] = useState(false);
   const sending = useRef(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [materialsOpen, setMaterialsOpen] = useState(false);
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const inputIdentity = JSON.stringify(form);
+  const hasAdvanced = form.projectId !== undefined || Boolean(form.sourceRefs?.length);
+  const inputUnsupported = !inputsSupported && hasAdvanced;
+  const projectReady = !inputsSupported || projects.isSuccess && form.projectId !== undefined && (form.projectId === null || projects.data.some((project) => project.id === form.projectId));
+  useEffect(() => {
+    if (!inputsSupported || form.projectId !== undefined || workspace.id !== issue.source_workspace.id || !projects.isSuccess) return;
+    const sourceProject = issue.source_structure?.project;
+    if (!sourceProject || !projects.data.some((project) => project.id === sourceProject.id)) return;
+    const next = { ...form, projectId: sourceProject.id }; setForm(next);
+    try { savePersonalWorkForm(next); setStorageError(false); } catch { setStorageError(true); }
+  }, [inputsSupported, form, workspace.id, issue.source_workspace.id, issue.source_structure?.project, projects.isSuccess, projects.data]);
   const frozen = locked || busy;
   if (frozen && actorOpen) setActorOpen(false);
   if (frozen && statusOpen) setStatusOpen(false);
@@ -181,20 +211,31 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
     enabled: ready,
     retry: false,
   });
-  const disabled = frozen || storageError || !ready || !form.title.trim() || !preview.data || Boolean(preview.error) || preview.isFetching;
+  const disabled = frozen || storageError || !ready || !projectReady || inputUnsupported || materialsOpen || inputsSupported && reviewed !== inputIdentity || !form.title.trim() || !preview.data || Boolean(preview.error) || preview.isFetching;
   function update(patch: Partial<PersonalWorkForm>) {
     if (frozen) return;
-    const next = { ...form, ...patch }; setForm(next); setErrorCode(null);
+    const next = { ...form, ...patch }; setForm(next); setErrorCode(null); setReviewed(null);
     try { savePersonalWorkForm(next); setStorageError(false); } catch { setStorageError(true); }
   }
   async function create(allowDuplicate = false) {
     if (sending.current || disabled || !selectedAgent || !isCollaborationScopeCurrent(scope)) return;
     sending.current = true; setBusy(true); onBusyChange(true); setErrorCode(null);
     try {
-      const draft = preparePersonalWorkCreation(scope, issue, { target_workspace_id: workspace.id, agent_id: selectedAgent.id, title: form.title, description: form.description, status: form.status, priority: form.priority, allow_duplicate: allowDuplicate });
+      if (inputsSupported && form.sourceRefs?.length) {
+        const current = await client.fetchQuery(personalWorkMaterialsOptions(client, scope, issue.id, personalWorkMaterialSelection(issue.id, form.sourceRefs)));
+        if (JSON.stringify(current.map((item) => item.reference)) !== JSON.stringify(form.sourceRefs) || JSON.stringify(current.map((item) => item.latestVersion)) !== JSON.stringify(form.sourceObservedVersions)) {
+          setReviewed(null); setErrorCode("source_changed"); return;
+        }
+      }
+      const currentIssue = inputsSupported ? await api.getCollaborationIssue(issue.id) : issue;
+      if (!currentIssue || !isCollaborationScopeCurrent(scope)) throw new Error("Personal work authority unavailable");
+      const selection = { target_workspace_id: workspace.id, agent_id: selectedAgent.id, title: form.title, description: form.description, status: form.status, priority: form.priority, allow_duplicate: allowDuplicate };
+      const draft = preparePersonalWorkCreation(scope, currentIssue, inputsSupported ? { ...selection, inputsVersion: 1, project_id: form.projectId ?? null, source_refs: form.sourceRefs ?? [] } : selection);
       const result = await executePersonalWorkCreation(client, scope, draft);
       navigate(result);
     } catch (error) {
+      setReviewed(null);
+      if (error instanceof PersonalWorkReceiptCleanupError) { setErrorCode("cleanup_failed"); navigate(error.result); return; }
       const code = error instanceof ApiError && error.body && typeof error.body === "object" && "code" in error.body ? String(error.body.code) : "unknown";
       setErrorCode(code);
       if (code === "work_issue_exists") { onConflict(); void client.invalidateQueries({ queryKey: personalWorkIssueOptions(client, scope, issue.id).queryKey }); }
@@ -226,8 +267,19 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
   const previewFailed = ready && !preview.isFetching && Boolean(preview.error);
   const willTrigger = ready && !preview.isFetching && !preview.error && (preview.data?.total_count ?? 0) > 0;
   return <div className="flex min-h-0 flex-1 flex-col gap-4">
-    <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-1">
+    <div className={`-m-1 min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 ${inputsSupported ? "grid gap-5 md:grid-cols-2" : "space-y-4"}`}>
+      <div className="min-w-0 space-y-4">
       {workspaceFields}
+      {(inputsSupported || hasAdvanced) && <div className="space-y-2">
+        <KnowledgeSelect label={t(($) => $.personalWork.project)} value={form.projectId === null ? "none" : form.projectId ?? ""} disabled={frozen || !inputsSupported || !projects.isSuccess}
+          items={[{ value: "", label: t(($) => $.personalWork.chooseProject) }, { value: "none", label: t(($) => $.personalWork.noProject) },
+            ...(form.projectId && !projects.data?.some((project) => project.id === form.projectId) ? [{ value: form.projectId, label: t(($) => $.personalWork.projectUnavailable) }] : []),
+            ...(projects.data ?? []).map((project) => ({ value: project.id, label: project.title }))]}
+          onChange={(value) => { if (value) update({ projectId: value === "none" ? null : value }); }} />
+        {inputsSupported && projects.isPending && <p role="status">{t(($) => $.personalWork.projectLoading)}</p>}
+        {inputsSupported && (projects.isError || projects.isSuccess && form.projectId !== undefined && !projectReady) && <div role="alert"><p>{t(($) => $.personalWork.projectUnavailable)}</p><Button variant="outline" disabled={frozen} onClick={() => void projects.refetch()}>{t(($) => $.personalWork.refresh)}</Button></div>}
+        {inputUnsupported && <p role="alert">{t(($) => $.personalWork.inputsUnavailable)}</p>}
+      </div>}
       <div className="space-y-2">
         <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-2 text-body">
@@ -273,6 +325,19 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
       {agents.isSuccess && members.isSuccess && callable.length === 0 && <p role="status">{t(($) => $.personalWork.noAgent)}</p>}
       <label className="block space-y-2 text-body">{t(($) => $.personalWork.issueTitle)}<Input aria-label={t(($) => $.personalWork.issueTitle)} disabled={frozen} value={form.title} onChange={(event) => update({ title: event.target.value })} /></label>
       <label className="block space-y-2 text-body">{t(($) => $.personalWork.requirements)}<Textarea aria-label={t(($) => $.personalWork.requirements)} disabled={frozen} value={form.description} onChange={(event) => update({ description: event.target.value })} className="min-h-36 group-data-[maximized=true]/popup:min-h-[45dvh]" /></label>
+      {inputsSupported && <Button type="button" variant="outline" disabled={frozen} onClick={() => { setMaterialsOpen(!materialsOpen); setReviewed(null); }}>{t(($) => $.personalWork.materials)}</Button>}
+      {inputsSupported && materialsOpen && <PersonalWorkMaterials scope={scope} issue={issue} description={form.description} sources={form.sourceRefs ?? []} observedVersions={form.sourceObservedVersions ?? []} disabled={frozen}
+        onConfirm={(description, sourceRefs, sourceObservedVersions) => { update({ description, sourceRefs, sourceObservedVersions }); setMaterialsOpen(false); }} onCancel={() => setMaterialsOpen(false)} />}
+      {form.sourceRefs?.length ? <div className="space-y-1 text-caption"><p>{t(($) => $.personalWork.selectedSources)}</p>{form.sourceRefs.map((source) => <p key={JSON.stringify(source)}>{source.kind === "memory" ? t(($) => $.memory.title) : t(($) => $.knowledge.comment)} · {t(($) => $.knowledge.version, { version: source.version })}</p>)}</div> : null}
+      </div>
+      <div className="min-w-0 space-y-4">
+      {inputsSupported && <section aria-label={t(($) => $.personalWork.finalText)} className="min-w-0 space-y-3 rounded-md border border-border p-3">
+        <h3 className="text-body font-medium">{t(($) => $.personalWork.finalText)}</h3>
+        <p className="text-caption text-muted-foreground">{workspace.name} · {form.projectId === null ? t(($) => $.personalWork.noProject) : projects.data?.find((project) => project.id === form.projectId)?.title ?? t(($) => $.personalWork.chooseProject)}</p>
+        <p className="text-body font-medium [overflow-wrap:anywhere]">{form.title}</p>
+        <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-sans text-body [overflow-wrap:anywhere]">{form.description}</pre>
+        <label className="flex items-start gap-2 text-body"><Checkbox checked={reviewed === inputIdentity} disabled={frozen || !projectReady || materialsOpen} onCheckedChange={(checked) => setReviewed(checked ? inputIdentity : null)} />{t(($) => $.personalWork.reviewFinal)}</label>
+      </section>}
       <section className="space-y-2 rounded-lg bg-muted/40 p-3 text-caption" aria-label={t(($) => $.personalWork.previewTitle)}>
         <h3 className="text-body font-medium">{t(($) => $.personalWork.previewTitle)}</h3>
         <p role={previewFailed ? "alert" : "status"} className={previewFailed ? "text-destructive" : "text-muted-foreground"}>{previewMessage}</p>
@@ -280,7 +345,8 @@ function PersonalWorkCreationFields({ scope, issue, workspace, workspaceFields, 
         {previewFailed && <Button variant="outline" className="min-h-11" disabled={frozen} onClick={() => void preview.refetch()}>{t(($) => $.personalWork.retryPreview)}</Button>}
       </section>
       {storageError && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
-      {errorCode && <p role="alert">{errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
+      {errorCode && <p role="alert">{errorCode === "source_changed" ? t(($) => $.personalWork.sourceChanged) : errorCode === "cleanup_failed" ? t(($) => $.personalWork.cleanupFailed) : errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
+      </div>
     </div>
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
       <p className="min-w-0 basis-full text-caption text-muted-foreground [overflow-wrap:anywhere] sm:flex-1 sm:basis-0">{t(($) => $.personalWork.audience, { workspace: workspace.name })}</p>

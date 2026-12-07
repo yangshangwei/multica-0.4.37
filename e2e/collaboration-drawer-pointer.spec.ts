@@ -67,7 +67,7 @@ test("Electron resource drawer keeps its titlebar close control clickable and re
     await deepLink(app, `/account?view=participating&issue=${issue.id}`);
     await expect(page.getByRole("heading", { name: issue.title, exact: true })).toBeVisible();
     const resources = page.getByRole("group", { name: "Issue resources", exact: true });
-    const memoryTrigger = resources.getByRole("button", { name: "Shared context", exact: true });
+    const memoryTrigger = resources.getByRole("button", { name: "Handoff notes", exact: true });
     const drawer = page.locator('[data-slot="dialog-content"]').filter({ has: page.locator("[data-collaboration-drawer-scroll]") });
     await expect(drawer).toHaveCount(1);
     await expect(drawer).toBeHidden();
@@ -75,15 +75,15 @@ test("Electron resource drawer keeps its titlebar close control clickable and re
 
     await pointerClick(page, memoryTrigger);
     await expect(drawer).toBeVisible();
-    await expect(drawer).toHaveAccessibleName("Shared context");
+    await expect(drawer).toHaveAccessibleName("Handoff notes");
     const popup = await drawer.elementHandle();
     const backdrop = await page.locator('[data-slot="dialog-overlay"]:visible').elementHandle();
     if (!popup || !backdrop) throw new Error("The retained drawer and backdrop must both exist");
     evidence.app_region = await drawer.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region"));
     expect(evidence.app_region, "The full-height resource drawer overlaps Electron's draggable titlebar").toBe("no-drag");
 
-    await pointerClick(page, drawer.getByRole("button", { name: "Edit shared context", exact: true }));
-    const editor = drawer.getByRole("textbox", { name: "Shared context (Markdown)", exact: true });
+    await pointerClick(page, drawer.getByRole("button", { name: /^(?:Add|Edit) handoff notes$/ }));
+    const editor = drawer.getByRole("textbox", { name: "Handoff notes (Markdown)", exact: true });
     const draft = `Keep this unsaved native draft ${suffix}`;
     await editor.fill(draft);
     const originalEditor = await editor.elementHandle();

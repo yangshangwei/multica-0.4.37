@@ -14,6 +14,13 @@ creation, current authority and no-dispatch recovery; `packages/core/collaborati
 and `packages/views/collaboration/personal-work-*.tsx` own private queries and reviewed
 draft transfer. The ordinary issue receives no collaboration execution authority.
 
+| Handoff and knowledge behavior | Source |
+| --- | --- |
+| Optional handoff template, saved-version transfer preview and independent document/transfer writes | `packages/views/collaboration/memory-panel.tsx`; `workflow.tsx` |
+| Independently negotiated personal inputs, target project/source validation, original v1 digest and common request fence | `server/internal/service/collaboration_work_issue.go`; `server/internal/service/collaboration_work_inputs.go`; `server/internal/handler/collaboration_work_issue.go`; `server/migrations/907_collaboration_work_inputs.up.sql` |
+| Strict extended input recovery and explicit material copying | `packages/core/collaboration/personal-work-schema.ts`; `personal-work.ts`; `packages/views/collaboration/personal-work-issue.tsx` |
+| Exact ordinary execution history under current human source authority, without model receipt/adoption claims | `server/internal/service/task_knowledge_view.go`; `server/internal/handler/task_knowledge_view.go`; `packages/core/issues/task-knowledge-schema.ts`; `packages/views/issues/components/task-knowledge-panel.tsx` |
+
 Collaboration overrides for protected objects:
 
 | Delivery/policy behavior | Source |

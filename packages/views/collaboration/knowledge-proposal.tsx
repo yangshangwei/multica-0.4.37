@@ -14,7 +14,7 @@ import { useT } from "../i18n";
 import { KnowledgeByteLimit, KnowledgeSelect } from "./knowledge-controls";
 import { KnowledgeSourcePicker } from "./knowledge-source-picker";
 
-export interface KnowledgeProposalMode { target?: CollaborationKnowledgeTarget; supersedesId?: string; derivedId?: string; deliveryCandidateId?: string }
+export interface KnowledgeProposalMode { target?: CollaborationKnowledgeTarget; supersedesId?: string; derivedId?: string; deliveryCandidateId?: string; surfaces?: CollaborationKnowledgeProposal["applicability"]["surfaces"] }
 
 /** Join the panel's in-flight list read, bounded by one refresh interval so a paused offline query cannot hang submit. */
 async function awaitRefreshedView(refreshView: () => Promise<CollaborationKnowledgeCandidates | undefined>) {
@@ -71,8 +71,8 @@ export function KnowledgeProposalForm({ scope, issue, active = true, view, refre
   const [evidence, setEvidence] = useState(""), [verification, setVerification] = useState<"unverified" | "observed" | "verified">("unverified");
   const [evidenceKind, setEvidenceKind] = useState<"test" | "commit">("test");
   const [selected, setSelected] = useState<KnowledgeSourceSelection[]>([]);
-  const [surfaces, setSurfaces] = useState<CollaborationKnowledgeProposal["applicability"]["surfaces"]>(["issue", "collaboration"]);
-  const [destination, setDestination] = useState("workspace"), [otherTarget, setOtherTarget] = useState<CollaborationKnowledgeTarget | null>(null);
+  const [surfaces, setSurfaces] = useState<CollaborationKnowledgeProposal["applicability"]["surfaces"]>(() => mode.surfaces?.filter((surface) => surface !== "collaboration") ?? ["issue"]);
+  const [destination, setDestination] = useState(() => issue.source_structure?.project?.id ?? "workspace"), [otherTarget, setOtherTarget] = useState<CollaborationKnowledgeTarget | null>(null);
   const [building, setBuilding] = useState(false), [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const project = issue.source_structure?.project;
@@ -113,6 +113,7 @@ export function KnowledgeProposalForm({ scope, issue, active = true, view, refre
     })().catch(() => setError(t(($) => $.knowledge.proposalUnavailable))).finally(() => { setBuilding(false); submitting.current = false; });
   }}>
     {(mode.supersedesId || mode.derivedId) && <p className="text-caption text-muted-foreground">{t(($) => $.knowledge.blankRevision)}</p>}
+    {mode.surfaces?.includes("collaboration") && <p className="text-caption text-muted-foreground">{t(($) => $.knowledge.retiredSurfaceHint)}</p>}
     <div className="space-y-2"><label htmlFor={`${id}-summary`} className="text-body font-medium">{t(($) => $.knowledge.summary)}</label>
       <Input id={`${id}-summary`} autoFocus={active} value={summary} onChange={(event) => setSummary(event.target.value)} disabled={disabled} required className="pointer-coarse:min-h-11"
         aria-invalid={summaryOver || undefined} aria-describedby={summaryOver ? `${id}-summary-limit` : undefined} />
@@ -145,7 +146,7 @@ export function KnowledgeProposalForm({ scope, issue, active = true, view, refre
         onChange={(value) => { if (value === "unverified" || value === "observed" || value === "verified") setVerification(value); }} /></>}
     </div>
     <fieldset disabled={disabled} className="space-y-2"><legend className="mb-2 text-body font-medium">{t(($) => $.knowledge.applies)}</legend>
-      <div className="flex flex-wrap gap-x-6 gap-y-3">{(["issue", "chat", "quick_create", "autopilot", "collaboration"] as const).map((surface) => <label key={surface} className="flex cursor-pointer items-center gap-2 text-body pointer-coarse:min-h-11">
+      <div className="flex flex-wrap gap-x-6 gap-y-3">{(["issue", "chat", "quick_create", "autopilot"] as const).map((surface) => <label key={surface} className="flex cursor-pointer items-center gap-2 text-body pointer-coarse:min-h-11">
         <Checkbox checked={surfaces.includes(surface)} onCheckedChange={(checked) => setSurfaces((current) => checked ? [...current, surface] : current.filter((value) => value !== surface))} />{t(($) => $.knowledge.surfaces[surface])}
       </label>)}</div>
     </fieldset>
