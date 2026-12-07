@@ -1,12 +1,12 @@
 /**
- * Multica wordmark / sigil. 1:1 vector copy of docs/assets/logo-light.svg —
- * keep this file and the SVG in sync.
+ * Multica Enhanced wordmark / sigil (Monolith M+ with warm molten-orange "+").
+ * 1:1 vector copy of docs/assets/logo-light.svg — keep this file and the SVG in sync.
  *
  * react-native-svg does not resolve CSS `currentColor`, so callers must pass
  * `color` explicitly. For theme-aware usage, pair with `useColorScheme` +
  * `THEME` token from `@/lib/theme`.
  */
-import Svg, { Polygon } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 import { THEME } from "@/lib/theme";
 import { useColorScheme } from "@/lib/use-color-scheme";
 
@@ -19,13 +19,18 @@ export function MulticaLogo({ size = 48, color }: MulticaLogoProps) {
   const { isDarkColorScheme } = useColorScheme();
   const resolvedColor =
     color ?? (isDarkColorScheme ? THEME.dark.foreground : THEME.light.foreground);
+  const accentColor = isDarkColorScheme ? "#F97316" : "#EA580C";
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 80 80">
-      <Polygon
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Path
         fill={resolvedColor}
-        points="35,51.1 35,80 45,80 45,51.1 71.8,77.9 78.9,70.8 52.1,44 90,44 90,34 52.1,34 78.9,7.2 71.8,0.1 45,26.9 45,-11 35,-11 35,26.9 8.2,0.1 1.1,7.2 27.9,34 -10,34 -10,44 27.9,44 1.1,70.8 8.2,77.9"
-        transform="translate(5, 5.5) scale(0.87)"
+        d="M10 53V13H20L32 30.5L38.2 22L44 29.6L32 46.2L19.5 29V53H10Z"
+      />
+      <Rect x="44.5" y="32" width="9.5" height="21" fill={resolvedColor} />
+      <Path
+        fill={accentColor}
+        d="M46.75 10.5H51.75V16H57.25V21H51.75V26.5H46.75V21H41.25V16H46.75V10.5Z"
       />
     </Svg>
   );

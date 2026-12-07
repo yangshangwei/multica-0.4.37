@@ -82,7 +82,7 @@ v0.9.0 已采用人工协作模式，本次保留原有新建开关和退役状�
 
 ### 独立 CLI 与 daemon 的升级
 
-本次 fork 的发布目标是 `yangshangwei/multica-0.4.37`。当前 `multica update` 及桌面端缺少内置 CLI 时的公网下载仍指向上游 `multica-ai/multica`，不会因发布本 fork 的 GitHub Release 自动改为本次版本。内网不要用该公网自更新取得 V0.9.1。
+本次 fork 的发布目标是 `yangshangwei/multicaEnhanced`。当前 `multica update` 及桌面端缺少内置 CLI 时的公网下载仍指向上游 `multica-ai/multica`，不会因发布本 fork 的 GitHub Release 自动改为本次版本。内网不要用该公网自更新取得 V0.9.1。
 
 先完成服务端/Web、数据库和登录验收，再校验本次交付的对应平台 CLI 摘要，在维护窗口停止现有 daemon，备份原二进制并受控替换，随后沿用原账号、配置、身份和启动方式重启。运行 `multica version --output json`，核对版本、平台架构和源码提交。不要覆盖 `.multica` 配置目录或重新注册设备。自托管 daemon 默认关闭公网自动更新；保持该设置，需要明确禁止时在 daemon 的实际运行环境设置 `MULTICA_DAEMON_AUTO_UPDATE=false` 或沿用 `--no-auto-update`。
 

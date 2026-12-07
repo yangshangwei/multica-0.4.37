@@ -27,10 +27,32 @@ const borderedSizes = {
 };
 
 /**
- * Pure CSS 8-pointed asterisk icon matching the Multica logo.
- * Uses currentColor so it adapts to light/dark themes automatically.
- * Clip-path polygon traced from the original SVG path coordinates.
+ * Monolith M+ geometric brand mark for Multica Enhanced.
+ * Main M uses currentColor to adapt to light/dark themes and desktop skins,
+ * paired with a warm molten-orange "+" accent (#F97316).
  */
+function MulticaMarkSvg({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("block size-full", className)}
+      aria-hidden="true"
+    >
+      <path
+        d="M10 53V13H20L32 30.5L38.2 22L44 29.6L32 46.2L19.5 29V53H10Z"
+        fill="currentColor"
+      />
+      <rect x="44.5" y="32" width="9.5" height="21" fill="currentColor" />
+      <path
+        d="M46.75 10.5H51.75V16H57.25V21H51.75V26.5H46.75V21H41.25V16H46.75V10.5Z"
+        fill="#F97316"
+      />
+    </svg>
+  );
+}
+
 export function MulticaIcon({
   className,
   animate = false,
@@ -46,15 +68,6 @@ export function MulticaIcon({
     const timer = setTimeout(() => setEntranceDone(true), 600);
     return () => clearTimeout(timer);
   }, [animate]);
-
-  const clipPath = `polygon(
-    45% 62.1%, 45% 100%, 55% 100%, 55% 62.1%,
-    81.8% 88.9%, 88.9% 81.8%, 62.1% 55%, 100% 55%,
-    100% 45%, 62.1% 45%, 88.9% 18.2%, 81.8% 11.1%,
-    55% 37.9%, 55% 0%, 45% 0%, 45% 37.9%,
-    18.2% 11.1%, 11.1% 18.2%, 37.9% 45%, 0% 45%,
-    0% 55%, 37.9% 55%, 11.1% 81.8%, 18.2% 88.9%
-  )`;
 
   if (bordered) {
     const sizeConfig = borderedSizes[size];
@@ -76,10 +89,7 @@ export function MulticaIcon({
             entranceDone && !noSpin && "hover:animate-spin"
           )}
         >
-          <span
-            className="block size-full bg-current"
-            style={{ clipPath }}
-          />
+          <MulticaMarkSvg />
         </span>
       </span>
     );
@@ -96,10 +106,7 @@ export function MulticaIcon({
       aria-hidden="true"
       {...props}
     >
-      <span
-        className="block size-full bg-current"
-        style={{ clipPath }}
-      />
+      <MulticaMarkSvg />
     </span>
   );
 }

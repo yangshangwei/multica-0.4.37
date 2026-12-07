@@ -36,7 +36,7 @@ build and only makes the tag list lie about what is current.
 ## Changelog artifacts and fork releases
 
 The same tag push also generates a cumulative, deployment-owned changelog.
-This checkout belongs to `yangshangwei/multica-0.4.37`; the official Multica
+This checkout belongs to `yangshangwei/multicaEnhanced`; the official Multica
 entry in its seed is attributed reference material. Imported upstream tags,
 package versions, local bundles, and an `Unreleased` preview are not evidence
 that this fork has published a release. Use a new fork tag; never reuse or move
@@ -101,7 +101,7 @@ incomparable ancestral bases require an explicit `--base`.
 
 ### Hold a fork release until its exact offline package is qualified
 
-For `yangshangwei/multica-0.4.37`, set repository variable
+For `yangshangwei/multicaEnhanced`, set repository variable
 `RELEASE_HOLD_FOR_TAG` to the exact tag **before pushing that tag**. Matching
 tags still run verification, changelog preparation and both image builds by
 digest, but skip both image-manifest merge jobs. Their default dependency gate
@@ -122,8 +122,8 @@ remains active after the hold is cleared.
 Example sequence for v0.9.1, after all source/browser/native gates pass:
 
 ```bash
-gh variable set RELEASE_HOLD_FOR_TAG --body v0.9.1 --repo yangshangwei/multica-0.4.37
-gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
+gh variable set RELEASE_HOLD_FOR_TAG --body v0.9.1 --repo yangshangwei/multicaEnhanced
+gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
 # Create/push the immutable tag on the reviewed main commit only after confirming the hold.
 ```
 
@@ -131,14 +131,14 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
    to succeed. Confirm both merge jobs and `publish-changelog` are skipped.
    A successful held run is not a published release. Download its
    `release-changelog` artifact with `gh run download <run-id> --name
-   release-changelog --dir <feed-dir> --repo yangshangwei/multica-0.4.37`.
+   release-changelog --dir <feed-dir> --repo yangshangwei/multicaEnhanced`.
 2. Verify metadata repository/tag/full commit, feed/Markdown hashes and the
    matching cumulative release entry. Set the independent pin from those exact
    metadata bytes before proceeding:
 
    ```bash
    release_metadata_sha=$(shasum -a 256 <feed-dir>/changelog-metadata.json | awk '{print $1}')
-   gh variable set RELEASE_QUALIFIED_CHANGELOG --body "v0.9.1:$release_metadata_sha" --repo yangshangwei/multica-0.4.37
+   gh variable set RELEASE_QUALIFIED_CHANGELOG --body "v0.9.1:$release_metadata_sha" --repo yangshangwei/multicaEnhanced
    ```
 
 3. While the hold remains set, create a matching **draft** with `--verify-tag`
@@ -150,9 +150,9 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
    ```bash
    gh release create v0.9.1 --draft --verify-tag --target <full-commit> \
      --title 'Multica v0.9.1' --notes-file <feed-dir>/changelog.md \
-     --repo yangshangwei/multica-0.4.37
+     --repo yangshangwei/multicaEnhanced
    gh release upload v0.9.1 <feed-dir>/changelog.json <feed-dir>/changelog.md \
-     <feed-dir>/changelog-metadata.json --repo yangshangwei/multica-0.4.37
+     <feed-dir>/changelog-metadata.json --repo yangshangwei/multicaEnhanced
    ```
 
 4. Build the final offline archive from immutable tag-source bytes with explicit
@@ -177,8 +177,8 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
    copied from its browser URL:
 
    ```bash
-   release_changelog_job=$(gh run view <run-id> --json jobs --jq '.jobs[] | select(.name == "changelog") | .databaseId' --repo yangshangwei/multica-0.4.37)
-   gh run rerun <run-id> --job "$release_changelog_job" --repo yangshangwei/multica-0.4.37
+   release_changelog_job=$(gh run view <run-id> --json jobs --jq '.jobs[] | select(.name == "changelog") | .databaseId' --repo yangshangwei/multicaEnhanced)
+   gh run rerun <run-id> --job "$release_changelog_job" --repo yangshangwei/multicaEnhanced
    ```
 
    Require exactly one completed successful `changelog` job and confirm the
@@ -235,7 +235,7 @@ Fork tag publication does not run the upstream-only Desktop release job. Use
 the existing manual smoke workflow to build installers for the selected ref:
 
 ```bash
-gh workflow run desktop-smoke.yml --ref v0.4.46 --repo yangshangwei/multica-0.4.37
+gh workflow run desktop-smoke.yml --ref v0.4.46 --repo yangshangwei/multicaEnhanced
 ```
 
 Its Windows job builds x64, ia32 and arm64 in one packaging invocation, with
@@ -265,7 +265,7 @@ that will be delivered:
 
 ```bash
 gh workflow run desktop-smoke.yml --ref codex/projects-p1 \
-  --repo yangshangwei/multica-0.4.37 \
+  --repo yangshangwei/multicaEnhanced \
   -f windows_acceptance=true -f windows_business_acceptance=true \
   -f candidate_version=0.6.0
 ```
@@ -287,7 +287,7 @@ release instead, set `windows_business_use_previous_release=true` together with
 
 ```bash
 gh workflow run desktop-smoke.yml --ref <reviewed-candidate-branch> \
-  --repo yangshangwei/multica-0.4.37 \
+  --repo yangshangwei/multicaEnhanced \
   -f windows_acceptance=true -f windows_business_acceptance=true \
   -f windows_business_use_previous_release=true \
   -f candidate_version=0.9.1 -f previous_tag=v0.9.0
@@ -339,7 +339,7 @@ node scripts/generate-changelog.mjs \
   --ref 719cb82d02c1ff80b80e094ba39ffd0f040950a5 \
   --base f1c059edee4ec39d464915e9c9a83cf6c0c37925 \
   --history server/internal/changelog/content/changelog.json \
-  --repository yangshangwei/multica-0.4.37 \
+  --repository yangshangwei/multicaEnhanced \
   --version Unreleased --status unreleased \
   --output /tmp/multica-changelog.json --markdown /tmp/multica-changelog.md
 ```

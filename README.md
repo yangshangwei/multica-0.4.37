@@ -12,9 +12,9 @@
 
 基于 [Multica](https://github.com/multica-ai/multica) 深度演进的开源 AI 智能体协作工作空间——保留原生多智能体看板与 26 种 Agent CLI 驱动能力，并围绕**跨工作空间协作、研发流程治理、统一能力市场、平台级后台管理、以及内网/离线交付运维**进行系统性增强。
 
-[![CI](https://github.com/yangshangwei/multica-0.4.37/actions/workflows/ci.yml/badge.svg)](https://github.com/yangshangwei/multica-0.4.37/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/yangshangwei/multica-0.4.37?style=flat)](https://github.com/yangshangwei/multica-0.4.37/releases)
-[![Stars](https://img.shields.io/github/stars/yangshangwei/multica-0.4.37?style=flat)](https://github.com/yangshangwei/multica-0.4.37/stargazers)
+[![CI](https://github.com/yangshangwei/multicaEnhanced/actions/workflows/ci.yml/badge.svg)](https://github.com/yangshangwei/multicaEnhanced/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yangshangwei/multicaEnhanced?style=flat)](https://github.com/yangshangwei/multicaEnhanced/releases)
+[![Stars](https://img.shields.io/github/stars/yangshangwei/multicaEnhanced?style=flat)](https://github.com/yangshangwei/multicaEnhanced/stargazers)
 [![License](https://img.shields.io/badge/License-Multica_License-blue?style=flat)](LICENSE)
 
 [核心增强](#核心增强特性) · [原生能力](#原生核心能力) · [快速开始](#快速开始) · [支持运行时](#支持的智能体运行时) · [文档导航](#文档导航) · [技术架构](#技术架构) · [本地开发](#本地开发)
@@ -97,8 +97,8 @@
 
 ```bash
 # 1. 克隆仓库并准备环境变量
-git clone https://github.com/yangshangwei/multica-0.4.37.git
-cd multica-0.4.37
+git clone https://github.com/yangshangwei/multicaEnhanced.git
+cd multicaEnhanced
 cp .env.example .env
 
 # 2. 按需编辑 .env（认证模式、域名/端口、数据库密码、JWT_SECRET 等）

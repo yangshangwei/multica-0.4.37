@@ -1,17 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Multica">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Multica Enhanced">
   <!--
     Full-bleed source for the generated home-screen icons (apple-touch-icon.png,
-    icon-maskable-512.png). Full-bleed because both surfaces mask the artwork
-    themselves: iOS rounds the corners, Android crops to the launcher shape.
-    The mark is /favicon.svg's polygon, inverted to the dark app-icon treatment
-    the desktop and mobile builds already ship, and held at 52% of the canvas so
-    it stays inside the maskable safe zone (the centre circle of 80% diameter).
-    See app/manifest.ts for the regeneration commands.
+    icon-maskable-512.png, apps/mobile/assets/icon.png). Full-bleed because iOS
+    and Android mask the artwork themselves.
+    The Monolith M+ mark sits inside the maskable safe zone (~62% of canvas).
   -->
-  <rect width="512" height="512" fill="#111827"/>
-  <polygon
-    fill="#ffffff"
-    transform="translate(122.88 122.88) scale(2.6624)"
-    points="45,62.1 45,100 55,100 55,62.1 81.8,88.9 88.9,81.8 62.1,55 100,55 100,45 62.1,45 88.9,18.2 81.8,11.1 55,37.9 55,0 45,0 45,37.9 18.2,11.1 11.1,18.2 37.9,45 0,45 0,55 37.9,55 11.1,81.8 18.2,88.9"
-  />
+  <defs>
+    <radialGradient id="bg" cx="30%" cy="20%" r="85%">
+      <stop offset="0%" stop-color="#24262F"/>
+      <stop offset="58%" stop-color="#101115"/>
+      <stop offset="100%" stop-color="#070709"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="76%" cy="24%" r="48%">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="41" y1="10" x2="57" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDBA74"/>
+      <stop offset="55%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g transform="translate(88 88) scale(5.25)">
+    <path d="M10 53V13H20L32 30.5L38.2 22L44 29.6L32 46.2L19.5 29V53H10Z" fill="#F8FAFC"/>
+    <rect x="44.5" y="32" width="9.5" height="21" fill="#F8FAFC"/>
+    <path d="M46.75 10.5H51.75V16H57.25V21H51.75V26.5H46.75V21H41.25V16H46.75V10.5Z" fill="url(#accent)"/>
+  </g>
 </svg>
