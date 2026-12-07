@@ -269,7 +269,7 @@ make offline-upgrade-bundle PLATFORM=linux/amd64
 
 This produces a `multica-server-upgrade-*.tar.gz` containing the images, the
 Compose file, `offline-upgrade.sh`, and the Chinese operator guide at
-[`docs/offline-upgrade.zh-CN.md`](docs/offline-upgrade.zh-CN.md). The upgrade
+[`docs/offline-upgrade.zh-CN.md`](offline-upgrade.zh-CN.md). The upgrade
 script preserves the existing `.env` and Docker volumes, dumps PostgreSQL
 before restarting backend/frontend, and waits for `/healthz`.
 
@@ -407,7 +407,7 @@ PostHog analytics disables itself — a self-hosted server returns an empty key,
 
 ## Kubernetes Deployment (Alternative)
 
-If you already run a Kubernetes cluster, you can deploy Multica there instead of Docker Compose using the released OCI Helm chart at `oci://ghcr.io/multica-ai/charts/multica` or the source chart at [`deploy/helm/multica/`](deploy/helm/multica/). It targets a typical k3s / k8s setup with an Ingress controller and a default `ReadWriteOnce` StorageClass — authored against k3s + Traefik + `local-path`, and should work on any cluster with minor tweaks.
+If you already run a Kubernetes cluster, you can deploy Multica there instead of Docker Compose using the released OCI Helm chart at `oci://ghcr.io/multica-ai/charts/multica` or the source chart at [`deploy/helm/multica/`](../deploy/helm/multica/). It targets a typical k3s / k8s setup with an Ingress controller and a default `ReadWriteOnce` StorageClass — authored against k3s + Traefik + `local-path`, and should work on any cluster with minor tweaks.
 
 The chart creates the following resources in the target namespace:
 
@@ -750,7 +750,7 @@ Release generation uses an immutable ancestor range and the prior cumulative
 history, retaining stable releases, prereleases, and attributed upstream notes.
 The first fork release requires an explicit reachable baseline; imported
 upstream tags are not proof of a release of this fork. Current local work is
-labeled **Unreleased** until published. See [the release procedure](.github/RELEASING.md)
+labeled **Unreleased** until published. See [the release procedure](../.github/RELEASING.md)
 for commit trailers, exact commands, CI publication, and history handoff.
 An intranet deployment sees a release only after its artifact is transferred
 and installed there.
@@ -835,7 +835,7 @@ recreating the backend container with `docker compose -f docker-compose.selfhost
 Mount the directory rather than a single file, then publish updates by writing
 a temporary file and atomically renaming it to `mcp.json`.
 
-Use the [manifest example and publishing contract](docs/mcp-catalog-publishing.md#publish-deployment-recipes)
+Use the [manifest example and publishing contract](mcp-catalog-publishing.md#publish-deployment-recipes)
 for `schema_version: 1`. Each manifest declares localized display text, stdio or
 Streamable HTTP configuration, and optional fixed input mappings. HTTPS is the
 default for remote services; enable `MULTICA_MCP_TEMPLATE_ALLOW_HTTP=true` only
@@ -1019,6 +1019,6 @@ Previous credentials are revoked; sign in again with the password. Keep a second
 
 Observers can read metadata but cannot perform management actions. Platform roles do not bypass private content permissions. Admission stops affect new claims; cancellation receipts separately report server state and confirmed process exit. Recover a lost response using its original request, and retain unconfirmed operations.
 
-See the [platform administration guide](apps/docs/content/docs/platform-administration.mdx) for roles, alerts, health, retention declarations, and recovery. Password recovery requires an audited `--reason`; recovering the last effective super administrator additionally requires `--break-glass` and temporarily leaves no effective administrator until mandatory password change completes.
+See the [platform administration guide](../apps/docs/content/docs/platform-administration.mdx) for roles, alerts, health, retention declarations, and recovery. Password recovery requires an audited `--reason`; recovering the last effective super administrator additionally requires `--break-glass` and temporarily leaves no effective administrator until mandatory password change completes.
 
 Turning the console off does not undo revocations, admission restrictions, or pending coordination. Prefer a forward fix, preserve existing audit and binding history, and stop all writers before a maintenance rollback. Used management data blocks destructive down migrations. Retention configuration does not enable automatic deletion.

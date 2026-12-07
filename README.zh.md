@@ -18,7 +18,7 @@ Multica 是一个开源的团队工作空间。你像给同事派活一样，把
 [![GitHub stars](https://img.shields.io/github/stars/multica-ai/multica?style=flat)](https://github.com/multica-ai/multica/stargazers)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/W8gYBn226t)
 
-[官网](https://multica.ai) · [文档](https://multica.ai/docs) · [快速开始](https://multica.ai/docs/cloud-quickstart) · [下载](https://multica.ai/download) · [愿景](VISION.zh.md) · [自部署](SELF_HOSTING.md) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
+[官网](https://multica.ai) · [文档](https://multica.ai/docs) · [快速开始](https://multica.ai/docs/cloud-quickstart) · [下载](https://multica.ai/download) · [愿景](docs/VISION.zh.md) · [自部署](docs/SELF_HOSTING.md) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
 **[English](README.md) | 简体中文**
 
@@ -78,7 +78,7 @@ diff，全都挂在同一个任务下——没人需要重新捋一遍上下文�
 
 *你的机器、你的 Git 服务、你的规矩——还有一份把智能体也算进去的审计记录。*
 
-- **[整套自部署](SELF_HOSTING.md) →** Docker Compose 或 Helm，装在你自己的基础设施上。
+- **[整套自部署](docs/SELF_HOSTING.md) →** Docker Compose 或 Helm，装在你自己的基础设施上。
 - **[任意 Git 服务](https://multica.ai/docs/vcs-integration) →** GitHub、GitLab、Gitea、Forgejo，自建实例也行。
 - **[工作空间](https://multica.ai/docs/workspaces) →** 按团队隔离智能体、任务和设置。
 - **[角色](https://multica.ai/docs/members-roles)与[使用权限](https://multica.ai/docs/agents#permissions-and-access) →** `owner`、`admin`、`member`，再精确到谁能跑哪些智能体。
@@ -111,7 +111,7 @@ multica setup self-host
 Windows 上先设 `$env:MULTICA_MODE="with-server"`，再跑 PowerShell 安装脚本：
 `irm https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.ps1 | iex`。
 
-这会拉取 GHCR 上的官方镜像，需要 Docker。详见[自部署指南](SELF_HOSTING.md)。如果你选的 GHCR
+这会拉取 GHCR 上的官方镜像，需要 Docker。详见[自部署指南](docs/SELF_HOSTING.md)。如果你选的 GHCR
 标签还没发布，可以在代码目录里跑 `make selfhost-build` 兜底。
 
 </details>
@@ -173,8 +173,8 @@ Multica 不自带模型。它驱动的是你本来就装好、登录好的那些
 | 把活交到智能体手上 | [触发智能体](https://multica.ai/docs/triggering-agents) · [分配任务](https://multica.ai/docs/assigning-issues) · [提及](https://multica.ai/docs/mentioning-agents) |
 | 把我的机器接进来 | [守护进程与运行时](https://multica.ai/docs/daemon-runtimes) · [安装智能体运行时](https://multica.ai/docs/install-agent-runtime) |
 | 接上 Git 和聊天工具 | [GitHub](https://multica.ai/docs/github-integration) · [自建 Git](https://multica.ai/docs/vcs-integration) · [消息渠道](https://multica.ai/docs/channels) |
-| 部署在自己的基础设施上 | [自部署](SELF_HOSTING.md) · [安全模型](https://multica.ai/docs/security-model) · [环境变量](https://multica.ai/docs/environment-variables) |
-| 用脚本驱动它 | [CLI 参考](https://multica.ai/docs/cli) · [CLI 与守护进程指南](CLI_AND_DAEMON.md) · [认证令牌](https://multica.ai/docs/auth-tokens) |
+| 部署在自己的基础设施上 | [自部署](docs/SELF_HOSTING.md) · [安全模型](https://multica.ai/docs/security-model) · [环境变量](https://multica.ai/docs/environment-variables) |
+| 用脚本驱动它 | [CLI 参考](https://multica.ai/docs/cli) · [CLI 与守护进程指南](docs/CLI_AND_DAEMON.md) · [认证令牌](https://multica.ai/docs/auth-tokens) |
 | 查智能体为什么卡住了 | [执行任务](https://multica.ai/docs/tasks) · [问题排查](https://multica.ai/docs/troubleshooting) |
 
 ---
@@ -241,7 +241,7 @@ iOS 客户端在 [`apps/mobile/`](apps/mobile/)，怎么编译装到自己 iPhon
 "分时"重新成立了——只不过这一次，系统里被多路复用的"用户"，既是人，也是机器。小团队不该因为人少，
 就只能干出小团队的量。
 
-更长的论证，以及我们认为这件事会走到哪里：**[VISION.zh.md](VISION.zh.md)**。
+更长的论证，以及我们认为这件事会走到哪里：**[docs/VISION.zh.md](docs/VISION.zh.md)**。
 
 ---
 

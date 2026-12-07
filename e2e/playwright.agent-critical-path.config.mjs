@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { join } from "node:path";
-import { criticalPathCases } from "./scripts/check-agent-critical-path.mjs";
+import { criticalPathCases } from "../scripts/check-agent-critical-path.mjs";
 
 const runDir = process.env.MULTICA_SMOKE_RUN_DIR;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL;
@@ -10,7 +10,7 @@ if (!runDir || !baseURL || !process.env.DATABASE_URL) {
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: ".",
   testMatch: [...new Set(criticalPathCases.map(({ file }) => file))],
   grep: new RegExp(criticalPathCases.map(({ title }) => `${escapeRegExp(title)}$`).join("|")),
   timeout: 60_000,

@@ -121,7 +121,7 @@ smoke_main() {
   smoke_verify_rendered_config
   smoke_verify_database
   SMOKE_TEST_EXIT=0
-  pnpm exec playwright test --config playwright.agent-critical-path.config.mjs --workers=1 --retries=0 || SMOKE_TEST_EXIT=$?
+  pnpm exec playwright test --config e2e/playwright.agent-critical-path.config.mjs --workers=1 --retries=0 || SMOKE_TEST_EXIT=$?
   SMOKE_INVENTORY_EXIT=0
   node "$REPO_ROOT/scripts/check-agent-critical-path.mjs" "$MULTICA_SMOKE_RUN_DIR/playwright.json" \
     > "$MULTICA_SMOKE_RUN_DIR/inventory.json" || SMOKE_INVENTORY_EXIT=$?

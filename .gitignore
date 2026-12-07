@@ -60,10 +60,31 @@ apps/web/test-results/
 .agent_context/
 .multica/
 
-# local settings
+# local settings & AI tooling (keep local, do not commit)
 .claude/
+.codex/
+.cursor/
+.agents/
+.trellis/
+.impeccable/
+**/.impeccable/
+skills-lock.json
 .omc/
+.omx/
+.omx-state-locks/
+.omx-state-locks.identity.json
+.pnpm-store/
 .tool-versions
+
+# local artifacts & temporary outputs
+artifacts/
+.artifacts/
+**/.artifacts/
+output/
+outputs/
+work/
+Volumes/
+.playwright-cli/
 
 # feature tracking
 _features/
@@ -85,7 +106,6 @@ data/
 # Python (agent tooling)
 __pycache__/
 *.pyc
-.omx/
 
 # playwright-mcp debug artifacts
 .playwright-mcp/
