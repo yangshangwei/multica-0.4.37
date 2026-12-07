@@ -22,7 +22,7 @@
 </div>
 
 <p align="center">
-  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="Multica Enhanced 工作空间看板总览" width="100%">
+  <img src="docs/assets/workspace-overview.webp" alt="Multica Enhanced 工作空间看板总览" width="100%">
 </p>
 
 ---
