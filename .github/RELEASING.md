@@ -159,9 +159,15 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multica-0.4.37
    `VERSION=v0.9.1`, full `COMMIT`, `--platform linux/amd64` and `--changelog`
    pointing to that downloaded JSON. Run the final upgrade/restart/backup-restore
    rehearsal on the exact packaged images, verify packaged guides and SQL/config
-   inventories, and hash the final archives. Upload the qualified Linux package,
-   exact accepted Windows bytes, update metadata, guides and evidence to the
-   still-draft release. Verify draft asset names, sizes and digests before release.
+   inventories, and hash the final archives. Upload only the public release
+   deliverables to the still-draft release (qualified Linux upgrade archive and
+   `.sha256`, exact accepted Windows installer, `.sha256`, `.blockmap`,
+   `latest*.yml` / `download.json`, the single `multica-<tag>-upgrade-docs.zip`
+   bundle if shipped, and a `SHA256SUMS` covering only the published release
+   assets). Keep QA/verification JSON reports, SQL/config inventories, audit
+   logs, and loose Markdown guides in GitHub Actions artifacts or internal
+   release archive storage instead of attaching them to the GitHub Release.
+   Verify draft asset names, sizes and digests before release.
 5. Only after these gates pass, delete `RELEASE_HOLD_FOR_TAG`, **retain
    `RELEASE_QUALIFIED_CHANGELOG`**, and rerun the held run from its `changelog`
    job. GitHub's [job rerun endpoint](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
@@ -198,6 +204,30 @@ also a race, not a gate. Local-only tag preparation is insufficient because
 pin rejects a later re-preparation, restore the hold, investigate history drift,
 and repeat package qualification before deliberately updating the pin/draft;
 never clear the pin just to get a green workflow.
+
+### Public GitHub Release asset scope
+
+Keep the public GitHub Release asset list concise and user-facing. Only attach:
+
+- **Installers & archives**: e.g. `multica-desktop-<version>-<os>-<arch>.exe`,
+  `multica-server-upgrade-<tag>-linux-amd64.tar.gz`, and (when shipped) one
+  consolidated `multica-<tag>-upgrade-docs.zip`.
+- **Checksums**: per-archive `.sha256` sidecars required by automation (such as
+  `desktop-smoke.yml`) and a single `SHA256SUMS` file listing only the assets
+  actually attached to the Release.
+- **Desktop updater metadata**: `latest*.yml`, `.blockmap`, and `download.json`.
+- **Cumulative changelog triplet**: `changelog.json`, `changelog.md`, and
+  `changelog-metadata.json` (required by `scripts/release-changelog.mjs` for
+  subsequent releases).
+
+Do **not** attach internal QA/verification reports (`*-verification.json`,
+`qualification-status.json`, `QA-COVERAGE-*.md`, `RELEASE-VERIFICATION.json`,
+`RELEASE-ASSETS.json`, `*-INVENTORY-*.json`, etc.) or duplicate loose Markdown
+guides (`README*.md`, `RELEASE-NOTES-*.md`, `CONFIG-CHANGES-*.md`,
+`SQL-AUDIT-*.md`, `offline-upgrade*.md`, `desktop-intranet-update-runbook*.md`).
+Put user-facing notes in the Release body, bundle offline docs inside
+`multica-<tag>-upgrade-docs.zip`, and keep verification evidence in GitHub
+Actions workflow artifacts or internal archive storage.
 
 ## Windows desktop verification
 
