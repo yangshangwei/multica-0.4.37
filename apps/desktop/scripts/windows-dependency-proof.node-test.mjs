@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -81,7 +82,7 @@ test("linked native dependencies resolve to their actual package paths", async (
   await symlink(linked, join(root, "node_modules/plain"), "junction");
   const result = await discoverNativeDependencies({ Rebuilder, appDir: root, projectRoot: root });
   assert.equal(result.nativeModules.length, 1);
-  assert.equal(result.nativeModules[0].modulePath, linked);
+  assert.equal(result.nativeModules[0].modulePath, realpathSync.native(linked));
 });
 
 test("unknown discovery result is never treated as zero native modules", async (t) => {
