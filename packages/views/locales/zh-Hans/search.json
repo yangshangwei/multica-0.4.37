@@ -38,6 +38,7 @@
     "type_to_search": "输入关键词搜索任务和项目"
   },
   "trigger": {
-    "label": "搜索..."
+    "label": "搜索...",
+    "workspace_hint": "切换到 {{name}} 并搜索"
   }
 }

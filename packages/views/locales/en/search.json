@@ -38,6 +38,7 @@
     "type_to_search": "Type to search issues and projects"
   },
   "trigger": {
-    "label": "Search..."
+    "label": "Search...",
+    "workspace_hint": "Switch to {{name}} and search"
   }
 }

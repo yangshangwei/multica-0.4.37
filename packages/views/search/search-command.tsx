@@ -338,10 +338,20 @@ export function SearchCommand() {
       })),
     [tNav, triageEnabled, iterationSupported],
   );
-  const { pathname, hash = "", getShareableUrl } = useNavigation();
+  const { pathname, searchParams, hash = "", getShareableUrl, replace } = useNavigation();
   const intentNavigate = useIntentNavigate();
   const open = useSearchStore((s) => s.open);
   const setOpen = useSearchStore((s) => s.setOpen);
+  const requestedSearch = searchParams.get("openSearch") === "true";
+  const searchQuery = searchParams.toString();
+  useEffect(() => {
+    if (!requestedSearch) return;
+    setOpen(true);
+    const remaining = new URLSearchParams(searchQuery);
+    remaining.delete("openSearch");
+    const query = remaining.toString();
+    replace(`${pathname}${query ? `?${query}` : ""}${hash}`);
+  }, [requestedSearch, searchQuery, pathname, hash, replace, setOpen]);
 
   // cmdk's onSelect carries no event, so the activating gesture's modifiers
   // are recorded on the capture phase (click on a result, Enter in the input)

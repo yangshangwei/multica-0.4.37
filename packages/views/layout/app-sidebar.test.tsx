@@ -7,6 +7,7 @@ import { getCurrentSlug, getCurrentWsId, setCurrentWorkspace } from "@multica/co
 import { SidebarProvider, useSidebar } from "@multica/ui/components/ui/sidebar";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { useSidebarPreferences } from "@multica/core/navigation";
+import { createShortcutChord, getShortcutPlatform, useShortcutStore } from "@multica/core/shortcuts";
 import type { Workspace } from "@multica/core/types";
 import { useModalStore } from "@multica/core/modals";
 import { openCreateIssueWithPreference } from "@multica/core/issues/stores/create-mode-store";
@@ -718,14 +719,20 @@ it.each(["expanded", "collapsed"] as const)("keeps picker, search and creation a
   expect(screen.getByRole("link", { name: "AI Chat" }).closest('[data-slot="sidebar-content"]')).not.toBeNull();
 });
 
-it("keeps workspace search with compact scrolling controls and out of account previews", () => {
+it("keeps search available in compact navigation after opening collaboration notifications", () => {
   sidebarState.isCompact = true;
   const view = renderWithI18n(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
   const search = screen.getByRole("button", { name: "Search workspace" });
   expect(search.closest('[data-slot="sidebar-content"]')).toBe(screen.getByRole("button", { name: "New Issue" }).closest('[data-slot="sidebar-content"]'));
-  navigation.current = { pathname: "/account", search: "view=participating" };
+  navigation.current = { pathname: "/account", search: "view=notifications" };
   view.rerender(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
   expect(screen.queryByRole("button", { name: "Search workspace" })).not.toBeInTheDocument();
+  const accountSearch = screen.getByRole("button", { name: "Search..." });
+  const create = screen.getByRole("button", { name: "New Issue" });
+  expect(accountSearch.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(accountSearch);
+  expect(navigationPush).toHaveBeenCalledWith("/acme/issues?openSearch=true");
+  expect(sidebarState.setOpenMobile).toHaveBeenCalledWith(false);
 });
 
 describe("workspace picker row", () => {
@@ -968,6 +975,7 @@ it("keeps account navigation usable without a workspace or workspace providers",
   expect(screen.getByRole("button", { name: "AI Chat" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "AI Chat" })).toHaveAccessibleDescription("Choose a workspace to start AI Chat");
   expect(screen.queryByRole("link", { name: "AI Chat" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Search..." })).not.toBeInTheDocument();
   expect(queryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
   expect(eventCallbacks.size).toBe(0);
   expect(screen.getByRole("button", { name: "Alex" })).toBeInTheDocument();
@@ -1011,6 +1019,39 @@ describe("collaboration creation workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start collaboration" }));
     expect(screen.getByTestId("collaboration-creation")).toHaveAttribute("data-workspace-id", selected.id);
     expect(screen.getByRole("button", { name: "New Issue" })).toBeEnabled();
+  });
+
+  it("hands search to the displayed workspace using its configured shortcut only in account scope", () => {
+    const originalOverrides = useShortcutStore.getState().overrides;
+    const chord = { key: "j", shiftKey: true, ...(getShortcutPlatform() === "macos" ? { metaKey: true } : { ctrlKey: true }) };
+    useShortcutStore.getState().setShortcut("openSearch", createShortcutChord("J", { primary: true, shift: true }));
+    try {
+      navigation.current = { pathname: "/account", search: "view=notifications" };
+      const view = renderWithI18n(<AppSidebar navigationWorkspace={workspace} />);
+      expect(screen.getByRole("button", { name: "Search..." })).toHaveAccessibleDescription("Switch to Other workspace and search");
+      fireEvent.keyDown(document, { ...chord, repeat: true });
+      fireEvent.keyDown(document, { ...chord, isComposing: true });
+      const handled = new KeyboardEvent("keydown", { ...chord, bubbles: true, cancelable: true });
+      handled.preventDefault();
+      fireEvent(document, handled);
+      expect(navigationPush).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(document, chord);
+      expect(navigationPush).toHaveBeenCalledExactlyOnceWith("/other/issues?openSearch=true");
+      navigationPush.mockClear();
+      const selected = { ...workspace, id: "ws-3", name: "Selected workspace", slug: "selected" };
+      view.rerender(<AppSidebar navigationWorkspace={selected} />);
+      fireEvent.keyDown(document, chord);
+      expect(navigationPush).toHaveBeenCalledExactlyOnceWith("/selected/issues?openSearch=true");
+
+      navigationPush.mockClear();
+      navigation.current = { pathname: "/acme/issues" };
+      view.rerender(<AppSidebar />);
+      fireEvent.keyDown(document, chord);
+      expect(navigationPush).not.toHaveBeenCalled();
+    } finally {
+      act(() => useShortcutStore.setState({ overrides: originalOverrides }));
+    }
   });
 
   it("queues ordinary creation for the displayed workspace before navigation without preview chat reads", () => {
@@ -1610,8 +1651,10 @@ describe("simple navigation presentation", () => {
     await userEvent.keyboard("{Escape}{Escape}");
     expect(screen.getByRole("link", {name:"My Issues"})).toBeInTheDocument();
     expect(screen.queryByRole("link", {name:"Workspace issues"})).not.toBeInTheDocument();
-    expect(screen.getByRole("link", {name:/^Inbox/})).toBeInTheDocument();
-    expect(screen.getByRole("link", {name:"Collaboration notifications"})).toBeInTheDocument();
+    const inbox = screen.getByRole("link", {name:/^Inbox/});
+    const notifications = screen.getByRole("link", {name:"Collaboration notifications"});
+    expect(inbox.compareDocumentPosition(notifications) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notifications.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", {name:"More"})).toHaveAttribute("aria-current","location");
     expect(navigationPush).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
@@ -1650,6 +1693,9 @@ describe("simple navigation presentation", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     await userEvent.keyboard("{Escape}{Escape}");
     const more = screen.getByRole("button", { name: "More" });
+    const notifications = screen.getByRole("link", { name: "Collaboration notifications" });
+    expect(notifications.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (preview) expect(screen.getByRole("link", { name: "Inbox" }).compareDocumentPosition(notifications) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(more);
     await screen.findByRole("textbox", { name: "Search features" });
     expect(screen.getByRole("link", { name: "Participating" })).toHaveAttribute("aria-current", "page");

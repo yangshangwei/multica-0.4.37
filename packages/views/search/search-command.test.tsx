@@ -72,6 +72,8 @@ const renderSearchInChinese = () =>
 
 const {
   mockPush,
+  mockReplace,
+  mockSearchParams,
   mockSearchIssues,
   mockSearchProjects,
   mockRecentItems,
@@ -94,6 +96,8 @@ const {
   mockResolvedExpandAll,
 } = vi.hoisted(() => ({
   mockPush: vi.fn(),
+  mockReplace: vi.fn(),
+  mockSearchParams: { current: "" },
   mockSearchIssues: vi.fn(),
   mockSearchProjects: vi.fn(),
   mockRecentItems: { current: [] as Array<{ id: string; visitedAt: number }> },
@@ -283,6 +287,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 vi.mock("../navigation/context", () => {
   const adapter = () => ({
     push: mockPush,
+    replace: mockReplace,
+    searchParams: new URLSearchParams(mockSearchParams.current),
     pathname: mockPathname.current,
     hash: mockHash.current,
     getShareableUrl: mockGetShareableUrl,
@@ -304,6 +310,8 @@ vi.mock("sonner", () => ({
 describe("SearchCommand", () => {
   beforeEach(() => {
     mockPush.mockReset();
+    mockReplace.mockReset();
+    mockSearchParams.current = "";
     mockSearchIssues.mockReset().mockResolvedValue({ issues: [] });
     mockSearchProjects.mockReset().mockResolvedValue({ projects: [] });
     mockRecentItems.current = [];
@@ -332,6 +340,20 @@ describe("SearchCommand", () => {
     act(() => {
       useSearchStore.setState({ open: true });
     });
+  });
+
+  it("opens search after a workspace handoff and consumes only its URL flag", async () => {
+    useSearchStore.setState({ open: false });
+    mockSearchParams.current = "openSearch=true&view=board";
+    mockHash.current = "#section";
+    const view = renderSearch();
+    await waitFor(() => expect(screen.getByPlaceholderText("Type a command or search...")).toHaveFocus());
+    expect(mockReplace).toHaveBeenCalledWith("/ws-test/issues?view=board#section");
+    mockSearchParams.current = "view=board";
+    view.rerender(<SearchCommand />);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByPlaceholderText("Type a command or search...")).not.toBeInTheDocument();
+    expect(useSearchStore.getState().open).toBe(false);
   });
 
   it("closes on a single Escape press from the search input", async () => {

@@ -9,6 +9,7 @@ import { cn } from "@multica/ui/lib/utils";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { AppLink, useNavigation, currentPath } from "../navigation";
 import { SidebarAccountMenu } from "./sidebar-account-menu";
+import { SearchTrigger } from "../search/search-trigger";
 import { PageGuideSheet } from "../help/page-guide-sheet";
 import { useCurrentPageGuide } from "../help/use-current-page-guide";
 import type { PageGuideContext } from "../help/page-guide-catalog";
@@ -570,6 +571,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
           <div role="group" aria-label={t(($) => $.sidebar.start_work)} className="min-w-0 w-full">
             <SidebarMenu className="gap-0.5">
               {activeWorkspace && searchSlot && <SidebarMenuItem>{searchSlot}</SidebarMenuItem>}
+              {!activeWorkspace && workspace && <SidebarMenuItem><SearchTrigger workspaceHref={paths.workspace(workspace.slug).issues()} workspaceName={workspace.name} /></SidebarMenuItem>}
               <SidebarCreateIssue workspace={workspace} workspaceActive={activeWorkspace} />
             </SidebarMenu>
           </div>
@@ -579,6 +581,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
   );
   const collaborationNavigation = <CollaborationNavigation key="collaboration" simple={simple} workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
   const directory = <>
+    {!workspace && simple && collaborationNavigation}
     <div data-sidebar-scope="workspace" className="min-w-0">
       {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
         {!simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive={false} />}
@@ -592,7 +595,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
         {simple && <SimpleNavigation overflow={overflow} />}
       </SidebarGroupContent></SidebarGroup>}
     </div>
-    {!workspace && collaborationNavigation}
+    {!workspace && !simple && collaborationNavigation}
   </>;
   const footerNav = !workspace
     ? []
@@ -1013,6 +1016,8 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
       trailing={count !== undefined && (count > 0 || item.key === "triage") ? <CappedNumberFlow value={count} animated={false} className="ml-auto text-caption" /> : undefined} />;
   })}</SidebarMenu>;
   return <>
+    {overflow.simple && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}>{renderRows(personalNav.filter((item) => item.key === "inbox"))}</SidebarGroup>}
+    {overflow.simple && collaborationNavigation}
     {overflow.simple && <SimpleNavigation workspace={workspace} overflow={overflow} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} chatUnread={chatUnread} />}
     {!overflow.simple && iconCollapsed && <SidebarGroup className="items-center px-0"><SidebarGroupContent>
       {renderRows(commonNav)}
@@ -1020,12 +1025,11 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
     </SidebarGroupContent></SidebarGroup>}
     {overflow.simple && iconCollapsed && pinned && <SidebarGroup className="items-center px-0"><DropdownMenu><DropdownMenuTrigger render={<SidebarMenuButton aria-label={t(($) => $.sidebar.pinned_label)} tooltip={t(($) => $.sidebar.pinned_label)} className="mx-auto"><Layers aria-hidden /></SidebarMenuButton>} /><DropdownMenuContent side="right" align="start" className="min-w-56">{pinned}</DropdownMenuContent></DropdownMenu></SidebarGroup>}
     {!iconCollapsed && pinned}
-    {overflow.simple && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}>{renderRows(personalNav.filter((item) => item.key === "inbox"))}</SidebarGroup>}
     <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="work" label={t(($) => $.sidebar.work_group)} active={workNav.some((item) => isNavActive(pathname, p[item.key]()))}>
       {renderRows(workNav.filter((item) => (item.key !== "iterations" || iterationEnabled) && (item.key !== "triage" || triageEnabled)))}
     </NavigationGroup>
     <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="ai" label={t(($) => $.sidebar.ai_team_group)} active={aiTeamNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(aiTeamNav)}</NavigationGroup>
-    {collaborationNavigation}
+    {!overflow.simple && collaborationNavigation}
     <NavigationGroup visible={!overflow.simple && !iconCollapsed} group="resources" label={t(($) => $.sidebar.resources_group)} active={resourceNav.some((item) => isNavActive(pathname, p[item.key]()))}>{renderRows(resourceNav)}</NavigationGroup>
   </>;
 }
