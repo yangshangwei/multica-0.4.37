@@ -13,10 +13,14 @@ const windowsUTF8CodePage = 65001
 
 // acpTerminalShellCommand keeps the existing cmd.exe contract for commands
 // without an explicit argv, but makes the shell's output encoding explicit.
-// The command still runs when chcp cannot attach to a console (for example in
-// a service), so a code-page setup failure cannot turn into a command failure.
+// cmd.exe caches GetConsoleOutputCP() once during startup, so an inline
+// `chcp 65001 & echo ...` still encodes built-in redirected output with the
+// initial OEM code page (turning non-OEM Unicode into '?'). Spawning a child
+// cmd.exe after `chcp 65001` inherits the updated console code page so both
+// built-ins and child processes emit UTF-8. The chcp failure is swallowed so
+// a shell without a console still runs the command.
 func acpTerminalShellCommand(command string) (string, []string) {
-	wrapped := "chcp 65001 >nul 2>&1 & " + command
+	wrapped := "chcp 65001 >nul 2>&1 & cmd.exe /d /s /c " + command
 	return "cmd.exe", []string{"/d", "/s", "/c", wrapped}
 }
 
