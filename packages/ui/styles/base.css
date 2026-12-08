@@ -468,15 +468,17 @@ html[data-dnd-dragging="true"] * {
   --node-height: 42px;
   --linear-y: 52.6923%;
   --linear-width: 14.5%;
+  --node-background: var(--background);
+  --node-border: color-mix(in oklab, var(--brand) 25%, var(--border));
   position: absolute;
   left: var(--node-x);
   top: var(--node-y);
   width: var(--node-width);
   height: var(--node-height);
   transform: translate(-50%, -50%);
-  border: 1px solid color-mix(in oklab, var(--brand) 25%, var(--border));
+  border: 1px solid var(--node-border);
   border-radius: 10px;
-  background: var(--background);
+  background: var(--node-background);
   z-index: 1;
 }
 
@@ -489,8 +491,8 @@ html[data-dnd-dragging="true"] * {
 
 .adlc-node-goal,
 .adlc-node-delivery {
-  border-color: color-mix(in oklab, var(--brand) 55%, var(--border));
-  background: color-mix(in oklab, var(--brand) 8%, var(--background));
+  --node-border: color-mix(in oklab, var(--brand) 55%, var(--border));
+  --node-background: color-mix(in oklab, var(--brand) 8%, var(--background));
 }
 
 .adlc-node-content {
@@ -618,6 +620,9 @@ html[data-dnd-dragging="true"] * {
     top: var(--node-y);
     width: var(--node-width);
     height: var(--node-height);
+    /* Explicit endpoints avoid older Chromium's implicit color-mix interpolation flashes. */
+    background: var(--node-background);
+    border-color: var(--node-border);
   }
 }
 @keyframes adlc-old-label { 0%, 30% { opacity: 1; } 40%, 100% { opacity: 0; } }
