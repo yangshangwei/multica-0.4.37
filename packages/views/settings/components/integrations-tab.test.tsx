@@ -118,7 +118,7 @@ describe("Settings integration catalog", () => {
 
   it.each(["unknown", "ones", "plane", "kaneo", "fuxin", "vcs", "lark", "slack", "dingtalk", "wecom", "telegram"])(
     "rejects unavailable detail %s without mounting it", async (id) => {
-      configStore.getState().setAuthConfig({ allowSignup: true, vcsIntegrationAvailable: false, messagingIntegrationsEnabled: false });
+      configStore.getState().setAuthConfig({ allowSignup: true, vcsIntegrationAvailable: false, messagingIntegrationsEnabled: id === "slack" || id === "telegram" });
       renderTab(`tab=integrations&integration=${id}`);
       expect(replace).not.toHaveBeenCalled();
       expect(screen.queryByTestId(`${id}-tab`)).toBeNull();
@@ -140,11 +140,13 @@ describe("Settings integration catalog", () => {
     configStore.getState().setAuthConfig({ allowSignup: true, vcsIntegrationAvailable: false, messagingIntegrationsEnabled: true });
     renderTab();
     expect(screen.queryByRole("link", { name: "Self-hosted Git" })).toBeNull();
-    const shapes = ["lark", "slack", "dingtalk", "wecom", "telegram"].map((channel) =>
+    expect(screen.getAllByText(/^(Fuxin|WeCom|Lark|DingTalk|Slack|Telegram)$/).map((item) => item.textContent))
+      .toEqual(["Fuxin", "WeCom", "Lark", "DingTalk"]);
+    const shapes = ["wecom", "lark", "dingtalk"].map((channel) =>
       screen.getByTestId(`integration-channel-icon-${channel}`).innerHTML);
     expect(new Set(shapes).size).toBe(shapes.length);
-    await userEvent.click(screen.getByRole("link", { name: "Slack" }));
-    expect(screen.getByTestId("slack-tab")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "WeCom" }));
+    expect(screen.getByTestId("wecom-tab")).toBeInTheDocument();
     expect(screen.queryByTestId("github-tab")).toBeNull();
   });
 
@@ -214,9 +216,11 @@ describe("Settings integration catalog", () => {
   });
 
   it("renders the approved Chinese labels", () => {
+    configStore.getState().setAuthConfig({ allowSignup: true, messagingIntegrationsEnabled: true });
     renderTab("tab=integrations", "zh-Hans");
     expect(screen.getByRole("heading", { name: "代码托管" })).toBeInTheDocument();
-    expect(screen.getByText("孚信")).toBeInTheDocument();
+    expect(screen.getAllByText(/^(孚信|企业微信|飞书|钉钉|Slack|Telegram)$/).map((item) => item.textContent))
+      .toEqual(["孚信", "企业微信", "飞书", "钉钉"]);
     expect(screen.getAllByText("待规划")).toHaveLength(4);
   });
 });

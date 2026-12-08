@@ -21,22 +21,20 @@ import { GitHubTab } from "./github-tab";
 import { GitHubMark } from "./github-mark";
 import { LarkTab } from "./lark-tab";
 import { ComposioTab } from "./composio-tab";
-import { SlackTab } from "./slack-tab";
 import { DingTalkTab } from "./dingtalk-tab";
 import { VCSTab } from "./vcs-tab";
 import { WecomTab } from "./wecom-tab";
-import { TelegramTab } from "./telegram-tab";
 import { SettingsSection, SettingsTab } from "./settings-layout";
 import { IntegrationChannelIcon } from "./integration-channel-icon";
 import { buildSettingsHref, getRequestedIntegration } from "./settings-integration-navigation";
 import { getSettingsQueryState, SettingsQueryFeedback } from "./settings-query-feedback";
 
 const PROVIDER_TABS = {
-  github: GitHubTab, vcs: VCSTab, lark: LarkTab, slack: SlackTab,
-  dingtalk: DingTalkTab, wecom: WecomTab, telegram: TelegramTab,
+  github: GitHubTab, vcs: VCSTab, lark: LarkTab,
+  dingtalk: DingTalkTab, wecom: WecomTab,
 };
 type Provider = keyof typeof PROVIDER_TABS;
-const CHANNELS = ["lark", "slack", "dingtalk", "wecom", "telegram"] as const;
+const CHANNELS = ["wecom", "lark", "dingtalk"] as const;
 type CatalogEntry = { id: Provider; planned?: false } | {
   id: "ones" | "plane" | "kaneo" | "fuxin";
   planned: true;
@@ -94,7 +92,7 @@ export function IntegrationsTab({ introduction }: SettingsIntroductionProps = {}
   const groups: { id: "code" | "tasks" | "chat"; entries: CatalogEntry[] }[] = [
     { id: "code", entries: [{ id: "github" }, ...(vcsAvailable ? [{ id: "vcs" as const }] : [])] },
     { id: "tasks", entries: [{ id: "ones", planned: true }, { id: "plane", planned: true }, { id: "kaneo", planned: true }] },
-    { id: "chat", entries: [...(messagingEnabled ? CHANNELS.map((id) => ({ id })) : []), { id: "fuxin", planned: true }] },
+    { id: "chat", entries: [{ id: "fuxin", planned: true }, ...(messagingEnabled ? CHANNELS.map((id) => ({ id })) : [])] },
   ];
 
   return (
