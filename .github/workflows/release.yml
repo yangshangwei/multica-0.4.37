@@ -337,7 +337,8 @@ jobs:
           retention-days: 30
 
   # Both images must match the accepted archive before either public tag moves.
-  # Held initialization skips this job; unheld v0.9.2 requires locked evidence.
+  # Held initialization skips this job; every unheld release requires its own
+  # locked evidence before either manifest merge or Release publication.
   qualified-images:
     needs: [verify, changelog, docker-backend-build, docker-web-build]
     if: ${{ vars.RELEASE_HOLD_FOR_TAG != github.ref_name }}

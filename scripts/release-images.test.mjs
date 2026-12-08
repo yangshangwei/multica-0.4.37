@@ -150,26 +150,26 @@ test("qualification origin rejects other workflows, repositories, heads and unsu
 });
 
 
-function gateFixture(t) {
+function gateFixture(t, tag = "v0.9.2") {
   const cwd = scratch(t);
   mkdirSync(join(cwd, "bin"));
   mkdirSync(join(cwd, "server/internal/changelog/content"), { recursive: true });
   writeFileSync(join(cwd, "server/internal/changelog/content/changelog.json"), JSON.stringify(seed()));
   writeFileSync(join(cwd, "bin/docker"), "unused");
-  const f = { cwd, env: { ...process.env, VERSION: "v0.9.2", COMMIT: commit, DOCKER_LOG: join(cwd, "docker.log"), PATH: `${join(cwd, "bin")}:${process.env.PATH}`, GITHUB_OUTPUT: join(cwd, "outputs") } };
+  const f = { cwd, tag, env: { ...process.env, VERSION: tag, COMMIT: commit, DOCKER_LOG: join(cwd, "docker.log"), PATH: `${join(cwd, "bin")}:${process.env.PATH}`, GITHUB_OUTPUT: join(cwd, "outputs") } };
   const imageArgs = installImageBoundary(f);
-  const metadata = JSON.stringify({ repository: "yangshangwei/multica-0.4.37", version: "v0.9.2", commit, feed_sha256: sha(readFileSync(f.env.IMAGE_FEED)) });
+  const metadata = JSON.stringify({ repository: "yangshangwei/multica-0.4.37", version: tag, commit, feed_sha256: sha(readFileSync(f.env.IMAGE_FEED)) });
   writeFileSync(join(cwd, "metadata.json"), metadata);
-  const manifest = { ...qualification(), changelog_metadata_sha256: sha(metadata), images: { backend: imageArgs[1], web: imageArgs[3] } };
+  const manifest = { ...qualification(), tag, changelog_metadata_sha256: sha(metadata), images: { backend: imageArgs[1], web: imageArgs[3] } };
   const bytes = JSON.stringify(manifest) + "\n";
   writeFileSync(join(cwd, "qualified-images.json"), bytes);
   const zipped = spawnSync("zip", ["-q", "artifact.zip", "qualified-images.json"], { cwd, encoding: "utf8" });
   assert.equal(zipped.status, 0, zipped.stderr);
   const path = ".github/workflows/release-image-qualification.yml";
-  const artifact = { id: 10, name: "release-qualified-images-v0.9.2", expired: false, workflow_run: { id: 20, head_sha: commit, repository_id: 30, head_repository_id: 30 } };
+  const artifact = { id: 10, name: `release-qualified-images-${tag}`, expired: false, workflow_run: { id: 20, head_sha: commit, repository_id: 30, head_repository_id: 30 } };
   const run = { id: 20, head_sha: commit, repository: { id: 30, full_name: repository }, head_repository: { id: 30, full_name: repository }, event: "workflow_dispatch", status: "completed", conclusion: "success", path, workflow_id: 40 };
   f.routes = {
-    [`repos/${repository}/git/ref/tags/v0.9.2`]: { object: { type: "commit", sha: commit } },
+    [`repos/${repository}/git/ref/tags/${tag}`]: { object: { type: "commit", sha: commit } },
     [`repos/${repository}/actions/artifacts/10`]: artifact,
     [`repos/${repository}/actions/runs/20`]: run,
     [`repos/${repository}/actions/workflows/release-image-qualification.yml`]: { id: 40, path },
@@ -181,10 +181,14 @@ function gateFixture(t) {
 import { appendFileSync, readFileSync } from 'node:fs';
 const args=process.argv.slice(2); appendFileSync(process.env.GH_LOG, JSON.stringify(args)+'\\n');
 if(args[0] !== 'api' || args.includes('--method') || args.includes('-X')) process.exit(51);
-if(args[1].endsWith('/zip')) process.stdout.write(readFileSync(process.env.GH_ZIP));
+if(args[1].endsWith('/zip')) {
+  if(!args.includes('Accept: application/vnd.github+json')) {console.error("Unsupported 'Accept' header (HTTP 415)"); process.exit(53);}
+  if(process.env.GH_ZIP_FAILURE) {console.error('artifact download failed (HTTP '+process.env.GH_ZIP_FAILURE+')'); process.exit(54);}
+  process.stdout.write(readFileSync(process.env.GH_ZIP));
+}
 else {const routes=JSON.parse(readFileSync(process.env.GH_FIXTURE)); if(!routes[args[1]])process.exit(52); process.stdout.write(JSON.stringify(routes[args[1]]));}
 `, { mode: 0o755 });
-  Object.assign(f.env, { RELEASE_QUALIFIED_IMAGES: `v0.9.2:${sha(bytes)}`, RELEASE_QUALIFIED_CHANGELOG: `v0.9.2:${sha(metadata)}`, RELEASE_QUALIFIED_IMAGES_ARTIFACT: "10" });
+  Object.assign(f.env, { RELEASE_QUALIFIED_IMAGES: `${tag}:${sha(bytes)}`, RELEASE_QUALIFIED_CHANGELOG: `${tag}:${sha(metadata)}`, RELEASE_QUALIFIED_IMAGES_ARTIFACT: "10" });
   f.checked = {};
   for (const kind of ["backend", "web"]) {
     f.checked[kind] = [];
@@ -206,7 +210,7 @@ else {const routes=JSON.parse(readFileSync(process.env.GH_FIXTURE)); if(!routes[
   f.execute = () => {
     writeFileSync(f.env.GH_FIXTURE, JSON.stringify(f.routes));
     writeFileSync(f.env.IMAGE_REGISTRY_FIXTURE, JSON.stringify(f.registry));
-    return spawnSync(process.execPath, [join(scripts, "release-images.mjs"), "gate", "--repository", repository, "--tag", "v0.9.2", "--commit", commit, "--metadata", "metadata.json", "--changelog", f.env.IMAGE_FEED, "--digests", "digests", "--output", "checked.json"], { cwd, env: f.env, encoding: "utf8" });
+    return spawnSync(process.execPath, [join(scripts, "release-images.mjs"), "gate", "--repository", repository, "--tag", tag, "--commit", commit, "--metadata", "metadata.json", "--changelog", f.env.IMAGE_FEED, "--digests", "digests", "--output", "checked.json"], { cwd, env: f.env, encoding: "utf8" });
   };
   return f;
 }
@@ -303,6 +307,46 @@ test("unheld gate requires locked evidence before any Docker access or promotion
   });
 });
 
+test("every release version rejects missing or another tag's qualification before Docker access", async (t) => {
+  for (const tag of ["v0.9.3", "v0.10.0", "v1.0.0-rc.1"]) for (const pin of [undefined, `v0.9.2:${"a".repeat(64)}`]) {
+    await t.test(`${tag}: ${pin ? "wrong tag" : "missing pin"}`, (t) => {
+      const f = gateFixture(t, tag);
+      if (pin) f.env.RELEASE_QUALIFIED_IMAGES = pin;
+      else delete f.env.RELEASE_QUALIFIED_IMAGES;
+      const result = f.execute();
+      assert.notEqual(result.status, 0, "new versions must never bypass qualification");
+      assert.match(result.stderr, /qualified image.*(?:lock|pin)/);
+      assert.equal(existsSync(f.env.DOCKER_LOG), false);
+      assert.equal(existsSync(f.env.GITHUB_OUTPUT), false);
+      assert.equal(existsSync(join(f.cwd, "checked.json")), false);
+    });
+  }
+});
+
+test("Actions ZIP download negotiates the API response and validates the returned archive", (t) => {
+  const f = gateFixture(t, "v0.9.3");
+  const result = f.execute();
+  assert.equal(result.status, 0, result.stderr);
+  const requests = readFileSync(f.env.GH_LOG, "utf8").trim().split("\n").map(JSON.parse);
+  const zip = requests.find((args) => args[1].endsWith("/zip"));
+  assert.deepEqual(zip, ["api", `repos/${repository}/actions/artifacts/10/zip`, "-H", "Accept: application/vnd.github+json"]);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.cwd, "checked.json"))).checked, f.checked);
+});
+
+test("failed or non-ZIP artifact responses cannot emit promotion references", async (t) => {
+  for (const response of ["401", "410", "415", "json", "truncated"]) await t.test(response, (t) => {
+    const f = gateFixture(t, "v0.9.3");
+    if (/^\d+$/.test(response)) f.env.GH_ZIP_FAILURE = response;
+    else writeFileSync(f.env.GH_ZIP, response === "json" ? '{"message":"not an archive"}' : Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+    const result = f.execute();
+    assert.notEqual(result.status, 0);
+    assert.equal(existsSync(f.env.DOCKER_LOG), false);
+    assert.equal(existsSync(f.env.GITHUB_OUTPUT), false);
+    assert.equal(existsSync(join(f.cwd, "checked.json")), false);
+    if (/^\d+$/.test(response)) assert.match(result.stderr, new RegExp(`HTTP ${response}`));
+  });
+});
+
 test("gate checks both image rebuilds before emitting promotion references", (t) => {
   const f = gateFixture(t);
   // The backend succeeds; the Web fails only on its rebuilt runtime config.
@@ -385,12 +429,18 @@ test("gate reads detached manifests and rejects executable payload descriptors b
   });
 });
 
-test("gate rejects wrong artifact workflow and mutated artifact bytes before image access", async (t) => {
-  for (const mismatch of ["workflow", "hash", "extra-file", "moved-tag"]) await t.test(mismatch, (t) => {
-    const f = gateFixture(t);
+test("gate rejects unqualified artifact identity and bytes before image access", async (t) => {
+  for (const mismatch of ["workflow", "repository", "head", "tag", "expired", "failed-run", "hash", "extra-file", "moved-tag", "metadata-feed"]) await t.test(mismatch, (t) => {
+    const f = gateFixture(t, "v0.9.3");
     if (mismatch === "workflow") f.routes[`repos/${repository}/actions/runs/20`].path = ".github/workflows/untrusted.yml";
-    if (mismatch === "hash") f.env.RELEASE_QUALIFIED_IMAGES = `v0.9.2:${"f".repeat(64)}`;
-    if (mismatch === "moved-tag") f.routes[`repos/${repository}/git/ref/tags/v0.9.2`].object.sha = "f".repeat(40);
+    if (mismatch === "repository") f.routes[`repos/${repository}/actions/runs/20`].repository.full_name = "other/repository";
+    if (mismatch === "head") f.routes[`repos/${repository}/actions/runs/20`].head_sha = "f".repeat(40);
+    if (mismatch === "tag") f.routes[`repos/${repository}/actions/artifacts/10`].name = "release-qualified-images-v0.9.2";
+    if (mismatch === "expired") f.routes[`repos/${repository}/actions/artifacts/10`].expired = true;
+    if (mismatch === "failed-run") f.routes[`repos/${repository}/actions/runs/20`].conclusion = "failure";
+    if (mismatch === "hash") f.env.RELEASE_QUALIFIED_IMAGES = `v0.9.3:${"f".repeat(64)}`;
+    if (mismatch === "moved-tag") f.routes[`repos/${repository}/git/ref/tags/v0.9.3`].object.sha = "f".repeat(40);
+    if (mismatch === "metadata-feed") writeFileSync(f.env.IMAGE_FEED, JSON.stringify(seed(), null, 2) + "\n");
     if (mismatch === "extra-file") {
       writeFileSync(join(f.cwd, "unexpected"), "extra");
       assert.equal(spawnSync("zip", ["-q", "artifact.zip", "unexpected"], { cwd: f.cwd }).status, 0);
@@ -399,6 +449,7 @@ test("gate rejects wrong artifact workflow and mutated artifact bytes before ima
     assert.notEqual(result.status, 0);
     assert.equal(existsSync(f.env.DOCKER_LOG), false);
     assert.equal(existsSync(f.env.GITHUB_OUTPUT), false);
+    assert.equal(existsSync(join(f.cwd, "checked.json")), false);
   });
 });
 

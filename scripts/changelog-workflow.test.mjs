@@ -250,6 +250,7 @@ test("shared image comparison gates both promotions and publishes only the check
     assert.doesNotMatch(body, /always\(|continue-on-error/);
   }
   assert.ok(needs("publish-changelog").includes("qualified-images"));
+  assert.doesNotMatch(jobs.get("publish-changelog"), /always\(|continue-on-error/);
   // GitHub's implicit success() on every downstream job must not be removed.
   for (const result of ["failure", "skipped", "cancelled"]) {
     const states = new Map([["qualified-images", result]]);

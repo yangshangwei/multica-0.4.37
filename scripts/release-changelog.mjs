@@ -180,6 +180,16 @@ export async function publishRelease(options, context = {}) {
   const repository = options.repository;
   if (await api.tagCommit(repository, metadata.version) !== metadata.commit) throw new Error("remote tag differs from immutable build revision");
   const releases = await api.releases(repository);
+  let release = releases.find((item) => item.tag_name === metadata.version);
+  if (release && !release.draft) {
+    const previous = await downloadArtifact(api, repository, release);
+    if (!previous.bytes.equals(artifact.bytes) || !previous.notes.equals(artifact.notes) || !previous.metadataBytes.equals(artifact.metadataBytes)) {
+      throw new Error("immutable published changelog triplet bytes differ; never replace public artifacts");
+    }
+    // An exact retry is read-only, even when later releases have extended the
+    // cumulative history. Never retrofit that newer history onto older assets.
+    return release;
+  }
   // Re-running only a failed publication can reuse artifacts built before a
   // newer workflow finished. Revalidate at this final boundary without
   // regenerating bytes that no longer match the successfully built images.
@@ -187,15 +197,9 @@ export async function publishRelease(options, context = {}) {
     const current = await discoverHistory(api, repository, releases);
     if (!includesPublished(feed, current.feed)) throw new Error("built changelog history is stale or conflicting; rerun full preparation and all builds before publishing");
   }
-  let release = releases.find((item) => item.tag_name === metadata.version);
   const body = artifact.notes.toString("utf8");
   const makeLatest = metadata.status === "published"
     && !releases.some((item) => !item.draft && !item.prerelease && newerStableVersion(item.tag_name, metadata.version)) ? "true" : "false";
-  if (release && !release.draft) {
-    const previous = await downloadArtifact(api, repository, release);
-    if (!isDeepStrictEqual(previous.entry, entry) || !includesPublished(feed, previous.feed)) throw new Error("immutable published release conflict or history regression");
-    if (previous.bytes.equals(artifact.bytes) && previous.notes.equals(artifact.notes) && previous.metadataBytes.equals(artifact.metadataBytes)) return release;
-  }
   if (!release) {
     release = await api.request(`/repos/${repository}/releases`, {
       method: "POST",
@@ -207,14 +211,20 @@ export async function publishRelease(options, context = {}) {
   if (!Number.isSafeInteger(release.id) || typeof release.upload_url !== "string" || !Array.isArray(release.assets)) throw new Error("invalid GitHub draft release response");
   const upload = release.upload_url.replace(/\{.*$/, "");
   const files = [artifact.bytes, artifact.notes, artifact.metadataBytes];
+  const missing = [];
+  // Inspect every existing file before uploading a missing one. An interrupted
+  // upload can resume; a conflicting draft needs operator inspection.
   for (const [index, name] of ASSETS.entries()) {
-    const previous = release.assets.find((asset) => asset.name === name);
+    const matches = release.assets.filter((asset) => asset.name === name);
+    if (matches.length > 1 || matches.some((asset) => !Number.isSafeInteger(asset.id))) throw new Error(`draft changelog asset conflict or duplicate: ${name}`);
+    const previous = matches[0];
     if (previous) {
       const bytes = await api.request(`/repos/${repository}/releases/assets/${previous.id}`, { binary: true });
-      if (bytes.equals(files[index])) continue;
-      await api.request(`/repos/${repository}/releases/assets/${previous.id}`, { method: "DELETE" });
-    }
-    await api.request(`${upload}?name=${encodeURIComponent(name)}`, { method: "POST", body: files[index] });
+      if (!bytes.equals(files[index])) throw new Error(`draft changelog asset differs from qualified bytes: ${name}`);
+    } else missing.push(index);
+  }
+  for (const index of missing) {
+    await api.request(`${upload}?name=${encodeURIComponent(ASSETS[index])}`, { method: "POST", body: files[index] });
   }
   return api.request(`/repos/${repository}/releases/${release.id}`, {
     method: "PATCH",

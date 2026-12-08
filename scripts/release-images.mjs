@@ -217,7 +217,9 @@ export async function bundleImages(options) {
   writeJSON(options.output, { schema_version: 1, version: expected.version, commit: expected.commit, platform: expected.platform, feed_sha256: sha(expected.feed), aliases, images });
 }
 
-function gh(path, binary = false) { return run("gh", ["api", path, ...(binary ? ["-H", "Accept: application/octet-stream"] : [])]); }
+// Actions archive downloads negotiate the GitHub API media type before gh
+// follows the redirect to ZIP storage. octet-stream is for Release assets.
+function gh(path) { return run("gh", ["api", path, "-H", "Accept: application/vnd.github+json"]); }
 function ghJSON(path) { return json(gh(path)); }
 function tagCommit(repository, tag) {
   let object = ghJSON(`repos/${repository}/git/ref/tags/${encodeURIComponent(tag)}`).object;
@@ -247,7 +249,7 @@ function downloadQualification(options) {
   const directory = mkdtempSync(join(tmpdir(), "multica-qualified-"));
   try {
     const archive = join(directory, "artifact.zip");
-    atomicWrite(archive, gh(`repos/${repository}/actions/artifacts/${artifact.id}/zip`, true));
+    atomicWrite(archive, gh(`repos/${repository}/actions/artifacts/${artifact.id}/zip`));
     const names = run("unzip", ["-Z1", archive]).toString("utf8").trim().split("\n");
     requireValue(isDeepStrictEqual(names, ["qualified-images.json"]), "qualified artifact must contain exactly qualified-images.json");
     const bytes = run("unzip", ["-p", archive, "qualified-images.json"], { maxBuffer: 16 * 1024 });
@@ -275,18 +277,16 @@ export function qualifyImages(options) {
 
 export async function gateImages(options) {
   requireValue(REPOSITORY_PATTERN.test(options.repository ?? "") && VERSION_PATTERN.test(options.tag ?? "") && COMMIT.test(options.commit ?? ""), "gate requires immutable release identity");
+  // Held initialization skips this entire job in release.yml. Every release
+  // reaching the promotion gate requires its own evidence, including new tags.
+  requireValue(typeof options.pin === "string" && options.pin.length === options.tag.length + 65 && options.pin.startsWith(`${options.tag}:`) && HASH.test(options.pin.slice(options.tag.length + 1)), "qualified image hash lock required for this release tag");
   const { bytes: feed } = readFeed(options.changelog);
-  const requireQualification = options.tag === "v0.9.2" || options.pin?.startsWith(`${options.tag}:`);
-  let qualified;
-  let origin;
-  if (requireQualification) {
-    const { metadata, metadataSha } = validateMetadata(options);
-    requireValue(metadata.feed_sha256 === sha(feed), "prepared feed differs from locked metadata");
-    requireValue(tagCommit(options.repository, options.tag) === options.commit, "remote source tag differs");
-    const downloaded = downloadQualification(options);
-    qualified = validateQualification(downloaded.bytes, { repository: options.repository, tag: options.tag, commit: options.commit, metadataSha, pin: options.pin });
-    origin = downloaded.origin;
-  }
+  const { metadata, metadataSha } = validateMetadata(options);
+  requireValue(metadata.feed_sha256 === sha(feed), "prepared feed differs from locked metadata");
+  requireValue(tagCommit(options.repository, options.tag) === options.commit, "remote source tag differs");
+  const downloaded = downloadQualification(options);
+  const qualified = validateQualification(downloaded.bytes, { repository: options.repository, tag: options.tag, commit: options.commit, metadataSha, pin: options.pin });
+  const origin = downloaded.origin;
   const checked = {};
   const comparisons = {};
   for (const kind of ["backend", "web"]) {
@@ -295,7 +295,7 @@ export async function gateImages(options) {
       const files = readdirSync(join(options.digests, `digests-${kind}-linux-${arch}`), { withFileTypes: true });
       requireValue(files.length === 1 && files[0].isFile() && HASH.test(files[0].name), `expected exactly one ${kind}/${arch} build digest`);
       const ref = `ghcr.io/${options.repository.split("/")[0].toLowerCase()}/multica-${kind}@sha256:${files[0].name}`;
-      if (qualified && arch === "amd64") {
+      if (arch === "amd64") {
         const expected = { platform: "linux/amd64", version: options.tag, commit: options.commit, feed };
         comparisons[kind] = compareImages(await inspectImage(qualified.images[kind], kind, expected), await inspectImage(ref, kind, expected));
       } else await inspectRegistry(ref, `linux/${arch}`);

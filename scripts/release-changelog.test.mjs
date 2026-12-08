@@ -90,7 +90,7 @@ async function releaseCommand(command, options, cwd, api) {
   assert.equal(status, 0, output);
 }
 
-test("real prepare and publication preserve prerelease/stable history and older retries", async (t) => {
+test("real publication preserves history without rewriting older published triplets", async (t) => {
   const { prepareRelease, publishRelease } = await import("./release-changelog.mjs");
   const fixture = gitFixture(t);
   const api = await fakeGitHub(t);
@@ -118,11 +118,14 @@ test("real prepare and publication preserve prerelease/stable history and older 
   const older = prepareOptions(fixture, versions[0], "retry");
   const retry = await prepareRelease(older, context(api), fixture.cwd);
   assert.equal(retry.feed.releases.length, 4);
-  await publishRelease(publishOptions(older["output-dir"]), context(api));
-  assert.equal(api.releases.length, 3);
   const mutations = api.requests.filter((request) => request.method !== "GET").length;
-  await publishRelease(publishOptions(older["output-dir"]), context(api));
-  assert.equal(api.requests.filter((request) => request.method !== "GET").length, mutations, "exact retries require no remote mutation");
+  const publishedAssets = new Map([...api.assets].map(([id, bytes]) => [id, Buffer.from(bytes)]));
+  await assert.rejects(publishRelease(publishOptions(older["output-dir"]), context(api)), /immutable published.*(?:bytes|triplet|artifact)/);
+  assert.equal(api.releases.length, 3);
+  assert.equal(api.requests.filter((request) => request.method !== "GET").length, mutations, "changed older triplets must fail before mutation");
+  assert.deepEqual(api.assets, publishedAssets);
+  await publishRelease(publishOptions(prepareOptions(fixture, versions[0], 0)["output-dir"]), context(api));
+  assert.equal(api.requests.filter((request) => request.method !== "GET").length, mutations, "exact retries require no remote mutation even after a later release");
 });
 
 test("history retrieval only bootstraps after a verified empty release list", async (t) => {
@@ -177,6 +180,60 @@ test("failed prerequisites, tag drift, damaged metadata and upload failures prev
   await assert.rejects(prepareRelease(prepareOptions(fixture, "v1.0.0", "bad"), context(api), fixture.cwd), /schema|digest|hash|changelog/);
   writeFileSync(publication["notes-file"], "tampered notes");
   await assert.rejects(publishRelease(publication, context(api)), /digest|hash|notes/);
+});
+
+test("unknown or duplicate draft asset bytes fail before any upload or deletion", async (t) => {
+  const { prepareRelease, publishRelease } = await import("./release-changelog.mjs");
+  for (const variant of ["changed", "duplicate"]) await t.test(variant, async (t) => {
+    const fixture = gitFixture(t);
+    const target = commit(fixture.cwd, "feat: prepare held release");
+    git(fixture.cwd, "tag", "v1.0.0", target);
+    const api = await fakeGitHub(t);
+    api.tags["v1.0.0"] = target;
+    const options = prepareOptions(fixture, "v1.0.0", "held");
+    await prepareRelease(options, context(api), fixture.cwd);
+    const publication = publishOptions(options["output-dir"]);
+    const assets = [{ id: 91, name: "changelog.md" }];
+    api.assets.set(91, variant === "changed" ? Buffer.from("unknown draft bytes") : readFileSync(publication["notes-file"]));
+    if (variant === "duplicate") {
+      assets.push({ id: 92, name: "changelog.md" });
+      api.assets.set(92, readFileSync(publication["notes-file"]));
+    }
+    api.releases.push({ id: 90, tag_name: "v1.0.0", target_commitish: target, draft: true, prerelease: false,
+      upload_url: `${api.url}/uploads/90/assets{?name,label}`, assets });
+    const previousAssets = new Map(api.assets);
+    await assert.rejects(publishRelease(publication, context(api)), /draft.*(?:differs|conflict|duplicate)/);
+    assert.equal(api.requests.some((request) => request.method !== "GET"), false, "preflight every existing asset before filling missing files");
+    assert.deepEqual(api.assets, previousAssets);
+    assert.equal(api.releases[0].draft, true);
+  });
+});
+
+test("matching partial and complete drafts retain their assets when publication resumes", async (t) => {
+  const { prepareRelease, publishRelease } = await import("./release-changelog.mjs");
+  for (const complete of [false, true]) await t.test(complete ? "complete" : "partial", async (t) => {
+    const fixture = gitFixture(t);
+    const target = commit(fixture.cwd, "feat: resume qualified draft");
+    git(fixture.cwd, "tag", "v1.0.0", target);
+    const api = await fakeGitHub(t);
+    api.tags["v1.0.0"] = target;
+    const options = prepareOptions(fixture, "v1.0.0", "held");
+    await prepareRelease(options, context(api), fixture.cwd);
+    const files = ["changelog.json", "changelog.md", "changelog-metadata.json"];
+    const assets = (complete ? files : ["changelog.md"]).map((name, index) => ({ id: 91 + index, name }));
+    for (const asset of assets) api.assets.set(asset.id, readFileSync(join(options["output-dir"], asset.name)));
+    const originalAssets = new Map(api.assets);
+    api.releases.push({ id: 90, tag_name: "v1.0.0", target_commitish: target, draft: true, prerelease: false,
+      upload_url: `${api.url}/uploads/90/assets{?name,label}`, assets });
+    await publishRelease(publishOptions(options["output-dir"]), context(api));
+    assert.equal(api.releases[0].draft, false);
+    assert.equal(api.releases[0].assets.length, 3);
+    for (const [id, bytes] of originalAssets) assert.deepEqual(api.assets.get(id), bytes);
+    const writes = api.requests.filter((request) => request.method !== "GET");
+    assert.equal(writes.some((request) => request.method === "DELETE"), false);
+    assert.equal(writes.filter((request) => request.method === "POST").length, complete ? 0 : 2);
+    assert.equal(writes.at(-1).method, "PATCH");
+  });
 });
 
 test("retrying only an older failed publication rejects its stale built history without mutation", async (t) => {
