@@ -1,4 +1,4 @@
-import { PersonalWorkIssueEntry } from "./personal-work-issue";
+import { PersonalWorkIssueLayout } from "./personal-work-issue";
 import { personalWorkDraftRevision, subscribePersonalWorkDrafts, readPersonalWorkTransfers } from "@multica/core/collaboration";
 import type { PersonalWorkResult } from "./personal-work-merge";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -10,6 +10,7 @@ import { copyText } from "@multica/ui/lib/clipboard";
 import { Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { RichContent } from "../rich-content";
+import { StatusIcon } from "../issues/components/status-icon";
 import { useT } from "../i18n";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
@@ -148,6 +149,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   // One derivation feeds both the header count and the list's thread layout.
   const ordinaryRows = useMemo(() => rows.filter(comment => !comment.information_request_id), [rows]);
   const threads = useMemo(() => deriveCollaborationCommentThreads(ordinaryRows), [ordinaryRows]);
+  const pendingThreads = useMemo(() => deriveCollaborationCommentThreads(rows).filter((thread) => thread.pending), [rows]);
   const denied = collaborationIssueAccessDenied(client, scope, issueId);
   const [readingOrder, setReadingOrder] = useState<{ identity: string; deliveryFirst: boolean } | null>(null);
   const readable = query.data !== undefined && !denied && !isCollaborationDenied(query.error);
@@ -165,7 +167,6 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const total = pages?.[0]?.total;
   // Without every page, an older comment may still carry a thread's resolution.
   const allLoaded = comments.isSuccess && comments.hasNextPage !== true;
-  const pendingThreads = deriveCollaborationCommentThreads(rows).filter((thread) => thread.pending);
   const firstPending = pendingThreads[0]?.items[0]?.comment.id;
   function focusFirstPending() {
     setDiscussionFilter({ intent: discussionIntent, value: "all" });
@@ -187,7 +188,21 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     </section>;
   return <div ref={root} className="@container/collaboration-detail mx-auto w-full min-w-0 max-w-4xl space-y-8">
     {query.error && <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />}
-    <CollaborationWorkflow renderHeader={participants => <header className="space-y-4">
+    <PersonalWorkIssueLayout scope={scope} issue={issue}>
+      {({ toolbarAction, statusPanel }) => {
+        const workDrafts = canPrepareResult && workTransfers.length > 0 ? workTransfers.map((proposal, index) => <div key={proposal.transferId} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-48">
+            <p id={`work-draft-${proposal.transferId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
+              <span>{workTransfers.length > 1 ? t(($) => $.personalWork.deliveryDraftNumber, { number: index + 1 }) : t(($) => $.personalWork.deliveryDraft)}</span>{" "}
+              <span className="text-caption text-muted-foreground">{t(($) => $.personalWork.pendingReview)}</span>
+            </p>
+            <p className="mt-1 text-caption text-muted-foreground">{t(($) => $.personalWork.draftSource)}</p>
+            {workTransfers.length > 1 && <p className="mt-1 line-clamp-2 text-caption text-muted-foreground [overflow-wrap:anywhere]">{proposal.result || proposal.basis}</p>}
+          </div>
+          <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" aria-describedby={`work-draft-${proposal.transferId}`} onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>
+        </div>) : null;
+        const personalWorkPanel = statusPanel || workDrafts ? <>{statusPanel}{workDrafts}</> : null;
+        return <CollaborationWorkflow renderHeader={participants => <header className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-display-sm font-semibold [overflow-wrap:anywhere]">{issue.title}</h2>
         <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => {
@@ -198,9 +213,9 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         }}><Link2 className="size-4" />{tIssues(($) => $.actions.copy_link)}</Button>
       </div>
       <dl className="flex flex-wrap items-end gap-x-8 gap-y-3 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:text-body [&_dd]:[overflow-wrap:anywhere]">
-        <div><dt>{t(($) => $.detail.status)}</dt><dd>{labels.status(issue.status)}</dd></div>
+        <div><dt>{t(($) => $.detail.status)}</dt><dd className="inline-flex items-center gap-1.5"><StatusIcon status={issue.status} category={issue.status_category} className="size-3.5 shrink-0" /><span>{labels.status(issue.status)}</span></dd></div>
         <div><dt>{t(($) => $.detail.handler)}</dt><dd>{issue.handler.name}{issue.handler.external === true && <span className="ml-2 text-caption text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd></div>
-        <div className="min-w-0 max-w-full basis-full md:basis-auto"><dt className="sr-only">{t(($) => $.participants.title)}</dt><dd>{participants}</dd></div>
+        <div className="min-w-0 max-w-full basis-full md:basis-auto"><dt className="sr-only">{t(($) => $.participants.title)}</dt><dd className="md:-mb-2">{participants}</dd></div>
         {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
@@ -209,20 +224,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           target={informationTarget} comments={rows} allCommentsLoaded={allLoaded} navigationKey={navigation.navigationKey}
           revealCommentId={restoringPosition || returning ? null : destination.commentId}
           actions={actions} onReveal={() => setDiscussionFilter({ intent: discussionIntent, value: "all" })} onReady={onInformationReady} onPrepareResult={canPrepareResult ? comment => setResultComment({ identity, comment }) : undefined} />}
-        personalWork={<>
-          <PersonalWorkIssueEntry scope={scope} issue={issue} />
-          {canPrepareResult && workTransfers.map((proposal, index) => <div key={proposal.transferId} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="min-w-0 flex-1 basis-48">
-              <p id={`work-draft-${proposal.transferId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
-                <span>{workTransfers.length > 1 ? t(($) => $.personalWork.deliveryDraftNumber, { number: index + 1 }) : t(($) => $.personalWork.deliveryDraft)}</span>{" "}
-                <span className="text-caption text-muted-foreground">{t(($) => $.personalWork.pendingReview)}</span>
-              </p>
-              <p className="mt-1 text-caption text-muted-foreground">{t(($) => $.personalWork.draftSource)}</p>
-              {workTransfers.length > 1 && <p className="mt-1 line-clamp-2 text-caption text-muted-foreground [overflow-wrap:anywhere]">{proposal.result || proposal.basis}</p>}
-            </div>
-            <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" aria-describedby={`work-draft-${proposal.transferId}`} onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>
-          </div>)}
-        </>}
+        toolbarAction={toolbarAction}
+        personalWork={personalWorkPanel}
         discussion={{ count: pendingThreads.length, coverage: comments.isSuccess ? allLoaded ? "complete" : "partial" : "unavailable", onView: () => {
           if (firstPending) focusFirstPending();
           else {
@@ -287,6 +290,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       <div data-general-composer><CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} /></div>
     </div></div></section>
     </div>
-    </>} />
+    </>} />;
+      }}
+    </PersonalWorkIssueLayout>
   </div>;
 }

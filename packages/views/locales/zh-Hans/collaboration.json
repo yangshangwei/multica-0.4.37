@@ -1019,6 +1019,7 @@
     "submit": "提交结果",
     "return": "退回修改",
     "start": "开始处理",
+    "started": "已开始处理",
     "more": "更多操作",
     "stages": {
       "waiting_information": "等待补充信息",
@@ -1199,6 +1200,7 @@
   },
   "nextStep": {
     "title": "当前待办",
+    "start": "先确认任务要求，点击「开始处理」开始推进；如需补充资料可先请求补充信息。",
     "working": "先查看任务要求，完成后提交正式结果及依据，交给 {{name}} 验收。",
     "self": "查看任务要求，完成后记录结果及依据并确认完成。",
     "waitingHandler": "由 {{name}} 处理并提交结果。",
@@ -1219,7 +1221,11 @@
     "unavailable": "讨论尚未加载完整，无法确认未解决数量。"
   },
   "personalWork": {
-    "useAgent": "用我的智能体处理",
+    "useAgent": "转给智能体开发",
+    "sectionTitle": "我的开发任务",
+    "syncStatusLabel": "创建后同时将协作任务标记为「{{status}}」",
+    "syncStatusHint": "自动同步原协作任务状态，无需再手动点击「开始处理」。",
+    "syncStatusFailed": "开发任务已创建，协作任务状态未能自动更新，可稍后手动修改。",
     "title": "创建我的开发任务",
     "workspace": "目标工作空间",
     "agent": "智能体",

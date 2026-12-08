@@ -48,3 +48,11 @@ it("distinguishes waiting for the initiator from an actionable acceptance", () =
   expect(screen.queryByText(/Your acceptance is needed/)).not.toBeInTheDocument();
   expect(screen.getByText(/Submitting or accepting a result is currently unavailable/)).toBeVisible();
 });
+it("aligns todo guidance with Start work and renders the Next step heading semantically", () => {
+  const todoIssue = parseCollaborationIssue({ ...collaborationIssueFixture, creator: { ...collaborationIssueFixture.creator, user_id: otherId, name: "Alice" },
+    status: "todo", status_category: "todo", write_context: { participant_epoch: "1", account_epoch: "1" },
+    capabilities: { ...collaborationIssueFixture.capabilities, change_status: true, submit_acceptance: true, complete: false } })!;
+  renderWithI18n(show(todoIssue));
+  expect(screen.getByRole("heading", { level: 3, name: "Next step" })).toBeVisible();
+  expect(screen.getByText(/click Start work to begin/i)).toBeVisible();
+});

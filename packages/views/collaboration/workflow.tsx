@@ -5,6 +5,7 @@ import { HandoffResultPicker } from "./handoff-result-picker";
 import { Fragment, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Check, ChevronDown, CircleDot, CornerUpRight, FolderTree, LogOut, MessageSquare, Pencil, Reply, RotateCcw, Send, Undo2, UserRoundPlus, Wrench, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { collaborationFieldOptions, collaborationPropertyValueMatchesDefinition, collaborationKeys, executeCollaborationAction, isCollaborationDenied, parseCollaborationActionDraft, prepareCollaborationAction, useCollaborationPendingDrafts, useCollaborationStatusOptions,
   deriveCollaborationDetailState, collaborationCompletionTarget, useCollaborationDeliveryForm, collaborationCommentWithinByteLimit, collaborationDraftAttachmentsOptions, collaborationAttachmentsOptions,
   CollaborationInformationEstimateSchema, collaborationInformationTextValid,
@@ -57,10 +58,11 @@ export interface CollaborationInformationActions {
   returnInformation?: (opener: HTMLElement) => void;
 }
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef, renderHeader, renderLayout }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, toolbarAction, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef, renderHeader, renderLayout }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
   personalWork?: ReactNode;
+  toolbarAction?: ReactNode;
   renderHeader?: (participants: ReactNode) => ReactNode;
   renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode;
   information?: (actions: CollaborationInformationActions) => ReactNode;
@@ -169,6 +171,10 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   const moreGroups = availableGroups.map((group) => group.filter((action) => !inlineActions.has(action))).filter((group) => group.length > 0);
   const formLocked = apply.isPending || drafts.actions.length > 0 || drafts.error;
   const locked = formLocked || formBusy || removalOpen;
+  const isPrimaryStartWork = primary === "change_status" && ["backlog", "todo"].includes(issue.status_category) && !embedded && initialAction === undefined;
+  const startOptions = useCollaborationStatusOptions(scope, issue.id, "change_status", isPrimaryStartWork && !locked);
+  const inProgressStartOptions = startOptions.isSuccess && !startOptions.isFetching ? startOptions.data.options.filter((option) => option.category === "in_progress") : [];
+  const quickStartTarget = inProgressStartOptions.length === 1 && startOptions.data ? { status: inProgressStartOptions[0]!.key, statusOptionsVersion: startOptions.data.status_options_version } : null;
   const startingWork = selected === "change_status" && state.primary === "change_status" && ["backlog", "todo"].includes(issue.status_category) && initialAction === undefined;
   const preparedSelection = useRef<CollaborationComment | null>(null);
   const resetApply = apply.reset;
@@ -200,6 +206,30 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     if (reviewingDiscussion && selected === action) { setReviewingDiscussion(false); return; }
     setReviewingDiscussion(false);
     apply.reset(); setRestored(null); setInformationDirty(false); setConfirmDiscard(false); setSelection({ action, informationOwner }); }
+  async function handlePrimaryClick(action: ActionName, button: HTMLElement | null) {
+    if (action === "change_status" && isPrimaryStartWork && quickStartTarget && !locked) {
+      if (submitting.current) return;
+      submitting.current = true;
+      trigger.current = button;
+      discussionNavigation.current = null;
+      setReviewingDiscussion(false);
+      apply.reset();
+      try {
+        const draft = prepareCollaborationAction(scope, issue, crypto.randomUUID(), {
+          action: "change_status",
+          status: quickStartTarget.status,
+          statusOptionsVersion: quickStartTarget.statusOptionsVersion,
+        });
+        const result = await apply.mutateAsync({ draft, recovery: false });
+        if (successful.has(result.code) && (result.status === undefined || result.status < 400)) {
+          toast.success(t(($) => $.delivery.started));
+        }
+      } catch { /* Saved intent remains recoverable via exteriorFeedback. */ }
+      finally { submitting.current = false; }
+      return;
+    }
+    select(action, button);
+  }
   const formOpen = selected !== undefined && issue.write_context != null && (available.includes(selected) || selected === "repair_information" && restored?.action === selected) &&
     (selected !== "request_information" || selection?.informationOwner === informationOwner);
   // A private unsent request belongs to this exact viewer/issue and live access.
@@ -293,20 +323,22 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   </AlertDialog>;
   const exteriorFeedback = !removalOpen && (!formOpen || reviewingDiscussion) ? feedback : null;
   const workflow = <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
-    <div className={`@container/workflow min-w-0 shrink-0 ${deliveryLayout ? "" : `rounded-lg border border-surface-border ${personalWork ? "bg-background" : "bg-muted/50"}`}`}>
+    <div className={`@container/workflow min-w-0 shrink-0 ${deliveryLayout ? "" : "overflow-hidden rounded-lg border border-surface-border bg-card"}`}>
       {!deliveryLayout && <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
-        {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
+        {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => void handlePrimaryClick(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
         {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
       </div>}
-      {personalWork && <div className="mx-4 space-y-4 border-t border-surface-border py-3 empty:hidden">{personalWork}</div>}
-      {(secondary.length > 0 || moreGroups.length > 0) && <div className={`flex min-w-0 flex-wrap items-center gap-1 ${deliveryLayout ? "" : "border-t border-surface-border px-2 py-1"}`}>
+      {personalWork && <div className="space-y-3 border-t border-surface-border bg-muted/20 px-4 py-3 empty:hidden">{personalWork}</div>}
+      {(secondary.length > 0 || toolbarAction || moreGroups.length > 0) && <div className={`flex min-w-0 flex-wrap items-center gap-1 ${deliveryLayout ? "" : "border-t border-surface-border px-2 py-1.5"}`}>
         {secondary.map((action) => {
           const Icon = secondaryIcons[action];
           return <Button key={action} variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(action, event.currentTarget)}>
             <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />{actionLabel(action)}
           </Button>;
         })}
+        {secondary.length > 0 && toolbarAction && <span aria-hidden="true" className="mx-1 h-4 w-px bg-surface-border" />}
+        {toolbarAction}
         {moreGroups.length > 0 && <DropdownMenu>
           <DropdownMenuTrigger ref={menuTrigger} disabled={locked} render={<Button variant="ghost" className="ms-auto pointer-coarse:min-h-11" />}>
             {t(($) => $.delivery.more)}<ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />

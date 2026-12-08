@@ -1024,6 +1024,7 @@
     "submit": "Submit result",
     "return": "Return for revision",
     "start": "Start work",
+    "started": "Started work",
     "more": "More actions",
     "stages": {
       "waiting_information": "Waiting for information",
@@ -1204,6 +1205,7 @@
   },
   "nextStep": {
     "title": "Next step",
+    "start": "Review the requirements and click Start work to begin, or request more information first.",
     "working": "Read the requirements, then submit a formal result and basis for {{name}} to accept.",
     "self": "Read the requirements, then record your result and basis before completing.",
     "waitingHandler": "{{name}} is handling this issue and preparing the result.",
@@ -1224,7 +1226,11 @@
     "unavailable": "Discussion is not fully available; the unresolved count is unknown."
   },
   "personalWork": {
-    "useAgent": "Use my Agent",
+    "useAgent": "Develop with my Agent",
+    "sectionTitle": "My development issue",
+    "syncStatusLabel": "Also mark this collaboration issue as \"{{status}}\"",
+    "syncStatusHint": "Automatically updates the collaboration status so you do not need to click Start work separately.",
+    "syncStatusFailed": "Development issue created, but the collaboration status could not be updated automatically.",
     "title": "Create my development issue",
     "workspace": "Target workspace",
     "agent": "Agent",

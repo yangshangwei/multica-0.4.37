@@ -1257,3 +1257,25 @@ it("closes only the readonly roster across breakpoints and preserves an already 
   expect(within(invitation).getByRole("form")).toBe(form);
   expect(screen.queryByRole("dialog", { name: "Participants" })).not.toBeInTheDocument();
 });
+
+it("transitions directly to in_progress on Start work when only one in-progress status exists and renders toolbarAction in the action bar", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "PATCH"
+    ? { code: "status_changed", status: 200, collaboration_revision: "9007199254740994" }
+    : { action: "change_status", status_options_version: "b".repeat(64), default_status: "todo", options: [
+      { key: "todo", name: "Todo", category: "todo" },
+      { key: "in_progress", name: "In Progress", category: "in_progress" },
+    ] })));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetcher));
+  const source = { ...issue, creator: { ...account, user_id: recipientId }, capabilities: { ...issue.capabilities, complete: false } };
+  renderWithI18n(<QueryClientProvider client={client}><CollaborationWorkflow scope={collaborationScope(id)} issue={source}
+    toolbarAction={<button type="button">Develop with my Agent</button>} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  expect(screen.getByRole("button", { name: "Develop with my Agent" })).toBeVisible();
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes("status-options"))).toBe(true));
+  await user.click(screen.getByRole("button", { name: "Start work" }));
+  await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));
+  expect(screen.queryByRole("dialog", { name: "Start work" })).not.toBeInTheDocument();
+  const write = fetcher.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "in_progress", status_options_version: "b".repeat(64) });
+});

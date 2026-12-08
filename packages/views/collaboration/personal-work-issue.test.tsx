@@ -46,7 +46,7 @@ it("preserves ordinary human actions by hiding the optional entry on an older se
   setApiInstance(new ApiClient("https://personal.example"));
   const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
   renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={collaborationScope(id)} issue={{ ...issue, personal_work_issue_version: undefined }} /></QueryClientProvider>);
-  expect(screen.queryByRole("button", { name: "Use my Agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Develop with my Agent" })).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
 });
 
@@ -78,7 +78,7 @@ it("searches eligible agents by responsibility, keeps coordination individual, a
   )));
   vi.stubGlobal("fetch", fetcher);
   renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={issue} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Use my Agent" }));
+  await user.click(await screen.findByRole("button", { name: "Develop with my Agent" }));
   const dialog = screen.getByRole("dialog", { name: "Create my development issue" });
   const chooseWorkspace = async (name: string) => {
     await user.click(within(dialog).getByRole("button", { name: "Target workspace" }));
@@ -173,7 +173,7 @@ async function openSavedForm({ status = "todo", catalog, respond, currentIssue =
   vi.stubGlobal("fetch", fetcher);
   const user = userEvent.setup();
   renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={currentIssue} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Use my Agent" }));
+  await user.click(await screen.findByRole("button", { name: "Develop with my Agent" }));
   await user.click(screen.getByRole("button", { name: "Target workspace" }));
   await user.click(screen.getByRole("option", { name: "Personal A personal-a" }));
   return { user, scope, fetcher, create: screen.getByRole("button", { name: "Create and open" }) };
@@ -390,4 +390,50 @@ it("freezes all creation fields and navigates only after the original create res
   expect(fetcher.mock.calls.filter(([url, init]) => url.endsWith("my-work-issue") && init?.method === "POST")).toHaveLength(1);
   await act(async () => resolveCreation(json({ ...target, request_id: submitted?.request_id, work_issue: { ...target.work_issue, workspace_id: testWorkspace.id } })));
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(`/development/issues/${id}`));
+});
+
+it("hides the agent development trigger when the collaboration issue is closed", async () => {
+  setApiInstance(new ApiClient("https://personal.example"));
+  const scope = collaborationScope(id);
+  const fetcher = vi.fn(async () => json({ personal_work_issue_version: 1, state: "create" }));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={{ ...issue, status: "done", status_category: "done" }} /></QueryClientProvider>);
+  await waitFor(() => expect(fetcher).toHaveBeenCalledOnce());
+  expect(screen.queryByRole("button", { name: "Develop with my Agent" })).not.toBeInTheDocument();
+});
+
+it.each([false, true])("syncs a todo collaboration issue to in_progress after creating a development issue (failSync: %s)", async (failSync) => {
+  const statusVersion = "c".repeat(64);
+  const todoIssue: CollaborationIssue = {
+    ...issue,
+    creator: { ...issue.creator, user_id: "00000000-0000-4000-8000-000000000099" },
+    status: "todo",
+    status_category: "todo",
+    capabilities: { ...issue.capabilities, change_status: true, complete: false },
+  };
+  const { user, create, fetcher } = await openSavedForm({
+    currentIssue: todoIssue,
+    status: "backlog",
+    catalog: [],
+    respond: (url, init) => {
+      if (url.includes("status-options")) return json({ action: "change_status", status_options_version: statusVersion, default_status: "todo", options: [{ key: "todo", name: "Todo", category: "todo" }, { key: "in_progress", name: "In Progress", category: "in_progress" }] });
+      if (url.endsWith("my-work-issue") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        return json({ ...target, request_id: body.request_id, work_issue: { ...target.work_issue, workspace_id: testWorkspace.id } });
+      }
+      if (new URL(String(url)).pathname.endsWith(`/collaboration/issues/${id}`) && init?.method === "PATCH") {
+        if (failSync) return json({ code: "stale_revision" }, 409);
+        return json({ code: "status_changed", status: 200, collaboration_revision: "2" });
+      }
+      return undefined;
+    },
+  });
+  const checkbox = await screen.findByRole("checkbox", { name: /Also mark this collaboration issue as "In progress"/ });
+  expect(checkbox).toBeChecked();
+  await waitFor(() => expect(create).toBeEnabled());
+  await user.click(create);
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(`/development/issues/${id}`));
+  const patchCalls = fetcher.mock.calls.filter(([url, init]) => new URL(String(url)).pathname.endsWith(`/collaboration/issues/${id}`) && init?.method === "PATCH");
+  expect(patchCalls).toHaveLength(1);
+  expect(JSON.parse(String(patchCalls[0]?.[1]?.body))).toMatchObject({ status: "in_progress", status_options_version: statusVersion });
 });

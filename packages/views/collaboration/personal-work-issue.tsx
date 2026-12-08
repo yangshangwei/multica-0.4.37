@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@multica/core/api";
-import { personalWorkIssueOptions, preparePersonalWorkCreation, executePersonalWorkCreation, personalWorkPlainText, preparePersonalWorkTransfer, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, personalWorkDraftRevision, subscribePersonalWorkDrafts, isCollaborationScopeCurrent, personalWorkMaterialsOptions, personalWorkMaterialSelection, PersonalWorkReceiptCleanupError, isPersonalWorkCreationSettled, type PersonalWorkCreationDraft, type PersonalWorkIssue, type PersonalWorkForm, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
+import { collaborationKeys, collaborationWriteContext, deriveCollaborationDetailState, personalWorkIssueOptions, preparePersonalWorkCreation, executePersonalWorkCreation, personalWorkPlainText, preparePersonalWorkTransfer, readPersonalWorkCreations, readPersonalWorkForm, savePersonalWorkForm, personalWorkDraftRevision, subscribePersonalWorkDrafts, isCollaborationScopeCurrent, personalWorkMaterialsOptions, personalWorkMaterialSelection, PersonalWorkReceiptCleanupError, isPersonalWorkCreationSettled, sendCollaborationAction, useCollaborationStatusOptions, type PersonalWorkCreationDraft, type PersonalWorkIssue, type PersonalWorkForm, type CollaborationIssue, type CollaborationScope } from "@multica/core/collaboration";
 import { projectListOptions } from "@multica/core/projects/queries";
 import { workspaceListOptions, agentListOptions, memberListOptions, squadListOptions } from "@multica/core/workspace/queries";
 import { useIssueDraftStore } from "@multica/core/issues/stores/draft-store";
@@ -16,7 +16,8 @@ import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { Input } from "@multica/ui/components/ui/input";
 import { Textarea } from "@multica/ui/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, Bot, ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { StatusIcon } from "../issues/components/status-icon";
 import { useStatusLabel } from "../issues/utils/status-label";
@@ -27,15 +28,29 @@ import { QuickCreateActorPicker } from "../modals/quick-create-actor-picker";
 import { ActorAvatar } from "../common/actor-avatar";
 import { useNavigation } from "../navigation";
 import { useT } from "../i18n";
+import { useCollaborationLabels } from "./labels";
 import { KnowledgeSelect } from "./knowledge-controls";
 import { PersonalWorkMaterials } from "./personal-work-materials";
 
-export function PersonalWorkIssueEntry({ scope, issue }: { scope: CollaborationScope; issue: CollaborationIssue }) {
-  if (issue.personal_work_issue_version !== 1 || issue.human_delivery_version !== 1 || issue.handler.user_id !== scope.userId) return null;
-  return <PersonalWorkIssueContent key={`${scope.apiScope}:${scope.userId}:${issue.id}`} scope={scope} issue={issue} />;
+export interface PersonalWorkIssueSlots {
+  toolbarAction: ReactNode;
+  statusPanel: ReactNode;
 }
 
-function PersonalWorkIssueContent({ scope, issue }: { scope: CollaborationScope; issue: CollaborationIssue }) {
+export function PersonalWorkIssueLayout({ scope, issue, children }: { scope: CollaborationScope; issue: CollaborationIssue; children: (slots: PersonalWorkIssueSlots) => ReactNode }) {
+  if (issue.personal_work_issue_version !== 1 || issue.human_delivery_version !== 1 || issue.handler.user_id !== scope.userId) {
+    return <>{children({ toolbarAction: null, statusPanel: null })}</>;
+  }
+  return <PersonalWorkIssueContent key={`${scope.apiScope}:${scope.userId}:${issue.id}`} scope={scope} issue={issue}>{children}</PersonalWorkIssueContent>;
+}
+
+export function PersonalWorkIssueEntry({ scope, issue }: { scope: CollaborationScope; issue: CollaborationIssue }) {
+  return <PersonalWorkIssueLayout scope={scope} issue={issue}>
+    {({ toolbarAction, statusPanel }) => (toolbarAction || statusPanel) ? <div className="space-y-2">{statusPanel}{toolbarAction}</div> : null}
+  </PersonalWorkIssueLayout>;
+}
+
+function PersonalWorkIssueContent({ scope, issue, children }: { scope: CollaborationScope; issue: CollaborationIssue; children: (slots: PersonalWorkIssueSlots) => ReactNode }) {
   const { t } = useT("collaboration");
   const navigation = useNavigation();
   const client = useQueryClient();
@@ -64,26 +79,48 @@ function PersonalWorkIssueContent({ scope, issue }: { scope: CollaborationScope;
       navigate(fresh.data);
     } catch { setFailed(true); } finally { setBusy(false); }
   }
-  if (query.error) return <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.failed)} <Button variant="link" onClick={() => void query.refetch()}>{t(($) => $.personalWork.refresh)}</Button></p>;
-  if (!query.data) return null;
-  return <div className="space-y-2">
-    {retained.length > 0 && !open && retained.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
-    {conflict && <p role="status">{t(($) => $.personalWork.existing)}</p>}
-    {refused && <p role="status">{t(($) => $.personalWork.sealedRefused)}</p>}
-    {query.data.state === "create" && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" onClick={() => setOpen(true)}>{t(($) => $.personalWork.useAgent)}</Button>}
-    {query.data.state === "unavailable" && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.unavailable)}</p>}
-    {query.data.state === "available" && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2"><span className="min-w-0 text-body [overflow-wrap:anywhere]">{t(($) => $.personalWork.linked, { identifier: query.data.work_issue.identifier })}</span><div className="flex min-w-0 flex-wrap items-center gap-2"><Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(false)}>{t(($) => $.personalWork.continue)}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Button>
-      {decision?.kind === "returned" && decision.target_user_id === scope.userId && decision.reason && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(true)}>{t(($) => $.personalWork.revision)}</Button>}
+  const data = !query.error ? query.data ?? null : null;
+  const isClosed = issue.status_category === "done" || issue.status_category === "cancelled";
+  const toolbarAction = data !== null && data.state === "create" && !isClosed
+    ? <Button variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" onClick={() => setOpen(true)}>
+        <Bot aria-hidden="true" className="size-3.5 text-muted-foreground" />
+        {t(($) => $.personalWork.useAgent)}
+      </Button>
+    : null;
+  const hasStatusContent = Boolean(
+    query.error ||
+    (data !== null && (
+      (retained.length > 0 && !open) ||
+      conflict ||
+      refused ||
+      failed ||
+      data.state === "unavailable" ||
+      data.state === "available"
+    )),
+  );
+  const statusPanel = hasStatusContent ? <div role="region" aria-label={t(($) => $.personalWork.sectionTitle)} className="space-y-2">
+    {query.error && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.failed)} <Button variant="link" onClick={() => void query.refetch()}>{t(($) => $.personalWork.refresh)}</Button></p>}
+    {!query.error && retained.length > 0 && !open && retained.map((draft) => <PersonalWorkRecovery key={draft.input.request_id} scope={scope} draft={draft} navigate={navigate} />)}
+    {!query.error && conflict && <p role="status">{t(($) => $.personalWork.existing)}</p>}
+    {!query.error && refused && <p role="status">{t(($) => $.personalWork.sealedRefused)}</p>}
+    {!query.error && query.data?.state === "unavailable" && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.personalWork.unavailable)}</p>}
+    {!query.error && query.data?.state === "available" && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <span className="inline-flex min-w-0 items-center gap-2 text-body [overflow-wrap:anywhere]"><Bot aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span>{t(($) => $.personalWork.linked, { identifier: query.data.work_issue.identifier })}</span></span>
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(false)}>{t(($) => $.personalWork.continue)}<ArrowUpRight aria-hidden="true" className="size-3.5" /></Button>
+        {decision?.kind === "returned" && decision.target_user_id === scope.userId && decision.reason && <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={busy} onClick={() => void continueWork(true)}>{t(($) => $.personalWork.revision)}</Button>}
       </div>
     </div>}
-    {query.data.state === "available" && query.data.work_issue.project_id && <Button type="button" variant="link" onClick={() => {
+    {!query.error && query.data?.state === "available" && query.data.work_issue.project_id && <Button type="button" variant="link" onClick={() => {
       if (query.data?.state === "available" && query.data.work_issue.project_id) navigation.push(paths.workspace(query.data.work_issue.workspace_slug).projectDetail(query.data.work_issue.project_id));
     }}>{t(($) => $.personalWork.project)}</Button>}
-    {query.data.input_summary?.sources.length ? <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.selectedSources)}: {query.data.input_summary.sources.map((source) =>
+    {!query.error && query.data?.input_summary?.sources.length ? <p className="text-caption text-muted-foreground">{t(($) => $.personalWork.selectedSources)}: {query.data.input_summary.sources.map((source) =>
       `${source.kind === "memory" ? t(($) => $.memory.title) : t(($) => $.knowledge.comment)} · ${t(($) => $.knowledge.version, { version: source.version })}`).join(" / ")}</p> : null}
-    {failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
-    <Dialog open={open} onOpenChange={setOpen}>{open && <PersonalWorkCreation scope={scope} issue={issue} inputsSupported={query.data.personal_work_inputs_version === 1} close={() => setOpen(false)} navigate={navigate} onConflict={() => { setConflict(true); setOpen(false); }} />}</Dialog>
-  </div>;
+    {!query.error && failed && <p role="alert">{t(($) => $.personalWork.failed)}</p>}
+  </div> : null;
+  return <>
+    {children({ toolbarAction, statusPanel })}
+    {query.data && <Dialog open={open} onOpenChange={setOpen}>{open && <PersonalWorkCreation scope={scope} issue={issue} inputsSupported={query.data.personal_work_inputs_version === 1} close={() => setOpen(false)} navigate={navigate} onConflict={() => { setConflict(true); setOpen(false); }} />}</Dialog>}
+  </>;
 }
 
 function PersonalWorkCreation({ scope, issue, inputsSupported, close, navigate, onConflict }: { scope: CollaborationScope; issue: CollaborationIssue; inputsSupported: boolean; close: () => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void }) {
@@ -159,9 +196,17 @@ function PersonalWorkRecovery({ scope, draft, navigate }: { scope: Collaboration
 
 function PersonalWorkCreationFields({ scope, issue, inputsSupported, workspace, workspaceFields, locked, onBusyChange, navigate, onConflict, onCancel }: { scope: CollaborationScope; issue: CollaborationIssue; inputsSupported: boolean; workspace: Workspace; workspaceFields: ReactNode; locked: boolean; onBusyChange: (busy: boolean) => void; navigate: (result: PersonalWorkIssue) => void; onConflict: () => void; onCancel: () => void }) {
   const { t } = useT("collaboration");
+  const collabLabels = useCollaborationLabels();
   const agentValueId = useId();
   const statusValueId = useId();
   const client = useQueryClient();
+  const detailState = deriveCollaborationDetailState(issue, scope.userId);
+  const canSyncStatus = detailState.primary === "change_status" && ["backlog", "todo"].includes(issue.status_category) && issue.capabilities.change_status === true && issue.write_context != null;
+  const collabStatusOptions = useCollaborationStatusOptions(scope, issue.id, "change_status", canSyncStatus);
+  const syncTargetStatus = collabStatusOptions.data?.options.find((option) => option.category === "in_progress") ?? null;
+  const syncTargetLabel = syncTargetStatus ? collabLabels.status(syncTargetStatus.key, syncTargetStatus.name) : null;
+  const showSyncStatus = canSyncStatus && syncTargetStatus !== null && collabStatusOptions.data !== undefined;
+  const [syncStatus, setSyncStatus] = useState(true);
   const agents = useQuery(agentListOptions(workspace.id));
   const members = useQuery(memberListOptions(workspace.id));
   const squads = useQuery(squadListOptions(workspace.id));
@@ -232,6 +277,23 @@ function PersonalWorkCreationFields({ scope, issue, inputsSupported, workspace, 
       const selection = { target_workspace_id: workspace.id, agent_id: selectedAgent.id, title: form.title, description: form.description, status: form.status, priority: form.priority, allow_duplicate: allowDuplicate };
       const draft = preparePersonalWorkCreation(scope, currentIssue, inputsSupported ? { ...selection, inputsVersion: 1, project_id: form.projectId ?? null, source_refs: form.sourceRefs ?? [] } : selection);
       const result = await executePersonalWorkCreation(client, scope, draft);
+      if (result.state === "available" && showSyncStatus && syncStatus && syncTargetStatus && collabStatusOptions.data && currentIssue.write_context) {
+        try {
+          const statusResult = await sendCollaborationAction(scope, currentIssue.id, {
+            ...collaborationWriteContext(currentIssue, crypto.randomUUID()),
+            action: "change_status",
+            status: syncTargetStatus.key,
+            statusOptionsVersion: collabStatusOptions.data.status_options_version,
+          });
+          if (statusResult.code === "status_changed" || statusResult.code === "status_unchanged") {
+            void client.invalidateQueries({ queryKey: collaborationKeys.scope(scope) });
+          } else {
+            toast.warning(t(($) => $.personalWork.syncStatusFailed));
+          }
+        } catch {
+          toast.warning(t(($) => $.personalWork.syncStatusFailed));
+        }
+      }
       navigate(result);
     } catch (error) {
       setReviewed(null);
@@ -344,6 +406,13 @@ function PersonalWorkCreationFields({ scope, issue, inputsSupported, workspace, 
         {willTrigger && <p className="text-muted-foreground">{t(($) => $.personalWork.previewTiming)}</p>}
         {previewFailed && <Button variant="outline" className="min-h-11" disabled={frozen} onClick={() => void preview.refetch()}>{t(($) => $.personalWork.retryPreview)}</Button>}
       </section>
+      {showSyncStatus && syncTargetLabel && <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3 text-body">
+        <Checkbox className="mt-0.5" checked={syncStatus} disabled={frozen} onCheckedChange={(checked) => setSyncStatus(checked === true)} />
+        <span className="min-w-0 space-y-0.5">
+          <span className="block font-medium text-foreground">{t(($) => $.personalWork.syncStatusLabel, { status: syncTargetLabel })}</span>
+          <span className="block text-caption text-muted-foreground">{t(($) => $.personalWork.syncStatusHint)}</span>
+        </span>
+      </label>}
       {storageError && <p role="alert">{t(($) => $.personalWork.storageError)}</p>}
       {errorCode && <p role="alert">{errorCode === "source_changed" ? t(($) => $.personalWork.sourceChanged) : errorCode === "cleanup_failed" ? t(($) => $.personalWork.cleanupFailed) : errorCode === "active_duplicate_issue" ? t(($) => $.personalWork.duplicate) : errorCode === "work_issue_exists" ? t(($) => $.personalWork.existing) : t(($) => $.personalWork.failed)}</p>}
       </div>

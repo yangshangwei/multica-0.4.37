@@ -31,8 +31,8 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, resultFromWork, information, renderHeader, renderLayout }: { renderHeader?: (participants: ReactNode) => ReactNode; renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode; personalWork?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => {
-  const workflow = <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section>;
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, toolbarAction, resultFromWork, information, renderHeader, renderLayout }: { renderHeader?: (participants: ReactNode) => ReactNode; renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode; personalWork?: ReactNode; toolbarAction?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => {
+  const workflow = <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}{toolbarAction}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section>;
   return <>{renderHeader?.(<button>Participants</button>)}{renderLayout ? renderLayout({ workflow, deliveryActions: null }) : workflow}</>;
 } }));
 // The real protected read and paired rendering are covered in information-discussion.test.tsx.
@@ -46,7 +46,11 @@ vi.mock("./information-discussion", () => ({ CollaborationInformationDiscussion:
       <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1}>{comment.content}</li>)}</ol>, target)}</>;
 } }));
 // Entry authority, recovery and navigation are covered in personal-work-issue.test.tsx.
-vi.mock("./personal-work-issue", () => ({ PersonalWorkIssueEntry: () => state.personalWork ? <button>Development entry</button> : null }));
+vi.mock("./personal-work-issue", () => ({
+  PersonalWorkIssueEntry: () => state.personalWork ? <button>Development entry</button> : null,
+  PersonalWorkIssueLayout: ({ children }: { children: (slots: { toolbarAction: ReactNode; statusPanel: ReactNode }) => ReactNode }) =>
+    <>{children({ toolbarAction: state.personalWork ? <button>Development entry</button> : null, statusPanel: null })}</>,
+}));
 // The detail composition suite isolates its sibling identities; shared-context
 // query/mutation behavior is covered by memory-panel.test.tsx.
 vi.mock("./memory-panel", () => ({ CollaborationMemoryPanel: () => <section id="memory" data-testid="memory-mount" tabIndex={-1} /> }));
