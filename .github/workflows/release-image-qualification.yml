@@ -1,0 +1,49 @@
+name: Record qualified release images
+
+# The operator dispatches this only after final archive acceptance. This job
+# binds the supplied evidence; its success does not perform that acceptance.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Immutable release tag (dispatch this workflow at that tag)
+        type: string
+        required: true
+      manifest:
+        description: Exact qualified-images.json contents from archive acceptance
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bind manifest to immutable source and locked changelog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+          MANIFEST_JSON: ${{ inputs.manifest }}
+          RELEASE_QUALIFIED_CHANGELOG: ${{ vars.RELEASE_QUALIFIED_CHANGELOG }}
+        run: |
+          mkdir -p .qualification
+          node -e 'require("node:fs").writeFileSync(".qualification/input.json", process.env.MANIFEST_JSON)'
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --pattern changelog-metadata.json --dir .qualification
+          node scripts/release-images.mjs qualify \
+            --repository "$GITHUB_REPOSITORY" --tag "$TAG_NAME" --commit "$GITHUB_SHA" \
+            --metadata .qualification/changelog-metadata.json \
+            --input .qualification/input.json --output .qualification/qualified-images.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-qualified-images-${{ inputs.tag }}
+          path: .qualification/qualified-images.json
+          if-no-files-found: error
+          retention-days: 90
