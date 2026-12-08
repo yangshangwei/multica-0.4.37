@@ -46,6 +46,7 @@ function MulticaMarkSvg({ className }: { className?: string }) {
       />
       <rect x="44.5" y="32" width="9.5" height="21" fill="currentColor" />
       <path
+        data-slot="multica-accent"
         d="M46.75 10.5H51.75V16H57.25V21H51.75V26.5H46.75V21H41.25V16H46.75V10.5Z"
         fill="#F97316"
       />

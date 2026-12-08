@@ -130,9 +130,14 @@ export function StepWelcome({
     <div lang={locale} className={cn("animate-onboarding-enter", styles.welcome)}>
       <DragStrip />
       <header className={styles.header}>
-        <div className={styles.brand}>
+        <div className={styles.brand} role="img" aria-label={`${t(($) => $.welcome.wordmark)}+`}>
           <MulticaIcon className="size-7" noSpin />
-          <span>{t(($) => $.welcome.wordmark)}</span>
+          <span className={styles.wordmark} aria-hidden="true">
+            <span>{t(($) => $.welcome.wordmark)}</span>
+            <svg className={styles.brandPlus} viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M8.4 2h3.2v6.4H18v3.2h-6.4V18H8.4v-6.4H2V8.4h6.4Z" />
+            </svg>
+          </span>
         </div>
         <p className={styles.headerNote}>{t(($) => $.welcome.header_note)}</p>
         <div className={styles.headerActions}>

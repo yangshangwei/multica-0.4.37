@@ -20,13 +20,62 @@
 }
 
 .brand {
+  /* Warm-orange identity; deeper ink keeps the accent readable on light skins. */
+  --wordmark-plus: #ad5011;
+  --wordmark-plus-highlight: #85430e;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-serif);
   font-size: var(--text-display-sm);
   font-weight: 600;
   letter-spacing: -0.03em;
+}
+
+:global(.dark) .brand {
+  --wordmark-plus: #ffab69;
+  --wordmark-plus-highlight: #ffd199;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.055em;
+  white-space: nowrap;
+}
+
+.brandPlus {
+  flex: none;
+  align-self: center;
+  width: 0.63em;
+  height: 0.63em;
+  margin-top: -0.08em;
+}
+
+.brandPlus,
+.brand [data-slot="multica-accent"] {
+  fill: var(--wordmark-plus);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .brand:hover .brandPlus,
+  .brand:hover [data-slot="multica-accent"] {
+    animation: wordmark-warmth 1.8s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  }
+}
+
+@keyframes wordmark-warmth {
+  0%, 100% { fill: var(--wordmark-plus); }
+  48% { fill: var(--wordmark-plus-highlight); }
+}
+
+@media (forced-colors: active) {
+  .brandPlus,
+  .brand [data-slot="multica-accent"] {
+    fill: CanvasText;
+    animation: none;
+  }
 }
 
 .headerNote {

@@ -2,6 +2,8 @@ declare const styles: {
   readonly welcome: string;
   readonly header: string;
   readonly brand: string;
+  readonly wordmark: string;
+  readonly brandPlus: string;
   readonly headerNote: string;
   readonly headerActions: string;
   readonly cancel: string;
