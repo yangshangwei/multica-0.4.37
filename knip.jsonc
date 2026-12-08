@@ -33,8 +33,14 @@
 
     "apps/desktop": {
       // window-state.node-test.mjs is run by hand (`node --test`, see its
-      // header) rather than by a package script, so nothing imports it.
-      "entry": ["eslint.config.mjs", "src/main/*.node-test.mjs"],
+      // header). Native file acceptance is also manual; the Windows business
+      // entry is invoked by accept-windows-installer.ps1, not a JS import.
+      "entry": [
+        "eslint.config.mjs",
+        "src/main/*.node-test.mjs",
+        "scripts/verify-renderer-file-access.mjs",
+        "scripts/windows-business.mjs"
+      ],
       // Consumed by `extends` in tsconfig.node.json / tsconfig.web.json.
       // knip follows `extends` from the default tsconfig.json only.
       "ignoreDependencies": ["@multica/tsconfig"]
@@ -65,7 +71,6 @@
       "project": ["**/*.{ts,tsx}"]
     },
     "packages/views": {
-      "entry": ["eslint.config.mjs"],
       "project": ["**/*.{ts,tsx}"]
     },
     "packages/core": {
@@ -73,6 +78,9 @@
       "project": ["**/*.{ts,tsx}"]
     },
 
+    "packages/plugin-sdk": {
+      "entry": ["eslint.config.mjs"]
+    },
     "packages/eslint-config": {},
     "packages/tsconfig": {}
   }
