@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-type CollaborationDisclosure = "Attachments" | "Sub-issues" | "Task learnings" | "AI execution" | "Activity" | "More actions";
+type CollaborationDisclosure = "Attachments" | "Sub-issues" | "Handoff notes" | "Task learnings" | "AI execution" | "Activity" | "More actions";
 
 // Use only for ordinary discovery. Anchors and pending requests must reveal
 // their own sections without this helper so those recovery assertions stay real.

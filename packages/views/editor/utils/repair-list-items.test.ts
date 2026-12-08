@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { AllSelection, TextSelection } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { createEditorExtensions } from "../extensions";
 import { repairEmptyListItems } from "./repair-list-items";
@@ -44,13 +44,16 @@ describe("repairEmptyListItems (real editor)", () => {
     // The draft persisted after typing `1.` in a comment, restored on remount.
     const ed = makeEditor("1. \n\n");
 
-    // Failing-first: @tiptap/markdown parses the empty item into a childless
-    // listItem, and the document is left with no real text cursor.
+    // Markdown still produces a childless item. Tiptap's trailing paragraph
+    // now supplies a cursor, but it sits outside the invalid list item.
     expect(firstItem(ed).childCount).toBe(0);
+    expect(() => ed.state.doc.check()).toThrow();
     const before = ed.state.selection;
-    expect(before instanceof TextSelection && before.$cursor != null).toBe(false);
+    expect(before instanceof TextSelection && before.$cursor != null).toBe(true);
+    expect(before.$from.parent.type.name).toBe("paragraph");
+    expect(before.$from.depth).toBe(1);
 
-    repairEmptyListItems(ed);
+    expect(repairEmptyListItems(ed)).toBe(true);
 
     // The list item now holds a paragraph and the caret sits inside it (line 1),
     // ready to keep typing — not on the following block.
@@ -62,8 +65,30 @@ describe("repairEmptyListItems (real editor)", () => {
     expect((after as TextSelection).$cursor).not.toBeNull();
     expect(after.$from.parent.type.name).toBe("paragraph");
     expect(after.$from.node(-1)?.type.name).toBe("listItem");
+    expect(() => ed.state.doc.check()).not.toThrow();
     // The repaired document round-trips cleanly.
     expect(ed.getMarkdown()).toBe("1. \n\n");
+  });
+
+  it("repairs a malformed list under AllSelection without losing the list wrapper", () => {
+    const ed = makeEditor("1. \n\n");
+    expect(firstItem(ed).childCount).toBe(0);
+    ed.view.dispatch(
+      ed.state.tr.setSelection(new AllSelection(ed.state.doc)).setMeta("addToHistory", false),
+    );
+    expect(ed.state.selection).toBeInstanceOf(AllSelection);
+    expect(() => ed.state.doc.check()).toThrow();
+
+    expect(repairEmptyListItems(ed)).toBe(true);
+
+    expect(ed.state.doc.firstChild?.type.name).toBe("orderedList");
+    expect(firstItem(ed).firstChild?.type.name).toBe("paragraph");
+    expect(() => ed.state.doc.check()).not.toThrow();
+    expect(ed.state.selection).toBeInstanceOf(TextSelection);
+    expect(ed.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(ed.state.selection.$from.node(-1).type.name).toBe("listItem");
+    expect(ed.getMarkdown()).toBe("1. \n\n");
+    expect(ed.can().undo()).toBe(false);
   });
 
   it("does not leave the repair on the undo stack (Ctrl-Z must not revive the bug)", () => {

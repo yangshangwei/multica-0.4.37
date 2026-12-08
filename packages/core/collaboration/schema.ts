@@ -258,7 +258,7 @@ export const CollaborationIssueSchema = z.object({
   }).optional(),
   // Retired execution metadata is ignored, including malformed old projections.
   // Human writes still require the independent versioned contract below.
-  execution: z.unknown().transform(() => null),
+  execution: z.unknown().optional().transform(() => null),
   capabilities: z.object({
     reference: z.boolean(), read: z.boolean(), comment: z.boolean(),
     control_ai: z.boolean().catch(false), submit_command: z.boolean().catch(false),

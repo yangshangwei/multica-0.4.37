@@ -22,11 +22,11 @@ const copy = {
   en: { navigation: "Application navigation", create: "New Issue", chat: "AI Chat", notifications: "Collaboration notifications",
     myIssues: "My Issues", issues: "Workspace issues", projects: "Projects", agents: "Agents", more: "More navigation",
     settings: "Settings", help: "Help", docs: "Docs", changelog: "Changelog", feedback: "Feedback", switchWorkspace: "Switch workspace", startWork: "Start work", collaboration: "Start collaboration",
-    current: "Current handling", resources: "Resources & connections", work: "Work", iterations: "Iterations", triage: "Triage" },
+    current: "Current handling", resources: "Resources & connections", work: "Work", iterations: "Iterations", triage: "Triage", introduction: "Current page introduction" },
   "zh-Hans": { navigation: "应用导航", create: "新建任务", chat: "AI 对话", notifications: "协作通知",
     myIssues: "我的任务", issues: "任务", projects: "项目", agents: "智能体", more: "更多入口",
     settings: "设置", help: "帮助", docs: "使用文档", changelog: "变更说明", feedback: "意见反馈", switchWorkspace: "切换工作空间", startWork: "开始工作", collaboration: "发起协作",
-    current: "当前处理", resources: "资源与连接", work: "工作", iterations: "迭代", triage: "分拣台" },
+    current: "当前处理", resources: "资源与连接", work: "工作", iterations: "迭代", triage: "分拣台", introduction: "当前页面介绍" },
 } as const;
 
 function navigation(page: Page, locale: Locale = "en") {
@@ -223,7 +223,7 @@ async function expectRailHelp(page: Page, locale: Locale = "en") {
     (animation.playState === "running" || animation.pending)
     && animation.effect?.getComputedTiming().endTime !== Infinity).length)).toBe(0);
   const items = [];
-  for (const [index, name] of [text.docs, text.changelog, text.feedback].entries()) {
+  for (const [index, name] of [text.introduction, text.docs, text.changelog, text.feedback].entries()) {
     if (index > 0) await page.keyboard.press("ArrowDown");
     const item = menu.getByRole("menuitem", { name, exact: true });
     await expect(item).toBeFocused();

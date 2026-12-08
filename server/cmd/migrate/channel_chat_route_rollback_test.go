@@ -22,7 +22,7 @@ func TestChannelChatRouteRollbackGuardRunsBeforeConcurrentIndexDrop(t *testing.T
 	if err != nil {
 		t.Fatalf("connect to Postgres: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	schema := "channel_route_rollback_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	quotedSchema := pgx.Identifier{schema}.Sanitize()
@@ -30,7 +30,9 @@ func TestChannelChatRouteRollbackGuardRunsBeforeConcurrentIndexDrop(t *testing.T
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
+		if _, err := pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE"); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	})
 
 	conn, err := pool.Acquire(ctx)

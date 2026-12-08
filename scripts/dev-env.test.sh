@@ -481,6 +481,32 @@ node -e '
   }
 ' "$out" || fail "status --json is not machine-readable"
 
+# The source check serves the built renderer directly and does not launch
+# Electron Main. Keep that distinction explicit in its status receipt: the
+# full Desktop component is not applicable, while the renderer gets its own
+# identity and listener ownership check.
+renderer_state_dir="$tmp_dir/renderer-state"
+mkdir -p "$renderer_state_dir"
+cat > "$renderer_state_dir/desktop-renderer.running.json" <<'JSON'
+{"pid":321,"origin":"http://127.0.0.1:19999","index_sha256":"renderer-index"}
+JSON
+renderer_probe="$(
+  source "$root_dir/scripts/dev-env.sh"
+  STATE_DIR="$renderer_state_dir"
+  DESKTOP_RENDERER_PORT=19999
+  DESKTOP_RENDERER_ONLY=true
+  component_pid() { [ "$1" = desktop-renderer ] && printf '321'; }
+  port_listener_pid() { [ "$1" = 19999 ] && printf '321'; }
+  listener_belongs_to_component() { [ "$1" = desktop-renderer ] && [ "$2" = 19999 ]; }
+  curl() { return 0; }
+  printf '%s\n' "$(component_state desktop)"
+  printf '%s\n' "$(component_state desktop-renderer)"
+)"
+printf '%s\n' "$renderer_probe" | grep -Fxq 'not_applicable|http://localhost:19999|renderer-only check; see desktop_renderer' \
+  || fail "renderer-only status did not mark full Desktop as not applicable"
+printf '%s\n' "$renderer_probe" | grep -Fxq 'running|http://127.0.0.1:19999|pid 321 index renderer-index' \
+  || fail "renderer-only status did not report the owned renderer identity"
+
 # Daemon probes must find the same isolated profile whether its directory is
 # written with trailing slashes or without them. The fake CLI uses the real
 # CLI's task-root/profile layout and never reads the operator's configuration.

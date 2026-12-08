@@ -157,7 +157,26 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        shell: pwsh
+        run: |
+          $proofRoot = Join-Path $env:RUNNER_TEMP 'multica-windows-dependencies'
+          New-Item -ItemType Directory -Force -Path $proofRoot | Out-Null
+          $PSNativeCommandUseErrorActionPreference = $false
+          $exitCode = $null
+          $startedAt = [DateTime]::UtcNow.ToString('o')
+          try {
+            pnpm install --frozen-lockfile 1> "$proofRoot/install.stdout.log" 2> "$proofRoot/install.stderr.log"
+            $exitCode = $LASTEXITCODE
+          } finally {
+            @{ command = 'pnpm install --frozen-lockfile'; sourceSha = $env:GITHUB_SHA; cwd = (Get-Location).Path; startedAt = $startedAt; finishedAt = [DateTime]::UtcNow.ToString('o'); exitCode = $exitCode } | ConvertTo-Json | Set-Content -LiteralPath "$proofRoot/install.json"
+          }
+          Get-Content -LiteralPath "$proofRoot/install.stdout.log", "$proofRoot/install.stderr.log"
+          if ($null -eq $exitCode -or $exitCode -ne 0) { throw "Dependency installation failed: $exitCode" }
+      - name: Prove Windows x64 native dependency applicability
+        shell: pwsh
+        run: |
+          node apps/desktop/scripts/windows-dependency-proof.mjs "$env:RUNNER_TEMP/multica-windows-dependencies/native-proof.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native dependency applicability is nonzero or unknown' }
       - name: Validate candidate version
         working-directory: apps/desktop
         shell: pwsh
@@ -168,10 +187,13 @@ jobs:
       - name: Validate acceptance scripts
         shell: pwsh
         run: |
+          node --test apps/desktop/scripts/windows-dependency-proof.node-test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native dependency discovery tests failed' }
           node --test scripts/windows-candidate-version.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Candidate version tests failed' }
           ./scripts/windows-previous-release.test.ps1
           ./apps/desktop/scripts/accept-windows-installer.test.ps1
+          ./apps/desktop/scripts/windows-icon-acceptance.test.ps1
           ./apps/desktop/scripts/windows-update-acceptance.test.ps1
           $tokens = $null; $parseErrors = $null
           foreach ($script in @('windows-business-server.ps1')) {
@@ -206,7 +228,7 @@ jobs:
         shell: pwsh
         working-directory: server
         run: |
-          $names = @('TestManagedIdentityWindowsProfileACL', 'TestManagedIdentityConcurrentPersistence', 'TestManagedLockWindowsReadsDuringDeleteAccess', 'TestManagedLockWindowsPublicationWaitsForReaderAndReleases', 'TestManagedLockWindowsPublicationTimeoutPreservesTicket', 'TestManagedLockWindowsLongPaths', 'TestManagedLockWindowsScanWaitsForDeletePendingTicket', 'TestManagedLockWindowsPersistentScanDenialFailsClosed', 'TestManagedHandoffOriginalBytesAndScope', 'TestManagedTransportUsesScopedCredentialsAndAuthoritativeMaps', 'TestManagedWorkspaceWebSocketsAndRPCRemainIsolated', 'TestManagedConnectionDetachFailsPendingRPCAndPreservesOtherTransport', 'TestManagedHeartbeatHTTPFallbackUsesScopedCredentials', 'TestManagedControlRequestBindsMethodPathBodyTimeAndRejectsReplay', 'TestManagedPIDReservationRejectsLiveAndUnknownPredecessor', 'TestManagedPIDSuccessorSurvivesPredecessorCleanup')
+          $names = @('TestManagedIdentityWindowsProfileACL', 'TestManagedIdentityConcurrentPersistence', 'TestManagedLockWindowsReadsDuringDeleteAccess', 'TestManagedLockWindowsPublicationWaitsForReaderAndReleases', 'TestManagedLockWindowsPublicationTimeoutPreservesTicket', 'TestManagedLockWindowsLongPaths', 'TestManagedLockWindowsScanWaitsForDeletePendingTicket', 'TestManagedLockWindowsPersistentScanDenialFailsClosed', 'TestManagedHandoffOriginalBytesAndScope', 'TestManagedTransportUsesScopedCredentialsAndAuthoritativeMaps', 'TestManagedWorkspaceWebSocketsAndRPCRemainIsolated', 'TestManagedConnectionDetachFailsPendingRPCAndPreservesOtherTransport', 'TestManagedHeartbeatHTTPFallbackUsesScopedCredentials', 'TestManagedControlRequestBindsMethodPathBodyTimeAndRejectsReplay', 'TestManagedPIDReservationRejectsLiveAndUnknownPredecessor', 'TestManagedPIDSuccessorSurvivesPredecessorCleanup', 'TestIsDriveRoot')
           $pattern = '^(' + ($names -join '|') + ')$'
           $events = Join-Path $env:RUNNER_TEMP 'multica-managed-windows-tests.jsonl'
           go test -json ./internal/daemon -run $pattern -count=1 -timeout=8m 2> "$env:RUNNER_TEMP/multica-managed-windows-tests.stderr.txt" | Tee-Object -FilePath $events
@@ -222,9 +244,31 @@ jobs:
           $goExit = $LASTEXITCODE
           node ../apps/desktop/scripts/verify-go-test-events.mjs $events "$env:RUNNER_TEMP/multica-managed-windows-stress-verification.json" TestManagedIdentityConcurrentPersistence
           if ($goExit -ne 0 -or $LASTEXITCODE -ne 0) { throw 'Native concurrent identity stress failed' }
+      - name: Test native Windows Unicode terminal output
+        shell: pwsh
+        working-directory: server
+        run: |
+          $events = Join-Path $env:RUNNER_TEMP 'multica-windows-unicode-terminal-tests.jsonl'
+          go test -json ./pkg/agent -run '^TestACPManagedTerminalPreservesWindowsUnicodeShellOutput$' -count=1 -timeout=4m 2> "$env:RUNNER_TEMP/multica-windows-unicode-terminal-tests.stderr.txt" | Tee-Object -FilePath $events
+          $goExit = $LASTEXITCODE
+          node ../apps/desktop/scripts/verify-go-test-events.mjs $events "$env:RUNNER_TEMP/multica-windows-unicode-terminal-verification.json" TestACPManagedTerminalPreservesWindowsUnicodeShellOutput
+          if ($goExit -ne 0 -or $LASTEXITCODE -ne 0) { throw 'Native Windows Unicode terminal test failed or skipped' }
       - name: Package Windows x64 candidate
         working-directory: apps/desktop
-        run: node scripts/package.mjs --win --x64 --publish never
+        shell: pwsh
+        run: |
+          $proofRoot = Join-Path $env:RUNNER_TEMP 'multica-windows-dependencies'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $exitCode = $null
+          $startedAt = [DateTime]::UtcNow.ToString('o')
+          try {
+            node scripts/package.mjs --win --x64 --publish never 1> "$proofRoot/package.stdout.log" 2> "$proofRoot/package.stderr.log"
+            $exitCode = $LASTEXITCODE
+          } finally {
+            @{ command = 'node scripts/package.mjs --win --x64 --publish never'; sourceSha = $env:GITHUB_SHA; candidateVersion = $env:MULTICA_DESKTOP_VERSION; cwd = (Get-Location).Path; startedAt = $startedAt; finishedAt = [DateTime]::UtcNow.ToString('o'); exitCode = $exitCode } | ConvertTo-Json | Set-Content -LiteralPath "$proofRoot/package.json"
+          }
+          Get-Content -LiteralPath "$proofRoot/package.stdout.log", "$proofRoot/package.stderr.log"
+          if ($null -eq $exitCode -or $exitCode -ne 0) { throw "Candidate packaging failed: $exitCode" }
       - name: Download feature-capable acceptance baseline
         if: inputs.windows_business_acceptance == true && inputs.windows_business_use_previous_release != true
         shell: pwsh
@@ -292,6 +336,7 @@ jobs:
         with:
           name: windows-x64-acceptance-evidence
           path: |
+            ${{ runner.temp }}/multica-windows-dependencies/
             ${{ runner.temp }}/multica-desktop-lock-tests.json
             ${{ runner.temp }}/multica-desktop-lock-repeat-*.json
             ${{ runner.temp }}/multica-managed-windows-tests.jsonl
@@ -300,7 +345,11 @@ jobs:
             ${{ runner.temp }}/multica-managed-windows-stress.jsonl
             ${{ runner.temp }}/multica-managed-windows-stress.stderr.txt
             ${{ runner.temp }}/multica-managed-windows-stress-verification.json
+            ${{ runner.temp }}/multica-windows-unicode-terminal-tests.jsonl
+            ${{ runner.temp }}/multica-windows-unicode-terminal-tests.stderr.txt
+            ${{ runner.temp }}/multica-windows-unicode-terminal-verification.json
             ${{ runner.temp }}/multica-windows-lifecycle.json
+            ${{ runner.temp }}/multica-windows-icons/
             ${{ runner.temp }}/multica-business-server-error.json
             ${{ runner.temp }}/multica-business-baseline.json
             ${{ runner.temp }}/multica-business-verify.json

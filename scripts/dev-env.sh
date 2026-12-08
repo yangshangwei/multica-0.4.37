@@ -1134,7 +1134,7 @@ stop_component() {
   case "$name" in
     api) port="$BACKEND_PORT" ;;
     web) port="$FRONTEND_PORT" ;;
-    desktop) port="$DESKTOP_RENDERER_PORT" ;;
+    desktop|desktop-renderer) port="$DESKTOP_RENDERER_PORT" ;;
   esac
   if [ -n "$port" ]; then
     local listener
@@ -1203,6 +1203,10 @@ component_state() {
       fi
       ;;
     desktop)
+      if [ "${DESKTOP_RENDERER_ONLY:-false}" = true ]; then
+        printf 'not_applicable|http://localhost:%s|renderer-only check; see desktop_renderer' "$DESKTOP_RENDERER_PORT"
+        return 0
+      fi
       local pid
       pid="$(component_pid desktop || true)"
       if [ -n "$pid" ] \
@@ -1213,6 +1217,23 @@ component_state() {
           "$DESKTOP_RENDERER_PORT" "$pid" "$(port_listener_pid "$DESKTOP_RENDERER_PORT")"
       elif [ -n "$pid" ] || [ -n "$(port_listener_pid "$DESKTOP_RENDERER_PORT")" ]; then
         printf 'mismatch|http://localhost:%s|renderer/backend identity does not match' "$DESKTOP_RENDERER_PORT"
+      else
+        printf 'stopped|http://localhost:%s|' "$DESKTOP_RENDERER_PORT"
+      fi
+      ;;
+    desktop-renderer)
+      local renderer_pid provenance origin detail
+      renderer_pid="$(component_pid desktop-renderer || true)"
+      provenance="$(cat "$STATE_DIR/desktop-renderer.running.json" 2>/dev/null || true)"
+      origin="$(json_field "$provenance" origin || true)"
+      if [ -n "$renderer_pid" ] \
+        && [ -n "$origin" ] \
+        && curl -sf --max-time 10 "$origin" >/dev/null 2>&1 \
+        && listener_belongs_to_component desktop-renderer "$DESKTOP_RENDERER_PORT"; then
+        detail="pid $renderer_pid index $(json_field "$provenance" index_sha256 || echo unknown)"
+        printf 'running|%s|%s' "$origin" "$detail"
+      elif [ -n "$renderer_pid" ] || [ -n "$(port_listener_pid "$DESKTOP_RENDERER_PORT")" ]; then
+        printf 'mismatch|http://localhost:%s|renderer listener or provenance identity differs' "$DESKTOP_RENDERER_PORT"
       else
         printf 'stopped|http://localhost:%s|' "$DESKTOP_RENDERER_PORT"
       fi
@@ -1266,6 +1287,13 @@ print_status_json() {
     printf '"%s":{"state":"%s","address":"%s","detail":"%s"}' \
       "$comp" "$(json_escape "$state")" "$(json_escape "$url")" "$(json_escape "$detail")"
   done
+  if [ "${DESKTOP_RENDERER_ONLY:-false}" = true ]; then
+    row="$(component_state desktop-renderer)"
+    state="${row%%|*}"; row="${row#*|}"
+    url="${row%%|*}"; detail="${row#*|}"
+    printf ',"desktop_renderer":{"state":"%s","address":"%s","detail":"%s"}' \
+      "$(json_escape "$state")" "$(json_escape "$url")" "$(json_escape "$detail")"
+  fi
   printf '}}\n'
 }
 

@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { TestApiClient } from "./fixtures";
@@ -106,6 +106,7 @@ test("generated publication reaches an open reader and a fresh client without re
   }
   await useLocalApi(page.context());
   const previous = readFileSync(fixtureFeed!);
+  const previousMode = statSync(fixtureFeed!).mode & 0o7777;
   const directory = mkdtempSync(join(tmpdir(), "multica-changelog-e2e-"));
   const repository = join(directory, "repository");
   const history = join(directory, "history.json");
@@ -198,6 +199,7 @@ test("generated publication reaches an open reader and a fresh client without re
       const restore = join(directory, "restore.json");
       writeFileSync(restore, previous);
       publish(restore);
+      chmodSync(fixtureFeed!, previousMode);
     } finally {
       try {
         if (workspace) await api.deleteFeatureWorkspace(workspace.id);
