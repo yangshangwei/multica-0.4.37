@@ -195,6 +195,37 @@ function NavRow({
   );
 }
 
+function SidebarSettingsIconLink({
+  href,
+  label,
+  isActive,
+  pathname,
+}: {
+  href: string;
+  label: string;
+  isActive: boolean;
+  pathname: string;
+}) {
+  const Icon = routeIconForPath(href);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<AppLink href={href} />}
+        data-sidebar="menu-button"
+        data-href={href}
+        data-active={isActive ? "true" : undefined}
+        aria-label={label}
+        aria-current={isActive ? (pathname === href ? "page" : "location") : undefined}
+        title={label}
+        className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden transition-colors hover:not-data-active:bg-sidebar-accent/70 hover:not-data-active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:size-11 [@media(any-pointer:coarse)]:size-11"
+      >
+        <Icon aria-hidden className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function PinMenuItem({ href, label, iconNode, isActive, onNavigate, linkRef }: {
   href: string; label: string; iconNode: React.ReactNode; isActive: boolean; onNavigate?: () => void; linkRef?: React.Ref<HTMLAnchorElement>;
 }) {
@@ -563,6 +594,14 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
     </div>
     {!workspace && collaborationNavigation}
   </>;
+  const footerNav = !workspace
+    ? []
+    : iconCollapsed
+      ? bottomNav.filter((item) => item.key === "settings")
+      : simple
+        ? []
+        : bottomNav;
+  const simpleSettingsHref = workspace && simple && !iconCollapsed ? paths.workspace(workspace.slug).settings() : null;
   return <><Sidebar variant="inset" collapsible="icon" compactFinalFocus={personalSection !== null || editorOpen || feedbackOpen || guideRequest !== null ? false : undefined} compactInitialFocus={() => {
     const requested = restoreCollaborationFocus.current;
     restoreCollaborationFocus.current = false;
@@ -581,7 +620,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
         <SidebarContent ref={scroll} style={fade}>{directory}</SidebarContent>
       </>}
       <SidebarFooter className={cn("p-2", iconCollapsed && "items-center px-0")}>
-        {workspace && <SidebarMenu className="gap-0.5">{bottomNav.filter((item) => (!iconCollapsed && !simple) || item.key === "settings").map((item) => {
+        {footerNav.length > 0 && workspace && <SidebarMenu className="gap-0.5">{footerNav.map((item) => {
           const href = paths.workspace(workspace.slug)[item.key]();
           return <NavRow key={item.key} href={href} label={t(($) => $.nav[item.labelKey])} scopeCaption={iconCollapsed ? workspace.name : undefined} isActive={isNavActive(navigation.pathname, href)} />;
         })}</SidebarMenu>}
@@ -590,6 +629,7 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
             pageGuide={pageGuide} onPageIntroduction={openPageIntroduction}
             appearanceAvailable={personalAppearanceSlot != null} onOpenSettings={openPersonalSettings} onFeedback={openFeedback} returnFocus={personalReturnFocus}
             onEditNavigation={() => { if (accountTrigger.current) openEditor(accountTrigger.current); }} />
+          {simpleSettingsHref && <SidebarSettingsIconLink href={simpleSettingsHref} label={t(($) => $.nav.settings)} isActive={isNavActive(navigation.pathname, simpleSettingsHref)} pathname={navigation.pathname} />}
         </div>
       </SidebarFooter>
     </nav>

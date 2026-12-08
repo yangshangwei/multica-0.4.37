@@ -132,14 +132,14 @@ export function SidebarAccountMenu({ preferences, triggerRef, onEditNavigation, 
     <Tooltip>
       <DropdownMenuTrigger ref={triggerRef} render={<TooltipTrigger data-slot="dropdown-menu-trigger" />}
         aria-label={name} title={name}
-        className={cn("ml-auto inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11", iconCollapsed && "ml-0 justify-center px-1")}
+        className={cn("inline-flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-body font-medium text-sidebar-foreground outline-hidden transition-colors hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-lg:h-11 max-lg:min-w-11 [@media(any-pointer:coarse)]:h-11 [@media(any-pointer:coarse)]:min-w-11", iconCollapsed && "justify-center px-1")}
       >
         <span aria-hidden="true"><ActorAvatar name={name} initials={initials} avatarUrl={avatarUrl} size="sm" /></span>
         {!iconCollapsed && <><span className="min-w-0 truncate">{name}</span><ChevronUp aria-hidden className="size-3 shrink-0 text-muted-foreground" /></>}
       </DropdownMenuTrigger>
       <TooltipContent side="right" hidden={!iconCollapsed}>{name}</TooltipContent>
     </Tooltip>
-    <DropdownMenuContent align="end" side="top" sideOffset={8}
+    <DropdownMenuContent align="start" side="top" sideOffset={8}
       finalFocus={() => handingOff.current ? false : returnFocus()}
       className="w-80 max-w-[calc(100vw-2rem)]"
     >

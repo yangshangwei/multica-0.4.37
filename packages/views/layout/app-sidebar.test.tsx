@@ -1449,6 +1449,41 @@ describe("nav structure", () => {
     }
   });
 
+  it("places Settings beside the account trigger in expanded simple mode while keeping collapsed mode stacked", () => {
+    const owner = JSON.stringify(["http://127.0.0.1:8080", "user-1"]);
+    useSidebarPreferences.getState().setNavigationMode(owner, "simple");
+    navigation.current = { pathname: "/acme/settings/general" };
+
+    const { container, rerender } = renderWithI18n(<AppSidebar />);
+    const footerRow = container.querySelector<HTMLElement>("[data-testid='sidebar-footer-row']");
+    expect(footerRow).not.toBeNull();
+    expect(container.querySelector('[data-href="/acme/usage"]')).toBeNull();
+
+    const accountButton = within(footerRow!).getByRole("button", { name: "Alex" });
+    expect(accountButton).not.toHaveClass("ml-auto");
+
+    const settingsLink = within(footerRow!).getByRole("link", { name: "Settings" });
+    expect(settingsLink).toHaveAttribute("href", "/acme/settings");
+    expect(settingsLink).toHaveAttribute("data-sidebar", "menu-button");
+    expect(settingsLink).toHaveAttribute("data-active", "true");
+    expect(settingsLink).toHaveAttribute("aria-current", "location");
+    expect(
+      accountButton.compareDocumentPosition(settingsLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    sidebarState.state = "collapsed";
+    sidebarState.isCompact = false;
+    rerender(<AppSidebar />);
+    const collapsedFooterRow = container.querySelector<HTMLElement>("[data-testid='sidebar-footer-row']");
+    const collapsedSettings = container.querySelector('[data-href="/acme/settings"]');
+    expect(collapsedFooterRow).not.toBeNull();
+    expect(collapsedSettings).not.toBeNull();
+    expect(collapsedFooterRow!.contains(collapsedSettings)).toBe(false);
+    expect(
+      collapsedSettings!.compareDocumentPosition(collapsedFooterRow!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it.each([
     ["/acme/settings/general", "/acme/settings"],
     ["/acme/mcp", "/acme/mcp"],
