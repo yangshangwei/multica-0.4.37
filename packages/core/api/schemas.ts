@@ -1,3 +1,4 @@
+import { OptionalFailureDiagnosticSummarySchema } from "../task-failure/schema";
 import { z } from "zod";
 import { CollaborationAccountSummarySchema } from "../collaboration/schema";
 import type {
@@ -855,6 +856,7 @@ const ChatQuickActionSchema = z.object({
 }).loose();
 
 export const ChatMessageSchema = z.object({
+  failure_diagnostic_summary: OptionalFailureDiagnosticSummarySchema,
   id: z.string(),
   chat_session_id: z.string(),
   role: z.enum(["user", "assistant"]).catch("assistant"),
@@ -1979,6 +1981,7 @@ const TaskUsageSchema = z.object({
 }).loose();
 
 export const AgentTaskSchema = z.object({
+  failure_diagnostic_summary: OptionalFailureDiagnosticSummarySchema,
   id: z.string(),
   agent_id: z.string().default(""),
   runtime_id: z.string().default(""),
@@ -2891,6 +2894,7 @@ export const EMPTY_INBOX_UNREAD_SUMMARY: InboxWorkspaceUnread[] = [];
 export const InboxItemListSchema = z.array(
   z
     .object({
+      failure_diagnostic_summary: OptionalFailureDiagnosticSummarySchema,
       id: z.string(),
       workspace_id: z.string(),
       recipient_type: z.string(),

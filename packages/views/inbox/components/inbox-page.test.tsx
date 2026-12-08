@@ -1151,3 +1151,19 @@ describe("InboxPage", () => {
     expect(replace).not.toHaveBeenCalledWith("/acme/inbox");
   });
 });
+
+it("keeps quick-create failure body and original input while offering diagnostics", () => {
+  reset();
+  listData.active = [item({ id: "business-failure", issue_id: null, type: "quick_create_failed", body: "CLI completed but no issue was created", details: { task_id: "task", original_prompt: "Create a synthetic issue" } })];
+  render(<InboxPage />); fireEvent.click(screen.getByTestId("row"));
+  expect(screen.getByText("CLI completed but no issue was created")).toBeVisible();
+  expect(screen.getAllByText("Create a synthetic issue")).toHaveLength(2);
+  expect(screen.getByTestId("failure-diagnostic")).toBeVisible();
+});
+it("keeps an unconfirmed quick-create neutral without a diagnosis disclosure", () => {
+  reset();
+  listData.active = [item({ id: "unconfirmed", issue_id: null, type: "quick_create_unconfirmed", body: "Check whether the issue exists before retrying", details: { task_id: "task", original_prompt: "Create an issue" } })];
+  render(<InboxPage />); fireEvent.click(screen.getByTestId("row"));
+  expect(screen.getByText("Check whether the issue exists before retrying")).toBeVisible();
+  expect(screen.queryByTestId("failure-diagnostic")).toBeNull();
+});

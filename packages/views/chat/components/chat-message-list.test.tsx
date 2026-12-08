@@ -5,6 +5,7 @@ import { I18nProvider } from "@multica/core/i18n/react";
 import { chatKeys } from "@multica/core/chat/queries";
 import type { TaskMessagePayload } from "@multica/core/types";
 import type { ReactElement } from "react";
+import enCommon from "../../locales/en/common.json";
 import enChat from "../../locales/en/chat.json";
 
 // The live timeline is a real list row rather than Virtuoso chrome (MUL-4922),
@@ -48,7 +49,7 @@ vi.mock("react-virtuoso", () => ({
 
 import { ChatMessageList } from "./chat-message-list";
 
-const TEST_RESOURCES = { en: { chat: enChat } };
+const TEST_RESOURCES = { en: { chat: enChat, common: enCommon } };
 const TASK_ID = "6af44cbe-80ab-4dfe-b07d-bd3cfd588f4d";
 
 function taskMsg(
@@ -447,12 +448,20 @@ describe("ChatMessageList failure copy (MUL-5370 regression)", () => {
     );
   }
 
-  const FALLBACK = enChat.message_list.failure.fallback;
+  // The shared protocol uses evidence-specific advice and one unknown fallback.
+  const FALLBACK = enCommon.task_failure.reasons.unknown;
+
+  it("keeps cancelled replies neutral without a failure diagnostic", () => {
+    renderFailure("manual");
+    expect(screen.getByText(enChat.message_list.failure.manual)).toBeVisible();
+    expect(screen.queryByTestId("failure-diagnostic")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 
   it("renders dedicated copy for a stalled skill bundle download", async () => {
     renderFailure("skill_bundle_unavailable");
     expect(
-      await screen.findByText(enChat.message_list.failure.skill_bundle_unavailable),
+      await screen.findByText(enCommon.task_failure.advice.skills),
     ).toBeInTheDocument();
     expect(screen.queryByText(FALLBACK)).not.toBeInTheDocument();
   });
@@ -460,22 +469,21 @@ describe("ChatMessageList failure copy (MUL-5370 regression)", () => {
   it("renders dedicated copy for a refined reason the map names", async () => {
     renderFailure("agent_error.provider_network");
     expect(
-      await screen.findByText(enChat.message_list.failure.provider_network),
+      await screen.findByText(enCommon.task_failure.advice.network),
     ).toBeInTheDocument();
   });
 
-  it("degrades an unnamed refined reason to its agent_error family", async () => {
+  it("uses the shared unknown explanation for an unclassified failure", async () => {
     renderFailure("agent_error.unknown");
     expect(
-      await screen.findByText(enChat.message_list.failure.agent_error),
+      await screen.findByText(enCommon.task_failure.reasons.unknown),
     ).toBeInTheDocument();
-    expect(screen.queryByText(FALLBACK)).not.toBeInTheDocument();
   });
 
-  it("degrades a reason newer than this build to its agent_error family", async () => {
+  it("uses the shared unknown explanation for a future failure reason", async () => {
     renderFailure("agent_error.some_future_bucket");
     expect(
-      await screen.findByText(enChat.message_list.failure.agent_error),
+      await screen.findByText(enCommon.task_failure.reasons.unknown),
     ).toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FailureSummary, FailureDetails } from "../../common/task-failure";
 import type { ReactNode } from "react";
 
 import { PageGuideEntry, PageGuideHost, usePageGuideController } from "../../help/page-guide-entry";
@@ -948,6 +949,12 @@ export function InboxPage() {
       {detailItem.body && (
         <div className="mt-4 whitespace-pre-wrap text-body leading-relaxed text-foreground">
           {detailItem.body}
+        </div>
+      )}
+      {detailItem.type === "quick_create_failed" && detailItem.details?.task_id && (
+        <div className="mt-4 space-y-2">
+          {detailItem.failure_diagnostic_summary && <FailureSummary summary={detailItem.failure_diagnostic_summary} advice />}
+          <FailureDetails taskId={detailItem.details.task_id} workspaceId={wsId} summary={detailItem.failure_diagnostic_summary} showTranscript showExplanation={!detailItem.failure_diagnostic_summary} />
         </div>
       )}
       {isQuickCreateOutcome(detailItem.type) && detailItem.details?.original_prompt && (

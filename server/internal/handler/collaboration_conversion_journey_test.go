@@ -48,7 +48,7 @@ func TestCollaborationConversionHTTPJourneyPreservesRolesAndProtectedHistory(t *
 		fx.Cleanup(t, "DELETE FROM "+table+" WHERE issue_id=$1", issue)
 	}
 	comment := fx.Comment(t, issue, "Old human discussion", testutil.Cols{"author_id": author})
-	agent := fx.Agent(t, "Terminal ordinary execution", "")
+	agent := fx.Agent(t, "Terminal ordinary execution", "", testutil.Cols{"owner_id": author})
 	task := fx.Task(t, agent, testutil.Cols{"issue_id": issue, "status": "completed", "completed_at": "2026-12-01T00:00:00Z"})
 	url, err := h.Storage.Upload(t.Context(), "old-material.txt", []byte("historical bytes"), "text/plain", "old-material.txt")
 	if err != nil {
@@ -121,6 +121,7 @@ func TestCollaborationConversionHTTPJourneyPreservesRolesAndProtectedHistory(t *
 	}{{author, 200}, {recipient, 404}} {
 		req := testutil.WithHeaders(testutil.JSONRequest("GET", "/api/tasks/"+task+"/messages", nil), "X-User-ID", reader.id, "X-Workspace-ID", fx.WorkspaceID)
 		req = withURLParam(req, "taskId", task)
+		req = req.WithContext(auth.WithAuthenticatedPrincipal(req.Context(), auth.AuthenticatedPrincipal{UserID: reader.id, Kind: auth.CredentialJWT}))
 		testutil.Call(t, logs, req).Want(reader.status)
 	}
 	testutil.Call(t, h.GetPersonalWorkIssue, deliveryHTTPRequest("GET", issue, "/my-work-issue", author, "", nil)).Want(404)

@@ -20,10 +20,13 @@ import {
 import type { AgentTask } from "@multica/core/types/agent";
 import type { TaskMessagePayload } from "@multica/core/types/events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@multica/core/i18n/react";
+import enCommon from "../../locales/en/common.json";
 import { TranscriptButton } from "./transcript-button";
 import type { TimelineItem } from "./build-timeline";
 
 vi.mock("@multica/core/api", () => ({
+  ApiError: class ApiError extends Error {},
   api: {
     listTaskMessages: vi.fn(),
   },
@@ -37,16 +40,19 @@ vi.mock("./agent-transcript-dialog", () => ({
     open,
     onOpenChange,
     items,
+    readState,
   }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     items: TimelineItem[];
+    readState?: React.ReactNode;
   }) =>
     open ? (
       <div role="dialog" data-testid="transcript-dialog">
         <button type="button" onClick={() => onOpenChange(false)}>
           Close
         </button>
+        {readState}
         {items.map((item) => (
           <div key={item.seq} data-testid="event" data-seq={item.seq} />
         ))}
@@ -87,7 +93,7 @@ function newClient() {
 }
 
 function renderWith(qc: QueryClient, ui: React.ReactNode): RenderResult {
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>, { wrapper: ({ children }) => <I18nProvider locale="en" resources={{ en: { common: enCommon } }}>{children}</I18nProvider> });
 }
 
 const listTaskMessages = vi.mocked(api.listTaskMessages);
@@ -245,4 +251,15 @@ describe("TranscriptButton", () => {
       expect(screen.getAllByTestId("event")).toHaveLength(2),
     );
   });
+});
+
+it("keeps transcript read failure distinct from an empty record and retries", async () => {
+  listTaskMessages.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([msg(1, "Read")]);
+  renderWith(newClient(), <TranscriptButton task={{ ...baseTask, status: "failed" }} agentName="Codex" />);
+  fireEvent.click(screen.getByRole("button", { name: "View transcript" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not read the execution record.");
+  expect(screen.queryByTestId("event")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry reading" }));
+  expect(await screen.findByTestId("event")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

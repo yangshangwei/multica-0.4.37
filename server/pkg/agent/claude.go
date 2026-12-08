@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/taskfailure"
 )
 
@@ -187,6 +188,7 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 		sawResult := false
 		resultIsError := false
 		terminalReasonError := ""
+		diagnosticCode, diagnosticModel := "", ""
 		var sessionID string
 		sawAsyncLaunch := false
 		usage := make(map[string]TokenUsage)
@@ -269,6 +271,11 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 				}
 				trySend(msgCh, Message{Type: MessageStatus, Status: "running", SessionID: sessionID})
 			case "result":
+				diagnosticCode = msg.TerminalReason
+				if diagnosticCode == "" {
+					diagnosticCode = msg.Subtype
+				}
+				diagnosticModel = msg.Model
 				sawResult = true
 				finalResultText = msg.ResultText
 				resultIsError = msg.IsError
@@ -411,17 +418,34 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 			}
 		}
 
+		var diagnostic *protocol.FailureDiagnostic
+		if finalStatus == "failed" || finalStatus == "timeout" {
+			diagnostic = taskfailure.StructuredDiagnostic(finalError, "claude", opts.Model, diagnosticCode)
+			diagnostic.RuntimeVersion = b.cfg.CLIVersion
+			if sawResult {
+				diagnostic.Stage = "inference"
+				if diagnostic.Reason == string(taskfailure.ReasonAgentModelNotFoundOrUnavailable) || diagnostic.Reason == string(taskfailure.ReasonAgentMissingConfig) {
+					diagnostic.Stage = "model_resolution"
+				}
+			}
+			diagnostic.ResolvedModel = diagnosticModel
+			if diagnosticModel != "" && opts.Model == "" {
+				diagnostic.ModelSource = "runtime_default"
+			}
+			diagnostic = taskfailure.NormalizeDiagnostic(diagnostic, b.cfg.PrivateInput || opts.Knowledge != nil)
+		}
 		resCh <- Result{
-			ProcessExited:    cmd.ProcessState != nil,
-			Status:           finalStatus,
-			Output:           finalOutput,
-			Error:            finalError,
-			KnowledgeFailure: knowledgeReason,
-			KnowledgeOutput:  knowledgeOutput,
-			DurationMs:       duration.Milliseconds(),
-			SessionID:        reportedSessionID,
-			Usage:            usage,
-			ResumeRejected:   resumeRejected,
+			FailureDiagnostic: diagnostic,
+			ProcessExited:     cmd.ProcessState != nil,
+			Status:            finalStatus,
+			Output:            finalOutput,
+			Error:             finalError,
+			KnowledgeFailure:  knowledgeReason,
+			KnowledgeOutput:   knowledgeOutput,
+			DurationMs:        duration.Milliseconds(),
+			SessionID:         reportedSessionID,
+			Usage:             usage,
+			ResumeRejected:    resumeRejected,
 		}
 	}()
 

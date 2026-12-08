@@ -69,6 +69,9 @@ func (h *Handler) ListSnoozedInbox(w http.ResponseWriter, r *http.Request) {
 	for index, item := range items {
 		response[index] = inboxRowToResponse(db.ListInboxItemsRow(item))
 	}
+	if !h.hydrateInboxDiagnostics(w, r, response) {
+		return
+	}
 	writeJSON(w, http.StatusOK, response)
 }
 

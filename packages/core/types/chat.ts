@@ -133,6 +133,7 @@ export interface HasPendingChatTasksResponse {
 }
 
 export interface ChatMessage {
+  failure_diagnostic_summary?: import("../task-failure/types").FailureDiagnosticSummary | null;
   id: string;
   chat_session_id: string;
   role: "user" | "assistant";

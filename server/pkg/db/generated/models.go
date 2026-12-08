@@ -354,6 +354,7 @@ type AgentTaskQueue struct {
 	QueuedAtSource            pgtype.Text        `json:"queued_at_source"`
 	KnowledgeContextVersion   pgtype.Int4        `json:"-"`
 	KnowledgeDelivery         []byte             `json:"-"`
+	FailureDiagnostic         []byte             `json:"-"`
 }
 
 type AgentToLabel struct {

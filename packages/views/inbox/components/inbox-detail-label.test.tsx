@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { InboxItem } from "@multica/core/types";
+import enCommon from "../../locales/en/common.json";
 import en from "../../locales/en/inbox.json";
 import zhHansIssues from "../../locales/zh-Hans/issues.json";
 import { InboxDetailLabel } from "./inbox-detail-label";
@@ -45,7 +46,7 @@ vi.mock("../../issues/utils/status-label", () => ({
 vi.mock("../../i18n", () => ({
   useT: (namespace: string) => ({
     t: (accessor: (dict: unknown) => string, params?: Record<string, string>) => {
-      const template = accessor(namespace === "issues" ? zhHansIssues : en);
+      const template = accessor(namespace === "issues" ? zhHansIssues : namespace === "common" ? enCommon : en);
       if (!params) return template;
       return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => params[key] ?? "");
     },
@@ -135,4 +136,14 @@ describe("InboxDetailLabel localized values", () => {
     expect(container.textContent).toContain("高");
     expect(container.textContent).not.toContain("High");
   });
+});
+
+it("uses the safe shared reason in failure rows instead of raw error text", () => {
+  const { container } = render(<InboxDetailLabel item={item({ type: "quick_create_failed", details: { error: "raw private-looking error" }, failure_diagnostic_summary: { version: 1, reason: "agent_error.missing_config", detail_code: "provider_not_configured", evidence_source: "configuration_probe" } })} />);
+  expect(container.textContent).toBe(enCommon.task_failure.reasons.provider);
+  expect(container.textContent).not.toContain("raw private-looking error");
+});
+it("keeps an unconfirmed result neutral even if an unexpected summary is present", () => {
+  const { container } = render(<InboxDetailLabel item={item({ type: "quick_create_unconfirmed", body: "Check whether an issue was created", failure_diagnostic_summary: { version: 1, reason: "agent_error.missing_config", evidence_source: "structured_error" } })} />);
+  expect(container.textContent).toBe("Check whether an issue was created");
 });

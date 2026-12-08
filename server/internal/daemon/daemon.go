@@ -213,16 +213,17 @@ const (
 // reportTerminalTask gives the durable outbox one insertion point without
 // revisiting every task exit when it is added.
 type terminalTaskReport struct {
-	knowledgeFence *protocol.TaskKnowledgeFence
-	kind           terminalTaskReportKind
-	taskID         string
-	output         string
-	branchName     string
-	errorMessage   string
-	sessionID      string
-	workDir        string
-	durableWorkDir string
-	failureReason  string
+	failureDiagnostic *protocol.FailureDiagnostic
+	knowledgeFence    *protocol.TaskKnowledgeFence
+	kind              terminalTaskReportKind
+	taskID            string
+	output            string
+	branchName        string
+	errorMessage      string
+	sessionID         string
+	workDir           string
+	durableWorkDir    string
+	failureReason     string
 	// sessionRolloutMissing is true when the daemon withheld this task's Codex
 	// session because its rollout was not in the store (MUL-5305). The server
 	// clears the resume pointer and flags the continuity gap for the next claim.
@@ -5315,13 +5316,14 @@ func (d *Daemon) handleTask(ctx context.Context, task Task, slot int) {
 		// shape of the failure (provider 5xx, network, process crash,
 		// …) rather than the coarse legacy "agent_error" bucket.
 		if failErr := d.reportTerminalTask(ctx, terminalTaskReport{
-			kind:           terminalTaskReportFail,
-			taskID:         task.ID,
-			errorMessage:   err.Error(),
-			branchName:     result.BranchName,
-			workDir:        result.WorkDir,
-			durableWorkDir: result.DurableWorkDir,
-			failureReason:  taskRunFailureReason(err),
+			kind:              terminalTaskReportFail,
+			taskID:            task.ID,
+			errorMessage:      err.Error(),
+			branchName:        result.BranchName,
+			workDir:           result.WorkDir,
+			durableWorkDir:    result.DurableWorkDir,
+			failureReason:     taskRunFailureReason(err),
+			failureDiagnostic: result.FailureDiagnostic,
 		}); failErr != nil {
 			taskLog.Error("fail task callback failed", "error", failErr)
 		}
@@ -5732,12 +5734,13 @@ func (d *Daemon) reportTaskResult(ctx context.Context, taskID string, result Tas
 		}
 		taskLog.Info("task did not complete, reporting failure", "status", result.Status, "failure_reason", failureReason)
 		if err := d.reportTerminalTask(ctx, terminalTaskReport{
-			kind:           terminalTaskReportFail,
-			taskID:         taskID,
-			errorMessage:   result.Comment,
-			sessionID:      result.SessionID,
-			workDir:        result.WorkDir,
-			durableWorkDir: result.DurableWorkDir,
+			kind:              terminalTaskReportFail,
+			taskID:            taskID,
+			errorMessage:      result.Comment,
+			failureDiagnostic: result.FailureDiagnostic,
+			sessionID:         result.SessionID,
+			workDir:           result.WorkDir,
+			durableWorkDir:    result.DurableWorkDir,
 			// Worktree mode commits the agent's leftovers before tearing the
 			// worktree down, so a failed run routinely still has a branch. This
 			// is the case where the user most needs it: the task went wrong and
@@ -5768,7 +5771,7 @@ func (d *Daemon) reportTerminalTask(parentCtx context.Context, report terminalTa
 	case terminalTaskReportComplete:
 		return d.client.CompleteTask(ctx, report.taskID, report.output, report.branchName, report.sessionID, report.workDir, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.knowledgeFence)
 	case terminalTaskReportFail:
-		return d.client.FailTask(ctx, report.taskID, report.errorMessage, report.sessionID, report.workDir, report.branchName, report.failureReason, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.knowledgeFence)
+		return d.client.FailTaskWithDiagnostic(ctx, report.taskID, report.errorMessage, report.sessionID, report.workDir, report.branchName, report.failureReason, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.failureDiagnostic, report.knowledgeFence)
 	default:
 		return fmt.Errorf("unsupported terminal task report kind %d", report.kind)
 	}
@@ -6878,6 +6881,18 @@ func qualifyTaskModel(
 }
 
 func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot int, taskLog *slog.Logger) (taskResult TaskResult, returnErr error) {
+	diagnosticModel := ""
+	diagnosticStage := "prepare"
+	defer func() {
+		if taskResult.FailureDiagnostic == nil && returnErr != nil {
+			taskResult.FailureDiagnostic = taskfailure.BasicDiagnostic(returnErr.Error(), provider, diagnosticModel)
+			taskResult.FailureDiagnostic.Stage = diagnosticStage
+		} else if taskResult.FailureDiagnostic == nil && taskResult.Status == "blocked" && taskResult.FailureReason != "agent_blocked" {
+			taskResult.FailureDiagnostic = taskfailure.BasicDiagnostic(taskResult.Comment, provider, diagnosticModel)
+		}
+		taskResult.FailureDiagnostic = taskfailure.NormalizeDiagnostic(taskResult.FailureDiagnostic, task.KnowledgeContext != nil)
+	}()
+
 	defer func() { taskResult.KnowledgeFence = taskKnowledgeFence(task) }()
 	markCancellationRunner(ctx)
 	// A claim carries the task-row agent id both at the top level and inside
@@ -7859,6 +7874,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	selection := resolveTaskModelSelection(ctx, provider, agent.NewCommand(entry.Path, profileFixedArgs),
 		taskModelSelection{Model: model, ThinkingLevel: thinkingLevel, ServiceTier: serviceTier}, taskLog)
 	model, thinkingLevel, serviceTier = selection.Model, selection.ThinkingLevel, selection.ServiceTier
+	diagnosticModel = model
 
 	var idleWatchdogTimeout time.Duration
 	if provider == "opencode" || provider == "codearts" {
@@ -7973,6 +7989,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// Shared across the resume-retry below so the retry's transcript rows
 	// keep ascending seq values for the same task.
 	var msgSeq atomic.Int32
+	diagnosticStage = "launch"
 	result, tools, err := d.executeAndDrainRecorded(ctx, backend, prompt, execOpts, taskLog, task.ID, env.CodexHome, &msgSeq)
 	if err != nil {
 		return TaskResult{}, err
@@ -8276,6 +8293,11 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			// fact.
 			failureReason = taskfailure.Classify(errMsg).String()
 		}
+		diagnostic := result.FailureDiagnostic
+		if diagnostic == nil {
+			diagnostic = taskfailure.BasicDiagnostic(errMsg, provider, model)
+		}
+		diagnostic = taskfailure.NormalizeDiagnostic(diagnostic, task.KnowledgeContext != nil)
 		// After the classifiers above have read errMsg. Each hint is fixed
 		// prose chosen to match none of the resume guards (see its const), so
 		// ordering is not what makes it safe — but it keeps the machine
@@ -8286,13 +8308,14 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		errMsg = annotateHermesProviderUnconfigured(errMsg, provider, env.HermesHome != "")
 		errMsg = annotateCodexRetiredCompaction(errMsg, provider)
 		return TaskResult{
-			Status:        "blocked",
-			Comment:       errMsg,
-			SessionID:     result.SessionID,
-			WorkDir:       env.WorkDir,
-			EnvRoot:       env.RootDir,
-			Usage:         usageEntries,
-			FailureReason: failureReason,
+			Status:            "blocked",
+			Comment:           errMsg,
+			SessionID:         result.SessionID,
+			WorkDir:           env.WorkDir,
+			EnvRoot:           env.RootDir,
+			Usage:             usageEntries,
+			FailureReason:     failureReason,
+			FailureDiagnostic: diagnostic,
 		}, nil
 	}
 }

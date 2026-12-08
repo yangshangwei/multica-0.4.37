@@ -4876,10 +4876,15 @@ func (s *TaskService) observeChatOutputLocalPath(task db.AgentTaskQueue, body st
 // (via classifyPoisonedError, the timeout / runtime classifier, etc.)
 // will have their value preserved untouched.
 func (s *TaskService) FailTask(ctx context.Context, taskID pgtype.UUID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, knowledgeFences ...*protocol.TaskKnowledgeFence) (*db.AgentTaskQueue, error) {
-	return s.failTask(ctx, taskID, errMsg, sessionID, workDir, branchName, failureReason, sessionRolloutMissing, retiredSessionID, durableWorkDir, nil, knowledgeFences...)
+	return s.failTask(ctx, taskID, errMsg, sessionID, workDir, branchName, failureReason, sessionRolloutMissing, retiredSessionID, durableWorkDir, nil, nil, knowledgeFences...)
 }
 
-func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, expectedClaim *db.AgentTaskQueue, knowledgeFences ...*protocol.TaskKnowledgeFence) (*db.AgentTaskQueue, error) {
+// FailTaskWithDiagnostic attaches explanatory metadata without changing control fields.
+func (s *TaskService) FailTaskWithDiagnostic(ctx context.Context, taskID pgtype.UUID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, diagnostic *protocol.FailureDiagnostic, knowledgeFences ...*protocol.TaskKnowledgeFence) (*db.AgentTaskQueue, error) {
+	return s.failTask(ctx, taskID, errMsg, sessionID, workDir, branchName, failureReason, sessionRolloutMissing, retiredSessionID, durableWorkDir, diagnostic, nil, knowledgeFences...)
+}
+
+func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, diagnostic *protocol.FailureDiagnostic, expectedClaim *db.AgentTaskQueue, knowledgeFences ...*protocol.TaskKnowledgeFence) (*db.AgentTaskQueue, error) {
 	if len(knowledgeFences) > 0 {
 		current, err := s.Queries.GetAgentTask(ctx, taskID)
 		if err != nil {
@@ -4983,13 +4988,26 @@ func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, 
 				return err
 			}
 		}
+		// Read privacy from the persisted execution, never from the callback.
+		var diagnosticJSON []byte
+		if diagnostic != nil {
+			current, err := qtx.LockTaskForClaimFinalization(ctx, taskID)
+			if err != nil {
+				return err
+			}
+			safe := taskfailure.NormalizeDiagnostic(diagnostic, current.KnowledgeContextVersion.Valid || len(current.KnowledgeDelivery) > 0)
+			if safe != nil {
+				diagnosticJSON, _ = json.Marshal(safe)
+			}
+		}
 		t, err := qtx.FailAgentTask(ctx, db.FailAgentTaskParams{
-			ID:             taskID,
-			Error:          pgtype.Text{String: errMsg, Valid: true},
-			FailureReason:  pgtype.Text{String: failureReason, Valid: failureReason != ""},
-			SessionID:      pgtype.Text{String: sessionID, Valid: sessionID != ""},
-			WorkDir:        pgtype.Text{String: workDir, Valid: workDir != ""},
-			DurableWorkDir: pgtype.Text{String: durableWorkDir, Valid: durableWorkDir != ""},
+			ID:                taskID,
+			FailureDiagnostic: diagnosticJSON,
+			Error:             pgtype.Text{String: errMsg, Valid: true},
+			FailureReason:     pgtype.Text{String: failureReason, Valid: failureReason != ""},
+			SessionID:         pgtype.Text{String: sessionID, Valid: sessionID != ""},
+			WorkDir:           pgtype.Text{String: workDir, Valid: workDir != ""},
+			DurableWorkDir:    pgtype.Text{String: durableWorkDir, Valid: durableWorkDir != ""},
 			// A failed run can still have produced a branch: worktree mode
 			// commits whatever the agent left before tearing the worktree down,
 			// precisely so partial work survives. Dropping the name here would

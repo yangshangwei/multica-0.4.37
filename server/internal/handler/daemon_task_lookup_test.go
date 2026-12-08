@@ -161,8 +161,8 @@ func TestListTaskMessagesByUser_WorkspaceLookupFailureIsRetryable(t *testing.T) 
 	dbfx.Insert(t, "task_message", testutil.Cols{
 		"task_id": taskID, "seq": 1, "type": "text", "content": content,
 	})
-	fault := &lookupFaultPool{DBTX: testPool, query: "GetIssue"}
-	h := &Handler{Queries: db.New(testPool), TaskService: &service.TaskService{Queries: db.New(fault)}}
+	fault := &lookupFaultPool{DBTX: testPool, query: "GetIssueInWorkspace"}
+	h := &Handler{Queries: db.New(fault)}
 	req := testutil.WithHeaders(
 		testutil.JSONRequest(http.MethodGet, "/api/tasks/"+taskID+"/messages", nil),
 		"X-User-ID", testUserID, "X-Workspace-ID", testWorkspaceID,

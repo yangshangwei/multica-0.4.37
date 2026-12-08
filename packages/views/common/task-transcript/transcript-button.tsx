@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@multica/ui/components/ui/tooltip";
-import { api } from "@multica/core/api";
+import { ApiError, api } from "@multica/core/api";
 import {
   chatKeys,
   isTaskMessageTaskId,
@@ -17,6 +17,8 @@ import {
 } from "@multica/core/chat/queries";
 import type { AgentTask } from "@multica/core/types/agent";
 import type { TaskMessagePayload } from "@multica/core/types/events";
+import { useT } from "../../i18n";
+import { Button } from "@multica/ui/components/ui/button";
 import { AgentTranscriptDialog } from "./agent-transcript-dialog";
 import { buildTimeline, type TimelineItem } from "./build-timeline";
 
@@ -73,6 +75,8 @@ export function TranscriptButton({
 }: TranscriptButtonProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [readError, setReadError] = useState<unknown>(null);
+  const [retryRead, setRetryRead] = useState(0);
   const [loadedItems, setLoadedItems] = useState<TimelineItem[] | null>(null);
   const open = controlledOpen ?? uncontrolledOpen;
   const setOpen = controlledOnOpenChange ?? setUncontrolledOpen;
@@ -110,26 +114,24 @@ export function TranscriptButton({
         setOpen(true);
         return;
       }
-      if (providedItems !== undefined || loadedItems !== null) {
-        setOpen(true);
-        return;
-      }
-      setLoading(true);
-      api
-        .listTaskMessages(task.id)
-        .then((msgs) => {
-          setLoadedItems(buildTimeline(msgs));
-          setOpen(true);
-        })
-        .catch((err) => {
-          console.error(err);
-          setLoadedItems([]);
-          setOpen(true);
-        })
-        .finally(() => setLoading(false));
+      setOpen(true);
     },
-    [liveCacheMode, providedItems, loadedItems, setOpen, task.id],
+    [liveCacheMode, setOpen],
   );
+
+  useEffect(() => {
+    if (!open || liveCacheMode || liveSession || providedItems !== undefined) return;
+    let current = true;
+    setLoading(true);
+    setReadError(null);
+    setLoadedItems(null);
+    api.listTaskMessages(task.id).then((messages) => {
+      if (current) setLoadedItems(buildTimeline(messages));
+    }).catch((error: unknown) => {
+      if (current) setReadError(error);
+    }).finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [open, liveCacheMode, liveSession, providedItems, task.id, retryRead]);
 
   useEffect(() => {
     if (!open) return;
@@ -182,7 +184,8 @@ export function TranscriptButton({
             open={open}
             onOpenChange={setOpen}
             task={task}
-            items={items}
+            items={readError ? [] : items}
+            readState={readError ? <TranscriptReadError error={readError} retry={() => setRetryRead((value) => value + 1)} /> : loading ? <Loader2 className="animate-spin" /> : undefined}
             agentName={agentName}
             isLive={isLive}
             headerSlot={headerSlot}
@@ -219,6 +222,8 @@ function LiveTranscriptDialog({
   headerSlot,
 }: LiveTranscriptDialogProps) {
   const queryClient = useQueryClient();
+  const [readError, setReadError] = useState<unknown>(null);
+  const [retryRead, setRetryRead] = useState(0);
   const { data } = useQuery({
     ...taskMessagesOptions(task.id),
     enabled: false,
@@ -233,6 +238,7 @@ function LiveTranscriptDialog({
   useEffect(() => {
     if (!isTaskMessageTaskId(task.id)) return;
     let cancelled = false;
+    setReadError(null);
     api
       .listTaskMessages(task.id)
       .then((msgs) => {
@@ -242,13 +248,16 @@ function LiveTranscriptDialog({
           msgs,
         );
       })
-      .catch((err) => {
-        console.error(err);
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setReadError(err);
+          queryClient.removeQueries({ queryKey: chatKeys.taskMessages(task.id), exact: true });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [task.id, isLive, queryClient]);
+  }, [task.id, isLive, queryClient, retryRead]);
 
   const items = useMemo(() => buildTimeline(data ?? []), [data]);
 
@@ -257,10 +266,20 @@ function LiveTranscriptDialog({
       open
       onOpenChange={onOpenChange}
       task={task}
-      items={items}
+      items={readError ? [] : items}
+      readState={readError ? <TranscriptReadError error={readError} retry={() => setRetryRead((value) => value + 1)} /> : undefined}
       agentName={agentName}
       isLive={isLive}
       headerSlot={headerSlot}
     />
   );
+}
+
+function TranscriptReadError({ error, retry }: { error: unknown; retry: () => void }) {
+  const { t } = useT("common");
+  const status = error instanceof ApiError ? error.status : 0;
+  return <div role="alert" className="space-y-2 p-4 text-body">
+    <p>{status === 401 || status === 403 ? t(($) => $.task_failure.denied) : status === 404 ? t(($) => $.task_failure.unavailable) : t(($) => $.task_failure.transcript_error)}</p>
+    <Button variant="outline" size="sm" onClick={retry}>{t(($) => $.task_failure.retry)}</Button>
+  </div>;
 }

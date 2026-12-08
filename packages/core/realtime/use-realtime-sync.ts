@@ -1,5 +1,6 @@
 "use client";
 
+import { failureDiagnosticKeys } from "../task-failure/queries";
 import { iterationManagementEvent, refreshIterationSettingsDependents } from "../iterations/realtime";
 import { invalidateSourceIssueViews, isCollaborationInvalidation } from "../collaboration/invalidation";
 import { projectManagementEvent } from "../projects/realtime";
@@ -786,6 +787,7 @@ export function useRealtimeSync(
 
     const refreshMap: Record<string, () => void> = {
       agent: () => {
+        qc.resetQueries({ queryKey: failureDiagnosticKeys.all });
         const wsId = getCurrentWsId();
         if (wsId) {
           qc.invalidateQueries({ queryKey: workspaceKeys.agents(wsId) });
@@ -1348,6 +1350,7 @@ export function useRealtimeSync(
     });
 
     const unsubMemberRemoved = ws.on("member:removed", (p) => {
+      qc.resetQueries({ queryKey: failureDiagnosticKeys.all });
       const { user_id } = p as MemberRemovedPayload;
       const myUserId = authStore.getState().user?.id;
       if (user_id === myUserId) {
@@ -1700,6 +1703,7 @@ export function useRealtimeSync(
     });
 
     const unsubTaskFailed = ws.on("task:failed", (p) => {
+      qc.invalidateQueries({ queryKey: failureDiagnosticKeys.all });
       const payload = p as TaskFailedPayload;
       if (!payload.chat_session_id) return;
       chatWsLogger.warn("task:failed (global, chat)", {

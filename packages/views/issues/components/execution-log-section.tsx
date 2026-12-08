@@ -1,5 +1,6 @@
 "use client";
 
+import { useFailureLabel } from "../../common/task-failure";
 import { TaskKnowledgePanel } from "./task-knowledge-panel";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -441,9 +442,10 @@ function PastRow({ task, issueId, workspaceId }: { task: AgentTask; issueId: str
   // A failed run always explains itself. A cancelled one only when the SERVER
   // cancelled it for a persisted reason (worktree claim gate, preserved-work
   // delivery) — a user-initiated cancel stays a plain "Cancelled".
+  const diagnosticLabel = useFailureLabel(task.failure_diagnostic_summary, task.failure_reason);
   const failureLabel =
     task.status === "failed"
-      ? failureReasonLabel(task.failure_reason, tAgents)
+      ? (task.failure_diagnostic_summary || task.failure_reason === "agent_error.model_not_found_or_unavailable" ? diagnosticLabel : failureReasonLabel(task.failure_reason, tAgents))
       : cancelReasonLabel(task, tAgents);
   // Hovering the status mark reveals the localized reason, never the raw
   // `task.error`. That field is operator-facing English prose the daemon and

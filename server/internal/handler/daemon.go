@@ -4814,12 +4814,13 @@ func (h *Handler) GetTaskStatus(w http.ResponseWriter, r *http.Request) {
 
 // FailTask marks a running task as failed.
 type TaskFailRequest struct {
-	KnowledgeFence *protocol.TaskKnowledgeFence `json:"knowledge_fence,omitempty"`
-	Error          string                       `json:"error"`
-	SessionID      string                       `json:"session_id,omitempty"`
-	WorkDir        string                       `json:"work_dir,omitempty"`
-	DurableWorkDir string                       `json:"durable_work_dir,omitempty"`
-	FailureReason  string                       `json:"failure_reason,omitempty"`
+	FailureDiagnostic json.RawMessage              `json:"failure_diagnostic,omitempty"`
+	KnowledgeFence    *protocol.TaskKnowledgeFence `json:"knowledge_fence,omitempty"`
+	Error             string                       `json:"error"`
+	SessionID         string                       `json:"session_id,omitempty"`
+	WorkDir           string                       `json:"work_dir,omitempty"`
+	DurableWorkDir    string                       `json:"durable_work_dir,omitempty"`
+	FailureReason     string                       `json:"failure_reason,omitempty"`
 	// BranchName: a failed run can still have produced a branch — worktree mode
 	// commits whatever the agent left before tearing the worktree down. Report
 	// it so a partially-successful run is still findable.
@@ -4845,7 +4846,7 @@ func (h *Handler) FailTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req TaskFailRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
@@ -4868,7 +4869,7 @@ func (h *Handler) failTask(w http.ResponseWriter, r *http.Request, taskID, works
 	// keep a stale mid-flight pin) and flagging the row in the same commit that
 	// creates and wakes the auto-retry, so the retry can never claim the withheld
 	// pointer or miss the continuity gap.
-	task, err := h.TaskService.FailTask(r.Context(), parseUUID(taskID), req.Error, req.SessionID, req.WorkDir, req.BranchName, req.FailureReason, req.SessionRolloutMissing, req.RetiredSessionID, req.DurableWorkDir, req.KnowledgeFence)
+	task, err := h.TaskService.FailTaskWithDiagnostic(r.Context(), parseUUID(taskID), req.Error, req.SessionID, req.WorkDir, req.BranchName, req.FailureReason, req.SessionRolloutMissing, req.RetiredSessionID, req.DurableWorkDir, taskfailure.ParseDiagnostic(req.FailureDiagnostic, false), req.KnowledgeFence)
 	if err != nil {
 		var domain *service.CollaborationError
 		if errors.As(err, &domain) {
@@ -5252,6 +5253,9 @@ func (h *Handler) ListTasksByIssue(w http.ResponseWriter, r *http.Request) {
 	h.hydrateTaskAttributions(r.Context(), attributionsOf(resp))
 	h.hydrateTaskUsage(r.Context(), issue.ID, resp)
 
+	if !h.hydrateTaskDiagnostics(w, r, resp) {
+		return
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -5303,38 +5307,11 @@ func (h *Handler) hydrateTaskUsage(ctx context.Context, issueID pgtype.UUID, res
 // Verifies the task belongs to the caller's workspace.
 func (h *Handler) ListTaskMessagesByUser(w http.ResponseWriter, r *http.Request) {
 	taskID := chi.URLParam(r, "taskId")
-	taskUUID, ok := parseUUIDOrBadRequest(w, taskID, "task_id")
+	task, _, ok := h.requireTaskReadAccess(w, r, taskID)
 	if !ok {
 		return
 	}
-
-	task, err := h.Queries.GetAgentTask(r.Context(), taskUUID)
-	if err != nil {
-		if !isNotFound(err) {
-			slog.Warn("get agent task failed", "task_id", taskID, "error", err)
-			writeError(w, http.StatusInternalServerError, "failed to load task")
-			return
-		}
-		writeError(w, http.StatusNotFound, "task not found")
-		return
-	}
-
-	// Verify the task belongs to the caller's workspace. A failed lookup is a
-	// 5xx here too: this endpoint does not drive the daemon's interrupt, but
-	// telling a reader "this task does not exist" because the DB blinked is
-	// the same lie, and it trains clients to give up on a retryable error.
-	wsID, err := h.TaskService.ResolveTaskWorkspaceIDChecked(r.Context(), task)
-	if err != nil {
-		slog.Warn("resolve task workspace failed", "task_id", taskID, "error", err)
-		writeError(w, http.StatusInternalServerError, "failed to load task")
-		return
-	}
-	// Mismatch stays a 404 rather than a 403: a task in another workspace must
-	// be indistinguishable from one that does not exist.
-	if wsID == "" || wsID != middleware.WorkspaceIDFromContext(r.Context()) {
-		writeError(w, http.StatusNotFound, "task not found")
-		return
-	}
+	taskUUID := task.ID
 
 	var (
 		messages []db.TaskMessage

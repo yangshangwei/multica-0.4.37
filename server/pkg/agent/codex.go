@@ -20,7 +20,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/redact"
+	"github.com/multica-ai/multica/server/pkg/taskfailure"
 )
 
 // codexBlockedArgs are flags hardcoded by the daemon that must not be
@@ -1027,6 +1029,7 @@ func (b *codexBackend) Execute(ctx context.Context, prompt string, opts ExecOpti
 }
 
 func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts ExecOptions, attempt int) (*Session, error) {
+	configuredDiagnosticModel := opts.Model
 	execPath := b.cfg.ExecutablePath
 	if execPath == "" {
 		execPath = "codex"
@@ -1433,7 +1436,28 @@ func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts Exec
 
 	// Every terminal path shares the private-result boundary, including early
 	// handshake failures and observation/termination refusals.
+	diagnosticStage := "initialize"
 	publishResult := func(result Result) {
+		if result.Status == "failed" || result.Status == "timeout" {
+			c.turnErrorMu.Lock()
+			result.FailureDiagnostic = taskfailure.NormalizeDiagnostic(c.failureDiagnostic, false)
+			c.turnErrorMu.Unlock()
+			if result.FailureDiagnostic == nil {
+				result.FailureDiagnostic = taskfailure.BasicDiagnostic(result.Error, "codex", configuredDiagnosticModel)
+				result.FailureDiagnostic.Stage = diagnosticStage
+			}
+			result.FailureDiagnostic.RuntimeVersion = strings.TrimSpace(b.cfg.CodexVersion)
+			result.FailureDiagnostic.ResolvedModel = c.diagnosticResolvedModel
+			result.FailureDiagnostic.ModelProvider = c.diagnosticModelProvider
+			if c.diagnosticResolvedModel != "" && configuredDiagnosticModel == "" {
+				result.FailureDiagnostic.ModelSource = "runtime_default"
+			}
+			result.FailureDiagnostic.ConfiguredModel = configuredDiagnosticModel
+			if configuredDiagnosticModel != "" {
+				result.FailureDiagnostic.ModelSource = "explicit"
+			}
+			result.FailureDiagnostic = taskfailure.NormalizeDiagnostic(result.FailureDiagnostic, b.cfg.PrivateInput || opts.Knowledge != nil || opts.CodexEphemeral)
+		}
 		if b.cfg.PrivateInput {
 			reason := result.KnowledgeFailure
 			if knowledgeLaunch != nil {
@@ -1531,6 +1555,7 @@ func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts Exec
 		b.cfg.Logger.Info("codex lifecycle", "phase", "initialize_response", "task_id", b.cfg.TaskID, "runtime_id", b.cfg.RuntimeID, "pid", cmd.Process.Pid, "attempt", attempt, "latency", time.Since(initializeStarted).Round(time.Millisecond).String())
 		c.notify("initialized")
 
+		diagnosticStage = "model_resolution"
 		// 2. Start a new thread, or resume the prior one for this issue. When
 		// resume fails (thread GCed on the server, schema drift, etc.) we fall
 		// back to a fresh thread so the task still makes progress.
@@ -1658,6 +1683,7 @@ func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts Exec
 		if c.strictKnowledge {
 			c.knowledgeTurn.arm(threadID)
 		}
+		diagnosticStage = "inference"
 		_, err = c.request(runCtx, "turn/start", turnParams)
 		if err != nil {
 			if c.strictKnowledge {
@@ -2093,6 +2119,7 @@ func (c *codexClient) startOrResumeThread(ctx context.Context, opts ExecOptions,
 	if err := codexPrivateThreadResult(startResult, opts); err != nil {
 		return "", false, err
 	}
+	c.observeDiagnosticThreadModel(startResult)
 	threadID := extractThreadID(startResult)
 	if threadID == "" {
 		return "", false, fmt.Errorf("codex thread/start returned no thread ID")
@@ -2407,8 +2434,11 @@ type codexClient struct {
 	usageMu sync.Mutex
 	usage   TokenUsage // accumulated from turn events
 
-	turnErrorMu sync.Mutex
-	turnError   string // captured from turn/completed status=failed or terminal error notifications
+	failureDiagnostic       *protocol.FailureDiagnostic
+	diagnosticResolvedModel string
+	diagnosticModelProvider string
+	turnErrorMu             sync.Mutex
+	turnError               string // captured from turn/completed status=failed or terminal error notifications
 }
 
 // codexTurnNotificationGate keeps resume-time history replay from mutating the
@@ -3430,6 +3460,7 @@ func (c *codexClient) handleRawNotification(method string, params map[string]any
 				errMsg = "codex turn failed"
 			}
 			c.setTurnError(errMsg)
+			c.captureFailureDiagnostic(errMsg, extractNestedString(params, "turn", "error", "code"))
 		}
 
 		// Extract usage from turn/completed if present (e.g. params.turn.usage).
@@ -3464,6 +3495,7 @@ func (c *codexClient) handleRawNotification(method string, params map[string]any
 				}
 			}
 			if !willRetry {
+				c.captureFailureDiagnostic(errMsg, extractNestedString(params, "error", "code"))
 				c.setTurnError(errMsg)
 			}
 		}
@@ -4012,4 +4044,26 @@ func nilIfEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// captureFailureDiagnostic is independent of the first-error control field.
+func (c *codexClient) captureFailureDiagnostic(message, code string) {
+	d := taskfailure.StructuredDiagnostic(message, "codex", "", code)
+	d.Stage = "inference"
+	c.turnErrorMu.Lock()
+	c.failureDiagnostic = taskfailure.NormalizeDiagnostic(d, c.cfg.PrivateInput)
+	c.turnErrorMu.Unlock()
+}
+
+// Only a fresh thread/start response describes this invocation's resolved model.
+// A resumed thread can carry historical configuration and usage is never evidence.
+func (c *codexClient) observeDiagnosticThreadModel(raw json.RawMessage) {
+	var result struct {
+		Model         string `json:"model"`
+		ModelProvider string `json:"modelProvider"`
+	}
+	if json.Unmarshal(raw, &result) == nil {
+		c.diagnosticResolvedModel = result.Model
+		c.diagnosticModelProvider = result.ModelProvider
+	}
 }

@@ -152,18 +152,24 @@ func TestProjectOutbound_DoesNotMutateProducerPayload(t *testing.T) {
 
 func TestProjectOutbound_TaskFailedKeepsErrorInternal(t *testing.T) {
 	original := map[string]any{
-		"task_id":        "task-1",
-		"failure_reason": "timeout",
-		"retry_pending":  false,
-		"error":          "task timed out",
+		"failure_diagnostic":         map[string]any{"raw_message": "secret"},
+		"failure_diagnostic_summary": map[string]any{"reason": "secret"},
+		"configured_model":           "private-model",
+		"resolved_model":             "private-model",
+		"task_id":                    "task-1",
+		"failure_reason":             "timeout",
+		"retry_pending":              false,
+		"error":                      "task timed out",
 	}
 
 	projected, ok := projectOutbound(protocol.EventTaskFailed, original).(map[string]any)
 	if !ok {
 		t.Fatal("task:failed projection did not return a map")
 	}
-	if _, present := projected["error"]; present {
-		t.Fatal("task:failed error reached the workspace realtime payload")
+	for _, key := range []string{"error", "failure_diagnostic", "failure_diagnostic_summary", "configured_model", "resolved_model"} {
+		if _, present := projected[key]; present {
+			t.Fatalf("task:failed %s reached workspace", key)
+		}
 	}
 	if projected["failure_reason"] != "timeout" || projected["retry_pending"] != false {
 		t.Fatalf("safe task failure metadata was lost: %#v", projected)

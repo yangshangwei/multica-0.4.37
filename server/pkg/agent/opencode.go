@@ -14,6 +14,9 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/multica-ai/multica/server/pkg/protocol"
+	"github.com/multica-ai/multica/server/pkg/taskfailure"
 )
 
 // opencodeTerminateGraceNanos optionally overrides, in nanoseconds, how long a
@@ -255,6 +258,7 @@ func (b *opencodeBackend) Execute(ctx context.Context, prompt string, opts ExecO
 		// Wait for process exit, then release the cancellation handler.
 		exitErr := waitOwnedProcessTree(cmd)
 		close(procDone)
+		scanResult.processReaped = cmd.ProcessState != nil && waitProcessGroupGone(cmd, 0)
 		releaseProcessGroup(cmd)
 		duration := time.Since(startTime)
 
@@ -311,7 +315,22 @@ func (b *opencodeBackend) Execute(ctx context.Context, prompt string, opts ExecO
 			usage = map[string]TokenUsage{model: u}
 		}
 
+		var diagnostic *protocol.FailureDiagnostic
+		if scanResult.status == "failed" || scanResult.status == "timeout" {
+			diagnostic = scanResult.diagnostic
+			if diagnostic == nil {
+				diagnostic = taskfailure.BasicDiagnostic(scanResult.errMsg, "opencode", opts.Model)
+			}
+			diagnostic.RuntimeVersion = b.cfg.CLIVersion
+			diagnostic.ConfiguredModel = opts.Model
+			if opts.Model != "" {
+				diagnostic.ModelSource = "explicit"
+			}
+			diagnostic = b.supplementFailureDiagnostic(runCtx, b.cfg.commandAt(execPath), cmd.Env, prompt, opts, scanResult, diagnostic)
+			diagnostic = taskfailure.NormalizeDiagnostic(diagnostic, b.cfg.PrivateInput || opts.Knowledge != nil)
+		}
 		resCh <- Result{
+			FailureDiagnostic:      diagnostic,
 			BusinessOutcomeMissing: !scanResult.sawTerminalSignal && !scanResult.sawErrorEvent,
 			Status:                 scanResult.status,
 			Output:                 scanResult.output,
@@ -329,6 +348,7 @@ func (b *opencodeBackend) Execute(ctx context.Context, prompt string, opts ExecO
 
 // eventResult holds the accumulated state from processing the event stream.
 type eventResult struct {
+	processReaped    bool
 	status           string
 	errMsg           string
 	output           string
@@ -343,6 +363,8 @@ type eventResult struct {
 	// need "this run really completed" must test this field; status defaults to
 	// "completed" and cannot carry that meaning on its own.
 	sawTerminalSignal bool
+	toolCalls         int
+	diagnostic        *protocol.FailureDiagnostic
 	sawErrorEvent     bool // An explicit provider error is a business failure.
 }
 
@@ -355,6 +377,8 @@ func (b *opencodeBackend) processEvents(r io.Reader, ch chan<- Message) eventRes
 	finalStatus := "completed"
 	var finalError string
 	sawErrorEvent := false
+	toolCalls := 0
+	var diagnostic *protocol.FailureDiagnostic
 
 	// Track step bracketing so a stream that ends mid-step is not mistaken for a
 	// clean completion. OpenCode's JSON stream has no terminal result event
@@ -418,6 +442,7 @@ func (b *opencodeBackend) processEvents(r io.Reader, ch chan<- Message) eventRes
 				stepProducedOutput = true
 			}
 		case "tool_use":
+			toolCalls++
 			b.handleToolUseEvent(event, ch)
 			stepProducedOutput = true
 			if event.Part.Metadata == nil || !event.Part.Metadata.ProviderExecuted {
@@ -426,6 +451,23 @@ func (b *opencodeBackend) processEvents(r io.Reader, ch chan<- Message) eventRes
 		case "error":
 			sawErrorEvent = true
 			b.handleErrorEvent(event, ch, &finalStatus, &finalError)
+			code := ""
+			if event.Error != nil {
+				code = event.Error.Name
+			}
+			diagnostic = taskfailure.StructuredDiagnostic(finalError, "opencode", "", code)
+			if diagnostic.Reason == string(taskfailure.ReasonAgentModelNotFoundOrUnavailable) || diagnostic.Reason == string(taskfailure.ReasonAgentMissingConfig) {
+				diagnostic.Stage = "model_resolution"
+			}
+			if event.Error != nil && event.Error.Data != nil {
+				data := event.Error.Data
+				diagnostic.HTTPStatus = data.StatusCode
+				if data.ProviderID != "" && data.ModelID != "" {
+					diagnostic.ResolvedModel = data.ProviderID + "/" + data.ModelID
+					diagnostic.ModelProvider = data.ProviderID
+					diagnostic.ModelSource = "runtime_default"
+				}
+			}
 		case "step_start":
 			openStep = true
 			stepHasContinuationTool = false
@@ -499,6 +541,8 @@ func (b *opencodeBackend) processEvents(r io.Reader, ch chan<- Message) eventRes
 		noTerminalSignal:  noTerminalSignal,
 		sawTerminalSignal: sawStepFinish && !noTerminalSignal,
 		sawErrorEvent:     sawErrorEvent,
+		toolCalls:         toolCalls,
+		diagnostic:        diagnostic,
 	}
 }
 
@@ -757,5 +801,8 @@ func (e *opencodeError) Message() string {
 }
 
 type opencodeErrData struct {
-	Message string `json:"message,omitempty"`
+	ProviderID string `json:"providerID,omitempty"`
+	ModelID    string `json:"modelID,omitempty"`
+	StatusCode int    `json:"statusCode,omitempty"`
+	Message    string `json:"message,omitempty"`
 }

@@ -36,7 +36,8 @@ import { AttachmentList } from "../../issues/components/comment-card";
 import { ImageSequenceProvider } from "../../editor";
 import { collectImageSequence } from "@multica/core/attachments/image-sequence";
 import type { AgentAvailability } from "@multica/core/agents";
-import { resolveFailureReasonKey } from "@multica/core/agents";
+import { FailureSummary, FailureDetails } from "../../common/task-failure";
+import type { FailureDiagnosticSummary } from "@multica/core/task-failure";
 import type {
   ChatMessage,
   ChatPendingTask,
@@ -588,6 +589,8 @@ function AssistantMessage({
     return (
       <FailureBubble
         reason={message.failure_reason}
+        summary={message.failure_diagnostic_summary}
+        taskId={message.task_id}
         rawError={message.content}
         timeline={timeline}
         elapsedMs={message.elapsed_ms}
@@ -944,63 +947,27 @@ function ElapsedCaption({
 
 function FailureBubble({
   reason,
+  summary,
+  taskId,
   rawError,
   timeline,
   elapsedMs,
 }: {
   reason: string;
+  summary?: FailureDiagnosticSummary | null;
+  taskId?: string | null;
   rawError: string;
   timeline: ChatTimelineItem[];
   elapsedMs?: number | null;
 }) {
   const { t } = useT("chat");
   const [open, setOpen] = useState(false);
-  // Chat gets its own friendly, reassuring copy per failure reason — plain
-  // language + a "try again" nudge — instead of the terse developer labels
-  // (`failureReasonLabel`) used on the agent-detail / execution-log surfaces.
-  // The raw error stays tucked under the collapsible below for anyone who
-  // wants the technical detail.
-  //
-  // Keyed by the raw wire value, not a closed enum — `failure_reason` is an
-  // open string that grows as classifier rules land, same as
-  // `failureReasonLabel`'s map. Deliberately partial: the taxonomy is larger
-  // than the set worth writing distinct chat copy for, so an entry earns its
-  // place only when it can say something the `agent_error` family line can't,
-  // usually a different next step (re-auth, top up, check the network).
-  //
-  // Where this diverges from the operator surfaces: they fall back to the raw
-  // wire value, which is machine-y but searchable. A chat bubble is read by
-  // the person who just sent a message, so it degrades through
-  // `resolveFailureReasonKey` to the family line and finally to friendly
-  // generic copy. The raw error is still one click away under the collapsible.
-  const chatFailureCopy: Record<string, string> = {
-    agent_error: t(($) => $.message_list.failure.agent_error),
-    timeout: t(($) => $.message_list.failure.timeout),
-    codex_semantic_inactivity: t(($) => $.message_list.failure.codex_semantic_inactivity),
-    runtime_offline: t(($) => $.message_list.failure.runtime_offline),
-    runtime_recovery: t(($) => $.message_list.failure.runtime_recovery),
-    manual: t(($) => $.message_list.failure.manual),
-    cancelled: t(($) => $.message_list.failure.manual),
-    skill_bundle_unavailable: t(($) => $.message_list.failure.skill_bundle_unavailable),
-    runtime_cli_timeout: t(($) => $.message_list.failure.runtime_cli_timeout),
-    "agent_error.provider_network": t(($) => $.message_list.failure.provider_network),
-    "agent_error.provider_auth_or_access": t(($) => $.message_list.failure.provider_auth_or_access),
-    "agent_error.provider_quota_limit": t(($) => $.message_list.failure.provider_quota_limit),
-    "agent_error.provider_capacity_or_rate_limit": t(
-      ($) => $.message_list.failure.provider_capacity_or_rate_limit,
-    ),
-    "agent_error.context_overflow": t(($) => $.message_list.failure.context_overflow),
-    "agent_error.runtime_missing_executable": t(
-      ($) => $.message_list.failure.runtime_missing_executable,
-    ),
-    "agent_error.runtime_version_unsupported": t(
-      ($) => $.message_list.failure.runtime_version_unsupported,
-    ),
-  };
-  const copyKey = resolveFailureReasonKey(reason, chatFailureCopy);
-  const label =
-    (copyKey && chatFailureCopy[copyKey]) ??
-    t(($) => $.message_list.failure.fallback);
+  if (["manual", "cancelled", "user_cancelled"].includes(reason)) {
+    return <div className="w-full space-y-1.5 text-body text-muted-foreground">
+      <p>{t(($) => $.message_list.failure.manual)}</p>
+      {timeline.length > 0 && <TimelineView items={timeline} />}
+    </div>;
+  }
 
   return (
     <div className="w-full space-y-1.5">
@@ -1012,7 +979,8 @@ function FailureBubble({
       <div className="flex items-start gap-1.5 text-body">
         <AlertTriangle className="size-3.5 shrink-0 text-destructive mt-0.5" />
         <div className="flex-1 min-w-0">
-          <div className="text-destructive">{label}</div>
+          <FailureSummary summary={summary} legacyReason={reason} advice />
+          {taskId && <FailureDetails taskId={taskId} summary={summary} legacyReason={reason} showTranscript showExplanation={false} />}
           {rawError.trim() && (
             <Collapsible open={open} onOpenChange={setOpen}>
               <CollapsibleTrigger className="mt-0.5 flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground transition-colors">

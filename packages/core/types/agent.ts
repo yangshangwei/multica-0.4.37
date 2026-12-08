@@ -292,6 +292,7 @@ export interface TaskAttribution {
 }
 
 export interface AgentTask {
+  failure_diagnostic_summary?: import("../task-failure/types").FailureDiagnosticSummary | null;
   id: string;
   agent_id: string;
   runtime_id: string;

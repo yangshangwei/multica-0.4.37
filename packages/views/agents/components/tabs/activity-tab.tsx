@@ -1,5 +1,6 @@
 "use client";
 
+import { useFailureLabel } from "../../../common/task-failure";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -590,9 +591,10 @@ function TaskRow({
   // label only when the SERVER cancelled them for a persisted reason
   // (worktree claim gate, preserved-work delivery); a user's own cancel
   // stays a plain "Cancelled".
+  const diagnosticLabel = useFailureLabel(task.failure_diagnostic_summary, task.failure_reason);
   const failureLabel =
     task.status === "failed"
-      ? failureReasonLabel(task.failure_reason, t)
+      ? (task.failure_diagnostic_summary || task.failure_reason === "agent_error.model_not_found_or_unavailable" ? diagnosticLabel : failureReasonLabel(task.failure_reason, t))
       : cancelReasonLabel(task, t);
 
   // Only show duration for terminal rows. An active row's duration is

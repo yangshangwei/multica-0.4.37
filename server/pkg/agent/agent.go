@@ -12,6 +12,8 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 // Backend is the unified interface for executing prompts via coding agents.
@@ -206,6 +208,7 @@ const CostUSDTicksPerUSD = 10_000_000_000
 
 // Result is the final outcome after an agent session completes.
 type Result struct {
+	FailureDiagnostic *protocol.FailureDiagnostic `json:"-"`
 	// BusinessOutcomeMissing distinguishes an absent provider result from the
 	// ordinary caller's status default. Collaboration must not turn an empty
 	// stream and a process exit into a business success or failure.

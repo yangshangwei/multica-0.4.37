@@ -13,6 +13,8 @@ sql:
         # Reserved server-only columns also pass through CTE result tables;
         # table-qualified overrides alone miss those derived task rows.
         overrides:
+          - column: "*.failure_diagnostic"
+            go_struct_tag: 'json:"-"'
           - column: "comment.information_request_id"
             go_struct_tag: 'json:"-"'
           - column: "*.archive_batch_id"

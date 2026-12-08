@@ -18,6 +18,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/agent"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
+	"github.com/multica-ai/multica/server/pkg/taskfailure"
 )
 
 // requestError is returned by postJSON/getJSON when the server responds with an error status.
@@ -565,7 +566,14 @@ func (c *Client) ReportTaskUsage(ctx context.Context, taskID string, usage []Tas
 }
 
 func (c *Client) FailTask(ctx context.Context, taskID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, fence ...*protocol.TaskKnowledgeFence) error {
+	return c.FailTaskWithDiagnostic(ctx, taskID, errMsg, sessionID, workDir, branchName, failureReason, sessionRolloutMissing, retiredSessionID, durableWorkDir, nil, fence...)
+}
+
+func (c *Client) FailTaskWithDiagnostic(ctx context.Context, taskID, errMsg, sessionID, workDir, branchName, failureReason string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, diagnostic *protocol.FailureDiagnostic, fence ...*protocol.TaskKnowledgeFence) error {
 	body := map[string]any{"error": errMsg}
+	if d := taskfailure.NormalizeDiagnostic(diagnostic, len(fence) > 0 && fence[0] != nil); d != nil && failureReason != "cancelled" {
+		body["failure_diagnostic"] = d
+	}
 	addKnowledgeFence(body, fence)
 	if sessionID != "" {
 		body["session_id"] = sessionID

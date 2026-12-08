@@ -5,6 +5,7 @@ import { formatDateOnly } from "@multica/core/issues/date";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { StatusIcon, PriorityIcon } from "../../issues/components";
 import type { InboxItem, InboxItemType, IssueStatus, IssuePriority } from "@multica/core/types";
+import { useFailureLabel } from "../../common/task-failure/failure-summary";
 import { getQuickCreateOutcomeDetail } from "./inbox-display";
 import { useT } from "../../i18n";
 import { useStatusLabel } from "../../issues/utils/status-label";
@@ -57,6 +58,10 @@ export function InboxDetailLabel({ item }: { item: InboxItem }) {
   const { categoryOf, colorOf } = useIssueStatuses(item.workspace_id);
   const statusLabelOf = useStatusLabel(item.workspace_id);
   const details = item.details ?? {};
+  const diagnosticLabel = useFailureLabel(item.failure_diagnostic_summary);
+  if (item.failure_diagnostic_summary && ["quick_create_failed", "task_failed"].includes(item.type)) {
+    return <span>{diagnosticLabel}</span>;
+  }
 
   switch (item.type) {
     case "status_changed": {

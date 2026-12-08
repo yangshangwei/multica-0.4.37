@@ -1,5 +1,6 @@
 "use client";
 
+import { useFailureLabel, FailureDetails } from "../task-failure";
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, forwardRef } from "react";
 import { Virtuoso, type VirtuosoHandle, type Components } from "react-virtuoso";
 import {
@@ -123,6 +124,7 @@ interface AgentTranscriptDialogProps {
    * The dialog stays generic — slot content is the caller's concern.
    */
   headerSlot?: React.ReactNode;
+  readState?: React.ReactNode;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -305,6 +307,7 @@ export function AgentTranscriptDialog({
   agentName,
   isLive = false,
   headerSlot,
+  readState,
 }: AgentTranscriptDialogProps) {
   const { t } = useT("agents");
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
@@ -828,9 +831,10 @@ export function AgentTranscriptDialog({
   //     find "which worktree holds my preserved work" and "which machine
   //     needs upgrading") but labelled as a technical detail rather than
   //     presented as the reason, and never merged into the localized text.
+  const diagnosticLabel = useFailureLabel(task.failure_diagnostic_summary, task.failure_reason);
   const reasonLabel =
     task.status === "failed"
-      ? failureReasonLabel(task.failure_reason, t)
+      ? (task.failure_diagnostic_summary || task.failure_reason === "agent_error.model_not_found_or_unavailable" ? diagnosticLabel : failureReasonLabel(task.failure_reason, t))
       : cancelReasonLabel(task, t);
   const hasRunDetails =
     !!runtimeInfo ||
@@ -1070,6 +1074,8 @@ export function AgentTranscriptDialog({
         {/* ── What the run produced ──────────────────────────────────── */}
         <RunOutcomeRow outcome={outcome} branch={task.branch_name} />
 
+        {task.status === "failed" && <div className="shrink-0 px-4 py-2"><FailureDetails taskId={task.id} summary={task.failure_diagnostic_summary} legacyReason={task.failure_reason} /></div>}
+
         {/* ── Where the time went ────────────────────────────────────── */}
         {showTimeline && lanes && (
           <RunTimeline
@@ -1187,7 +1193,7 @@ export function AgentTranscriptDialog({
                   ? t(($) => $.transcript.sort_newest_first)
                   : t(($) => $.transcript.sort_chronological)}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleCopyAll}>
+              <DropdownMenuItem onClick={handleCopyAll} disabled={!!readState}>
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copyTranscriptLabel}
               </DropdownMenuItem>
@@ -1198,7 +1204,7 @@ export function AgentTranscriptDialog({
         {/* ── Steps, and the inspector when one is selected ───────────── */}
         <div className="flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
-            {displayRows.length === 0 ? (
+            {readState ? readState : displayRows.length === 0 ? (
               <div className="flex h-full items-center justify-center text-body text-muted-foreground">
                 {isAntigravityLiveEmpty ? (
                   <div className="flex max-w-md items-center gap-2 px-4 text-center">

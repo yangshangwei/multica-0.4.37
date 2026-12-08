@@ -41,7 +41,7 @@ var internalOnlyPayloadKeys = map[string][]string{
 	// task:failed error text is consumed synchronously by channel outbounds.
 	// It may contain provider/runtime detail that belongs in the originating
 	// chat transcript, not in the workspace-wide realtime fanout.
-	protocol.EventTaskFailed: {"error"},
+	protocol.EventTaskFailed: {"error", "failure_diagnostic", "failure_diagnostic_summary", "configured_model", "resolved_model"},
 }
 
 // projectOutbound returns payload with the event type's internal-only keys

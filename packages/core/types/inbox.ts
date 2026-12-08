@@ -41,6 +41,7 @@ export interface InboxWorkspaceUnread {
 }
 
 export interface InboxItem {
+  failure_diagnostic_summary?: import("../task-failure/types").FailureDiagnosticSummary | null;
   id: string;
   workspace_id: string;
   recipient_type: "member" | "agent";

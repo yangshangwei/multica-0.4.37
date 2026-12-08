@@ -1,0 +1,25 @@
+import { fireEvent, screen, waitFor, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vitest";
+import { renderWithI18n } from "../../test/i18n";
+import { FailureDetails } from "./failure-details";
+const state = vi.hoisted(() => ({ owner: "viewer", push: vi.fn(), memberRole: "member" }));
+vi.mock("@multica/core/task-failure", async (original) => ({ ...await original<typeof import("@multica/core/task-failure")>(), useFailureDiagnostic: () => ({ data: { task_id: "task", status: "failed", diagnostic: null, task: { id: "task", agent_id: "agent" } } }) }));
+vi.mock("@multica/core/auth", () => ({ useAuthStore: (select: (state: { user: { id: string } }) => unknown) => select({ user: { id: "viewer" } }) }));
+vi.mock("@multica/core/paths", () => ({ useCurrentWorkspace: () => ({ id: "ws" }), useWorkspacePaths: () => ({ agentDetail: (id: string) => `/ws/agents/${id}` }) }));
+vi.mock("../../navigation", () => ({ useNavigation: () => ({ push: state.push }) }));
+vi.mock("@multica/core/api", async (original) => ({ ...await original<typeof import("@multica/core/api")>(), api: { getAgent: async () => ({ id: "agent", owner_id: state.owner }), listMembers: async () => [{ user_id: "viewer", role: state.memberRole }] } }));
+vi.mock("../task-transcript/transcript-button", () => ({ TranscriptButton: () => null }));
+afterEach(cleanup);
+it("uses the real permission hook for owner navigation and hides it after ownership is revoked", async () => {
+  state.owner = "viewer";
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderWithI18n(<QueryClientProvider client={client}><FailureDetails taskId="task" /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Diagnostic details" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open agent details" }));
+  expect(state.push).toHaveBeenCalledWith("/ws/agents/agent");
+  state.owner = "someone-else";
+  await client.invalidateQueries({ queryKey: ["workspaces", "ws", "agents"] });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Open agent details" })).toBeNull());
+  client.clear();
+});

@@ -59,7 +59,7 @@ func (s *TaskService) FailClaimedTask(ctx context.Context, task db.AgentTaskQueu
 	if s.TxStarter == nil {
 		return nil, errors.New("claim rejection requires a transaction")
 	}
-	return s.failTask(ctx, task.ID, errorMessage, "", "", "", failureReason, false, "", "", &task)
+	return s.failTask(ctx, task.ID, errorMessage, "", "", "", failureReason, false, "", "", nil, &task)
 }
 
 // CancelTaskInTx preserves the shared chat-session -> task order and existing

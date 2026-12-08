@@ -16,27 +16,28 @@ import (
 )
 
 type InboxItemResponse struct {
-	ID             string          `json:"id"`
-	WorkspaceID    string          `json:"workspace_id"`
-	RecipientType  string          `json:"recipient_type"`
-	RecipientID    string          `json:"recipient_id"`
-	Type           string          `json:"type"`
-	Severity       string          `json:"severity"`
-	IssueID        *string         `json:"issue_id"`
-	Title          string          `json:"title"`
-	Body           *string         `json:"body"`
-	Read           bool            `json:"read"`
-	Archived       bool            `json:"archived"`
-	CreatedAt      string          `json:"created_at"`
-	IssueStatus    *string         `json:"issue_status"`
-	IssuePriority  *string         `json:"issue_priority"`
-	ActorType      *string         `json:"actor_type"`
-	ActorID        *string         `json:"actor_id"`
-	Details        json.RawMessage `json:"details"`
-	SnoozedUntil   *string         `json:"snoozed_until"`
-	SnoozeRevision int64           `json:"snooze_revision"`
-	RemindedAt     *string         `json:"reminded_at"`
-	ReminderReason *string         `json:"reminder_reason"`
+	FailureDiagnosticSummary *protocol.FailureDiagnosticSummary `json:"failure_diagnostic_summary,omitempty"`
+	ID                       string                             `json:"id"`
+	WorkspaceID              string                             `json:"workspace_id"`
+	RecipientType            string                             `json:"recipient_type"`
+	RecipientID              string                             `json:"recipient_id"`
+	Type                     string                             `json:"type"`
+	Severity                 string                             `json:"severity"`
+	IssueID                  *string                            `json:"issue_id"`
+	Title                    string                             `json:"title"`
+	Body                     *string                            `json:"body"`
+	Read                     bool                               `json:"read"`
+	Archived                 bool                               `json:"archived"`
+	CreatedAt                string                             `json:"created_at"`
+	IssueStatus              *string                            `json:"issue_status"`
+	IssuePriority            *string                            `json:"issue_priority"`
+	ActorType                *string                            `json:"actor_type"`
+	ActorID                  *string                            `json:"actor_id"`
+	Details                  json.RawMessage                    `json:"details"`
+	SnoozedUntil             *string                            `json:"snoozed_until"`
+	SnoozeRevision           int64                              `json:"snooze_revision"`
+	RemindedAt               *string                            `json:"reminded_at"`
+	ReminderReason           *string                            `json:"reminder_reason"`
 }
 
 func inboxToResponse(i db.InboxItem) InboxItemResponse {
@@ -200,6 +201,9 @@ func (h *Handler) ListInbox(w http.ResponseWriter, r *http.Request) {
 		resp[i] = inboxRowToResponse(item)
 	}
 
+	if !h.hydrateInboxDiagnostics(w, r, resp) {
+		return
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -238,6 +242,9 @@ func (h *Handler) ListArchivedInbox(w http.ResponseWriter, r *http.Request) {
 		resp[i] = archivedInboxRowToResponse(item)
 	}
 
+	if !h.hydrateInboxDiagnostics(w, r, resp) {
+		return
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 

@@ -1,3 +1,5 @@
+import { OptionalFailureDiagnosticSchema } from "../task-failure/schema";
+import type { FailureDiagnosticResponse } from "../task-failure/types";
 import { hasBatchIssueMutation, isBatchUpdateComplete, parseBatchUpdateOutcome, validBatchCompletionOptions } from "./issue-batch-update";
 import { parseIteration, IterationCapabilitiesSchema, IterationSettingsSchema, IterationListSchema, IterationDetailSchema, IterationIssuesSchema, IterationEventsSchema, IterationPreviewSchema, IterationWriteResultSchema, type IterationCreateInput, type IterationDraft, type IterationWriteInput } from "./iteration-schemas";
 import { z } from "zod";
@@ -4795,6 +4797,21 @@ export class ApiClient {
 
   async getActiveTasksForIssue(issueId: string): Promise<{ tasks: AgentTask[] }> {
     return this.fetch(`/api/issues/${issueId}/active-task`);
+  }
+
+  async getFailureDiagnostic(taskId: string, workspaceId: string, signal?: AbortSignal): Promise<FailureDiagnosticResponse> {
+    const session = this.getSessionScope();
+    const authEpoch = this.authEpoch;
+    const raw = await this.fetch<unknown>(`/api/tasks/${encodeURIComponent(taskId)}/failure-diagnostic`, { ...workspaceRequestInit({ workspaceId, signal }), cache: "no-store" });
+    if (session !== this.getSessionScope() || authEpoch !== this.authEpoch) throw new DOMException("Diagnostic request superseded", "AbortError");
+    const schema = z.object({
+      task_id: z.string(), status: z.string(), failure_reason: z.string().nullish(),
+      completed_at: z.string().nullish(), diagnostic: OptionalFailureDiagnosticSchema.transform((value) => value ?? null),
+      task: AgentTaskSchema,
+    });
+    const result = parseWithFallback<FailureDiagnosticResponse | null>(raw, schema, null, { endpoint: "GET /api/tasks/:id/failure-diagnostic", redact: true });
+    if (!result || result.task_id !== taskId || result.task.id !== taskId) throw new Error("Invalid failure diagnostic response");
+    return result;
   }
 
   async listTaskMessages(taskId: string): Promise<TaskMessagePayload[]> {
