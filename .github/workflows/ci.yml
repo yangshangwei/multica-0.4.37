@@ -580,7 +580,17 @@ jobs:
 
       - name: Run migrations
         if: ${{ needs.changes.outputs.backend == 'true' }}
-        run: cd server && go run ./cmd/migrate up
+        run: |
+          cd server && go run ./cmd/migrate up
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER SYSTEM SET autovacuum = off;
+          SELECT pg_reload_conf();
+          SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE backend_type = 'autovacuum worker';
+          ALTER TABLE github_pull_request SET (autovacuum_enabled = false);
+          ALTER TABLE issue_pull_request SET (autovacuum_enabled = false);
+          ALTER TABLE issue_vcs_pull_request SET (autovacuum_enabled = false);
+          ALTER TABLE vcs_pull_request SET (autovacuum_enabled = false);
+          SQL
 
       - name: Verify Go test wrapper
         if: ${{ needs.changes.outputs.backend == 'true' }}
