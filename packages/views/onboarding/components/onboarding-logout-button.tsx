@@ -9,12 +9,11 @@ import { useT } from "../../i18n";
 /**
  * Account-switch escape hatch shared by every onboarding step.
  *
- * `fixed` only for the welcome screen, which has no rail to sit in. Every
- * other step passes `inline` so it rides the foot of the progress rail:
- * pinning it to the window corner put it outside the measure and above Back,
- * which read as a second header row.
+ * Onboarding passes `inline` so it sits in the welcome header or at the foot
+ * of the progress rail. Fixed positioning would overlap the welcome controls
+ * and place it outside the measure on later steps.
  *
- * Inline means "on the rail". The rail scopes `.dark` to its own panel, so the
+ * The rail scopes `.dark` to its own panel, so the
  * ordinary muted/foreground tokens already resolve against a dark surface
  * there — no inverted utilities needed. An earlier version hand-mixed
  * `text-background/60` here and rendered as near-invisible grey on black.
@@ -22,7 +21,7 @@ import { useT } from "../../i18n";
 export function OnboardingLogoutButton({
   inline = false,
 }: {
-  /** Render in normal flow (at the foot of the rail) instead of pinned. */
+  /** Render in normal flow (welcome header or progress rail) instead of pinned. */
   inline?: boolean;
 } = {}) {
   const { t } = useT("onboarding");

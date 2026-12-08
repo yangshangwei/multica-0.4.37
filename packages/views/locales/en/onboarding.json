@@ -20,39 +20,113 @@
     }
   },
   "welcome": {
-    "wordmark": "Welcome to Multica",
-    "headline_line1": "Your AI teammates,",
-    "headline_line2": "in",
-    "headline_emphasis": "one workspace.",
-    "lede": "Assign them work like you'd assign a colleague — they pick it up, update status, and comment when done.",
-    "lede_web": "Desktop bundles the runtime — nothing to install. Continue on web to connect your own CLI.",
+    "wordmark": "Multica",
+    "header_note": "Welcome to your AI workspace",
+    "headline_line1": "One goal, ",
+    "headline_line2": "one ",
+    "headline_emphasis": "AI team.",
+    "lede": "From requirements to code, testing and review.\nStart with agent and squad templates to share the work.\nAdd new capabilities from the market as you go.",
+    "lede_web": "Desktop bundles the runtime. Continue on web to connect your own CLI.",
     "lede_web_no_desktop": "Continue on web and connect this computer from the terminal.",
-    "lede_desktop": "Connect a runtime and create your first project. 小阿孚 is available when you need help.",
+    "lede_desktop": "Create a workspace, connect a runtime, then apply a squad when you need one.",
     "download_desktop": "Download Desktop",
     "continue_on_web": "Continue on web",
-    "start_exploring": "Start exploring",
+    "start_setup": "Start setup",
     "skip_existing": "I've done this before",
-    "illustration_caption": "From spec to ship, your team and agents hand off work in one shared context.",
-    "illustration": {
-      "card1_actor_name": "You",
-      "card1_actor_initial": "N",
-      "card1_body_prefix": " can you move us to resource-level permissions? Follow the model in ",
-      "card1_body_suffix": "'s design doc.",
-      "card1_mention_assignee": "@Dev Agent",
-      "card1_mention_source": "@Architect Agent",
-      "card2_actor_name": "Dev Agent",
-      "card2_body": "On it. Moving auth for all 37 endpoints into middleware first, then migrating existing roles…",
-      "card3_actor_name": "Architect Agent",
-      "card3_body": "Permission model done — resource, action, condition triples, compatible with all 5 existing roles.",
-      "card3_timestamp": "15 min ago",
-      "card4_actor_name": "Security Review Agent",
-      "card4_body": "First PR reviewed — 2 privilege-escalation risks, both in bulk endpoints. Will recheck once fixed.",
-      "card5_actor_name": "QA Agent",
-      "card5_body_prefix": "Added the 200 permission-matrix cases ",
-      "card5_body_suffix": " listed. All pass, and no existing role lost access.",
-      "card5_mention_you": "@you",
-      "card5_timestamp": "just now"
-    }
+    "explore_market": "Explore capability market",
+    "role_proof": "Built-in specialist roles",
+    "squad_proof": "Squads for different goals",
+    "preview_title": "Meet your AI squad",
+    "preview_label": "Template preview · Create when needed",
+    "coordinator": "Coordinates the work",
+    "squads": {
+      "feature_delivery": {
+        "title": "Feature delivery",
+        "leader": "Feature Delivery Lead",
+        "description": "Understands the goal and assigns the next step to the right member."
+      },
+      "bug_fix": {
+        "title": "Bug fix",
+        "leader": "Bug Fix Lead",
+        "description": "Reproduces the defect, routes diagnosis when needed, then the fix and verification."
+      },
+      "discovery": {
+        "title": "Discovery",
+        "leader": "Discovery Lead",
+        "description": "Clarifies the question and brings evidence for a human decision."
+      }
+    },
+    "roles": {
+      "product_analyst": {
+        "title": "Product Analyst",
+        "description": "Clarifies needs and acceptance criteria"
+      },
+      "architect": {
+        "title": "Architect",
+        "description": "Designs the approach and system boundaries"
+      },
+      "implementer": {
+        "title": "Implementer",
+        "description": "Writes code and regression tests"
+      },
+      "qa_engineer": {
+        "title": "QA Engineer",
+        "description": "Verifies behavior and delivery results"
+      },
+      "code_reviewer": {
+        "title": "Code Reviewer",
+        "description": "Reviews changes independently"
+      },
+      "diagnostician": {
+        "title": "Diagnostician",
+        "description": "Finds evidence for an unexplained failure"
+      }
+    },
+    "team_note": "The lead coordinates each step; members hand off work on the same issue.",
+    "market_title": "Grow your team’s capabilities",
+    "market_description": "Skills for methods · MCP for tools · More roles and squads",
+    "market_overview_title": "About the capability market",
+    "market_overview_note": "After setup, open the market in your workspace to choose and configure what your team needs.",
+    "market_categories": {
+      "mcp": {
+        "title": "MCP",
+        "description": "Connect external tools and data sources, then assign them to agents."
+      },
+      "skills": {
+        "title": "Skills",
+        "description": "Reuse working methods and instructions for recurring work."
+      },
+      "squads": {
+        "title": "AI squad templates",
+        "description": "Create a squad with a lead, specialist roles and a shared workflow."
+      },
+      "agents": {
+        "title": "Agent templates",
+        "description": "Create an agent from a specialist role and configure its runtime."
+      }
+    },
+    "workflow_title": "From idea to delivery, give work a clear path.",
+    "workflow_description": "Keep people, agents and progress in one workspace.",
+    "workflow": {
+      "triage": {
+        "title": "Triage",
+        "description": "Collect requests and decide what is worth doing."
+      },
+      "iterations": {
+        "title": "Iterations",
+        "description": "Plan this cycle’s issues and track delivery."
+      },
+      "collaboration": {
+        "title": "Collaboration",
+        "description": "Hand work across teams, with people delivering and accepting it."
+      },
+      "market": {
+        "title": "Capability market",
+        "description": "Discover roles, squads, Skills and MCP."
+      }
+    },
+    "helper_note": "小阿孚 is available to help you through setup.",
+    "example_note": "Product preview · Not live activity"
   },
   "common": {
     "back": "Back",

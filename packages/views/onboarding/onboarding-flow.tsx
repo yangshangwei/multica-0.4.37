@@ -328,9 +328,7 @@ function OnboardingStepFlow({
   // coherent: Skip runs the
   // runtime-skipped path (guide issue + land in the new workspace), and
   // continuing provisions Mika.
-  // Log out lives at the foot of the progress rail rather than pinned to the
-  // window corner: pinned put it outside the measure and above Back, which
-  // read as a second header row.
+  // Keep the account escape hatch in flow: the welcome header or progress rail.
   const headerTrailing = <OnboardingLogoutButton inline />;
 
   const runtimeStepBack = isNewWorkspace
@@ -351,17 +349,14 @@ function OnboardingStepFlow({
   // the flash. Hoisting the shell makes the rail actually persistent and leaves
   // only the step body swapping.
   if (step === "welcome") {
-    // Welcome has no rail, so the escape hatch stays pinned there.
     return (
-      <>
-        <OnboardingLogoutButton />
-        <StepWelcome
-          onNext={handleWelcomeNext}
-          onSkip={canSkipWelcome ? handleWelcomeSkip : undefined}
-          onCancel={isNewWorkspace ? onCancel : undefined}
-          isWeb={isWeb}
-        />
-      </>
+      <StepWelcome
+        onNext={handleWelcomeNext}
+        onSkip={canSkipWelcome ? handleWelcomeSkip : undefined}
+        onCancel={isNewWorkspace ? onCancel : undefined}
+        headerTrailing={headerTrailing}
+        isWeb={isWeb}
+      />
     );
   }
 
