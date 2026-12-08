@@ -124,7 +124,7 @@
 
 .headline {
   font-family: var(--font-serif);
-  font-size: clamp(var(--text-display), 10cqi, calc(var(--text-display) * 1.72));
+  font-size: var(--text-display);
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.3;
@@ -449,7 +449,6 @@
   .main { padding: 2rem 1.5rem 1.5rem; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .intro { padding-block: 0; }
-  .headline { font-size: clamp(var(--text-display), 11cqi, calc(var(--text-display) * 1.5)); }
   .lede { margin-top: 1.25rem; white-space: normal; }
   .actions { margin-top: 1.5rem; }
   .proof { margin-top: 1.5rem; }
