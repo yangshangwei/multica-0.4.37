@@ -40,6 +40,14 @@ const allowedDevOrigins = process.env.CORS_ALLOWED_ORIGINS
 
 const nextConfig: NextConfig = {
   ...(process.env.STANDALONE === "true" ? { output: "standalone" as const } : {}),
+  async generateBuildId() {
+    const commit = process.env.MULTICA_BUILD_COMMIT;
+    if (!commit) return null;
+    if (commit.length !== 40 || !/^[a-f0-9]{40}$/.test(commit)) {
+      throw new Error("MULTICA_BUILD_COMMIT must be a full lowercase Git commit");
+    }
+    return commit;
+  },
   transpilePackages: ["@multica/core", "@multica/ui", "@multica/views"],
   ...(allowedDevOrigins && allowedDevOrigins.length > 0
     ? { allowedDevOrigins }

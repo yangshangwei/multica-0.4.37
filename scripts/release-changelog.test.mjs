@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import test from "node:test";
 import { commit, git, gitFixture, repository, scripts } from "./changelog-test-helpers.mjs";
 
-async function fakeGitHub(t) {
+async function fakeGitHub(t, routeRepository = repository) {
   const state = { releases: [], tags: {}, assets: new Map(), requests: [], failure: null, nextID: 1 };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
@@ -23,20 +23,20 @@ async function fakeGitHub(t) {
     }
     if (state.failure?.(request, path)) return send(503, { message: "fixture outage" });
     if (request.headers.authorization !== "Bearer fixture-token") return send(401, { message: "Bad credentials" });
-    if (path === `/repos/${repository}/releases` && request.method === "GET") {
+    if (path === `/repos/${routeRepository}/releases` && request.method === "GET") {
       return send(200, Number(url.searchParams.get("page")) > 1 ? [] : state.releases);
     }
-    if (path.startsWith(`/repos/${repository}/git/ref/tags/`)) {
+    if (path.startsWith(`/repos/${routeRepository}/git/ref/tags/`)) {
       const sha = state.tags[decodeURIComponent(path.split("/").at(-1))];
       return send(sha ? 200 : 404, sha ? { object: { type: "commit", sha } } : { message: "Not found" });
     }
-    if (path === `/repos/${repository}/releases` && request.method === "POST") {
+    if (path === `/repos/${routeRepository}/releases` && request.method === "POST") {
       const release = { ...JSON.parse(bytes), id: state.nextID++, assets: [], published_at: null };
       release.upload_url = `${state.url}/uploads/${release.id}/assets{?name,label}`;
       state.releases.unshift(release);
       return send(201, release);
     }
-    const releaseMatch = new RegExp(`^/repos/${repository}/releases/(\\d+)$`).exec(path);
+    const releaseMatch = new RegExp(`^/repos/${routeRepository}/releases/(\\d+)$`).exec(path);
     if (releaseMatch && request.method === "PATCH") {
       const release = state.releases.find((item) => item.id === Number(releaseMatch[1]));
       Object.assign(release, JSON.parse(bytes));
@@ -47,12 +47,12 @@ async function fakeGitHub(t) {
     if (upload && request.method === "POST") {
       const release = state.releases.find((item) => item.id === Number(upload[1]));
       const asset = { id: state.nextID++, name: url.searchParams.get("name"), size: bytes.length };
-      asset.url = `${state.url}/repos/${repository}/releases/assets/${asset.id}`;
+      asset.url = `${state.url}/repos/${routeRepository}/releases/assets/${asset.id}`;
       release.assets.push(asset);
       state.assets.set(asset.id, bytes);
       return send(201, asset);
     }
-    const assetMatch = new RegExp(`^/repos/${repository}/releases/assets/(\\d+)$`).exec(path);
+    const assetMatch = new RegExp(`^/repos/${routeRepository}/releases/assets/(\\d+)$`).exec(path);
     if (assetMatch && request.method === "GET") return send(200, state.assets.get(Number(assetMatch[1])));
     if (assetMatch && request.method === "DELETE") {
       for (const release of state.releases) release.assets = release.assets.filter((asset) => asset.id !== Number(assetMatch[1]));
@@ -230,4 +230,54 @@ test("retrying only an older failed publication rejects its stale built history 
   await releaseCommand("publish", freshPublication, fixture.cwd, api);
   assert.equal(api.releases.find((release) => release.tag_name === "v1.0.0").make_latest, "false", "an older stable release must not regress GitHub latest even when prepared later");
   assert.equal(api.releases.find((release) => release.tag_name === "v1.0.0").draft, false);
+});
+
+
+test("renamed transport preserves historical triplet bytes and cannot redirect API requests", async (t) => {
+  const { prepareRelease, publishRelease } = await import("./release-changelog.mjs");
+  const oldName = "yangshangwei/multica-0.4.37";
+  const newName = "yangshangwei/multicaEnhanced";
+  const fixture = gitFixture(t);
+  const oldAPI = await fakeGitHub(t, oldName);
+  const newAPI = await fakeGitHub(t, newName);
+  const target = commit(fixture.cwd, "feat: retain release identity after rename");
+  git(fixture.cwd, "tag", "v0.8.0", target);
+  oldAPI.tags["v0.8.0"] = target;
+  newAPI.tags["v0.8.0"] = target;
+  const original = { ...prepareOptions(fixture, "v0.8.0", "old-name"), repository: oldName };
+  await prepareRelease(original, context(oldAPI), fixture.cwd);
+  await publishRelease({ ...publishOptions(original["output-dir"]), repository: oldName }, context(oldAPI));
+  const assetNames = ["changelog.json", "changelog.md", "changelog-metadata.json"];
+  const originalFiles = assetNames.map((name) => readFileSync(join(original["output-dir"], name)));
+  // A real rename retains release/asset IDs and bytes; only the API destination changes.
+  newAPI.releases = structuredClone(oldAPI.releases);
+  newAPI.assets = new Map(oldAPI.assets);
+  newAPI.nextID = oldAPI.nextID;
+  for (const release of newAPI.releases) release.upload_url = `${newAPI.url}/uploads/${release.id}/assets{?name,label}`;
+  const retry = { ...original, repository: newName, "output-dir": join(fixture.cwd, "renamed-retry") };
+  await prepareRelease(retry, context(newAPI), fixture.cwd);
+  for (const [index, name] of assetNames.entries()) assert.deepEqual(readFileSync(join(retry["output-dir"], name)), originalFiles[index], name);
+  const publication = { ...publishOptions(retry["output-dir"]), repository: newName };
+  await publishRelease(publication, context(newAPI));
+  assert.equal(newAPI.requests.some((request) => request.method !== "GET"), false, "exact renamed retries have no writes");
+  const next = commit(fixture.cwd, "fix: append without rewriting published history");
+  git(fixture.cwd, "tag", "v0.8.1", next);
+  newAPI.tags["v0.8.1"] = next;
+  const options = { ...prepareOptions(fixture, "v0.8.1", "renamed-new"), repository: newName };
+  const prepared = await prepareRelease(options, context(newAPI), fixture.cwd);
+  assert.equal(prepared.release.id, `fork:${oldName}:v0.8.1`);
+  const nextPublication = { ...publishOptions(options["output-dir"]), repository: newName };
+  await publishRelease(nextPublication, context(newAPI));
+  assert.ok(newAPI.requests.some((request) => request.method === "POST" && request.path === `/repos/${newName}/releases`));
+  assert.ok(newAPI.requests.every((request) => request.path.startsWith(`/repos/${newName}/`) || request.path.startsWith("/uploads/")));
+  const mutations = newAPI.requests.filter((request) => request.method !== "GET").length;
+  for (const repository of ["other/multicaEnhanced", "yangshangwei/unrelated"]) {
+    await assert.rejects(publishRelease({ ...nextPublication, repository }, context(newAPI)), /metadata|repository/);
+  }
+  const metadata = JSON.parse(readFileSync(nextPublication.metadata));
+  metadata.repository = newName;
+  writeFileSync(nextPublication.metadata, JSON.stringify(metadata));
+  await assert.rejects(publishRelease(nextPublication, context(newAPI)), /metadata|repository/);
+  assert.equal(newAPI.requests.filter((request) => request.method !== "GET").length, mutations);
+  for (const [index, asset] of oldAPI.releases[0].assets.entries()) assert.deepEqual(newAPI.assets.get(asset.id), originalFiles[index]);
 });

@@ -16,8 +16,8 @@ function step(name) {
 
 test("Windows acceptance offers an optional candidate version without changing the unique RC default", () => {
   const inputs = workflow.split("\npermissions:")[0];
-  assert.match(inputs, /      candidate_version:\n(?: {8}[^\n]*\n)* {8}type: string\n/);
-  assert.match(inputs, /      candidate_version:\n(?: {8}[^\n]*\n)* {8}default: ""\n/);
+  assert.match(inputs, / {6}candidate_version:\n(?: {8}[^\n]*\n)* {8}type: string\n/);
+  assert.match(inputs, / {6}candidate_version:\n(?: {8}[^\n]*\n)* {8}default: ""\n/);
   assert.match(acceptance, /MULTICA_DESKTOP_VERSION: \$\{\{ inputs\.candidate_version \|\| format\('0\.5\.3-rc\.\{0\}\.\{1\}', github\.run_number, github\.run_attempt\) \}\}/);
 });
 
@@ -55,7 +55,7 @@ test("Windows acceptance validates and normalizes the environment value before p
 
 test("packaging, installed lifecycle and updater acceptance use the same validated version", () => {
   assert.match(step("Package Windows x64 candidate"), /node scripts\/package\.mjs --win --x64 --publish never/);
-  assert.doesNotMatch(step("Package Windows x64 candidate"), /env:/);
+  assert.doesNotMatch(step("Package Windows x64 candidate"), /^\s*env:/m);
   const lifecycle = step("Accept Windows installer lifecycle");
   assert.match(lifecycle, /\$version = \$env:MULTICA_DESKTOP_VERSION/);
   assert.match(lifecycle, /-ExpectedVersion \$version/);
@@ -65,7 +65,7 @@ test("packaging, installed lifecycle and updater acceptance use the same validat
 
 test("stable business upgrade is opt-in and shares the verified baseline with the updater", () => {
   const inputs = workflow.split("\npermissions:")[0];
-  assert.match(inputs, /      windows_business_use_previous_release:\n(?: {8}[^\n]*\n)* {8}type: boolean\n {8}default: false\n/);
+  assert.match(inputs, / {6}windows_business_use_previous_release:\n(?: {8}[^\n]*\n)* {8}type: boolean\n {8}default: false\n/);
   const historical = step("Download feature-capable acceptance baseline");
   const stable = step("Download and verify previous Windows installer");
   assert.match(historical, /if: inputs\.windows_business_acceptance == true && inputs\.windows_business_use_previous_release != true/);

@@ -118,7 +118,14 @@ jobs:
               - 'scripts/go-test-database-preconditions.test.mjs'
               - 'scripts/changelog-workflow.test.mjs'
               - 'scripts/changelog-test-helpers.mjs'
+              - 'scripts/release-images.mjs'
+              - 'scripts/release-images.test.mjs'
+              - 'scripts/release-image-test-helpers.mjs'
+              - 'scripts/release-registry.mjs'
+              - 'scripts/release-registry.test.mjs'
               - '.github/workflows/release.yml'
+              - '.github/workflows/release-image-qualification.yml'
+              - '.github/workflows/release-image-rehearsal.yml'
               - 'scripts/check-collaboration-native-tests.mjs'
               - 'scripts/check-collaboration-native-tests.test.mjs'
               # makefile-build.test.sh asserts how `make build` names its
@@ -549,7 +556,7 @@ jobs:
 
       - name: Verify release and database test preconditions
         if: ${{ needs.changes.outputs.backend == 'true' }}
-        run: bash scripts/go-test-with-agent-cli-guard.sh -- node --test scripts/changelog-workflow.test.mjs scripts/go-test-database-preconditions.test.mjs
+        run: bash scripts/go-test-with-agent-cli-guard.sh -- node --test scripts/changelog-workflow.test.mjs scripts/go-test-database-preconditions.test.mjs scripts/release-images.test.mjs scripts/release-registry.test.mjs
 
       - name: Setup Helm
         if: ${{ needs.changes.outputs.backend == 'true' }}

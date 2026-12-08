@@ -20,3 +20,5 @@ services:
       dockerfile: Dockerfile.web
       args:
         NEXT_PUBLIC_APP_VERSION: ${VERSION:-dev}
+        MULTICA_BUILD_COMMIT: ${MULTICA_BUILD_COMMIT:-}
+        CHANGELOG_ARTIFACT_PATH: ${CHANGELOG_ARTIFACT_PATH:-server/internal/changelog/content/changelog.json}

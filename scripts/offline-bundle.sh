@@ -7,10 +7,8 @@
 # the backend image build runs `go mod download` and the web image build runs
 # `pnpm install`, both of which need upstream package registries.
 #
-# Deliberately builds from the current checkout rather than pulling the
-# published GHCR images: an offline site is usually offline because it runs a
-# build the public images do not have (intranet device auth, for one), and
-# pulling `:latest` would ship something else than the checkout under review.
+# By default build the current checkout. Release qualification can instead
+# consume three immutable prebuilt digests and verify their actual contents.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +19,9 @@ BUILD_OVERLAY="docker-compose.selfhost.build.yml"
 
 OUT_DIR="dist/offline"
 DRY_RUN=0
+PREBUILT_ARGS=()
+EXPLICIT_CHANGELOG=0
+EXPLICIT_VERSION="${VERSION:-}"
 CHANGELOG_INPUT="${CHANGELOG_ARTIFACT:-server/internal/changelog/content/changelog.json}"
 # Defaults to the architecture the overwhelming majority of servers run, NOT to
 # the build host. Getting this wrong is the worst failure this script can
@@ -39,6 +40,11 @@ Usage: scripts/offline-bundle.sh [--output DIR] [--platform PLAT] [--changelog J
                    Use linux/arm64 for an ARM server. Building for an
                    architecture other than the host's runs under emulation
                    and is slow.
+  --backend-image REF  Prebuilt backend immutable digest (requires all three refs)
+  --web-image REF      Prebuilt Web immutable digest
+  --database-image REF Prebuilt database immutable digest
+                       Prebuilt mode requires explicit VERSION, full COMMIT,
+                       --changelog, linux/amd64, Docker Buildx and Go build-info reader.
   --dry-run        Print the plan and stage nothing. Touches no images.
   --changelog JSON Cumulative feed to embed and distribute (default: embedded
                    seed, or CHANGELOG_ARTIFACT). Local previews stay unreleased.
@@ -64,6 +70,12 @@ while [ $# -gt 0 ]; do
     --changelog)
       [ $# -ge 2 ] || { echo "--changelog needs a JSON file" >&2; exit 1; }
       CHANGELOG_INPUT="$2"
+      EXPLICIT_CHANGELOG=1
+      shift 2
+      ;;
+    --backend-image|--web-image|--database-image)
+      [ $# -ge 2 ] || { echo "$1 needs an immutable digest" >&2; exit 1; }
+      PREBUILT_ARGS+=("$1" "$2")
       shift 2
       ;;
     -h|--help)
@@ -77,6 +89,12 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+if [ "${#PREBUILT_ARGS[@]}" -gt 0 ]; then
+  [ -n "$EXPLICIT_VERSION" ] && [ "$EXPLICIT_CHANGELOG" = 1 ] || { echo "Prebuilt mode requires explicit VERSION and --changelog" >&2; exit 1; }
+  node scripts/release-images.mjs validate-inputs --version "$EXPLICIT_VERSION" --commit "${COMMIT:-}" \
+    --platform "$PLATFORM" --changelog "$CHANGELOG_INPUT" "${PREBUILT_ARGS[@]}"
+fi
 
 # Env overrides first: a checkout that is not a git working tree (an exported
 # tarball, a vendored copy) otherwise stamps "dev/unknown" into the manifest,
@@ -122,13 +140,13 @@ host_platform() {
 
 echo "==> Air-gapped bundle plan"
 echo "    platform      : $PLATFORM"
-echo "    backend image : $BACKEND_IMAGE (built from this checkout)"
-echo "    web image     : $WEB_IMAGE (built from this checkout)"
-echo "    database image: $DB_IMAGE (pulled)"
+echo "    backend image : $BACKEND_IMAGE"
+echo "    web image     : $WEB_IMAGE"
+echo "    database image: $DB_IMAGE"
 echo "    output        : $OUT_DIR"
 echo "    changelog     : $CHANGELOG_INPUT"
 
-if [ "$PLATFORM" != "$(host_platform)" ]; then
+if [ "${#PREBUILT_ARGS[@]}" -eq 0 ] && [ "$PLATFORM" != "$(host_platform)" ]; then
   echo ""
   echo "    NOTE: $PLATFORM is not this machine's architecture, so both image"
   echo "    builds run under emulation. Expect this to take a long time (the"
@@ -141,7 +159,7 @@ if [ "$DRY_RUN" = "1" ]; then
   exit 0
 fi
 
-COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+COMMIT="${COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 mkdir -p "$OUT_DIR"
@@ -177,16 +195,24 @@ chmod 0755 "$OUT_DIR/initialize-platform-admin.sh"
 # in its own .env — so feed the interpolation a placeholder. It reaches no image:
 # JWT_SECRET is a runtime environment variable of the backend service, not a
 # build arg.
-echo "==> Building images for $PLATFORM from the current checkout..."
-VERSION="$VERSION" COMMIT="$COMMIT" DATE="$DATE" DOCKER_DEFAULT_PLATFORM="$PLATFORM" \
-  CHANGELOG_ARTIFACT_PATH="$CHANGELOG_ARTIFACT_PATH" \
-  JWT_SECRET="${JWT_SECRET:-build-time-placeholder-not-shipped}" \
-  docker compose -f "$COMPOSE_FILE" -f "$BUILD_OVERLAY" build
-
-# --platform matters here too: the database image is multi-arch, and `docker
-# pull` without it would fetch the build host's architecture.
-echo "==> Pulling $DB_IMAGE for $PLATFORM..."
-docker pull --platform "$PLATFORM" "$DB_IMAGE"
+if [ "${#PREBUILT_ARGS[@]}" -gt 0 ]; then
+  echo "==> Verifying and loading immutable prebuilt images..."
+  node scripts/release-images.mjs bundle --version "$VERSION" --commit "$COMMIT" \
+    --platform "$PLATFORM" --changelog "$CHANGELOG_BUILD_DIR/changelog.json" \
+    --output "$OUT_DIR/image-provenance.json" "${PREBUILT_ARGS[@]}"
+else
+  echo "==> Building images for $PLATFORM from the current checkout..."
+  # Exported source archives may retain the legacy short/unknown COMMIT stamp.
+  # Only a full Git identity opts local Web builds into deterministic BUILD_ID.
+  WEB_BUILD_COMMIT=""
+  if [[ "$COMMIT" =~ ^[a-f0-9]{40}$ ]]; then WEB_BUILD_COMMIT="$COMMIT"; fi
+  VERSION="$VERSION" COMMIT="$COMMIT" MULTICA_BUILD_COMMIT="$WEB_BUILD_COMMIT" DATE="$DATE" DOCKER_DEFAULT_PLATFORM="$PLATFORM" \
+    CHANGELOG_ARTIFACT_PATH="$CHANGELOG_ARTIFACT_PATH" \
+    JWT_SECRET="${JWT_SECRET:-build-time-placeholder-not-shipped}" \
+    docker compose -f "$COMPOSE_FILE" -f "$BUILD_OVERLAY" build
+  echo "==> Pulling $DB_IMAGE for $PLATFORM..."
+  docker pull --platform "$PLATFORM" "$DB_IMAGE"
+fi
 
 # --platform is what keeps the archive to one architecture. Without it, `docker
 # save` writes every platform the local store happens to hold for a tag — the
