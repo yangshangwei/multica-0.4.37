@@ -185,3 +185,54 @@ test("rejects malformed, oversized, duplicate and foreign-fork histories before 
   writeFileSync(fixture.history, " ".repeat(2 * 1024 * 1024 + 1));
   fail(generate(fixture, { ref: target }), /size|large|MiB/);
 });
+
+const historicalRepository = "yangshangwei/multica-0.4.37";
+const renamedRepository = "yangshangwei/multicaEnhanced";
+
+test("renamed repository keeps the original artifact namespace and byte-identical retries", (t) => {
+  const fixture = gitFixture(t);
+  const first = commit(fixture.cwd, "feat: preserve installed changelog identities");
+  const original = generate(fixture, { repository: historicalRepository, ref: first, version: "v0.8.0", status: "published" });
+  const originalFeed = pass(original);
+  const originalBytes = original.bytes();
+  const originalNotes = original.notes();
+  writeFileSync(fixture.history, originalBytes);
+  const retry = generate(fixture, { repository: renamedRepository, ref: first, version: "v0.8.0", status: "published", base: null });
+  assert.deepEqual(pass(retry), originalFeed);
+  assert.equal(retry.bytes(), originalBytes);
+  assert.equal(retry.notes(), originalNotes);
+  const next = commit(fixture.cwd, "fix: retain earlier release content");
+  const appended = generate(fixture, { repository: renamedRepository, ref: next, version: "v0.8.1", status: "published", base: null });
+  const feed = pass(appended);
+  assert.deepEqual(feed.releases.find((entry) => entry.version === "v0.8.0"), originalFeed.releases[0]);
+  const entry = feed.releases.find((release) => release.version === "v0.8.1");
+  assert.equal(entry.id, `fork:${historicalRepository}:v0.8.1`);
+  assert.equal(entry.base_commit, first);
+  assert.doesNotMatch(appended.bytes() + appended.notes(), /multicaEnhanced/);
+  for (const repository of ["other/multicaEnhanced", "yangshangwei/unrelated", renamedRepository.toLowerCase()]) {
+    fail(generate(fixture, { repository, ref: next }), /repository/);
+  }
+});
+
+test("renamed preview replaces its historical identity while mixed alias feeds remain invalid", (t) => {
+  const fixture = gitFixture(t);
+  const first = commit(fixture.cwd, "feat: preview");
+  const original = generate(fixture, { repository: historicalRepository, ref: first });
+  pass(original);
+  writeFileSync(fixture.history, original.bytes());
+  const next = commit(fixture.cwd, "fix: replace preview");
+  const replaced = generate(fixture, { repository: renamedRepository, ref: next });
+  const feed = pass(replaced);
+  assert.equal(feed.releases.filter((entry) => entry.source === "fork").length, 1);
+  const preview = feed.releases.find((entry) => entry.source === "fork");
+  assert.equal(preview.id, `fork:${historicalRepository}:unreleased`);
+  const originalHistory = readFileSync(fixture.history);
+  for (const releases of [
+    [...feed.releases, { ...preview, id: `fork:${renamedRepository}:unreleased` }],
+    [{ ...preview, id: `fork:${renamedRepository}:unreleased` }],
+  ]) {
+    writeFileSync(fixture.history, JSON.stringify({ ...feed, releases }));
+    fail(generate(fixture, { repository: renamedRepository, ref: next }), /repository/);
+  }
+  writeFileSync(fixture.history, originalHistory);
+});

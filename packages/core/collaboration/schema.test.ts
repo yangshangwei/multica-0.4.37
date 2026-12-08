@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSchemaLogger } from "../api/schema";
 import { CommentSchema, IssueSchema } from "../api/schemas";
 import { noopLogger } from "../logger";
-import { parseCollaborationIssue, parseCollaborationOperation, parseCollaborationWorkbench } from "./schema";
+import { CollaborationIssueSchema, parseCollaborationIssue, parseCollaborationOperation, parseCollaborationWorkbench } from "./schema";
 import { collaborationIssueFixture } from "./test-fixtures";
 
 const id = "00000000-0000-4000-8000-000000000001";
@@ -13,6 +13,43 @@ const invalidVersions = ["0", "01", "1.1", "1e3", "-1", "+1", "1\n", "1\r", " 1"
 afterEach(() => setSchemaLogger(noopLogger));
 
 describe("collaboration response boundary", () => {
+  it.each([
+    { name: "omitted", fields: {} },
+    { name: "undefined", fields: { execution: undefined } },
+    { name: "null", fields: { execution: null } },
+    { name: "hostile historical object", fields: { execution: { execution_gate: { enabled: true }, control_ai: true, token: "PRIVATE_EXECUTION_SENTINEL" } } },
+    { name: "array", fields: { execution: ["PRIVATE_EXECUTION_SENTINEL"] } },
+    { name: "string", fields: { execution: "PRIVATE_EXECUTION_SENTINEL" } },
+    { name: "number", fields: { execution: 1 } },
+    { name: "boolean", fields: { execution: true } },
+  ])("normalizes $name retired execution without granting authority", ({ fields }) => {
+    const input = { ...valid, ...fields, capabilities: { ...valid.capabilities, change_ai_policy: true } };
+    const result = CollaborationIssueSchema.parse(input);
+    expect(result).toMatchObject({
+      id: valid.id,
+      execution: null,
+      capabilities: { read: true, comment: true, control_ai: false, submit_command: false, change_ai_policy: false },
+    });
+    expect(JSON.stringify(result)).not.toContain("PRIVATE_EXECUTION_SENTINEL");
+
+    const legacy = CollaborationIssueSchema.parse({ ...input, human_delivery_version: undefined });
+    expect(legacy.execution).toBeNull();
+    for (const [capability, allowed] of Object.entries(legacy.capabilities)) {
+      expect(allowed).toBe(["read", "reference"].includes(capability));
+    }
+  });
+
+  it.each([
+    { name: "identity", fields: { id: "not-an-id" }, path: ["id"] },
+    { name: "read authority", fields: { capabilities: { ...valid.capabilities, read: "true" } }, path: ["capabilities", "read"] },
+  ])("rejects malformed $name while ignoring retired execution", ({ fields, path }) => {
+    const result = CollaborationIssueSchema.safeParse({
+      ...valid, ...fields, execution: { execution_gate: { enabled: true }, read: true },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.map((issue) => issue.path)).toEqual([path]);
+  });
+
   it("keeps optional realtime snapshots exact and rejects malformed present snapshots", () => {
     expect(parseCollaborationIssue(valid)).not.toBeNull();
     for (const eventSeq of ["0", "9007199254740993", "9223372036854775807"]) {

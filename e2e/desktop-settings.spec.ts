@@ -82,8 +82,8 @@ test("desktop Help selects Updates by keyboard and grouped settings show the sto
     await page.reload({ waitUntil: "domcontentloaded" });
 
     const { account, menu } = await openHelpMenu(page, { keyboard: true, timeout: 45_000 });
-    await expect(menu.getByRole("menuitem", { name: "使用文档", exact: true })).toBeFocused();
-    for (const name of ["变更说明", "意见反馈", "桌面端版本 0.4.40-test"]) {
+    await expect(menu.getByRole("menuitem", { name: "当前页面介绍", exact: true })).toBeFocused();
+    for (const name of ["使用文档", "变更说明", "意见反馈", "桌面端版本 0.4.40-test"]) {
       await page.keyboard.press("ArrowDown");
       await expect(menu.getByRole("menuitem", { name, exact: true })).toBeFocused();
     }

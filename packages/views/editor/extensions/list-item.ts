@@ -149,7 +149,7 @@ export const PatchedTaskItem = TaskItem.extend({
       ...(this.parent?.() ?? []),
       new InputRule({
         find: /^\[([ xX])?\]\s$/,
-        handler: ({ state, range, match, chain }) => {
+        handler: ({ state, range, match, chain, commands }) => {
           // Only when the checkbox token is the whole content of a list item.
           // Plain-paragraph typing is handled by the inherited rule above; the
           // anchored regex guarantees there is no other text before it. When
@@ -157,13 +157,22 @@ export const PatchedTaskItem = TaskItem.extend({
           // the rule is a no-op and ProseMirror falls through.
           if (state.selection.$from.node(-1)?.type.name === "listItem") {
             const checked = (match[1] ?? "").toLowerCase() === "x";
-            chain()
-              .deleteRange(range)
-              .liftListItem("listItem")
-              .toggleList("taskList", "taskItem")
+            // Lift the paragraph into the list's parent without promoting a
+            // nested item into an outer list. Map the marker after this edit.
+            if (!commands.lift("listItem")) return null;
+            const mappedRange = {
+              from: state.tr.mapping.map(range.from),
+              to: state.tr.mapping.map(range.to),
+            };
+            // Wrap explicitly: toggleList would also convert ancestor lists.
+            // Returning null discards the rule transaction if wrapping fails.
+            return chain()
+              .deleteRange(mappedRange)
+              .wrapInList("taskList")
               .updateAttributes("taskItem", { checked })
-              .run();
+              .run() ? undefined : null;
           }
+          return undefined;
         },
       }),
     ];

@@ -23,7 +23,7 @@ func TestChatOriginHookBackfillsOnlyFirstPartySessionsInShortPages(t *testing.T)
 	if err != nil {
 		t.Fatalf("connect to Postgres: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	schema := "channel_route_generation_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	quotedSchema := pgx.Identifier{schema}.Sanitize()
@@ -31,7 +31,9 @@ func TestChatOriginHookBackfillsOnlyFirstPartySessionsInShortPages(t *testing.T)
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
+		if _, err := pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE"); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	})
 
 	conn, err := pool.Acquire(ctx)
@@ -175,7 +177,9 @@ func TestChannelTaskDeliveryBackfillSnapshotsOnlyTasksWithLiveRoutingData(t *tes
 				t.Fatalf("create schema: %v", err)
 			}
 			t.Cleanup(func() {
-				_, _ = pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
+				if _, err := pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE"); err != nil {
+					t.Errorf("drop fixture schema: %v", err)
+				}
 			})
 
 			conn, err := pool.Acquire(ctx)
@@ -281,7 +285,7 @@ func TestChannelTaskDeliveryPrimaryKeyReusesConcurrentIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect to Postgres: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	schema := "channel_delivery_pkey_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	quotedSchema := pgx.Identifier{schema}.Sanitize()
@@ -289,7 +293,9 @@ func TestChannelTaskDeliveryPrimaryKeyReusesConcurrentIndex(t *testing.T) {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
+		if _, err := pool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE"); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	})
 
 	conn, err := pool.Acquire(ctx)

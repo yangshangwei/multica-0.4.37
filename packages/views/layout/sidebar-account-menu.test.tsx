@@ -70,7 +70,8 @@ describe("C account menu", () => {
   it("offers the clickable identity and six rows in order with account-safe destinations", async () => {
     renderWithI18n(shell({ workspace: null }));
     await userEvent.click(screen.getByRole("button", { name: "Alex" }));
-    const root = screen.getByRole("menu");
+    // Base UI opens pointer-triggered menus on the next animation frame.
+    const root = await screen.findByRole("menu");
     expect(within(root).getAllByRole("menuitem").map((node) => node.getAttribute("aria-label") || node.textContent)).toEqual([
       "Edit profile", "Sidebar settings", "Preferences", "Shortcuts", "Help and feedback", "Log out",
     ]);

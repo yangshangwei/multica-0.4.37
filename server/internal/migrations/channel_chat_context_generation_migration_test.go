@@ -25,7 +25,7 @@ func TestChannelChatContextGenerationMigrationsUpDownAndLegacyRows(t *testing.T)
 	if err != nil {
 		t.Fatalf("connect to Postgres: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
@@ -34,7 +34,9 @@ func TestChannelChatContextGenerationMigrationsUpDownAndLegacyRows(t *testing.T)
 	defer conn.Release()
 
 	cleanup := func() {
-		_, _ = pool.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+channelContextMigrationTestSchema+" CASCADE")
+		if _, err := pool.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+channelContextMigrationTestSchema+" CASCADE"); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	}
 	cleanup()
 	t.Cleanup(cleanup)

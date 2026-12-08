@@ -10,6 +10,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
  * execution document is synthetic. No daemon or model runs in this fixture. */
 export async function prepareHandoffKnowledgeHistory(client: TestApiClient, db: pg.Client, scope: {
   workspaceId: string; actorId: string; runtimeId: string; agentId: string; marker: string;
+  historyKind?: "superseded" | "expiring";
 }) {
   const source = await client.requestJSON<CollaborationIssue>("/api/collaboration/issues", { method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: {
     source_workspace_id: scope.workspaceId, handler_user_id: scope.actorId, title: `History source ${scope.marker}`, description: "Controlled historical projection fixture.", attachment_ids: [],
@@ -17,12 +18,18 @@ export async function prepareHandoffKnowledgeHistory(client: TestApiClient, db: 
   const sourceRoot = `/api/collaboration/issues/${source.id}`;
   const sourceText = `Historical source material ${scope.marker}`;
   await client.requestJSON(`${sourceRoot}/memory`, { method: "PUT", headers: { "Idempotency-Key": randomUUID() }, body: { expected_version: "0", content: sourceText } });
-  async function propose(summary: string, supersedes: string | null) {
+  const issue = await client.createIssue(`Controlled knowledge record ${scope.marker}`, { status: "backlog", parent_issue_id: source.id });
+  // Start the short lease only after unrelated resource setup has completed.
+  // Never update immutable expiry columns to force this boundary.
+  const expiresAt = scope.historyKind === "expiring"
+    ? new Date((await db.query<{ expiry: Date }>("SELECT clock_timestamp() + interval '12 seconds' AS expiry")).rows[0]!.expiry).toISOString()
+    : null;
+  async function propose(summary: string, supersedes: string | null, expiry: string | null = null) {
     const candidateId = randomUUID();
     await client.requestJSON(`${sourceRoot}/knowledge-candidates`, { method: "POST", body: {
       protocol_version: 1, candidate_id: candidateId, request_id: randomUUID(), summary, content: `Versioned conclusion: ${summary}`,
       target: { kind: "workspace", workspace_id: scope.workspaceId }, sources: [{ kind: "memory", issue_id: source.id, version: "1", sha256: sha256(sourceText) }],
-      evidence: [], applicability: { surfaces: ["issue"] }, expires_at: null, supersedes_candidate_id: supersedes, derived_from_candidate_id: null,
+      evidence: [], applicability: { surfaces: ["issue"] }, expires_at: expiry, supersedes_candidate_id: supersedes, derived_from_candidate_id: null,
     } });
     const detail = await client.requestJSON<CollaborationKnowledgeDetail>(`/api/collaboration/knowledge-candidates/${candidateId}`);
     const candidate = detail.candidate;
@@ -32,15 +39,14 @@ export async function prepareHandoffKnowledgeHistory(client: TestApiClient, db: 
     } });
     return candidate;
   }
-  const original = await propose(`Exact old conclusion ${scope.marker}`, null);
-  const latest = await propose(`New conclusion must not replace history ${scope.marker}`, original.candidate_id);
-  const issue = await client.createIssue(`Controlled knowledge record ${scope.marker}`, { status: "backlog", parent_issue_id: source.id });
+  const original = await propose(`Exact old conclusion ${scope.marker}`, null, expiresAt);
+  const latest = expiresAt === null ? await propose(`New conclusion must not replace history ${scope.marker}`, original.candidate_id) : null;
   const taskId = randomUUID();
   const session = { provider: "claude", runtime_id: scope.runtimeId, agent_id: scope.agentId, configuration_id: "controlled-history", scope_kind: "issue", scope_id: issue.id, generation: randomUUID() };
   const manifest = { protocol_version: 1, entries: [{ candidate_id: original.candidate_id, version: original.version, content_sha256: original.content_sha256,
     source_issue_id: source.id, target: { kind: "workspace", workspace_id: scope.workspaceId } }] };
   const preparedId = randomUUID(), invocation = "c".repeat(64), nonce = randomUUID();
-  const at = "2026-12-07T00:00:00Z";
+  const at = new Date().toISOString();
   const observation = { protocol_version: 1, prepare_id: preparedId, claim_generation: "1", dispatched_at: at, attempt_seq: 1, attempt_nonce: nonce };
   const claim = {
     phase: "disclosed", daemon_id: "controlled-history-daemon", runtime_owner_user_id: scope.actorId, configuration_digest: "d".repeat(64),
@@ -59,8 +65,17 @@ export async function prepareHandoffKnowledgeHistory(client: TestApiClient, db: 
     VALUES ($1,$2,$3,$4,'completed',now()-interval '1 minute',now()-interval '1 minute',now(),1,$5)`, [taskId, scope.agentId, scope.runtimeId, issue.id, JSON.stringify(record)]);
   const endpoint = `/api/issues/${issue.id}/tasks/${taskId}/knowledge-preparation`;
   const read = () => client.requestJSON<Record<string, unknown>>(endpoint);
-  expect(await read()).toMatchObject({ record_state: "recorded", preparations: [{ state: "prepared", entries_access: "available", entries: [{ candidate_id: original.candidate_id, version: "1", summary: original.summary, current_status: "superseded" }], attempts: [{ authorized: true, process_started: true, session_observed: true, outcome: "ended" }] }] });
-  return { source, sourceRoot, original, latest, issue, taskId, endpoint, read,
+  expect(await read()).toMatchObject({ record_state: "recorded", preparations: [{ state: "prepared", entries_access: "available", entries: [{ candidate_id: original.candidate_id, version: "1", summary: original.summary, current_status: latest ? "superseded" : "active" }], attempts: [{ authorized: true, process_started: true, session_observed: true, outcome: "ended" }] }] });
+  return { source, sourceRoot, original, latest, expiresAt, issue, taskId, endpoint, read,
+    async waitForExpiry() {
+      if (expiresAt === null) throw new Error("Expiry requires the expiring history fixture");
+      let databaseTime = "";
+      await expect.poll(async () => {
+        databaseTime = (await db.query<{ observed: Date }>("SELECT clock_timestamp() AS observed")).rows[0]!.observed.toISOString();
+        return Date.parse(databaseTime) > Date.parse(expiresAt) && Date.now() > Date.parse(expiresAt);
+      }, { timeout: 15_000 }).toBe(true);
+      return { expires_at: expiresAt, database_observed_at: databaseTime, host_observed_at: new Date().toISOString() };
+    },
     async restrict() {
       await client.requestJSON(`${sourceRoot}/memory`, { method: "PUT", headers: { "Idempotency-Key": randomUUID() }, body: { expected_version: "1", content: "Replacement source text" } });
       await client.requestJSON(`${sourceRoot}/memory/versions/1/purge`, { method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: { reason: "Controlled source removal privacy check" } });

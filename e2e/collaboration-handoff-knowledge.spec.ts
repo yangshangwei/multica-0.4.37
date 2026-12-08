@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import type { CollaborationIssue } from "../packages/core/collaboration/schema";
 import { passwordActor } from "./fixtures/collaboration-offline-handoff";
@@ -230,7 +230,8 @@ for (const platform of ["Web", "Electron"] as const) {
       };
       let panel = await openRecord();
       await expect(panel.getByText(history.original.summary, { exact: true })).toBeVisible();
-      await expect(panel.getByText(history.latest.summary, { exact: true })).toHaveCount(0);
+      expect(history.latest).not.toBeNull();
+      await expect(panel.getByText(history.latest!.summary, { exact: true })).toHaveCount(0);
       for (const label of ["Prepared on the server", "Launch authorized", "Process started", "Session confirmed", "Execution ended", "Version 1 · Workspace knowledge · Prepared then; now superseded"]) await expect(panel.getByText(label, { exact: label !== "Prepared on the server" })).toBeVisible();
       expect(await panel.innerText()).not.toMatch(/controlled-private|12345|manifest_sha256|prompt_sha256/);
       const capture = async (name: string) => { await panel.scrollIntoViewIfNeeded(); await page.evaluate(() => document.fonts.ready); if (native) await nativeScreenshot(native.app, page, info.outputPath(name)); else await page.screenshot({ path: info.outputPath(name), animations: "disabled" }); };
@@ -257,6 +258,95 @@ for (const platform of ["Web", "Electron"] as const) {
     } finally {
       if (native) await native.app.close(); else await context?.close();
       await db.query("UPDATE collaboration_execution_gate SET creation_enabled=$1 WHERE id=1", [gate]); await db.end();
+    }
+  });
+
+  test(`${platform}: exact execution history crosses real expiry before source restriction`, async ({ browser }, info) => {
+    test.setTimeout(120_000);
+    test.skip(process.env.MULTICA_PERSONAL_WORK_E2E !== "1", "Requires this task's owned password API and production clients");
+    const api = process.env.COLLABORATION_E2E_API_URL!, web = process.env.PLAYWRIGHT_BASE_URL!;
+    const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    let gate: boolean | undefined;
+    let context: Awaited<ReturnType<typeof browser.newContext>> | null = null;
+    let native: Awaited<ReturnType<typeof openDesktop>> | null = null;
+    let pageForEvidence: Page | undefined;
+    try {
+      await db.connect();
+      expect((await db.query("SELECT current_database() AS name")).rows[0].name).toBe(process.env.TASK_DATABASE_NAME);
+      expect(process.env.TASK_DATABASE_NAME).toMatch(/^multica_personal_work_handoff_/);
+      const key = randomUUID().replaceAll("-", "").slice(0, 10);
+      const actor = await passwordActor(api, `expiry${key}`, `History expiry ${platform}`);
+      const workspace = await actor.client.ensureWorkspace(`Expiry ${key}`, `expiry-${key}`);
+      const runtime = await actor.client.seedProjectRuntime();
+      const agent = await actor.client.requestJSON<{ id: string }>("/api/agents", { method: "POST", body: { name: `Controlled expiry ${key}`, runtime_id: runtime.id, permission_mode: "private" } });
+      gate = (await db.query("SELECT creation_enabled FROM collaboration_execution_gate WHERE id=1")).rows[0].creation_enabled;
+      await db.query("UPDATE collaboration_execution_gate SET creation_enabled=true WHERE id=1");
+      context = platform === "Web" ? await browser.newContext() : null;
+      native = platform === "Electron" ? await openDesktop(mkdtempSync(join(tmpdir(), `expiry-${key}-`)), { token: await actor.login() }) : null;
+      const page = native?.page ?? await context!.newPage();
+      pageForEvidence = page;
+      // Bootstrap the production client before starting the 12-second lease.
+      await actor.authenticateWeb(page);
+      if (native) await native.start(); else await page.goto(web);
+      const history = await prepareHandoffKnowledgeHistory(actor.client, db, { workspaceId: workspace.id, actorId: actor.id, runtimeId: runtime.id, agentId: agent.id, marker: key, historyKind: "expiring" });
+      const path = `/${workspace.slug}/issues/${history.issue.id}`;
+      if (native) {
+        await deepLink(native.app, `/account?view=participating&issue=${history.source.id}`);
+        const children = await revealCollaborationDisclosure(page, "Sub-issues");
+        await children.getByRole("link", { name: `${history.issue.identifier} ${history.issue.title}`, exact: true }).click();
+      } else await page.goto(new URL(path, web).href);
+      const sidebar = page.getByRole("button", { name: "Toggle right sidebar", exact: true });
+      await expect(sidebar).toBeVisible();
+      if (await sidebar.getAttribute("aria-expanded") !== "true") await sidebar.click();
+      await page.getByRole("button", { name: /^Show past runs/ }).click();
+      await page.locator('[class*="group/execution-log-row"]').first().hover();
+      await page.getByRole("button", { name: "View transcript", exact: true }).first().click();
+      const summary = page.locator("summary").filter({ hasText: "Knowledge prepared for this run" });
+      await summary.click();
+      const panel = summary.locator("..");
+      const exactEntry = { candidate_id: history.original.candidate_id, version: "1", summary: history.original.summary, source_issue_id: history.source.id };
+      await expect(panel.getByText(history.original.summary, { exact: true })).toBeVisible();
+      await expect(panel.getByText("Version 1 · Workspace knowledge · Currently active", { exact: true })).toBeVisible();
+      const initial = await history.read();
+      expect(initial).toMatchObject({ record_state: "recorded", preparations: [{ entries_access: "available", entries: [{ ...exactEntry, current_status: "active" }] }] });
+      expect(Date.parse(initial.next_expiry_at as string)).toBe(Date.parse(history.expiresAt!));
+      expect(Date.parse(history.expiresAt!) - Date.now()).toBeGreaterThan(3000);
+      const capture = async (name: string) => {
+        await panel.scrollIntoViewIfNeeded(); await page.evaluate(() => document.fonts.ready);
+        if (native) await nativeScreenshot(native.app, page, info.outputPath(name));
+        else await page.screenshot({ path: info.outputPath(name), animations: "disabled" });
+      };
+      await capture("history-before-expiry.png");
+      const clocks = await history.waitForExpiry();
+      await expect.poll(async () => (await history.read()).preparations).toMatchObject([{ entries_access: "available", entries: [{ ...exactEntry, current_status: "expired" }] }]);
+      // Expiry changes current usability, not lawful historical disclosure.
+      await expect(panel.getByText("Version 1 · Workspace knowledge · Prepared then; now expired", { exact: true })).toBeVisible({ timeout: 25_000 });
+      await expect(panel.getByText(history.original.summary, { exact: true })).toBeVisible();
+      await expect(panel.getByText("Reference material cannot currently be viewed.", { exact: true })).toHaveCount(0);
+      await capture("history-after-expiry.png");
+      await history.restrict();
+      await expect.poll(async () => (await history.read()).preparations).toMatchObject([{ entries_access: "restricted", entries: [] }]);
+      await expect(panel.getByText("Reference material cannot currently be viewed.", { exact: true })).toBeVisible({ timeout: 25_000 });
+      await expect(panel.getByText(history.original.summary, { exact: true })).toHaveCount(0);
+      await expect(panel.getByRole("link", { name: "Open source", exact: true })).toHaveCount(0);
+      const restricted = JSON.stringify(await history.read());
+      for (const secret of [history.original.candidate_id, history.original.summary, history.source.id, "content_sha256"]) expect(restricted).not.toContain(secret);
+      await capture("expired-history-source-restricted.png");
+      await info.attach("controlled-history-expiry-evidence", { contentType: "application/json", body: JSON.stringify({ platform, syntheticStoredHistory: true, modelInvoked: false, task: history.taskId, candidate: history.original.candidate_id, exactVersion: "1", initialReadable: true, ...clocks, states: ["active", "expired", "restricted"] }) });
+    } catch (error) {
+      if (pageForEvidence && !pageForEvidence.isClosed()) {
+        await info.attach("failure-dom", { body: await pageForEvidence.locator("body").innerText(), contentType: "text/plain" });
+        await pageForEvidence.screenshot({ path: info.outputPath("failure.png") });
+      }
+      throw error;
+    } finally {
+      try {
+        if (native) await native.app.close(); else await context?.close();
+      } finally {
+        try {
+          if (gate !== undefined) await db.query("UPDATE collaboration_execution_gate SET creation_enabled=$1 WHERE id=1", [gate]);
+        } finally { await db.end(); }
+      }
     }
   });
 }

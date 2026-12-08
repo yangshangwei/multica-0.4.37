@@ -15,8 +15,9 @@ interface JsonNode {
  * child must be a paragraph. `@tiptap/markdown` violates that two ways for an
  * empty item: a top-level empty item (`"1. "`) parses to a childless item, and
  * a nested one (`"1. \n   1. "`) parses to an outer item whose only child is the
- * sub-list. Both are schema-invalid and leave the document without a text
- * cursor. Recurse depth-first, then prepend an empty paragraph to any item that
+ * sub-list. Both are schema-invalid and leave the item without a text cursor,
+ * even when a trailing paragraph supplies one elsewhere. Recurse depth-first,
+ * then prepend an empty paragraph to any item that
  * doesn't already lead with one. Attrs (e.g. a task item's `checked`) are kept.
  */
 function repairListItems(node: JsonNode): { node: JsonNode; changed: boolean } {
@@ -48,8 +49,8 @@ function repairListItems(node: JsonNode): { node: JsonNode; changed: boolean } {
  * The document left after typing `1.` (or `- `) in a comment is persisted as the
  * draft `"1. \n\n"`. On remount `@tiptap/markdown` parses that empty item into a
  * schema-invalid, childless `listItem` (see {@link repairListItems}); the
- * document is then left with an `AllSelection` instead of a cursor, so the
- * browser paints the caret on the following block — the reported bug: "type
+ * document can have an `AllSelection` or a cursor in a trailing paragraph,
+ * with no valid cursor inside the item — the reported bug: "type
  * `1.`, switch issues, come back, the caret jumps off the list item and can't be
  * moved back." Note this only affects the round-trip of an *empty* item;
  * non-empty items (`"1. buy milk"`) round-trip byte-identically.
@@ -72,7 +73,7 @@ export function repairEmptyListItems(
   );
   if (!changed) return false;
 
-  // The corrupt parse leaves an `AllSelection`. Re-setting content while that
+  // The corrupt parse can leave an `AllSelection`. Re-setting content while that
   // selection is live makes ProseMirror's replace collapse the whole list into
   // bare paragraphs, so first pin the selection to a real position.
   editor.view.dispatch(

@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, 
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
+import { installImageBoundary } from "./release-image-test-helpers.mjs";
 import { scratch, scripts, seed } from "./changelog-test-helpers.mjs";
 
 const composeAvailable = spawnSync("docker", ["compose", "version"], { encoding: "utf8" }).status === 0;
@@ -49,7 +50,7 @@ test("self-host configuration keeps iterations workspace-owned and forwards admi
 test("self-host builds stamp both images with the selected version and default to dev", { skip: !composeAvailable }, async (t) => {
   for (const version of [undefined, "v0.4.45"]) {
     await t.test(version ?? "default dev", () => {
-      const env = { ...process.env, JWT_SECRET: "fixture-secret" };
+      const env = { ...process.env, JWT_SECRET: "fixture-secret", COMMIT: "legacy-short", MULTICA_BUILD_COMMIT: "a".repeat(40) };
       if (version === undefined) delete env.VERSION;
       else env.VERSION = version;
       const result = spawnSync("docker", [
@@ -60,6 +61,7 @@ test("self-host builds stamp both images with the selected version and default t
       ], { env, encoding: "utf8" });
       assert.equal(result.status, 0, result.stderr);
       const { backend, frontend } = JSON.parse(result.stdout).services;
+      assert.equal(frontend.build.args.MULTICA_BUILD_COMMIT, "a".repeat(40), "explicit full Web build identity stays separate from legacy backend stamp");
       const expected = version ?? "dev";
       assert.deepEqual({
         backendImage: backend.image,
@@ -81,7 +83,7 @@ function fixture(t) {
   for (const directory of ["scripts", "bin", "docs", "server/internal/changelog/content"]) {
     mkdirSync(join(cwd, directory), { recursive: true });
   }
-  for (const name of ["offline-bundle.sh", "build-offline-upgrade.sh", "offline-upgrade.sh", "changelog-lib.mjs", "publish-changelog.mjs", "install-changelog.sh", "install-changelog.mjs", "initialize-platform-admin.sh", "admin-init-compose.mjs"]) {
+  for (const name of ["release-images.mjs", "release-registry.mjs", "offline-bundle.sh", "build-offline-upgrade.sh", "offline-upgrade.sh", "changelog-lib.mjs", "publish-changelog.mjs", "install-changelog.sh", "install-changelog.mjs", "initialize-platform-admin.sh", "admin-init-compose.mjs"]) {
     cpSync(join(scripts, name), join(cwd, "scripts", name));
   }
   for (const name of ["docker-compose.selfhost.yml", "docker-compose.selfhost.build.yml", "docker-compose.resource-publishing.yml", ".env.example"]) {
@@ -180,9 +182,9 @@ test("offline bundle saves its versioned build images and records the same ident
   assert.equal(built.status, 0, built.stderr);
   const images = ["multica-backend:v0.4.45", "multica-web:v0.4.45", "pgvector/pgvector:pg17"];
   const manifest = readFileSync(join(output, "MANIFEST.txt"), "utf8");
-  assert.match(manifest, /^version:  v0\.4\.45$/m);
+  assert.match(manifest, /^version: {2}v0\.4\.45$/m);
   assert.match(manifest, /^platform: linux\/arm64$/m);
-  assert.deepEqual(manifest.match(/^images:\n((?:  .+\n)+)/m)?.[1].trim().split("\n").map((line) => line.trim()), images);
+  assert.deepEqual(manifest.match(/^images:\n((?: {2}.+\n)+)/m)?.[1].trim().split("\n").map((line) => line.trim()), images);
   assert.deepEqual(JSON.parse(gunzipSync(readFileSync(join(output, "multica-images.tar.gz")))), images);
   const commands = calls(f);
   const build = commands.find(({ args }) => args[0] === "compose" && args.includes("build"));
@@ -246,7 +248,7 @@ else process.exit(26);
   const packageDir = join(f.cwd, "upgrade", name);
   assert.ok(existsSync(`${packageDir}.tar.gz`));
   assert.ok(existsSync(`${packageDir}.tar.gz.sha256`));
-  assert.match(readFileSync(join(packageDir, "MANIFEST.txt"), "utf8"), /^version:  v0\.4\.45$/m);
+  assert.match(readFileSync(join(packageDir, "MANIFEST.txt"), "utf8"), /^version: {2}v0\.4\.45$/m);
   assert.equal(calls(f).find(({ args }) => args.includes("build")).version, "v0.4.45");
   assert.equal(readFileSync(f.env.DOCKER_LOG + ".describe-count", "utf8"), "1");
 });
@@ -310,4 +312,53 @@ test("a symlinked bundle output cannot bypass private-file checks", (t) => {
   assert.match(result.stderr, /private administrator initialization files/);
   assert.equal(readFileSync(credentials, "utf8"), "private-initial-password");
   assert.equal(calls(f).some(({ args }) => args.includes("build") || args.includes("save")), false);
+});
+
+
+test("prebuilt upgrade consumes exact digests without builds and preserves both manual copies", (t) => {
+  const f = fixture(t);
+  const args = installImageBoundary(f);
+  const result = bash(f, "scripts/build-offline-upgrade.sh", "--output", "prebuilt", ...args);
+  assert.equal(result.status, 0, result.stderr);
+  const dir = join(f.cwd, "prebuilt/multica-server-upgrade-v0.4.45-linux-amd64");
+  const evidence = JSON.parse(readFileSync(join(dir, "image-provenance.json")));
+  assert.equal(evidence.commit, f.env.COMMIT);
+  assert.equal(evidence.images.backend.ref, args[1]);
+  assert.equal(evidence.images.web.ref, args[3]);
+  assert.equal(evidence.images.database.ref, args[5]);
+  const commands = calls(f);
+  assert.equal(commands.some(({ args }) => args.includes("build")), false);
+  assert.equal(commands.filter(({ args }) => args[0] === "pull").length, 3);
+  assert.equal(commands.filter(({ args }) => args[0] === "tag").length, 3);
+  assert.deepEqual(commands.find(({ args }) => args[0] === "save").args.slice(3), Object.values(evidence.aliases));
+  for (const name of ["README.md", "操作文档.md"]) assert.deepEqual(readFileSync(join(dir, name)), readFileSync(join(f.cwd, "docs/offline-upgrade.zh-CN.md")));
+});
+
+test("prebuilt mismatch cannot tag or save images", async (t) => {
+  for (const mismatch of ["platform", "binary-version", "binary-commit", "backend-feed", "version", "commit", "web-feed", "build-id", "compiled-version"]) await t.test(mismatch, (t) => {
+    const f = fixture(t);
+    const args = installImageBoundary(f);
+    f.env.IMAGE_MISMATCH = mismatch;
+    const result = bash(f, "scripts/offline-bundle.sh", "--output", "prebuilt", ...args);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /differs/);
+    assert.equal(calls(f).some(({ args }) => ["tag", "save"].includes(args[0]) || args.includes("build")), false);
+  });
+});
+
+test("prebuilt requires explicit version, full source, all immutable refs and explicit feed", async (t) => {
+  for (const field of ["version", "commit", "database", "feed", "mutable", "arm64"]) await t.test(field, (t) => {
+    const f = fixture(t);
+    let args = installImageBoundary(f);
+    if (field === "version") delete f.env.VERSION;
+    if (field === "commit") f.env.COMMIT = "short";
+    if (field === "database") args.splice(4, 2);
+    if (field === "feed") args.splice(6, 2);
+    if (field === "mutable") args[1] = "ghcr.io/example/backend:latest";
+    if (field === "arm64") args.push("--platform", "linux/arm64");
+    const result = bash(f, "scripts/offline-bundle.sh", "--output", "prebuilt", ...args);
+    assert.notEqual(result.status, 0);
+    const commands = existsSync(f.env.DOCKER_LOG) ? calls(f) : [];
+    assert.equal(commands.some(({ args }) => ["pull", "tag", "save"].includes(args[0]) || args.includes("build")), false);
+  });
 });

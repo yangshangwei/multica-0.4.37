@@ -13,6 +13,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'windows-icon-acceptance.ps1')
 
 # This deliberately excludes personal machines and persistent self-hosted runners.
 # NSIS owns per-user registry/shortcuts even with a temporary /D destination.
@@ -142,6 +143,9 @@ function Install-AndVerify {
     if ($actual -notmatch ('^' + [regex]::Escape($numericVersion) + '(?:\.\d+)?$')) { throw "Installed desktop version mismatch: $actual" }
     $step.desktop_signature = Get-SignatureEvidence $desktop
     if ($RequireSigned -and $step.desktop_signature.status -ne 'Valid') { throw 'Installed desktop Authenticode signature is not Valid' }
+    if ($Label -ne 'install_previous') {
+        $step.icon = Get-InstalledIconEvidence -ExecutablePath $desktop -ExpectedIconPath (Join-Path $PSScriptRoot '../build/icon.ico') -OutputDirectory (Join-Path $env:RUNNER_TEMP 'multica-windows-icons') -Label $Label -Version $Artifact.version
+    }
     $registrations = @(Get-MulticaRegistration)
     $locations = @($registrations | Where-Object { $_.location })
     if ($locations.Count -eq 0) { throw 'No installed application registration found' }

@@ -63,7 +63,9 @@ func newFixture(t *testing.T, pool *pgxpool.Pool) string {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), fmt.Sprintf(`DROP SCHEMA %q CASCADE`, schema))
+		if _, err := pool.Exec(context.Background(), fmt.Sprintf(`DROP SCHEMA %q CASCADE`, schema)); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	})
 	table := fmt.Sprintf("%q.agent_task_queue", schema)
 	if _, err := pool.Exec(ctx, fmt.Sprintf(`
@@ -92,7 +94,7 @@ func addStrictConstraint(t *testing.T, pool *pgxpool.Pool, table string) {
 
 func TestHook_ReconcilesViolatingRowsSoValidatePasses(t *testing.T) {
 	pool := newTestPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := newFixture(t, pool)
 
@@ -178,7 +180,7 @@ func TestHook_ReconcilesViolatingRowsSoValidatePasses(t *testing.T) {
 
 func TestHook_EmptyTableIsNoOp(t *testing.T) {
 	pool := newTestPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := newFixture(t, pool)
 	addStrictConstraint(t, pool, table)
@@ -204,7 +206,7 @@ func TestHook_EmptyTableIsNoOp(t *testing.T) {
 // with NULL, while still reconciling the untouched violating rows.
 func TestHook_ConcurrentForkNotClobbered(t *testing.T) {
 	pool := newTestPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := newFixture(t, pool)
 
@@ -333,7 +335,7 @@ func waitUntilBlocked(t *testing.T, pool *pgxpool.Pool, table string) {
 
 func TestHook_BatchingReconcilesAll(t *testing.T) {
 	pool := newTestPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := newFixture(t, pool)
 

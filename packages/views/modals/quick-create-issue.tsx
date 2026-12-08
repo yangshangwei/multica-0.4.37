@@ -970,6 +970,7 @@ export function AgentCreatePanel({
         >
           <p id={promptLabelId} className="mb-2 text-label font-medium">{t(($) => $.create_issue.agent.prompt_label)}</p>
           <div ref={descriptionContentRef} className="flex min-h-28 flex-auto shrink-0 flex-col [&>div]:min-h-0">
+            {/* Source-context teardown restores the ordinary draft before editor cleanup. */}
             <ContentEditor
               ref={editorRef}
               aria-labelledby={promptLabelId}
@@ -987,6 +988,7 @@ export function AgentCreatePanel({
               attachments={pendingAttachments}
               onSubmit={submit}
               debounceMs={150}
+              flushPendingOnUnmount={!anchorCommentId}
             />
           </div>
           <IssueDescriptionAssist
