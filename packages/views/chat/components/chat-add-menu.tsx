@@ -67,7 +67,7 @@ export function ChatAddMenu({
               disabled={disabled}
               aria-label={t(($) => $.input.add_tooltip)}
               title={t(($) => $.input.add_tooltip)}
-              className="rounded-full text-muted-foreground"
+              className="rounded-full text-muted-foreground pointer-coarse:size-11"
             >
               <Plus />
             </Button>

@@ -3160,6 +3160,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
               server={descriptionServer}
               userId={user?.id ?? ""}
               issueId={issue.id}
+              issueIdentifier={issue.identifier}
               editorRef={descEditorRef}
               pendingAttachments={descPendingAttachmentsRef}
               description={issue.description ?? ""}

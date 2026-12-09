@@ -18,13 +18,14 @@ type Props = Pick<ComponentProps<typeof ContentEditor>, "attachments" | "onUploa
   server: string;
   userId: string;
   issueId: string;
+  issueIdentifier?: string;
   description: string;
   editorRef: RefObject<ContentEditorRef | null>;
   pendingAttachments: RefObject<Attachment[]>;
 };
 
 export function IssueDescriptionEditor({
-  draftKey, server, userId, issueId, description, editorRef, pendingAttachments, ...editorProps
+  draftKey, server, userId, issueId, issueIdentifier, description, editorRef, pendingAttachments, ...editorProps
 }: Props) {
   const { t } = useT("issues");
   const draft = useIssueDescriptionDraft(draftKey);
@@ -83,7 +84,7 @@ export function IssueDescriptionEditor({
   }
 
   return <>
-    <IssueDescriptionSelectionSource issueId={issueId} canCapture={() => {
+    <IssueDescriptionSelectionSource issueId={issueId} issueIdentifier={issueIdentifier} canCapture={() => {
       const editor = editorRef.current;
       return sameIdentity() && !!editor?.isReady() && !editor.hasActiveUploads()
         && !editor.isContentDirty() && !getIssueDescriptionDraft(draftKey)

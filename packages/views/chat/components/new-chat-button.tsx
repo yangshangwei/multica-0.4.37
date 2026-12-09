@@ -37,14 +37,20 @@ export function AgentPicker({
   const pin = usePinChatAgent();
   const unpin = useUnpinChatAgent();
   const pinned = pinsQuery.data ?? [];
-  const favoriteActors = pinned.map((item) => ({ type: "agent" as const, id: item.agent_id }));
+  const favoriteActors = useMemo(
+    () => pinned.map((item) => ({ type: "agent" as const, id: item.agent_id })),
+    [pinned],
+  );
   const recentActors = useMemo(() => (sessionsQuery.data ?? [])
     .filter((session) => session.status !== "archived")
     .sort((a, b) => new Date(b.last_message?.created_at ?? b.updated_at).getTime()
       - new Date(a.last_message?.created_at ?? a.updated_at).getTime())
     .map((session) => ({ type: "agent" as const, id: session.agent_id })), [sessionsQuery.data]);
-  const disabledReasons = new Map(agents.filter((agent) => !isAgentRuntimeBound(agent))
-    .map((agent) => [`agent:${agent.id}`, t(($) => $.window.agent_needs_runtime_hint)]));
+  const disabledReasons = useMemo(
+    () => new Map(agents.filter((agent) => !isAgentRuntimeBound(agent))
+      .map((agent) => [`agent:${agent.id}`, t(($) => $.window.agent_needs_runtime_hint)])),
+    [agents, t],
+  );
 
   return <QuickCreateActorPicker
     actor={currentAgentId ? { type: "agent", id: currentAgentId } : null}

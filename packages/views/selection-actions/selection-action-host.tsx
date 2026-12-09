@@ -12,7 +12,7 @@ import {
   useSelectionActionStore, type SelectionOperation,
 } from "@multica/core/selection-actions";
 import { Button } from "@multica/ui/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { useT } from "../i18n";
 import { SelectionChatActions } from "../chat/selection-chat-actions";
 import { SelectionTaskActions } from "./selection-task-actions";
@@ -170,7 +170,10 @@ function SelectionActionDestination({ operation, onClose, onDiscard }: { operati
   if (operation.action === "quote" || operation.action === "ask") {
     return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="sm:max-w-xl" closeLabel={t(($) => $.host.close)}>
-        <DialogTitle>{operation.action === "quote" ? t(($) => $.menu.quote) : t(($) => $.menu.ask)}</DialogTitle>
+        <DialogHeader className="pr-16">
+          <DialogTitle>{operation.action === "quote" ? t(($) => $.menu.quote) : t(($) => $.menu.ask)}</DialogTitle>
+          <DialogDescription>{t(($) => $.chat.privacy)}</DialogDescription>
+        </DialogHeader>
         {sourceFeedback}
         <SelectionChatActions operation={operation} onClose={onClose} onDiscard={onDiscard} sourceBlocked={sourceBlocked} />
       </DialogContent>
