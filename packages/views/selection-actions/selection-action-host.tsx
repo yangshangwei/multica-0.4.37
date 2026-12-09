@@ -26,6 +26,7 @@ export function SelectionActionHost() {
   const currentSlug = useSyncExternalStore(subscribeToCurrentSlug, getCurrentSlug, () => null);
   const generation = useSelectionActionStore((state) => state.generation);
   const operation = useSelectionActionStore((state) => state.operation);
+  const operations = useSelectionActionStore((state) => state.operations) ?? [];
   const unresolvedOperations = useSelectionActionStore((state) => state.unresolvedOperations);
   const presentationRevision = useSelectionActionStore((state) => state.presentationRevision);
   const persistenceError = useSelectionActionStore((state) => state.persistenceError);
@@ -42,47 +43,102 @@ export function SelectionActionHost() {
     ? captureSelectionScope(workspace.id, viewerId) : null;
   if (!scope || !isSelectionScopeCurrent(scope)) return null;
 
-  const pending = unresolvedOperations.filter((record) =>
+  const belongsToScope = (record: SelectionOperation) =>
     record.scope.workspaceId === scope.workspaceId && record.scope.viewerId === scope.viewerId &&
-    record.scope.server === scope.server && isSelectionScopeCurrent(record.scope));
+    record.scope.server === scope.server && isSelectionScopeCurrent(record.scope);
+
+  const pending = unresolvedOperations.filter(belongsToScope);
+  const scopedOperations = (operations.length ? operations : operation ? [operation] : []).filter(belongsToScope);
+  const activeOperation = operation && belongsToScope(operation) ? operation : null;
   const recoveryClassName = "fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border border-border bg-popover p-2 shadow-md";
 
-  if (!operation) {
-    if (!pending.length) return null;
+  const canDiscardOperation = (record: SelectionOperation) =>
+    record.status !== "submitting" && record.status !== "unknown";
+
+  const discardOperation = (record: SelectionOperation) => {
+    if (!canDiscardOperation(record) || !isSelectionScopeCurrent(record.scope)) return;
+    if (record.action === "ask") discardSelectionChatDraft(record);
+    if (record.action === "create_issue" || record.action === "append_issue") {
+      clearSelectionIssueDraft(record.scope, record.id);
+    }
+    useSelectionActionStore.getState().discard(record.id, record.scope);
+  };
+
+  const actionLabel = (record: SelectionOperation) =>
+    record.action === "quote" ? t(($) => $.menu.quote)
+      : record.action === "ask" ? t(($) => $.menu.ask)
+      : record.action === "create_issue" ? t(($) => $.menu.create_issue)
+      : t(($) => $.menu.append_issue);
+
+  const resumeOperation = (record: SelectionOperation) => {
+    if (activeOperation?.id === record.id) {
+      setDismissed(null);
+      return;
+    }
+    useSelectionActionStore.getState().activate?.(record.id, scope);
+    setDismissed(null);
+  };
+
+  const presentation = activeOperation ? `${activeOperation.id}:${presentationRevision}` : null;
+  const isDialogOpen = !!activeOperation && dismissed !== presentation;
+
+  if (!isDialogOpen) {
+    if (!scopedOperations.length && !pending.length) return null;
+    if (!scopedOperations.length) {
+      return <div className={recoveryClassName}>
+        <Button variant="outline" size="sm" onClick={() => useSelectionActionStore.getState().restoreUnknown(pending[0]!.id, scope)}>
+          {t(($) => $.host.unresolved, { count: pending.length })}
+        </Button>
+        <p role="status" className="text-caption text-muted-foreground">{t(($) => $.host.retained)}</p>
+        {persistenceError && <p role="status" className="text-caption text-destructive">{t(($) => $.host.storage_error)}</p>}
+      </div>;
+    }
+    if (scopedOperations.length === 1) {
+      const single = scopedOperations[0]!;
+      return <div className={recoveryClassName}>
+        <Button variant="outline" size="sm" onClick={() => resumeOperation(single)}>{t(($) => $.host.resume)}</Button>
+        {canDiscardOperation(single) && <Button variant="ghost" size="sm" onClick={() => discardOperation(single)}>{single.status === "saved" ? t(($) => $.host.finish) : t(($) => $.host.discard)}</Button>}
+        {single.status === "unknown" && <Button variant="ghost" size="sm" onClick={() => useSelectionActionStore.getState().detachUnknown(single.id, single.scope)}>{t(($) => $.host.keep_record)}</Button>}
+        {pending.length > 0 && <Button variant="outline" size="sm" onClick={() => useSelectionActionStore.getState().restoreUnknown(pending[0]!.id, scope)}>
+          {t(($) => $.host.unresolved, { count: pending.length })}
+        </Button>}
+        {persistenceError && <p role="status" className="text-caption text-destructive">{t(($) => $.host.storage_error)}</p>}
+      </div>;
+    }
     return <div className={recoveryClassName}>
-      <Button variant="outline" size="sm" onClick={() => useSelectionActionStore.getState().restoreUnknown(pending[0]!.id, scope)}>
+      <span className="text-caption text-muted-foreground">{t(($) => $.host.unfinished_count, { count: scopedOperations.length })}</span>
+      {scopedOperations.map((record, index) => <div key={record.id} className="flex items-center gap-1">
+        <Button variant="outline" size="sm" onClick={() => resumeOperation(record)}>
+          {`${actionLabel(record)} #${index + 1}`}
+        </Button>
+        {canDiscardOperation(record) && <Button variant="ghost" size="sm" aria-label={`${t(($) => $.host.discard_short)} ${actionLabel(record)} #${index + 1}`} onClick={() => discardOperation(record)}>
+          {record.status === "saved" ? t(($) => $.host.finish) : t(($) => $.host.discard_short)}
+        </Button>}
+      </div>)}
+      {pending.length > 0 && <Button variant="outline" size="sm" onClick={() => useSelectionActionStore.getState().restoreUnknown(pending[0]!.id, scope)}>
         {t(($) => $.host.unresolved, { count: pending.length })}
-      </Button>
-      <p role="status" className="text-caption text-muted-foreground">{t(($) => $.host.retained)}</p>
+      </Button>}
       {persistenceError && <p role="status" className="text-caption text-destructive">{t(($) => $.host.storage_error)}</p>}
     </div>;
   }
-  if (operation.scope.workspaceId !== scope.workspaceId || operation.scope.viewerId !== scope.viewerId ||
-    !isSelectionScopeCurrent(operation.scope)) return null;
 
-  const presentation = `${operation.id}:${presentationRevision}`;
-  const close = () => setDismissed(presentation);
-  const canDiscard = operation.status !== "submitting" && operation.status !== "unknown";
-  const discard = () => {
-    if (!canDiscard || !isSelectionScopeCurrent(operation.scope)) return;
-    if (operation.action === "ask") discardSelectionChatDraft(operation);
-    if (operation.action === "create_issue" || operation.action === "append_issue") {
-      clearSelectionIssueDraft(operation.scope, operation.id);
+  const close = () => {
+    const state = useSelectionActionStore.getState();
+    const live = state.operations?.find((item) => item.id === activeOperation.id)
+      ?? (state.operation?.id === activeOperation.id ? state.operation : activeOperation);
+    if (live.status === "saved") {
+      discardOperation(live);
+      return;
     }
-    useSelectionActionStore.getState().discard(operation.id, operation.scope);
+    setDismissed(presentation);
   };
 
-  return <>
-    {dismissed === presentation ? <div className={recoveryClassName}>
-      <Button variant="outline" size="sm" onClick={() => setDismissed(null)}>{t(($) => $.host.resume)}</Button>
-      {canDiscard && <Button variant="ghost" size="sm" onClick={discard}>{operation.status === "saved" ? t(($) => $.host.finish) : t(($) => $.host.discard)}</Button>}
-      {operation.status === "unknown" && <Button variant="ghost" size="sm" onClick={() => useSelectionActionStore.getState().detachUnknown(operation.id, operation.scope)}>{t(($) => $.host.keep_record)}</Button>}
-      {persistenceError && <p role="status" className="text-caption text-destructive">{t(($) => $.host.storage_error)}</p>}
-    </div> : <SelectionActionDestination key={presentation} operation={operation} onClose={close} />}
-  </>;
+  const onDiscard = canDiscardOperation(activeOperation) ? () => discardOperation(activeOperation) : undefined;
+
+  return <SelectionActionDestination key={presentation!} operation={activeOperation} onClose={close} onDiscard={onDiscard} />;
 }
 
-function SelectionActionDestination({ operation, onClose }: { operation: SelectionOperation; onClose: () => void }) {
+function SelectionActionDestination({ operation, onClose, onDiscard }: { operation: SelectionOperation; onClose: () => void; onDiscard?: () => void }) {
   const { t } = useT("selection-actions");
   const access = useQuery(selectionSourceAccessOptions(operation));
   const persistenceError = useSelectionActionStore((state) => state.persistenceError);
@@ -95,8 +151,11 @@ function SelectionActionDestination({ operation, onClose }: { operation: Selecti
       <DialogContent showMaximizeButton={false} closeLabel={t(($) => $.host.close)}>
         <DialogTitle>{t(($) => $.menu.label)}</DialogTitle>
         <DialogDescription>{access.isPending ? t(($) => $.host.checking) : t(($) => $.host.unavailable)}</DialogDescription>
-        {!access.isPending && <Button onClick={() => void access.refetch()}>{t(($) => $.host.retry)}</Button>}
-        <Button variant="outline" onClick={onClose}>{t(($) => $.host.close)}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!access.isPending && <Button onClick={() => void access.refetch()}>{t(($) => $.host.retry)}</Button>}
+          {onDiscard && <Button variant="ghost" onClick={onDiscard}>{t(($) => $.host.discard_short)}</Button>}
+          <Button variant="outline" onClick={onClose}>{t(($) => $.host.close)}</Button>
+        </div>
       </DialogContent>
     </Dialog>;
   }
@@ -113,9 +172,9 @@ function SelectionActionDestination({ operation, onClose }: { operation: Selecti
       <DialogContent className="sm:max-w-xl" closeLabel={t(($) => $.host.close)}>
         <DialogTitle>{operation.action === "quote" ? t(($) => $.menu.quote) : t(($) => $.menu.ask)}</DialogTitle>
         {sourceFeedback}
-        <SelectionChatActions operation={operation} onClose={onClose} sourceBlocked={sourceBlocked} />
+        <SelectionChatActions operation={operation} onClose={onClose} onDiscard={onDiscard} sourceBlocked={sourceBlocked} />
       </DialogContent>
     </Dialog>;
   }
-  return <SelectionTaskActions operation={operation} onClose={onClose} sourceBlocked={sourceBlocked} sourceFeedback={sourceFeedback} />;
+  return <SelectionTaskActions operation={operation} onClose={onClose} onDiscard={onDiscard} sourceBlocked={sourceBlocked} sourceFeedback={sourceFeedback} />;
 }

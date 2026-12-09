@@ -52,10 +52,12 @@
     "close": "关闭"
   },
   "host": {
-    "resume": "继续划词操作",
+    "resume": "继续未完成的操作",
     "close": "稍后继续",
     "discard": "放弃此操作",
+    "discard_short": "放弃",
     "finish": "完成",
+    "unfinished_count": "未完成的操作（{{count}}）",
     "checking": "正在确认来源访问权限...",
     "unavailable": "来源已不可用，或当前无法确认访问权限。草稿已保留。",
     "retry": "重新检查",
@@ -67,17 +69,17 @@
   "chat": {
     "choose_session": "选择对话",
     "choose_agent": "选择智能体",
-    "append_draft": "加入草稿",
+    "append_draft": "引用并打开对话",
     "open_chat": "打开对话",
     "question_hint": "填写你的问题，引用文字仅作为参考材料。",
-    "draft_saved": "引用已加入草稿。",
+    "draft_saved": "已插入对话输入框",
     "waiting_for_editor": "正在等待目标编辑器和上传完成。",
     "missing_session": "对话已不可用。",
     "result_unknown": "结果待确认。草稿已保留，请先核对再发送。",
     "failed": "请求未被接受，草稿已保留。",
     "session_saved": "对话已创建，尚未发送的问题已保留。",
     "check_result": "核对结果",
-    "preparing": "正在准备对话...",
+    "preparing": "正在打开对话...",
     "privacy": "只会将选中文字和你主动补充的材料发送到这个私人对话。"
   }
 }

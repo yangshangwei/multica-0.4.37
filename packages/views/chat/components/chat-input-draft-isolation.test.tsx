@@ -352,7 +352,8 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
     expect(store().inputDrafts.target).toContain("just typed");
     expect(hasSelectionReference(store().inputDrafts.target!, op.id)).toBe(true);
     expect(store().inputDraftAttachments.target).toEqual(uploads);
-    expect(useSelectionActionStore.getState().operation?.status).toBe("saved");
+    expect(useSelectionActionStore.getState().operation).toBeNull();
+    expect(useSelectionActionStore.getState().operations).toEqual([]);
     act(() => { vi.advanceTimersByTime(1000); });
     expect(store().inputDrafts.target!.match(/<!-- multica-reference:v1:/g)).toHaveLength(1);
   });
@@ -376,7 +377,8 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
     expect(store().inputDrafts["session-b"]).toContain("B's own words");
     expect(store().inputDrafts["session-b"]).toContain("selected material");
     expect(store().inputDrafts["session-b"]).not.toContain("A settled content");
-    expect(useSelectionActionStore.getState().operation?.handoff).toBe("consumed");
+    expect(useSelectionActionStore.getState().operation).toBeNull();
+    expect(useSelectionActionStore.getState().operations).toEqual([]);
   });
 
   it("does not duplicate an already persisted quote after a recovered pending handoff", async () => {
@@ -390,7 +392,8 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
     expect(access.fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["source"] }));
     expect(access.fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["target", "target"] }));
     expect(store().inputDrafts.target!.match(/<!-- multica-reference:v1:/g)).toHaveLength(1);
-    expect(useSelectionActionStore.getState().operation?.handoff).toBe("consumed");
+    expect(useSelectionActionStore.getState().operation).toBeNull();
+    expect(useSelectionActionStore.getState().operations).toEqual([]);
   });
 
   it.each(["source", "target", "failure"] as const)("keeps a recovered quote pending when %s access is not confirmed", async (reason) => {

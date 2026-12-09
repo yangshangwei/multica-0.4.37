@@ -6,10 +6,10 @@ import { SelectionActionHost } from "./selection-action-host";
 
 const mocks = vi.hoisted(() => ({
   workspace: { id: "workspace", slug: "space" }, viewer: "viewer", current: true,
-  operation: null as SelectionOperation | null, presentationRevision: 1,
+  operation: null as SelectionOperation | null, operations: [] as SelectionOperation[], presentationRevision: 1,
   unresolvedOperations: [] as SelectionOperation[],
   access: { isPending: false, isError: false, data: true as boolean | undefined, isFetching: false, refetch: vi.fn() },
-  hydrate: vi.fn(), discard: vi.fn(), clearTaskDraft: vi.fn(), clearChatDraft: vi.fn(), detachUnknown: vi.fn(), restoreUnknown: vi.fn(),
+  hydrate: vi.fn(), activate: vi.fn(), discard: vi.fn(), clearTaskDraft: vi.fn(), clearChatDraft: vi.fn(), detachUnknown: vi.fn(), restoreUnknown: vi.fn(),
 }));
 vi.mock("@multica/core/chat/selection-draft", () => ({ discardSelectionChatDraft: mocks.clearChatDraft }));
 vi.mock("@multica/core/issues/stores/selection-draft-store", () => ({ clearSelectionIssueDraft: mocks.clearTaskDraft }));
@@ -23,8 +23,8 @@ vi.mock("@multica/core/selection-actions", () => ({
   isSelectionScopeCurrent: () => mocks.current,
   selectionSourceAccessOptions: () => ({}),
   useSelectionActionStore: Object.assign((select: (value: unknown) => unknown) => select({
-    operation: mocks.operation, unresolvedOperations: mocks.unresolvedOperations, generation: 1, presentationRevision: mocks.presentationRevision, persistenceError: false,
-  }), { getState: () => ({ hydrate: mocks.hydrate, discard: mocks.discard, detachUnknown: mocks.detachUnknown, restoreUnknown: mocks.restoreUnknown }) }),
+    operation: mocks.operation, operations: mocks.operations.length ? mocks.operations : mocks.operation ? [mocks.operation] : [], unresolvedOperations: mocks.unresolvedOperations, generation: 1, presentationRevision: mocks.presentationRevision, persistenceError: false,
+  }), { getState: () => ({ operation: mocks.operation, operations: mocks.operations.length ? mocks.operations : mocks.operation ? [mocks.operation] : [], hydrate: mocks.hydrate, activate: mocks.activate, discard: mocks.discard, detachUnknown: mocks.detachUnknown, restoreUnknown: mocks.restoreUnknown }) }),
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => mocks.access }));
 vi.mock("../chat/selection-chat-actions", () => ({ SelectionChatActions: ({ operation, onClose }: { operation: SelectionOperation; onClose: () => void }) =>
@@ -38,9 +38,9 @@ vi.mock("./selection-operation-recovery", () => ({ SelectionOperationRecovery: (
 beforeEach(() => {
   mocks.current = true; mocks.viewer = "viewer"; mocks.presentationRevision = 1;
   mocks.workspace = { id: "workspace", slug: "space" };
-  mocks.hydrate.mockReset(); mocks.discard.mockReset();
+  mocks.hydrate.mockReset(); mocks.activate.mockReset(); mocks.discard.mockReset();
   mocks.clearTaskDraft.mockReset(); mocks.clearChatDraft.mockReset();
-  mocks.detachUnknown.mockReset(); mocks.restoreUnknown.mockReset(); mocks.unresolvedOperations = [];
+  mocks.detachUnknown.mockReset(); mocks.restoreUnknown.mockReset(); mocks.operations = []; mocks.unresolvedOperations = [];
   mocks.access = { isPending: false, isError: false, data: true, isFetching: false, refetch: vi.fn() };
   mocks.operation = {
     id: "operation", action: "create_issue", draftKey: "selection:operation", revision: 0,
@@ -57,7 +57,7 @@ describe("selection workspace host", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close task action" }));
     expect(mocks.discard).not.toHaveBeenCalled();
     expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume selection action" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume unfinished action" }));
     expect(screen.getByText("private source snapshot")).toBeInTheDocument();
   });
   it("a new presentation request reopens an existing retained operation", () => {
@@ -117,7 +117,7 @@ describe("selection workspace host", () => {
     mocks.operation = { ...mocks.operation!, status: "unknown" };
     renderWithI18n(<SelectionActionHost />);
     fireEvent.click(screen.getByRole("button", { name: "Close task action" }));
-    expect(screen.getByRole("button", { name: "Resume selection action" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume unfinished action" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discard this action" })).not.toBeInTheDocument();
   });
   it("explicit discard cleans only the matching domain draft", () => {
@@ -148,5 +148,23 @@ describe("selection workspace host", () => {
     mocks.viewer = "other";
     view.rerender(<SelectionActionHost />);
     expect(screen.queryByRole("button", { name: "Review unconfirmed result (1)" })).not.toBeInTheDocument();
+  });
+  it("auto-clears a saved operation when closed instead of leaving a recovery bar", () => {
+    mocks.operation = { ...mocks.operation!, status: "saved" };
+    renderWithI18n(<SelectionActionHost />);
+    fireEvent.click(screen.getByRole("button", { name: "Close task action" }));
+    expect(mocks.clearTaskDraft).toHaveBeenCalledWith(mocks.operation!.scope, "operation");
+    expect(mocks.discard).toHaveBeenCalledWith("operation", mocks.operation!.scope);
+  });
+  it("lists multiple unfinished operations in the recovery bar without revealing private snapshots", () => {
+    const first = { ...mocks.operation!, id: "first", action: "create_issue" as const };
+    const second = { ...mocks.operation!, id: "second", action: "quote" as const };
+    mocks.operation = null;
+    mocks.operations = [first, second];
+    renderWithI18n(<SelectionActionHost />);
+    expect(screen.getByText("Unfinished actions (2)")).toBeInTheDocument();
+    expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quote in chat #2" }));
+    expect(mocks.activate).toHaveBeenCalledWith("second", expect.objectContaining({ workspaceId: "workspace" }));
   });
 });

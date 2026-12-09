@@ -8,18 +8,35 @@ function setup() {
   let identity = { server: "https://one.invalid", viewerId: "user", workspaceId: "ws" };
   const data = new Map<string,string>();
   const storage: StorageAdapter = { getItem: (key) => data.get(key) ?? null, setItem: (key,value) => { data.set(key,value); }, removeItem: (key) => { data.delete(key); } };
-  const store=createSelectionActionStore({ storage, getIdentity:()=>identity, makeId:()=>"operation" });
+  let seq = 0;
+  const store=createSelectionActionStore({ storage, getIdentity:()=>identity, makeId:()=> seq++ === 0 ? "operation" : `operation-${seq}` });
   return { store, data, storage, switchIdentity: (value: Partial<typeof identity>)=>{identity={...identity,...value};} };
 }
 describe("selection operation ownership",()=>{
-  it("isolates drafts and resumes the existing operation instead of overwriting it",async()=>{
+  it("isolates drafts and retains existing operations when beginning a new selection action",async()=>{
     const {store}=setup(); const scope=store.getState().captureScope()!;
     await store.getState().hydrate(scope);
     const op=store.getState().begin("ask",excerpt,scope)!;
     expect(op.draftKey).toBe("selection:operation");
     expect(store.getState().presentationRevision).toBe(1);
-    expect(store.getState().begin("quote",{...excerpt,text:"different"},scope)).toBe(op);
+    const second=store.getState().begin("quote",{...excerpt,text:"different"},scope)!;
+    expect(second.id).not.toBe(op.id);
+    expect(store.getState().operation?.id).toBe(second.id);
+    expect(store.getState().operations.map((item)=>item.id)).toEqual([op.id, second.id]);
     expect(store.getState().presentationRevision).toBe(2);
+    expect(store.getState().activate(op.id, scope)).toBe(true);
+    expect(store.getState().operation?.id).toBe(op.id);
+    expect(store.getState().presentationRevision).toBe(3);
+  });
+  it("drops completed saved operations when starting a new selection action", async () => {
+    const { store } = setup(); const scope = store.getState().captureScope()!;
+    await store.getState().hydrate(scope);
+    const first = store.getState().begin("create_issue", excerpt, scope)!;
+    store.getState().beginSubmission(first.id, scope);
+    store.getState().finishSubmission(first.id, scope, { status: "saved", issueId: "created" });
+    const next = store.getState().begin("quote", { ...excerpt, text: "next" }, scope)!;
+    expect(store.getState().operation?.id).toBe(next.id);
+    expect(store.getState().operations.map((item) => item.id)).toEqual([next.id]);
   });
   it("fences late hydration and old account callbacks",async()=>{
     const {store,switchIdentity}=setup(); const old=store.getState().captureScope()!;
@@ -38,6 +55,8 @@ describe("selection operation ownership",()=>{
     expect(store.getState().consumeHandoff(op.id,scope,"wrong",()=>{count++;return true;})).toBe(false);
     expect(store.getState().consumeHandoff(op.id,scope,"chat",()=>false)).toBe(false);
     expect(store.getState().consumeHandoff(op.id,scope,"chat",()=>{count++;return true;})).toBe(true);
+    expect(store.getState().operation).toBeNull();
+    expect(store.getState().operations).toEqual([]);
     expect(store.getState().consumeHandoff(op.id,scope,"chat",()=>{count++;return true;})).toBe(false);
     expect(count).toBe(1);
   });
@@ -146,10 +165,9 @@ describe("explicit unknown-result parking", () => {
     const current = reopened.getState().captureScope()!; await reopened.getState().hydrate(current);
     const second = reopened.getState().begin("quote", excerpt, current)!;
     expect(second.id).toBe("second");
-    expect(reopened.getState().restoreUnknown(op.id, current)).toBe(false);
-    reopened.getState().discard(second.id, current);
     expect(reopened.getState().restoreUnknown(op.id, current)).toBe(true);
     expect(reopened.getState().operation).toMatchObject({ id: op.id, status: "unknown", sessionId: "known", messageId: "message", taskId: "task" });
+    expect(reopened.getState().operations.map((item) => item.id)).toEqual(["second", op.id]);
     expect(reopened.getState().beginSubmission(op.id, current)).toBeNull();
   });
   it("does not release the active recovery copy when storage fails", async () => {

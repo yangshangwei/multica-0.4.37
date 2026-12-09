@@ -52,10 +52,12 @@
     "close": "Close"
   },
   "host": {
-    "resume": "Resume selection action",
+    "resume": "Resume unfinished action",
     "close": "Continue later",
     "discard": "Discard this action",
+    "discard_short": "Discard",
     "finish": "Done",
+    "unfinished_count": "Unfinished actions ({{count}})",
     "checking": "Checking source access...",
     "unavailable": "The source is unavailable or access could not be confirmed. Your draft is retained.",
     "retry": "Check again",
@@ -67,17 +69,17 @@
   "chat": {
     "choose_session": "Choose conversation",
     "choose_agent": "Choose agent",
-    "append_draft": "Add to draft",
+    "append_draft": "Quote and open chat",
     "open_chat": "Open conversation",
     "question_hint": "Write your question; quoted text is reference material.",
-    "draft_saved": "Reference added to draft.",
+    "draft_saved": "Inserted into conversation input.",
     "waiting_for_editor": "Waiting for the target editor and uploads.",
     "missing_session": "Conversation is no longer available.",
     "result_unknown": "Result unknown. Your draft is retained; check before sending again.",
     "failed": "Request was not accepted. Your draft is retained.",
     "session_saved": "Conversation created; your unsent question is retained.",
     "check_result": "Check result",
-    "preparing": "Preparing conversation...",
+    "preparing": "Opening conversation...",
     "privacy": "Only the selected text and materials you add will be sent to this private conversation."
   }
 }

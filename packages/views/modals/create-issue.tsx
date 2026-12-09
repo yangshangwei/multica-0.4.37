@@ -232,6 +232,7 @@ export function ManualCreatePanel({
     label: string;
     blocked: boolean;
     context: ReactNode;
+    secondaryAction?: ReactNode;
     onSubmit: (request: CreateIssueRequest) => Promise<boolean>;
   };
 }) {
@@ -1515,6 +1516,7 @@ export function ManualCreatePanel({
                 />
                 {t(($) => $.create_issue.create_another)}
               </label>}
+              {submission?.secondaryAction}
               {submitState === "missing_title" ? (
                 <TooltipProvider delay={200}>
                   <Tooltip>

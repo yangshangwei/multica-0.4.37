@@ -32,6 +32,7 @@ import { SelectionExcerptPreview } from "./excerpt-preview";
 export interface SelectionTaskActionsProps {
   operation: SelectionOperation;
   onClose: () => void;
+  onDiscard?: () => void;
   sourceBlocked?: boolean;
   sourceFeedback?: ReactNode;
 }
@@ -43,7 +44,7 @@ export function SelectionTaskActions(props: SelectionTaskActionsProps) {
   return null;
 }
 
-function SelectionCreateIssue({ operation, onClose, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
+function SelectionCreateIssue({ operation, onClose, onDiscard, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
   const { t } = useT("selection-actions");
   const scope = operation.scope;
   const qc = useQueryClient();
@@ -110,6 +111,7 @@ function SelectionCreateIssue({ operation, onClose, sourceBlocked = false, sourc
           draftStore={draftStore} uploadRegistryKey={`selection:${scope.server}:${scope.viewerId}:${scope.workspaceId}:${operation.id}`}
           submission={{ status, label: intent === "create_only" ? t($ => $.task.create_only) : t($ => $.task.create_and_start),
             blocked: sourceBlocked || !editable || !previewReady || !preferencesReady,
+            secondaryAction: editable && onDiscard ? <Button type="button" size="sm" variant="ghost" onClick={onDiscard}>{t($ => $.host.discard_short)}</Button> : undefined,
             onSubmit: submit,
             context: <div className="mb-3 space-y-3">
               {sourceFeedback}
@@ -138,7 +140,7 @@ function SelectionCreateIssue({ operation, onClose, sourceBlocked = false, sourc
   </Dialog>;
 }
 
-function SelectionAppendIssue({ operation, onClose, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
+function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
   const { t } = useT("selection-actions");
   const scope = operation.scope;
   const qc = useQueryClient();
@@ -268,7 +270,10 @@ function SelectionAppendIssue({ operation, onClose, sourceBlocked = false, sourc
         </div>}
         {draft.manual.description.trim() && <div className="max-h-40 overflow-y-auto rounded-md bg-muted p-3"><ReadonlyContent content={draft.manual.description} attachments={uploads.attachments} /></div>}
         {error && <p role="alert" className="text-destructive">{t($ => $.task.failed)}</p>}
-        <Button disabled={sourceBlocked || !editable || !previewReady || target.isError || target.isFetching || uploads.gate.uploading} onClick={() => void submit()}>{processing ? t($ => $.task.request_processing) : t($ => $.task.save_note)}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={sourceBlocked || !editable || !previewReady || target.isError || target.isFetching || uploads.gate.uploading} onClick={() => void submit()}>{processing ? t($ => $.task.request_processing) : t($ => $.task.save_note)}</Button>
+          {editable && onDiscard && <Button type="button" variant="ghost" onClick={onDiscard}>{t($ => $.host.discard_short)}</Button>}
+        </div>
       </div>)}
       <IssuePickerModal open={picker} onOpenChange={setPicker} title={t($ => $.task.choose_target)} description={t($ => $.task.workspace_visibility)} excludeIds={[]}
         browseOptions={search => selectionIssueCandidatesOptions(scope, search)} filterIssue={issue => issue.workspace_id === scope.workspaceId && !issue.collaboration}

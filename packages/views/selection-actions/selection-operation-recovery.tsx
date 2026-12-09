@@ -39,7 +39,9 @@ function OperationRecovery({ operation, onClose }: RecoveryProps) {
   const chat = useQuery({ ...selectionChatSessionOptions(operation.scope, sessionId), enabled: !!sessionId });
   const receipt = useQuery(selectionReceiptOptions(operation.scope, issueId, operation.requestKey, operation.commentId));
   const current = () => {
-    const active = useSelectionActionStore.getState().operation;
+    const state = useSelectionActionStore.getState();
+    const active = state.operations?.find((item) => item.id === operation.id)
+      ?? (state.operation?.id === operation.id ? state.operation : null);
     return isSelectionScopeCurrent(operation.scope) && active?.id === operation.id &&
       active.action === operation.action && sameSelectionScope(active.scope, operation.scope) &&
       active.requestKey === operation.requestKey && active.sessionId === operation.sessionId &&

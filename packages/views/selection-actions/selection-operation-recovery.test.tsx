@@ -132,7 +132,7 @@ describe("selection recovery after source access loss", () => {
   });
   it("shows a saved quote without reading or revealing its source", () => {
     setup(operation({ action: "quote", status: "saved", targetId: "session" }));
-    expect(screen.getByText("Reference added to draft.")).toBeInTheDocument();
+    expect(screen.getByText("Inserted into conversation input.")).toBeInTheDocument();
     expect(mocks.issue).not.toHaveBeenCalled(); expect(mocks.chat).not.toHaveBeenCalled(); expect(mocks.source).not.toHaveBeenCalled();
     expect(screen.queryByText("SOURCE SECRET")).not.toBeInTheDocument();
   });

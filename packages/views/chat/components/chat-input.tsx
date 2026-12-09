@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@multica/ui/lib/utils";
 import {
   ContentEditor,
@@ -194,7 +195,10 @@ export function ChatInput({
   const editorRef = useRef<ContentEditorRef>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
-  const selectionOperation = useSelectionActionStore((s) => s.operation);
+  const selectionOperation = useSelectionActionStore((s) => {
+    const list = s.operations ?? (s.operation ? [s.operation] : []);
+    return draftKeyOverride ? list.find((op) => op.draftKey === draftKeyOverride) ?? s.operation : s.operation;
+  });
   const queryClient = useQueryClient();
   // Pin the store for this mount, including its unmount debounce and upload callbacks.
   const [selectionDraftStore] = useState(() => selectionOperation?.action === "ask" &&
@@ -233,6 +237,10 @@ export function ChatInput({
   // Embedded surfaces (Agent Builder) still pass `editorKeyOverride` to isolate
   // their own composer.
   const draftKey = draftKeyOverride ?? activeSessionId ?? DRAFT_NEW_SESSION;
+  const pendingQuoteOperation = useSelectionActionStore((s) => {
+    const list = s.operations ?? (s.operation ? [s.operation] : []);
+    return list.find((op) => op.action === "quote" && op.handoff === "pending" && op.status === "draft" && op.targetId === draftKey) ?? null;
+  });
   // Select a primitive — empty-string fallback keeps referential stability.
   const inputDraft = useDraftStore((s) => s.inputDrafts[draftKey] ?? "");
   const selectionStorageError = useDraftStore((s) => "storageError" in s && s.storageError);
@@ -428,13 +436,15 @@ export function ChatInput({
   // Quote is a single-use append to the actual loaded document, never a replacement
   // of the persisted (possibly debounced) value. A pinned upload delays delivery.
   useEffect(() => {
-    const op = selectionOperation;
+    const op = pendingQuoteOperation;
     if (draftKeyOverride || !isVisible || !op || op.action !== "quote" || op.handoff !== "pending" ||
       op.status !== "draft" || op.targetId !== draftKey || !isSelectionScopeCurrent(op.scope)) return;
     let frame = 0;
     let cancelled = false;
     const stillPending = () => {
-      const live = useSelectionActionStore.getState().operation;
+      const state = useSelectionActionStore.getState();
+      const live = state.operations?.find((item) => item.id === op.id)
+        ?? (state.operation?.id === op.id ? state.operation : null);
       return !cancelled && live?.id === op.id && live.revision === op.revision && live.targetId === op.targetId &&
         live.handoff === "pending" && live.status === "draft" && isSelectionScopeCurrent(op.scope) && editorDraftKeyRef.current === op.targetId;
     };
@@ -451,7 +461,7 @@ export function ChatInput({
           target.workspace_id !== op.scope.workspaceId || target.creator_id !== op.scope.viewerId || target.channel_source || target.status === "archived") return;
       } catch { return; }
       if (!stillPending() || currentGateRef.current.isBlocked()) return;
-      useSelectionActionStore.getState().consumeHandoff(op.id, op.scope, editorDraftKeyRef.current, () => {
+      const consumed = useSelectionActionStore.getState().consumeHandoff(op.id, op.scope, editorDraftKeyRef.current, () => {
         const editor = editorRef.current;
         if (!editor || !editor.isReady() || editor.hasActiveUploads()) return false;
         editor.flushPendingUpdate();
@@ -462,10 +472,11 @@ export function ChatInput({
         setIsEmpty(false);
         return true;
       });
+      if (consumed) toast.success(tSelection(($) => $.chat.draft_saved));
     };
     void deliver();
     return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [selectionOperation, draftKey, draftKeyOverride, isVisible, loadedDraftKey, gate.uploading, setInputDraft, queryClient]);
+  }, [pendingQuoteOperation, draftKey, draftKeyOverride, isVisible, loadedDraftKey, gate.uploading, setInputDraft, queryClient, tSelection]);
 
   // Grab keyboard focus when the owner bumps `focusRequest` (a new chat was
   // started) so the user can type immediately. The editor's `focus()` latches
