@@ -42,6 +42,35 @@ package versions, local bundles, and an `Unreleased` preview are not evidence
 that this fork has published a release. Use a new fork tag; never reuse or move
 an imported upstream tag.
 
+The repository was renamed from `yangshangwei/multica-0.4.37` to
+`yangshangwei/multicaEnhanced`. Both names identify GitHub repository
+`1353643048` (`R_kgDOUK70KA`). Release tools use the explicitly requested new
+name for API calls and downloads, while the exact reviewed alias preserves
+`yangshangwei/multica-0.4.37` in changelog IDs, metadata and Markdown. Installed
+v0.9.1 readers require that stable namespace. Do not rewrite historical entries,
+refresh released files, accept arbitrary aliases or derive a network destination
+from downloaded metadata. Hash, cumulative-history and exact tag checks still
+apply.
+
+The genuine public v0.9.1 commit is
+`1a97d18fd661001a9ef2cfffb0b33df922994456`. History cleanup produced the
+comparison ancestor `0e0c923e2609d539ab9097e0904a670a708f528b` without changing
+product files. For new-release base selection only, the release tools verify
+this exact pair against a deletion-only allowlist and actual target ancestry.
+Both objects must be available. Missing objects, product changes or a changed
+published v0.9.1 identity fail before any first/explicit-base fallback. New
+metadata records the actual comparison base; old metadata remains byte-for-byte
+unchanged. This correspondence never makes the two release target SHAs equal:
+an existing tag retry must use its original published commit. Never move either
+historical tag or use a local rewrite map as runtime authority.
+
+Identity-related Git commands use `immutableGitEnvironment()`: replacement objects
+are disabled, `GIT_GRAFT_FILE` points to the operating system's null device, and
+inherited `GIT_REPLACE_REF_BASE` / `GIT_SHALLOW_FILE` overrides are removed.
+`--no-replace-objects` alone does not disable legacy `.git/info/grafts`; accepting
+that local file would let an unrelated commit impersonate an ancestor. Preserve
+these guards when adding another Git invocation.
+
 The workflow runs under one repository-wide concurrency group, with active-run
 cancellation disabled. History discovery, builds, and publication therefore
 cannot race across two tags. GitHub can supersede a pending run; such a run has
@@ -63,7 +92,14 @@ not published a release.
 4. The backend and web builds download that exact artifact. The generated JSON
    is installed as the backend's embedded baseline before compilation. No build
    independently regenerates notes or invents a new timestamp.
-5. `publish-changelog` requires verification and both image manifests to succeed.
+5. The qualified-image comparison gate runs after both image build matrices.
+   The workflow skips this job only while the exact tag is held. Every gate
+   invocation requires a valid image pin for its own tag, including new versions
+   and prereleases; an unset pin or a valid pin for another tag fails. Missing or
+   mismatched qualification evidence blocks both image merges and publication.
+   Only the exact checked outputs can be promoted; no per-version exception or
+   clearing a pin may bypass this check.
+6. `publish-changelog` requires verification and both image manifests to succeed.
    It checks the requested repository/tag against the built metadata and the
    current GitHub tag, then revalidates current published cumulative history
    before any remote write. It creates a draft in **this repository**, uploads all
@@ -78,11 +114,14 @@ tag's artifacts were built, rerunning only the failed publication job is
 rejected before any mutation when those artifacts omit or conflict with current
 history. Rerun full preparation and all builds so the published bytes remain
 exactly the bytes used in the images; publication never regenerates notes.
-Exact retries do not mutate an already
-identical release. An older-version retry retains later stable/prerelease
-history and does not replace a higher stable version's latest marker, even if
-the older version is prepared later. A changed commit,
-status, or immutable release content under an existing identity is rejected.
+An exact retry of an already-public triplet is read-only, including after a
+later release exists. Different bytes for that published tag are rejected;
+never retrofit newer cumulative history onto its old assets. An older version
+that is still a draft must retain later stable/prerelease history before its
+first publication, and must not replace a higher stable version's latest
+marker. Existing draft files are all checked before any missing file uploads:
+duplicate names or different bytes fail without deletion or replacement.
+A changed commit, status, or immutable release content is rejected.
 Do not delete old artifacts to force seed fallback; restore the verified
 cumulative artifact before retrying instead.
 
@@ -104,7 +143,7 @@ incomparable ancestral bases require an explicit `--base`.
 For `yangshangwei/multicaEnhanced`, set repository variable
 `RELEASE_HOLD_FOR_TAG` to the exact tag **before pushing that tag**. Matching
 tags still run verification, changelog preparation and both image builds by
-digest, but skip both image-manifest merge jobs. Their default dependency gate
+digest, but skip qualified-image comparison and both image-manifest merge jobs. Their default dependency gate
 also skips `publish-changelog`, so neither the named version/`latest` images nor
 the GitHub Release are promoted. The Git tag and digest-addressed build images
 can already exist; the hold is a publication gate, not private artifact storage.
@@ -117,12 +156,26 @@ offline qualification. The check runs after `prepare` and before uploading the
 artifact or building either image. A matching-tag digest mismatch or missing
 metadata fails the run; malformed configured pins also fail. An unset pin, or
 a valid pin for another tag, leaves normal release behavior unchanged. The pin
-remains active after the hold is cleared.
+remains active after the hold is cleared. This preparation behavior does not
+relax the image gate: before any unheld promotion, the image gate requires both
+the current-tag changelog pin and current-tag image qualification pin.
 
-Example sequence for v0.9.1, after all source/browser/native gates pass:
+Example sequence for v0.9.3, after all source/browser/native gates pass:
+
+Before creating the tag, fast-forward the exact qualified candidate to `main`
+and wait for its current CI. Dispatch `release-image-rehearsal.yml` on `main`
+with `commit=<full candidate SHA>` and `version=v0.9.3`. Two separate native amd64
+runners build each image and compare actual runtime contents, using identical
+temporary feed bytes and the same release cache scopes. The default-branch cache
+is available to later tag runs. This proves cache reuse, not reproducibility
+from an empty cache or equality between the temporary and final changelog builds.
+Next generates private action/preview keys during compilation; do not replace
+them with predictable constants. The first held tag build seeds the final-feed
+cache. A failed rehearsal requires a corrected candidate and new qualification
+before the immutable tag is created.
 
 ```bash
-gh variable set RELEASE_HOLD_FOR_TAG --body v0.9.1 --repo yangshangwei/multicaEnhanced
+gh variable set RELEASE_HOLD_FOR_TAG --body v0.9.3 --repo yangshangwei/multicaEnhanced
 gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
 # Create/push the immutable tag on the reviewed main commit only after confirming the hold.
 ```
@@ -138,7 +191,7 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
 
    ```bash
    release_metadata_sha=$(shasum -a 256 <feed-dir>/changelog-metadata.json | awk '{print $1}')
-   gh variable set RELEASE_QUALIFIED_CHANGELOG --body "v0.9.1:$release_metadata_sha" --repo yangshangwei/multicaEnhanced
+   gh variable set RELEASE_QUALIFIED_CHANGELOG --body "v0.9.3:$release_metadata_sha" --repo yangshangwei/multicaEnhanced
    ```
 
 3. While the hold remains set, create a matching **draft** with `--verify-tag`
@@ -148,16 +201,25 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
    the moving name `main`. If a draft already exists, inspect it first.
 
    ```bash
-   gh release create v0.9.1 --draft --verify-tag --target <full-commit> \
-     --title 'Multica v0.9.1' --notes-file <feed-dir>/changelog.md \
+   gh release create v0.9.3 --draft --verify-tag --target <full-commit> \
+     --title 'Multica v0.9.3' --notes-file <feed-dir>/changelog.md \
      --repo yangshangwei/multicaEnhanced
-   gh release upload v0.9.1 <feed-dir>/changelog.json <feed-dir>/changelog.md \
+   gh release upload v0.9.3 <feed-dir>/changelog.json <feed-dir>/changelog.md \
      <feed-dir>/changelog-metadata.json --repo yangshangwei/multicaEnhanced
    ```
 
 4. Build the final offline archive from immutable tag-source bytes with explicit
-   `VERSION=v0.9.1`, full `COMMIT`, `--platform linux/amd64` and `--changelog`
-   pointing to that downloaded JSON. Run the final upgrade/restart/backup-restore
+   `VERSION=v0.9.3`, full `COMMIT`, `--platform linux/amd64` and `--changelog`
+   pointing to that downloaded JSON. Use the held native CI's amd64 backend/web
+   digests with `--backend-image` and `--web-image`. Resolve and lock the
+   pgvector `linux/amd64` database digest separately for `--database-image`;
+   the database image is not built by this Release workflow. All three must be
+   immutable `@sha256:` references. Record the run/head/job, pull and
+   saved-image provenance. Prebuilt mode performs no local application build
+   and rejects platform/version/source/feed mismatches. Preserve
+   `image-provenance.json` with the final package. Download image digest
+   artifacts promptly; this workflow retains them for 30 days.
+   Run the final upgrade/restart/backup-restore
    rehearsal on the exact packaged images, verify packaged guides and SQL/config
    inventories, and hash the final archives. Upload only the public release
    deliverables to the still-draft release (qualified Linux upgrade archive and
@@ -168,8 +230,19 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
    logs, and loose Markdown guides in GitHub Actions artifacts or internal
    release archive storage instead of attaching them to the GitHub Release.
    Verify draft asset names, sizes and digests before release.
-5. Only after these gates pass, delete `RELEASE_HOLD_FOR_TAG`, **retain
-   `RELEASE_QUALIFIED_CHANGELOG`**, and rerun the held run from its `changelog`
+5. After both authentication modes pass on the final archived images, create
+   the qualified-image manifest bound to the repository, immutable tag/full
+   commit, changelog metadata hash and both accepted amd64 image digests.
+   Dispatch `release-image-qualification.yml` to validate and retain that exact
+   manifest in an internal Actions artifact. Download it again and compare its
+   bytes. Set and read back `RELEASE_QUALIFIED_IMAGES=<tag>:<manifest SHA-256>`
+   and `RELEASE_QUALIFIED_IMAGES_ARTIFACT=<artifact-id>`. The main gate validates
+   the producer workflow, run, repository, source and locked bytes. Uploading
+   this record does not itself prove the package acceptance: retain the actual
+   upgrade/fresh/restart/restore reports alongside it internally.
+6. Only after these gates pass, delete `RELEASE_HOLD_FOR_TAG`, **retain
+   `RELEASE_QUALIFIED_CHANGELOG` and both image qualification variables**, and
+   rerun the held run from its `changelog`
    job. GitHub's [job rerun endpoint](https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run)
    reruns that job and its dependent jobs, so preparation/pin, both image builds,
    merges and publication run again while the same immutable run's successful
@@ -191,11 +264,35 @@ gh variable get RELEASE_HOLD_FOR_TAG --repo yangshangwei/multicaEnhanced
    `generated_at` is derived from that timestamp and the prior history, not a
    new wall-clock sample. Any history/content drift fails the independent pin
    before image builds or promotion.
-6. Monitor through both manifest merges and final publication. Download the
+7. Require the shared comparison gate to pass before either manifest merge or
+   publication. It compares the rebuilt amd64 runtime configuration, ordered
+   rootfs diff IDs, platform, source/version and embedded feed with the locked
+   accepted images. Original manifest and config bytes must match their SHA-256
+   descriptors and, where supplied, descriptor sizes. Config blobs are read
+   directly from public `ghcr.io` or `docker.io` using anonymous pull tokens scoped
+   to the exact repository; no ambient account credentials are consulted and
+   redirects never receive the registry bearer token. Other registries and
+   failed anonymous access are rejected. Parsing the complete raw JSON preserves
+   Docker extensions (`Healthcheck`, `OnBuild`, `Shell`) and unknown config fields
+   that Buildx's typed `.Image` output can omit.
+   The only allowed config differences are `created`,
+   `config.Labels["org.opencontainers.image.created"]` and `history[*].created`;
+   detached provenance descriptors and their actual manifests must use the
+   supported attestation structure and in-toto layer media types, with no
+   runtime layer descriptors. Their config bytes are also verified against the
+   descriptor. This is structural validation; it does not decode the individual
+   in-toto blobs (`blobs_decoded: false`). Other labels,
+   environment, entrypoints, history order/commands and filesystem layers must
+   match. A different manifest digest alone neither proves nor disproves runtime
+   equality. Preserve the comparison report and restore hold on failure; do not
+   weaken the gate or bypass it by selecting only merge/publish jobs.
+8. Monitor through both manifest merges and final publication. Download the
    second run's triplet and published assets to fresh directories and compare
    them with the qualified bytes. The publisher leaves other uploaded assets
    intact and revalidates current published history before changing the draft
-   to public. Keep the tag immutable and retain the tag-scoped pin for retries.
+   to public. Also compare public amd64 images with the accepted runtime content.
+   Keep the tag immutable and retain all tag-scoped locks for retries. These
+   amd64 checks do not establish native arm64 functional acceptance.
 
 Precreating a draft alone does **not** hold publication: the existing publisher
 finishes by setting `draft=false`. Cancelling a run after the feed appears is
@@ -290,7 +387,8 @@ gh workflow run desktop-smoke.yml --ref <reviewed-candidate-branch> \
   --repo yangshangwei/multicaEnhanced \
   -f windows_acceptance=true -f windows_business_acceptance=true \
   -f windows_business_use_previous_release=true \
-  -f candidate_version=0.9.1 -f previous_tag=v0.9.0
+  -f candidate_version=0.9.2 -f previous_tag=v0.9.1 \
+  -f require_signed=false
 ```
 
 The stable baseline must have an exact versioned Windows x64 installer and its

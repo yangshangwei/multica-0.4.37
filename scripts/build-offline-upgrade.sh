@@ -12,6 +12,8 @@ cd "$ROOT_DIR"
 OUT_DIR="dist/offline-upgrade"
 PLATFORM="linux/amd64"
 CHANGELOG_ARGS=()
+PREBUILT_ARGS=()
+EXPLICIT_VERSION="${VERSION:-}"
 
 usage() {
   cat <<'USAGE'
@@ -20,6 +22,11 @@ Usage: scripts/build-offline-upgrade.sh [--output DIR] [--platform PLAT] [--chan
   --output DIR     Output directory (default: dist/offline-upgrade)
   --platform PLAT  Image target (default: linux/amd64; use linux/arm64 for ARM)
   --changelog JSON Cumulative feed to embed and install (defaults to seed)
+  --backend-image REF  Prebuilt backend immutable digest
+  --web-image REF      Prebuilt Web immutable digest
+  --database-image REF Prebuilt database immutable digest
+                       All three, explicit VERSION/full COMMIT and --changelog
+                       are required; verifies linux/amd64 contents without building.
 USAGE
 }
 
@@ -40,6 +47,11 @@ while [ $# -gt 0 ]; do
       CHANGELOG_ARGS=(--changelog "$2")
       shift 2
       ;;
+    --backend-image|--web-image|--database-image)
+      [ $# -ge 2 ] || { echo "$1 needs an immutable digest" >&2; exit 1; }
+      PREBUILT_ARGS+=("$1" "$2")
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -51,6 +63,12 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+if [ "${#PREBUILT_ARGS[@]}" -gt 0 ]; then
+  [ -n "$EXPLICIT_VERSION" ] || { echo "Prebuilt mode requires explicit VERSION" >&2; exit 1; }
+  node scripts/release-images.mjs validate-inputs --version "$EXPLICIT_VERSION" --commit "${COMMIT:-}" \
+    --platform "$PLATFORM" "${CHANGELOG_ARGS[@]+"${CHANGELOG_ARGS[@]}"}" "${PREBUILT_ARGS[@]}"
+fi
 
 VERSION="${VERSION:-$(git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null || echo "v0.0.0-0-g$(git rev-parse --short HEAD 2>/dev/null || echo 0000000)")}"
 SAFE_VERSION="$(printf '%s' "$VERSION" | tr '/ ' '__' | tr -cd '[:alnum:]._-')"
@@ -70,7 +88,7 @@ rm -rf "$PACKAGE_DIR"
 mkdir -p "$PACKAGE_DIR"
 
 echo "==> Building runtime bundle from commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-VERSION="$VERSION" bash scripts/offline-bundle.sh --output "$PACKAGE_DIR" --platform "$PLATFORM" "${CHANGELOG_ARGS[@]+"${CHANGELOG_ARGS[@]}"}"
+VERSION="$VERSION" bash scripts/offline-bundle.sh --output "$PACKAGE_DIR" --platform "$PLATFORM" "${CHANGELOG_ARGS[@]+"${CHANGELOG_ARGS[@]}"}" "${PREBUILT_ARGS[@]+"${PREBUILT_ARGS[@]}"}"
 
 # The generic offline bundle README describes first installation. An upgrade
 # archive must be self-contained for the operator on the existing server, so

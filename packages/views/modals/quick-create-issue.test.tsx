@@ -1,6 +1,8 @@
 import {
   cloneElement,
   forwardRef,
+  useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -8,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mockQuickCreateIssue = vi.hoisted(() => vi.fn());
@@ -41,6 +43,7 @@ const mockClearDraft = vi.hoisted(() => vi.fn());
 const mockRefetchAgents = vi.hoisted(() => vi.fn());
 const mockEditorFocus = vi.hoisted(() => vi.fn());
 const mockEditorUpdates = vi.hoisted(() => ({ deferred: false }));
+const mockDraftLifecycle = vi.hoisted(() => ({ enabled: false }));
 
 const sourceContextPanelData = {
   anchor_comment_id: "comment-source",
@@ -174,6 +177,8 @@ vi.mock("@tanstack/react-query", () => ({
       return { data: mockSquadsData.list };
     }
     switch (queryKey[0]) {
+      case "source-context":
+        return { data: sourceContextPanelData.source_context_preview, isLoading: false, isFetching: false, isError: false };
       case "members":
         return { data: [{ user_id: "user-1", role: "admin" }] };
       case "agents":
@@ -262,12 +267,30 @@ vi.mock("@multica/core/issues/stores/quick-create-store", () => ({
   isQuickCreateStoreReady: mockIsStoreReady,
 }));
 
-vi.mock("@multica/core/issues/stores/draft-store", () => ({
-  useIssueDraftStore: Object.assign(
-    (selector?: (state: typeof mockIssueDraftStore) => unknown) =>
-      (selector ? selector(mockIssueDraftStore) : mockIssueDraftStore),
-    { getState: () => mockIssueDraftStore },
-  ),
+vi.mock("@multica/core/issues/stores/draft-store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@multica/core/issues/stores/draft-store")>();
+  type State = typeof mockIssueDraftStore | ReturnType<typeof actual.useIssueDraftStore.getState>;
+  return {
+    useIssueDraftStore: Object.assign(
+      (selector?: (state: State) => unknown) => {
+        if (mockDraftLifecycle.enabled) {
+          return selector ? actual.useIssueDraftStore(selector) : actual.useIssueDraftStore();
+        }
+        return selector ? selector(mockIssueDraftStore) : mockIssueDraftStore;
+      },
+      { getState: () => mockDraftLifecycle.enabled ? actual.useIssueDraftStore.getState() : mockIssueDraftStore },
+    ),
+  };
+});
+
+vi.mock("@multica/core/issues/queries", () => ({
+  sourceContextPreviewOptions: () => ({ queryKey: ["source-context"] }),
+}));
+
+// The lifecycle cases mount the real shell and AgentCreatePanel, not its unused sibling.
+vi.mock("./create-issue", () => ({
+  ManualCreatePanel: () => null,
+  manualDialogContentClass: () => "",
 }));
 
 vi.mock("@multica/core/issues/stores/issue-create-settings-store", () => ({
@@ -377,9 +400,54 @@ vi.mock("../editor", async () => {
   const composer = await vi.importActual<typeof import("../editor/use-composer-submit")>(
     "../editor/use-composer-submit",
   );
-  const ContentEditor = forwardRef(({ defaultValue, onUpdate, onSubmit, onUploadFile, onUploadingChange, placeholder }: any, ref: any) => {
+  const ContentEditor = forwardRef(({ defaultValue, onUpdate, onSubmit, onUploadFile, onUploadingChange, placeholder, debounceMs, flushPendingOnUnmount }: any, ref: any) => {
     const valueRef = useRef(defaultValue || "");
     const [value, setValue] = useState(defaultValue || "");
+    const lifecycle = useRef(mockDraftLifecycle.enabled).current;
+    const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const delivered = useRef(defaultValue || "");
+    const updateRef = useRef(onUpdate);
+    updateRef.current = onUpdate;
+    const flushOnUnmountRef = useRef(flushPendingOnUnmount);
+    flushOnUnmountRef.current = flushPendingOnUnmount;
+    // ContentEditor's own suite owns serialization/destruction timing. This
+    // contract double lets the real parent/store exercise pending delivery.
+    const takePending = useCallback(() => {
+      if (pending.current === undefined) return null;
+      clearTimeout(pending.current);
+      pending.current = undefined;
+      if (valueRef.current === delivered.current) return null;
+      delivered.current = valueRef.current;
+      return valueRef.current;
+    }, []);
+    const change = (next: string) => {
+      valueRef.current = next;
+      setValue(next);
+      if (!lifecycle) {
+        if (!mockEditorUpdates.deferred) onUpdate?.(next);
+        return;
+      }
+      clearTimeout(pending.current);
+      pending.current = setTimeout(() => {
+        const md = takePending();
+        if (md !== null) updateRef.current?.(md);
+      }, debounceMs);
+    };
+    useEffect(() => {
+      if (!lifecycle) return;
+      const finish = () => {
+        const md = takePending();
+        if (flushOnUnmountRef.current && md !== null) updateRef.current?.(md);
+      };
+      const onPageHide = () => {
+        if (flushOnUnmountRef.current) finish();
+      };
+      window.addEventListener("pagehide", onPageHide);
+      return () => {
+        window.removeEventListener("pagehide", onPageHide);
+        finish();
+      };
+    }, [lifecycle, takePending]);
     // Mirrors the real editor's `uploading` node attrs: the placeholder sits
     // in the doc from before the await until the upload settles, which is what
     // `hasActiveUploads` reports and `onUploadingChange` publishes.
@@ -397,12 +465,16 @@ vi.mock("../editor", async () => {
 
     useImperativeHandle(ref, () => ({
       getMarkdown: () => valueRef.current,
-      flushPendingUpdate: () => null,
+      flushPendingUpdate: () => lifecycle ? takePending() : null,
       adoptContent: (markdown: string) => {
         valueRef.current = markdown;
         setValue(markdown);
       },
       clearContent: () => {
+        if (lifecycle) {
+          change("");
+          return;
+        }
         valueRef.current = "";
         setValue("");
       },
@@ -423,9 +495,7 @@ vi.mock("../editor", async () => {
           value={value}
           placeholder={placeholder}
           onChange={(e) => {
-            valueRef.current = e.target.value;
-            setValue(e.target.value);
-            if (!mockEditorUpdates.deferred) onUpdate?.(e.target.value);
+            change(e.target.value);
           }}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -454,6 +524,8 @@ vi.mock("../editor", async () => {
 });
 
 vi.mock("@multica/ui/components/ui/dialog", () => ({
+  Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DialogContent: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
   DialogTitle: ({ children, className }: { children: ReactNode; className?: string }) => (
     <div className={className}>{children}</div>
   ),
@@ -538,6 +610,12 @@ import enIssues from "../locales/en/issues.json";
 import enAgents from "../locales/en/agents.json";
 import { configureShortcutPlatform, createShortcutChord, useShortcutStore } from "@multica/core/shortcuts";
 import { AgentCreatePanel } from "./quick-create-issue";
+import { CreateIssueDialog } from "./create-issue-dialog";
+import { setCurrentWorkspace } from "@multica/core/platform";
+
+const { useIssueDraftStore: realDraftStore } = await vi.importActual<typeof import("@multica/core/issues/stores/draft-store")>(
+  "@multica/core/issues/stores/draft-store",
+);
 
 const TEST_RESOURCES = {
   en: { common: enCommon, modals: enModals, editor: enEditor, projects: enProjects, issues: enIssues, agents: enAgents },
@@ -610,6 +688,179 @@ describe("AgentCreatePanel", () => {
     });
     mockSetKeepOpen.mockImplementation((value: boolean) => {
       mockQuickCreateStore.keepOpen = value;
+    });
+  });
+
+  describe("draft lifecycle", () => {
+    const storageKey = "multica_issue_draft:ws-test";
+    const prompt = () => screen.getByRole("textbox", { name: "Issue prompt" });
+    const typePrompt = (text: string) => fireEvent.change(prompt(), { target: { value: text } });
+    const close = () => fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const reopen = () => fireEvent.click(screen.getByRole("button", { name: "Reopen draft" }));
+    const savedDraft = () => JSON.parse(localStorage.getItem(storageKey)!).state.draft;
+
+    function Host({ data }: { data?: Record<string, unknown> }) {
+      const [open, setOpen] = useState(true);
+      return <>
+        <button type="button" onClick={() => setOpen(true)}>Reopen draft</button>
+        {open && <CreateIssueDialog initialMode="agent" data={data} onClose={() => setOpen(false)} />}
+      </>;
+    }
+
+    function renderDraft(data?: Record<string, unknown>) {
+      return render(<I18nProvider locale="en" resources={TEST_RESOURCES}><Host data={data} /></I18nProvider>);
+    }
+
+    async function reloadDraft() {
+      const persisted = localStorage.getItem(storageKey)!;
+      realDraftStore.setState({ ...realDraftStore.getInitialState(), isolatedDraftBackup: undefined });
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+      // Resetting Zustand also writes storage; restore the bytes a new page
+      // would read, then use the real persist merge rather than copying state.
+      localStorage.setItem(storageKey, persisted);
+      await realDraftStore.persist.rehydrate();
+    }
+
+    beforeEach(async () => {
+      mockDraftLifecycle.enabled = true;
+      localStorage.clear();
+      setCurrentWorkspace("ws-test", "ws-test");
+      await Promise.resolve();
+      realDraftStore.setState({ ...realDraftStore.getInitialState(), isolatedDraftBackup: undefined });
+      vi.useFakeTimers();
+    });
+
+    afterEach(async () => {
+      cleanup();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      realDraftStore.setState({ ...realDraftStore.getInitialState(), isolatedDraftBackup: undefined });
+      setCurrentWorkspace(null, null);
+      await Promise.resolve();
+      localStorage.clear();
+      mockDraftLifecycle.enabled = false;
+    });
+
+    it("retains a prompt closed before debounce through persistence, rehydration and reopening", async () => {
+      renderDraft({ agent_id: "agent-1" });
+      typePrompt("Observe the refund failure.");
+      expect(prompt()).toHaveValue("Observe the refund failure.");
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+      close();
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("Observe the refund failure.");
+      expect(savedDraft().agent.prompt).toBe("Observe the refund failure.");
+      await act(reloadDraft);
+      reopen();
+      expect(prompt()).toHaveValue("Observe the refund failure.");
+      act(() => { vi.advanceTimersByTime(150); });
+      expect(savedDraft().agent.prompt).toBe("Observe the refund failure.");
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+    });
+
+    it("persists a pending prompt on pagehide before React unmounts", async () => {
+      const view = renderDraft();
+      typePrompt("Last edit before reload");
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+      act(() => { window.dispatchEvent(new Event("pagehide")); });
+      expect(savedDraft().agent.prompt).toBe("Last edit before reload");
+      view.unmount();
+      await act(reloadDraft);
+      renderDraft();
+      expect(prompt()).toHaveValue("Last edit before reload");
+    });
+
+    it("restores the ordinary backup when the real source shell closes with a pending edit", async () => {
+      realDraftStore.getState().setAgent({ prompt: "Ordinary prompt", actorType: "agent", actorId: "agent-1" });
+      realDraftStore.getState().setManual({ title: "Ordinary title", description: "Ordinary details" });
+      realDraftStore.getState().setShared({ projectId: "project-original", priority: "high", dueDate: "2026-12-09" });
+      const ordinary = realDraftStore.getState().draft;
+      const persisted = localStorage.getItem(storageKey);
+      const view = renderDraft({ anchor_comment_id: "comment-source" });
+      expect(realDraftStore.getState().isolatedDraftBackup).toBe(ordinary);
+      expect(prompt()).toHaveValue("");
+      typePrompt("Source-only pending prompt");
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+      expect(localStorage.getItem(storageKey)).toBe(persisted);
+      close();
+      expect(realDraftStore.getState().draft).toEqual(ordinary);
+      expect(realDraftStore.getState().isolatedDraftBackup).toBeUndefined();
+      expect(localStorage.getItem(storageKey)).toBe(persisted);
+      act(() => { vi.runOnlyPendingTimers(); });
+      expect(realDraftStore.getState().draft).toEqual(ordinary);
+      expect(localStorage.getItem(storageKey)).toBe(persisted);
+      view.unmount();
+      await act(reloadDraft);
+      expect(realDraftStore.getState().draft).toEqual(ordinary);
+      renderDraft();
+      expect(prompt()).toHaveValue("Ordinary prompt");
+    });
+
+    for (const keepOpen of [false, true]) {
+      it(`does not resurrect a consumed prompt after success with keepOpen=${keepOpen}`, async () => {
+        mockQuickCreateStore.keepOpen = keepOpen;
+        renderDraft();
+        typePrompt("Accepted prompt");
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Send to agent$/i })); });
+        expect(mockQuickCreateIssue).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Accepted prompt" }), { workspaceId: "ws-test" });
+        expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+        if (keepOpen) {
+          expect(prompt()).toHaveValue("");
+          close();
+        } else {
+          expect(screen.queryByRole("textbox", { name: "Issue prompt" })).not.toBeInTheDocument();
+        }
+        act(() => { vi.runOnlyPendingTimers(); });
+        expect(savedDraft().agent.prompt).toBe("");
+        await act(reloadDraft);
+        reopen();
+        expect(prompt()).toHaveValue("");
+      });
+    }
+
+    for (const reopenBeforeSuccess of [false, true]) {
+      it(`retains draft B when A succeeds ${reopenBeforeSuccess ? "after close and reopen" : "while mounted"}`, async () => {
+        let accept!: () => void;
+        mockQuickCreateIssue.mockReturnValueOnce(new Promise<void>((resolve) => { accept = resolve; }));
+        renderDraft();
+        typePrompt("Draft A");
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Send to agent$/i })); });
+        expect(mockQuickCreateIssue).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Draft A" }), { workspaceId: "ws-test" });
+        if (reopenBeforeSuccess) {
+          close();
+          reopen();
+        }
+        typePrompt("Draft B");
+        expect(realDraftStore.getState().draft.agent.prompt).toBe("Draft A");
+        if (reopenBeforeSuccess) {
+          // Publish B through its own close, before A's detached request settles.
+          close();
+          reopen();
+        }
+        await act(async () => { accept(); });
+        expect(prompt()).toHaveValue("Draft B");
+        expect(realDraftStore.getState().draft.agent.prompt).toBe("Draft B");
+        close();
+        act(() => { vi.runOnlyPendingTimers(); });
+        await act(reloadDraft);
+        reopen();
+        expect(prompt()).toHaveValue("Draft B");
+      });
+    }
+
+    it("consumes an untouched draft after its dialog closes before success", async () => {
+      let accept!: () => void;
+      mockQuickCreateIssue.mockReturnValueOnce(new Promise<void>((resolve) => { accept = resolve; }));
+      renderDraft();
+      typePrompt("Draft A");
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^Send to agent$/i })); });
+      close();
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("Draft A");
+      await act(async () => { accept(); });
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("");
+      act(() => { vi.runOnlyPendingTimers(); });
+      await act(reloadDraft);
+      reopen();
+      expect(prompt()).toHaveValue("");
     });
   });
 

@@ -232,3 +232,59 @@ test("one generated artifact reaches every consuming build before compilation", 
   assert.doesNotMatch(jobs.get("release"), /cp .release-changelog|--skip=validate/);
   assert.deepEqual(needs("desktop"), ["release"]);
 });
+
+test("shared image comparison gates both promotions and publishes only the checked digests", () => {
+  const gate = jobs.get("qualified-images");
+  assert.ok(gate, "missing shared image comparison gate");
+  assert.deepEqual(needs("qualified-images"), ["verify", "changelog", "docker-backend-build", "docker-web-build"]);
+  assert.match(gate, /^ {4}if: \$\{\{ vars\.RELEASE_HOLD_FOR_TAG != github\.ref_name \}\}$/m);
+  for (const setting of ["RELEASE_QUALIFIED_IMAGES", "RELEASE_QUALIFIED_IMAGES_ARTIFACT", "RELEASE_QUALIFIED_CHANGELOG"]) assert.ok(gate.includes(`vars.${setting}`));
+  assert.match(gate, /node scripts\/release-images\.mjs gate/);
+  assert.doesNotMatch(gate, /continue-on-error|always\(/);
+  for (const kind of ["backend", "web"]) {
+    const body = jobs.get(`docker-${kind}-merge`);
+    assert.ok(needs(`docker-${kind}-merge`).includes("qualified-images"));
+    assert.ok(body.includes(`needs.qualified-images.outputs.${kind}`));
+    assert.doesNotMatch(body, /actions\/download-artifact|pattern: digests-|printf.*sha256/);
+    assert.match(body, /"\$\{checked_refs\[@\]\}"/);
+    assert.doesNotMatch(body, /always\(|continue-on-error/);
+  }
+  assert.ok(needs("publish-changelog").includes("qualified-images"));
+  assert.doesNotMatch(jobs.get("publish-changelog"), /always\(|continue-on-error/);
+  // GitHub's implicit success() on every downstream job must not be removed.
+  for (const result of ["failure", "skipped", "cancelled"]) {
+    const states = new Map([["qualified-images", result]]);
+    const canRun = (name) => needs(name).every((dependency) => (states.get(dependency) ?? "success") === "success");
+    for (const name of ["docker-backend-merge", "docker-web-merge", "publish-changelog"]) assert.equal(canRun(name), false, `${result}: ${name}`);
+  }
+});
+
+test("qualified-image producer only uploads a checked single manifest from an immutable checkout", () => {
+  const producer = readFileSync(resolve(scripts, "../.github/workflows/release-image-qualification.yml"), "utf8");
+  assert.match(producer, /workflow_dispatch:/);
+  assert.doesNotMatch(producer, /push:|contents: write|packages: write|gh release upload|imagetools create/);
+  assert.match(producer, /node scripts\/release-images\.mjs qualify/);
+  assert.match(producer, /RELEASE_QUALIFIED_CHANGELOG: \$\{\{ vars\.RELEASE_QUALIFIED_CHANGELOG \}\}/);
+  assert.match(producer, /path: .qualification\/qualified-images\.json/);
+  assert.match(producer, /fetch-depth: 0/);
+  assert.match(producer, /gh release download "\$TAG_NAME".*--pattern changelog-metadata\.json/);
+});
+
+test("native rehearsal carries exact temporary feed across fresh runners without publishing tags", () => {
+  const rehearsal = readFileSync(resolve(scripts, "../.github/workflows/release-image-rehearsal.yml"), "utf8");
+  assert.match(rehearsal, /workflow_dispatch:/);
+  assert.match(rehearsal, /needs: baseline/);
+  assert.equal((rehearsal.match(/platforms: linux\/amd64/g) ?? []).length, 2);
+  assert.equal((rehearsal.match(/CHANGELOG_ARTIFACT_PATH=.rehearsal\/changelog.json/g) ?? []).length, 2);
+  assert.match(rehearsal, /publish-changelog.mjs --input server\/internal\/changelog\/content\/changelog.json --destination .rehearsal\/changelog.json/);
+  assert.match(rehearsal, /sha256sum --check .rehearsal\/changelog.sha256/);
+  assert.match(rehearsal, /release-images.mjs compare/);
+  assert.doesNotMatch(rehearsal, /release-changelog.mjs prepare|gh release|imagetools create|tags:|contents: write/);
+  for (const name of ["docker-backend-build", "docker-web-build"]) {
+    const body = jobs.get(name);
+    assert.match(body, /SOURCE_DATE_EPOCH=\$\{\{ steps.source.outputs.epoch \}\}/);
+    assert.match(body, /rewrite-timestamp=true/);
+  }
+  assert.match(jobs.get("docker-backend-build"), /DATE=\$\{\{ steps.source.outputs.date \}\}/);
+  assert.match(jobs.get("docker-web-build"), /MULTICA_BUILD_COMMIT=\$\{\{ github.sha \}\}/);
+});

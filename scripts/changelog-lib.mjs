@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { closeSync, fchmodSync, fsyncSync, openSync, readSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { devNull } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,6 +9,21 @@ export const COMMIT_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 export const REPOSITORY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 export const VERSION_PATTERN = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 export const CATEGORIES = ["features", "improvements", "fixes", "other"];
+
+// GitHub repository 1353643048 was renamed. Installed readers and immutable
+// artifacts retain its original literal namespace; API destinations do not.
+export function artifactRepository(repository) {
+  return repository === "yangshangwei/multicaEnhanced" ? "yangshangwei/multica-0.4.37" : repository;
+}
+
+export function immutableGitEnvironment() {
+  // --no-replace-objects does not disable legacy grafts. Release provenance
+  // must use the checkout's actual graph, without inherited graph overrides.
+  const env = { ...process.env, GIT_GRAFT_FILE: devNull, GIT_NO_REPLACE_OBJECTS: "1" };
+  delete env.GIT_REPLACE_REF_BASE;
+  delete env.GIT_SHALLOW_FILE;
+  return env;
+}
 
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
@@ -53,7 +69,7 @@ export function validateFeed(feed, repository) {
     if (release.source === "fork") {
       requireValue(!forkRepository || forkRepository === identity[1], `${label}: mixed fork repository history`);
       forkRepository = identity[1];
-      requireValue(!repository || repository === forkRepository, `${label}: history repository does not match --repository`);
+      requireValue(!repository || artifactRepository(repository) === forkRepository, `${label}: history repository does not match --repository`);
     }
     requireValue(release.status === "unreleased" ? release.published_at === null : validTimestamp(release.published_at), `${label}: invalid status/publication date combination`);
     for (const key of ["commit", "base_commit"]) {

@@ -12,6 +12,10 @@ CHECK_STARTED_WEB=false
 CHECK_STARTED_RENDERER=false
 CHECK_GO_DB_CREATED=false
 CHECK_COMPLETE=false
+# This check serves a built renderer directly; it does not start Electron Main.
+# Status receipts must therefore identify the renderer separately and mark the
+# full Desktop component as not applicable.
+DESKTOP_RENDERER_ONLY=true
 
 check_allowed_origins() {
   node - "$1" "$2" <<'JS'

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { isValidElement } from "react";
+import { isValidElement, useLayoutEffect, type ComponentProps } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { toast } from "sonner";
 import { ApiError } from "@multica/core/api";
@@ -7,6 +7,26 @@ import type { AccountInboxDestination } from "@multica/core/paths";
 import type { InboxItem } from "@multica/core/types";
 import { useInboxFilterStore } from "@multica/core/inbox/filter-store";
 import { InboxPage } from "./inbox-page";
+import type { InboxSnoozePicker } from "./inbox-snooze-picker";
+
+const pickerCommit = vi.hoisted(() => ({
+  onRefresh: null as ((props: ComponentProps<typeof InboxSnoozePicker>) => void) | null,
+}));
+
+vi.mock("./inbox-snooze-picker", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./inbox-snooze-picker")>();
+  return {
+    ...original,
+    InboxSnoozePicker: (props: ComponentProps<typeof InboxSnoozePicker>) => {
+      // Exercise a retry as soon as the refreshed picker commits, before the
+      // page's passive effects run. Keep the real input and conflict UI.
+      useLayoutEffect(() => {
+        if (props.target?.item.snooze_revision === 2) pickerCommit.onRefresh?.(props);
+      }, [props]);
+      return <original.InboxSnoozePicker {...props} />;
+    },
+  };
+});
 
 // The shared guide suite owns reading/focus; this suite verifies inbox context
 // wiring without replacing its deliberately minimal translation/mock harness.
@@ -269,6 +289,7 @@ function item(overrides: Partial<InboxItem> = {}): InboxItem {
 }
 
 function reset() {
+  pickerCommit.onRefresh = null;
   listData.active = [];
   listData.archived = [];
   listData.snoozed = [];
@@ -549,6 +570,34 @@ describe("InboxPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "snooze.save_time" }));
     await waitFor(() => expect(snoozeMutateAsync).toHaveBeenCalledTimes(2));
     expect(snoozeMutateAsync).toHaveBeenNthCalledWith(2, { id: "inbox-1", snoozedUntil: new Date(value).toISOString(), expectedRevision: 2 });
+  });
+
+  it("uses the refreshed revision when retrying before passive effects run", async () => {
+    reset();
+    layout.width = DESKTOP;
+    listData.active = [item()];
+    snoozeMutateAsync.mockRejectedValueOnce(new ApiError("changed", 409, "Conflict"));
+    render(<InboxPage />);
+    act(() => rowActions?.onSnooze?.("inbox-1"));
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "snooze.custom" }));
+    const value = "2030-11-22T12:30";
+    fireEvent.change(screen.getByLabelText("snooze.custom_time"), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "snooze.confirm" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("snooze.changed");
+
+    listData.active = [];
+    listData.snoozed = [item({ snoozed_until: "2031-06-16T09:00:00Z", snooze_revision: 2 })];
+    pickerCommit.onRefresh = ({ onSave }) => {
+      pickerCommit.onRefresh = null;
+      void onSave(new Date(value).toISOString());
+    };
+    fireEvent.click(screen.getByRole("button", { name: "snooze.refresh" }));
+
+    await waitFor(() => expect(snoozeMutateAsync).toHaveBeenCalledTimes(2));
+    expect(snoozeMutateAsync).toHaveBeenNthCalledWith(2, {
+      id: "inbox-1", snoozedUntil: new Date(value).toISOString(), expectedRevision: 2,
+    });
   });
 
   it("does not immediately read a reminder arriving in the already open group", () => {

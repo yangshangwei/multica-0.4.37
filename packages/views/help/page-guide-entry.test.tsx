@@ -111,9 +111,13 @@ describe("page introduction reading flow", () => {
     const view = renderWithI18n(<Shell nav={nav} external />);
     await userEvent.click(screen.getByRole("button", { name: "Backup entry" }));
     expect(await screen.findByRole("dialog", { name: "MCP · Introduction" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close introduction" })).toHaveFocus());
+    const opener = screen.getByRole("button", { name: "Backup entry", hidden: true });
+    const restoreFocus = vi.spyOn(opener, "focus");
     view.rerender(<Shell nav={navigation({ viewInstanceKey: "tab-2:0" })} external />);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "MCP · Introduction" })).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Backup entry" })).not.toHaveFocus();
+    expect(restoreFocus).not.toHaveBeenCalled();
+    expect(opener).not.toHaveFocus();
   });
 
   it("retires summaries on context change and readers on credential change", async () => {

@@ -35,7 +35,9 @@ func fixture(t *testing.T, pool *pgxpool.Pool) string {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), fmt.Sprintf(`DROP SCHEMA %q CASCADE`, schema))
+		if _, err := pool.Exec(context.Background(), fmt.Sprintf(`DROP SCHEMA %q CASCADE`, schema)); err != nil {
+			t.Errorf("drop fixture schema: %v", err)
+		}
 	})
 	table := fmt.Sprintf("%q.issue", schema)
 	if _, err := pool.Exec(context.Background(), fmt.Sprintf(`
@@ -51,7 +53,7 @@ CREATE TABLE %s (
 
 func TestBatchIsBoundedAndResumable(t *testing.T) {
 	pool := testPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := fixture(t, pool)
 	if _, err := pool.Exec(ctx, fmt.Sprintf(`
@@ -91,7 +93,7 @@ SELECT last_activity_at FROM %s WHERE id = '00000000-0000-0000-0000-000000000003
 
 func TestBatchWrapsToRecoverRowsSkippedByLock(t *testing.T) {
 	pool := testPool(t)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	ctx := context.Background()
 	table := fixture(t, pool)
 	if _, err := pool.Exec(ctx, fmt.Sprintf(`

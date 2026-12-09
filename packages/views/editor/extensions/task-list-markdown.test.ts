@@ -159,6 +159,121 @@ describe("task list typing input rules", () => {
     expect(editor.getMarkdown().trim()).toBe("- apple\n\n- [ ] task");
   });
 
+  it.each([
+    { items: ["", "apple", "pear"], expected: "- [x] task\n\n- apple\n- pear" },
+    { items: ["apple", "", "pear"], expected: "- apple\n\n- [x] task\n\n- pear" },
+    { items: ["apple", "pear", ""], expected: "- apple\n- pear\n\n- [x] task" },
+  ])("preserves both sides when converting $items into a checked task", ({ items, expected }) => {
+    editor = makeEditor();
+    editor.commands.setContent({
+      type: "doc",
+      content: [{
+        type: "bulletList",
+        content: items.map((text) => ({
+          type: "listItem",
+          content: [{ type: "paragraph", content: text ? [{ type: "text", text }] : [] }],
+        })),
+      }],
+    });
+    let emptyPosition: number | undefined;
+    editor.state.doc.descendants((node, pos) => {
+      if (emptyPosition === undefined && node.type.name === "paragraph" && !node.content.size) {
+        emptyPosition = pos + 1;
+      }
+    });
+    expect(emptyPosition).toBeDefined();
+    editor.commands.setTextSelection(emptyPosition!);
+
+    typeText(editor, "[X] task");
+
+    expect(editor.getMarkdown().trim()).toBe(expected);
+    expect(findAll(editor.getJSON() as JsonNode, "listItem").map(nodeText)).toEqual(["apple", "pear"]);
+    expect(findAll(editor.getJSON() as JsonNode, "taskItem").map(nodeText)).toEqual(["task"]);
+    expect(() => editor.state.doc.check()).not.toThrow();
+  });
+
+  it.each(["undo", "undoInputRule"] as const)("%s restores only the converted item in one operation", (command) => {
+    editor = makeEditor();
+    typeText(editor, "- apple");
+    editor.commands.enter();
+    typeText(editor, "[x] ");
+    expect(findAll(editor.getJSON() as JsonNode, "taskItem")).toHaveLength(1);
+
+    expect(editor.commands[command]()).toBe(true);
+
+    const json = editor.getJSON() as JsonNode;
+    expect(findAll(json, "taskItem")).toHaveLength(0);
+    expect(findAll(json, "listItem").map(nodeText)).toEqual(["apple", "[x] "]);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
+    expect(() => editor.state.doc.check()).not.toThrow();
+  });
+
+  it.each(["bulletList", "orderedList"])("preserves nested %s items and their parent when converting a checkbox", (listType) => {
+    editor = makeEditor();
+    const item = (text: string, children: JsonNode[] = []): JsonNode => ({
+      type: "listItem",
+      content: [
+        { type: "paragraph", content: text ? [{ type: "text", text }] : [] },
+        ...children,
+      ],
+    });
+    editor.commands.setContent({
+      type: "doc",
+      content: [{
+        type: listType,
+        content: [
+          item("outer-before"),
+          item("parent", [{
+            type: listType,
+            content: [item("inner-before"), item(""), item("inner-after")],
+          }]),
+          item("outer-after"),
+        ],
+      }],
+    });
+    let emptyPosition: number | undefined;
+    editor.state.doc.descendants((node, pos) => {
+      if (emptyPosition === undefined && node.type.name === "paragraph" && !node.content.size) {
+        emptyPosition = pos + 1;
+      }
+    });
+    expect(emptyPosition).toBeDefined();
+    editor.commands.setTextSelection(emptyPosition!);
+    expect(editor.state.selection.$from.depth).toBe(5);
+    const originalList = editor.state.doc.firstChild!;
+
+    typeText(editor, "[x] ");
+
+    const convertedList = editor.state.doc.firstChild!;
+    expect(convertedList.type.name).toBe(listType);
+    expect(convertedList.childCount).toBe(3);
+    expect(convertedList.child(0).eq(originalList.child(0))).toBe(true);
+    expect(convertedList.child(2).eq(originalList.child(2))).toBe(true);
+    const parent = convertedList.child(1);
+    expect(parent.type.name).toBe("listItem");
+    expect(parent.childCount).toBe(4);
+    expect(parent.child(0).textContent).toBe("parent");
+    expect(parent.child(1).type.name).toBe(listType);
+    expect(parent.child(1).textContent).toBe("inner-before");
+    expect(parent.child(2).type.name).toBe("taskList");
+    expect(parent.child(3).type.name).toBe(listType);
+    expect(parent.child(3).textContent).toBe("inner-after");
+    const tasks = findAll(editor.getJSON() as JsonNode, "taskItem");
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.attrs?.checked).toBe(true);
+    expect(editor.state.selection.$from.depth).toBe(5);
+    expect(() => editor.state.doc.check()).not.toThrow();
+
+    expect(editor.commands.undoInputRule()).toBe(true);
+    expect(findAll(editor.getJSON() as JsonNode, "taskItem")).toHaveLength(0);
+    const restoredParent = editor.state.doc.firstChild!.child(1);
+    expect(restoredParent.childCount).toBe(2);
+    expect(restoredParent.child(1).type.name).toBe(listType);
+    expect(restoredParent.child(1).child(1).textContent).toBe("[x] ");
+    expect(editor.state.selection.$from.depth).toBe(5);
+    expect(() => editor.state.doc.check()).not.toThrow();
+  });
+
   it("leaves a plain `- ` bullet alone (no false conversion)", () => {
     editor = makeEditor();
     typeText(editor, "- hello");

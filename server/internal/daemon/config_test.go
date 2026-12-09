@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -10,7 +11,9 @@ import (
 	"reflect"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1197,13 +1200,37 @@ func TestResolveAgentsViaLoginShell_HardTimeoutOnBackgroundedStdout(t *testing.T
 		t.Skipf("no /bin/sh available: %v", err)
 	}
 
-	// rc backgrounds a sleeper that holds stdout for far longer than any
-	// reasonable WaitDelay. The resolver script never gets to print
-	// anything (we never even reach the for-loop because rc is still
-	// being sourced when the sleeper forks), but that's exactly the
-	// scenario we care about — we don't want to leak time-to-startup.
-	rc := filepath.Join(t.TempDir(), "sh.rc")
-	rcBody := "( sleep 60 ) &\n"
+	// rc backgrounds a sleeper that holds stdout for far longer than WaitDelay.
+	fixtureDir := t.TempDir()
+	rc := filepath.Join(fixtureDir, "sh.rc")
+	pidFile := filepath.Join(fixtureDir, "sleeper.pid")
+	t.Setenv("MULTICA_TEST_SHELL_SLEEP_PID", pidFile)
+	// Keep the inherited stdout pipe open through the deadline assertion, then
+	// clean up the exact sleeper created by this fixture before the test exits.
+	t.Cleanup(func() {
+		raw, err := os.ReadFile(pidFile)
+		if err != nil {
+			t.Errorf("read background sleeper PID: %v", err)
+			return
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+		if err != nil || pid <= 0 {
+			t.Errorf("invalid background sleeper PID: %q", raw)
+			return
+		}
+		process, err := os.FindProcess(pid)
+		if err != nil {
+			t.Errorf("find background sleeper: %v", err)
+			return
+		}
+		defer process.Release()
+		if err := process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) && !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("kill background sleeper: %v", err)
+		}
+		// The shell has exited, so the orphan is reaped by its new parent.
+		// Signal(0) would also succeed for an already-killed Linux zombie.
+	})
+	rcBody := "sleep 60 &\nprintf '%s\\n' \"$!\" > \"$MULTICA_TEST_SHELL_SLEEP_PID\"\n"
 	if err := os.WriteFile(rc, []byte(rcBody), 0o644); err != nil {
 		t.Fatalf("write rc: %v", err)
 	}

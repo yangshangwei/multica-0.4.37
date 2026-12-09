@@ -145,18 +145,20 @@ async function createFromPreview(
     execution_mode: template.execution_mode,
   });
   expect(detail.triggers).toHaveLength(1);
-  expect(detail.triggers[0]).toMatchObject({
+  const [trigger] = detail.triggers;
+  if (!trigger) throw new Error("Expected the template's schedule trigger");
+  expect(trigger).toMatchObject({
     kind: "schedule",
     enabled: true,
     cron_expression: template.cron_expression,
     timezone: "Asia/Shanghai",
   });
-  expect(Date.parse(detail.triggers[0].next_run_at)).not.toBeNaN();
+  expect(Date.parse(trigger.next_run_at)).not.toBeNaN();
   await expect(page.getByRole("button", { name: "编辑", exact: true })).toBeVisible();
 
   // Keep the fixture deterministic if a wall-clock schedule boundary happens
   // during the test. Manual runs below still exercise the real admission path.
-  await api.requestJSON(`/api/autopilots/${id}/triggers/${detail.triggers[0].id}`, {
+  await api.requestJSON(`/api/autopilots/${id}/triggers/${trigger.id}`, {
     method: "PATCH",
     body: { enabled: false },
   });
@@ -279,10 +281,14 @@ test("adopts, edits and dispatches Chinese briefs through the real template API"
     await page.getByRole("button", { name: "编辑", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "编辑自动化", exact: true });
     const editor = dialog.locator('.rich-text-editor[contenteditable="true"]');
+    await editor.focus();
+    await expect(editor).toBeFocused();
     await editor.fill(CUSTOM_PROMPT);
     // Replacing the document's text preserves its opening H1 block. Use the
     // editor's paragraph shortcut so the saved brief is intentionally plain.
     await editor.press("ControlOrMeta+Alt+0");
+    await expect(editor).toHaveText(CUSTOM_PROMPT);
+    await expect(editor.locator("h2, ol, ul")).toHaveCount(0);
     await expect(editor.locator("p").first()).toHaveText(CUSTOM_PROMPT);
     await expect(editor.locator("h1")).toHaveCount(0);
     // ContentEditor publishes Markdown to its host after a 300 ms debounce.

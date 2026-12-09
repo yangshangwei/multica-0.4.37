@@ -43,7 +43,13 @@ COPY packages/ packages/
 RUN pnpm install --frozen-lockfile --offline
 
 ARG NEXT_PUBLIC_APP_VERSION=dev
+ARG MULTICA_BUILD_COMMIT=
+ARG CHANGELOG_ARTIFACT_PATH=server/internal/changelog/content/changelog.json
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
+ENV MULTICA_BUILD_COMMIT=$MULTICA_BUILD_COMMIT
+COPY ${CHANGELOG_ARTIFACT_PATH} /app/changelog.json
+# Bind inspectable provenance to the same inputs consumed by Next compilation.
+RUN node -e 'const fs = require("node:fs"); const crypto = require("node:crypto"); fs.writeFileSync("/app/release-provenance.json", JSON.stringify({schema_version:1, version:process.env.NEXT_PUBLIC_APP_VERSION, commit:process.env.MULTICA_BUILD_COMMIT, feed_sha256:crypto.createHash("sha256").update(fs.readFileSync("/app/changelog.json")).digest("hex")}) + "\n")'
 ENV STANDALONE=true
 
 # Build the web app (standalone output for minimal runtime)
@@ -64,6 +70,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 # Copy static files (not included in standalone)
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/release-provenance.json /app/changelog.json ./
 # Copy public assets
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
 # Ship the license and attribution notices with the image (LICENSE condition 1b)

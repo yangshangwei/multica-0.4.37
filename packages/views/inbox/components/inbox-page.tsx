@@ -632,7 +632,9 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
   };
 
   const handleSaveSnooze = async (until: string) => {
-    const target = snoozeTargetRef.current;
+    // Submit the revision rendered by this picker; the ref's passive effect
+    // may still hold the previous target immediately after a conflict refresh.
+    const target = snoozeTarget;
     if (!target) return;
     const key = target.item.issue_id ?? target.item.id;
     if (isInboxView && key === selectedKeyRef.current) setPendingRemovalKey(key);

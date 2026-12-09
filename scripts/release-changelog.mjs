@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { generateChangelog } from "./generate-changelog.mjs";
-import { atomicWrite, COMMIT_PATTERN, isMain, MAX_FEED_BYTES, parseArguments, parseFeed, readBounded, readFeed, REPOSITORY_PATTERN, runMain, validTimestamp, VERSION_PATTERN } from "./changelog-lib.mjs";
+import { artifactRepository, atomicWrite, COMMIT_PATTERN, immutableGitEnvironment, isMain, MAX_FEED_BYTES, parseArguments, parseFeed, readBounded, readFeed, REPOSITORY_PATTERN, runMain, validTimestamp, VERSION_PATTERN } from "./changelog-lib.mjs";
 
 const ASSETS = ["changelog.json", "changelog.md", "changelog-metadata.json"];
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -77,7 +77,7 @@ function validateArtifact(input, notes, metadataBytes, expectedRepository) {
   const metadata = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(metadataBytes));
   if (metadata.schema_version !== 1 || !REPOSITORY_PATTERN.test(metadata.repository ?? "") || !VERSION_PATTERN.test(metadata.version ?? "")
     || metadata.version.includes("-dirty") || (metadata.status === "prerelease") !== metadata.version.includes("-")
-    || metadata.repository !== (expectedRepository ?? metadata.repository) || !["published", "prerelease"].includes(metadata.status)
+    || metadata.repository !== artifactRepository(expectedRepository ?? metadata.repository) || !["published", "prerelease"].includes(metadata.status)
     || !COMMIT_PATTERN.test(metadata.commit ?? "") || !COMMIT_PATTERN.test(metadata.base_commit ?? "") || !validTimestamp(metadata.published_at)) throw new Error("invalid changelog immutable build metadata");
   if (metadata.feed_sha256 !== digest(input) || metadata.markdown_sha256 !== digest(notes)) throw new Error("changelog artifact digest mismatch");
   const feed = parseFeed(input, metadata.repository);
@@ -128,9 +128,10 @@ export async function prepareRelease(options, context = {}, cwd = process.cwd())
   const api = github(context);
   const releases = await api.releases(options.repository);
   const history = await discoverHistory(api, options.repository, releases, options.seed);
-  const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `refs/tags/${options.tag}^{commit}`], { cwd, encoding: "utf8" }).trim();
+  const commit = execFileSync("git", ["--no-replace-objects", "-c", "advice.graftFileDeprecated=false", "rev-parse", "--verify", "--end-of-options", `refs/tags/${options.tag}^{commit}`], { cwd, env: immutableGitEnvironment(), encoding: "utf8" }).trim();
   if (await api.tagCommit(options.repository, options.tag) !== commit) throw new Error("remote tag differs from the immutable checkout revision");
-  const existing = history.feed.releases.find((entry) => entry.id === `fork:${options.repository}:${options.tag}`);
+  const repository = artifactRepository(options.repository);
+  const existing = history.feed.releases.find((entry) => entry.id === `fork:${repository}:${options.tag}`);
   let publishedAt = existing?.published_at;
   const retry = releases.find((release) => release.tag_name === options.tag);
   if (!publishedAt && retry?.assets?.some((asset) => asset.name === "changelog-metadata.json")) {
@@ -142,7 +143,7 @@ export async function prepareRelease(options, context = {}, cwd = process.cwd())
   const historyPath = join(directory, "history.json");
   atomicWrite(historyPath, history.bytes);
   const generated = generateChangelog({
-    repository: options.repository,
+    repository,
     ref: commit,
     version: options.tag,
     status: options.tag.includes("-") ? "prerelease" : "published",
@@ -153,7 +154,7 @@ export async function prepareRelease(options, context = {}, cwd = process.cwd())
   }, cwd);
   const metadata = {
     schema_version: 1,
-    repository: options.repository,
+    repository,
     version: generated.release.version,
     status: generated.release.status,
     commit: generated.release.commit,
@@ -176,26 +177,31 @@ export async function publishRelease(options, context = {}) {
   const { metadata, feed, entry } = artifact;
   if (metadata.version !== options.tag) throw new Error("requested tag differs from immutable changelog metadata");
   const api = github(context);
-  if (await api.tagCommit(metadata.repository, metadata.version) !== metadata.commit) throw new Error("remote tag differs from immutable build revision");
-  const releases = await api.releases(metadata.repository);
+  const repository = options.repository;
+  if (await api.tagCommit(repository, metadata.version) !== metadata.commit) throw new Error("remote tag differs from immutable build revision");
+  const releases = await api.releases(repository);
+  let release = releases.find((item) => item.tag_name === metadata.version);
+  if (release && !release.draft) {
+    const previous = await downloadArtifact(api, repository, release);
+    if (!previous.bytes.equals(artifact.bytes) || !previous.notes.equals(artifact.notes) || !previous.metadataBytes.equals(artifact.metadataBytes)) {
+      throw new Error("immutable published changelog triplet bytes differ; never replace public artifacts");
+    }
+    // An exact retry is read-only, even when later releases have extended the
+    // cumulative history. Never retrofit that newer history onto older assets.
+    return release;
+  }
   // Re-running only a failed publication can reuse artifacts built before a
   // newer workflow finished. Revalidate at this final boundary without
   // regenerating bytes that no longer match the successfully built images.
   if (releases.some((release) => !release.draft)) {
-    const current = await discoverHistory(api, metadata.repository, releases);
+    const current = await discoverHistory(api, repository, releases);
     if (!includesPublished(feed, current.feed)) throw new Error("built changelog history is stale or conflicting; rerun full preparation and all builds before publishing");
   }
-  let release = releases.find((item) => item.tag_name === metadata.version);
   const body = artifact.notes.toString("utf8");
   const makeLatest = metadata.status === "published"
     && !releases.some((item) => !item.draft && !item.prerelease && newerStableVersion(item.tag_name, metadata.version)) ? "true" : "false";
-  if (release && !release.draft) {
-    const previous = await downloadArtifact(api, metadata.repository, release);
-    if (!isDeepStrictEqual(previous.entry, entry) || !includesPublished(feed, previous.feed)) throw new Error("immutable published release conflict or history regression");
-    if (previous.bytes.equals(artifact.bytes) && previous.notes.equals(artifact.notes) && previous.metadataBytes.equals(artifact.metadataBytes)) return release;
-  }
   if (!release) {
-    release = await api.request(`/repos/${metadata.repository}/releases`, {
+    release = await api.request(`/repos/${repository}/releases`, {
       method: "POST",
       body: { tag_name: metadata.version, target_commitish: metadata.commit, name: entry.title, body, draft: true, prerelease: metadata.status === "prerelease", make_latest: "false" },
     });
@@ -205,16 +211,22 @@ export async function publishRelease(options, context = {}) {
   if (!Number.isSafeInteger(release.id) || typeof release.upload_url !== "string" || !Array.isArray(release.assets)) throw new Error("invalid GitHub draft release response");
   const upload = release.upload_url.replace(/\{.*$/, "");
   const files = [artifact.bytes, artifact.notes, artifact.metadataBytes];
+  const missing = [];
+  // Inspect every existing file before uploading a missing one. An interrupted
+  // upload can resume; a conflicting draft needs operator inspection.
   for (const [index, name] of ASSETS.entries()) {
-    const previous = release.assets.find((asset) => asset.name === name);
+    const matches = release.assets.filter((asset) => asset.name === name);
+    if (matches.length > 1 || matches.some((asset) => !Number.isSafeInteger(asset.id))) throw new Error(`draft changelog asset conflict or duplicate: ${name}`);
+    const previous = matches[0];
     if (previous) {
-      const bytes = await api.request(`/repos/${metadata.repository}/releases/assets/${previous.id}`, { binary: true });
-      if (bytes.equals(files[index])) continue;
-      await api.request(`/repos/${metadata.repository}/releases/assets/${previous.id}`, { method: "DELETE" });
-    }
-    await api.request(`${upload}?name=${encodeURIComponent(name)}`, { method: "POST", body: files[index] });
+      const bytes = await api.request(`/repos/${repository}/releases/assets/${previous.id}`, { binary: true });
+      if (!bytes.equals(files[index])) throw new Error(`draft changelog asset differs from qualified bytes: ${name}`);
+    } else missing.push(index);
   }
-  return api.request(`/repos/${metadata.repository}/releases/${release.id}`, {
+  for (const index of missing) {
+    await api.request(`${upload}?name=${encodeURIComponent(ASSETS[index])}`, { method: "POST", body: files[index] });
+  }
+  return api.request(`/repos/${repository}/releases/${release.id}`, {
     method: "PATCH",
     body: { draft: false, prerelease: metadata.status === "prerelease", name: entry.title, body, make_latest: makeLatest },
   });
