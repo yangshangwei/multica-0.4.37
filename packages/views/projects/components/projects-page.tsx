@@ -11,8 +11,8 @@ import {
   FolderKanban,
   LayoutGrid,
   MoreHorizontal,
-  Pin,
-  PinOff,
+  Bookmark,
+  BookmarkX,
   Plus,
   Rows3,
   Search,
@@ -278,9 +278,9 @@ function ProjectRowActions({
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={togglePin}>
             {pinned ? (
-              <PinOff className="size-3.5" />
+              <BookmarkX className="size-3.5" />
             ) : (
-              <Pin className="size-3.5" />
+              <Bookmark className="size-3.5" />
             )}
             {pinned ? t(($) => $.page.unpin) : t(($) => $.page.pin)}
           </DropdownMenuItem>
@@ -759,7 +759,7 @@ function ProjectBatchToolbar({
               onClear();
             }}
           >
-            <Pin className="mr-1 size-3.5" />
+            <Bookmark className="mr-1 size-3.5" />
             {t(($) => $.page.pin)}
           </Button>
         )}

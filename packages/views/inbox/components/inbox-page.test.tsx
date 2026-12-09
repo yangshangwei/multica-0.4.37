@@ -1034,10 +1034,11 @@ describe("InboxPage", () => {
       expect(screen.getByTestId("list")).toBeInTheDocument();
       expect(issueDetailProps.at(-1)).toMatchObject({
         highlightCommentId: "comment-1",
+        leadingAction: false,
       });
-      const leading = issueDetailProps.at(-1)?.leadingAction;
-      if (!isValidElement(leading)) throw new Error("Missing detail reminder control");
-      const controls = render(leading);
+      const headerActions = issueDetailProps.at(-1)?.headerActions;
+      if (!isValidElement(headerActions)) throw new Error("Missing detail reminder control");
+      const controls = render(headerActions);
       expect(controls.getByRole("button", { name: "snooze.action" })).toBeInTheDocument();
       expect(within(controls.container).getAllByRole("button")).toHaveLength(1);
     },

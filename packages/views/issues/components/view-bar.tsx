@@ -23,8 +23,8 @@ import {
   Layers,
   MoreHorizontal,
   Pencil,
-  Pin,
-  PinOff,
+  Bookmark,
+  BookmarkX,
   Plus,
   Settings2,
   Trash2,
@@ -416,7 +416,7 @@ export function ViewBar({
           )}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => togglePin(view, pinned)}>
-            {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+            {pinned ? <BookmarkX className="size-3.5" /> : <Bookmark className="size-3.5" />}
             {pinned
               ? t(($) => $.view_bar.context_unpin)
               : t(($) => $.view_bar.context_pin)}

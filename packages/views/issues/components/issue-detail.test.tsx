@@ -888,12 +888,14 @@ describe("IssueDetail (shared)", () => {
       presentation: "triage",
       defaultSidebarOpen: false,
       leadingAction: <button>Back to queue</button>,
+      headerActions: <button>Snooze</button>,
       reviewContext: <div role="status">Round 1 · Manual submission</div>,
     });
 
     const title = await screen.findByRole("button", { name: mockIssue.title });
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("link", { name: "TES-1" })).toHaveAttribute("href", "/test/issues/issue-1");
+    const titleLink = within(header).getByRole("link", { name: "TES-1" });
+    expect(titleLink).toHaveAttribute("href", "/test/issues/issue-1");
     expect(within(header).queryByRole("link", { name: "TES-2" })).not.toBeInTheDocument();
     expect(screen.queryByText("TES-1 Implement authentication")).not.toBeInTheDocument();
     expect(screen.queryByText(enTriage.admission_hint)).not.toBeInTheDocument();
@@ -904,6 +906,9 @@ describe("IssueDetail (shared)", () => {
     const description = screen.getByDisplayValue(mockIssue.description!);
     expect(context.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(header).getByRole("button", { name: "Back to queue" })).toBeVisible();
+    const snoozeButton = within(header).getByRole("button", { name: "Snooze" });
+    expect(snoozeButton).toBeVisible();
+    expect(titleLink.compareDocumentPosition(snoozeButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(header).getByRole("button", { name: enIssues.detail.pin_tooltip })).toBeVisible();
     expect(within(header).getByRole("button", { name: enIssues.detail.sidebar_tooltip })).toBeVisible();
     expect(await within(header).findByRole("button", { name: /Comment threads/ })).toBeVisible();

@@ -12,8 +12,8 @@ import {
   FolderOpen,
   Link2,
   Network,
-  Pin,
-  PinOff,
+  Bookmark,
+  BookmarkX,
   Plus,
   Trash2,
   Unlink,
@@ -319,9 +319,9 @@ export function IssueActionsMenuItems({
       </P.Item>
       <P.Item onClick={togglePin}>
         {isPinned ? (
-          <PinOff className="h-3.5 w-3.5" />
+          <BookmarkX className="h-3.5 w-3.5" />
         ) : (
-          <Pin className="h-3.5 w-3.5" />
+          <Bookmark className="h-3.5 w-3.5" />
         )}
         {isPinned ? t(($) => $.actions.unpin_from_sidebar) : t(($) => $.actions.pin_to_sidebar)}
       </P.Item>

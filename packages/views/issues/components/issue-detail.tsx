@@ -31,8 +31,7 @@ import {
   Milestone,
   MoreHorizontal,
   PanelRight,
-  Pin,
-  PinOff,
+  Bookmark,
   Plus,
   SlidersHorizontal,
   Tag,
@@ -1038,6 +1037,11 @@ interface IssueDetailProps {
    * the surface the reader arrived from, so only the host can spell that trip.
    */
   leadingAction?: ReactNode;
+  /**
+   * Extra right-side header actions supplied by an embedding host (e.g. inbox
+   * snooze controls), rendered alongside the detail's own quick actions.
+   */
+  headerActions?: ReactNode;
   /** A retained identifier resolution can fail independently of UUID data. */
   resolutionError?: { isRetrying: boolean; onRetry: () => void };
 }
@@ -1211,11 +1215,11 @@ function ScopedIssueDetail(props: IssueDetailProps) {
   if (denied || (!query.data && (query.error || query.errorUpdatedAt > 0))) return <IssueLoadError accessDenied={denied} isRetrying={query.isFetching} onRetry={() => void query.refetch()} leading={props.leadingAction} />;
   if (!query.data) return <IssueDetailSkeleton leading={props.leadingAction} presentation={props.presentation} />;
   const known = findSourceIssue(client, wsId, query.data.id);
-  if (query.data.collaboration || known?.collaboration) return <SourceCollaborationDetail issueId={query.data.id} commentId={props.highlightCommentId} runId={props.highlightRunId} leading={props.leadingAction} />;
+  if (query.data.collaboration || known?.collaboration) return <SourceCollaborationDetail issueId={query.data.id} commentId={props.highlightCommentId} runId={props.highlightRunId} leading={props.leadingAction} actions={props.headerActions} />;
   return <OrdinaryIssueDetail {...props} />;
 }
 
-function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRunId, highlightRequestToken, leadingAction, resolutionError }: IssueDetailProps) {
+function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRunId, highlightRequestToken, leadingAction, headerActions, resolutionError }: IssueDetailProps) {
   const { t } = useT("issues");
   const timeAgo = useTimeAgo();
   const id = issueId;
@@ -2891,6 +2895,10 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
                 <TooltipContent side="bottom">{t(($) => $.detail.archive_tooltip)}</TooltipContent>
               </Tooltip>
             )}
+            {headerActions}
+            {((executionAllowed && onDone && (!issueBehavesAsAny(issue, ["done", "cancelled"]) || issueBehavesAs(issue, "done"))) || headerActions) && (
+              <div aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+            )}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -2901,7 +2909,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
                     onClick={actions.togglePin}
                     aria-label={actions.isPinned ? t(($) => $.detail.unpin_tooltip) : t(($) => $.detail.pin_tooltip)}
                   >
-                    {actions.isPinned ? <PinOff /> : <Pin />}
+                    <Bookmark className={cn(actions.isPinned && "fill-current")} />
                   </Button>
                 }
               />

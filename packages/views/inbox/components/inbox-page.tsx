@@ -974,23 +974,27 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
     </div>
   ) : null;
 
-  const detailSnoozeControls = detailItem && !isArchivedView ? (
+  const renderDetailSnoozeControls = (variant: "ghost" | "outline") => detailItem && !isArchivedView ? (
     <>
-      <Button variant="outline" size="icon-sm" disabled={snoozeBusy}
+      <Button variant={variant} size="icon-sm" disabled={snoozeBusy}
         aria-label={isSnoozedView ? t(($) => $.snooze.change_time) : t(($) => $.snooze.action)}
         title={isSnoozedView ? t(($) => $.snooze.change_time) : t(($) => $.snooze.action)}
         aria-haspopup="dialog" aria-expanded="false"
         onClick={(event) => handleOpenSnooze(detailItem.id, event.currentTarget)}
-        className="shrink-0 [@media(pointer:coarse)]:size-11">
-        <Clock className="size-3.5" />
+        className={cn("shrink-0 [@media(pointer:coarse)]:size-11", variant === "ghost" && "text-muted-foreground")}>
+        <Clock className={variant === "outline" ? "size-3.5" : undefined} />
       </Button>
-      {isSnoozedView && <Button variant="outline" size="icon-sm" disabled={snoozeBusy}
+      {isSnoozedView && <Button variant={variant} size="icon-sm" disabled={snoozeBusy}
         aria-label={t(($) => $.snooze.remind_now)} title={t(($) => $.snooze.remind_now)}
-        onClick={() => handleUnsnooze(detailItem.id)} className="shrink-0 [@media(pointer:coarse)]:size-11">
-        <BellRing className="size-3.5" />
+        onClick={() => handleUnsnooze(detailItem.id)}
+        className={cn("shrink-0 [@media(pointer:coarse)]:size-11", variant === "ghost" && "text-muted-foreground")}>
+        <BellRing className={variant === "outline" ? "size-3.5" : undefined} />
       </Button>}
     </>
   ) : null;
+
+  const detailSnoozeControls = renderDetailSnoozeControls("outline");
+  const detailSnoozeHeaderControls = renderDetailSnoozeControls("ghost");
 
   const detailContent = detailIssueId ? (
     // Key by issue_id (not inbox-item id): a new comment/reaction generates a
@@ -1022,9 +1026,10 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
         highlightRequestToken={highlightRequestToken}
         // Host controls replace the detail's fallback navigation trigger; the
         // split layout already owns navigation in the list header.
-        leadingAction={compactBackAction || detailSnoozeControls
-          ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{isCompact && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}{detailSnoozeControls}</div>
+        leadingAction={compactBackAction
+          ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{isCompact && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}</div>
           : false}
+        headerActions={detailSnoozeHeaderControls}
         onDelete={() => {
           // Issue cleanup deletes its inbox rows server-side, and the
           // issue:deleted WS event prunes them from the inbox cache. Just clear

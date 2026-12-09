@@ -20,8 +20,8 @@ import {
   GripVertical,
   MoreHorizontal,
   Pencil,
-  Pin,
-  PinOff,
+  Bookmark,
+  BookmarkX,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -197,7 +197,7 @@ function SortablePanelRow({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={onTogglePin}>
-              {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+              {pinned ? <BookmarkX className="size-3.5" /> : <Bookmark className="size-3.5" />}
               {pinned
                 ? t(($) => $.view_bar.context_unpin)
                 : t(($) => $.view_bar.context_pin)}

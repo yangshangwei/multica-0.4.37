@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
-import { Pin, PinOff } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@multica/ui/components/ui/popover";
@@ -68,7 +68,7 @@ export function SidebarNavigationPanel({ open, onOpenChange, entries, compact = 
               {entry.pin && <span title={pinLabel} className="shrink-0"><Button type="button" variant="ghost" size="icon" aria-label={pinLabel}
                 aria-pressed={entry.pin.pinned} disabled={entry.pin.disabled} onClick={entry.pin.onToggle}
                 className="size-9 text-muted-foreground aria-pressed:text-foreground max-lg:size-11 [@media(any-pointer:coarse)]:size-11">
-                {entry.pin.pinned ? <Pin aria-hidden className="fill-current" /> : <PinOff aria-hidden />}
+                <Bookmark aria-hidden className={entry.pin.pinned ? "fill-current" : undefined} />
               </Button></span>}
             </li>;
           })}

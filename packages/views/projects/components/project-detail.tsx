@@ -3,7 +3,7 @@ import { ProjectIterations } from "../../iterations/project-iterations";
 
 import { useMemo, useState, useCallback, useRef, useEffect, useId } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
-import { AlertCircle, Check, ChevronRight, Link2, MoreHorizontal, PanelRight, Pin, PinOff, Trash2, UserMinus } from "lucide-react";
+import { AlertCircle, Bookmark, Check, ChevronRight, Link2, MoreHorizontal, PanelRight, Trash2, UserMinus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@multica/ui/lib/utils";
 import { copyText } from "@multica/ui/lib/clipboard";
@@ -575,7 +575,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                   }
                 }}
               >
-                {isPinned ? <PinOff /> : <Pin />}
+                <Bookmark className={cn(isPinned && "fill-current")} />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
