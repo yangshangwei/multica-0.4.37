@@ -187,6 +187,8 @@ jobs:
       - name: Validate acceptance scripts
         shell: pwsh
         run: |
+          node --test scripts/dependency-security-compat.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Security dependency compatibility tests failed' }
           node --test apps/desktop/scripts/windows-dependency-proof.node-test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Native dependency discovery tests failed' }
           node --test scripts/windows-candidate-version.test.mjs
