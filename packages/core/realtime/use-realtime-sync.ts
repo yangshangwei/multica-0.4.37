@@ -1063,7 +1063,7 @@ export function useRealtimeSync(
       const payload = p as IssueUpdatedPayload;
       const { issue } = payload;
       if (!issue?.id) return;
-      const wsId = getCurrentWsId();
+      const wsId = issue.workspace_id ?? getCurrentWsId();
       if (wsId) {
         invalidateTriageIssue(qc, wsId, issue.id, { admissionStatus: issue.admission_status });
         onIssueUpdated(qc, wsId, issue, {
@@ -1080,7 +1080,7 @@ export function useRealtimeSync(
     const unsubIssueCreated = ws.on("issue:created", (p) => {
       const { issue } = p as IssueCreatedPayload;
       if (!issue) return;
-      const wsId = getCurrentWsId();
+      const wsId = issue.workspace_id ?? getCurrentWsId();
       if (wsId) onIssueCreated(qc, wsId, issue);
     });
 
@@ -1450,8 +1450,8 @@ export function useRealtimeSync(
         if (!isTaskMessageTimelineHeld(qc, taskId)) {
           continue;
         }
-        qc.setQueryData<TaskMessagePayload[]>(
-          chatKeys.taskMessages(taskId),
+        qc.setQueriesData<TaskMessagePayload[]>(
+          { queryKey: chatKeys.taskMessages(taskId) },
           (old = []) => mergeTaskMessagesBySeq(old, batch),
         );
       }

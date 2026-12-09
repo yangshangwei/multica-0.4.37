@@ -1,13 +1,14 @@
 "use client";
 
 import { PageGuideEntry } from "../help/page-guide-entry";
-import { useEffect, useId, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Archive, ArrowLeft, Bell, Check, Inbox, RefreshCw } from "lucide-react";
-import { useInfiniteQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ApiClient } from "@multica/core/api";
-import { COLLABORATION_NOTIFICATION_VIEWS, collaborationNotificationsOptions, isCollaborationDenied, useCollaborationScope, useUpdateCollaborationNotification, type CollaborationNotification, type CollaborationScope } from "@multica/core/collaboration";
+import { collaborationInboxDestination } from "@multica/core/inbox";
+import { COLLABORATION_NOTIFICATION_VIEWS, collaborationNotificationAnchorOptions, collaborationNotificationsOptions, flattenNotificationPages, isCollaborationNotificationView, isCollaborationDenied, useCollaborationScope, useUpdateCollaborationNotification, type CollaborationNotification, type CollaborationNotificationView, type CollaborationScope } from "@multica/core/collaboration";
 import { useCollaborationRealtime } from "@multica/core/realtime";
-import { accountPath, parseAccountPath, type AccountNotificationsDestination } from "@multica/core/paths";
+import { accountPath, inboxPath, legacyNotificationsToInbox, parseAccountPath, type AccountInboxDestination, type AccountNotificationsDestination } from "@multica/core/paths";
 import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { useIsCompact } from "@multica/ui/hooks/use-mobile";
@@ -24,9 +25,19 @@ import { cn } from "@multica/ui/lib/utils";
 
 type NotificationPage = NonNullable<Awaited<ReturnType<ApiClient["getCollaborationNotifications"]>>>;
 type NotificationsQuery = UseInfiniteQueryResult<InfiniteData<NotificationPage>>;
+type NotificationDestination = AccountInboxDestination & { inboxFilter: CollaborationNotificationView };
+type AnchorRead = { pending: boolean; error: Error | null; retry: () => void };
 
 /** Notification identity and exact content stay route-owned across confirmed writes. */
-export function CollaborationNotificationsPage({ destination }: { destination: AccountNotificationsDestination }) {
+export function CollaborationNotificationsPage({ destination: input, embedded = false, isAnchorCommitAllowed }: {
+  destination: AccountInboxDestination | AccountNotificationsDestination; embedded?: boolean;
+  /** The host fences source/workspace navigation before its route has committed. */
+  isAnchorCommitAllowed?: () => boolean;
+}) {
+  const destination = useMemo<NotificationDestination>(() => {
+    const inbox = input.view === "notifications" ? legacyNotificationsToInbox(input) : input;
+    return { ...inbox, inboxFilter: isCollaborationNotificationView(inbox.inboxFilter) ? inbox.inboxFilter : "unread" };
+  }, [input]);
   const { t } = useT("collaboration");
   const scope = useCollaborationScope();
   const client = useQueryClient();
@@ -34,17 +45,44 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
   const navigationDestination = parseAccountPath(currentPath(navigation));
   const renderedPath = accountPath(destination);
   const returnRestorationKey = navigation.isHistoryTraversal || navigation.isScopeResume
-    ? navigationDestination?.view === "notifications" && accountPath(navigationDestination) === renderedPath
+    ? navigationDestination?.view === "inbox" && accountPath(navigationDestination) === renderedPath ||
+      input.view === "notifications" && navigationDestination?.view === "notifications" && accountPath(navigationDestination) === accountPath(input)
       ? `${navigation.navigationKey ?? 0}:${renderedPath}` : null
     : undefined;
-  const query = useInfiniteQuery({ ...collaborationNotificationsOptions(client, scope, destination.notificationView), enabled: scope.userId !== "" });
-  const items = [...new Map((query.data?.pages.flatMap((page) => page.items) ?? []).map((item) => [item.id, item])).values()];
+  const needsAnchor = input.view === "inbox" && destination.notificationId !== null && destination.windowPosition === null;
+  const anchor = useQuery({ ...collaborationNotificationAnchorOptions(client, scope, destination.inboxFilter, destination.notificationId ?? ""),
+    enabled: scope.userId !== "" && needsAnchor });
+  // Explicit links retain manual browsing when an older server lacks windows or
+  // the selected notification has left its filter. Keep the positioning error;
+  // protected detail reads still decide whether the original target is readable.
+  const waitingForAnchor = needsAnchor && !(anchor.isError && !isCollaborationDenied(anchor.error));
+  const query = useInfiniteQuery({ ...collaborationNotificationsOptions(client, scope, destination.inboxFilter, destination.windowPosition), enabled: scope.userId !== "" && !waitingForAnchor });
+  const abandonedAnchor = useRef(false);
+  const anchorNavigation = `${scope.apiScope}:${scope.userId}:${navigation.navigationKey ?? 0}:${renderedPath}`;
+  const anchorAttempt = useRef({ key: anchorNavigation, attempt: navigation.getNavigationAttemptKey?.() });
+  if (anchorAttempt.current.key !== anchorNavigation) {
+    anchorAttempt.current = { key: anchorNavigation, attempt: navigation.getNavigationAttemptKey?.() };
+  }
+  useEffect(() => { abandonedAnchor.current = false; }, [anchorNavigation]);
+  useEffect(() => {
+    if (!needsAnchor || !anchor.data || abandonedAnchor.current || navigation.getNavigationAttemptKey?.() !== anchorAttempt.current.attempt || isAnchorCommitAllowed?.() === false || navigationDestination?.view !== "inbox" || accountPath(navigationDestination) !== renderedPath) return;
+    const position = anchor.data.position_cursor;
+    const options = collaborationNotificationsOptions(client, scope, destination.inboxFilter, position);
+    client.setQueryData(options.queryKey, { pages: [{ ...anchor.data, anchor_id: null }], pageParams: [undefined] });
+    abandonedAnchor.current = true;
+    const selected = anchor.data.items.find((item) => item.id === destination.notificationId);
+    const verified = selected?.can_open === false ? collaborationInboxDestination(selected, destination.inboxFilter) : destination;
+    navigation.replace(inboxPath({ ...verified, windowPosition: position }));
+  }, [anchor.data, anchorNavigation, client, destination, isAnchorCommitAllowed, navigation, navigationDestination, needsAnchor, renderedPath, scope]);
+  const retryRead = () => needsAnchor ? waitingForAnchor ? anchor.refetch() : Promise.all([anchor.refetch(), query.refetch()]) : query.refetch();
+  const anchorRead: AnchorRead | undefined = needsAnchor ? { pending: anchor.isPending, error: !waitingForAnchor && query.error ? query.error : anchor.error, retry: () => { void retryRead(); } } : undefined;
+  const items = waitingForAnchor ? [] : flattenNotificationPages(query.data?.pages ?? []);
   const selected = items.find((item) => item.id === destination.notificationId);
   const hasSelection = destination.notificationId !== null;
   // Wait for the list's protected read. A known denied/mismatched notification
   // never mounts or subscribes to its route's private issue. A target beyond
   // loaded pages can still use the canonical issue-access boundary.
-  const readableIssueId = hasSelection && query.data && !isCollaborationDenied(query.error) && destination.issueId &&
+  const readableIssueId = hasSelection && !waitingForAnchor && query.data && !isCollaborationDenied(query.error) && destination.issueId &&
     (!selected || selected.can_open === true && selected.kind !== "removed" && selected.issue_id === destination.issueId) ? destination.issueId : null;
   useCollaborationRealtime(scope, readableIssueId);
   const compact = useIsCompact();
@@ -59,92 +97,156 @@ export function CollaborationNotificationsPage({ destination }: { destination: A
     if (compact && hasSelection && (document.activeElement === document.body || listRoot.current?.contains(document.activeElement))) backLink.current?.focus({ preventScroll: true });
     if (!hasSelection) recoverFocus(() => listRoot.current);
   }, [compact, hasSelection, destination.notificationId]);
-  const unread = query.data?.pages[0]?.unread_count;
-  const selectedOutside = query.isSuccess && !query.hasNextPage && !selected && readableIssueId !== null;
+  const unread = waitingForAnchor ? undefined : query.data?.pages[0]?.unread_count;
+  const selectedOutside = query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && !selected && readableIssueId !== null;
   const notificationLabel = useCollaborationNotificationLabel();
-  const showWelcome = query.isSuccess && !query.hasNextPage && items.length === 0 && !hasSelection && destination.issueId === null;
-  const backHref = accountPath({ view: "notifications", notificationView: destination.notificationView });
+  const showWelcome = !needsAnchor && !destination.windowPosition && query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && items.length === 0 && !hasSelection && destination.issueId === null;
+  const backHref = inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter, windowPosition: destination.windowPosition });
   function restoreActionFocus(row: HTMLElement | null) {
     recoverFocus(() => row?.querySelector<HTMLElement>("a, button:not(:disabled)"), () => listRoot.current, () => backLink.current, () => detailRoot.current);
   }
-  return <main className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground">
-    <PageHeader>
+  return <section className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground" onClickCapture={(event) => {
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.target instanceof Element && event.target.closest("a[href]")) abandonedAnchor.current = true;
+  }}>
+    {!embedded && <PageHeader>
       <Bell aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2"><h1 className="min-w-0 truncate text-body font-medium">{t(($) => $.notifications.title)}</h1>
-        <PageGuideEntry context={{ id: "collaboration-notifications", variant: destination.notificationView }} />
+        <PageGuideEntry context={{ id: "collaboration-notifications", variant: destination.inboxFilter }} />
       </div>
       {unread !== undefined && unread > 0 && <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{t(($) => $.page.unread, { count: unread })}</span>}
       <Button type="button" size="icon" variant="ghost" aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)}
-        className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden="true" className="size-4" /></Button>
-    </PageHeader>
+        className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-4" /></Button>
+    </PageHeader>}
     <div className={`${PAGE_GUTTER} shrink-0 space-y-3 py-3`}>
-      <p className="text-caption text-muted-foreground">{t(($) => $.notifications.description)}</p>
+      {!embedded && <p className="text-caption text-muted-foreground">{t(($) => $.notifications.description)}</p>}
       <nav aria-label={t(($) => $.notifications.views)} className="flex min-w-0 flex-wrap gap-1">
-        {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={accountPath({ view: "notifications", notificationView: view })}
-          aria-current={destination.notificationView === view ? "page" : undefined}
+        {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={inboxPath({ source: "collaboration", inboxFilter: view })}
+          aria-current={destination.inboxFilter === view ? "page" : undefined}
           className="inline-flex min-h-8 items-center rounded-md px-3 py-2 text-body text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
           {t(($) => $.notifications.filters[view])}
         </AppLink>)}
+        {embedded && <Button type="button" size="icon" variant="ghost" className="ml-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          aria-label={t(($) => $.notifications.refresh)} disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-4" /></Button>}
       </nav>
+      {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
+        className="inline-flex min-h-8 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
     </div>
     <div className={cn("grid min-h-0 flex-1 grid-cols-1 grid-rows-1", !showWelcome && "lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]")}>
-      <NotificationsList key={`${identity}:${destination.notificationView}`} scope={scope} query={query} items={items} destination={destination}
+      <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
         root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
       {/* Overlapping compact cells retain real list geometry and its scroll offset. */}
-      {!showWelcome && <section key={`${identity}:${destination.issueId ?? "notification"}`} ref={detailRoot}
-        data-tab-scroll-root="account-detail" tabIndex={-1} aria-label={t(($) => $.detail.title)} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
-        className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] px-4 pb-10 pt-4 outline-none lg:col-start-2 lg:px-8`}>
+      {!showWelcome && <div key={`${identity}:${destination.issueId ?? "notification"}`} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
+        className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col lg:col-start-2`}>
+        {hasSelection && <div className="shrink-0 border-b px-4 lg:hidden">
+          <AppLink ref={backLink} href={backHref} className="inline-flex min-h-11 items-center gap-2 rounded-md text-body text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" className="size-4" />{t(($) => $.notifications.back)}</AppLink>
+        </div>}
+        <section ref={detailRoot} data-tab-scroll-root="account-detail" tabIndex={-1} aria-label={t(($) => $.detail.title)}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] px-4 pb-10 pt-4 outline-none lg:px-8">
         {hasSelection ? <>
-          <AppLink ref={backLink} href={backHref} className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-md text-body text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><ArrowLeft aria-hidden="true" className="size-4" />{t(($) => $.notifications.back)}</AppLink>
           {selectedOutside && <p role="status" className="mb-6 text-caption text-muted-foreground">{t(($) => $.notifications.filteredOut)}</p>}
           {readableIssueId ? <CollaborationDetail key={`${identity}:${readableIssueId}`} scope={scope} destination={destination} returnRestorationKey={returnRestorationKey} />
-            : query.isPending ? <p role="status" className="py-8 text-body text-muted-foreground">{t(($) => $.notifications.loading)}</p>
-              : query.error && !query.data ? <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />
+            : (needsAnchor ? anchor.isPending : query.isPending) ? <p role="status" className="py-8 text-body text-muted-foreground">{t(($) => $.notifications.loading)}</p>
+              : needsAnchor && anchor.error ? <CollaborationQueryState error={anchor.error} retry={() => void anchor.refetch()} />
+                : query.error && !query.data ? <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />
                 : <p className="py-8 text-body text-muted-foreground">{selected?.kind === "removed" ? notificationLabel("removed") : t(($) => $.page.notificationUnavailable)}</p>}
         </> : <p className="mx-auto max-w-prose py-16 text-body text-muted-foreground">{t(($) => $.notifications.select)}</p>}
-      </section>}
+        </section>
+      </div>}
     </div>
-  </main>;
+  </section>;
 }
 
-function NotificationsList({ scope, query, items, destination, root, hidden, showWelcome, returnRestorationKey, onActionSettled }: {
-  scope: CollaborationScope; query: NotificationsQuery; items: CollaborationNotification[]; destination: AccountNotificationsDestination;
+function NotificationsList({ scope, query, anchorRead, items, destination, root, hidden, showWelcome, returnRestorationKey, onActionSettled }: {
+  scope: CollaborationScope; query: NotificationsQuery; anchorRead?: AnchorRead; items: CollaborationNotification[]; destination: NotificationDestination;
   root: RefObject<HTMLElement | null>; hidden: boolean; showWelcome: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
   const restoration = useScrollRestorationAdapter();
   const restored = useRef(false);
   const consumedReturn = useRef<string | null>(null);
+  const restoredReturn = useRef<{ key: string; hasMemento: boolean } | null>(null);
+  const positionedSelection = useRef<string | null>(null);
+  const prepend = useRef<{ data: NotificationsQuery["data"]; top: number; height: number } | null>(null);
+  const visibleRow = useRef<{ id: string; offset: number; data: NotificationsQuery["data"] } | null>(null);
+  const rememberVisibleRow = useCallback(() => {
+    if (!root.current) return;
+    const top = root.current.getBoundingClientRect().top;
+    const row = [...root.current.querySelectorAll<HTMLElement>("[data-notification-id]")].find((item) => item.getBoundingClientRect().bottom > top);
+    visibleRow.current = row ? { id: row.dataset.notificationId!, offset: row.getBoundingClientRect().top - top, data: query.data } : null;
+  }, [query.data, root]);
+  useLayoutEffect(() => {
+    const before = prepend.current;
+    if (!root.current) return;
+    if (before && before.data !== query.data) {
+      root.current.scrollTop = before.top + root.current.scrollHeight - before.height;
+      prepend.current = null;
+    } else if (!before && returnRestorationKey === undefined && visibleRow.current?.data !== query.data) {
+      const saved = visibleRow.current;
+      const target = saved && root.current.querySelector<HTMLElement>(`[data-notification-id="${saved.id}"]`);
+      if (target) root.current.scrollTop += target.getBoundingClientRect().top - root.current.getBoundingClientRect().top - saved!.offset;
+    }
+    rememberVisibleRow();
+  }, [query.data, rememberVisibleRow, returnRestorationKey, root]);
   useEffect(() => {
-    if (!query.data || !root.current || returnRestorationKey === null) return;
+    if (anchorRead || !query.data || !root.current || returnRestorationKey === null) return;
     if (returnRestorationKey === undefined ? restored.current : consumedReturn.current === returnRestorationKey) return;
     const saved = restoration?.get("account-notifications-list");
     if (returnRestorationKey !== undefined || saved) root.current.scrollTop = saved?.top ?? 0;
-    if (returnRestorationKey !== undefined) consumedReturn.current = returnRestorationKey;
+    if (returnRestorationKey !== undefined) {
+      consumedReturn.current = returnRestorationKey;
+      restoredReturn.current = { key: returnRestorationKey, hasMemento: saved !== undefined };
+    }
     restored.current = true;
-  }, [query.data, restoration, root, returnRestorationKey]);
-  return <section ref={root} data-tab-scroll-root="account-notifications-list" tabIndex={-1} aria-label={t(($) => $.notifications.list)}
+  }, [anchorRead, query.data, restoration, root, returnRestorationKey]);
+  useEffect(() => {
+    const id = destination.notificationId;
+    const positioningKey = `${returnRestorationKey ?? "initial"}:${id ?? ""}`;
+    if (anchorRead || !query.data || !root.current || !id || positionedSelection.current === positioningKey || returnRestorationKey === null) return;
+    if (returnRestorationKey !== undefined) {
+      const restoredState = restoredReturn.current;
+      if (restoredState?.key !== returnRestorationKey || restoredState.hasMemento) return;
+    }
+    const target = root.current.querySelector<HTMLElement>(`[data-notification-id="${id}"]`);
+    if (!target) return;
+    positionedSelection.current = positioningKey;
+    const bounds = root.current.getBoundingClientRect();
+    const row = target.getBoundingClientRect();
+    // Move only this list's scroll root; native scrollIntoView can also move the page.
+    if (row.top < bounds.top) root.current.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) root.current.scrollTop += row.bottom - bounds.bottom;
+  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root]);
+  function loadNewer() {
+    if (!root.current || query.isFetching) return;
+    prepend.current = { data: query.data, top: root.current.scrollTop, height: root.current.scrollHeight };
+    void query.fetchPreviousPage().then((result) => { if (result.isError) prepend.current = null; });
+  }
+  const pending = anchorRead?.pending ?? query.isPending;
+  const error = anchorRead ? anchorRead.error : query.error;
+  const retry = () => anchorRead ? anchorRead.retry() : query.isFetchPreviousPageError ? loadNewer() : void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
+  return <section ref={root} onScroll={rememberVisibleRow} data-tab-scroll-root="account-notifications-list" tabIndex={-1} aria-label={t(($) => $.notifications.list)}
     aria-hidden={hidden || undefined} inert={hidden}
-    className={cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", !showWelcome && "px-2 pb-6 lg:border-r lg:border-border")}>
-    {query.isPending && <div role="status" aria-label={t(($) => $.notifications.loading)} className="space-y-4 px-3 py-4">
+    className={cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", !showWelcome && "px-2 pb-6 lg:border-r lg:border-border")}>
+    {pending && <div role="status" aria-label={t(($) => $.notifications.loading)} className="space-y-4 px-3 py-4">
       <span className="sr-only">{t(($) => $.notifications.loading)}</span>
       {[0, 1, 2].map((key) => <div key={key} aria-hidden="true" className="space-y-2"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-2/3" /></div>)}
     </div>}
-    {query.error && <div className="px-3"><CollaborationQueryState error={query.error} retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} /></div>}
+    {error && <div className="px-3"><CollaborationQueryState error={error} retry={retry} /></div>}
     {showWelcome && <CollaborationWelcome view="notifications" embedded
-      emptyMessage={t(($) => $.notifications.empty[destination.notificationView])}
+      emptyMessage={t(($) => $.notifications.empty[destination.inboxFilter])}
       action={<AppLink href={accountPath({ view: "current" })} className={cn(buttonVariants(), "h-auto min-h-11 gap-2 whitespace-normal px-4")}>
         <Inbox aria-hidden="true" className="size-4" />{t(($) => $.welcome.openCurrent)}
       </AppLink>} />}
-    {!showWelcome && query.isSuccess && !query.hasNextPage && items.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{t(($) => $.notifications.empty[destination.notificationView])}</p>}
+    {!showWelcome && !anchorRead && query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && items.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{destination.windowPosition ? t(($) => $.notifications.emptyWindow) : t(($) => $.notifications.empty[destination.inboxFilter])}</p>}
+    {query.hasPreviousPage && <Button type="button" variant="ghost" className="my-2 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetching}
+      onClick={loadNewer}>{query.isFetchingPreviousPage ? t(($) => $.notifications.loading) : t(($) => $.notifications.loadNewer)}</Button>}
     <ul className="space-y-1">{items.map((item) => <NotificationRow key={item.id} scope={scope} item={item} query={query} destination={destination} onActionSettled={onActionSettled} />)}</ul>
     {query.hasNextPage && <Button type="button" variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetchingNextPage}
-      onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? t(($) => $.notifications.loading) : t(($) => $.page.more)}</Button>}
+      onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? t(($) => $.notifications.loading) : destination.windowPosition ? t(($) => $.notifications.loadOlder) : t(($) => $.page.more)}</Button>}
   </section>;
 }
 
 function NotificationRow({ scope, item, query, destination, onActionSettled }: {
-  scope: CollaborationScope; item: CollaborationNotification; query: NotificationsQuery; destination: AccountNotificationsDestination;
+  scope: CollaborationScope; item: CollaborationNotification; query: NotificationsQuery; destination: NotificationDestination;
   onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
@@ -161,7 +263,7 @@ function NotificationRow({ scope, item, query, destination, onActionSettled }: {
   const canOpen = item.can_open === true && item.kind !== "removed";
   const informationHandoffId = canOpen && (item.kind === "information_requested" || item.kind === "information_returned") ? item.information_handoff_id : undefined;
   const selected = destination.notificationId === item.id;
-  const href = accountPath({ view: "notifications", notificationView: destination.notificationView, notificationId: item.id,
+  const href = inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter, windowPosition: destination.windowPosition, notificationId: item.id,
     issueId: canOpen ? item.issue_id : null, informationHandoffId, runId: canOpen && !informationHandoffId ? item.run_id : null,
     commentId: canOpen && !informationHandoffId && item.source_kind === "comment" ? item.source_id : null, anchor: canOpen && !informationHandoffId && item.source_kind === "body" ? "description" : undefined });
   const date = new Date(item.created_at);
@@ -170,8 +272,8 @@ function NotificationRow({ scope, item, query, destination, onActionSettled }: {
     let rowStaysInView = true;
     try {
       const receipt = await update.mutateAsync({ id: item.id, action });
-      rowStaysInView = destination.notificationView === "archived" ? receipt.archived_at !== null
-        : receipt.archived_at === null && (destination.notificationView === "all" || receipt.read_at === null);
+      rowStaysInView = destination.inboxFilter === "archived" ? receipt.archived_at !== null
+        : receipt.archived_at === null && (destination.inboxFilter === "all" || receipt.read_at === null);
       // Prefix invalidation starts every view's refresh; join this list's read.
       await query.refetch({ cancelRefetch: false });
     } catch { /* The mutation keeps its own visible failure and explicit retry. */ }

@@ -1,7 +1,7 @@
 import { Bell } from "lucide-react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationNotificationsOptions, type CollaborationScope } from "@multica/core/collaboration";
-import { accountPath } from "@multica/core/paths";
+import { inboxPath } from "@multica/core/paths";
 import { AppLink } from "../navigation";
 import { useT } from "../i18n";
 
@@ -13,7 +13,7 @@ export function CollaborationNotifications({ scope }: { scope: CollaborationScop
   const unread = query.data?.pages[0]?.unread_count;
   const label = unread !== undefined && unread > 0
     ? `${t(($) => $.notifications.title)} ${t(($) => $.page.unread, { count: unread })}` : t(($) => $.notifications.title);
-  return <AppLink href={accountPath({ view: "notifications", notificationView: "unread" })} aria-label={label} title={label}
+  return <AppLink href={inboxPath({ source: "collaboration", inboxFilter: "unread" })} aria-label={label} title={label}
     className="inline-flex min-h-8 min-w-0 items-center gap-2 rounded-md px-2 text-body text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
     <Bell aria-hidden="true" className="size-4 shrink-0" /><span>{t(($) => $.page.notifications)}</span>
     {unread !== undefined && unread > 0 && <span aria-hidden="true" className="text-caption tabular-nums">{unread}</span>}

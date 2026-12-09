@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { accountPath, parseAccountPath } from "@multica/core/paths/account";
+import { accountPath, inboxPath, parseAccountPath } from "@multica/core/paths/account";
 import {
   encodeIssueWindowArgument,
   parseIssueWindowPath,
@@ -9,6 +9,13 @@ import {
 } from "./issue-window";
 
 describe("issue window request", () => {
+  it.each(["workspace", "collaboration"] as const)("keeps %s inbox detail in its persistent account tab", (source) => {
+    const issueId = "11111111-1111-4111-8111-111111111111";
+    const path = inboxPath({ source, workspaceId: source === "workspace" ? issueId : null, issueId, anchor: "description" });
+    expect(parseIssueWindowPath(path)).toBeNull();
+    expect(parseIssueWindowRequest({ path, title: "Inbox" })).toBeNull();
+    expect(() => encodeIssueWindowArgument({ path, title: "Inbox" })).toThrow();
+  });
   it("keeps a selected notification list in the main account tab and permits its canonical content link", () => {
     const issueId = "11111111-1111-4111-8111-111111111111";
     const notificationId = "22222222-2222-4222-8222-222222222222";

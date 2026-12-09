@@ -226,10 +226,11 @@ function SortableTabItem({
   // fallback. See @multica/views useTabPresentation.
   const presentation = useTabPresentation(tab.url, tab.title);
   const { t: collaborationT } = useT("collaboration");
+  const { t: inboxT } = useT("inbox");
   const account = parseAccountPath(tab.url);
-  const notifications = account?.view === "notifications";
-  const title = account ? notifications ? collaborationT(($) => $.notifications.title) : collaborationT(($) => $.page.title) : presentation.title;
-  const visual = account ? { kind: "icon", icon: notifications ? "Bell" : "ListTodo" } as const : presentation.visual;
+  const inbox = account?.view === "notifications" || account?.view === "inbox";
+  const title = account ? inbox ? inboxT(($) => $.page.title) : collaborationT(($) => $.page.title) : presentation.title;
+  const visual = account ? { kind: "icon", icon: inbox ? "Inbox" : "ListTodo" } as const : presentation.visual;
 
   // Persist the active tab's resolved title so it survives as the next
   // session's first-frame fallback. The tab strip itself always renders the

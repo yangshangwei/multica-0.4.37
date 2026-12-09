@@ -46,6 +46,7 @@ import type { UploadResult } from "@multica/core/hooks/use-file-upload";
 import { useWorkspaceSlug } from "@multica/core/paths";
 import { useQueryClient } from "@tanstack/react-query";
 import { issueIdentifierOptions } from "@multica/core/issues/queries";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { workspaceListOptions } from "@multica/core/workspace/queries";
 import { isIssueIdentifier } from "@multica/ui/markdown";
 import type { Attachment } from "@multica/core/types";
@@ -500,6 +501,9 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
     // Current workspace slug kept in a ref so the click handler always sees the
     // latest value without recreating the editor. Used by openLink to prefix
     // legacy /issues/... style paths that lack a workspace slug.
+    const workspaceId = useOptionalWorkspaceId();
+    const workspaceIdRef = useRef(workspaceId);
+    workspaceIdRef.current = workspaceId;
     const workspaceSlug = useWorkspaceSlug();
     const workspaceSlugRef = useRef(workspaceSlug);
     workspaceSlugRef.current = workspaceSlug;
@@ -617,6 +621,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
           ? "markdown"
           : undefined,
       extensions: createEditorExtensions({
+        getWorkspaceId: () => workspaceIdRef.current,
         placeholder: () => placeholderRef.current,
         queryClient,
         onSubmitRef,

@@ -152,4 +152,16 @@ describe("upload coordinator", () => {
     expect(a.sawSignal()?.aborted).toBe(true);
     expect(b.sawSignal()?.aborted).toBe(true);
   });
+  it("ignores a late successful response after logout even if transport cancellation loses the race", async () => {
+    let complete!: (value: Attachment) => void;
+    const api = { uploadFile: vi.fn(() => new Promise<Attachment>((done) => { complete = done; })) };
+    const settled = vi.fn();
+    startUpload({ clientUploadId: "late", file: file(), api, onSettled: settled });
+    abortAll();
+    complete({ id: "old-account-file" } as Attachment);
+    await tick();
+    expect(settled).not.toHaveBeenCalled();
+    expect(__trackedUploadCountForTest()).toBe(0);
+  });
+
 });

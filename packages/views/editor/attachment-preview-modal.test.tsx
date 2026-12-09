@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -259,7 +260,7 @@ describe("AttachmentPreviewModal — dispatch", () => {
     const att = makeAttachment({ filename: "README.md", content_type: "text/markdown" });
     render(<AttachmentPreviewModal source={{ kind: "full", attachment: att }} open onClose={() => {}} />);
 
-    expect(getAttachmentTextContentMock).toHaveBeenCalledWith("att-1");
+    expect(getAttachmentTextContentMock).toHaveBeenCalledWith("att-1", { workspaceId: undefined });
 
     await waitFor(() => {
       expect(screen.getByTestId("readonly-content")).toBeTruthy();

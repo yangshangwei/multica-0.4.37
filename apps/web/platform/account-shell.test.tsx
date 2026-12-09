@@ -81,7 +81,7 @@ describe("Web account sidebar layout", () => {
     const sidebar = screen.getByRole("complementary", { name: "Application navigation" });
     const compactTrigger = screen.getByRole("button", { name: "Toggle sidebar" });
 
-    expect(sidebar).toHaveAttribute("data-external-trigger", "false");
+    expect(sidebar).toHaveAttribute("data-external-trigger", "true");
     expect(compactTrigger.parentElement).toHaveClass("lg:hidden");
     expect(compactTrigger.parentElement).not.toHaveClass("xl:hidden");
   });

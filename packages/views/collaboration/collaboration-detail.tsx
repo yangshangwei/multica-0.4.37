@@ -115,7 +115,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     if (!restoringPosition && (destination.commentId || destination.runId || destination.submissionId || destination.informationHandoffId || destination.anchor)) {
       // An initial notification anchor intentionally skips its offset. It
       // must not apply another route's offset on a later ordinary row click.
-      if (destination.view === "notifications") restored.current = true;
+      if (destination.view === "notifications" || destination.view === "inbox") restored.current = true;
       return;
     }
     restoreScroll(root.current?.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]') ?? null);

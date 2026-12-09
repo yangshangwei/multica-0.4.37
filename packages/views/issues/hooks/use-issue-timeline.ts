@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceId } from "@multica/core/hooks";
+
 import { useEffect, useRef, useCallback, useMemo } from "react";
 import {
   useQuery,
@@ -81,9 +83,10 @@ function applyCommentSnapshot(
   qc: QueryClient,
   issueId: string,
   comment: Comment,
+  wsId: string,
 ) {
   let missingRevision = false;
-  qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) =>
+  qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) =>
     old?.map((entry) => {
       if (entry.id !== comment.id) return entry;
       if (entry.revision !== undefined && comment.revision === undefined) {
@@ -99,15 +102,16 @@ function applyCommentSnapshot(
     // During a rolling deployment, an old server may emit an unversioned
     // snapshot after this cache has already observed a versioned one. Never
     // overwrite the ordered value; refetch from the authoritative API instead.
-    qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+    qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
   }
 }
 
 export function useIssueTimeline(issueId: string, userId?: string) {
+  const wsId = useWorkspaceId();
   const { t } = useT("issues");
   const qc = useQueryClient();
 
-  const query = useQuery(issueTimelineOptions(issueId));
+  const query = useQuery(issueTimelineOptions(issueId, wsId));
   const { data, isLoading: loading } = query;
 
   const timeline = useMemo<TimelineEntry[]>(() => data ?? [], [data]);
@@ -127,8 +131,8 @@ export function useIssueTimeline(issueId: string, userId?: string) {
   // timeline. Cheaper than diffing across a possibly-long disconnect.
   useWSReconnect(
     useCallback(() => {
-      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
-    }, [qc, issueId]),
+      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
+    }, [qc, issueId, wsId]),
   );
 
   // --- WS event handlers ---
@@ -139,14 +143,14 @@ export function useIssueTimeline(issueId: string, userId?: string) {
       (payload: unknown) => {
         const { comment } = payload as CommentCreatedPayload;
         if (comment.issue_id !== issueId) return;
-        qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) => {
+        qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) => {
           const entry = commentToTimelineEntry(comment);
           if (!old) return [entry];
           if (old.some((e) => e.id === comment.id)) return old;
           return sortTimelineEntriesAsc([...old, entry]);
         });
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -156,9 +160,9 @@ export function useIssueTimeline(issueId: string, userId?: string) {
       (payload: unknown) => {
         const { comment } = payload as CommentUpdatedPayload;
         if (comment.issue_id !== issueId) return;
-        applyCommentSnapshot(qc, issueId, comment);
+        applyCommentSnapshot(qc, issueId, comment, wsId);
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -174,9 +178,9 @@ export function useIssueTimeline(issueId: string, userId?: string) {
       (payload: unknown) => {
         const { comment } = payload as CommentResolvedPayload;
         if (comment.issue_id !== issueId) return;
-        applyCommentSnapshot(qc, issueId, comment);
+        applyCommentSnapshot(qc, issueId, comment, wsId);
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -186,9 +190,9 @@ export function useIssueTimeline(issueId: string, userId?: string) {
       (payload: unknown) => {
         const { comment } = payload as CommentUnresolvedPayload;
         if (comment.issue_id !== issueId) return;
-        applyCommentSnapshot(qc, issueId, comment);
+        applyCommentSnapshot(qc, issueId, comment, wsId);
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -198,7 +202,7 @@ export function useIssueTimeline(issueId: string, userId?: string) {
       (payload: unknown) => {
         const { comment_id, issue_id } = payload as CommentDeletedPayload;
         if (issue_id !== issueId) return;
-        qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) => {
+        qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) => {
           if (!old) return old;
           // Cascade through replies (full timeline now lives in this single
           // cache, so a flat sweep is sufficient).
@@ -220,7 +224,7 @@ export function useIssueTimeline(issueId: string, userId?: string) {
           return old.filter((e) => !idsToRemove.has(e.id));
         });
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -232,13 +236,13 @@ export function useIssueTimeline(issueId: string, userId?: string) {
         if (p.issue_id !== issueId) return;
         const entry = p.entry;
         if (!entry || !entry.id) return;
-        qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) => {
+        qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) => {
           if (!old) return [entry];
           if (old.some((e) => e.id === entry.id)) return old;
           return sortTimelineEntriesAsc([...old, entry]);
         });
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -249,7 +253,7 @@ export function useIssueTimeline(issueId: string, userId?: string) {
         const { reaction, issue_id, comment_revision } = payload as ReactionAddedPayload;
         if (issue_id !== issueId) return;
         let missingRevision = false;
-        qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) =>
+        qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) =>
           old?.map((e) => {
             if (e.id !== reaction.comment_id) return e;
             if (comment_revision === undefined && e.revision !== undefined) {
@@ -271,10 +275,10 @@ export function useIssueTimeline(issueId: string, userId?: string) {
           }),
         );
         if (missingRevision) {
-          qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+          qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
         }
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -285,7 +289,7 @@ export function useIssueTimeline(issueId: string, userId?: string) {
         const p = payload as ReactionRemovedPayload;
         if (p.issue_id !== issueId) return;
         let missingRevision = false;
-        qc.setQueryData<TLCache>(issueKeys.timeline(issueId), (old) =>
+        qc.setQueryData<TLCache>(issueKeys.timeline(issueId, wsId), (old) =>
           old?.map((e) => {
             if (e.id !== p.comment_id) return e;
             if (p.comment_revision === undefined && e.revision !== undefined) {
@@ -312,10 +316,10 @@ export function useIssueTimeline(issueId: string, userId?: string) {
           }),
         );
         if (missingRevision) {
-          qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+          qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
         }
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 

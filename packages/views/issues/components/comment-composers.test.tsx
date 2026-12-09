@@ -13,7 +13,9 @@ import { ReplyInput } from "./reply-input";
 // Association authorization and returned-feedback confirmation have their own
 // canonical coverage in collaboration/personal-work-revision.test.tsx.
 vi.mock("../../collaboration/personal-work-revision", () => ({ PersonalWorkRevision: () => null }));
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1" ,
+}));
 
 
 /** Shape of ContentEditor's `quickActionMenu` prop, as the composers pass it. */
@@ -373,7 +375,7 @@ describe("quick action `/` menu", () => {
       });
       await editorQuickActionMenu.last?.renderQuickAction?.("qa-1");
 
-      expect(apiRenderQuickAction).toHaveBeenCalledWith("issue-1", "qa-1");
+      expect(apiRenderQuickAction).toHaveBeenCalledWith("issue-1", "qa-1", { workspaceId: "ws-1" });
     });
   }
 });

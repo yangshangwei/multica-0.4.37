@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@multica/core/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@multica/core/api")>()),
+  getApi: () => mocks,
   api: {
     listSkillTemplates: mocks.listSkillTemplates,
     listSkills: mocks.listSkills,

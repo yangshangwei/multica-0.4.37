@@ -99,11 +99,21 @@ vi.mock("./connection-recovery-boundary", () => ({
   ) : children,
 }));
 
-vi.mock("../platform/issue-window-navigation", () => ({
-  IssueWindowNavigationProvider: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
-  ),
-}));
+vi.mock("../platform/issue-window-navigation", async () => {
+  const { NavigationProvider } = await import("@multica/views/navigation");
+  const { useLocation, useNavigate } = await import("react-router-dom");
+  return {
+    IssueWindowNavigationProvider: ({ children }: { children: React.ReactNode }) => {
+      const location = useLocation();
+      const navigate = useNavigate();
+      return <NavigationProvider value={{
+        pathname: location.pathname, searchParams: new URLSearchParams(location.search), hash: location.hash,
+        push: (path) => { void navigate(path); }, replace: (path) => { void navigate(path, { replace: true }); },
+        back: () => { void navigate(-1); }, getShareableUrl: (path) => path,
+      }}>{children}</NavigationProvider>;
+    },
+  };
+});
 
 import { IssueWindow } from "./issue-window";
 import { parseIssueWindowRequest } from "../../../shared/issue-window";

@@ -1,13 +1,36 @@
 ---
 title: Inbox and subscriptions
-description: One place for assignments, mentions, comments, and agent failures that need your follow-up.
+description: Review workspace and collaboration messages in one inbox, with separate scopes and unread counts.
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
 The inbox collects the work activity that concerns you. It's not a full activity log — it flags where something changed that needs your attention; the full context stays on the corresponding issue.
 
-## What lands in the inbox
+## Two sources, one entry
+
+On Web and Desktop, open **Inbox** in the sidebar and switch between **Workspace messages** and **Collaboration messages** at the top.
+
+| Source | Scope | Read behavior |
+| --- | --- | --- |
+| Workspace messages | One selected workspace | Opening a message marks it as read. |
+| Collaboration messages | Your account's collaboration access, across source workspaces | Use **Mark as read** explicitly. Opening the message keeps its unread state. |
+
+Each tab shows its own unread count and scope. Workspace counts group notifications for the same issue and exclude archived and future-snoozed groups. Collaboration counts include your unread, unarchived notifications. A count that could not be loaded is unavailable, not zero. Collaboration messages remain accessible when you have no workspace membership; their content still depends on your current collaboration permissions.
+
+Wide windows show the list and detail side by side. Narrow windows show the selected detail with a way back to the list. Switching sources preserves their separate filters and positions.
+
+## Opening and returning to Inbox
+
+Opening Inbox from its main entry locates the earliest unread message across the selected workspace and your collaboration messages. When only one source has unread messages, it opens that source. A due snoozed reminder uses the time it returns to the inbox. The target's tab, visible highlighted row, detail and comment or other content position open together.
+
+This automatic positioning happens once per entry. Reading or archiving the selected message, receiving new messages, refreshing counts or reconnecting does not move you to another message. Explicit message links, manual selections, browser history and restored Desktop tabs keep their requested destination. If a previously selected message is no longer available, the page keeps a recoverable state instead of opening another message automatically.
+
+With no unread messages, Inbox restores a valid recent position; if only one source has unarchived messages, it opens that source. Archived and snoozed messages remain available through their views. Automatic positioning may temporarily reveal a workspace message hidden by advanced filters; **Restore filters** returns to your saved preferences. If the server cannot provide automatic positioning, you can still choose either available source and browse manually.
+
+The sections below describe workspace notifications and subscriptions. Collaboration messages open their exact issue, comment or information exchange; see [Collaboration](/collaboration) for that workflow. Marking messages read or archiving them does not complete an issue or accept a delivery.
+
+## What lands in workspace messages
 
 Common notifications include:
 
@@ -43,7 +66,7 @@ The inbox is only for workspace members. Even when an agent is the assignee or a
 
 @-mentioning an agent in a comment, assigning an issue to it, or triggering an autopilot creates a run directly instead of leaving the agent a notification. `@all` notifies members only.
 
-## Handle notifications
+## Handle workspace notifications
 
 Selecting a notification marks it as read. Archive it when you're done; archiving doesn't modify or delete the corresponding issue. Once an issue reaches a status in the `in_review`, `done`, or `cancelled` category, its run-failure notifications archive automatically.
 

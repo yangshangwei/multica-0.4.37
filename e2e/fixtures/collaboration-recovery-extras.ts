@@ -18,7 +18,7 @@ import {
   HeldRequest, RecoveryEvidence, authenticatedSocket, disconnectObserver,
   recoveryEnvironmentReady, withSessions, type RecoveryActor, type RecoveryPlatform, type RecoverySession, type RecoverySurface,
 } from "./collaboration-recovery";
-import { openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
+import { collaborationMessagesTab, openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
 
 const object = z.record(z.string(), z.unknown());
 const sha = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -259,7 +259,8 @@ export async function exerciseRecoveryNotifications(browser: Browser, platform: 
       await expect(row.getByRole("button", { name: "Mark read", exact: true })).toHaveCount(0);
       await expect(row).toHaveCount(1); await link.click();
       await expect(row).toHaveAttribute("data-selected", "true");
-      await expect(human.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+      await expect(human.page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+      await expect(collaborationMessagesTab(human.page)).toHaveAttribute("aria-selected", "true");
       await expect(human.page.locator('[data-slot="popover-content"]').filter({ has: human.page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
       const comment = human.page.locator(`[id="comment-${original.receipt.comment_id}"]`);
       await expect(comment).toBeVisible(); await expect(comment).toBeFocused();

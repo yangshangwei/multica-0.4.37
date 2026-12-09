@@ -167,9 +167,10 @@ export const CollaborationPropertyPatchSchema = z.record(
 ).refine((values) => new Set(Object.keys(values).map((id) => id.toLowerCase())).size === Object.keys(values).length);
 
 const sourceReference = z.object({ id: z.uuid(), name: z.string(), identifier: z.string().optional() });
+const projectReference = z.object({ id: z.uuid(), name: z.string(), icon: z.string().nullable().optional() });
 const iterationReference = sourceReference.extend({ revision: positiveVersion, status: z.enum(["planned", "active", "completed", "cancelled"]) });
 export const CollaborationSourceOptionsSchema = z.object({
-  projects: z.array(sourceReference), parents: z.array(sourceReference), parents_truncated: z.boolean(),
+  projects: z.array(projectReference), parents: z.array(sourceReference), parents_truncated: z.boolean(),
   iterations: z.array(iterationReference), iterations_enabled: z.boolean(),
 }).refine((value) => [value.projects, value.parents, value.iterations].every((items) => new Set(items.map((item) => item.id.toLowerCase())).size === items.length));
 export const CollaborationSourceStructureSchema = z.object({

@@ -2,6 +2,8 @@
 
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1", useOptionalWorkspaceId: () => "ws-1" }));
 import type { AgentTask } from "@multica/core/types";
 import { renderWithI18n } from "../../test/i18n";
 
@@ -18,8 +20,9 @@ vi.mock("../../common/actor-avatar", () => ({
 }));
 
 vi.mock("../../common/task-transcript", () => ({
-  TranscriptButton: ({ title }: { title?: string }) => (
-    <button type="button">{title ?? "Transcript"}</button>
+  TranscriptButton: ({ title, open, renderButton, onOpenChange, task }: { title?: string; open?: boolean; renderButton?: boolean; onOpenChange?: (open: boolean) => void; task?: { id: string } }) => (
+    renderButton === false ? open ? <button data-testid="anchored-transcript" data-task={task?.id} onClick={() => onOpenChange?.(false)}>Close transcript</button> : null
+      : <button type="button">{title ?? "Transcript"}</button>
   ),
 }));
 
@@ -30,6 +33,7 @@ vi.mock("./terminate-task-confirm-dialog", () => ({
 import {
   ActiveTaskRow,
   ExecutionLogSection,
+  IssueRunAnchor,
   TaskCommentCoverage,
   IssueUsageTotal,
 } from "./execution-log-section";
@@ -232,7 +236,7 @@ describe("execution log failure reasons", () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    queryClient.setQueryData(issueKeys.tasks("issue-1"), [
+    queryClient.setQueryData(issueKeys.tasks("issue-1", "ws-1"), [
       makeTask({
         status: "failed",
         completed_at: "2026-06-08T08:04:00Z",
@@ -327,7 +331,7 @@ describe("execution log header geometry", () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    queryClient.setQueryData(issueKeys.tasks("issue-1"), tasks);
+    queryClient.setQueryData(issueKeys.tasks("issue-1", "ws-1"), tasks);
     return renderWithI18n(
       <QueryClientProvider client={queryClient}>
         <ExecutionLogSection issueId="issue-1" identifier="MUL-1" />
@@ -447,4 +451,15 @@ describe("IssueUsageTotal pricing", () => {
     // 1M input tokens at $7/M, without any refetch.
     expect(screen.getByText("$7.00")).toBeInTheDocument();
   });
+});
+
+it("opens the selected run without mounting the properties sidebar and stays closed after a refresh", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const key = issueKeys.tasks("issue-1", "ws-1");
+  client.setQueryData(key, [makeTask({ id: "target-run", status: "completed" })]);
+  renderWithI18n(<QueryClientProvider client={client}><IssueRunAnchor issueId="issue-1" workspaceId="ws-1" runId="target-run" /></QueryClientProvider>);
+  expect(screen.getByTestId("anchored-transcript")).toHaveAttribute("data-task", "target-run");
+  fireEvent.click(screen.getByText("Close transcript"));
+  act(() => { client.setQueryData(key, [makeTask({ id: "target-run", status: "completed", result: "refreshed" })]); });
+  expect(screen.queryByTestId("anchored-transcript")).toBeNull();
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@multica/core/api";
@@ -42,13 +44,15 @@ function queryKeyMatchesPreviewContext(
   issueId: string,
   parentId: string,
   editingCommentId: string,
+  workspaceId?: string,
 ) {
   if (!queryKey) return false;
   const prefix = issueKeys.commentTriggerPreview(issueId);
   return (
     prefix.every((part, index) => queryKey[index] === part) &&
     queryKey[prefix.length] === parentId &&
-    queryKey[prefix.length + 1] === editingCommentId
+    queryKey[prefix.length + 1] === editingCommentId &&
+    queryKey[prefix.length + 2] === workspaceId
   );
 }
 
@@ -82,6 +86,7 @@ export function useCommentTriggerPreview({
   editingCommentId?: string;
   content: string;
 }): UseCommentTriggerPreviewResult {
+  const wsId = useOptionalWorkspaceId();
   const signature = useMemo(() => commentTriggerPreviewSignature(content), [content]);
   const debouncedSignature = useDebouncedSignature(signature);
   const contentRef = useRef(content);
@@ -93,8 +98,8 @@ export function useCommentTriggerPreview({
   }, [content]);
 
   const previewQuery = useQuery({
-    queryKey: [...issueKeys.commentTriggerPreview(issueId), parentKey, editingKey, debouncedSignature],
-    queryFn: () => api.previewCommentTriggers(issueId, contentRef.current, parentId, editingCommentId),
+    queryKey: [...issueKeys.commentTriggerPreview(issueId), parentKey, editingKey, wsId, debouncedSignature],
+    queryFn: () => api.previewCommentTriggers(issueId, contentRef.current, parentId, editingCommentId, { workspaceId: wsId }),
     enabled: signature !== "empty" && debouncedSignature !== "empty",
     retry: false,
     // The answer depends on live queue state (pending-task dedup), not just
@@ -106,7 +111,7 @@ export function useCommentTriggerPreview({
     // re-fetching. Crossing issue/parent/edit context must not display stale
     // chips from another composer.
     placeholderData: (previousData, previousQuery) =>
-      queryKeyMatchesPreviewContext(previousQuery?.queryKey, issueId, parentKey, editingKey)
+      queryKeyMatchesPreviewContext(previousQuery?.queryKey, issueId, parentKey, editingKey, wsId)
         ? keepPreviousData(previousData)
         : undefined,
   });

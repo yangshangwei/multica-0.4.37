@@ -486,3 +486,35 @@ describe("InboxList keyboard navigation", () => {
     expect(primary("c")).not.toHaveAttribute("aria-current");
   });
 });
+
+
+describe("account target visibility", () => {
+  it("reveals a distant selected row once and leaves later data updates in place", () => {
+    virtual.windowSize = 1;
+    const callbacks = { onSelect: vi.fn(), onAction: vi.fn(), onOpenArchived: vi.fn() };
+    const view = renderWithI18n(<NavigationProvider value={adapter}>
+      <InboxList items={items} view="inbox" selectedKey="issue-d" archivedCount={0} revealSelection {...callbacks} />
+    </NavigationProvider>);
+    expect(virtual.scrollIntoView).toHaveBeenCalledWith({ index: 3 });
+    expect(primary("d")).toBeVisible();
+    virtual.scrollIntoView.mockClear();
+    view.rerender(<NavigationProvider value={adapter}>
+      <InboxList items={[item("new"), ...items]} view="inbox" selectedKey="issue-d" archivedCount={0} revealSelection {...callbacks} />
+    </NavigationProvider>);
+    expect(virtual.scrollIntoView).not.toHaveBeenCalled();
+    expect(callbacks.onSelect).not.toHaveBeenCalled();
+  });
+
+  it("expands a collapsed pinned target before revealing its virtual row", () => {
+    const pinned = item("pin", { pinned_at: "2026-12-09T00:00:00Z" });
+    function Harness() {
+      const [collapsed, setCollapsed] = useState(true);
+      return <NavigationProvider value={adapter}><InboxList items={[...items, pinned]} view="inbox" selectedKey="issue-pin"
+        archivedCount={0} revealSelection pinsCollapsed={collapsed} onPinsCollapsedChange={setCollapsed}
+        onSelect={vi.fn()} onAction={vi.fn()} onOpenArchived={vi.fn()} /></NavigationProvider>;
+    }
+    renderWithI18n(<Harness />);
+    expect(primary("pin")).toBeVisible();
+    expect(virtual.scrollIntoView).toHaveBeenCalledWith({ index: 1 });
+  });
+});

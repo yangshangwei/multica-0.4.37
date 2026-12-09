@@ -1,3 +1,5 @@
+import { parseInboxEntryResponse } from "./inbox-entry-schema";
+import { parseCollaborationNotificationWindow, type CollaborationNotificationWindowRequest } from "../collaboration/notification-window";
 import { OptionalFailureDiagnosticSchema } from "../task-failure/schema";
 import type { FailureDiagnosticResponse } from "../task-failure/types";
 import { hasBatchIssueMutation, isBatchUpdateComplete, parseBatchUpdateOutcome, validBatchCompletionOptions } from "./issue-batch-update";
@@ -1783,16 +1785,28 @@ export class ApiClient {
     return result && sameResourceIdentity(result.issue_id, id) && result.request_id === requestId && result.action === action ? result : null;
   }
 
-  async getCollaborationNotifications(params: { cursor?: string; view?: CollaborationNotificationView; includeArchived?: boolean } = {}, options?: { signal?: AbortSignal }) {
-    if (params.view !== undefined && (!isCollaborationNotificationView(params.view) || params.includeArchived !== undefined)) {
-      throw new TypeError("Invalid collaboration notification view");
-    }
+  async getInboxEntry(params: { workspaceId?: string } = {}, options?: { signal?: AbortSignal }) {
+    if (params.workspaceId !== undefined && !z.uuid().safeParse(params.workspaceId).success) throw new TypeError("Invalid inbox workspace");
+    const query = new URLSearchParams();
+    if (params.workspaceId) query.set("workspace_id", params.workspaceId.toLowerCase());
+    return parseInboxEntryResponse(await this.fetchCollaboration(`/api/me/inbox-entry${query.size ? `?${query}` : ""}`, { signal: options?.signal }), params.workspaceId);
+  }
+
+  async getCollaborationNotifications(params: { cursor?: string; view?: CollaborationNotificationView; includeArchived?: boolean } & CollaborationNotificationWindowRequest = {}, options?: { signal?: AbortSignal }) {
+    const modes = [params.anchor, params.position, params.newerCursor, params.cursor].filter((value) => value !== undefined);
+    const isWindow = params.anchor !== undefined || params.position !== undefined || params.newerCursor !== undefined || params.cursor?.startsWith("ni1.") === true;
+    if (modes.length > 1 || params.view !== undefined && (!isCollaborationNotificationView(params.view) || params.includeArchived !== undefined) ||
+      isWindow && (params.view === undefined || params.includeArchived !== undefined)) throw new TypeError("Invalid collaboration notification view");
     const query = new URLSearchParams({ limit: "50" });
-    if (params.cursor) query.set("cursor", params.cursor);
+    if (params.cursor !== undefined) query.set("cursor", params.cursor);
+    if (params.anchor !== undefined) query.set("anchor", params.anchor);
+    if (params.position !== undefined) query.set("position", params.position);
+    if (params.newerCursor !== undefined) query.set("newer_cursor", params.newerCursor);
     if (params.view !== undefined) query.set("view", params.view);
     if (params.includeArchived === true) query.set("include_archived", "true");
     const view = params.view ?? (params.includeArchived === true ? undefined : "all");
-    return parseCollaborationNotifications(await this.fetchCollaboration(`/api/me/collaboration-notifications?${query}`, { signal: options?.signal }), view);
+    const raw = await this.fetchCollaboration(`/api/me/collaboration-notifications?${query}`, { signal: options?.signal });
+    return isWindow && view !== undefined ? parseCollaborationNotificationWindow(raw, view, params) : parseCollaborationNotifications(raw, view);
   }
 
   async updateCollaborationNotification(id: string, action: "read" | "archive", options?: { signal?: AbortSignal }) {
@@ -2484,7 +2498,7 @@ export class ApiClient {
       !/^\/api\/collaboration\/recipients\/(?:search|resolve)$/.test(path)) {
       await this.requireHumanDelivery(init?.signal ?? undefined);
     }
-    const collaborationRequest = path.startsWith("/api/collaboration/") || /^\/api\/me\/(?:workbench|collaboration-notifications)(?:[/?]|$)/.test(path);
+    const collaborationRequest = path.startsWith("/api/collaboration/") || /^\/api\/me\/(?:workbench|collaboration-notifications|inbox-entry)(?:[/?]|$)/.test(path);
     const sourceIssueRequest = /^\/api\/(?:issues|delivery-completion-authorizations|admin\/collaboration\/issues\/[^/?]+\/delivery-evidence)(?:[/?]|$)/.test(path);
     // Target knowledge stays workspace-scoped for headers, but its cursor and
     // server error text need the same private logging boundary as source reads.
@@ -2729,7 +2743,7 @@ export class ApiClient {
   }
 
   // Issues
-  async listIssues(params?: ListIssuesParams): Promise<ListIssuesResponse> {
+  async listIssues(params?: ListIssuesParams, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ListIssuesResponse> {
     const search = new URLSearchParams();
     if (params?.limit) search.set("limit", String(params.limit));
     if (params?.offset) search.set("offset", String(params.offset));
@@ -2785,6 +2799,7 @@ export class ApiClient {
     // key/value pairs as a JSON body.
     if (params?.ids) {
       const raw = await this.fetch<unknown>("/api/issues/query", {
+        ...workspaceRequestInit({ workspaceId: params?.workspace_id, ...options }),
         method: "POST",
         body: JSON.stringify(Object.fromEntries(search)),
       });
@@ -2793,7 +2808,7 @@ export class ApiClient {
       });
     }
     const path = `/api/issues?${search}`;
-    const raw = await this.fetch<unknown>(path);
+    const raw = await this.fetch<unknown>(path, workspaceRequestInit({ workspaceId: params?.workspace_id, ...options }));
     return parseWithFallback(raw, ListIssuesResponseSchema, EMPTY_LIST_ISSUES_RESPONSE, {
       endpoint: "GET /api/issues", redact: true,
     });
@@ -2881,14 +2896,14 @@ export class ApiClient {
     );
   }
 
-  async searchIssues(params: { q: string; limit?: number; offset?: number; include_closed?: boolean; signal?: AbortSignal }): Promise<SearchIssuesResponse> {
+  async searchIssues(params: { q: string; limit?: number; offset?: number; include_closed?: boolean; workspaceId?: string; signal?: AbortSignal }): Promise<SearchIssuesResponse> {
     const search = new URLSearchParams({ q: params.q });
     if (params.limit !== undefined) search.set("limit", String(params.limit));
     if (params.offset !== undefined) search.set("offset", String(params.offset));
     if (params.include_closed) search.set("include_closed", "true");
     const raw = await this.fetch<unknown>(
       `/api/issues/search?${search}`,
-      params.signal ? { signal: params.signal } : undefined,
+      workspaceRequestInit(params),
     );
     const result = parseWithFallback<SearchIssuesResponse | null>(raw, SearchIssuesResponseSchema, null, {
       endpoint: "GET /api/issues/search", redact: true,
@@ -2897,14 +2912,14 @@ export class ApiClient {
     return result;
   }
 
-  async searchProjects(params: { q: string; limit?: number; offset?: number; include_closed?: boolean; signal?: AbortSignal }): Promise<SearchProjectsResponse> {
+  async searchProjects(params: { q: string; limit?: number; offset?: number; include_closed?: boolean; workspaceId?: string; signal?: AbortSignal }): Promise<SearchProjectsResponse> {
     const search = new URLSearchParams({ q: params.q });
     if (params.limit !== undefined) search.set("limit", String(params.limit));
     if (params.offset !== undefined) search.set("offset", String(params.offset));
     if (params.include_closed) search.set("include_closed", "true");
     const raw = await this.fetch<unknown>(
       `/api/projects/search?${search}`,
-      params.signal ? { signal: params.signal } : undefined,
+      workspaceRequestInit(params),
     );
     const result = parseWithFallback<SearchProjectsResponse | null>(raw, SearchProjectsResponseSchema, null, {
       endpoint: "GET /api/projects/search", redact: true,
@@ -3174,7 +3189,7 @@ export class ApiClient {
     return result;
   }
 
-  async createIssue(data: CreateIssueRequest): Promise<Issue> {
+  async createIssue(data: CreateIssueRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Issue> {
     // Parse through a schema (not a raw cast): the create modal keys its
     // label-attach compatibility fallback off `labels` being absent vs a
     // validated Label[], so an unvalidated wrong shape must not slip through.
@@ -3185,6 +3200,7 @@ export class ApiClient {
     // logged the schema issues + raw payload; the empty message lets the modal
     // render its localized "failed to create" toast.
     const raw = await this.fetch<unknown>("/api/issues", {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -3206,15 +3222,16 @@ export class ApiClient {
     project_id?: string | null;
     parent_issue_id?: string | null;
     attachment_ids?: string[];
-  }): Promise<{ task_id: string }> {
+  }, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ task_id: string }> {
     return this.fetch("/api/issues/quick-create", {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
   }
 
-  async getCommentSubIssuePreview(anchorCommentId: string): Promise<SourceContextPreview> {
-    const raw = await this.fetch<unknown>(`/api/comments/${anchorCommentId}/sub-issue-preview`);
+  async getCommentSubIssuePreview(anchorCommentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<SourceContextPreview> {
+    const raw = await this.fetch<unknown>(`/api/comments/${anchorCommentId}/sub-issue-preview`, workspaceRequestInit(options));
     const preview = parseWithFallback<SourceContextPreview | null>(
       raw,
       SourceContextPreviewSchema,
@@ -3228,17 +3245,21 @@ export class ApiClient {
   async createCommentSubIssue(
     anchorCommentId: string,
     data: CreateCommentSubIssueManualRequest,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<Issue>;
   async createCommentSubIssue(
     anchorCommentId: string,
     data: CreateCommentSubIssueAgentRequest,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<{ task_id: string }>;
   async createCommentSubIssue(
     anchorCommentId: string,
     data: CreateCommentSubIssueRequest,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<Issue | { task_id: string }> {
     try {
       const raw = await this.fetch<unknown>(`/api/comments/${anchorCommentId}/sub-issues`, {
+        ...workspaceRequestInit(options),
         method: "POST",
         body: JSON.stringify(data),
       });
@@ -3437,15 +3458,15 @@ export class ApiClient {
     return parsed;
   }
 
-  async moveIssue(id: string, data: MoveIssueRequest): Promise<Issue> {
-    return this.fetch(`/api/issues/${id}/move`, {
+  async moveIssue(id: string, data: MoveIssueRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Issue> {
+    return this.fetch(`/api/issues/${id}/move`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
   }
 
-  async listChildIssues(id: string): Promise<{ issues: Issue[] }> {
-    const raw = await this.fetch<unknown>(`/api/issues/${id}/children`);
+  async listChildIssues(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ issues: Issue[] }> {
+    const raw = await this.fetch<unknown>(`/api/issues/${id}/children`, workspaceRequestInit(options));
     return parseWithFallback(raw, ChildIssuesResponseSchema, { issues: [] }, {
       endpoint: "GET /api/issues/:id/children", redact: true,
     });
@@ -3455,19 +3476,18 @@ export class ApiClient {
    *  Avoids an N-request fan-out in Swimlane (one per visible parent lane).
    *  parentIds must be non-empty; pass a sorted, deduplicated list so the
    *  React Query cache key is stable across renders. */
-  async listChildrenByParents(parentIds: string[]): Promise<{ issues: Issue[] }> {
+  async listChildrenByParents(parentIds: string[], options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ issues: Issue[] }> {
     const raw = await this.fetch<unknown>(
-      `/api/issues/children?parent_ids=${parentIds.join(",")}`,
-    );
+      `/api/issues/children?parent_ids=${parentIds.join(",")}`, workspaceRequestInit(options));
     return parseWithFallback(raw, ChildIssuesResponseSchema, { issues: [] }, {
       endpoint: "GET /api/issues/children", redact: true,
     });
   }
 
-  async getChildIssueProgress(): Promise<{
+  async getChildIssueProgress(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{
     progress: { parent_issue_id: string; total: number; done: number }[];
   }> {
-    const raw = await this.fetch<unknown>("/api/issues/child-progress");
+    const raw = await this.fetch<unknown>("/api/issues/child-progress", workspaceRequestInit(options));
     return parseWithFallback(
       raw,
       ChildIssueProgressResponseSchema,
@@ -3487,11 +3507,11 @@ export class ApiClient {
     );
   }
 
-  async deleteIssue(id: string): Promise<void> {
-    await this.fetch(`/api/issues/${id}`, { method: "DELETE" });
+  async deleteIssue(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/issues/${id}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
-  async batchUpdateIssues(issueIds: string[], updates: UpdateIssueRequest, options?: BatchUpdateIssuesOptions): Promise<BatchUpdateIssuesResponse> {
+  async batchUpdateIssues(issueIds: string[], updates: UpdateIssueRequest, options?: BatchUpdateIssuesOptions, request?: { workspaceId?: string; signal?: AbortSignal }): Promise<BatchUpdateIssuesResponse> {
     if (!validBatchCompletionOptions(issueIds, updates, options)) {
       throw new ApiError("Invalid per-issue completion bindings", 400, "Bad Request", { code: "invalid_batch_update_request" });
     }
@@ -3500,6 +3520,7 @@ export class ApiClient {
     let raw: unknown;
     try {
       raw = await this.fetch<unknown>("/api/issues/batch-update", {
+        ...workspaceRequestInit(request),
         method: "POST",
         redirect: "error",
         body: JSON.stringify({ issue_ids: requestedIds, updates, ...options }),
@@ -3517,16 +3538,16 @@ export class ApiClient {
     return outcome;
   }
 
-  async batchDeleteIssues(issueIds: string[]): Promise<{ deleted: number }> {
-    return this.fetch("/api/issues/batch-delete", {
+  async batchDeleteIssues(issueIds: string[], options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ deleted: number }> {
+    return this.fetch("/api/issues/batch-delete", { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ issue_ids: issueIds }),
     });
   }
 
   // Comments
-  async listComments(issueId: string): Promise<Comment[]> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments`);
+  async listComments(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment[]> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments`, workspaceRequestInit(options));
     return parseWithFallback(raw, CommentsListSchema, [], {
       endpoint: "GET /api/issues/:id/comments",
     });
@@ -3539,8 +3560,8 @@ export class ApiClient {
     parentId?: string,
     attachmentIds?: string[],
     suppressAgentIds?: string[],
-  ): Promise<Comment> {
-    return this.fetch(`/api/issues/${issueId}/comments`, {
+    options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment> {
+    return this.fetch(`/api/issues/${issueId}/comments`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({
         content,
@@ -3552,8 +3573,8 @@ export class ApiClient {
     });
   }
 
-  async previewCommentTriggers(issueId: string, content: string, parentId?: string, editingCommentId?: string): Promise<CommentTriggerPreview> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments/trigger-preview`, {
+  async previewCommentTriggers(issueId: string, content: string, parentId?: string, editingCommentId?: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<CommentTriggerPreview> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments/trigger-preview`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({
         content,
@@ -3598,21 +3619,20 @@ export class ApiClient {
     });
   }
 
-  async listTimeline(issueId: string): Promise<TimelineEntry[]> {
+  async listTimeline(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<TimelineEntry[]> {
     const raw = await this.fetch<unknown>(
-      `/api/issues/${issueId}/timeline`,
-    );
+      `/api/issues/${issueId}/timeline`, workspaceRequestInit(options));
     return parseWithFallback(raw, TimelineEntriesSchema, EMPTY_TIMELINE_ENTRIES, {
       endpoint: "GET /api/issues/:id/timeline",
     });
   }
 
-  async getAssigneeFrequency(): Promise<AssigneeFrequencyEntry[]> {
-    return this.fetch("/api/assignee-frequency");
+  async getAssigneeFrequency(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AssigneeFrequencyEntry[]> {
+    return this.fetch("/api/assignee-frequency", workspaceRequestInit(options));
   }
 
-  async updateComment(commentId: string, content: string, attachmentIds?: string[], suppressAgentIds?: string[], contentBase?: string, expectedRevision?: number): Promise<Comment> {
-    return this.fetch(`/api/comments/${commentId}`, {
+  async updateComment(commentId: string, content: string, attachmentIds?: string[], suppressAgentIds?: string[], contentBase?: string, expectedRevision?: number, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment> {
+    return this.fetch(`/api/comments/${commentId}`, { ...workspaceRequestInit(options),
       method: "PUT",
       body: JSON.stringify({
         content,
@@ -3624,59 +3644,59 @@ export class ApiClient {
     });
   }
 
-  async deleteComment(commentId: string): Promise<void> {
-    await this.fetch(`/api/comments/${commentId}`, { method: "DELETE" });
+  async deleteComment(commentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/comments/${commentId}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
-  async resolveComment(commentId: string): Promise<Comment> {
-    return this.fetch(`/api/comments/${commentId}/resolve`, { method: "POST" });
+  async resolveComment(commentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment> {
+    return this.fetch(`/api/comments/${commentId}/resolve`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
-  async unresolveComment(commentId: string): Promise<Comment> {
-    return this.fetch(`/api/comments/${commentId}/resolve`, { method: "DELETE" });
+  async unresolveComment(commentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment> {
+    return this.fetch(`/api/comments/${commentId}/resolve`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
-  async addReaction(commentId: string, emoji: string): Promise<Reaction> {
-    return this.fetch(`/api/comments/${commentId}/reactions`, {
+  async addReaction(commentId: string, emoji: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Reaction> {
+    return this.fetch(`/api/comments/${commentId}/reactions`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ emoji }),
     });
   }
 
-  async removeReaction(commentId: string, emoji: string): Promise<void> {
-    await this.fetch(`/api/comments/${commentId}/reactions`, {
+  async removeReaction(commentId: string, emoji: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/comments/${commentId}/reactions`, { ...workspaceRequestInit(options),
       method: "DELETE",
       body: JSON.stringify({ emoji }),
     });
   }
 
-  async addIssueReaction(issueId: string, emoji: string): Promise<IssueReaction> {
-    return this.fetch(`/api/issues/${issueId}/reactions`, {
+  async addIssueReaction(issueId: string, emoji: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueReaction> {
+    return this.fetch(`/api/issues/${issueId}/reactions`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ emoji }),
     });
   }
 
-  async removeIssueReaction(issueId: string, emoji: string): Promise<void> {
-    await this.fetch(`/api/issues/${issueId}/reactions`, {
+  async removeIssueReaction(issueId: string, emoji: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/issues/${issueId}/reactions`, { ...workspaceRequestInit(options),
       method: "DELETE",
       body: JSON.stringify({ emoji }),
     });
   }
 
   // Subscribers
-  async listIssueSubscribers(issueId: string): Promise<IssueSubscriber[]> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/subscribers`);
+  async listIssueSubscribers(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueSubscriber[]> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/subscribers`, workspaceRequestInit(options));
     return parseWithFallback(raw, SubscribersListSchema, [], {
       endpoint: "GET /api/issues/:id/subscribers",
     });
   }
 
-  async subscribeToIssue(issueId: string, userId?: string, userType?: string): Promise<void> {
+  async subscribeToIssue(issueId: string, userId?: string, userType?: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
     const body: Record<string, string> = {};
     if (userId) body.user_id = userId;
     if (userType) body.user_type = userType;
-    await this.fetch(`/api/issues/${issueId}/subscribe`, {
+    await this.fetch(`/api/issues/${issueId}/subscribe`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(body),
     });
@@ -3686,8 +3706,8 @@ export class ApiClient {
     issueId: string,
     userId?: string,
     userType?: string,
-  ): Promise<void> {
-    await this.fetch(`/api/issues/${issueId}/unsubscribe`, {
+    options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/issues/${issueId}/unsubscribe`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(subscriberTarget(userId, userType)),
     });
@@ -3709,8 +3729,8 @@ export class ApiClient {
     issueId: string,
     userId?: string,
     userType?: string,
-  ): Promise<void> {
-    await this.fetch(`/api/issues/${issueId}/unsubscribe/subtree`, {
+    options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/issues/${issueId}/unsubscribe/subtree`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(subscriberTarget(userId, userType)),
     });
@@ -3725,8 +3745,8 @@ export class ApiClient {
     return parseWithFallback(raw, AgentListSchema, [] as Agent[], { endpoint: "GET /api/agents", redact: true });
   }
 
-  async getAgent(id: string): Promise<Agent> {
-    const raw = await this.fetch<unknown>(`/api/agents/${id}`);
+  async getAgent(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Agent> {
+    const raw = await this.fetch<unknown>(`/api/agents/${id}`, workspaceRequestInit(options));
     return parseWithFallback(raw, AgentSchema, EMPTY_AGENT, { endpoint: "GET /api/agents/:id", redact: true });
   }
 
@@ -4797,8 +4817,8 @@ export class ApiClient {
     return this.fetch(`/api/agent-run-counts`);
   }
 
-  async getActiveTasksForIssue(issueId: string): Promise<{ tasks: AgentTask[] }> {
-    return this.fetch(`/api/issues/${issueId}/active-task`);
+  async getActiveTasksForIssue(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ tasks: AgentTask[] }> {
+    return this.fetch(`/api/issues/${issueId}/active-task`, workspaceRequestInit(options));
   }
 
   async getFailureDiagnostic(taskId: string, workspaceId: string, signal?: AbortSignal): Promise<FailureDiagnosticResponse> {
@@ -4816,36 +4836,36 @@ export class ApiClient {
     return result;
   }
 
-  async listTaskMessages(taskId: string): Promise<TaskMessagePayload[]> {
-    return this.fetch(`/api/tasks/${taskId}/messages`);
+  async listTaskMessages(taskId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<TaskMessagePayload[]> {
+    return this.fetch(`/api/tasks/${taskId}/messages`, workspaceRequestInit(options));
   }
 
-  async listTasksByIssue(issueId: string): Promise<AgentTask[]> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/task-runs`);
+  async listTasksByIssue(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AgentTask[]> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/task-runs`, workspaceRequestInit(options));
     return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
       endpoint: "GET /api/issues/:id/task-runs",
     });
   }
 
-  async getIssueUsage(issueId: string): Promise<IssueUsageSummary> {
-    return this.fetch(`/api/issues/${issueId}/usage`);
+  async getIssueUsage(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueUsageSummary> {
+    return this.fetch(`/api/issues/${issueId}/usage`, workspaceRequestInit(options));
   }
 
-  async cancelTask(issueId: string, taskId: string): Promise<AgentTask> {
-    return this.fetch(`/api/issues/${issueId}/tasks/${taskId}/cancel`, {
+  async cancelTask(issueId: string, taskId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AgentTask> {
+    return this.fetch(`/api/issues/${issueId}/tasks/${taskId}/cancel`, { ...workspaceRequestInit(options),
       method: "POST",
     });
   }
 
-  async rerunIssue(issueId: string, taskId?: string): Promise<AgentTask> {
-    return this.fetch(`/api/issues/${issueId}/rerun`, {
+  async rerunIssue(issueId: string, taskId?: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AgentTask> {
+    return this.fetch(`/api/issues/${issueId}/rerun`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(taskId ? { task_id: taskId } : {}),
     });
   }
 
-  async retrySourceContextQuickCreate(taskId: string): Promise<AgentTask> {
-    const raw = await this.fetch<unknown>(`/api/tasks/${taskId}/retry-source-context`, {
+  async retrySourceContextQuickCreate(taskId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AgentTask> {
+    const raw = await this.fetch<unknown>(`/api/tasks/${taskId}/retry-source-context`, { ...workspaceRequestInit(options),
       method: "POST",
     });
     const task = parseWithFallback<AgentTask | null>(raw, AgentTaskSchema, null, {
@@ -4863,16 +4883,16 @@ export class ApiClient {
     });
   }
 
-  async markInboxRead(id: string): Promise<InboxItem> {
-    return this.fetch(`/api/inbox/${id}/read`, { method: "POST" });
+  async markInboxRead(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<InboxItem> {
+    return this.fetch(`/api/inbox/${id}/read`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
-  async markInboxUnread(id: string): Promise<InboxItem> {
-    return this.fetch(`/api/inbox/${id}/unread`, { method: "POST" });
+  async markInboxUnread(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<InboxItem> {
+    return this.fetch(`/api/inbox/${id}/unread`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
-  async archiveInbox(id: string): Promise<InboxItem> {
-    return this.fetch(`/api/inbox/${id}/archive`, { method: "POST" });
+  async archiveInbox(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<InboxItem> {
+    return this.fetch(`/api/inbox/${id}/archive`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
   // Archived notifications, backing the inbox's "Archived" sub-view. Capped
@@ -4885,8 +4905,8 @@ export class ApiClient {
     });
   }
 
-  async unarchiveInbox(id: string): Promise<InboxItem> {
-    return this.fetch(`/api/inbox/${id}/unarchive`, { method: "POST" });
+  async unarchiveInbox(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<InboxItem> {
+    return this.fetch(`/api/inbox/${id}/unarchive`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
   async listSnoozedInbox(options?: { workspaceId?: string }): Promise<InboxItem[]> {
@@ -4997,8 +5017,8 @@ export class ApiClient {
   // to that has unread inbox items. Backs the workspace-switcher dot for
   // OTHER workspaces. Schema-guarded so a contract drift hides the dot rather
   // than crashing the sidebar.
-  async getInboxUnreadSummary(): Promise<InboxWorkspaceUnread[]> {
-    const raw = await this.fetch<unknown>("/api/inbox/unread-summary");
+  async getInboxUnreadSummary(options?: { workspaceId: string }): Promise<InboxWorkspaceUnread[]> {
+    const raw = await this.fetch<unknown>("/api/inbox/unread-summary", workspaceRequestInit(options));
     return parseWithFallback(raw, InboxUnreadSummarySchema, EMPTY_INBOX_UNREAD_SUMMARY, {
       endpoint: "GET /api/inbox/unread-summary",
     });
@@ -5808,7 +5828,7 @@ export class ApiClient {
   // File Upload & Attachments
   async uploadFile(
     file: File,
-    opts?: { issueId?: string; commentId?: string; chatSessionId?: string },
+    opts?: { issueId?: string; commentId?: string; chatSessionId?: string; workspaceId?: string },
     // Optional abort signal so a module-level upload coordinator (MUL-5181)
     // can cancel an in-flight upload on logout. When aborted, `fetch` rejects
     // with an AbortError, which the coordinator distinguishes from a real
@@ -5831,7 +5851,7 @@ export class ApiClient {
     // multipart upload can be checked against the credential it was sent
     // under — see fetchRaw.
     const sentEpoch = this.authEpoch;
-    const headers = this.authHeaders();
+    const headers = { ...this.authHeaders(), ...workspaceRequestInit(opts).headers };
     const res = await fetch(`${this.baseUrl}/api/upload-file`, {
       method: "POST",
       headers,
@@ -6143,23 +6163,23 @@ export class ApiClient {
     });
   }
 
-  async listAttachments(issueId: string): Promise<Attachment[]> {
-    return this.fetch(`/api/issues/${issueId}/attachments`);
+  async listAttachments(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Attachment[]> {
+    return this.fetch(`/api/issues/${issueId}/attachments`, workspaceRequestInit(options));
   }
 
   // Fetches a fresh attachment metadata record. The server re-signs
   // `download_url` on every call (30 min expiry), so the click-time
   // download flow uses this endpoint to avoid handing the user a stale
   // signed URL cached in TanStack Query.
-  async getAttachment(id: string): Promise<Attachment> {
-    const raw = await this.fetch<unknown>(`/api/attachments/${id}`);
+  async getAttachment(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Attachment> {
+    const raw = await this.fetch<unknown>(`/api/attachments/${id}`, workspaceRequestInit(options));
     return parseWithFallback(raw, AttachmentResponseSchema, EMPTY_ATTACHMENT, {
       endpoint: "GET /api/attachments/{id}",
     });
   }
 
-  async deleteAttachment(id: string): Promise<void> {
-    await this.fetch(`/api/attachments/${id}`, { method: "DELETE" });
+  async deleteAttachment(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/attachments/${id}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
   // Fetches the raw bytes of a text-previewable attachment.
@@ -6177,10 +6197,10 @@ export class ApiClient {
   // the modal can render specific fallbacks instead of generic failure.
   async getAttachmentTextContent(
     id: string,
-  ): Promise<{ text: string; originalContentType: string }> {
+    options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ text: string; originalContentType: string }> {
     let res: Response;
     try {
-      res = await this.fetchRaw(`/api/attachments/${id}/content`);
+      res = await this.fetchRaw(`/api/attachments/${id}/content`, workspaceRequestInit(options));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 413) throw new PreviewTooLargeError();
@@ -6212,8 +6232,8 @@ export class ApiClient {
   // Callers must only reach for this once the metadata refresh has shown
   // there is no signed URL: in the other modes the endpoint 302s to storage,
   // where CORS is not configured for a JS fetch.
-  async getAttachmentBlob(id: string): Promise<Blob> {
-    const res = await this.fetchRaw(`/api/attachments/${id}/download`);
+  async getAttachmentBlob(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Blob> {
+    const res = await this.fetchRaw(`/api/attachments/${id}/download`, workspaceRequestInit(options));
     return res.blob();
   }
 
@@ -6445,8 +6465,8 @@ export class ApiClient {
   }
 
   // Labels
-  async listLabels(resourceType: LabelResourceType = "issue"): Promise<ListLabelsResponse> {
-    const raw = await this.fetch<unknown>(`/api/labels?resource_type=${resourceType}`);
+  async listLabels(resourceType: LabelResourceType = "issue", options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ListLabelsResponse> {
+    const raw = await this.fetch<unknown>(`/api/labels?resource_type=${resourceType}`, workspaceRequestInit(options));
     return parseWithFallback(raw, ListLabelsResponseSchema, EMPTY_LIST_LABELS_RESPONSE, {
       endpoint: "GET /api/labels",
     });
@@ -6459,8 +6479,8 @@ export class ApiClient {
     });
   }
 
-  async createLabel(data: CreateLabelRequest): Promise<Label> {
-    const raw = await this.fetch<unknown>(`/api/labels`, {
+  async createLabel(data: CreateLabelRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Label> {
+    const raw = await this.fetch<unknown>(`/api/labels`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -6469,8 +6489,8 @@ export class ApiClient {
     });
   }
 
-  async updateLabel(id: string, data: UpdateLabelRequest): Promise<Label> {
-    const raw = await this.fetch<unknown>(`/api/labels/${id}`, {
+  async updateLabel(id: string, data: UpdateLabelRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Label> {
+    const raw = await this.fetch<unknown>(`/api/labels/${id}`, { ...workspaceRequestInit(options),
       method: "PUT",
       body: JSON.stringify(data),
     });
@@ -6479,8 +6499,8 @@ export class ApiClient {
     });
   }
 
-  async deleteLabel(id: string): Promise<void> {
-    await this.fetch(`/api/labels/${id}`, { method: "DELETE" });
+  async deleteLabel(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/labels/${id}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
   // Issue status catalog (MUL-6243). Reads are open to any workspace member;
@@ -6545,11 +6565,11 @@ export class ApiClient {
   }
 
   // Custom issue properties
-  async listProperties(includeArchived = false): Promise<ListPropertiesResponse> {
+  async listProperties(includeArchived = false, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ListPropertiesResponse> {
     const suffix = includeArchived ? "?include_archived=true" : "";
     let raw: unknown;
     try {
-      raw = await this.fetch<unknown>(`/api/properties${suffix}`);
+      raw = await this.fetch<unknown>(`/api/properties${suffix}`, workspaceRequestInit(options));
     } catch (error) {
       // A backend predating custom properties 404s here (e.g. after a
       // server-only rollback). Treat it as an empty catalog: the property
@@ -6578,11 +6598,11 @@ export class ApiClient {
    * A backend predating quick actions 404s here; treat that as an empty
    * catalog so the sidebar section and settings tab simply do not render.
    */
-  async listQuickActions(opts?: { includeArchived?: boolean }): Promise<ListQuickActionsResponse> {
+  async listQuickActions(opts?: { includeArchived?: boolean; workspaceId?: string; signal?: AbortSignal }): Promise<ListQuickActionsResponse> {
     const suffix = opts?.includeArchived === true ? "?include_archived=true" : "";
     let raw: unknown;
     try {
-      raw = await this.fetch<unknown>(`/api/quick-actions${suffix}`);
+      raw = await this.fetch<unknown>(`/api/quick-actions${suffix}`, workspaceRequestInit(opts));
     } catch (error) {
       if (error instanceof Error && "status" in error && (error as { status?: number }).status === 404) {
         return EMPTY_LIST_QUICK_ACTIONS_RESPONSE;
@@ -6624,8 +6644,8 @@ export class ApiClient {
    * reuse one result handler and inherit `queued` / `coalesced` / `deferred` /
    * `blocked` instead of a parallel vocabulary that would drift.
    */
-  async runQuickAction(issueId: string, quickActionId: string): Promise<Comment> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/quick-actions/${quickActionId}/run`, {
+  async runQuickAction(issueId: string, quickActionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/quick-actions/${quickActionId}/run`, { ...workspaceRequestInit(options),
       method: "POST",
     });
     return parseWithFallback(raw, CommentSchema, EMPTY_COMMENT, {
@@ -6639,8 +6659,8 @@ export class ApiClient {
    * Returns "" when the response cannot be read — callers must treat an empty
    * string as "insert nothing" rather than clearing the composer.
    */
-  async renderQuickAction(issueId: string, quickActionId: string): Promise<string> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/quick-actions/${quickActionId}/render`, {
+  async renderQuickAction(issueId: string, quickActionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<string> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/quick-actions/${quickActionId}/render`, { ...workspaceRequestInit(options),
       method: "POST",
     });
     const parsed = parseWithFallback(raw, QuickActionRenderSchema, { content: "" }, {
@@ -6649,8 +6669,8 @@ export class ApiClient {
     return parsed.content;
   }
 
-  async createProperty(data: CreatePropertyRequest): Promise<IssueProperty> {
-    const raw = await this.fetch<unknown>(`/api/properties`, {
+  async createProperty(data: CreatePropertyRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueProperty> {
+    const raw = await this.fetch<unknown>(`/api/properties`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -6659,8 +6679,8 @@ export class ApiClient {
     });
   }
 
-  async updateProperty(id: string, data: UpdatePropertyRequest): Promise<IssueProperty> {
-    const raw = await this.fetch<unknown>(`/api/properties/${id}`, {
+  async updateProperty(id: string, data: UpdatePropertyRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueProperty> {
+    const raw = await this.fetch<unknown>(`/api/properties/${id}`, { ...workspaceRequestInit(options),
       method: "PATCH",
       body: JSON.stringify(data),
     });
@@ -6669,8 +6689,8 @@ export class ApiClient {
     });
   }
 
-  async setIssueProperty(issueId: string, propertyId: string, value: IssuePropertyValue): Promise<IssuePropertiesResponse> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/properties/${propertyId}`, {
+  async setIssueProperty(issueId: string, propertyId: string, value: IssuePropertyValue, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssuePropertiesResponse> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/properties/${propertyId}`, { ...workspaceRequestInit(options),
       method: "PUT",
       body: JSON.stringify({ value }),
     });
@@ -6679,8 +6699,8 @@ export class ApiClient {
     });
   }
 
-  async unsetIssueProperty(issueId: string, propertyId: string): Promise<IssuePropertiesResponse> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/properties/${propertyId}`, {
+  async unsetIssueProperty(issueId: string, propertyId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssuePropertiesResponse> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/properties/${propertyId}`, { ...workspaceRequestInit(options),
       method: "DELETE",
     });
     return parseWithFallback(raw, IssuePropertiesResponseSchema, EMPTY_ISSUE_PROPERTIES_RESPONSE, {
@@ -6688,15 +6708,15 @@ export class ApiClient {
     });
   }
 
-  async listLabelsForIssue(issueId: string): Promise<IssueLabelsResponse> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels`);
+  async listLabelsForIssue(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueLabelsResponse> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels`, workspaceRequestInit(options));
     return parseWithFallback(raw, ResourceLabelsResponseSchema, EMPTY_RESOURCE_LABELS_RESPONSE, {
       endpoint: "GET /api/issues/{id}/labels",
     });
   }
 
-  async attachLabel(issueId: string, labelId: string): Promise<IssueLabelsResponse> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels`, {
+  async attachLabel(issueId: string, labelId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueLabelsResponse> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels`, { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ label_id: labelId }),
     });
@@ -6705,8 +6725,8 @@ export class ApiClient {
     });
   }
 
-  async detachLabel(issueId: string, labelId: string): Promise<IssueLabelsResponse> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels/${labelId}`, {
+  async detachLabel(issueId: string, labelId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<IssueLabelsResponse> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/labels/${labelId}`, { ...workspaceRequestInit(options),
       method: "DELETE",
     });
     return parseWithFallback(raw, ResourceLabelsResponseSchema, EMPTY_RESOURCE_LABELS_RESPONSE, {
@@ -6836,22 +6856,22 @@ export class ApiClient {
   }
 
   // Pins
-  async listPins(): Promise<PinnedItem[]> {
+  async listPins(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<PinnedItem[]> {
     // include=view is the capability opt-in: the server withholds view pins
     // from clients that don't declare support (old builds treated any
     // non-issue pin as a project pin and auto-deleted it on 404).
-    return this.fetch("/api/pins?include=view");
+    return this.fetch("/api/pins?include=view", workspaceRequestInit(options));
   }
 
-  async createPin(data: CreatePinRequest): Promise<PinnedItem> {
-    return this.fetch("/api/pins", {
+  async createPin(data: CreatePinRequest, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<PinnedItem> {
+    return this.fetch("/api/pins", { ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
   }
 
-  async deletePin(itemType: PinnedItemType, itemId: string): Promise<void> {
-    await this.fetch(`/api/pins/${itemType}/${itemId}`, { method: "DELETE" });
+  async deletePin(itemType: PinnedItemType, itemId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/pins/${itemType}/${itemId}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
   async reorderPins(data: ReorderPinsRequest): Promise<void> {
@@ -7229,8 +7249,8 @@ export class ApiClient {
     });
   }
 
-  async listIssuePullRequests(issueId: string): Promise<{ pull_requests: GitHubPullRequest[] }> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/pull-requests`);
+  async listIssuePullRequests(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<{ pull_requests: GitHubPullRequest[] }> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/pull-requests`, workspaceRequestInit(options));
     return parseWithFallback(
       raw,
       IssuePullRequestsResponseSchema,

@@ -13,7 +13,7 @@ import { createCollaborationWithInitialFields, exerciseCollaborationDiscussion, 
 import { attachRecordedChild, detachRecordedChild,  recordedAccountPath,
   removeRecordViewer, seedCollaborationRecordJourney } from "./fixtures/collaboration-records";
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
-import { openCollaborationNotifications, notificationList, notificationPath, notificationViews } from "./fixtures/collaboration-notifications";
+import { collaborationMessagesTab, expectNotificationWindowPath, openCollaborationNotifications, notificationList, notificationPath, notificationViews } from "./fixtures/collaboration-notifications";
 
 // Existing-record tests use a DB seed; the named creation/attachment test below
 // uses the actual gated creation API and an explicitly enabled isolated server.
@@ -452,10 +452,10 @@ test("Desktop child links, recorded pages and result notifications survive popou
     const notificationHref = await notificationLink.getAttribute("href");
     if (!notificationId || !notificationHref) throw new Error("The native recorded result notification has no exact destination");
     const notificationUrl = new URL(notificationHref);
-    const selectedNotificationPath = notificationUrl.pathname + notificationUrl.search + notificationUrl.hash;
-    expect(selectedNotificationPath).toBe(notificationPath("all", notificationId, records.issue.id, `#run-${records.runId}`));
+    expect(notificationUrl.pathname + notificationUrl.search + notificationUrl.hash).toBe(notificationPath("all", notificationId, records.issue.id, `#run-${records.runId}`));
     await notificationLink.click();
-    await expect.poll(async () => (await snapshot(viewer.page)).accountGroup!.tabs[0].url).toBe(selectedNotificationPath);
+    const selectedNotificationPath = await expectNotificationWindowPath(async () => (await snapshot(viewer.page)).accountGroup!.tabs[0].url,
+      "all", notificationId, records.issue.id, `#run-${records.runId}`);
     await expect(notification).toHaveAttribute("data-selected", "true");
     const selectedRun = viewer.page.locator("#description");
     await expect(selectedRun).toBeFocused();
@@ -473,7 +473,8 @@ test("Desktop child links, recorded pages and result notifications survive popou
     app = restarted.app;
     await restarted.start();
     await expect(restarted.page.locator("#description")).toBeVisible();
-    await expect(restarted.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+    await expect(restarted.page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(collaborationMessagesTab(restarted.page)).toHaveAttribute("aria-selected", "true");
     await expect(notificationViews(restarted.page).getByRole("link", { name: "All", exact: true })).toHaveAttribute("aria-current", "page");
     const restoredAccount = (await snapshot(restarted.page)).accountGroup!.tabs[0];
     expect(restoredAccount.id).toBe(beforeRestart.accountGroup!.tabs[0].id);
@@ -486,7 +487,8 @@ test("Desktop child links, recorded pages and result notifications survive popou
     await expect(restarted.page.locator("#description")).toBeVisible();
     await restarted.page.getByRole("button", { name: "Go back", exact: true }).click();
     await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(selectedNotificationPath);
-    await expect(restarted.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+    await expect(restarted.page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(collaborationMessagesTab(restarted.page)).toHaveAttribute("aria-selected", "true");
     await expect(restarted.page.locator("#description")).toBeVisible();
     await restarted.page.getByRole("button", { name: "Go forward", exact: true }).click();
     await expect.poll(async () => (await snapshot(restarted.page)).accountGroup!.tabs[0].url).toBe(`${recordedAccountPath(records)}#description`);

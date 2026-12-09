@@ -134,9 +134,34 @@ describe("Web query fragment ownership", () => {
   const unavailable = "/account?view=notifications&filter=all&notification=00000000-0000-4000-8000-000000000003";
   afterEach(() => { vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
 
+  it.each(["push", "replace"] as const)("%s keeps a restored inbox comment fragment singular across source query changes", (method) => {
+    const collaboration = `/account?view=inbox&source=collaboration&filter=unread&notification=00000000-0000-4000-8000-000000000002&issue=${issue}#comment-00000000-0000-4000-8000-000000000004`;
+    const workspace = `/account?view=inbox&source=workspace&workspace=${issue}&filter=all`;
+    window.history.replaceState(null, "", collaboration);
+    route.pathname = "/account";
+    route.query = new URL(collaboration, window.location.href).searchParams.toString();
+    const adapter = renderAdapter();
+    const historyLength = window.history.length;
+    const historyMethod = method === "push" ? "pushState" : "replaceState";
+    const write = window.history[historyMethod].bind(window.history);
+    // Next's supported History API updates useSearchParams along with the URL.
+    const history = vi.spyOn(window.history, historyMethod).mockImplementation((data, unused, url) => {
+      write(data, unused, url);
+      route.query = window.location.search.slice(1);
+    });
+    for (const target of [workspace, collaboration]) {
+      act(() => adapter()[method](target));
+      expect(history).toHaveBeenLastCalledWith(null, "", target);
+      expect(currentPath(adapter())).toBe(target);
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(target);
+    }
+    expect(router[method]).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(historyLength + (method === "push" ? 2 : 0));
+  });
+
   it.each(["push", "replace"] as const)("leaves notification %s scrolling with its list/detail owners while keeping workspace scrolling", (method) => {
     const adapter = renderAdapter();
-    for (const target of ["/account?view=notifications&filter=unread", unavailable, `/account?${sourceQuery}#description`]) {
+    for (const target of ["/account?view=notifications&filter=unread", unavailable, `/account?${sourceQuery}#description`, "/account?view=inbox", "/account?view=inbox&source=collaboration&filter=unread", `/account?view=inbox&source=workspace&workspace=${issue}&filter=all&issue=${issue}#description`]) {
       act(() => adapter()[method](target));
       expect(router[method]).toHaveBeenLastCalledWith(target, { scroll: false });
     }
@@ -229,9 +254,9 @@ describe("Web query fragment ownership", () => {
 describe("Web notification browser scroll ownership", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it.each(["auto", "manual"] as const)("restores the prior %s browser scroll mode when notifications exit", (previous) => {
+  it.each([["auto", "notifications"], ["manual", "notifications"], ["auto", "inbox"], ["manual", "inbox"]] as const)("restores the prior %s browser scroll mode when %s exits", (previous, kind) => {
     const workspace = "/acme/issues";
-    const notifications = "/account?view=notifications&filter=all&notification=00000000-0000-4000-8000-000000000002&issue=00000000-0000-4000-8000-000000000001#description";
+    const notifications = `/account?view=${kind}${kind === "inbox" ? "&source=collaboration" : ""}&filter=all&notification=00000000-0000-4000-8000-000000000002&issue=00000000-0000-4000-8000-000000000001#description`;
     const add = vi.spyOn(window, "addEventListener");
     window.history.scrollRestoration = previous;
     const page = () => <WebNavigationProvider>{null}</WebNavigationProvider>;
@@ -315,6 +340,29 @@ describe("Web same-resource URL normalization", () => {
 });
 
 describe("Web scope resume intent", () => {
+  it("invalidates pending work immediately for platform navigation before the outgoing route commits", () => {
+    route.pathname = "/account";
+    route.query = "view=inbox";
+    window.history.replaceState(null, "", "/account?view=inbox");
+    let adapter!: NavigationAdapter;
+    let resume!: (path: string) => void;
+    function Probe() { adapter = useNavigation(); resume = useWebScopeResume(); return null; }
+    render(<WebNavigationProvider><Probe /></WebNavigationProvider>);
+    const committedKey = adapter.navigationKey;
+    for (const start of [
+      () => resume("/acme/issues"),
+      () => navigate("/acme/projects"),
+      () => window.dispatchEvent(new PopStateEvent("popstate")),
+    ]) {
+      const before = adapter.getNavigationAttemptKey?.();
+      act(() => {
+        start();
+        expect(adapter.getNavigationAttemptKey?.()).not.toBe(before);
+      });
+      // Scope/bridge routes are intentionally still loading in this harness.
+      if (currentPath(adapter) === "/account?view=inbox" && !adapter.isHistoryTraversal) expect(adapter.navigationKey).toBe(committedKey);
+    }
+  });
   it("retains the outgoing focus intent until the resumed destination renders", () => {
     route.pathname = "/account";
     route.query = "view=participating&issue=00000000-0000-4000-8000-000000000001";
@@ -326,8 +374,10 @@ describe("Web scope resume intent", () => {
     const view = render(page());
     act(() => adapter.push(account));
     const explicitKey = adapter.navigationKey;
+    const explicitAttempt = adapter.getNavigationAttemptKey?.();
     act(() => resume("/acme/projects/p1"));
     expect(adapter.navigationKey).toBe(explicitKey);
+    expect(adapter.getNavigationAttemptKey?.()).not.toBe(explicitAttempt);
     expect(adapter.isScopeResume).toBe(false);
 
     route.pathname = "/acme/projects/p1";

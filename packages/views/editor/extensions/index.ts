@@ -135,6 +135,7 @@ export const ImageExtension = Image.extend({
 });
 
 export interface EditorExtensionsOptions {
+  getWorkspaceId?: () => string | undefined;
   /**
    * Placeholder text, or a getter for it. Prefer a getter when the value can
    * change over the editor's lifetime: Tiptap's Placeholder snapshots a string
@@ -266,7 +267,7 @@ export function createEditorExtensions(
       ...(options.disableMentions
         ? { suggestion: { allow: () => false } }
         : options.queryClient
-          ? { suggestion: createMentionSuggestion(options.queryClient, { picker: options.mentionPicker, mode: options.mentionMode, getContextItems: options.getMentionContextItems }) }
+          ? { suggestion: createMentionSuggestion(options.queryClient, { getWorkspaceId: options.getWorkspaceId, picker: options.mentionPicker, mode: options.mentionMode, getContextItems: options.getMentionContextItems }) }
           : {}),
     }),
     // Linear-style bare identifier → issue mention. Attached only when a

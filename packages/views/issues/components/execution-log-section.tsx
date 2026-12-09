@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 import { useFailureLabel } from "../../common/task-failure";
 import { TaskKnowledgePanel } from "./task-knowledge-panel";
 import { useEffect, useMemo, useState } from "react";
@@ -72,7 +74,9 @@ const PAST_STATUS_RANK: Record<string, number> = {
   completed: 2,
 };
 
-export function ExecutionLogSection({ issueId, identifier, workspaceId }: ExecutionLogSectionProps) {
+export function ExecutionLogSection({ issueId, identifier, workspaceId: explicitWorkspaceId }: ExecutionLogSectionProps) {
+  const contextWorkspaceId = useOptionalWorkspaceId();
+  const workspaceId = explicitWorkspaceId ?? contextWorkspaceId;
   const { t } = useT("issues");
   const [open, setOpen] = useState(true);
   const [showPast, setShowPast] = useState(false);
@@ -84,8 +88,8 @@ export function ExecutionLogSection({ issueId, identifier, workspaceId }: Execut
   // needed, and the cache stays fresh even when this component isn't
   // mounted (e.g. user cancels from agent-side, then navigates here).
   const { data: tasks = [] } = useQuery({
-    queryKey: issueKeys.tasks(issueId),
-    queryFn: () => api.listTasksByIssue(issueId),
+    queryKey: issueKeys.tasks(issueId, workspaceId),
+    queryFn: () => api.listTasksByIssue(issueId, { workspaceId }),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
@@ -301,6 +305,19 @@ const STATUS_TONE: Record<AgentTask["status"], string> = {
   cancelled: "text-muted-foreground",
 };
 
+/** Mount independently of the properties sidebar, which is absent on narrow screens. */
+export function IssueRunAnchor({ issueId, workspaceId, runId }: { issueId: string; workspaceId: string; runId: string }) {
+  const [open, setOpen] = useState(true);
+  const { data: tasks = [] } = useQuery({
+    queryKey: issueKeys.tasks(issueId, workspaceId),
+    queryFn: () => api.listTasksByIssue(issueId, { workspaceId }),
+    staleTime: 30_000,
+  });
+  const task = tasks.find((item) => item.id === runId);
+  return task ? <TranscriptButton task={task} agentName="" renderButton={false} open={open}
+    isLive={task.status === "running"} onOpenChange={setOpen} /> : null;
+}
+
 // ─── Active row ────────────────────────────────────────────────────────────
 
 // One active (running / queued / dispatched / parked) task row. Running rows
@@ -311,13 +328,15 @@ export function ActiveTaskRow({
   task,
   issueId,
   onTranscriptOpenChange,
-  workspaceId,
+  workspaceId: explicitWorkspaceId,
 }: {
   task: AgentTask;
   issueId: string;
   onTranscriptOpenChange?: (open: boolean) => void;
   workspaceId?: string;
 }) {
+  const contextWorkspaceId = useOptionalWorkspaceId();
+  const workspaceId = explicitWorkspaceId ?? contextWorkspaceId;
   const { t } = useT("issues");
   const [cancelling, setCancelling] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -350,7 +369,7 @@ export function ActiveTaskRow({
     if (cancelling) return;
     setCancelling(true);
     try {
-      await api.cancelTask(issueId, task.id);
+      await api.cancelTask(issueId, task.id, { workspaceId });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t(($) => $.execution_log.cancel_failed));
       setCancelling(false);
@@ -490,7 +509,7 @@ function PastRow({ task, issueId, workspaceId }: { task: AgentTask; issueId: str
     if (retrying) return;
     setRetrying(true);
     try {
-      await api.rerunIssue(issueId, task.id);
+      await api.rerunIssue(issueId, task.id, { workspaceId });
     } catch (e) {
       // A rerun is now re-gated on the operator's invoke permission (MUL-4525):
       // a structured 403 means the agent can't be triggered, not a transient

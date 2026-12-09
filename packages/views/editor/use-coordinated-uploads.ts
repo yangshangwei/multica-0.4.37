@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 /**
  * The coordinated-upload engine shared by every composer surface (MUL-5181, L2).
  *
@@ -263,6 +265,8 @@ export function useCoordinatedUploads(
     liveRegistryKey?: string;
   },
 ): CoordinatedUploads {
+  const contextWorkspaceId = useOptionalWorkspaceId();
+  const workspaceId = ctx.workspaceId ?? contextWorkspaceId;
   const { t } = useT("editor");
   const [localUploads, setLocalUploads] = useState<DraftUpload[]>([]);
   // Latest-value ref: handleUpload snapshots the target at invocation time.
@@ -416,7 +420,7 @@ export function useCoordinatedUploads(
           clientUploadId,
           file,
           api,
-          ctx: { issueId, commentId, chatSessionId },
+          ctx: { issueId, commentId, chatSessionId, workspaceId },
           onSettled: (outcome) => {
             if (outcome.status === "uploaded") {
               if (target) {
@@ -481,7 +485,7 @@ export function useCoordinatedUploads(
         });
       });
     },
-    [binding, editorRef, issueId, commentId, chatSessionId, t],
+    [binding, editorRef, issueId, commentId, chatSessionId, workspaceId, t],
   );
 
   const removeUpload = useCallback(

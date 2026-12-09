@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { WSClient } from "../api/ws-client";
+import { WSClient, type WSSubscriptionScope } from "../api/ws-client";
 import type { WSEventType, StorageAdapter } from "../types";
 import type { ClientIdentity } from "../platform/types";
 import type { StoreApi, UseBoundStore } from "zustand";
@@ -28,8 +28,8 @@ interface WSContextValue {
   onReconnect: (callback: () => void) => () => void;
   onAuthenticated: (callback: () => void) => () => void;
   onDisconnected: (callback: () => void) => () => void;
-  subscribeScope: (scope: "account" | "issue", id: string) => () => void;
-  revalidateScope: (scope: "account" | "issue", id: string) => void;
+  subscribeScope: (scope: WSSubscriptionScope, id: string) => () => void;
+  revalidateScope: (scope: WSSubscriptionScope, id: string) => void;
 }
 
 const WSContext = createContext<WSContextValue | null>(null);
@@ -149,8 +149,8 @@ export function WSProvider({
 
   const onAuthenticatedCb = useCallback((callback: () => void) => wsClient?.onAuthenticated(callback) ?? (() => {}), [wsClient]);
   const onDisconnectedCb = useCallback((callback: () => void) => wsClient?.onDisconnected(callback) ?? (() => {}), [wsClient]);
-  const subscribeScope = useCallback((scope: "account" | "issue", id: string) => wsClient?.subscribeScope(scope, id) ?? (() => {}), [wsClient]);
-  const revalidateScope = useCallback((scope: "account" | "issue", id: string) => { wsClient?.revalidateScope(scope, id); }, [wsClient]);
+  const subscribeScope = useCallback((scope: WSSubscriptionScope, id: string) => wsClient?.subscribeScope(scope, id) ?? (() => {}), [wsClient]);
+  const revalidateScope = useCallback((scope: WSSubscriptionScope, id: string) => { wsClient?.revalidateScope(scope, id); }, [wsClient]);
 
   return (
     <WSContext.Provider value={{ subscribe, onReconnect: onReconnectCb, onAuthenticated: onAuthenticatedCb, onDisconnected: onDisconnectedCb, subscribeScope, revalidateScope }}>

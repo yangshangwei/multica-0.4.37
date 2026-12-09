@@ -66,7 +66,8 @@ func (c *Client) authorizeScope(scope, id string) (bool, error) {
 // account-local, content-free invalidation even when the issue room must deny
 // its queued frame. A temporary lookup failure must not masquerade as revoke.
 func (c *Client) outboundScopeCurrent(scope scopeKey) bool {
-	if scope.Type != ScopeAccount && scope.Type != ScopeIssue {
+	accountWorkspace := scope.Type == ScopeWorkspace && c.workspaceID == "" && c.accountScope
+	if scope.Type != ScopeAccount && scope.Type != ScopeIssue && !accountWorkspace {
 		return true
 	}
 	c.hub.mu.RLock()
@@ -87,7 +88,12 @@ func (c *Client) outboundScopeCurrent(scope scopeKey) bool {
 		_ = c.conn.Close()
 		return false
 	}
-	frame, _ := json.Marshal(map[string]any{"type": "collaboration:access_changed", "payload": map[string]string{"issue_id": scope.ID}})
+	var frame []byte
+	if accountWorkspace {
+		frame, _ = json.Marshal(map[string]any{"type": "subscribe_error", "payload": map[string]string{"scope": ScopeWorkspace, "id": scope.ID, "error": "forbidden"}})
+	} else {
+		frame, _ = json.Marshal(map[string]any{"type": "collaboration:access_changed", "payload": map[string]string{"issue_id": scope.ID}})
+	}
 	// The authorization above may have outlasted any earlier deadline.
 	_ = c.conn.SetWriteDeadline(c.writeDeadline())
 	if err := c.conn.WriteMessage(websocket.TextMessage, frame); err != nil {
@@ -110,13 +116,17 @@ func (c *Client) outboundKnowledgeFrame(message outboundMessage) ([]byte, bool) 
 	var frame struct {
 		Payload protocol.CollaborationKnowledgeTargetHint `json:"payload"`
 	}
-	if json.Unmarshal(canonical, &frame) != nil || message.scope.Type != ScopeWorkspace || message.scope.ID != c.workspaceID {
+	if json.Unmarshal(canonical, &frame) != nil || message.scope.Type != ScopeWorkspace {
 		return nil, false
 	}
-	if frame.Payload.TargetKind == "workspace" && frame.Payload.TargetID != c.workspaceID {
+	workspaceID := message.scope.ID
+	if workspaceID != c.workspaceID && !(c.workspaceID == "" && c.accountScope) {
 		return nil, false
 	}
-	allowed, err := c.authorizeScope(ScopeWorkspace, c.workspaceID)
+	if frame.Payload.TargetKind == "workspace" && frame.Payload.TargetID != workspaceID {
+		return nil, false
+	}
+	allowed, err := c.authorizeScope(ScopeWorkspace, workspaceID)
 	if err != nil || !allowed || c.authorizeKnowledge == nil {
 		return nil, false
 	}

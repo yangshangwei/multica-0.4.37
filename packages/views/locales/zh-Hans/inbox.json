@@ -197,5 +197,33 @@
     "other": "其他消息",
     "failed": "无法保存置顶状态，请重试。",
     "changed": "置顶状态已在其他设备更改，已保留最新状态，请重试。"
+  },
+  "unified": {
+    "workspace": "工作空间消息",
+    "collaboration": "协作消息",
+    "sources": "消息来源",
+    "scope": "当前账号 · 所有协作",
+    "choose_workspace": "选择工作空间",
+    "no_workspace": "暂无可用工作空间，仍可查看协作消息。",
+    "workspace_failed": "无法加载工作空间，仍可查看协作消息。",
+    "workspace_unavailable": "此工作空间已不可用，请选择其他工作空间或查看协作消息。",
+    "resolving": "正在定位最早未读消息...",
+    "unavailable": "暂时无法比较两类消息，请重试或选择来源手动浏览。",
+    "changed": "定位前消息已发生变化，请从列表选择消息或重试。",
+    "retry": "重试",
+    "unknown": "未读数暂不可用",
+    "bypass": "为定位未读，暂未应用筛选",
+    "restore_filters": "恢复筛选",
+    "all": "全部",
+    "unread": "未读",
+    "snoozed": "稍后提醒",
+    "archived": "已归档",
+    "newer": "加载更新消息",
+    "older": "加载更早消息",
+    "latest": "返回最新消息",
+    "invalid": "此收件箱链接无效，请重新进入收件箱。",
+    "open": "打开收件箱",
+    "processed": "此消息已不在当前列表中。",
+    "has_unread": "有未读消息"
   }
 }

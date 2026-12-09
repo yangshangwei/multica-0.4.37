@@ -65,6 +65,17 @@ describe("page guide content", () => {
         unmount();
       }
     });
+
+    it(`explains both inbox sources and distinct read behavior without workspace context (${locale})`, () => {
+      const text = locale === "en" ? enHelp : zhHelp;
+      renderWithI18n(<PageGuideBody context={{ id: "inbox" }} />, { locale });
+      expect(screen.getByText(text.inbox.sources.body)).toBeVisible();
+      expect(screen.getByText(text.inbox.entry.body)).toBeVisible();
+      expect(screen.getByText(text.inbox.read.body)).toBeVisible();
+      expect(screen.getByText(text.inbox.navigation)).toBeVisible();
+      expect(screen.getByText(text.inbox.organize)).toBeVisible();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
   }
 
   it("keeps skill import and update boundaries in the overview and five methods in the example", async () => {

@@ -26,6 +26,7 @@ import { createLogger } from "../logger";
 const logger = createLogger("drafts.upload-coordinator");
 
 export interface UploadCoordinatorContext {
+  workspaceId?: string;
   issueId?: string;
   commentId?: string;
   chatSessionId?: string;
@@ -74,12 +75,14 @@ export function startUpload({
       const attachment = await api.uploadFile(
         file,
         {
+          workspaceId: ctx?.workspaceId,
           issueId: ctx?.issueId,
           commentId: ctx?.commentId,
           chatSessionId: ctx?.chatSessionId,
         },
         controller.signal,
       );
+      if (controller.signal.aborted) return;
       onSettled({ clientUploadId, status: "uploaded", attachment });
     } catch (err) {
       // An abort is not a failure: leave the placeholder untouched. It stays

@@ -26,10 +26,13 @@ vi.mock("@multica/core/triage", async (original) => ({
   // Keep isPending false so the synchronous guard must protect rapid actions.
   useCreateTriageItem: () => ({ mutateAsync: mutate, isPending: false }),
 }));
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1" ,
+}));
 vi.mock("@multica/core/api", async (original) => ({
   ...(await original<typeof import("@multica/core/api")>()),
   api: { getBaseUrl: () => "http://localhost", uploadFile: upload },
+  getApi: () => upload,
 }));
 vi.mock("@multica/core/auth", async (original) => {
   const state = { user: null };

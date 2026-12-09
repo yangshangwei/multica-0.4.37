@@ -10,7 +10,7 @@ import { setApiInstance } from "../api";
 import { ApiClient, ApiError } from "../api/client";
 import type { InboxItem, InboxSnoozeReceipt } from "../types";
 import {
-  useMarkInboxUnread, useUnarchiveInbox,
+  useMarkInboxUnread, useUnarchiveInbox, useInboxBatchArchive,
   useSnoozeInboxItem, useUnsnoozeInboxItem, useUndoInboxSnooze,
 } from "./mutations";
 import { inboxKeys } from "./queries";
@@ -20,6 +20,7 @@ vi.mock("../hooks", () => ({
 }));
 
 const WORKSPACE_ID = "workspace-1";
+const entryKey = ["inbox-entry", "server-session", "viewer", WORKSPACE_ID] as const;
 
 function item(overrides: Partial<InboxItem> = {}): InboxItem {
   return {
@@ -244,6 +245,7 @@ describe("personal Inbox snooze mutations", () => {
     qc.setQueryData(inboxKeys.snoozed(WORKSPACE_ID), []);
     qc.setQueryData(inboxKeys.archived(WORKSPACE_ID), [item()]);
     qc.setQueryData(inboxKeys.unreadSummary(), [{ workspace_id: WORKSPACE_ID, count: 1 }]);
+    qc.setQueryData(entryKey, { workspace: { unread_count: 1 } });
     return { qc, snooze, unsnooze, undo };
   }
 
@@ -263,7 +265,7 @@ describe("personal Inbox snooze mutations", () => {
     expect(snooze).toHaveBeenCalledWith("inbox-1", {
       snoozed_until: receipt.snoozed_until, expected_revision: 3,
     }, { workspaceId: WORKSPACE_ID });
-    for (const key of [inboxKeys.list(WORKSPACE_ID), inboxKeys.snoozed(WORKSPACE_ID), inboxKeys.archived(WORKSPACE_ID), inboxKeys.unreadSummary()]) {
+    for (const key of [inboxKeys.list(WORKSPACE_ID), inboxKeys.snoozed(WORKSPACE_ID), inboxKeys.archived(WORKSPACE_ID), inboxKeys.unreadSummary(), entryKey]) {
       expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
     }
   });
@@ -290,6 +292,7 @@ describe("personal Inbox snooze mutations", () => {
     expect(qc.getQueryData(inboxKeys.snoozed(WORKSPACE_ID))).toEqual(latest);
     expect(qc.getQueryState(inboxKeys.snoozed(WORKSPACE_ID))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(inboxKeys.unreadSummary())?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(entryKey)?.isInvalidated).toBe(true);
   });
 
   it("passes the original state version for now-reminder and the server token for undo", async () => {
@@ -300,5 +303,18 @@ describe("personal Inbox snooze mutations", () => {
     await restore.result.current.mutateAsync({ id: "inbox-1", undoToken: "undo-4" });
     expect(unsnooze).toHaveBeenCalledWith("inbox-1", { expected_revision: 3 }, { workspaceId: WORKSPACE_ID });
     expect(undo).toHaveBeenCalledWith("inbox-1", { undo_token: "undo-4" }, { workspaceId: WORKSPACE_ID });
+    expect(qc.getQueryState(entryKey)?.isInvalidated).toBe(true);
   });
+});
+
+it.each(["archive", "undo"])("refreshes unified counts after batch %s without relying on websocket delivery", async (operation) => {
+  const archiveInboxBatch = vi.fn(async () => ({}));
+  const undoInboxBatchArchive = vi.fn(async () => ({}));
+  setApiInstance({ archiveInboxBatch, undoInboxBatchArchive } as unknown as ApiClient);
+  const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  qc.setQueryData(entryKey, { workspace: { unread_count: 1 } });
+  const { result } = renderHook(() => useInboxBatchArchive(WORKSPACE_ID), { wrapper: createWrapper(qc) });
+  await result.current.mutateAsync(operation === "archive" ? "archive-all" : { undoToken: "undo-batch", workspaceId: WORKSPACE_ID });
+  expect(qc.getQueryState(entryKey)?.isInvalidated).toBe(true);
+  qc.clear();
 });

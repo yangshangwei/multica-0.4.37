@@ -88,13 +88,14 @@ function guideDetails(context: PageGuideContext, i18n: I18n): GuideDetails {
         <div className="flex gap-3"><Bot aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-body font-medium">{t(($) => $.welcome.example.agent)}</p><p className="mt-2 text-body">{t(($) => $.welcome.example.reply)}</p><ul className="mt-3 list-disc space-y-2 pl-4 text-caption leading-5 text-muted-foreground"><li>{t(($) => $.welcome.example.goal)}</li><li>{t(($) => $.welcome.example.steps)}</li><li>{t(($) => $.welcome.example.questions)}</li></ul><p className="mt-4 text-body leading-6">{t(($) => $.welcome.example.follow_up)}</p></div></div>
       </div> }] };
     }
-    case "inbox": {
+    case "inbox":
+    case "collaboration-notifications": {
       const t = i18n.getFixedT(null, "inbox");
       return { steps: [
-        { title: t(($) => $.welcome.features.progress), description: t(($) => $.welcome.features.progress_description) },
-        { title: t(($) => $.welcome.features.respond), description: t(($) => $.welcome.features.respond_description) },
-        { title: t(($) => $.welcome.features.organize), description: t(($) => $.welcome.features.organize_description) },
-      ], examples: [{ title: t(($) => $.welcome.example.title), scene: <ExampleRows items={[
+        { title: help(($) => $.inbox.sources.title), description: help(($) => $.inbox.sources.body) },
+        { title: help(($) => $.inbox.entry.title), description: help(($) => $.inbox.entry.body) },
+        { title: help(($) => $.inbox.read.title), description: help(($) => $.inbox.read.body) },
+      ], notes: [help(($) => $.inbox.navigation), help(($) => $.inbox.organize)], examples: [{ title: t(($) => $.welcome.example.title), scene: <ExampleRows items={[
         { title: t(($) => $.welcome.example.assigned_title), body: t(($) => $.welcome.example.assigned_body) },
         { title: t(($) => $.welcome.example.mentioned_title), body: t(($) => $.welcome.example.mentioned_body) },
         { title: t(($) => $.welcome.example.completed_title), body: t(($) => $.welcome.example.completed_body) },
@@ -162,10 +163,9 @@ function guideDetails(context: PageGuideContext, i18n: I18n): GuideDetails {
       return { steps: [], notes: context.variant === "errors" ? [help(($) => $.usage.rank)] : [], examples: context.variant === "errors" ? [{ title: help(($) => $.usage.example_title), scene: <p className="text-body leading-7">{help(($) => $.usage.example_body)}</p> }] : [] };
     case "settings":
       return { steps: [], examples: [] };
-    case "collaboration":
-    case "collaboration-notifications": {
+    case "collaboration": {
       const t = i18n.getFixedT(null, "collaboration");
-      const view = context.id === "collaboration-notifications" ? "notifications" : context.variant === "participating" ? "participating" : "current";
+      const view = context.variant === "participating" ? "participating" : "current";
       return { steps: (["first", "second", "third"] as const).map((key) => ({ title: t(($) => $.welcome[view].steps[key].title), description: t(($) => $.welcome[view].steps[key].description) })), notes: [t(($) => $.welcome.guide.access), t(($) => $.welcome.guide.third)], examples: [{ title: t(($) => $.welcome.example.title), description: t(($) => $.welcome[view].exampleDescription), scene: <ExampleRows flow items={(["first", "second", "third"] as const).map((key) => ({ title: t(($) => $.welcome[view].example[key].title), body: t(($) => $.welcome[view].example[key].description) }))} /> }] };
     }
   }

@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSessionMutation, assertMutationSession } from "../hooks/use-session-mutation";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { labelKeys } from "./queries";
 import { useWorkspaceId } from "../hooks";
@@ -21,8 +22,9 @@ import type {
 export function useCreateLabel() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (data: CreateLabelRequest) => api.createLabel(data),
+  return useSessionMutation({
+    mutationKey: ["useCreateLabel", wsId],
+    mutationFn: (data: CreateLabelRequest) => api.createLabel(data, { workspaceId: wsId }),
     onSuccess: (label) => {
       qc.setQueryData<ListLabelsResponse>(labelKeys.list(wsId, label.resource_type ?? "issue"), (old) =>
         old && !old.labels.some((l) => l.id === label.id)
@@ -44,12 +46,14 @@ export function useCreateLabel() {
 export function useUpdateLabel() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUpdateLabel", wsId],
     mutationFn: ({ id, resource_type: _resourceType, ...data }: { id: string; resource_type?: LabelResourceType } & UpdateLabelRequest) =>
-      api.updateLabel(id, data),
-    onMutate: async ({ id, resource_type = "issue", ...data }) => {
+      api.updateLabel(id, data, { workspaceId: wsId }),
+    onMutate: async ({ id, resource_type = "issue", ...data }, session) => {
       const listKey = labelKeys.list(wsId, resource_type);
       await qc.cancelQueries({ queryKey: listKey });
+      assertMutationSession(session);
       const prevList = qc.getQueryData<ListLabelsResponse>(listKey);
       qc.setQueryData<ListLabelsResponse>(listKey, (old) =>
         old
@@ -79,14 +83,16 @@ export function useUpdateLabel() {
 export function useDeleteLabel() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useDeleteLabel", wsId],
     mutationFn: (input: string | { id: string; resource_type: LabelResourceType }) =>
       api.deleteLabel(typeof input === "string" ? input : input.id),
-    onMutate: async (input) => {
+    onMutate: async (input, session) => {
       const id = typeof input === "string" ? input : input.id;
       const resourceType = typeof input === "string" ? "issue" : input.resource_type;
       const listKey = labelKeys.list(wsId, resourceType);
       await qc.cancelQueries({ queryKey: listKey });
+      assertMutationSession(session);
       const prev = qc.getQueryData<ListLabelsResponse>(listKey);
       qc.setQueryData<ListLabelsResponse>(listKey, (old) =>
         old
@@ -113,7 +119,8 @@ export function useAttachResourceLabel(
 ) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useAttachResourceLabel", wsId],
     mutationFn: (labelId: string) =>
       api.attachLabelToResource(resourceType, resourceId, labelId),
     onSuccess: (data: ResourceLabelsResponse) => {
@@ -135,7 +142,8 @@ export function useDetachResourceLabel(
 ) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useDetachResourceLabel", wsId],
     mutationFn: (labelId: string) =>
       api.detachLabelFromResource(resourceType, resourceId, labelId),
     onSuccess: (data: ResourceLabelsResponse) => {
@@ -172,10 +180,12 @@ async function cancelIssueLabelMutationQueries(
 export function useAttachLabel(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (labelId: string) => api.attachLabel(issueId, labelId),
-    onMutate: async (labelId) => {
+  return useSessionMutation({
+    mutationKey: ["useAttachLabel", wsId, issueId],
+    mutationFn: (labelId: string) => api.attachLabel(issueId, labelId, { workspaceId: wsId }),
+    onMutate: async (labelId, session) => {
       await cancelIssueLabelMutationQueries(qc, wsId, issueId);
+      assertMutationSession(session);
       const prev = qc.getQueryData<IssueLabelsResponse>(labelKeys.byIssue(wsId, issueId));
       // Only patch when we already know the current label set — otherwise
       // appending `[label]` to an empty array would wipe denormalized
@@ -226,9 +236,10 @@ export function useAttachLabel(issueId: string) {
 export function useAttachLabelToIssue() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useAttachLabelToIssue", wsId],
     mutationFn: ({ issueId, labelId }: { issueId: string; labelId: string }) =>
-      api.attachLabel(issueId, labelId),
+      api.attachLabel(issueId, labelId, { workspaceId: wsId }),
     onSettled: (_data, _err, { issueId }) => {
       qc.invalidateQueries({ queryKey: labelKeys.byIssue(wsId, issueId) });
       // Issues embed a denormalized labels snapshot, so refresh the issues
@@ -241,10 +252,12 @@ export function useAttachLabelToIssue() {
 export function useDetachLabel(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (labelId: string) => api.detachLabel(issueId, labelId),
-    onMutate: async (labelId) => {
+  return useSessionMutation({
+    mutationKey: ["useDetachLabel", wsId, issueId],
+    mutationFn: (labelId: string) => api.detachLabel(issueId, labelId, { workspaceId: wsId }),
+    onMutate: async (labelId, session) => {
       await cancelIssueLabelMutationQueries(qc, wsId, issueId);
+      assertMutationSession(session);
       const prev = qc.getQueryData<IssueLabelsResponse>(labelKeys.byIssue(wsId, issueId));
       const next = prev
         ? { ...prev, labels: prev.labels.filter((l: Label) => l.id !== labelId) }

@@ -71,10 +71,14 @@ export function InboxFilterMenu({
   wsId,
   items,
   priorityFilterSupport,
+  unreadOnly,
+  onUnreadOnlyChange,
 }: {
   wsId: string;
   items: InboxItem[];
   priorityFilterSupport: InboxPriorityFilterSupport;
+  unreadOnly?: boolean;
+  onUnreadOnlyChange?: (unreadOnly: boolean) => void;
 }) {
   const { t } = useT("inbox");
   const { t: tIssues } = useT("issues");
@@ -104,8 +108,8 @@ export function InboxFilterMenu({
   );
   const statusOptions = useStatusOptions(wsId, inboxStatusKeys);
   const effectiveFilters = useMemo(
-    () => inboxFiltersForPrioritySupport(filters, priorityFilterSupport),
-    [filters, priorityFilterSupport],
+    () => inboxFiltersForPrioritySupport(unreadOnly === undefined ? filters : { ...filters, unreadOnly }, priorityFilterSupport),
+    [filters, priorityFilterSupport, unreadOnly],
   );
   const activeCount = inboxFilterCount(effectiveFilters);
   const priorityFilteringSupported = priorityFilterSupport === "supported";
@@ -207,7 +211,7 @@ export function InboxFilterMenu({
       <DropdownMenuContent align="end" className="w-auto min-w-44">
         <DropdownMenuCheckboxItem
           checked={effectiveFilters.unreadOnly}
-          onCheckedChange={() => toggleUnreadOnly(wsId)}
+          onCheckedChange={() => onUnreadOnlyChange ? onUnreadOnlyChange(!effectiveFilters.unreadOnly) : toggleUnreadOnly(wsId)}
         >
           <Mail className="size-3.5" />
           <span className="flex-1">{t(($) => $.filters.unread_only)}</span>

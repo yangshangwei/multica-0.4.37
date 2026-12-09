@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 /**
  * Five-surface RichContent parity (MUL-4922).
  *

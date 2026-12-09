@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 /**
  * Shared React Query for fetching attachment text bodies via the
  * `/api/attachments/{id}/content` proxy.
@@ -15,9 +17,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@multica/core/api";
 
 export function useAttachmentHtmlText(attachmentId: string | null | undefined) {
+  const wsId = useOptionalWorkspaceId();
   return useQuery({
-    queryKey: ["attachment-content", attachmentId ?? ""] as const,
-    queryFn: () => api.getAttachmentTextContent(attachmentId as string),
+    queryKey: ["attachment-content", attachmentId ?? "", wsId] as const,
+    queryFn: () => api.getAttachmentTextContent(attachmentId as string, { workspaceId: wsId }),
     enabled: !!attachmentId,
     // 413 / 415 won't become 200 on retry; a transport error is easier to
     // recover from by re-opening than waiting on background retries with

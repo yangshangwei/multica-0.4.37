@@ -135,8 +135,8 @@ export function IssueActionsMenuItems({
   // The query shares its key with ExecutionLogSection, so navigating from
   // the issue detail page is a free cache hit.
   const { data: tasks } = useQuery({
-    queryKey: issueKeys.tasks(issue.id),
-    queryFn: () => api.listTasksByIssue(issue.id),
+    queryKey: issueKeys.tasks(issue.id, issue.workspace_id),
+    queryFn: () => api.listTasksByIssue(issue.id, { workspaceId: issue.workspace_id }),
     staleTime: 30_000,
     enabled: !issue.collaboration,
   });

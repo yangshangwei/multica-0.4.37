@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceId } from "@multica/core/hooks";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -44,9 +46,10 @@ const STATE_ICON: Record<
 };
 
 export function PullRequestList({ issueId }: { issueId: string }) {
+  const wsId = useWorkspaceId();
   const { t } = useT("issues");
   const [expanded, setExpanded] = useState(false);
-  const { data, isLoading } = useQuery(issuePullRequestsOptions(issueId));
+  const { data, isLoading } = useQuery(issuePullRequestsOptions(issueId, wsId));
   const prs = data?.pull_requests ?? [];
 
   if (isLoading) {

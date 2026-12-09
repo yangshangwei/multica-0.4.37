@@ -18,6 +18,7 @@ import {
 } from "@/features/auth/auth-cookie";
 import { detectWebOS } from "@/platform/client-os";
 import { loadOrCreateWebDeviceIdentity } from "@/features/auth/device-identity";
+import { WebNotificationBridge } from "./web-notification-bridge";
 
 // Legacy token in localStorage → keep this session in token mode so users who
 // logged in before the cookie-auth migration stay authed. They migrate to
@@ -51,12 +52,13 @@ const WEB_VERSION =
 
 function AccountGate({children}: {children: React.ReactNode}) {
   const user = useAuthStore((s) => s.user);
+  const authenticated = useAuthStore((s) => s.status === "authenticated");
   if (user?.requires_account_setup === true || user?.requires_password_change === true) {
     // Updating the user resumes the route tree immediately. Its auth guards
     // own navigation; this form may finish workspace loading after unmounting.
     return <PasswordForm mode={user.requires_account_setup ? "setup" : "change"} onSuccess={() => undefined} />;
   }
-  return children;
+  return <>{authenticated && user && <WebNotificationBridge />}{children}</>;
 }
 
 export function WebProviders({

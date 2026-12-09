@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import type { ReactNode } from "react";

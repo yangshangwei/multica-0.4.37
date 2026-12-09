@@ -10,9 +10,12 @@ const state = vi.hoisted(() => ({
   location: { pathname: "/account", search: "?view=participating", hash: "" },
   setCurrentWorkspace: vi.fn(),
   page: vi.fn(),
+  navigation: { replace: vi.fn() },
 }));
 
 vi.mock("react-router-dom", () => ({ useLocation: () => state.location }));
+vi.mock("@multica/views/navigation", () => ({ useNavigation: () => state.navigation }));
+vi.mock("@multica/views/inbox", () => ({ InvalidInboxDestination: () => <p>Invalid inbox link</p> }));
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: Object.assign(
     (selector: (value: { user: typeof state.user }) => unknown) => selector({ user: state.user }),
@@ -20,7 +23,7 @@ vi.mock("@multica/core/auth", () => ({
   ),
 }));
 vi.mock("@multica/core/platform", () => ({ setCurrentWorkspace: state.setCurrentWorkspace }));
-vi.mock("@multica/views/i18n", () => ({ useT: () => ({ t: (selector: (value: unknown) => string) => selector({ page: { title: "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
+vi.mock("@multica/views/i18n", () => ({ useT: (namespace: string) => ({ t: (selector: (value: unknown) => string) => selector({ page: { title: namespace === "inbox" ? "Inbox" : "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
 vi.mock("@multica/views/collaboration", () => ({
   AccountWorkbenchPage: ({ navigationInSidebar, destination }: {
     navigationInSidebar: boolean;
@@ -38,6 +41,7 @@ beforeEach(() => {
   state.location = { pathname: "/account", search: "?view=participating", hash: "" };
   state.setCurrentWorkspace.mockClear();
   state.page.mockClear();
+  state.navigation.replace.mockClear();
 });
 afterEach(cleanup);
 
@@ -53,8 +57,9 @@ it("keeps notification selection in account scope and presents its distinct nati
   const notificationId = "00000000-0000-4000-8000-000000000002";
   state.location = { pathname: "/account", search: `?view=notifications&filter=unread&notification=${notificationId}&issue=${issueId}`, hash: "#description" };
   const view = render(<DesktopAccountWorkbenchRoute />);
-  expect(state.page).toHaveBeenLastCalledWith({ view: "notifications", notificationView: "unread", notificationId, issueId, commentId: null, anchor: "description" });
-  expect(document.title).toBe("Collaboration notifications");
+  expect(state.page).not.toHaveBeenCalled();
+  expect(state.navigation.replace).toHaveBeenCalledExactlyOnceWith(`/account?view=inbox&source=collaboration&filter=unread&notification=${notificationId}&issue=${issueId}#description`);
+  expect(document.title).toBe("Inbox");
   expect(state.setCurrentWorkspace).toHaveBeenCalledExactlyOnceWith(null, null);
   state.location = { pathname: "/account", search: "?view=current", hash: "" };
   view.rerender(<DesktopAccountWorkbenchRoute />);
@@ -69,4 +74,12 @@ it.each(["signed-out", "setup", "password"])("retains the %s account guard", (gu
   render(<DesktopAccountWorkbenchRoute />);
   expect(screen.queryByTestId("workbench")).not.toBeInTheDocument();
   expect(state.setCurrentWorkspace).toHaveBeenCalledWith(null, null);
+});
+
+it("keeps an invalid selected inbox target recoverable", () => {
+  state.location.search = "?view=inbox&source=workspace&workspace=invalid";
+  render(<DesktopAccountWorkbenchRoute />);
+  expect(screen.getByText("Invalid inbox link")).toBeInTheDocument();
+  expect(state.page).not.toHaveBeenCalled();
+  expect(state.navigation.replace).not.toHaveBeenCalled();
 });

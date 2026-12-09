@@ -78,6 +78,22 @@ function acmeGroup() {
 }
 
 describe("view instance identity", () => {
+  it("invalidates pending work synchronously for direct tab navigation but keeps background opens valid", () => {
+    const getAdapter = renderProvider();
+    const adapter = getAdapter();
+    const original = adapter.getNavigationAttemptKey?.();
+    act(() => {
+      useTabStore.getState().openTab("/acme/agents", "Agents", { activate: false });
+      expect(adapter.getNavigationAttemptKey?.()).toBe(original);
+      useTabStore.getState().openTab("/acme/agents", "Agents", { activate: true });
+      expect(adapter.getNavigationAttemptKey?.()).not.toBe(original);
+    });
+    const active = adapter.getNavigationAttemptKey?.();
+    act(() => {
+      useTabStore.getState().reloadActiveTab();
+      expect(adapter.getNavigationAttemptKey?.()).not.toBe(active);
+    });
+  });
   it("changes for same-URL tab activation and active-tab close without changing route identity", () => {
     const getAdapter = renderProvider();
     const originalKey = getAdapter().viewInstanceKey;

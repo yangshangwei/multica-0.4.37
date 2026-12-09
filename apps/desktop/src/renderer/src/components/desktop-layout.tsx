@@ -3,7 +3,8 @@ import { useTabStore } from "../stores/tab-store";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { animate, motion, useMotionValue, type MotionStyle } from "motion/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { systemNotificationInboxPath } from "@multica/core/inbox";
 import { cn } from "@multica/ui/lib/utils";
 import {
   useNavigationInputBindings,
@@ -23,7 +24,7 @@ import {
 } from "@multica/views/layout";
 import { SearchCommand, SearchTrigger } from "@multica/views/search";
 import { FloatingChat } from "@multica/views/chat";
-import { WorkspaceSlugProvider, paths, useCurrentWorkspace } from "@multica/core/paths";
+import { WorkspaceSlugProvider, useCurrentWorkspace } from "@multica/core/paths";
 import { workspaceListOptions } from "@multica/core/workspace";
 import {
   useNavigation,
@@ -239,14 +240,13 @@ function useInternalLinkHandler() {
  *      the row read is handled by InboxPage's selected-item effect, which
  *      covers both click-to-select and URL-param-select paths.
  *
- * The click routes through `useNavigation().push` — NOT the
- * `multica:navigate` event, whose handler `openTab`s into the ACTIVE
- * workspace's tab group. The navigation adapter detects a cross-workspace
- * path and translates it into `switchWorkspace(slug, path)`, so clicking a
- * workspace-A notification while B is active performs a real workspace
- * switch instead of mounting A's inbox inside B's tab group (#3766).
+ * The click routes through `useNavigation().push` into the existing account
+ * tab, carrying the notification's resolved workspace and item identities.
+ * With a cold directory it opens the original source URL immediately; the
+ * compatibility route resolves it without delaying this user navigation.
  */
 function DesktopInboxBridge() {
+  const client = useQueryClient();
   const workspace = useCurrentWorkspace();
   useDesktopUnreadBadge(workspace?.id ?? null);
   const { push } = useNavigation();
@@ -258,12 +258,12 @@ function DesktopInboxBridge() {
   }, [push]);
 
   useEffect(() => {
-    return window.desktopAPI.onInboxOpen(({ slug, issueKey }) => {
-      if (!slug) return;
-      const inboxPath = `${paths.workspace(slug).inbox()}?issue=${encodeURIComponent(issueKey)}`;
-      pushRef.current(inboxPath);
+    const unsubscribe = window.desktopAPI.onInboxOpen((payload) => {
+      const path = systemNotificationInboxPath(client, payload);
+      if (path) pushRef.current(path);
     });
-  }, []);
+    return unsubscribe;
+  }, [client]);
 
   return null;
 }

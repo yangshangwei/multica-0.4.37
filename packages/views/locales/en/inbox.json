@@ -201,5 +201,33 @@
     "other": "Other messages",
     "failed": "Could not save this pin. Try again.",
     "changed": "This pin changed on another device. Its latest state was kept. Try again."
+  },
+  "unified": {
+    "workspace": "Workspace messages",
+    "collaboration": "Collaboration messages",
+    "sources": "Message sources",
+    "scope": "Current account · All collaborations",
+    "choose_workspace": "Choose workspace",
+    "no_workspace": "No available workspace. You can still read collaboration messages.",
+    "workspace_failed": "Workspaces could not be loaded. Collaboration messages are still available.",
+    "workspace_unavailable": "This workspace is no longer available. Choose another workspace or open collaboration messages.",
+    "resolving": "Finding the oldest unread message...",
+    "unavailable": "Could not compare both message sources. Retry or choose a source to browse.",
+    "changed": "Messages changed before opening. Choose a message from the list or retry.",
+    "retry": "Retry",
+    "unknown": "Unread count unavailable",
+    "bypass": "Saved filters are temporarily paused to show this unread message.",
+    "restore_filters": "Restore filters",
+    "all": "All",
+    "unread": "Unread",
+    "snoozed": "Snoozed",
+    "archived": "Archived",
+    "newer": "Load newer messages",
+    "older": "Load older messages",
+    "latest": "Return to latest messages",
+    "invalid": "This inbox link is invalid. Open the inbox to continue.",
+    "open": "Open inbox",
+    "processed": "This message is no longer in the current list.",
+    "has_unread": "Unread messages"
   }
 }

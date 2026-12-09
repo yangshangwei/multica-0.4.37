@@ -6,7 +6,7 @@ import { ApiError } from "@multica/core/api";
 import { getCurrentSlug, getCurrentWsId, setCurrentWorkspace } from "@multica/core/platform";
 import { SidebarProvider, useSidebar } from "@multica/ui/components/ui/sidebar";
 import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { useSidebarPreferences } from "@multica/core/navigation";
+import { useScopeHistoryStore, useSidebarPreferences } from "@multica/core/navigation";
 import { createShortcutChord, getShortcutPlatform, useShortcutStore } from "@multica/core/shortcuts";
 import type { Workspace } from "@multica/core/types";
 import { useModalStore } from "@multica/core/modals";
@@ -42,7 +42,7 @@ const { authState, eventCallbacks, invalidateQueries, logout, queryLog, enabledQ
     current: [
       {
         id: "pin-1",
-        workspace_id: "ws-1",
+        workspace_id: "10000000-0000-4000-8000-000000000001",
         user_id: "user-1",
         item_type: "issue" as const,
         item_id: "issue-1",
@@ -234,7 +234,7 @@ vi.mock("@multica/core/paths", async (importOriginal) => ({
   // nav to derive each item's icon from its href) stay intact; only the
   // workspace/context hooks below are stubbed to control routes in tests.
   ...(await importOriginal<typeof import("@multica/core/paths")>()),
-  useCurrentWorkspace: () => ({ id: "ws-1", name: "Acme", slug: "acme" }),
+  useCurrentWorkspace: () => ({ id: "10000000-0000-4000-8000-000000000001", name: "Acme", slug: "acme" }),
   useWorkspacePaths: () => ({
     inbox: () => "/acme/inbox",
     chat: () => "/acme/chat",
@@ -297,6 +297,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   useQuery: ({ queryKey, enabled }: { queryKey: readonly unknown[]; enabled?: boolean }) => {
     if (enabled !== false) enabledQueryLog.push(String(queryKey[0]));
     queryLog.push(String(queryKey[0]));
+    if (queryKey[0] === "inbox-entry") return { data: {
+      workspace: { unread_count: inboxItems.current.filter((item) => !item.read).length },
+      collaboration: { unread_count: notificationUnread.current ?? 0 },
+    } };
     if (queryKey[0] === "iterations") return { data: iterationCapability.current };
     if (queryKey[0] === "triage" && queryKey[2] === "settings") return { data: triageSettings.current };
     if (queryKey[0] === "pins") return { data: pins.current };
@@ -316,6 +320,8 @@ beforeEach(() => {
   useSidebarPreferences.setState({ navigationByOwner: {}, groups: { work: true, ai: false, resources: false, collaboration: false } });
   navigation.current = { pathname: "/acme/issues" };
   navigationPush.mockClear();
+  useScopeHistoryStore.setState({ inboxOwner: null, inboxWorkspaceId: null, inboxPaths: {}, recentInboxPath: null });
+  inboxItems.current = [];
   notificationUnread.current = undefined;
   sidebarState.real = false;
   sidebarState.state = "expanded";
@@ -418,7 +424,7 @@ describe("collaboration draft across responsive sidebar branches", () => {
   });
 
   it("keeps explicit cancellation and workspace-key reset after responsive preservation", async () => {
-    const workspace: Workspace = { id: "ws-2", name: "Other", slug: "other", description: null, context: null,
+    const workspace: Workspace = { id: "10000000-0000-4000-8000-000000000002", name: "Other", slug: "other", description: null, context: null,
       settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
       created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z" };
     const view = renderWithI18n(shell(workspace));
@@ -426,7 +432,7 @@ describe("collaboration draft across responsive sidebar branches", () => {
     const input = await screen.findByRole("textbox", { name: "Draft title" });
     fireEvent.change(input, { target: { value: "Workspace-owned draft" } });
     resize(375);
-    view.rerender(shell({ ...workspace, id: "ws-3", name: "Selected", slug: "selected" }));
+    view.rerender(shell({ ...workspace, id: "10000000-0000-4000-8000-000000000003", name: "Selected", slug: "selected" }));
     const replacement = await screen.findByRole("textbox", { name: "Draft title" });
     expect(replacement).not.toBe(input);
     expect(replacement).toHaveValue("");
@@ -554,7 +560,7 @@ describe("common icon navigation", () => {
 
   it("keeps secondary native destinations and capability gates in More", () => {
     const view = renderWithI18n(<AppSidebar />);
-    for (const [name, href] of [["Inbox", "/acme/inbox"], ["Squads", "/acme/squads"], ["MCP", "/acme/mcp"], ["Analytics", "/acme/usage"], ["Participating", "/account?view=participating"]]) {
+    for (const [name, href] of [["Squads", "/acme/squads"], ["MCP", "/acme/mcp"], ["Analytics", "/acme/usage"], ["Participating", "/account?view=participating"]]) {
       expect(screen.getByRole("menuitem", { name })).toHaveAttribute("href", href);
     }
     expect(screen.queryByRole("menuitem", { name: "Iterations" })).not.toBeInTheDocument();
@@ -572,13 +578,13 @@ describe("common icon navigation", () => {
     notificationUnread.current = 3;
     chatSessions.current = [{ id: "chat-1", unread_count: 2 }];
     const view = renderWithI18n(<AppSidebar />);
-    const notification = screen.getByRole("link", { name: "Collaboration notifications" });
-    expect(notification).toHaveAttribute("href", "/account?view=notifications&filter=unread");
-    expect(notification.querySelector("number-flow-react")).toHaveAttribute("aria-label", "3");
+    const notification = screen.getByRole("link", { name: "Inbox" });
+    expect(notification).toHaveAttribute("href", "/account?view=inbox&workspace=10000000-0000-4000-8000-000000000001");
+    expect(within(notification).getByLabelText("Unread messages")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "AI Chat" })).toHaveAccessibleDescription("Acme · 2 unread messages");
     notificationUnread.current = undefined;
     view.rerender(<AppSidebar />);
-    expect(screen.getByRole("link", { name: "Collaboration notifications" }).querySelector("number-flow-react")).toBeNull();
+    expect(within(notification).queryByLabelText("Unread messages")).not.toBeInTheDocument();
   });
 
   it("marks More when a secondary destination is current", () => {
@@ -613,16 +619,16 @@ describe("common icon navigation", () => {
     renderWithI18n(<AppSidebar navigationWorkspace={null} />);
     expect(screen.getByRole("button", { name: "New Issue" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "AI Chat" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Collaboration notifications" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Participating" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
-    expect(queryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+    expect(queryLog.every((key) => key === "workspaces" || key === "invitations" || key === "inbox-entry")).toBe(true);
   });
 
   it("uses the retained collaboration owner when opened from More", () => {
     const view = renderWithI18n(<AppSidebar />);
     fireEvent.click(screen.getByRole("button", { name: "Start collaboration" }));
-    expect(screen.getByTestId("collaboration-creation")).toHaveAttribute("data-workspace-id", "ws-1");
+    expect(screen.getByTestId("collaboration-creation")).toHaveAttribute("data-workspace-id", "10000000-0000-4000-8000-000000000001");
     sidebarState.state = "expanded";
     view.rerender(<AppSidebar />);
     expect(screen.getByTestId("collaboration-creation")).toBeInTheDocument();
@@ -701,7 +707,7 @@ it("groups workspace actions below the workspace picker without repeating its na
   expect(group.closest('[data-sidebar-scope="workspace"]')).not.toBeNull();
   const picker = screen.getByRole("button", { name: "Switch workspace" });
   expect(picker.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(chat.compareDocumentPosition(screen.getByRole("link", { name: "Inbox" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Inbox" }).compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(group).queryByRole("button", { name: "Start collaboration" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "New" })).not.toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: "AI Chat" })).toHaveLength(1);
@@ -724,7 +730,7 @@ it("keeps search available in compact navigation after opening collaboration not
   const view = renderWithI18n(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
   const search = screen.getByRole("button", { name: "Search workspace" });
   expect(search.closest('[data-slot="sidebar-content"]')).toBe(screen.getByRole("button", { name: "New Issue" }).closest('[data-slot="sidebar-content"]'));
-  navigation.current = { pathname: "/account", search: "view=notifications" };
+  navigation.current = { pathname: "/account", search: "view=inbox&source=collaboration" };
   view.rerender(<AppSidebar searchSlot={<button type="button">Search workspace</button>} />);
   expect(screen.queryByRole("button", { name: "Search workspace" })).not.toBeInTheDocument();
   const accountSearch = screen.getByRole("button", { name: "Search..." });
@@ -739,8 +745,8 @@ describe("workspace picker row", () => {
   beforeEach(() => {
     menuState.real = true;
     workspaces.current = [
-      { id: "ws-1", name: "Acme", slug: "acme", avatar_url: null },
-      { id: "ws-2", name: "Other workspace", slug: "other", avatar_url: null },
+      { id: "10000000-0000-4000-8000-000000000001", name: "Acme", slug: "acme", avatar_url: null },
+      { id: "10000000-0000-4000-8000-000000000002", name: "Other workspace", slug: "other", avatar_url: null },
     ];
   });
 
@@ -783,13 +789,13 @@ it.each([
   if (scope === "account") navigation.current = { pathname: "/account", search: "view=participating" };
   queryLog.length = 0;
   const workspace: Workspace = {
-    id: "ws-2", name: "Other workspace", slug: "other", description: null, context: null,
+    id: "10000000-0000-4000-8000-000000000002", name: "Other workspace", slug: "other", description: null, context: null,
     settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
     created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
   };
   renderWithI18n(<AppSidebar {...(scope === "account" ? { navigationWorkspace: workspace } : {})} />);
   const slug = scope === "account" ? "other" : "acme";
-  for (const [name, path] of [["AI Chat", "chat"], ["Inbox", "inbox"], ["My Issues", "my-issues"]]) {
+  for (const [name, path] of [["AI Chat", "chat"], ["My Issues", "my-issues"]]) {
     const links = screen.getAllByRole("link", { name });
     expect(links).toHaveLength(1);
     expect(links[0]!.closest('[data-slot="sidebar-content"]')).not.toBeNull();
@@ -811,7 +817,7 @@ it("starts collaboration independently beside its collapsed disclosure", async (
   expect(screen.getAllByText("Beta", { exact: true })).toHaveLength(1);
   create.focus();
   await userEvent.keyboard("{Enter}");
-  expect(screen.getByTestId("collaboration-creation")).toHaveAttribute("data-workspace-id", "ws-1");
+  expect(screen.getByTestId("collaboration-creation")).toHaveAttribute("data-workspace-id", "10000000-0000-4000-8000-000000000001");
   expect(disclosure).toHaveAttribute("aria-expanded", "false");
   expect(useSidebarPreferences.getState().groups.collaboration).toBe(false);
   expect(navigationPush).not.toHaveBeenCalled();
@@ -846,13 +852,13 @@ it("toggles collaboration from its title, Beta marker and arrow without navigati
   expect(navigationPush).not.toHaveBeenCalled();
 });
 
-it("expands collaboration when clicking the collapsed unread count", () => {
+it("keeps unread feedback on one inbox link outside collaboration disclosure", () => {
   notificationUnread.current = 3;
   renderWithI18n(<AppSidebar />);
-  fireEvent.click(screen.getByRole("status", { name: "Collaboration notifications 3 unread" }));
-  expect(screen.getByRole("button", { name: "Collapse collaboration navigation" })).toHaveAttribute("aria-expanded", "true");
-  expect(useSidebarPreferences.getState().groups.collaboration).toBe(true);
-  expect(navigationPush).not.toHaveBeenCalled();
+  const inbox = screen.getByRole("link", { name: "Inbox" });
+  expect(within(inbox).getByLabelText("Unread messages")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Collaboration notifications" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Expand collaboration navigation" })).toHaveAttribute("aria-expanded", "false");
 });
 
 it("describes Beta maturity on collaboration disclosure and creation", () => {
@@ -899,48 +905,48 @@ it("reveals collaboration on account routes and resets manual collapse on a new 
   navigation.current = { pathname: "/acme/issues" };
 });
 
-it("keeps collapsed unread feedback live without displaying unknown or zero as unread", () => {
+it("keeps unread feedback live without displaying unknown or zero as unread", () => {
   const view = renderWithI18n(<AppSidebar />);
-  expect(screen.queryByLabelText("Collaboration notifications 3 unread")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Unread messages")).not.toBeInTheDocument();
   notificationUnread.current = 3;
   view.rerender(<AppSidebar />);
-  expect(screen.getByRole("status", { name: "Collaboration notifications 3 unread" })).toHaveTextContent("3");
+  expect(screen.getByLabelText("Unread messages")).toBeInTheDocument();
   notificationUnread.current = 0;
   view.rerender(<AppSidebar />);
-  expect(screen.queryByLabelText("Collaboration notifications 0 unread")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Unread messages")).not.toBeInTheDocument();
 });
 
-it("offers a native notification page link with truthful unread feedback and no popover trigger", async () => {
+it("offers one fresh inbox link independently of collaboration disclosure", async () => {
   const view = renderWithI18n(<AppSidebar />);
-  await userEvent.click(screen.getByRole("button", { name: "Expand collaboration navigation" }));
-  const link = screen.getByRole("link", { name: "Collaboration notifications" });
-  expect(link).toHaveAttribute("href", "/account?view=notifications&filter=unread");
+  const link = screen.getByRole("link", { name: "Inbox" });
+  expect(link).toHaveAttribute("href", "/account?view=inbox&workspace=10000000-0000-4000-8000-000000000001");
   expect(link).not.toHaveAttribute("aria-haspopup");
-  expect(link).not.toHaveTextContent("0");
-  expect(screen.queryByRole("button", { name: "Collaboration notifications" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Expand collaboration navigation" }));
+  expect(screen.getAllByRole("link", { name: "Inbox" })).toHaveLength(1);
+  expect(screen.queryByRole("link", { name: "Collaboration notifications" })).not.toBeInTheDocument();
   notificationUnread.current = 3;
   view.rerender(<AppSidebar />);
-  expect(link).toHaveTextContent("3");
+  expect(within(link).getByLabelText("Unread messages")).toBeInTheDocument();
 });
 
-it("keeps Notifications selected for an archived notification detail without selecting either workbench list", () => {
+it("selects Inbox for an archived collaboration message without selecting workbench lists", () => {
   notificationUnread.current = 3;
-  navigation.current = { pathname: "/account", search: "view=notifications&filter=archived&notification=00000000-0000-4000-8000-000000000002&issue=00000000-0000-4000-8000-000000000001" };
+  navigation.current = { pathname: "/account", search: "view=inbox&source=collaboration&filter=archived&notification=00000000-0000-4000-8000-000000000002&issue=00000000-0000-4000-8000-000000000001" };
   const { container } = renderWithI18n(<AppSidebar navigationWorkspace={null} />);
-  const link = screen.getByRole("link", { name: "Collaboration notifications" });
+  const link = screen.getByRole("link", { name: "Inbox" });
   expect(link).toHaveAttribute("data-active", "true");
-  expect(link).toHaveAttribute("aria-current", "location");
-  expect(link).toHaveAttribute("href", "/account?view=notifications&filter=unread");
+  expect(link).toHaveAttribute("aria-current", "page");
+  expect(link).toHaveAttribute("href", "/account?view=inbox");
+  const expand = screen.queryByRole("button", { name: "Expand collaboration navigation" });
+  if (expand) fireEvent.click(expand);
   expect(container.querySelector('[data-href="/account?view=current"]')).not.toHaveAttribute("data-active");
   expect(container.querySelector('[data-href="/account?view=participating"]')).not.toHaveAttribute("data-active");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse collaboration navigation" }));
-  expect(screen.queryByRole("link", { name: "Collaboration notifications" })).not.toBeInTheDocument();
-  expect(screen.getByRole("status", { name: "Collaboration notifications 3 unread" })).toHaveTextContent("3");
+  expect(within(link).getByLabelText("Unread messages")).toBeInTheDocument();
 });
 
 it.each(["workspace", "account"])("places collaboration between AI Team and Resources & connections in %s scope", (scope) => {
   const workspace: Workspace = {
-    id: "ws-1", name: "Acme", slug: "acme", description: null, context: null,
+    id: "10000000-0000-4000-8000-000000000001", name: "Acme", slug: "acme", description: null, context: null,
     settings: {}, repos: [], issue_prefix: "ACME", avatar_url: null,
     created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
   };
@@ -955,8 +961,8 @@ it.each(["workspace", "account"])("places collaboration between AI Team and Reso
   expect(collaboration.compareDocumentPosition(resources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const links = Array.from(container.querySelectorAll("[data-href]"), (link) => link.getAttribute("data-href"));
   const collaborationIndex = links.indexOf("/account?view=current");
-  expect(links.slice(collaborationIndex, collaborationIndex + 3)).toEqual([
-    "/account?view=current", "/account?view=participating", "/account?view=notifications&filter=unread",
+  expect(links.slice(collaborationIndex, collaborationIndex + 2)).toEqual([
+    "/account?view=current", "/account?view=participating",
   ]);
   expect(screen.getByRole("navigation", { name: "Application navigation" })).toBeInTheDocument();
 });
@@ -976,7 +982,7 @@ it("keeps account navigation usable without a workspace or workspace providers",
   expect(screen.getByRole("button", { name: "AI Chat" })).toHaveAccessibleDescription("Choose a workspace to start AI Chat");
   expect(screen.queryByRole("link", { name: "AI Chat" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Search..." })).not.toBeInTheDocument();
-  expect(queryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+  expect(queryLog.every((key) => key === "workspaces" || key === "invitations" || key === "inbox-entry")).toBe(true);
   expect(eventCallbacks.size).toBe(0);
   expect(screen.getByRole("button", { name: "Alex" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -991,12 +997,14 @@ it("refreshes only collaboration notifications from the workspace sidebar withou
   renderWithI18n(<AppSidebar />);
   expect([...eventCallbacks.keys()]).toEqual(["collaboration:workbench_changed", "reconnect"]);
   eventCallbacks.get("collaboration:workbench_changed")!();
-  expect(invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ["collaboration", "notifications"] }, { cancelRefetch: false });
+  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["collaboration", "notifications"] }, { cancelRefetch: false });
+  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["inbox-entry", "test", "user-1"] }, { cancelRefetch: false });
+  expect(invalidateQueries).toHaveBeenCalledTimes(2);
 });
 
 describe("collaboration creation workspace", () => {
   const workspace: Workspace = {
-    id: "ws-2", name: "Other workspace", slug: "other", description: null, context: null,
+    id: "10000000-0000-4000-8000-000000000002", name: "Other workspace", slug: "other", description: null, context: null,
     settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
     created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
   };
@@ -1013,7 +1021,7 @@ describe("collaboration creation workspace", () => {
   it("follows a changed sidebar workspace while staying in account scope", () => {
     navigation.current = { pathname: "/account", search: "view=participating" };
     const view = renderWithI18n(<AppSidebar navigationWorkspace={workspace} />);
-    const selected = { ...workspace, id: "ws-3", name: "Selected workspace", slug: "selected" };
+    const selected = { ...workspace, id: "10000000-0000-4000-8000-000000000003", name: "Selected workspace", slug: "selected" };
     view.rerender(<AppSidebar navigationWorkspace={selected} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Start collaboration" }));
@@ -1026,7 +1034,7 @@ describe("collaboration creation workspace", () => {
     const chord = { key: "j", shiftKey: true, ...(getShortcutPlatform() === "macos" ? { metaKey: true } : { ctrlKey: true }) };
     useShortcutStore.getState().setShortcut("openSearch", createShortcutChord("J", { primary: true, shift: true }));
     try {
-      navigation.current = { pathname: "/account", search: "view=notifications" };
+      navigation.current = { pathname: "/account", search: "view=inbox&source=collaboration" };
       const view = renderWithI18n(<AppSidebar navigationWorkspace={workspace} />);
       expect(screen.getByRole("button", { name: "Search..." })).toHaveAccessibleDescription("Switch to Other workspace and search");
       fireEvent.keyDown(document, { ...chord, repeat: true });
@@ -1039,7 +1047,7 @@ describe("collaboration creation workspace", () => {
       fireEvent.keyDown(document, chord);
       expect(navigationPush).toHaveBeenCalledExactlyOnceWith("/other/issues?openSearch=true");
       navigationPush.mockClear();
-      const selected = { ...workspace, id: "ws-3", name: "Selected workspace", slug: "selected" };
+      const selected = { ...workspace, id: "10000000-0000-4000-8000-000000000003", name: "Selected workspace", slug: "selected" };
       view.rerender(<AppSidebar navigationWorkspace={selected} />);
       fireEvent.keyDown(document, chord);
       expect(navigationPush).toHaveBeenCalledExactlyOnceWith("/selected/issues?openSearch=true");
@@ -1201,10 +1209,10 @@ describe("mobile sheet dismissal", () => {
   });
 
   it("dismisses on notification filter and selection changes", () => {
-    navigation.current = { pathname: "/account", search: "view=notifications&filter=unread" };
+    navigation.current = { pathname: "/account", search: "view=inbox&source=collaboration&filter=unread" };
     const { rerender } = render(<AppSidebar navigationWorkspace={null} />);
     sidebarState.setOpenMobile.mockClear();
-    navigation.current = { pathname: "/account", search: "view=notifications&filter=all" };
+    navigation.current = { pathname: "/account", search: "view=inbox&source=collaboration&filter=all" };
     rerender(<AppSidebar navigationWorkspace={null} />);
     expect(sidebarState.setOpenMobile).toHaveBeenCalledExactlyOnceWith(false);
     sidebarState.setOpenMobile.mockClear();
@@ -1236,14 +1244,14 @@ describe("workspace-switcher unread dot", () => {
   const dot = (container: HTMLElement) => container.querySelector("span.bg-brand.ring-sidebar");
 
   it("shows a dot when another workspace has unread inbox items", () => {
-    summary.current = [{ workspace_id: "ws-2", count: 3 }];
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 3 }];
     const { container } = render(<AppSidebar />);
     expect(dot(container)).not.toBeNull();
   });
 
   it("does not show a dot when only the active workspace has unread", () => {
-    // Active workspace is ws-1 (see useCurrentWorkspace mock).
-    summary.current = [{ workspace_id: "ws-1", count: 3 }];
+    // Active workspace is 10000000-0000-4000-8000-000000000001 (see useCurrentWorkspace mock).
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000001", count: 3 }];
     const { container } = render(<AppSidebar />);
     expect(dot(container)).toBeNull();
   });
@@ -1258,10 +1266,10 @@ describe("workspace-switcher unread dot", () => {
 describe("workspace-switcher dropdown per-workspace dot", () => {
   beforeEach(() => {
     summary.current = [];
-    // Active workspace is ws-1 (see useCurrentWorkspace mock); "Other" is ws-2.
+    // Active workspace is 10000000-0000-4000-8000-000000000001 (see useCurrentWorkspace mock); "Other" is 10000000-0000-4000-8000-000000000002.
     workspaces.current = [
-      { id: "ws-1", name: "Active WS", slug: "active", avatar_url: null },
-      { id: "ws-2", name: "Other WS", slug: "other", avatar_url: null },
+      { id: "10000000-0000-4000-8000-000000000001", name: "Active WS", slug: "active", avatar_url: null },
+      { id: "10000000-0000-4000-8000-000000000002", name: "Other WS", slug: "other", avatar_url: null },
     ];
   });
 
@@ -1270,7 +1278,7 @@ describe("workspace-switcher dropdown per-workspace dot", () => {
     container.querySelectorAll("span.bg-brand:not(.ring-sidebar)");
 
   it("dots the specific other workspace that has unread", () => {
-    summary.current = [{ workspace_id: "ws-2", count: 3 }];
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 3 }];
     const { container } = render(<AppSidebar />);
     // Exactly one row dot, sitting right after the "Other WS" name; the active
     // row shows the check, not a dot.
@@ -1280,13 +1288,13 @@ describe("workspace-switcher dropdown per-workspace dot", () => {
   });
 
   it("does not dot a workspace whose unread count is zero", () => {
-    summary.current = [{ workspace_id: "ws-2", count: 0 }];
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 0 }];
     const { container } = render(<AppSidebar />);
     expect(rowDots(container)).toHaveLength(0);
   });
 
   it("never dots the active workspace even when it has unread", () => {
-    summary.current = [{ workspace_id: "ws-1", count: 5 }];
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000001", count: 5 }];
     const { container } = render(<AppSidebar />);
     expect(rowDots(container)).toHaveLength(0);
   });
@@ -1312,12 +1320,11 @@ describe("start-work navigation — AI Chat", () => {
     inboxItems.current = [{ id: "inbox-1", read: false }];
     chatSessions.current = [{ id: "chat-1", unread_count: 2 }];
     const { container } = render(<AppSidebar />);
-    const inboxBadge = container
-      .querySelector<HTMLElement>('[data-href="/acme/inbox"]')
-      ?.querySelector("number-flow-react") as (HTMLElement & { animated?: boolean }) | null;
+    const inbox = screen.getByRole("link", { name: "Inbox" });
     const currentChatBadge = chatBadge(container) as (HTMLElement & { animated?: boolean }) | null;
 
-    expect(inboxBadge?.animated).toBe(false);
+    expect(within(inbox).getByLabelText("Unread messages")).toBeInTheDocument();
+    expect(inbox.querySelector("number-flow-react")).toBeNull();
     expect(currentChatBadge?.animated).toBe(false);
   });
 
@@ -1444,10 +1451,10 @@ describe("nav structure", () => {
     const { container } = render(<AppSidebar />);
     fireEvent.click(screen.getByRole("button", { name: "Expand collaboration navigation" }));
     expect(navHrefs(container)).toEqual([
+      "/account?view=inbox&workspace=10000000-0000-4000-8000-000000000001",
       // workspace actions
       "/acme/chat",
       // personal
-      "/acme/inbox",
       "/acme/my-issues",
       // Work
       "/acme/issues",
@@ -1459,7 +1466,6 @@ describe("nav structure", () => {
       // account collaboration
       "/account?view=current",
       "/account?view=participating",
-      "/account?view=notifications&filter=unread",
       // Resources & connections
       "/acme/skills",
       "/acme/mcp",
@@ -1652,9 +1658,8 @@ describe("simple navigation presentation", () => {
     expect(screen.getByRole("link", {name:"My Issues"})).toBeInTheDocument();
     expect(screen.queryByRole("link", {name:"Workspace issues"})).not.toBeInTheDocument();
     const inbox = screen.getByRole("link", {name:/^Inbox/});
-    const notifications = screen.getByRole("link", {name:"Collaboration notifications"});
-    expect(inbox.compareDocumentPosition(notifications) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(notifications.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Inbox" })).toHaveLength(1);
+    expect(inbox.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", {name:"More"})).toHaveAttribute("aria-current","location");
     expect(navigationPush).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Alex" }));
@@ -1680,7 +1685,7 @@ describe("simple navigation presentation", () => {
 
   it.each([false, true])("keeps simple account discovery and editing free of workspace requests (preview: %s)", async (preview) => {
     const workspace: Workspace = {
-      id: "ws-2", name: "Other workspace", slug: "other", description: null, context: null,
+      id: "10000000-0000-4000-8000-000000000002", name: "Other workspace", slug: "other", description: null, context: null,
       settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
       created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
     };
@@ -1693,9 +1698,9 @@ describe("simple navigation presentation", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Simple" }));
     await userEvent.keyboard("{Escape}{Escape}");
     const more = screen.getByRole("button", { name: "More" });
-    const notifications = screen.getByRole("link", { name: "Collaboration notifications" });
-    expect(notifications.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    if (preview) expect(screen.getByRole("link", { name: "Inbox" }).compareDocumentPosition(notifications) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Inbox" });
+    expect(inbox.compareDocumentPosition(screen.getByText("Favorites")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Inbox" })).toHaveLength(1);
     fireEvent.click(more);
     await screen.findByRole("textbox", { name: "Search features" });
     expect(screen.getByRole("link", { name: "Participating" })).toHaveAttribute("aria-current", "page");
@@ -1709,7 +1714,7 @@ describe("simple navigation presentation", () => {
     const dialog = await screen.findByRole("dialog", { name: "Customize navigation" });
     expect(within(dialog).getByRole("checkbox", { name: /^My Issues/ })).toHaveAttribute("aria-disabled", "true");
     expect(within(dialog).getByRole("checkbox", { name: /^Collaboration$/ })).toBeChecked();
-    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations" || key === "inbox-entry")).toBe(true);
     expect(getCurrentWsId()).toBeNull();
     expect(getCurrentSlug()).toBeNull();
     expect(navigationPush).not.toHaveBeenCalled();
@@ -1841,7 +1846,7 @@ describe("account-menu navigation preferences", () => {
     const dialog = await screen.findByRole("dialog", { name: "Personal settings profile" });
     await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations")).toBe(true);
+    expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations" || key === "inbox-entry")).toBe(true);
     expect(getCurrentWsId()).toBeNull();
     expect(navigationPush).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Close personal settings" }));

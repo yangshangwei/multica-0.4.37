@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
 
 import type { TaskMessagePayload } from "../types/events";
 import type { ChatSession } from "../types/chat";
 import {
   countUnreadChatSessions,
   isTaskMessageTaskId,
+  isTaskMessageTimelineHeld,
+  chatKeys,
   mergeTaskMessagesBySeq,
   sortChatSessions,
   taskMessagesOptions,
@@ -20,6 +23,14 @@ const msg = (seq: number): TaskMessagePayload => ({
 });
 
 describe("taskMessagesOptions", () => {
+  it("recognizes a workspace-scoped held transcript without creating an unscoped cache", () => {
+    const client = new QueryClient();
+    client.setQueryData(chatKeys.taskMessages("task-1", "workspace-1"), [msg(1)]);
+    expect(isTaskMessageTimelineHeld(client, "task-1")).toBe(true);
+    expect(isTaskMessageTimelineHeld(client, "task-2")).toBe(false);
+    expect(client.getQueryData(chatKeys.taskMessages("task-1"))).toBeUndefined();
+    client.clear();
+  });
   it("fetches task messages for persisted UUID task ids", () => {
     const taskId = "4a2e8d1c-7f9b-4e2a-9c1d-123456789abc";
 

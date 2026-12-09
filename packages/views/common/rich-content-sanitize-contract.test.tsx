@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 /**
  * Cross-surface sanitize contract (MUL-4922).
  *

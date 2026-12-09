@@ -64,8 +64,9 @@ export function clearCollaborationAccess(client: QueryClient, scope: Collaborati
   current.denialError = denied();
   state(client, scope, null).epoch += 1;
   clearCollaborationDrafts(undefined, { ...scope, issueId });
-  const predicate = (entry: { queryKey: QueryKey }) => ownedKey(entry.queryKey, scope) &&
-    (entry.queryKey[3] !== "issue" || entry.queryKey[4] === issueId.toLowerCase());
+  const predicate = (entry: { queryKey: QueryKey }) => (ownedKey(entry.queryKey, scope) &&
+    (entry.queryKey[3] !== "issue" || entry.queryKey[4] === issueId.toLowerCase())) ||
+    entry.queryKey[0] === "inbox-entry" && entry.queryKey[1] === scope.apiScope && entry.queryKey[2] === scope.userId;
   void client.cancelQueries({ predicate }, { revert: false });
   for (const query of client.getQueryCache().findAll({ predicate })) {
     query.setData(undefined, { manual: true, updatedAt: 0 });
@@ -132,7 +133,8 @@ export async function protectCollaborationRead<T>(
 /** Session changes remove both cached data and retained mutation variables. */
 export function retainCollaborationScope(client: QueryClient, scope: CollaborationScope): void {
   retainCollaborationDraftScope(scope);
-  const stale = (key: QueryKey | undefined) => key?.[0] === "collaboration" && !ownedKey(key, scope);
+  const stale = (key: QueryKey | undefined) => key?.[0] === "collaboration" && !ownedKey(key, scope) ||
+    key?.[0] === "inbox-entry" && (key[1] !== scope.apiScope || key[2] !== scope.userId);
   const predicate = (entry: { queryKey: QueryKey }) => stale(entry.queryKey);
   void client.cancelQueries({ predicate }, { revert: false });
   client.removeQueries({ predicate });

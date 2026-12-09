@@ -193,7 +193,7 @@ describe("useUpdateIssue — canonical detail reads during an optimistic status 
       act(() => { result.current.mutation.mutate({ id: issueId, status: "in_progress" }); });
       expect(qc.getQueryData<Issue>(detailKey)?.status).toBe("in_progress");
       await waitFor(() => expect(updateIssue).toHaveBeenCalledTimes(1));
-      expect(updateIssue).toHaveBeenCalledWith(issueId, { status: "in_progress" });
+      expect(updateIssue).toHaveBeenCalledWith(issueId, { status: "in_progress" }, { workspaceId: WS_ID });
       await waitFor(() => expect(result.current.reader.data?.status).toBe("in_progress"));
       expect(serverIssue.status).toBe("todo");
       record("first PUT held with optimistic status");
@@ -416,7 +416,7 @@ describe("useCreateCommentSubIssue", () => {
       mode: "manual",
       capture_token: "sha256:capture",
       issue: { title: "Child" },
-    });
+    }, { workspaceId: WS_ID });
     expect(
       qc.getQueryData<ListIssuesCache>(listKey)?.byStatus.todo?.issues,
     ).toContainEqual(child);
@@ -532,7 +532,7 @@ describe("useUpdateIssue — optimistic move keeps every bucketed board in sync"
 
     expect(updateIssue).toHaveBeenCalledWith("issue-1", {
       title: "Renamed",
-    });
+    }, { workspaceId: WS_ID });
   });
 
   it("forwards an observed field token unchanged and rolls back a refused optimistic field", async () => {
@@ -546,7 +546,7 @@ describe("useUpdateIssue — optimistic move keeps every bucketed board in sync"
     await waitFor(() => expect(updateIssue).toHaveBeenCalledWith("issue-1", {
       priority: "high",
       expected_revision: 5,
-    }));
+    }, { workspaceId: WS_ID }));
     expect(qc.getQueryData<Issue>(detailKey)).toMatchObject({ priority: "high", revision: 6 });
     expect(qc.getQueryData(detailKey)).not.toHaveProperty("expected_revision");
 
@@ -560,7 +560,7 @@ describe("useUpdateIssue — optimistic move keeps every bucketed board in sync"
     await act(async () => {
       await result.current.mutateAsync({ id: "issue-1", priority: "high", expected_revision: 6 });
     });
-    expect(updateIssue).toHaveBeenLastCalledWith("issue-1", { priority: "high", expected_revision: 6 });
+    expect(updateIssue).toHaveBeenLastCalledWith("issue-1", { priority: "high", expected_revision: 6 }, { workspaceId: WS_ID });
     expect(qc.getQueryData<Issue>(detailKey)).toMatchObject({ priority: "high", revision: 7 });
     expect(qc.getQueryData(detailKey)).not.toHaveProperty("expected_revision");
   });
@@ -689,7 +689,7 @@ describe("useUpdateIssue — optimistic move keeps every bucketed board in sync"
       status: "in_progress",
       before_id: "issue-0",
       after_id: "issue-2",
-    });
+    }, { workspaceId: WS_ID });
     expect(updateIssue).not.toHaveBeenCalled();
     expect(
       qc
@@ -1036,7 +1036,7 @@ describe("useBatchUpdateIssues — optimistic patch covers filtered boards too",
       expect(batchUpdateIssues).toHaveBeenCalledWith(["issue-1"], {
         description: "local edit",
         description_base: "base with marker",
-      });
+      }, undefined, { workspaceId: WS_ID });
     });
     expect(qc.getQueryData<Issue>(detailKey)?.description).toBe(
       "base with marker",
@@ -1076,7 +1076,7 @@ describe("useBatchUpdateIssues — optimistic patch covers filtered boards too",
     const updates = { status: "in_progress" as const, project_change_reason: "Scope correction", expected_revision: 6 };
     let pending!: Promise<unknown>;
     act(() => { pending = result.current.mutateAsync({ ids: ["issue-1"], updates, completion_bindings: [binding] }); });
-    await waitFor(() => expect(batchUpdateIssues).toHaveBeenCalledWith(["issue-1"], updates, { completion_bindings: [binding] }));
+    await waitFor(() => expect(batchUpdateIssues).toHaveBeenCalledWith(["issue-1"], updates, { completion_bindings: [binding] }, { workspaceId: WS_ID }));
     const cached = qc.getQueryData<Issue>(detailKey);
     expect(cached?.status).toBe("in_progress");
     for (const control of ["completion", "completion_bindings", "project_change_reason", "expected_revision"]) expect(cached).not.toHaveProperty(control);
@@ -1190,7 +1190,7 @@ describe("comment mutations — owner revision and last activity", () => {
     qc.setQueryData<Issue>(detailKey, issue);
     qc.setQueryData<ListIssuesCache>(lastActivityKey, board);
     qc.setQueryData<ListIssuesCache>(positionKey, board);
-    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(issueId), [
+    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(issueId, WS_ID), [
       {
         type: "comment",
         id: "comment-1",
@@ -1296,11 +1296,11 @@ describe("useResolveComment", () => {
       makeComment("root2", null, null),
       makeComment("a2", "root2", "2026-01-01T00:05:00Z"),
     ];
-    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID), entries);
+    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID, WS_ID), entries);
   }
 
   function resolvedIds(qc: QueryClient): string[] {
-    const cache = qc.getQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID)) ?? [];
+    const cache = qc.getQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID, WS_ID)) ?? [];
     return cache.filter((e) => e.resolved_at).map((e) => e.id).sort();
   }
 
@@ -1351,7 +1351,7 @@ describe("useResolveComment", () => {
 
   it("unresolve only clears its own row, never siblings", async () => {
     // Legacy state: two resolved comments coexist in one thread.
-    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID), [
+    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID, WS_ID), [
       makeComment("root1", null, null),
       makeComment("a1", "root1", "2026-01-01T00:01:00Z"),
       makeComment("b1", "root1", "2026-01-01T00:02:00Z"),
@@ -1414,7 +1414,7 @@ describe("useCreateComment — sibling caches under a shared key prefix", () => 
   });
 
   it("appends the created comment even when non-row table caches are loaded", async () => {
-    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID), []);
+    qc.setQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID, WS_ID), []);
     // Grouped rows are an infinite cache and facets a plain object — both live
     // under the `table-query` prefix next to the row pages, and neither has a
     // `rows` array.
@@ -1438,7 +1438,7 @@ describe("useCreateComment — sibling caches under a shared key prefix", () => 
     });
 
     expect(
-      qc.getQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID))?.map((e) => e.id),
+      qc.getQueryData<TimelineEntry[]>(issueKeys.timeline(ISSUE_ID, WS_ID))?.map((e) => e.id),
     ).toEqual(["comment-1"]);
   });
 });

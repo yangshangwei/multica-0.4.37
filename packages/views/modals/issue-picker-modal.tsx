@@ -4,6 +4,7 @@ import { issueStatusCategory } from "@multica/core/issues";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useInfiniteQuery, type InfiniteData, type QueryKey, type UseInfiniteQueryOptions } from "@tanstack/react-query";
 import type { Issue } from "@multica/core/types";
+import { useWorkspaceId } from "@multica/core/hooks";
 import { api } from "@multica/core/api";
 import {
   Command,
@@ -52,6 +53,7 @@ export function IssuePickerModal({
   onSelect,
 }: IssuePickerModalProps) {
   const { t } = useT("modals");
+  const workspaceId = useWorkspaceId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Issue[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -76,7 +78,7 @@ export function IssuePickerModal({
       if (debounceRef.current) clearTimeout(debounceRef.current);
       abortRef.current?.abort();
     };
-  }, [open]);
+  }, [open, workspaceId]);
 
   const search = useCallback(
     (q: string) => {
@@ -99,6 +101,7 @@ export function IssuePickerModal({
             limit: 20,
             include_closed: true,
             signal: controller.signal,
+            workspaceId,
           });
           if (!controller.signal.aborted) {
             setResults(res.issues);
@@ -111,7 +114,7 @@ export function IssuePickerModal({
         }
       }, 300);
     },
-    [],
+    [workspaceId],
   );
 
   const filteredResults = results.filter(

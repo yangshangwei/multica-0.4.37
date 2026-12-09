@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
@@ -436,7 +437,7 @@ describe("Attachment — image dispatch", () => {
     await waitFor(() => {
       expect(document.querySelector("img")?.getAttribute("src")).toBe(signed);
     });
-    expect(getAttachmentMock).toHaveBeenCalledWith(id);
+    expect(getAttachmentMock).toHaveBeenCalledWith(id, { workspaceId: undefined });
   });
 
   it("re-signs the inline media URL through getAttachment on token-mode clients (MUL-3254)", async () => {
@@ -474,7 +475,7 @@ describe("Attachment — image dispatch", () => {
     await waitFor(() => {
       expect(document.querySelector("img")?.getAttribute("src")).toBe(signed);
     });
-    expect(getAttachmentMock).toHaveBeenCalledWith(id);
+    expect(getAttachmentMock).toHaveBeenCalledWith(id, { workspaceId: undefined });
   });
 
   it("re-signs URL-only inline media when no resolver record is available (MUL-3254)", async () => {
@@ -504,7 +505,7 @@ describe("Attachment — image dispatch", () => {
     await waitFor(() => {
       expect(document.querySelector("img")?.getAttribute("src")).toBe(signed);
     });
-    expect(getAttachmentMock).toHaveBeenCalledWith(id);
+    expect(getAttachmentMock).toHaveBeenCalledWith(id, { workspaceId: undefined });
   });
 
   it("falls back to an authenticated byte fetch when the deployment has no signed URL (MUL-5445)", async () => {
@@ -545,7 +546,7 @@ describe("Attachment — image dispatch", () => {
     await waitFor(() => {
       expect(document.querySelector("img")?.getAttribute("src")).toBe(OBJECT_URL);
     });
-    expect(getAttachmentBlobMock).toHaveBeenCalledWith(id);
+    expect(getAttachmentBlobMock).toHaveBeenCalledWith(id, { workspaceId: undefined });
     expect(createObjectURLMock).toHaveBeenCalledWith(blob);
 
     // The bytes are released once nothing renders them.
@@ -633,7 +634,7 @@ describe("Attachment — image dispatch", () => {
       />,
     );
 
-    await waitFor(() => expect(getAttachmentMock).toHaveBeenCalledWith(id));
+    await waitFor(() => expect(getAttachmentMock).toHaveBeenCalledWith(id, { workspaceId: undefined }));
     expect(getAttachmentBlobMock).not.toHaveBeenCalled();
   });
 

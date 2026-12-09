@@ -91,6 +91,40 @@ it("ignores late socket callbacks after reconnect and explicit disconnect", () =
   expect(received).not.toHaveBeenCalled();
 });
 
+it("keeps explicit workspace subscriptions on the account connection and restores only the selected workspace", () => {
+  vi.useFakeTimers();
+  const client = setup();
+  const first = client.subscribeScope("workspace", "workspace-a");
+  const duplicate = client.subscribeScope("workspace", "workspace-a");
+  client.connect();
+  const socket = Socket.sockets[0]!;
+  socket.onopen?.();
+  socket.message("auth_ack");
+  expect(new URL(socket.url).searchParams.get("scope")).toBe("account");
+  expect(socket.send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+    { type: "auth", payload: { token: "private-token" } },
+    { type: "subscribe", payload: { scope: "workspace", id: "workspace-a" } },
+  ]);
+  first();
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  duplicate();
+  client.subscribeScope("workspace", "workspace-b");
+  expect(socket.send.mock.calls.slice(2).map(([frame]) => JSON.parse(frame))).toEqual([
+    { type: "unsubscribe", payload: { scope: "workspace", id: "workspace-a" } },
+    { type: "subscribe", payload: { scope: "workspace", id: "workspace-b" } },
+  ]);
+  socket.onclose?.();
+  vi.advanceTimersByTime(1200);
+  const replacement = Socket.sockets[1]!;
+  replacement.onopen?.();
+  replacement.message("auth_ack");
+  expect(new URL(replacement.url).searchParams.get("scope")).toBe("account");
+  expect(replacement.send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+    { type: "auth", payload: { token: "private-token" } },
+    { type: "subscribe", payload: { scope: "workspace", id: "workspace-b" } },
+  ]);
+});
+
 it("does not log malformed protected frames", () => {
   vi.stubGlobal("WebSocket", Socket);
   const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };

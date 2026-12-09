@@ -3,7 +3,7 @@ import { authenticateCollaborationEditor } from "./fixtures/collaboration-editin
 import { revealCollaborationDisclosure } from "./fixtures/collaboration-disclosures";
 import { attachRecordedChild, detachRecordedChild,  recordedAccountPath,
   removeRecordViewer, seedCollaborationRecordJourney } from "./fixtures/collaboration-records";
-import { openCollaborationNotifications, notificationList, notificationPath } from "./fixtures/collaboration-notifications";
+import { collaborationMessagesTab, expectNotificationWindowPath, openCollaborationNotifications, notificationList, notificationPath } from "./fixtures/collaboration-notifications";
 
 test("Web preserves ordinary child references and sends retained run links to the human task", async ({ page, browser }, testInfo) => {
   test.setTimeout(180_000);
@@ -93,7 +93,12 @@ test("Web preserves ordinary child references and sends retained run links to th
     const selectedUrl = new URL(href, outside.url());
     expect(selectedUrl.pathname + selectedUrl.search + selectedUrl.hash).toBe(notificationPath("all", notificationId, fixture.issue.id, `#run-${fixture.runId}`));
     await notificationLink.click();
-    await expect(outside).toHaveURL(selectedUrl.href);
+    await expectNotificationWindowPath(async () => {
+      const url = new URL(outside.url());
+      return url.pathname + url.search + url.hash;
+    }, "all", notificationId, fixture.issue.id, `#run-${fixture.runId}`);
+    await expect(outside.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(collaborationMessagesTab(outside)).toHaveAttribute("aria-selected", "true");
     await expect(notification).toHaveAttribute("data-selected", "true");
     await expect(notificationsList).toBeVisible();
     await expect(outside.locator('[data-slot="popover-content"]').filter({ has: outside.getByText("Notifications", { exact: true }) })).toHaveCount(0);

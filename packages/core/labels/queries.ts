@@ -16,7 +16,7 @@ export const labelKeys = {
 };
 
 export function labelListOptions(wsId: string, resourceType: LabelResourceType = "issue") {
-  const queryFn = withQueryAccessBoundary(() => api.listLabels(resourceType));
+  const queryFn = withQueryAccessBoundary(() => api.listLabels(resourceType, { workspaceId: wsId }));
   return queryOptions({
     queryKey: labelKeys.list(wsId, resourceType),
     queryFn,
@@ -40,7 +40,7 @@ export function resourceLabelsOptions(
 export function issueLabelsOptions(wsId: string, issueId: string) {
   return queryOptions({
     queryKey: labelKeys.byIssue(wsId, issueId),
-    queryFn: () => api.listLabelsForIssue(issueId),
+    queryFn: () => api.listLabelsForIssue(issueId, { workspaceId: wsId }),
     select: (data) => data.labels,
     enabled: Boolean(issueId),
   });

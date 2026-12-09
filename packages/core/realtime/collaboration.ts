@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { collaborationAccessEpoch, collaborationIssueAccessDenied, collaborationKeys, clearCollaborationAccess, clearCollaborationProjection, isCollaborationScopeCurrent, type CollaborationScope } from "../collaboration/access";
-import { collaborationIssueOptions } from "../collaboration/queries";
+import { collaborationIssueRecoveryOptions } from "../collaboration/queries";
 import { invalidateCollaborationSourceViews, isCollaborationInvalidation } from "../collaboration/invalidation";
 import { nonnegativeVersion } from "../collaboration/version";
 import { invalidatePersonalWorkQueries } from "../collaboration/personal-work";
@@ -44,6 +44,7 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
   };
   const refreshAccount = () => {
     if (!current()) return;
+    void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
     invalidatePersonalWorkQueries(client, scope);
     invalidateCollaborationSourceViews(client, scope);
     void client.invalidateQueries({ predicate: (query) => {
@@ -51,25 +52,30 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
       return key[0] === "collaboration" && key[1] === scope.apiScope && key[2] === scope.userId && key[3] !== "issue";
     } });
   };
+  const refreshSourceViews = (id: string) => {
+    invalidatePersonalWorkQueries(client, scope);
+    invalidateCollaborationSourceViews(client, scope, id);
+  };
   const refreshIssue = (id: string) => {
     if (current()) {
-      invalidatePersonalWorkQueries(client, scope);
-      invalidateCollaborationSourceViews(client, scope, id);
+      refreshSourceViews(id);
       void client.invalidateQueries({ queryKey: collaborationKeys.issue(scope, id) });
     }
   };
-  const recoverAccess = (id: string, sourceOnly = false) => {
+  const recoverAccess = (id: string, sourceOnly = false, alreadyCleared = false) => {
     if (!current()) return;
     if (sourceOnly) clearCollaborationProjection(client, scope, id);
-    else clearCollaborationAccess(client, scope, id);
+    else if (!alreadyCleared) clearCollaborationAccess(client, scope, id);
     const epoch = collaborationAccessEpoch(client, scope, id);
-    void client.fetchQuery(collaborationIssueOptions(client, scope, id)).then(() => {
+    const recoveryOptions = collaborationIssueRecoveryOptions(client, scope, id);
+    void client.fetchQuery(recoveryOptions).then(() => {
       if (!current() || collaborationAccessEpoch(client, scope, id) !== epoch) return;
-      refreshIssue(id);
+      refreshSourceViews(id);
       refreshAccount();
     }).catch(() => { /* The protected read owns denial; ordinary failures stay unavailable. */ });
     refreshAccount();
   };
+  let binding = true;
   const unsubscribe = [
     transport.subscribe("collaboration:changed", (payload) => {
       if (!current()) return;
@@ -85,8 +91,8 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
       if (!current()) return;
       const parsed = accessSchema.safeParse(payload);
       if (parsed.success && fresh(parsed.data.issue_id, "event_seq" in parsed.data ? parsed.data.event_seq : undefined)) {
-        if (parsed.data.issue_id === selected) subscriptionDenied = true;
-        recoverAccess(parsed.data.issue_id);
+        if (!collaborationIssueAccessDenied(client, scope, parsed.data.issue_id)) recoverAccess(parsed.data.issue_id);
+        else refreshAccount();
       }
     }),
     transport.subscribe("collaboration:source_access_changed", (payload) => {
@@ -124,20 +130,26 @@ export function bindCollaborationRealtime(client: QueryClient, scope: Collaborat
       const parsed = subscriptionSchema.safeParse(payload);
       if (parsed.success && parsed.data.id === selected) {
         subscriptionDenied = false;
-        refreshIssue(parsed.data.id);
+        if (collaborationIssueAccessDenied(client, scope, parsed.data.id)) recoverAccess(parsed.data.id, false, true);
+        else refreshIssue(parsed.data.id);
       }
     }),
     transport.onAuthenticated(() => {
-      if (!current()) return;
+      if (binding || !current()) return;
       invalidateCollaborationSourceViews(client, scope);
       // Explicit cancellation covers a first GET with no cached data as well as
       // background refetches. It does not fence or cancel a pending POST.
       void client.cancelQueries({ queryKey: collaborationKeys.scope(scope) }, { revert: false }).then(() => {
-        if (current()) void client.invalidateQueries({ queryKey: collaborationKeys.scope(scope) });
+        if (!current()) return;
+        if (selected && collaborationIssueAccessDenied(client, scope, selected)) recoverAccess(selected, false, true);
+        else void client.invalidateQueries({ queryKey: collaborationKeys.scope(scope) });
       });
     }),
   ];
-  if (selected) unsubscribe.push(transport.subscribeScope("issue", selected));
+  binding = false;
+  if (selected && !collaborationIssueAccessDenied(client, scope, selected)) {
+    unsubscribe.push(transport.subscribeScope("issue", selected));
+  }
   return () => { active = false; for (const dispose of unsubscribe) dispose(); };
 }
 

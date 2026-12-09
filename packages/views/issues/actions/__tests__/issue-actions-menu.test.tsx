@@ -16,6 +16,7 @@ const TEST_RESOURCES = { en: { common: enCommon, issues: enIssues, collaboration
 
 vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1",
 }));
 
 const mockOpenModal = vi.fn();
@@ -383,7 +384,7 @@ describe("IssueActionsDropdown", () => {
 
     fireEvent.click(screen.getByTestId("trigger"));
     await waitFor(() => {
-      expect(listTasksByIssueMock).toHaveBeenCalledWith("issue-1");
+      expect(listTasksByIssueMock).toHaveBeenCalledWith("issue-1", { workspaceId: "ws-1" });
     });
     fireEvent.click(await screen.findByText("Copy local workdir path"));
 

@@ -35,6 +35,25 @@ function item(overrides: Partial<InboxItem>): InboxItem {
 afterEach(() => vi.useRealTimers());
 
 describe("deduplicateInboxItems", () => {
+  it("keeps the newest representative and fallback comment at database microsecond precision", () => {
+    const merged = deduplicateInboxItems([
+      item({ id: "z-older", created_at: "2026-06-15T08:00:00.123001Z", details: { comment_id: "wrong" } }),
+      item({ id: "a-newer", created_at: "2026-06-15T08:00:00.123002Z", details: { comment_id: "correct" } }),
+      item({ id: "a-representative", type: "status_changed", read: true, created_at: "2026-06-15T08:00:00.123003Z", details: null }),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ id: "a-representative", read: true, details: { comment_id: "correct" } });
+  });
+
+  it("uses the descending ID to break exact representative and comment ties", () => {
+    const merged = deduplicateInboxItems([
+      item({ id: "a", details: { comment_id: "older" } }),
+      item({ id: "b", details: { comment_id: "newest" } }),
+      item({ id: "c", type: "status_changed", details: null, read: true }),
+    ]);
+    expect(merged[0]).toMatchObject({ id: "c", read: true, details: { comment_id: "newest" } });
+  });
+
   it("keeps the newest issue row while preserving an older comment anchor", () => {
     const merged = deduplicateInboxItems([
       item({

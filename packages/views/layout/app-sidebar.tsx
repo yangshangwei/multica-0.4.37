@@ -25,7 +25,6 @@ import { Layers,
   SquarePen,
   MessageSquare,
   UsersRound,
-  Bell,
   Inbox,
   RefreshCw,
   MoreHorizontal,
@@ -71,10 +70,11 @@ import {
   issueViewContainerKey,
   useActiveIssueViewStore,
 } from "@multica/core/issue-views/active-view-store";
-import { useCurrentWorkspace, useWorkspacePaths, paths, accountPath, parseAccountPath } from "@multica/core/paths";
+import { useCurrentWorkspace, useWorkspacePaths, paths, accountPath, inboxPath, parseAccountPath } from "@multica/core/paths";
 import { workspaceListOptions, myInvitationListOptions, workspaceKeys } from "@multica/core/workspace/queries";
-import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
-import { inboxKeys, deduplicateInboxItems, inboxUnreadSummaryOptions, hasOtherWorkspaceUnread, unreadWorkspaceIds } from "@multica/core/inbox/queries";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { inboxUnreadSummaryOptions, hasOtherWorkspaceUnread, unreadWorkspaceIds } from "@multica/core/inbox/queries";
+import { inboxEntryOptions } from "@multica/core/inbox";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { countUnreadChatMessages } from "@multica/core/chat/unread";
 import { useChatStore } from "@multica/core/chat";
@@ -96,9 +96,9 @@ import {
 } from "@multica/core/shortcuts";
 import { ShortcutKeycaps } from "../common/shortcut-keycaps";
 import { useAppForeground } from "../common/use-app-foreground";
-import { collaborationKeys, collaborationNotificationsOptions, isCollaborationScopeCurrent, useCollaborationScope, type CollaborationScope } from "@multica/core/collaboration";
+import { collaborationKeys, isCollaborationScopeCurrent, useCollaborationScope, type CollaborationScope } from "@multica/core/collaboration";
 import { useWSEvent, useWSReconnect } from "@multica/core/realtime";
-import { useSidebarPreferences, type SidebarEntryId } from "@multica/core/navigation";
+import { useScopeHistoryStore, useSidebarPreferences, type SidebarEntryId } from "@multica/core/navigation";
 import { CollaborationCreationEntry } from "../collaboration/creation-form";
 
 // Top-level nav items stay active when the user is on a child route
@@ -117,7 +117,6 @@ function isNavActive(pathname: string, href: string): boolean {
 const EMPTY_PINS: PinnedItem[] = [];
 const EMPTY_WORKSPACES: Awaited<ReturnType<typeof api.listWorkspaces>> = [];
 const EMPTY_INVITATIONS: Awaited<ReturnType<typeof api.listMyInvitations>> = [];
-const EMPTY_INBOX: Awaited<ReturnType<typeof api.listInbox>> = [];
 const EMPTY_INBOX_SUMMARY: Awaited<ReturnType<typeof api.getInboxUnreadSummary>> = [];
 
 import { personalNav, workNav, aiTeamNav, resourceNav, bottomNav, commonNav, SIDEBAR_NAVIGATION_ENTRIES, sidebarEntryAvailability, sidebarEntryHref, currentSidebarEntry, sidebarMoreIsActive, type SidebarCapabilitySnapshot, type NavItem } from "./sidebar-navigation-model";
@@ -579,8 +578,9 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
       </div>
     </SidebarHeader>
   );
-  const collaborationNavigation = <CollaborationNavigation key="collaboration" simple={simple} workspaceActive={activeWorkspace} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
+  const collaborationNavigation = <CollaborationNavigation key="collaboration" simple={simple} onAccountResume={onAccountResume} onStartCollaboration={onStartCollaboration} collaborationTrigger={collaborationTrigger} />;
   const directory = <>
+    <UnifiedInboxNavigation workspace={workspace} workspaceActive={activeWorkspace} />
     {!workspace && simple && collaborationNavigation}
     <div data-sidebar-scope="workspace" className="min-w-0">
       {activeWorkspace && workspace ? <WorkspaceNavigation workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} /> : <>
@@ -767,19 +767,47 @@ function useWorkspaceChatUnread(workspace: Workspace) {
   return unread;
 }
 
+function UnifiedInboxNavigation({ workspace, workspaceActive }: { workspace: Workspace | null; workspaceActive: boolean }) {
+  const { t } = useT("inbox");
+  const navigation = useNavigation();
+  const scope = useCollaborationScope();
+  const client = useQueryClient();
+  const destination = parseAccountPath(currentPath(navigation));
+  const owner = JSON.stringify([scope.apiScope, scope.userId]);
+  const rememberedWorkspace = useScopeHistoryStore((state) => state.inboxOwner === owner ? state.inboxWorkspaceId : null);
+  const workspaceId = destination?.view === "inbox" && destination.workspaceId ? destination.workspaceId
+    : destination?.view === "inbox" ? rememberedWorkspace ?? workspace?.id ?? null : workspace?.id ?? null;
+  const entry = useQuery({ ...inboxEntryOptions(client, scope, workspaceId), enabled: scope.userId !== "" });
+  const unread = !entry.isError && entry.data && (entry.data.workspace.unread_count > 0 || entry.data.collaboration.unread_count > 0);
+  const { state, isCompact } = useSidebar();
+  const collapsed = state === "collapsed" && !isCompact;
+  const selected = destination?.view === "inbox";
+  return <SidebarGroup className={collapsed ? "items-center px-0" : undefined}>
+    {workspaceActive && <WorkspaceNotificationRealtime scope={scope} />}
+    <SidebarMenu><SidebarMenuItem><SidebarMenuButton render={<AppLink href={inboxPath({ workspaceId })} />}
+      isActive={selected} aria-current={selected ? "page" : undefined} aria-label={t(($) => $.page.title)} tooltip={collapsed ? t(($) => $.page.title) : undefined}
+      className="relative text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent">
+      <Inbox aria-hidden />{!collapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.page.title)}</span>}
+      {unread && <span aria-label={t(($) => $.unified.has_unread)} className={cn("size-2 shrink-0 rounded-full bg-brand", collapsed ? "absolute right-1 top-1" : "ml-auto")} />}
+    </SidebarMenuButton></SidebarMenuItem></SidebarMenu>
+  </SidebarGroup>;
+}
+
 function WorkspaceNotificationRealtime({ scope }: { scope: CollaborationScope }) {
   const client = useQueryClient();
   const refresh = useCallback(() => {
-    if (isCollaborationScopeCurrent(scope)) void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) }, { cancelRefetch: false });
+    if (isCollaborationScopeCurrent(scope)) {
+      void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) }, { cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] }, { cancelRefetch: false });
+    }
   }, [client, scope]);
   useWSEvent("collaboration:workbench_changed", refresh);
   useWSReconnect(refresh);
   return null;
 }
 
-function CollaborationNavigation({ simple, workspaceActive, onAccountResume, onStartCollaboration, collaborationTrigger }: {
+function CollaborationNavigation({ simple, onAccountResume, onStartCollaboration, collaborationTrigger }: {
   simple: boolean;
-  workspaceActive: boolean;
   onAccountResume?: () => void;
   onStartCollaboration: () => void;
   collaborationTrigger: React.RefObject<HTMLButtonElement | null>;
@@ -787,31 +815,16 @@ function CollaborationNavigation({ simple, workspaceActive, onAccountResume, onS
   const { t } = useT("layout");
   const { t: collaboration } = useT("collaboration");
   const navigation = useNavigation();
-  const scope = useCollaborationScope();
   const destination = parseAccountPath(currentPath(navigation));
   const disclosure = useNavigationGroupDisclosure("collaboration", destination !== null && !destination.administration);
-  const client = useQueryClient();
-  const notifications = useInfiniteQuery({ ...collaborationNotificationsOptions(client, scope), enabled: scope.userId !== "" });
-  const unread = notifications.data?.pages[0]?.unread_count;
-  const notificationsSelected = destination?.view === "notifications";
-  const notificationsLabel = collaboration(($) => $.notifications.title);
   const { state, isCompact } = useSidebar();
   const iconCollapsed = state === "collapsed" && !isCompact;
-  const notificationLink = <SidebarMenuItem><SidebarMenuButton render={<AppLink href={accountPath({ view: "notifications" })} />} isActive={notificationsSelected} aria-current={notificationsSelected ? destination.notificationId ? "location" : "page" : undefined}
-    aria-label={notificationsLabel} aria-description={t(($) => $.sidebar.cross_workspace)} title={notificationsLabel}
-    tooltip={iconCollapsed ? `${notificationsLabel} · ${t(($) => $.sidebar.cross_workspace)}` : undefined}
-    className={cn("text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent", iconCollapsed && "relative mx-auto")}>
-    <Bell aria-hidden />{!iconCollapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.sidebar.collaboration_notifications)}</span>}
-    {unread !== undefined && unread > 0 && <span className={iconCollapsed ? "absolute right-0 top-0 rounded bg-sidebar px-0.5" : "ml-auto"}><CappedNumberFlow value={unread} animated={false} className="text-caption" /></span>}
-  </SidebarMenuButton></SidebarMenuItem>;
   return <SidebarGroup data-sidebar-scope="collaboration" className={iconCollapsed ? "items-center px-0 py-0" : undefined}>
-    {workspaceActive && <WorkspaceNotificationRealtime scope={scope} />}
-    {simple || iconCollapsed ? <SidebarGroupContent><SidebarMenu>{notificationLink}</SidebarMenu></SidebarGroupContent> : <Collapsible {...disclosure}>
+    {!simple && !iconCollapsed && <Collapsible {...disclosure}>
       <div className="flex min-w-0 items-center gap-1">
       <Tooltip>
         <SidebarGroupLabel aria-label={disclosure.open ? collaboration(($) => $.page.collapseNavigation) : collaboration(($) => $.page.expandNavigation)} aria-description={collaboration(($) => $.beta.description)} render={<TooltipTrigger render={<CollapsibleTrigger />} />} className="h-auto min-h-8 min-w-0 flex-1 shrink cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
           <span className="flex min-w-0 flex-1 items-center gap-2"><span className="min-w-0 truncate">{collaboration(($) => $.page.title)}</span><span aria-hidden="true" className="shrink-0 rounded bg-sidebar-accent/50 px-1 py-0.5 text-micro font-normal">{collaboration(($) => $.beta.label)}</span></span>
-          {!disclosure.open && unread !== undefined && unread > 0 && <output aria-label={`${t(($) => $.sidebar.collaboration_notifications)} ${collaboration(($) => $.page.unread, { count: unread })}`} className="shrink-0 text-caption text-muted-foreground"><CappedNumberFlow value={unread} animated={false} /></output>}
           <ChevronRight aria-hidden className={cn("size-3 transition-transform duration-150 motion-reduce:transition-none", disclosure.open && "rotate-90")} />
         </SidebarGroupLabel>
         <TooltipContent side="right">{collaboration(($) => $.beta.description)}</TooltipContent>
@@ -833,7 +846,6 @@ function CollaborationNavigation({ simple, workspaceActive, onAccountResume, onS
           <Icon aria-hidden /><span>{view === "current" ? collaboration(($) => $.page.current) : collaboration(($) => $.page.participating)}</span>
         </SidebarMenuButton></SidebarMenuItem>;
       })}
-      {notificationLink}
       {onAccountResume && <SidebarMenuItem>
         <SidebarMenuButton onClick={() => onAccountResume()} disabled={destination !== null}
           aria-label={collaboration(($) => $.page.resume)}
@@ -863,7 +875,7 @@ function ActiveWorkspacePicker(props: WorkspacePickerProps & { workspace: Worksp
   // shared cache entry across workspaces; gated on an active workspace since
   // the endpoint resolves through the workspace-member middleware.
   const { data: unreadSummary = EMPTY_INBOX_SUMMARY } = useQuery({
-    ...inboxUnreadSummaryOptions(),
+    ...inboxUnreadSummaryOptions(wsId),
     enabled: !!wsId,
   });
   const otherWorkspaceUnread = React.useMemo(
@@ -946,7 +958,7 @@ function SidebarMore({ workspace, personalCounts, pinned, iterationEnabled = fal
     { label: t(($) => $.sidebar.resources_group), items: resourceNav },
   ];
   const workspaceOmittedActive = p !== null && [...groups.flatMap((group) => group.items), ...bottomNav.filter((item) => item.key === "usage")].some((item) => isNavActive(navigation.pathname, p[item.key]()));
-  const accountOmittedActive = destination !== null && !destination.administration && destination.view !== "notifications";
+  const accountOmittedActive = destination !== null && !destination.administration && destination.view !== "notifications" && destination.view !== "inbox";
   const active = workspaceOmittedActive || accountOmittedActive;
   const row = (item: NavItem) => {
     if (!p) return null;
@@ -1056,15 +1068,6 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
   const { data: iterationCapability } = useQuery({ ...iterationCapabilitiesOptions(wsId ?? ""), enabled: !!wsId });
   const { data: triageSettings } = useQuery({ ...triageSettingsOptions(wsId ?? ""), enabled: !!wsId });
   const { data: triageCounts } = useQuery({ ...triageCountsOptions(wsId ?? ""), enabled: !!wsId && triageSettings?.enabled === true });
-  const { data: inboxItems = EMPTY_INBOX } = useQuery({
-    queryKey: wsId ? inboxKeys.list(wsId) : ["inbox", "disabled"],
-    queryFn: () => api.listInbox(),
-    enabled: !!wsId,
-  });
-  const unreadCount = React.useMemo(
-    () => deduplicateInboxItems(inboxItems).filter((i) => !i.read).length,
-    [inboxItems],
-  );
   const { data: pinnedItems = EMPTY_PINS } = useQuery({
     ...pinListOptions(wsId ?? "", userId ?? ""),
     enabled: !!wsId && !!userId,
@@ -1105,8 +1108,8 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
     </Collapsible>
   )) : null;
   return <>
-    {!overflow.simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive inboxUnread={unreadCount} chatUnread={chatUnread} />}
-    <WorkspaceLinks workspace={workspace} chatUnread={chatUnread} personalCounts={{ inbox: unreadCount }} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
+    {!overflow.simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive chatUnread={chatUnread} />}
+    <WorkspaceLinks workspace={workspace} chatUnread={chatUnread} pinned={pinned} isActivePinnedRoute={isActivePinnedRoute} overflow={overflow} collaborationNavigation={collaborationNavigation}
       iterationEnabled={iterationCapability?.supported === true && iterationCapability.manual === true && iterationCapability.enabled === true}
       triageEnabled={triageSettings?.enabled === true} triageCount={triageCounts?.ready} />
   </>;

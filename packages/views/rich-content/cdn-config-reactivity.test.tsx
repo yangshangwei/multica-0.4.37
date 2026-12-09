@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 /**
  * Late CDN config must reprocess already-rendered content (MUL-4922).
  *

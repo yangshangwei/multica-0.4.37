@@ -6,7 +6,7 @@ import type { CollaborationActivity, CollaborationCommentInput, CollaborationCom
   CollaborationIssue, CollaborationNotification, CollaborationParticipants, CollaborationWorkbench } from "@multica/core/collaboration";
 import { TestApiClient } from "../fixtures";
 import { revealCollaborationEditingAction } from "./collaboration-editing";
-import { openCollaborationNotifications, notificationPath } from "./collaboration-notifications";
+import { collaborationMessagesTab, openCollaborationNotifications, notificationPath } from "./collaboration-notifications";
 import { gapWorkflowObservations } from "./collaboration-human-workflow";
 
 interface NotificationsPage { items: CollaborationNotification[]; next_cursor: string | null }
@@ -120,7 +120,8 @@ async function openLocatedNotification(page: Page, fixture: CollaborationMention
   expect(destination.pathname + destination.search + destination.hash).toBe(notificationPath("all", notificationId, fixture.issueId, hash));
   await link.click();
   await expect(row).toHaveAttribute("data-selected", "true");
-  await expect(page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-slot="popover-content"]').filter({ has: page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
   const anchor = page.locator(`[id="${hash.slice(1)}"]`);
   await expect(anchor).toBeFocused();
@@ -240,7 +241,8 @@ export async function exerciseDurableMentionNotifications(page: Page, humanPage:
   await expect(row).toHaveCount(0);
   await adapter.navigate(humanPage, mentionAccountPath(fixture));
   await expect(humanPage.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
-  await expect(humanPage.getByRole("heading", { name: "Collaboration notifications", exact: true })).toHaveCount(0);
+  await expect(humanPage.getByRole("heading", { name: "Inbox", exact: true })).toHaveCount(0);
+  await expect(collaborationMessagesTab(humanPage)).toHaveCount(0);
 
   let before = await readJourneyState(fixture);
   const firstEdit = `${offline.sent.body.content} Added owner D. ${personMention(fixture.ownerId, "Owner D")} ${editOnlyMentions(fixture)}`;

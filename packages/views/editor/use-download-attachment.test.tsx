@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 
@@ -70,7 +71,7 @@ describe("useDownloadAttachment (web)", () => {
       await result.current("att-1");
     });
 
-    expect(getAttachmentMock).toHaveBeenCalledWith("att-1");
+    expect(getAttachmentMock).toHaveBeenCalledWith("att-1", { workspaceId: undefined });
     expect(openSpy).not.toHaveBeenCalled();
     expect(clickSpy).toHaveBeenCalledOnce();
 

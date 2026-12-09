@@ -117,6 +117,27 @@ func TestCollaborationSourceParentSearchFindsIdentifierBeyondRecentWindow(t *tes
 	}
 }
 
+func TestCollaborationCreationOptionsIncludeProjectIcons(t *testing.T) {
+	f := newCollaborationFixture(t)
+	projectID := f.fx.Project(t, "Icon project")
+	icon := "icon:rocket"
+	f.fx.Exec(t, `UPDATE project SET icon=$2 WHERE id=$1`, projectID, icon)
+
+	options, err := f.svc.CreationOptions(f.ctx, util.MustParseUUID(f.workspace))
+	if err != nil || options.Fields == nil || options.Fields.SourceOptions == nil {
+		t.Fatalf("source project choices unavailable: %+v %v", options.Fields, err)
+	}
+	for _, project := range options.Fields.SourceOptions.Projects {
+		if project.ID == projectID {
+			if project.Icon == nil || *project.Icon != icon {
+				t.Fatalf("project icon = %v, want %q", project.Icon, icon)
+			}
+			return
+		}
+	}
+	t.Fatalf("project %s missing from source choices", projectID)
+}
+
 func sourceFieldIteration(t *testing.T, f *collaborationFixture, name string) pgtype.UUID {
 	t.Helper()
 	id := f.fx.Insert(t, "iteration", testutil.Cols{"workspace_id": f.workspace, "name": name, "timezone": "UTC", "start_date": "2026-10-01", "end_date": "2026-10-31", "created_by": f.creator})

@@ -99,14 +99,14 @@ import { ThreadMinimap } from "./thread-minimap";
 import { ThreadNavPanel, mentionsUser, type ThreadNavThread } from "./thread-nav-panel";
 import { collectThreadReplies, deriveThreadResolution } from "./thread-utils";
 import { IssueAgentHeaderChip } from "./issue-agent-header-chip";
-import { ExecutionLogSection } from "./execution-log-section";
+import { ExecutionLogSection, IssueRunAnchor } from "./execution-log-section";
 import { QuickActionsSection } from "./quick-actions-section";
 import { PluginPanelSection } from "../../plugins";
 import { PullRequestList } from "./pull-request-list";
 import { useGitHubSettings } from "@multica/core/github";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@multica/core/auth";
-import { accountPath, useWorkspacePaths } from "@multica/core/paths";
+import { accountPath, useWorkspacePaths, WorkspaceScopeProvider } from "@multica/core/paths";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useRecentContextStore } from "@multica/core/chat";
@@ -1005,6 +1005,7 @@ function SubIssueDisplayPopover({
 
 interface IssueDetailProps {
   issueId: string;
+  workspaceScope?: { id: string; slug: string };
   /** Routed details retain only this disclosure intent across address normalization. */
   iterationHistoryOpen?: boolean;
   onIterationHistoryOpenChange?: (open: boolean) => void;
@@ -1195,6 +1196,13 @@ export function IssueDetailSkeleton({ leading, presentation = "default" }: { lea
 // ---------------------------------------------------------------------------
 
 export function IssueDetail(props: IssueDetailProps) {
+  if (props.workspaceScope) {
+    return <WorkspaceScopeProvider scope={props.workspaceScope}><ScopedIssueDetail {...props} /></WorkspaceScopeProvider>;
+  }
+  return <ScopedIssueDetail {...props} />;
+}
+
+function ScopedIssueDetail(props: IssueDetailProps) {
   const wsId = useWorkspaceId();
   const client = useQueryClient();
   const query = useQuery({ ...issueDetailOptions(wsId, props.issueId), refetchOnMount: "always", retryOnMount: false });
@@ -1207,7 +1215,7 @@ export function IssueDetail(props: IssueDetailProps) {
   return <OrdinaryIssueDetail {...props} />;
 }
 
-function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRequestToken, leadingAction, resolutionError }: IssueDetailProps) {
+function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRunId, highlightRequestToken, leadingAction, resolutionError }: IssueDetailProps) {
   const { t } = useT("issues");
   const timeAgo = useTimeAgo();
   const id = issueId;
@@ -1884,7 +1892,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
   // editor's click-time fresh-sign download: NodeViews match
   // `src`/`href` against this list to resolve an attachment id before
   // calling `/api/attachments/{id}`.
-  const { data: issueAttachments } = useQuery(issueAttachmentsOptions(id));
+  const { data: issueAttachments } = useQuery(issueAttachmentsOptions(id, wsId));
 
   // Sub-issue queries
   const parentIssueId = issue?.parent_issue_id;
@@ -3563,6 +3571,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
     return (
       <div className="flex flex-1 min-h-0">
         {detailContent}
+        {highlightRunId && executionAllowed && <IssueRunAnchor key={highlightRunId} issueId={id} workspaceId={wsId} runId={highlightRunId} />}
         <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
           <SheetContent side="right" className="w-[320px] overflow-y-auto p-4 pt-16">
             <SheetTitle className="sr-only">{t(($) => $.detail.section_properties)}</SheetTitle>
@@ -3577,6 +3586,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
     <ResizablePanelGroup orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
       <ResizablePanel id="content" minSize="50%">
         {detailContent}
+        {highlightRunId && executionAllowed && <IssueRunAnchor key={highlightRunId} issueId={id} workspaceId={wsId} runId={highlightRunId} />}
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel

@@ -3,6 +3,7 @@ import { isValidElement } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { toast } from "sonner";
 import { ApiError } from "@multica/core/api";
+import type { AccountInboxDestination } from "@multica/core/paths";
 import type { InboxItem } from "@multica/core/types";
 import { useInboxFilterStore } from "@multica/core/inbox/filter-store";
 import { InboxPage } from "./inbox-page";
@@ -44,7 +45,8 @@ vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "workspace-1",
 }));
 
-vi.mock("@multica/core/paths", () => ({
+vi.mock("@multica/core/paths", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@multica/core/paths")>(),
   useWorkspacePaths: () => ({
     inbox: () => "/acme/inbox",
     issueDetail: (id: string) => `/acme/issues/${id}`,
@@ -272,6 +274,7 @@ function reset() {
   listData.snoozed = [];
   searchParams = new URLSearchParams();
   replace.mockClear();
+  push.mockClear();
   markReadMutate.mockClear();
   markUnreadMutate.mockClear();
   archiveMutate.mockClear();
@@ -1245,4 +1248,74 @@ it("keeps an unconfirmed quick-create neutral without a diagnosis disclosure", (
   render(<InboxPage />); fireEvent.click(screen.getByTestId("row"));
   expect(screen.getByText("Check whether the issue exists before retrying")).toBeVisible();
   expect(screen.queryByTestId("failure-diagnostic")).toBeNull();
+});
+
+
+// Account entry rules are canonical in Core. These checks own panel wiring and
+// processed-target retention while the URL keeps the user's explicit selection.
+describe("account workspace panel", () => {
+  const workspaceId = "11111111-1111-4111-8111-111111111111";
+  const issueId = "22222222-2222-4222-8222-222222222222";
+  const itemId = "33333333-3333-4333-8333-333333333333";
+  const commentId = "44444444-4444-4444-8444-444444444444";
+  const destination: AccountInboxDestination = { view: "inbox", source: "workspace", workspaceId,
+    issueId, itemId, commentId, notificationId: null, windowPosition: null, inboxFilter: "unread" };
+  const scope = { id: workspaceId, slug: "acme" };
+
+  it("keeps the chosen detail after auto-read removes it from unread and archive removes its row", () => {
+    reset(); layout.width = DESKTOP;
+    listData.active = [item({ id: itemId, issue_id: issueId, workspace_id: workspaceId, read: false })];
+    const panel = <InboxPage destination={destination} workspaceScope={scope} />;
+    const view = render(panel);
+    expect(markReadMutate).toHaveBeenCalledWith(itemId, expect.anything());
+    expect(issueDetailProps.at(-1)).toMatchObject({ issueId, workspaceScope: scope, highlightCommentId: commentId });
+    listData.active = [{ ...listData.active[0]!, read: true }];
+    view.rerender(<InboxPage destination={{ ...destination }} workspaceScope={scope} />);
+    expect(screen.queryAllByTestId("row")).toHaveLength(0);
+    expect(issueDetailProps.at(-1)?.issueId).toBe(issueId);
+    act(() => rowActions!.onAction(itemId));
+    listData.active = [];
+    view.rerender(<InboxPage destination={{ ...destination }} workspaceScope={scope} />);
+    expect(issueDetailProps.at(-1)?.issueId).toBe(issueId);
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("pushes a selected row with its workspace, filter and exact comment anchor", () => {
+    reset(); layout.width = DESKTOP;
+    listData.active = [item({ id: itemId, issue_id: issueId, details: { comment_id: commentId } })];
+    render(<InboxPage destination={{ ...destination, inboxFilter: "all", issueId: null, itemId: null, commentId: null }} workspaceScope={scope} />);
+    fireEvent.click(screen.getByTestId("row"));
+    expect(push).toHaveBeenCalledWith(`/account?view=inbox&source=workspace&workspace=${workspaceId}&filter=all&item=${itemId}&issue=${issueId}#comment-${commentId}`);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("bypasses saved filters without changing preferences and retains the URL target on restoration", () => {
+    reset(); layout.width = DESKTOP;
+    useInboxFilterStore.getState().toggleStatusFilter("workspace-1", "done");
+    listData.active = [item({ id: itemId, issue_id: issueId, issue_status: "todo", read: false })];
+    const saved = useInboxFilterStore.getState().filtersByWorkspace["workspace-1"];
+    const view = render(<InboxPage destination={destination} workspaceScope={scope} bypassFilters onRestoreFilters={vi.fn()} />);
+    expect(screen.getAllByTestId("row")).toHaveLength(1);
+    view.rerender(<InboxPage destination={destination} workspaceScope={scope} />);
+    expect(screen.queryAllByTestId("row")).toHaveLength(0);
+    expect(useInboxFilterStore.getState().filtersByWorkspace["workspace-1"]).toBe(saved);
+    expect(issueDetailProps.at(-1)?.issueId).toBe(issueId);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the bulk actions button when dismissed with Escape", async () => {
+    reset(); layout.width = DESKTOP;
+    listData.active = [item({ id: itemId, issue_id: issueId, read: true })];
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(<InboxPage destination={{ ...destination, inboxFilter: "all", issueId: null, itemId: null }} workspaceScope={scope} />);
+    const bulk = screen.getByRole("button", { name: "menu.actions_aria" });
+    bulk.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menu")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(bulk).toHaveFocus());
+  });
 });

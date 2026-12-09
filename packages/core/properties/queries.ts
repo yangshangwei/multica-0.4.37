@@ -9,7 +9,7 @@ export const propertyKeys = {
 };
 
 export function propertyListOptions(wsId: string, includeArchived = false) {
-  const queryFn = withQueryAccessBoundary(() => api.listProperties(includeArchived));
+  const queryFn = withQueryAccessBoundary(() => api.listProperties(includeArchived, { workspaceId: wsId }));
   return queryOptions({
     queryKey: propertyKeys.list(wsId, includeArchived),
     queryFn,

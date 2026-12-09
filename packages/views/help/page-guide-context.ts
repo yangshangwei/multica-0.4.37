@@ -17,8 +17,9 @@ export function resolvePageGuideContext(input: PageGuideRouteContext): PageGuide
   const account = parseAccountPath(`${pathname}${searchParams.size ? `?${searchParams}` : ""}${input.hash ?? ""}`);
   if (account) {
     if (account.administration) return null;
+    if (account.view === "inbox") return { id: "inbox", variant: account.inboxFilter === "snoozed" || account.inboxFilter === "archived" ? account.inboxFilter : "inbox" };
     return account.view === "notifications"
-      ? { id: "collaboration-notifications", variant: account.notificationView }
+      ? { id: "inbox", variant: account.notificationView === "archived" ? "archived" : "inbox" }
       : { id: "collaboration", variant: account.view };
   }
   if (!workspaceSlug) return null;

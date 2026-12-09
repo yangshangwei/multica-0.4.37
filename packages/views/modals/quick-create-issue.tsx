@@ -527,7 +527,7 @@ export function AgentCreatePanel({
               ...(dueDate ? { due_date: dueDate } : {}),
               ...(activeAttachmentIds.length > 0 ? { attachment_ids: activeAttachmentIds } : {}),
             },
-          });
+          }, { workspaceId: wsId });
         } else {
           await api.quickCreateIssue({
             ...(actor.type === "agent"
@@ -539,7 +539,7 @@ export function AgentCreatePanel({
             ...(dueDate ? { due_date: dueDate } : {}),
             parent_issue_id: parentIssueId,
             ...(activeAttachmentIds.length > 0 ? { attachment_ids: activeAttachmentIds } : {}),
-          });
+          }, { workspaceId: wsId });
         }
         // Acceptance can arrive after workspace or account changes. Keep
         // the successful request, but never write into a replacement scope.

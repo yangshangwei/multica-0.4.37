@@ -20,8 +20,10 @@ const mockApi = vi.hoisted(() => ({
   detachLabelFromResource: vi.fn(),
 }));
 
-vi.mock("@multica/core/api", () => ({ api: mockApi }));
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/api", () => ({ api: mockApi, getApi: () => mockApi }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1" ,
+}));
 
 const quality: Label = {
   id: "lbl-1",
@@ -85,7 +87,7 @@ describe("ResourceLabelPicker draft mode", () => {
     fireEvent.click(within(popup()).getByRole("button", { name: "quality" }));
     await waitFor(() => expect(screen.queryByTitle("quality")).toBeNull());
 
-    expect(mockApi.listLabels).toHaveBeenCalledWith("skill");
+    expect(mockApi.listLabels).toHaveBeenCalledWith("skill", { workspaceId: "ws-1" });
     expect(mockApi.listLabelsForResource).not.toHaveBeenCalled();
     expect(mockApi.attachLabelToResource).not.toHaveBeenCalled();
     expect(mockApi.detachLabelFromResource).not.toHaveBeenCalled();

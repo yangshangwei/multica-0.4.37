@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceId } from "@multica/core/hooks";
+
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight, ListChevronsDownUp, Copy, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -255,6 +257,7 @@ function TaskCommentRetryButton({
   taskId: string;
   className?: string;
 }) {
+  const wsId = useWorkspaceId();
   const { t } = useT("issues");
   const [retrying, setRetrying] = useState(false);
 
@@ -262,7 +265,7 @@ function TaskCommentRetryButton({
     if (retrying) return;
     setRetrying(true);
     try {
-      await api.rerunIssue(issueId, taskId);
+      await api.rerunIssue(issueId, taskId, { workspaceId: wsId });
     } catch (e) {
       // Rerun re-checks the operator's invoke permission (MUL-4525); a
       // structured 403 is a permission block, not a transient failure.

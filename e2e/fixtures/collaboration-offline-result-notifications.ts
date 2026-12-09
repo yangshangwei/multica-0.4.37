@@ -6,7 +6,7 @@ import { CollaborationIssueSchema, CollaborationOperationSchema, CollaborationSt
   CollaborationWorkbenchSchema, type CollaborationIssue } from "../../packages/core/collaboration/schema";
 import { CollaborationNotificationsSchema } from "../../packages/core/collaboration/content-schema";
 import { seedOfflineHandoff, type HandoffClients } from "./collaboration-offline-handoff";
-import { openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
+import { collaborationMessagesTab, openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
 
 const rootFor = (id: string) => `/api/collaboration/issues/${id}`;
 const requiredKinds = ["information_requested", "information_returned", "acceptance_submitted"] as const;
@@ -143,7 +143,8 @@ export async function readOfflineResults(state: OfflineResultFixture, clients: H
     await link.click();
     await expect(row).toHaveAttribute("data-selected", "true");
     await expect(list).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
     await expect(page.locator('[data-slot="popover-content"]').filter({ has: page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
     const before = await readIssue(fixture.webActor.client, fixture.issueId);

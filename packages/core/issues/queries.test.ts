@@ -113,7 +113,7 @@ describe("childIssuesOptions", () => {
     const unsubscribe = observer.subscribe(() => {});
 
     await vi.waitFor(() => {
-      expect(listChildIssues).toHaveBeenCalledWith(parentId);
+      expect(listChildIssues).toHaveBeenCalledWith(parentId, { workspaceId: WS_ID });
       expect(observer.getCurrentResult().data).toEqual([oldChild, newChild]);
     });
 
@@ -454,7 +454,7 @@ describe("childrenByParentsOptions chunking", () => {
     await qc.fetchQuery(childrenByParentsOptions(WS_ID, parentIds, qc));
 
     expect(listChildrenByParents).toHaveBeenCalledTimes(1);
-    expect(listChildrenByParents).toHaveBeenCalledWith(parentIds);
+    expect(listChildrenByParents).toHaveBeenCalledWith(parentIds, { workspaceId: WS_ID });
   });
 
   it("chunks parentIds into multiple requests when over the server cap", async () => {

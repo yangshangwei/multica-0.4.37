@@ -19,8 +19,13 @@ interface ScopeHistoryState {
   owner: string | null;
   workspacePath: string | null;
   accountPath: string | null;
+  inboxOwner: string | null;
+  recentInboxPath: string | null;
+  inboxWorkspaceId: string | null;
+  inboxPaths: Readonly<Record<string, string>>;
   setOwner(owner: string | null): void;
   record(owner: string, path: string): void;
+  recordInbox(owner: string, path: string): void;
 }
 
 /** Browser-tab lifetime only. Server data and navigation mementos live elsewhere. */
@@ -28,6 +33,10 @@ export const useScopeHistoryStore = create<ScopeHistoryState>((set) => ({
   owner: null,
   workspacePath: null,
   accountPath: null,
+  inboxOwner: null,
+  recentInboxPath: null,
+  inboxWorkspaceId: null,
+  inboxPaths: {},
   setOwner: (owner) => set((state) => state.owner === owner ? state : { owner, workspacePath: null, accountPath: null }),
   record: (owner, path) => {
     const location = navigationScope(path);
@@ -36,6 +45,21 @@ export const useScopeHistoryStore = create<ScopeHistoryState>((set) => ({
       if (state.owner !== owner) return state;
       const key = location.scope === "workspace" ? "workspacePath" : "accountPath";
       return state[key] === path ? state : { [key]: path };
+    });
+  },
+  // Only navigation coordinates survive source switches. Query retains all data.
+  recordInbox: (owner, path) => {
+    const destination = parseAccountPath(path);
+    if (destination?.view !== "inbox") return;
+    set((state) => {
+      const previous = state.inboxOwner === owner ? state.inboxPaths : {};
+      if (!destination.source) return state.inboxOwner === owner ? state : {
+        inboxOwner: owner, inboxPaths: {}, recentInboxPath: null, inboxWorkspaceId: null,
+      };
+      const key = destination.source === "workspace" ? `workspace:${destination.workspaceId}` : "collaboration";
+      if (state.inboxOwner === owner && previous[key] === path && state.recentInboxPath === path) return state;
+      return { inboxOwner: owner, inboxPaths: { ...previous, [key]: path }, recentInboxPath: path,
+        inboxWorkspaceId: destination.workspaceId ?? (state.inboxOwner === owner ? state.inboxWorkspaceId : null) };
     });
   },
 }));

@@ -188,20 +188,13 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 			out.HasMore = true
 			break
 		}
-		n := row.CollaborationNotification
-		item := CollaborationNotificationView{ID: n.ID, IssueID: n.IssueID, EventSeq: n.EventSeq, Kind: n.Kind, IsMention: n.IsMention,
-			SourceKind: "issue", CreatedAt: n.CreatedAt.Time, ReadAt: collaborationContentTime(n.ReadAt), ArchivedAt: collaborationContentTime(n.ArchivedAt)}
-		// Retained notifications are not durable access grants. Never hydrate a
-		// removed/denied notification with a title or private comment/event anchor.
-		if row.CanOpen && n.Kind != "removed" {
-			item.CanOpen, item.IssueTitle, item.SourceKind, item.SourceID = true, &row.IssueTitle, n.SourceKind, n.SourceID
-			if n.RunID.Valid && (n.Kind == "ai_completed" || n.Kind == "ai_failed" || n.Kind == "ai_stopped") {
-				item.RunID = util.UUIDToPtr(n.RunID)
-			}
-			if err = s.projectInformationNotification(ctx, q, n, &item, informationFences); err != nil {
-				return out, err
-			}
+		item, projectErr := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.CanOpen, informationFences)
+		if projectErr != nil {
+			return out, projectErr
 		}
+		// Installed clients expect the legacy list's retained issue identity.
+		// Entry/window reads use the content-free projection for denied rows.
+		item.IssueID = row.CollaborationNotification.IssueID
 		out.Items = append(out.Items, item)
 	}
 	if err = tx.Commit(ctx); err != nil {

@@ -239,7 +239,7 @@ describe("useDeleteIssue", () => {
       await result.current.mutateAsync(ISSUE_ID);
     });
 
-    expect(deleteIssue).toHaveBeenCalledWith(ISSUE_ID);
+    expect(deleteIssue).toHaveBeenCalledWith(ISSUE_ID, { workspaceId: WS_ID });
     expect(ids(qc.getQueryData(issueKeys.list(WS_ID)))).toEqual([
       OTHER_ISSUE_ID,
     ]);
@@ -412,7 +412,7 @@ describe("useBatchDeleteIssues", () => {
       await result.current.mutateAsync(idsToDelete);
     });
 
-    expect(batchDeleteIssues).toHaveBeenCalledWith(idsToDelete);
+    expect(batchDeleteIssues).toHaveBeenCalledWith(idsToDelete, { workspaceId: WS_ID });
     expect(ids(qc.getQueryData(issueKeys.list(WS_ID)))).toEqual([]);
     expect(
       ids(qc.getQueryData(issueKeys.myList(WS_ID, "assigned", assignedFilter))),
@@ -457,7 +457,7 @@ describe("useBatchDeleteIssues", () => {
       await result.current.mutateAsync([ISSUE_ID]);
     });
 
-    expect(batchDeleteIssues).toHaveBeenCalledWith([ISSUE_ID]);
+    expect(batchDeleteIssues).toHaveBeenCalledWith([ISSUE_ID], { workspaceId: WS_ID });
     expect(qc.getQueryData(issueKeys.children(WS_ID, ISSUE_ID))).toBeUndefined();
     expectInvalidated(qc, issueKeys.childProgress(WS_ID));
   });
@@ -536,7 +536,7 @@ describe("useBatchDeleteIssues", () => {
         await result.current.mutateAsync(idsToDelete);
       });
 
-      expect(batchDeleteIssues).toHaveBeenCalledWith(idsToDelete);
+      expect(batchDeleteIssues).toHaveBeenCalledWith(idsToDelete, { workspaceId: WS_ID });
       expect(qc.getQueryData(issueKeys.list(WS_ID))).toEqual(list);
       expect(
         qc.getQueryData(issueKeys.myList(WS_ID, "assigned", assignedFilter)),

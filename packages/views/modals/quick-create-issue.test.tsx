@@ -218,6 +218,7 @@ vi.mock("@multica/core/api", () => ({
 
 vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-test",
+  useOptionalWorkspaceId: () => "ws-test",
 }));
 
 vi.mock("./use-issue-limit-upgrade-prompt", () => ({
@@ -752,7 +753,7 @@ describe("AgentCreatePanel", () => {
     expect(mockIssueDraftStore.draft.agent.prompt).toBe("Clarified request");
     expect(mockIssueDraftStore.draft.manual.description).toBe("");
     await userEvent.click(screen.getByRole("button", { name: /^Send to agent$/ }));
-    expect(mockQuickCreateIssue).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Clarified request" }));
+    expect(mockQuickCreateIssue).toHaveBeenCalledWith(expect.objectContaining({ prompt: "Clarified request" }), { workspaceId: "ws-test" });
   });
 
   it("loads the persisted prompt draft when no transient prompt is provided", () => {
@@ -854,7 +855,7 @@ describe("AgentCreatePanel", () => {
         agent_id: "agent-1",
         prompt: "New agent prompt",
         project_id: undefined,
-      });
+      }, { workspaceId: "ws-test" });
     });
 
     expect(mockRecordSuccessfulActor).toHaveBeenCalledWith({ type: "agent", id: "agent-1" }, mockPreferenceScope);
@@ -902,7 +903,7 @@ describe("AgentCreatePanel", () => {
           agent_id: "agent-1",
           priority: "high",
         }),
-      );
+       { workspaceId: "ws-test" });
     });
   });
 
@@ -949,7 +950,7 @@ describe("AgentCreatePanel", () => {
           priority: "urgent",
           due_date: "2026-08-01",
         }),
-      );
+       { workspaceId: "ws-test" });
     });
   });
 
@@ -1057,7 +1058,7 @@ describe("AgentCreatePanel", () => {
         project_id: undefined,
         parent_issue_id: undefined,
         attachment_ids: ["019ec09d-6222-722b-bdfa-427b105d80be"],
-      });
+      }, { workspaceId: "ws-test" });
     });
   });
 
@@ -1089,7 +1090,7 @@ describe("AgentCreatePanel", () => {
         squad_id: "squad-1",
         prompt: "Investigate the regression",
         project_id: undefined,
-      });
+      }, { workspaceId: "ws-test" });
     });
     expect(mockRecordSuccessfulActor).toHaveBeenCalledWith({ type: "squad", id: "squad-1" }, mockPreferenceScope);
   });
@@ -1239,7 +1240,7 @@ describe("AgentCreatePanel", () => {
       await waitFor(() => {
         expect(mockQuickCreateIssue).toHaveBeenCalledWith(
           expect.objectContaining({ project_id: "proj-1" }),
-        );
+         { workspaceId: "ws-test" });
       });
       // The actor is still remembered — only the project memory is gone.
       expect(mockRecordSuccessfulActor).toHaveBeenCalledWith({ type: "agent", id: "agent-1" }, mockPreferenceScope);
@@ -1345,7 +1346,7 @@ describe("AgentCreatePanel", () => {
         prompt: "Investigate the regression",
         project_id: undefined,
         parent_issue_id: "parent-uuid-1",
-      });
+      }, { workspaceId: "ws-test" });
     });
   });
 
@@ -1408,7 +1409,7 @@ describe("AgentCreatePanel", () => {
           prompt: "Investigate with captured context",
         }),
       },
-    ));
+     { workspaceId: "ws-test" }));
     expect(mockQuickCreateIssue).not.toHaveBeenCalled();
   });
 

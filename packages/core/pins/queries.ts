@@ -9,6 +9,6 @@ export const pinKeys = {
 export function pinListOptions(wsId: string, userId: string) {
   return queryOptions({
     queryKey: pinKeys.list(wsId, userId),
-    queryFn: () => api.listPins(),
+    queryFn: () => api.listPins({ workspaceId: wsId }),
   });
 }

@@ -4,7 +4,7 @@ import { parseCollaborationIssue } from "../collaboration/schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "../api";
-import { collaborationAccessEpoch, collaborationIssueAccessDenied, collaborationKeys, collaborationScope, protectCollaborationRead } from "../collaboration/access";
+import { clearCollaborationAccess, collaborationAccessEpoch, collaborationIssueAccessDenied, collaborationKeys, collaborationScope, protectCollaborationRead } from "../collaboration/access";
 import { collaborationIssueOptions } from "../collaboration/queries";
 import { collaborationIssueFixture } from "../collaboration/test-fixtures";
 import { executeCollaborationComment, prepareCollaborationComment } from "../collaboration/comment";
@@ -187,6 +187,19 @@ it("revalidates on reconnect with GETs only and clears a missed revocation", asy
   for (const [, init] of fetch.mock.calls as unknown as [string, RequestInit][]) expect(init.method ?? "GET").toBe("GET");
 });
 
+it("does not let an ordinary issue read bypass a revoked access fence", async () => {
+  const f = setup();
+  const fetch = vi.fn(async () => json(f.issue));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  clearCollaborationAccess(f.client, f.scope, issueId);
+
+  await expect(f.client.fetchQuery(collaborationIssueOptions(f.client, f.scope, issueId))).rejects.toMatchObject({ status: 403 });
+
+  expect(fetch).not.toHaveBeenCalled();
+  expect(f.client.getQueryData(f.key)).toBeUndefined();
+  expect(collaborationIssueAccessDenied(f.client, f.scope, issueId)).toBe(true);
+});
+
 it("ignores stale and malformed events without clearing a newer snapshot or its pending key", () => {
   const f = setup();
   f.client.setQueryData(f.key, { ...f.issue, realtime: { event_seq: "9007199254740994", authority_epoch: "2" } });
@@ -248,7 +261,8 @@ it("does not clear refreshed account lists again when a denied issue subscriptio
   f.emit("collaboration:workbench_changed", {});
   expect(f.revalidateScope).toHaveBeenCalledExactlyOnceWith("issue", issueId);
   fetch.mockImplementation(async () => json(f.issue));
-  await expect(f.client.fetchQuery(collaborationIssueOptions(f.client, f.scope, issueId))).resolves.toMatchObject({ id: issueId });
+  f.emit("subscribe_ack", { scope: "issue", id: issueId });
+  await vi.waitFor(() => expect(f.client.getQueryData(f.key)).toMatchObject({ id: issueId }));
   expect(collaborationIssueAccessDenied(f.client, f.scope, issueId)).toBe(false);
   f.emit("subscribe_ack", { scope: "issue", id: issueId });
   f.emit("collaboration:workbench_changed", {});
@@ -261,4 +275,34 @@ it("does not clear refreshed account lists again when a denied issue subscriptio
   expect(f.client.getQueryData(listKey)).toBeUndefined();
   expect(f.client.getQueryData(f.key)).toBeUndefined();
   await vi.waitFor(() => expect(f.client.isFetching()).toBe(0));
+});
+
+it("does not re-read or resubscribe a denied issue on follow-up access hints or authenticated remounts", async () => {
+  const f = setup();
+  const fetch = vi.fn(async () => json({ code: "not_found" }, 404));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const listKey = [...collaborationKeys.notifications(f.scope), { view: "unread" }];
+  f.client.setQueryData(listKey, { items: [{ issue_title: "Private title" }] });
+
+  f.emit("collaboration:access_changed", { issue_id: issueId });
+  await vi.waitFor(() => expect(f.client.isFetching()).toBe(0));
+  expect(collaborationIssueAccessDenied(f.client, f.scope, issueId)).toBe(true);
+  const readsAfterDenial = fetch.mock.calls.length;
+  const subscribesAfterDenial = f.subscribeScope.mock.calls.length;
+
+  f.emit("collaboration:access_changed", change("2"));
+  await vi.waitFor(() => expect(f.client.isFetching()).toBe(0));
+  expect(fetch).toHaveBeenCalledTimes(readsAfterDenial);
+
+  const remountTransport = {
+    subscribe: () => () => {},
+    onAuthenticated: (callback: () => void) => { callback(); return () => {}; },
+    subscribeScope: f.subscribeScope,
+    revalidateScope: f.revalidateScope,
+  };
+  const dispose = bindCollaborationRealtime(f.client, f.scope, issueId, remountTransport);
+  cleanups.push(dispose);
+  await Promise.resolve();
+  expect(f.subscribeScope).toHaveBeenCalledTimes(subscribesAfterDenial);
+  expect(fetch).toHaveBeenCalledTimes(readsAfterDenial);
 });

@@ -9,7 +9,7 @@ import { useWebSidebarNavigation } from "./scope-shell";
 /** Account chrome previews workspace shortcuts without mounting workspace resources. */
 export function WebAccountShell({ children }: { children: ReactNode }) {
   const sidebar = useWebSidebarNavigation();
-  return <SidebarProvider className="h-full min-h-0 bg-app-shell">
+  return <SidebarProvider hasExternalTrigger className="h-full min-h-0 bg-app-shell">
     <AppSidebar {...sidebar} />
     <FeedbackModalHost />
     <SidebarInset className="relative min-h-0 min-w-0 overflow-hidden">

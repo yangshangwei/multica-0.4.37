@@ -174,7 +174,7 @@ describe("TranscriptButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "View transcript" }));
 
     await waitFor(() =>
-      expect(listTaskMessages).toHaveBeenCalledWith(LIVE_TASK_ID),
+      expect(listTaskMessages).toHaveBeenCalledWith(LIVE_TASK_ID, { workspaceId: undefined }),
     );
   });
 

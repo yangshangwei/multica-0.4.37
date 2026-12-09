@@ -22,11 +22,27 @@ export function useCollaborationScope(): CollaborationScope {
   return scope;
 }
 
-export function collaborationIssueOptions(client: ReturnType<typeof useQueryClient>, scope: CollaborationScope, issueId: string) {
+function issueOptions(client: ReturnType<typeof useQueryClient>, scope: CollaborationScope, issueId: string, allowRecovery: boolean) {
+  let recoveryAvailable = allowRecovery;
   return queryOptions({
     queryKey: collaborationKeys.issue(scope, issueId), ...freshness,
-    queryFn: ({ signal }) => protectCollaborationRead(client, scope, issueId, () => getApi().getCollaborationIssue(issueId, { signal }), true),
+    queryFn: allowRecovery
+      ? () => {
+        const allowCurrentRead = recoveryAvailable;
+        recoveryAvailable = false;
+        return protectCollaborationRead(client, scope, issueId, () => getApi().getCollaborationIssue(issueId), allowCurrentRead);
+      }
+      : ({ signal }) => protectCollaborationRead(client, scope, issueId, () => getApi().getCollaborationIssue(issueId, { signal }), false),
   });
+}
+
+export function collaborationIssueOptions(client: ReturnType<typeof useQueryClient>, scope: CollaborationScope, issueId: string) {
+  return issueOptions(client, scope, issueId, false);
+}
+
+/** Used only after an explicit realtime/auth signal starts permission recovery. */
+export function collaborationIssueRecoveryOptions(client: ReturnType<typeof useQueryClient>, scope: CollaborationScope, issueId: string) {
+  return issueOptions(client, scope, issueId, true);
 }
 
 export function collaborationWorkbenchOptions(client: ReturnType<typeof useQueryClient>, scope: CollaborationScope, view: AccountView) {

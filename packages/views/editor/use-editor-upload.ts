@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { api } from "@multica/core/api";
@@ -19,6 +21,7 @@ import { useT } from "../i18n";
  * so the toast is supplied here — once, rather than per composer.
  */
 function useEditorUpload() {
+  const wsId = useOptionalWorkspaceId();
   const { t } = useT("editor");
   const onError = useCallback(
     (error: Error, file: File) => {
@@ -28,7 +31,7 @@ function useEditorUpload() {
     },
     [t],
   );
-  return useFileUpload(api, onError);
+  return useFileUpload(api, onError, wsId);
 }
 
 export { useEditorUpload };

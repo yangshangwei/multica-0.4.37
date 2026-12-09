@@ -30,7 +30,7 @@ function PersonalWorkSourceContent({ scope, source, workspaceId, issueId }: { sc
     <AppLink href={href} className="underline underline-offset-4">{t(($) => $.personalWork.source, { identifier: source.identifier })}</AppLink>
     <Button variant="outline" size="sm" onClick={() => setOpen(true)}>{t(($) => $.personalWork.prepare)}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <PersonalWorkSelection issueId={issueId} close={() => setOpen(false)} onTransfer={async (result, basis) => {
+      {open && <PersonalWorkSelection workspaceId={workspaceId} issueId={issueId} close={() => setOpen(false)} onTransfer={async (result, basis) => {
         const current = await client.fetchQuery(personalWorkSourceOptions(client, scope, workspaceId, issueId));
         if (!current || current.collaboration_issue_id !== source.collaboration_issue_id) throw new Error("Personal work access changed");
         preparePersonalWorkTransfer({ ...scope, issueId: source.collaboration_issue_id }, { kind: "delivery", target: { workspaceId, issueId }, result, basis });
@@ -41,10 +41,10 @@ function PersonalWorkSourceContent({ scope, source, workspaceId, issueId }: { sc
   </div>;
 }
 
-function PersonalWorkSelection({ issueId, close, onTransfer }: { issueId: string; close: () => void; onTransfer: (result: string, basis: string) => Promise<void> }) {
+function PersonalWorkSelection({ workspaceId, issueId, close, onTransfer }: { workspaceId: string; issueId: string; close: () => void; onTransfer: (result: string, basis: string) => Promise<void> }) {
   const { t } = useT("collaboration");
-  const comments = useQuery(issueTimelineOptions(issueId));
-  const pullRequests = useQuery(issuePullRequestsOptions(issueId));
+  const comments = useQuery(issueTimelineOptions(issueId, workspaceId));
+  const pullRequests = useQuery(issuePullRequestsOptions(issueId, workspaceId));
   const [selectedText, setSelectedText] = useState("");
   const [result, setResult] = useState("");
   const [basis, setBasis] = useState("");
