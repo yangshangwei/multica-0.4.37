@@ -17,8 +17,10 @@ import {
 import { contentReferencesAttachment, type CreateIssueRequest } from "@multica/core/types";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { useActorName } from "@multica/core/workspace/hooks";
-import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
-import { Button } from "@multica/ui/components/ui/button";
+import { AlertTriangle, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { cn } from "@multica/ui/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { FileUploadButton } from "@multica/ui/components/common/file-upload-button";
 import { ManualCreatePanel, manualDialogContentClass } from "../modals/create-issue";
@@ -103,9 +105,16 @@ function SelectionCreateIssue({ operation, onClose, onDiscard, sourceBlocked = f
     return false;
   };
 
+  const showingResult = operation.status === "saved" || operation.status === "unknown";
+
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent showCloseButton={false} showMaximizeButton={false} className={manualDialogContentClass(expanded, true)}>
-      {operation.status === "saved" || operation.status === "unknown" ? <TaskResult operation={operation} onClose={onClose} /> :
+    <DialogContent
+      showCloseButton={showingResult}
+      showMaximizeButton={false}
+      closeLabel={t($ => $.task.close)}
+      className={showingResult ? "sm:max-w-md" : manualDialogContentClass(expanded, true)}
+    >
+      {showingResult ? <TaskResult operation={operation} onClose={onClose} standalone /> :
         <div className="contents" inert={operation.status === "submitting"}>
         <ManualCreatePanel onClose={onClose} isExpanded={expanded} setIsExpanded={setExpanded}
           draftStore={draftStore} uploadRegistryKey={`selection:${scope.server}:${scope.viewerId}:${scope.workspaceId}:${operation.id}`}
@@ -240,10 +249,16 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
         <p>{t($ => $.task.scope_unavailable)}</p>
         <Button size="sm" variant="outline" disabled={target.isFetching} onClick={() => void target.refetch()}>{t($ => $.task.retry)}</Button>
       </div>}
-      {allowed && (operation.status === "saved" || operation.status === "unknown" ? <TaskResult operation={operation} onClose={onClose}>
-        {operation.status === "unknown" && operation.requestKey && <Button variant="outline" disabled={receipt.isFetching} onClick={() => void checkReceipt()}>{t($ => $.task.check_result)}</Button>}
-        {receipt.isError && <p role="alert">{t($ => $.task.result_unknown)}</p>}
-      </TaskResult> : <div className="contents" inert={operation.status === "submitting"}>
+      {allowed && (operation.status === "saved" || operation.status === "unknown" ? <TaskResult
+        operation={operation}
+        onClose={onClose}
+        extraAction={operation.status === "unknown" && operation.requestKey ? (
+          <Button variant="outline" disabled={receipt.isFetching} onClick={() => void checkReceipt()}>
+            {t($ => $.task.check_result)}
+          </Button>
+        ) : undefined}
+        alert={receipt.isError ? t($ => $.task.result_unknown) : undefined}
+      /> : <div className="contents" inert={operation.status === "submitting"}>
         <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
         <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
         <ContentEditor ref={editor} defaultValue={draft.manual.description} aria-label={t($ => $.task.instructions)}
@@ -287,19 +302,86 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
   </Dialog>;
 }
 
-function TaskResult({ operation, onClose, children }: SelectionTaskActionsProps & { children?: ReactNode }) {
+interface TaskResultProps extends SelectionTaskActionsProps {
+  standalone?: boolean;
+  extraAction?: ReactNode;
+  alert?: string;
+}
+
+function TaskResult({ operation, onClose, standalone = false, extraAction, alert }: TaskResultProps) {
   const { t } = useT("selection-actions");
   const paths = useWorkspacePaths();
   const executionLabels: Record<SelectionExecution, string> = {
     none: "", unconfirmed: t($ => $.task.execution_unknown), queued: t($ => $.task.queued),
     accepted: t($ => $.task.accepted), running: t($ => $.task.running), blocked: t($ => $.task.blocked),
   };
-  return <div className="space-y-3 p-5" role="status">
-    {operation.action === "create_issue" && <DialogTitle>{t($ => $.menu.create_issue)}</DialogTitle>}
-    <p>{operation.status === "unknown" ? t($ => $.task.result_unknown) : operation.action === "create_issue" ? t($ => $.task.created) : t($ => $.task.saved)}</p>
-    {operation.execution !== "none" && <p>{executionLabels[operation.execution]}</p>}
-    {operation.issueId && <AppLink href={paths.issueDetail(operation.issueId)} className="text-primary underline" onClick={onClose}>{t($ => $.task.open_task)}</AppLink>}
-    {children}
+  const isUnknown = operation.status === "unknown";
+  const executionLabel = operation.execution !== "none" ? executionLabels[operation.execution] : "";
+  const icon = isUnknown
+    ? <AlertTriangle className="size-5" aria-hidden="true" />
+    : <CheckCircle2 className="size-5" aria-hidden="true" />;
+  const iconClassName = cn(
+    "flex size-10 shrink-0 items-center justify-center rounded-full",
+    isUnknown ? "bg-warning/10 text-warning" : "bg-success/10 text-success",
+  );
+  const actions = <>
     <Button variant="outline" onClick={onClose}>{t($ => $.task.close)}</Button>
+    {extraAction}
+    {operation.issueId && (
+      <AppLink
+        href={paths.issueDetail(operation.issueId)}
+        className={buttonVariants({ variant: "default" })}
+        onClick={onClose}
+      >
+        {t($ => $.task.open_task)}
+        <ArrowUpRight className="size-4" aria-hidden="true" />
+      </AppLink>
+    )}
+  </>;
+
+  if (standalone) {
+    const hasSubtext = isUnknown || Boolean(executionLabel);
+    return <>
+      <div className={cn("flex gap-3.5 pr-7", hasSubtext ? "items-start" : "items-center")} role="status">
+        <div className={cn(iconClassName, hasSubtext && "mt-0.5")}>{icon}</div>
+        <DialogHeader className="min-w-0 flex-1 gap-1.5 text-left">
+          <DialogTitle className="leading-snug">
+            {isUnknown ? t($ => $.menu.create_issue) : t($ => $.task.created)}
+          </DialogTitle>
+          {isUnknown && (
+            <DialogDescription className="leading-relaxed">
+              {t($ => $.task.result_unknown)}
+            </DialogDescription>
+          )}
+          {executionLabel && (
+            <p className="inline-flex w-fit items-center rounded-md bg-muted px-2 py-0.5 text-caption text-muted-foreground">
+              {executionLabel}
+            </p>
+          )}
+        </DialogHeader>
+      </div>
+      {alert && <p role="alert" className="text-caption text-destructive">{alert}</p>}
+      <DialogFooter>{actions}</DialogFooter>
+    </>;
+  }
+
+  return <div className="space-y-4">
+    <div className={cn("flex gap-3 rounded-lg border border-surface-border bg-surface-hover/50 p-3.5", executionLabel ? "items-start" : "items-center")} role="status">
+      <div className={cn(iconClassName, "size-9", executionLabel && "mt-0.5")}>{icon}</div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-body font-medium text-foreground">
+          {isUnknown ? t($ => $.task.result_unknown) : t($ => $.task.saved)}
+        </p>
+        {executionLabel && (
+          <p className="inline-flex w-fit items-center rounded-md bg-muted px-2 py-0.5 text-caption text-muted-foreground">
+            {executionLabel}
+          </p>
+        )}
+      </div>
+    </div>
+    {alert && <p role="alert" className="text-caption text-destructive">{alert}</p>}
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
+      {actions}
+    </div>
   </div>;
 }

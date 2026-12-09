@@ -56,9 +56,9 @@ vi.mock("@multica/core/issues/queries", async () => ({
 }));
 vi.mock("@multica/core/paths", () => ({ useWorkspacePaths: () => ({ issueDetail: (id: string) => `/space/issues/${id}` }) }));
 vi.mock("@multica/core/workspace/hooks", () => ({ useActorName: () => ({ getActorName: () => "Executor" }) }));
-vi.mock("../navigation", () => ({ AppLink: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock("../navigation", () => ({ AppLink: ({ href, children, className, onClick }: { href: string; children: React.ReactNode; className?: string; onClick?: () => void }) => <a href={href} className={className} onClick={onClick}>{children}</a> }));
 vi.mock("../modals/create-issue", () => ({
-  manualDialogContentClass: () => "",
+  manualDialogContentClass: () => "manual-dialog-size",
   ManualCreatePanel: ({ submission }: { submission: { context: React.ReactNode; blocked: boolean; label: string; onSubmit: (data: unknown) => Promise<boolean> } }) => <>
     {submission.context}<form aria-label="Create issue" onSubmit={event => {
       event.preventDefault();
@@ -158,6 +158,12 @@ describe("selection task destinations", () => {
     expect(payload.description).toContain("Extra instructions");
     expect(payload).not.toHaveProperty("anchor_comment_id");
     expect(operationStore.getState().operation).toMatchObject({ status: "saved", issueId: "created", execution: "none" });
+    const dialog = screen.getByRole("dialog", { name: "Issue created" });
+    expect(dialog).not.toHaveClass("manual-dialog-size");
+    expect(dialog).toHaveClass("sm:max-w-md");
+    const viewLink = screen.getByRole("link", { name: "View issue" });
+    expect(viewLink).toHaveAttribute("href", "/space/issues/created");
+    expect(screen.getAllByRole("button", { name: "Close" }).length).toBeGreaterThanOrEqual(1);
   });
   it("changes a single action without saving a preference until explicitly requested", async () => {
     setup();
