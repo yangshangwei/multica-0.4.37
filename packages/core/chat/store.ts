@@ -330,6 +330,8 @@ export interface ChatState {
   setSelectedProjectId: (id: string | null) => void;
   /** sessionId accepts a real session UUID or DRAFT_NEW_SESSION. */
   setInputDraft: (sessionId: string, draft: string) => void;
+  /** Pin a final editor write to its workspace, even if navigation has moved the mirror. */
+  captureInputDraftWriter: (workspaceSlug?: string | null) => (sessionId: string, draft: string) => void;
   /** Append a markdown fragment to a draft slot's text (upload write-back). */
   appendToInputDraft: (sessionId: string, markdown: string) => void;
   setInputDraftAttachments: (sessionId: string, uploads: DraftUpload[]) => void;
@@ -363,6 +365,7 @@ export interface ChatStoreOptions {
 
 export function createChatStore(options: ChatStoreOptions) {
   const { storage } = options;
+  let draftGeneration = 0;
 
   const wsKey = (base: string) => {
     const slug = getCurrentSlug();
@@ -492,6 +495,21 @@ export function createChatStore(options: ChatStoreOptions) {
       else delete next[sessionId];
       writePendingSendRestores(storage, wsKey(PENDING_SEND_RESTORES_KEY), next);
       set({ pendingSendRestores: next });
+    },
+    captureInputDraftWriter: (slug = getCurrentSlug()) => {
+      const generation = draftGeneration;
+      const key = slug ? `${DRAFTS_KEY}:${slug}` : DRAFTS_KEY;
+      return (sessionId, draft) => {
+        // Logout/server teardown invalidates callbacks before old editors unmount.
+        if (generation !== draftGeneration) return;
+        if (getCurrentSlug() === slug) {
+          if (!draft && get().inputDrafts[sessionId] === undefined) return;
+          get().setInputDraft(sessionId, draft);
+          return;
+        }
+        const drafts = readDrafts(storage, key);
+        writeDrafts(storage, key, { ...drafts, [sessionId]: draft });
+      };
     },
     setInputDraft: (sessionId, draft) => {
       // Debug level — onUpdate fires on every keystroke.
@@ -629,7 +647,7 @@ export function createChatStore(options: ChatStoreOptions) {
   registerDraftCleanup({
     storageKey: DRAFTS_KEY,
     workspaceScoped: true,
-    resetInMemory: () => store.setState({ inputDrafts: {} }),
+    resetInMemory: () => { draftGeneration++; store.setState({ inputDrafts: {} }); },
   });
   registerDraftCleanup({
     storageKey: DRAFT_ATTACHMENTS_KEY,

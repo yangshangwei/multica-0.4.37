@@ -6,7 +6,12 @@ import { extname, join, resolve } from "node:path";
 import { _electron as electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { p1Authenticate, p1Failure, p1Session } from "./project-p1";
 
-type NativeSession = Awaited<ReturnType<typeof p1Session>> & { page: Page; desktop: ElectronApplication };
+type ApiResponseObserver = (info: { method: string; pathname: string; status: number; body: Buffer }) => Promise<void> | void;
+type NativeSession = Awaited<ReturnType<typeof p1Session>> & {
+  page: Page;
+  desktop: ElectronApplication;
+  setApiResponseObserver: (observer: ApiResponseObserver | null) => void;
+};
 export const test = base.extend<{ native: NativeSession }>({
   native: async ({}, use, info) => {
     const root = resolve(import.meta.dirname, "../..");
@@ -18,6 +23,7 @@ export const test = base.extend<{ native: NativeSession }>({
     const session = await p1Session();
     let desktop: ElectronApplication | undefined;
     let page: Page | undefined;
+    let apiResponseObserver: ApiResponseObserver | null = null;
     const errors: string[] = [];
     const upgradedSockets = new Set<Duplex>();
     const server = createServer(async (req, res) => {
@@ -27,12 +33,16 @@ export const test = base.extend<{ native: NativeSession }>({
           const chunks: Buffer[] = [];
           for await (const chunk of req) chunks.push(chunk);
           const headers = new Headers();
-          for (const key of ["content-type", "authorization", "x-workspace-id", "x-workspace-slug", "accept-language"]) {
+          for (const key of ["content-type", "authorization", "x-workspace-id", "x-workspace-slug", "accept-language", "idempotency-key"]) {
             const value = req.headers[key]; if (typeof value === "string") headers.set(key, value);
           }
           const response = await fetch(`${apiBase}${req.url}`, { method: req.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
+          const body = Buffer.from(await response.arrayBuffer());
+          if (apiResponseObserver) {
+            await apiResponseObserver({ method: req.method ?? "GET", pathname, status: response.status, body });
+          }
           res.writeHead(response.status, { "Content-Type": response.headers.get("content-type") ?? "application/json" });
-          res.end(Buffer.from(await response.arrayBuffer())); return;
+          res.end(body); return;
         }
         const file = resolve(renderer, `.${pathname === "/" ? "/index.html" : pathname}`);
         if (!file.startsWith(`${renderer}/`)) { res.writeHead(404); res.end(); return; }
@@ -70,7 +80,15 @@ export const test = base.extend<{ native: NativeSession }>({
       upstream.end();
     });
     try {
-      await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+      const configuredPort = process.env.DESKTOP_RENDERER_PORT;
+      const rendererPort = configuredPort === undefined ? 0 : Number(configuredPort);
+      if (configuredPort !== undefined && (!/^[1-9]\d*$/.test(configuredPort) || !Number.isSafeInteger(rendererPort) || rendererPort > 65535)) {
+        throw new Error("Invalid task-owned Desktop renderer port");
+      }
+      await new Promise<void>((done, reject) => {
+        server.once("error", reject);
+        server.listen(rendererPort, "127.0.0.1", done);
+      });
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Missing native fixture address");
       const origin = `http://127.0.0.1:${address.port}`;
@@ -83,7 +101,7 @@ export const test = base.extend<{ native: NativeSession }>({
       page.on("pageerror", (error) => errors.push(error.message));
       await page.locator("#root > *").first().waitFor({ state: "attached" });
       await p1Authenticate(page, session.api); await page.reload();
-      await use({ ...session, page, desktop });
+      await use({ ...session, page, desktop, setApiResponseObserver: (observer) => { apiResponseObserver = observer; } });
       expect(errors).toEqual([]);
       expect(await desktop.evaluate(() => (globalThis as unknown as { changelogAcceptance: { daemonStarts: number } }).changelogAcceptance.daemonStarts)).toBe(0);
     } finally {

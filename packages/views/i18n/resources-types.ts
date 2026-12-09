@@ -33,6 +33,7 @@ import type billing from "../locales/en/billing.json";
 import type docs from "../locales/en/docs.json";
 import type changelog from "../locales/en/changelog.json";
 import type desktop from "../locales/en/desktop.json";
+import type selectionActions from "../locales/en/selection-actions.json";
 import type pageGuide from "../locales/en/page-guide.json";
 
 // Module augmentation enables i18next v26 selector API across the monorepo:
@@ -51,6 +52,7 @@ import type pageGuide from "../locales/en/page-guide.json";
 // selector form standalone without depending on @multica/views.
 declare global {
   interface I18nResources {
+    "selection-actions": typeof selectionActions;
     collaboration: typeof collaboration;
     common: typeof common;
     auth: typeof auth;

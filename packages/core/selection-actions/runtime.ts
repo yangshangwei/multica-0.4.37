@@ -1,0 +1,29 @@
+import { api } from "../api";
+import { useAuthStore } from "../auth";
+import { defaultStorage } from "../platform/storage";
+import { getCurrentWsId, registerForWorkspaceRehydration } from "../platform/workspace-storage";
+import { registerDraftCleanup } from "../drafts/cleanup-registry";
+import { createSelectionActionStore, SELECTION_STORAGE_KEY } from "./store";
+import type { SelectionScope } from "./types";
+
+export const useSelectionActionStore = createSelectionActionStore({
+  storage: defaultStorage,
+  getIdentity: () => {
+    const auth = useAuthStore.getState?.();
+    const workspaceId = getCurrentWsId();
+    return auth?.status === "authenticated" && auth.user?.id && workspaceId
+      ? { server: api.getBaseUrl() || "same-origin", viewerId: auth.user.id, workspaceId }
+      : null;
+  },
+});
+export const captureSelectionScope = (workspaceId?: string, viewerId?: string) =>
+  useSelectionActionStore.getState().captureScope(workspaceId, viewerId);
+export const isSelectionScopeCurrent = (scope: SelectionScope) => useSelectionActionStore.getState().isCurrent(scope);
+
+registerForWorkspaceRehydration(() => {
+  const store = useSelectionActionStore.getState();
+  store.reset();
+  const scope = store.captureScope();
+  if (scope) void useSelectionActionStore.getState().hydrate(scope);
+});
+registerDraftCleanup({ storageKey: SELECTION_STORAGE_KEY, workspaceScoped: false, resetInMemory: () => useSelectionActionStore.getState().reset() });

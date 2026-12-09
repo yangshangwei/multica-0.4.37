@@ -1,0 +1,83 @@
+{
+  "menu": {
+    "label": "Actions for selected text",
+    "quote": "Quote in chat",
+    "ask": "Ask about this",
+    "create_issue": "Create issue",
+    "more": "More",
+    "append_issue": "Add to existing issue"
+  },
+  "source": {
+    "description": "Issue description",
+    "comment": "Task comment",
+    "reply": "Agent reply"
+  },
+  "preview": {
+    "reference": "Selected text",
+    "source": "Source",
+    "private_notice": "This excerpt comes from a private chat. Only the material shown here will be shared with readers of the target issue. The source link does not grant access to the private chat."
+  },
+  "errors": {
+    "stale": "The source or account changed. Select the text again.",
+    "prepare": "The action could not be prepared. Your existing drafts are unchanged."
+  },
+  "task": {
+    "create_only": "Create only",
+    "create_and_start": "Create and start",
+    "save_default": "Set as my default",
+    "default_saved": "Default saved",
+    "preference_failed": "Default could not be saved",
+    "instructions": "Instructions",
+    "choose_target": "Choose issue",
+    "change_target": "Change issue",
+    "save_note": "Save note",
+    "request_processing": "Request processing",
+    "preview_loading": "Checking execution targets",
+    "preview_failed": "Could not confirm execution targets. Try again.",
+    "no_target": "Choose an eligible assignee",
+    "retry": "Retry",
+    "check_result": "Check result",
+    "saved": "Material saved",
+    "created": "Issue created",
+    "execution_unknown": "Execution status unconfirmed",
+    "result_unknown": "Result unconfirmed. Your draft is retained. Check before submitting again.",
+    "blocked": "Execution was not admitted",
+    "queued": "Queued",
+    "accepted": "Execution request accepted",
+    "running": "Running",
+    "open_task": "View issue",
+    "scope_unavailable": "Target access could not be confirmed",
+    "workspace_visibility": "Shared with members who can view this issue in this workspace",
+    "failed": "Submission was not accepted. Your draft is retained.",
+    "close": "Close"
+  },
+  "host": {
+    "resume": "Resume selection action",
+    "close": "Continue later",
+    "discard": "Discard this action",
+    "finish": "Done",
+    "checking": "Checking source access...",
+    "unavailable": "The source is unavailable or access could not be confirmed. Your draft is retained.",
+    "retry": "Check again",
+    "storage_error": "Not saved on this device yet. Keep this page open.",
+    "keep_record": "Keep record and continue",
+    "unresolved": "Review unconfirmed result ({{count}})",
+    "retained": "The draft and submission record are retained. Nothing will be submitted again."
+  },
+  "chat": {
+    "choose_session": "Choose conversation",
+    "choose_agent": "Choose agent",
+    "append_draft": "Add to draft",
+    "open_chat": "Open conversation",
+    "question_hint": "Write your question; quoted text is reference material.",
+    "draft_saved": "Reference added to draft.",
+    "waiting_for_editor": "Waiting for the target editor and uploads.",
+    "missing_session": "Conversation is no longer available.",
+    "result_unknown": "Result unknown. Your draft is retained; check before sending again.",
+    "failed": "Request was not accepted. Your draft is retained.",
+    "session_saved": "Conversation created; your unsent question is retained.",
+    "check_result": "Check result",
+    "preparing": "Preparing conversation...",
+    "privacy": "Only the selected text and materials you add will be sent to this private conversation."
+  }
+}

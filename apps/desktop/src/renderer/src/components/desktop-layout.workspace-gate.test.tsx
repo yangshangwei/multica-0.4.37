@@ -110,6 +110,7 @@ vi.mock("@multica/views/layout", () => ({
   NavigationProgress: () => <div data-testid="navigation-progress" />,
 }));
 
+vi.mock("@multica/views/selection-actions/host", () => ({ SelectionActionHost: () => null }));
 vi.mock("@multica/views/modals/registry", () => ({
   ModalRegistry: () => <div data-testid="modal-registry" />,
   FeedbackModalHost: () => <div data-testid="feedback-modal-host" />,

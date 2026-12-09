@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
 import { isTaskMessageTaskId, taskMessagesOptions } from "@multica/core/chat/queries";
+import { ChatReplySelectionSource } from "../../selection-actions";
 import { RichContent } from "../../rich-content";
 import { RichContentScrollRootProvider } from "../../rich-content/scroll-root";
 import { copyText } from "@multica/ui/lib/clipboard";
@@ -611,18 +612,21 @@ function AssistantMessage({
           attachments={message?.attachments}
           phase={phase}
           isStreaming={!message}
+          selectionMessage={!transformContent ? message : undefined}
         />
       )}
       {isNoResponse ? (
         <NoResponseNotice />
       ) : message && timeline.length === 0 ? (
-        <RichContent
-          content={message.content}
-          attachments={message.attachments}
-          density="compact"
-          phase="settled"
-          className="leading-relaxed"
-        />
+        <ChatReplySelectionSource message={!transformContent ? message : undefined}>
+          <RichContent
+            content={message.content}
+            attachments={message.attachments}
+            density="compact"
+            phase="settled"
+            className="leading-relaxed"
+          />
+        </ChatReplySelectionSource>
       ) : null}
       {message && (
         <>
@@ -1024,11 +1028,13 @@ function FailureBubble({
 
 function TimelineView({
   items,
+  selectionMessage,
   isStreaming,
   attachments,
   phase = "settled",
 }: {
   items: ChatTimelineItem[];
+  selectionMessage?: ChatMessage;
   isStreaming?: boolean;
   attachments?: import("@multica/core/types").Attachment[];
   phase?: "streaming" | "settled";
@@ -1055,13 +1061,15 @@ function TimelineView({
         />
       )}
       {final.length > 0 && (
-        <RichContent
-          content={final.map((t) => t.content ?? "").join("")}
-          attachments={attachments}
-          density="compact"
-          phase={phase}
-          className="leading-relaxed"
-        />
+        <ChatReplySelectionSource message={!isStreaming && phase === "settled" ? selectionMessage : undefined}>
+          <RichContent
+            content={final.map((t) => t.content ?? "").join("")}
+            attachments={attachments}
+            density="compact"
+            phase={phase}
+            className="leading-relaxed"
+          />
+        </ChatReplySelectionSource>
       )}
     </>
   );

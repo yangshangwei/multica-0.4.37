@@ -43,6 +43,7 @@ import { useCommentCollapseStore, useCommentDraftStore } from "@multica/core/iss
 import { useT } from "../../i18n";
 import { CommentsFoldBar } from "./resolved-thread-bar";
 import { deriveThreadResolution } from "./thread-utils";
+import { CommentSelectionSource } from "../../selection-actions";
 import { RevisionConflictCompare } from "./revision-conflict-compare";
 
 const highlightedCommentBackgroundClass =
@@ -814,7 +815,9 @@ function CommentRow({
       ) : (
         <>
           <div className="pl-12 pr-4 max-md:pl-3 max-md:pr-3 pt-1 text-body leading-relaxed text-foreground">
-            <ReadonlyContent content={entry.content ?? ""} attachments={entry.attachments} />
+            <CommentSelectionSource issueId={issueId} entry={entry}>
+              <ReadonlyContent content={entry.content ?? ""} attachments={entry.attachments} />
+            </CommentSelectionSource>
           </div>
           <AttachmentList attachments={entry.attachments} content={entry.content} className="mt-1.5 pl-12 pr-4 max-md:pl-3 max-md:pr-3" />
           {retryableAgentFailureComment(entry) && (
@@ -1153,7 +1156,9 @@ function CommentCardImpl({
             ) : (
               <>
                 <div className="pl-10 max-md:pl-0 text-body leading-relaxed text-foreground">
-                  <ReadonlyContent content={entry.content ?? ""} attachments={entry.attachments} />
+                  <CommentSelectionSource issueId={issueId} entry={entry}>
+                    <ReadonlyContent content={entry.content ?? ""} attachments={entry.attachments} />
+                  </CommentSelectionSource>
                 </div>
                 <AttachmentList attachments={entry.attachments} content={entry.content} className="mt-1.5 pl-10 max-md:pl-0" />
                 {retryableAgentFailureComment(entry) && (

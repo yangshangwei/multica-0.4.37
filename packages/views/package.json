@@ -44,6 +44,7 @@
     "./layout/route-icon-components": "./layout/route-icon-components.tsx",
     "./auth": "./auth/index.ts",
     "./search": "./search/index.ts",
+    "./selection-actions/host": "./selection-actions/selection-action-host.tsx",
     "./chat": "./chat/index.ts",
     "./settings": "./settings/index.ts",
     "./settings/lark-tab": "./settings/components/lark-tab.tsx",

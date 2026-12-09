@@ -51,6 +51,7 @@ vi.mock("@multica/core/paths", () => ({
     projectDetail: (id: string) => `/test/projects/${id}`,
   }),
   useWorkspaceSlug: () => "test",
+  useCurrentWorkspace: () => null,
 }));
 
 vi.mock("../navigation", () => ({

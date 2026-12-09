@@ -1,17 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { I18nProvider } from "@multica/core/i18n/react";
+import type { SelectionScope } from "@multica/core/selection-actions";
 import type { UploadResult } from "@multica/core/hooks/use-file-upload";
 import enCommon from "../../locales/en/common.json";
 import enChat from "../../locales/en/chat.json";
 import enEditor from "../../locales/en/editor.json";
+import enSelection from "../../locales/en/selection-actions.json";
 
 // Uploads flow through the module-level coordinator, which calls
 // `api.uploadFile(file, ctx, signal)` (MUL-5181 L2).
 const mockApiUploadFile = vi.hoisted(() => vi.fn());
+const access = vi.hoisted(() => ({ source: true, target: true, failure: false, pending: null as Promise<boolean> | null, fetchQuery: vi.fn(), workspace: "workspace", server: "server", session: "session" }));
+const queryClient = vi.hoisted(() => ({ fetchQuery: access.fetchQuery }));
 
 vi.mock("@multica/core/api", () => ({
-  api: { uploadFile: mockApiUploadFile },
+  api: { uploadFile: mockApiUploadFile, getSessionScope: () => access.session, getBaseUrl: () => access.server },
 }));
 
 /**
@@ -47,7 +51,10 @@ const latestEditorOptions = vi.hoisted<{
 const mockSetContent = vi.hoisted(() => vi.fn());
 
 vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({}),
+  useQueryClient: () => queryClient,
+}));
+vi.mock("@multica/core/chat/selection-queries", () => ({
+  selectionChatSessionOptions: (_scope: unknown, id: string) => ({ queryKey: ["target", id] }),
 }));
 // Captures what ContentEditor wires into its extensions. `onSubmitRef` is the
 // Mod+Enter path — it bypasses the SubmitButton entirely, which is why the
@@ -76,9 +83,9 @@ vi.mock("../../editor/extensions/file-upload", async () => ({
   uploadAndInsertFile: async (
     _editor: unknown,
     file: File,
-    handler: (f: File) => Promise<unknown>,
+    handler: (f: File, uploadId: string) => Promise<unknown>,
   ) => {
-    await handler(file);
+    await handler(file, crypto.randomUUID());
   },
 }));
 vi.mock("../../editor/utils/preprocess", () => ({
@@ -102,6 +109,7 @@ vi.mock("@tiptap/react", () => ({
     latestEditorOptions.current = options;
     if (!editorInstance.current) {
       editorInstance.current = {
+        isInitialized: true,
         get isFocused() {
           return editorState.isFocused;
         },
@@ -115,6 +123,10 @@ vi.mock("@tiptap/react", () => ({
             editorState.markdown = "";
           }),
           setContent: mockSetContent,
+          insertContentAt: (_position: number, markdown: string) => {
+            editorState.markdown += `\n\n${markdown}`;
+            latestEditorOptions.current?.onUpdate?.({ editor: editorInstance.current });
+          },
           setTextSelection: vi.fn(),
         },
         getMarkdown: () => editorState.markdown,
@@ -172,6 +184,7 @@ vi.mock("@multica/core/chat", () => {
     settleInputDraftUpload: vi.fn(),
     failInputDraftUpload: vi.fn(),
     removeInputDraftUpload: vi.fn(),
+    captureInputDraftWriter: () => (key: string, value: string) => state.setInputDraft(key, value),
     clearInputDraft: vi.fn(),
   };
   return {
@@ -183,10 +196,24 @@ vi.mock("@multica/core/chat", () => {
   };
 });
 
-import { ChatInput } from "./chat-input";
-import { useChatStore } from "@multica/core/chat";
+vi.mock("@multica/core/selection-actions", async () => {
+  const { createSelectionActionStore } = await import("@multica/core/selection-actions/store");
+  const references = await import("@multica/core/selection-actions/reference");
+  const data = new Map<string, string>();
+  const selection = createSelectionActionStore({
+    storage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => { data.set(key, value); }, removeItem: (key) => { data.delete(key); } },
+    getIdentity: () => ({ server: access.server, viewerId: "user", workspaceId: access.workspace }),
+  });
+  return { ...references, selectionScopeKey: (scope: SelectionScope) => JSON.stringify([scope.server, scope.viewerId, scope.workspaceId]), useSelectionActionStore: selection, isSelectionScopeCurrent: selection.getState().isCurrent,
+    selectionSourceAccessOptions: () => ({ queryKey: ["source"] }) };
+});
 
-const TEST_RESOURCES = { en: { common: enCommon, chat: enChat, editor: enEditor } };
+import { ChatInput } from "./chat-input";
+import { useSelectionActionStore, serializeSelectionReference, hasSelectionReference } from "@multica/core/selection-actions";
+import { useChatStore } from "@multica/core/chat";
+import { discardSelectionChatDraft, getSelectionChatDraftStore } from "@multica/core/chat/selection-draft";
+
+const TEST_RESOURCES = { en: { common: enCommon, chat: enChat, editor: enEditor, "selection-actions": enSelection } };
 
 function makeUpload(id: string, filename: string): UploadResult {
   const link = `/api/attachments/${id}/download`;
@@ -267,7 +294,18 @@ function type(markdown: string) {
 }
 
 describe("ChatInput draft isolation across a composer switch (real debounce)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    access.workspace = "workspace"; access.session = "session"; access.server = "server";
+    const old = useSelectionActionStore.getState().operation;
+    if (old) useSelectionActionStore.getState().discard(old.id, old.scope);
+    useSelectionActionStore.getState().reset();
+    await useSelectionActionStore.getState().hydrate(useSelectionActionStore.getState().captureScope()!);
+    access.source = true; access.target = true; access.failure = false; access.pending = null;
+    access.fetchQuery.mockReset().mockImplementation(async ({ queryKey }: { queryKey: string[] }) => {
+      if (access.failure) throw new Error("Access unavailable");
+      if (queryKey[0] === "source") return access.pending ?? access.source;
+      return access.target ? { id: queryKey[1], workspace_id: "workspace", creator_id: "user", status: "active", channel_source: null } : null;
+    });
     vi.useFakeTimers();
     editorState.isFocused = true;
     editorState.isDestroyed = false;
@@ -276,7 +314,7 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
     editorInstance.current = null;
     onCreateFired.value = false;
     latestEditorOptions.current = undefined;
-    mockSetContent.mockClear();
+    mockSetContent.mockReset();
     const s = store();
     s.activeSessionId = null;
     s.selectedAgentId = "agent-1";
@@ -285,7 +323,193 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+
+  function quote(targetId: string) {
+    const selection = useSelectionActionStore.getState();
+    const scope = selection.captureScope()!;
+    const op = selection.begin("quote", { version: 1, text: "selected material", label: "source", source: { kind: "issue_description", issueId: "issue" }, capturedAt: "now", visibility: "workspace" }, scope)!;
+    selection.update(op.id, scope, { targetId });
+    return useSelectionActionStore.getState().operation!;
+  }
+
+  it("appends a quote to immediate live edits and preserves the target's attachments", async () => {
+    store().activeSessionId = "target";
+    const attachment = makeUpload("existing", "existing.png");
+    const uploads = [{ clientUploadId: "upload", status: "uploaded", attachment }];
+    store().inputDraftAttachments.target = uploads;
+    const { rerender } = render(element());
+    type(`just typed ![existing](${attachment.url})`);
+    expect(store().inputDrafts.target).toBeUndefined();
+    let op!: ReturnType<typeof quote>;
+    act(() => { op = quote("target"); });
+    rerender(element());
+    await act(async () => {});
+    expect(store().inputDrafts.target).toContain("just typed");
+    expect(hasSelectionReference(store().inputDrafts.target!, op.id)).toBe(true);
+    expect(store().inputDraftAttachments.target).toEqual(uploads);
+    expect(useSelectionActionStore.getState().operation?.status).toBe("saved");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(store().inputDrafts.target!.match(/<!-- multica-reference:v1:/g)).toHaveLength(1);
+  });
+
+  it("defers quote delivery while an upload holds the previous draft, then appends to the loaded target", async () => {
+    mockSetContent.mockImplementation((value: string) => { editorState.markdown = value; });
+    store().activeSessionId = "session-a";
+    store().inputDrafts["session-b"] = "B's own words";
+    const { rerender } = render(element());
+    beginUpload("A upload content");
+    act(() => { quote("session-b"); });
+    store().activeSessionId = "session-b";
+    rerender(element());
+    expect(store().inputDrafts["session-b"]).toBe("B's own words");
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("pending");
+    expect(access.fetchQuery).not.toHaveBeenCalled();
+    finishUpload("A settled content");
+    rerender(element());
+    await act(async () => {});
+    expect(store().inputDrafts["session-a"]).toBe("A settled content");
+    expect(store().inputDrafts["session-b"]).toContain("B's own words");
+    expect(store().inputDrafts["session-b"]).toContain("selected material");
+    expect(store().inputDrafts["session-b"]).not.toContain("A settled content");
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("consumed");
+  });
+
+  it("does not duplicate an already persisted quote after a recovered pending handoff", async () => {
+    store().activeSessionId = "target";
+    const op = quote("target");
+    const existing = serializeSelectionReference({ ...op.excerpt, id: op.id });
+    editorState.markdown = existing;
+    store().inputDrafts.target = existing;
+    render(element());
+    await act(async () => {});
+    expect(access.fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["source"] }));
+    expect(access.fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["target", "target"] }));
+    expect(store().inputDrafts.target!.match(/<!-- multica-reference:v1:/g)).toHaveLength(1);
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("consumed");
+  });
+
+  it.each(["source", "target", "failure"] as const)("keeps a recovered quote pending when %s access is not confirmed", async (reason) => {
+    store().activeSessionId = "target"; store().inputDrafts.target = "Keep target draft";
+    editorState.markdown = "Keep target draft";
+    if (reason === "failure") access.failure = true; else access[reason] = false;
+    quote("target"); render(element());
+    await act(async () => {});
+    expect(store().inputDrafts.target).toBe("Keep target draft");
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("pending");
+  });
+
+  it("does not consume a quote after its target changes during access validation", async () => {
+    let release!: (allowed: boolean) => void;
+    access.pending = new Promise<boolean>(resolve => { release = resolve; });
+    store().activeSessionId = "target";
+    const op = quote("target"); render(element());
+    act(() => { useSelectionActionStore.getState().update(op.id, op.scope, { targetId: "another" }); });
+    await act(async () => { release(true); });
+    expect(store().inputDrafts.target).toBeUndefined();
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("pending");
+  });
+
+  it("revalidates a quote deferred behind an upload after source access is revoked", async () => {
+    store().activeSessionId = "target";
+    const { rerender } = render(element());
+    beginUpload("Target draft being uploaded");
+    act(() => { quote("target"); });
+    expect(access.fetchQuery).not.toHaveBeenCalled();
+    access.source = false;
+    finishUpload("Target draft with finished upload");
+    rerender(element());
+    await act(async () => {});
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(store().inputDrafts.target).toBe("Target draft with finished upload");
+    expect(useSelectionActionStore.getState().operation?.handoff).toBe("pending");
+    expect(access.fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["source"] }));
+  });
+
+  function ask() {
+    const selection = useSelectionActionStore.getState();
+    return selection.begin("ask", { version: 1, text: "selected", label: "source", source: { kind: "issue_description", issueId: "issue" }, capturedAt: "now", visibility: "workspace" }, selection.captureScope()!)!;
+  }
+
+  it("keeps an Ask upload in its original draft after workspace switch unmounts the composer", async () => {
+    const op = ask();
+    const original = getSelectionChatDraftStore(op.scope, op.id);
+    let settle!: (value: UploadResult) => void;
+    mockApiUploadFile.mockImplementation(() => new Promise<UploadResult>(resolve => { settle = resolve; }));
+    const mounted = render(element({ uploadEnabled: true, draftKeyOverride: op.draftKey, editorKeyOverride: op.draftKey }));
+    type("Original question");
+    await act(async () => {
+      fireEvent.drop(screen.getByTestId("editor-content"), {
+        dataTransfer: { files: [new File(["x"], "source.png", { type: "image/png" })] },
+      });
+    });
+    expect(original.getState().inputDraftAttachments[op.draftKey]?.[0]?.status).toBe("uploading");
+    mounted.unmount();
+    access.workspace = "other-workspace";
+    await act(async () => {
+      useSelectionActionStore.getState().reset();
+      await useSelectionActionStore.getState().hydrate(useSelectionActionStore.getState().captureScope()!);
+    });
+    // Workspace rehydration replaces ordinary chat maps while the original
+    // coordinator request remains alive outside its mounted composer.
+    store().inputDrafts = { __new__: "Other workspace question" };
+    store().inputDraftAttachments = { __new__: [{ clientUploadId: "other", status: "failed" }] };
+    await act(async () => { settle({ ...makeUpload("source", "source.png"), workspace_id: "workspace" }); });
+    expect(original.getState().inputDrafts[op.draftKey]).toContain("Original question");
+    expect(original.getState().inputDrafts[op.draftKey]).toContain("/api/attachments/source/download");
+    expect(original.getState().inputDraftAttachments[op.draftKey]?.[0]).toMatchObject({ status: "uploaded", attachment: { id: "source" } });
+    expect(store().inputDrafts).toEqual({ __new__: "Other workspace question" });
+    expect(store().inputDraftAttachments).toEqual({ __new__: [{ clientUploadId: "other", status: "failed" }] });
+    access.workspace = "workspace";
+    await act(async () => {
+      useSelectionActionStore.getState().reset();
+      await useSelectionActionStore.getState().hydrate(useSelectionActionStore.getState().captureScope()!);
+    });
+    const restored = useSelectionActionStore.getState().operation!;
+    expect(restored.id).toBe(op.id);
+    expect(getSelectionChatDraftStore(restored.scope, restored.id)).toBe(original);
+    editorInstance.current = null; onCreateFired.value = false;
+    render(element({ uploadEnabled: true, draftKeyOverride: restored.draftKey, editorKeyOverride: restored.draftKey }));
+    expect(original.getState().inputDraftAttachments[restored.draftKey]?.[0]?.status).toBe("uploaded");
+    expect(store().inputDrafts.__new__).toBe("Other workspace question");
+  });
+
+  it("shows local persistence failure while retaining the typed question", () => {
+    const op = ask();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Quota exceeded"); });
+    render(element({ draftKeyOverride: op.draftKey, editorKeyOverride: op.draftKey }));
+    type("Keep the live question");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByRole("status").textContent).toBe(enSelection.host.storage_error);
+    expect(getSelectionChatDraftStore(op.scope, op.id).getState().inputDrafts[op.draftKey]).toBe("Keep the live question");
+  });
+
+  it("does not resurrect a discarded Ask draft when its editor unmounts before debounce", () => {
+    const op = ask();
+    const mounted = render(element({ draftKeyOverride: op.draftKey, editorKeyOverride: op.draftKey }));
+    type("Explicitly discarded question");
+    act(() => { expect(discardSelectionChatDraft(op)).toBe(true); });
+    mounted.unmount();
+    expect(getSelectionChatDraftStore(op.scope, op.id).getState().inputDrafts[op.draftKey]).toBeUndefined();
+  });
+
+  it("keeps the ordinary new-chat draft and attachments separate from the question draft", () => {
+    store().inputDrafts.__new__ = "ordinary new chat";
+    const attachments = [{ clientUploadId: "ordinary", status: "failed", error: "offline" }];
+    store().inputDraftAttachments.__new__ = attachments;
+    const selection = useSelectionActionStore.getState();
+    const scope = selection.captureScope()!;
+    const op = selection.begin("ask", { version: 1, text: "selected", label: "source", source: { kind: "issue_description", issueId: "issue" }, capturedAt: "now", visibility: "workspace" }, scope)!;
+    render(element({ draftKeyOverride: op.draftKey, editorKeyOverride: op.draftKey }));
+    type("my question");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(store().inputDrafts.__new__).toBe("ordinary new chat");
+    expect(store().inputDraftAttachments.__new__).toEqual(attachments);
+    expect(store().inputDrafts[op.draftKey]).toBeUndefined();
+    expect(getSelectionChatDraftStore(scope, op.id).getState().inputDrafts[op.draftKey]).toBe("my question");
   });
 
   it("files unflushed keystrokes under the session they were typed in, never the one switched to", () => {
@@ -458,7 +682,7 @@ describe("ChatInput draft isolation across a composer switch (real debounce)", (
       // Guard 0 blocks the sync while the upload runs — and it CONSUMES the
       // defaultValue change (lastDefaultValueRef advances before the guard), so
       // nothing re-applies it later on its own.
-      mockSetContent.mockClear();
+      mockSetContent.mockReset();
 
       finishUpload("uploaded ![](/api/attachments/att-1/download)");
       act(() => {

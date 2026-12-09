@@ -19,7 +19,7 @@
  *   inside the menu from stealing focus from the editor.
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import {
   computePosition,
   offset,
@@ -79,7 +79,7 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function shouldShowBubbleMenu(editor: Editor): boolean {
+function shouldShowBubbleMenu(editor: Editor, hasSelectionActions = false): boolean {
   if (!editor.isEditable) return false;
   const { selection } = editor.state;
   if (selection.empty) return false;
@@ -87,7 +87,7 @@ function shouldShowBubbleMenu(editor: Editor): boolean {
   if (!editor.state.doc.textBetween(from, to).trim().length) return false;
   if (selection instanceof NodeSelection) return false;
   const $from = editor.state.doc.resolve(from);
-  if ($from.parent.type.name === "codeBlock") return false;
+  if ($from.parent.type.name === "codeBlock" && !hasSelectionActions) return false;
   return true;
 }
 
@@ -494,9 +494,11 @@ function CreateSubIssueButton({
 function EditorBubbleMenu({
   editor,
   currentIssueId,
+  selectionActions,
 }: {
   editor: Editor;
   currentIssueId?: string;
+  selectionActions?: ReactNode;
 }) {
   const { t } = useT("editor");
   const [visible, setVisible] = useState(false);
@@ -512,6 +514,7 @@ function EditorBubbleMenu({
       italic: e.isActive("italic"),
       strike: e.isActive("strike"),
       code: e.isActive("code"),
+      codeBlock: e.isActive("codeBlock"),
       highlight: e.isActive("highlight"),
       link: e.isActive("link"),
       blockquote: e.isActive("blockquote"),
@@ -546,11 +549,12 @@ function EditorBubbleMenu({
   useEffect(() => {
     const onTransaction = () => {
       if (!editor.isInitialized) return;
-      setVisible(shouldShowBubbleMenu(editor));
+      setVisible(shouldShowBubbleMenu(editor, !!selectionActions));
     };
+    onTransaction();
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
-  }, [editor]);
+  }, [editor, selectionActions]);
 
   // Hide on blur — debounced to allow focus to settle (e.g. clicking menu)
   useEffect(() => {
@@ -559,13 +563,14 @@ function EditorBubbleMenu({
         if (editor.isDestroyed) return;
         const el = floatingRef.current;
         if (el && el.contains(document.activeElement)) return;
+        if (selectionActions && document.activeElement?.closest("[data-selection-action-popup]")) return;
         if (editor.view.hasFocus()) return;
         setVisible(false);
       }, 0);
     };
     editor.on("blur", onBlur);
     return () => { editor.off("blur", onBlur); };
-  }, [editor]);
+  }, [editor, selectionActions]);
 
   // Position the floating element with autoUpdate when visible
   useEffect(() => {
@@ -599,11 +604,12 @@ function EditorBubbleMenu({
       const target = e.target as HTMLElement;
       if (editor.view.dom.contains(target)) return;
       if (floatingRef.current?.contains(target)) return;
+      if (selectionActions && target.closest("[data-selection-action-popup]")) return;
       setVisible(false);
     };
     document.addEventListener("mousedown", handle);
     return () => document.removeEventListener("mousedown", handle);
-  }, [visible, editor]);
+  }, [visible, editor, selectionActions]);
 
   // Reset mode on selection change
   useEffect(() => {
@@ -625,6 +631,7 @@ function EditorBubbleMenu({
         position: "fixed",
         zIndex: 50,
         width: "max-content",
+        maxWidth: "calc(100vw - 16px)",
         visibility: visible ? "visible" : "hidden",
       }}
       onMouseDown={(e) => e.preventDefault()}
@@ -633,7 +640,7 @@ function EditorBubbleMenu({
         <LinkEditBar editor={editor} onClose={() => { setMode("toolbar"); editor.commands.focus(); }} />
       ) : (
         <TooltipProvider delay={300}>
-          <div className="bubble-menu">
+          {!fmt.codeBlock && <div className="bubble-menu flex-wrap">
             <MarkButton editor={editor} mark="bold" icon={Bold} label={t(($) => $.bubble_menu.bold)} shortcut={createShortcutChord("B", { primary: true })} isActive={fmt.bold} />
             <MarkButton editor={editor} mark="italic" icon={Italic} label={t(($) => $.bubble_menu.italic)} shortcut={createShortcutChord("I", { primary: true })} isActive={fmt.italic} />
             <MarkButton editor={editor} mark="strike" icon={Strikethrough} label={t(($) => $.bubble_menu.strikethrough)} shortcut={createShortcutChord("S", { primary: true, shift: true })} isActive={fmt.strike} />
@@ -696,7 +703,8 @@ function EditorBubbleMenu({
                 <CreateSubIssueButton editor={editor} parentIssueId={currentIssueId} />
               </>
             )}
-          </div>
+          </div>}
+          {visible && selectionActions && <div className="bubble-menu mt-1">{selectionActions}</div>}
         </TooltipProvider>
       )}
     </div>

@@ -93,6 +93,7 @@ vi.mock("@multica/views/layout", () => ({
   NavigationProgress: () => null,
 }));
 
+vi.mock("@multica/views/selection-actions/host", () => ({ SelectionActionHost: () => null }));
 vi.mock("@multica/views/modals/registry", () => ({ ModalRegistry: () => null }));
 vi.mock("@multica/views/search", () => ({
   SearchCommand: () => null,

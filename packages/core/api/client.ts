@@ -1,3 +1,10 @@
+import {
+  CommentRequestKeySchema, CommentWriteIdentitySchema, CommentDelegationReceiptSchema,
+  ConfirmedCommentWriteSchema, ConfirmedCommentTriggerPreviewSchema,
+  ConfirmedIssueCreateSchema, ConfirmedChatSessionCreateSchema, ConfirmedChatSendSchema,
+  IssueWriteIdentitySchema, ChatSessionWriteIdentitySchema, ChatSendIdentitySchema, ConfirmedIssueCandidatesSchema,
+} from "./selection-write-schema";
+import type { CommentDelegationReceipt } from "../types/comment";
 import { OptionalFailureDiagnosticSchema } from "../task-failure/schema";
 import type { FailureDiagnosticResponse } from "../task-failure/types";
 import { hasBatchIssueMutation, isBatchUpdateComplete, parseBatchUpdateOutcome, validBatchCompletionOptions } from "./issue-batch-update";
@@ -717,6 +724,34 @@ export class SkillCreationUnconfirmedError extends Error {
   }
 }
 
+/** Selection confirmations opt into strict identity/response checks. */
+export interface ConfirmedWriteRequestOptions {
+  workspaceId?: string;
+  signal?: AbortSignal;
+  requireValidResult?: boolean;
+  /** Capture getSessionScope() before asynchronous preview or preparation. */
+  sessionScope?: string;
+}
+
+export interface CommentWriteRequestOptions extends ConfirmedWriteRequestOptions {
+  idempotencyKey?: string;
+}
+
+/** The write may have committed; callers must retain the draft and never auto-POST. */
+export class WriteResponseUnconfirmedError extends Error {
+  constructor(readonly entityId?: string, readonly taskId?: string) {
+    super("Write result could not be confirmed from the server response.");
+    this.name = "WriteResponseUnconfirmedError";
+  }
+}
+
+export class CommentWriteUnconfirmedError extends WriteResponseUnconfirmedError {
+  constructor(readonly issueId: string, readonly commentId?: string) {
+    super(commentId);
+    this.name = "CommentWriteUnconfirmedError";
+  }
+}
+
 function workspaceRequestInit(options?: { workspaceId?: string; signal?: AbortSignal }): RequestInit {
   return {
     signal: options?.signal,
@@ -972,6 +1007,12 @@ export class ApiClient {
 
   getSessionScope(): string {
     return `${this.endpointEpoch}:${this.credentialEpoch}`;
+  }
+
+  private assertCapturedSession(scope?: string): void {
+    if (scope !== undefined && scope !== this.getSessionScope()) {
+      throw new DOMException("Request identity changed", "AbortError");
+    }
   }
 
   private async fetchCollaborationVersionedRead<T>(path: string, options: RequestInit | undefined, read: (path: string) => Promise<T>): Promise<T> {
@@ -2729,7 +2770,7 @@ export class ApiClient {
   }
 
   // Issues
-  async listIssues(params?: ListIssuesParams): Promise<ListIssuesResponse> {
+  async listIssues(params?: ListIssuesParams, options?: ConfirmedWriteRequestOptions): Promise<ListIssuesResponse> {
     const search = new URLSearchParams();
     if (params?.limit) search.set("limit", String(params.limit));
     if (params?.offset) search.set("offset", String(params.offset));
@@ -2785,6 +2826,7 @@ export class ApiClient {
     // key/value pairs as a JSON body.
     if (params?.ids) {
       const raw = await this.fetch<unknown>("/api/issues/query", {
+        ...workspaceRequestInit(options),
         method: "POST",
         body: JSON.stringify(Object.fromEntries(search)),
       });
@@ -2793,7 +2835,12 @@ export class ApiClient {
       });
     }
     const path = `/api/issues?${search}`;
-    const raw = await this.fetch<unknown>(path);
+    const raw = await this.fetch<unknown>(path, workspaceRequestInit(options));
+    if (options?.requireValidResult) {
+      const result = parseWithFallback<ListIssuesResponse | null>(raw, ConfirmedIssueCandidatesSchema, null, { endpoint: "GET /api/issues", redact: true });
+      if (!result) throw new Error("Issue candidates could not be confirmed");
+      return result;
+    }
     return parseWithFallback(raw, ListIssuesResponseSchema, EMPTY_LIST_ISSUES_RESPONSE, {
       endpoint: "GET /api/issues", redact: true,
     });
@@ -3174,7 +3221,9 @@ export class ApiClient {
     return result;
   }
 
-  async createIssue(data: CreateIssueRequest): Promise<Issue> {
+  async createIssue(data: CreateIssueRequest, options?: ConfirmedWriteRequestOptions): Promise<Issue> {
+    this.assertCapturedSession(options?.sessionScope);
+    const scope = this.getSessionScope();
     // Parse through a schema (not a raw cast): the create modal keys its
     // label-attach compatibility fallback off `labels` being absent vs a
     // validated Label[], so an unvalidated wrong shape must not slip through.
@@ -3182,15 +3231,25 @@ export class ApiClient {
     // FAILED mutation, not a safe-empty read: fall back to null and reject so
     // the modal keeps the draft and shows a failure toast instead of a blank
     // "created" card pointing at an empty issue id. parseWithFallback already
-    // logged the schema issues + raw payload; the empty message lets the modal
-    // render its localized "failed to create" toast.
+    // logs only the endpoint. Existing modal callers keep their localized
+    // failure message; confirmation callers retain unconfirmed identity.
     const raw = await this.fetch<unknown>("/api/issues", {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(data),
     });
-    const issue = parseWithFallback<Issue | null>(raw, CreateIssueResponseSchema, null, {
-      endpoint: "POST /api/issues",
+    if (options?.requireValidResult) this.assertCapturedSession(scope);
+    const issue = parseWithFallback<Issue | null>(raw,
+      options?.requireValidResult ? ConfirmedIssueCreateSchema : CreateIssueResponseSchema, null, {
+      endpoint: "POST /api/issues", redact: true,
     });
+    if (options?.requireValidResult && (!issue ||
+      (options.workspaceId !== undefined && !sameResourceIdentity(issue.workspace_id, options.workspaceId)))) {
+      const identity = parseWithFallback<z.infer<typeof IssueWriteIdentitySchema> | null>(raw, IssueWriteIdentitySchema, null,
+        { endpoint: "POST /api/issues identity", redact: true });
+      throw new WriteResponseUnconfirmedError(identity &&
+        (options.workspaceId === undefined || sameResourceIdentity(identity.workspace_id, options.workspaceId)) ? identity.id : undefined);
+    }
     if (!issue) {
       throw new Error();
     }
@@ -3525,8 +3584,8 @@ export class ApiClient {
   }
 
   // Comments
-  async listComments(issueId: string): Promise<Comment[]> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments`);
+  async listComments(issueId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<Comment[]> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments`, workspaceRequestInit(options));
     return parseWithFallback(raw, CommentsListSchema, [], {
       endpoint: "GET /api/issues/:id/comments",
     });
@@ -3539,8 +3598,20 @@ export class ApiClient {
     parentId?: string,
     attachmentIds?: string[],
     suppressAgentIds?: string[],
+    options?: CommentWriteRequestOptions,
   ): Promise<Comment> {
-    return this.fetch(`/api/issues/${issueId}/comments`, {
+    this.assertCapturedSession(options?.sessionScope);
+    const scope = this.getSessionScope();
+    const key = options?.idempotencyKey;
+    if (key !== undefined) {
+      CommentRequestKeySchema.parse(key);
+      if (attachmentIds?.length) throw new TypeError("Keyed comments do not support attachments");
+      if (!options?.workspaceId) throw new TypeError("Keyed comments require a captured workspace");
+    }
+    const init = workspaceRequestInit(options);
+    const raw = await this.fetch<unknown>(`/api/issues/${encodeURIComponent(issueId)}/comments`, {
+      ...init,
+      headers: { ...init.headers, ...(key !== undefined ? { "Idempotency-Key": key } : {}) },
       method: "POST",
       body: JSON.stringify({
         content,
@@ -3550,10 +3621,56 @@ export class ApiClient {
         ...(suppressAgentIds?.length ? { suppress_agent_ids: suppressAgentIds } : {}),
       }),
     });
+    if (!options?.requireValidResult && key === undefined) {
+      return parseWithFallback(raw, CommentSchema, EMPTY_COMMENT, { endpoint: "POST /api/issues/:id/comments", redact: true });
+    }
+    this.assertCapturedSession(scope);
+    const expected = (value: { issue_id: string; content: string; type: string; parent_id: string | null }) =>
+      sameResourceIdentity(value.issue_id, issueId) && value.content === content &&
+      value.type === (type ?? "comment") && value.parent_id === (parentId || null);
+    const comment = parseWithFallback<Comment | null>(raw, ConfirmedCommentWriteSchema, null, {
+      endpoint: "POST /api/issues/:id/comments", redact: true,
+    });
+    if (!comment || !expected(comment) || (key !== undefined && comment.delegation_receipt?.key !== key)) {
+      const known = parseWithFallback<import("zod").infer<typeof CommentWriteIdentitySchema> | null>(
+        raw, CommentWriteIdentitySchema, null, { endpoint: "POST /api/issues/:id/comments identity", redact: true });
+      throw new CommentWriteUnconfirmedError(issueId, known && expected(known) ? known.id : undefined);
+    }
+    return comment;
   }
 
-  async previewCommentTriggers(issueId: string, content: string, parentId?: string, editingCommentId?: string): Promise<CommentTriggerPreview> {
-    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/comments/trigger-preview`, {
+  async getCommentDelegationReceipt(
+    issueId: string,
+    key: string,
+    options: { workspaceId: string; signal?: AbortSignal; sessionScope?: string; commentId?: string },
+  ): Promise<CommentDelegationReceipt> {
+    CommentRequestKeySchema.parse(key);
+    this.assertCapturedSession(options.sessionScope);
+    const scope = this.getSessionScope();
+    const raw = await this.fetch<unknown>(
+      `/api/issues/${encodeURIComponent(issueId)}/delegation-receipts/${encodeURIComponent(key)}`,
+      { ...workspaceRequestInit(options), cache: "no-store" },
+    );
+    this.assertCapturedSession(scope);
+    const receipt = parseWithFallback<CommentDelegationReceipt | null>(raw, CommentDelegationReceiptSchema, null, {
+      endpoint: "GET /api/issues/:id/delegation-receipts/:key", redact: true,
+    });
+    // The wire has no issue_id. The captured workspace/path and server authority
+    // bind it to the issue; never manufacture an issue identity from a receipt.
+    if (!receipt || receipt.key !== key || (options.commentId !== undefined && receipt.comment_id !== options.commentId)) {
+      throw new Error("Comment delegation receipt could not be confirmed");
+    }
+    return receipt;
+  }
+
+  async previewCommentTriggers(
+    issueId: string, content: string, parentId?: string, editingCommentId?: string,
+    options?: ConfirmedWriteRequestOptions,
+  ): Promise<CommentTriggerPreview> {
+    this.assertCapturedSession(options?.sessionScope);
+    const scope = this.getSessionScope();
+    const raw = await this.fetch<unknown>(`/api/issues/${encodeURIComponent(issueId)}/comments/trigger-preview`, {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({
         content,
@@ -3561,8 +3678,16 @@ export class ApiClient {
         ...(editingCommentId ? { editing_comment_id: editingCommentId } : {}),
       }),
     });
+    if (options?.requireValidResult) {
+      this.assertCapturedSession(scope);
+      const result = parseWithFallback<CommentTriggerPreview | null>(raw, ConfirmedCommentTriggerPreviewSchema, null, {
+        endpoint: "POST /api/issues/:id/comments/trigger-preview", redact: true,
+      });
+      if (!result) throw new Error("Comment trigger preview could not be confirmed");
+      return result;
+    }
     return parseWithFallback(raw, CommentTriggerPreviewSchema, { agents: [] }, {
-      endpoint: "POST /api/issues/:id/comments/trigger-preview",
+      endpoint: "POST /api/issues/:id/comments/trigger-preview", redact: true,
     });
   }
 
@@ -5872,8 +5997,8 @@ export class ApiClient {
     });
   }
 
-  async getChatSession(id: string): Promise<ChatSession> {
-    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}`);
+  async getChatSession(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatSession> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}`, workspaceRequestInit(options));
     return parseWithFallback(raw, ChatSessionSchema, EMPTY_CHAT_SESSION, {
       endpoint: "GET /api/chat/sessions/:id",
     });
@@ -5886,12 +6011,30 @@ export class ApiClient {
       project_id?: string | null;
     },
     workspaceSlug?: string,
+    options?: ConfirmedWriteRequestOptions,
   ): Promise<ChatSession> {
-    return this.fetch("/api/chat/sessions", {
+    this.assertCapturedSession(options?.sessionScope);
+    const scope = this.getSessionScope();
+    const raw = await this.fetch<unknown>("/api/chat/sessions", {
+      ...workspaceRequestInit(options),
       method: "POST",
-      headers: workspaceHeader(workspaceSlug),
+      headers: { ...workspaceHeader(workspaceSlug), ...workspaceRequestInit(options).headers },
       body: JSON.stringify(data),
     });
+    if (options?.requireValidResult) this.assertCapturedSession(scope);
+    const session = parseWithFallback<ChatSession | null>(raw,
+      options?.requireValidResult ? ConfirmedChatSessionCreateSchema : ChatSessionSchema, null,
+      { endpoint: "POST /api/chat/sessions", redact: true });
+    if (!session || (options?.requireValidResult &&
+      (!sameResourceIdentity(session.agent_id, data.agent_id) ||
+        (session.project_id ?? null) !== (data.project_id ?? null) ||
+        (options.workspaceId !== undefined && !sameResourceIdentity(session.workspace_id, options.workspaceId))))) {
+      const identity = parseWithFallback<z.infer<typeof ChatSessionWriteIdentitySchema> | null>(raw, ChatSessionWriteIdentitySchema, null,
+        { endpoint: "POST /api/chat/sessions identity", redact: true });
+      throw new WriteResponseUnconfirmedError(identity && sameResourceIdentity(identity.agent_id, data.agent_id) &&
+        (options?.workspaceId === undefined || sameResourceIdentity(identity.workspace_id, options.workspaceId)) ? identity.id : undefined);
+    }
+    return session;
   }
 
   async deleteChatSession(id: string): Promise<void> {
@@ -5958,8 +6101,8 @@ export class ApiClient {
     await this.fetch(`/api/chat/pinned-agents/${agentId}`, { method: "DELETE" });
   }
 
-  async listChatMessages(sessionId: string): Promise<ChatMessage[]> {
-    const raw: unknown = await this.fetch(`/api/chat/sessions/${sessionId}/messages`);
+  async listChatMessages(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatMessage[]> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${sessionId}/messages`, workspaceRequestInit(options));
     return parseWithFallback(raw, ChatMessageListSchema, EMPTY_CHAT_MESSAGE_LIST, {
       endpoint: "GET /api/chat/sessions/:id/messages",
     });
@@ -5968,6 +6111,7 @@ export class ApiClient {
   async listChatMessagesPage(
     sessionId: string,
     params: { before?: { created_at: string; id: string } | null; limit?: number } = {},
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<ChatMessagesPage> {
     const limit = params.limit ?? 50;
     const query = new URLSearchParams({ limit: String(limit) });
@@ -5978,6 +6122,7 @@ export class ApiClient {
     try {
       const raw: unknown = await this.fetch(
         `/api/chat/sessions/${sessionId}/messages/page?${query.toString()}`,
+        workspaceRequestInit(options),
       );
       return parseWithFallback(
         raw,
@@ -5997,7 +6142,7 @@ export class ApiClient {
       // request to translate. A 404 on a cursor request is an unexpected state
       // and propagates instead of duplicating the whole list.
       if (err instanceof ApiError && err.status === 404 && !params.before) {
-        const messages = await this.listChatMessages(sessionId);
+        const messages = await this.listChatMessages(sessionId, options);
         return { messages, limit, has_more: false, next_cursor: null };
       }
       throw err;
@@ -6008,7 +6153,10 @@ export class ApiClient {
     sessionId: string,
     content: string,
     attachmentIds?: string[],
+    options?: ConfirmedWriteRequestOptions,
   ): Promise<SendChatMessageResponse> {
+    this.assertCapturedSession(options?.sessionScope);
+    const scope = this.getSessionScope();
     const body: {
       content: string;
       attachment_ids?: string[];
@@ -6017,16 +6165,25 @@ export class ApiClient {
       body.attachment_ids = attachmentIds;
     }
     const raw = await this.fetch<unknown>(`/api/chat/sessions/${sessionId}/messages`, {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify(body),
     });
+    if (options?.requireValidResult) this.assertCapturedSession(scope);
     const response = parseWithFallback<SendChatMessageResponse | null>(
       raw,
-      SendChatMessageResponseSchema,
+      options?.requireValidResult ? ConfirmedChatSendSchema : SendChatMessageResponseSchema,
       null,
-      { endpoint: "POST /api/chat/sessions/:id/messages" },
+      { endpoint: "POST /api/chat/sessions/:id/messages", redact: true },
     );
-    if (!response) throw new Error("invalid send chat message response");
+    if (!response) {
+      if (options?.requireValidResult) {
+        const identity = parseWithFallback<z.infer<typeof ChatSendIdentitySchema> | null>(raw, ChatSendIdentitySchema, null,
+          { endpoint: "POST /api/chat/sessions/:id/messages identity", redact: true });
+        throw new WriteResponseUnconfirmedError(identity?.message_id, identity?.task_id);
+      }
+      throw new Error("invalid send chat message response");
+    }
     return response;
   }
 

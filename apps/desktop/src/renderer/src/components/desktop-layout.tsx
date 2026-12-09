@@ -23,6 +23,7 @@ import {
 } from "@multica/views/layout";
 import { SearchCommand, SearchTrigger } from "@multica/views/search";
 import { FloatingChat } from "@multica/views/chat";
+import { SelectionActionHost } from "@multica/views/selection-actions/host";
 import { WorkspaceSlugProvider, paths, useCurrentWorkspace } from "@multica/core/paths";
 import { workspaceListOptions } from "@multica/core/workspace";
 import {
@@ -385,6 +386,7 @@ export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorks
           </SidebarProvider>
         </div>
         {slug ? <ModalRegistry /> : <FeedbackModalHost />}
+        {slug && <SelectionActionHost />}
         {slug && <SearchCommand />}
         <WindowOverlay />
       </WorkspaceSlugProvider>

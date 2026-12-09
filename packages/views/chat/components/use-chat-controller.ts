@@ -34,6 +34,9 @@ import {
   useSetChatSessionArchived,
 } from "@multica/core/chat/mutations";
 import { useChatStore } from "@multica/core/chat";
+import { selectionChatSessionOptions } from "@multica/core/chat/selection-queries";
+import { sendSelectionQuestion } from "@multica/core/chat/selection-send";
+import { isSelectionScopeCurrent, selectionSourceAccessOptions, useSelectionActionStore, type SelectionOperation } from "@multica/core/selection-actions";
 import { upsertChatMessageToCaches } from "@multica/core/chat/message-cache";
 import {
   enqueuePendingChatTask,
@@ -202,13 +205,17 @@ const CHAT_VIRTUOSO_INITIAL_FIRST_ITEM_INDEX = 1_000_000;
  * currently on screen — which gates auto-mark-read so a background overlay
  * doesn't silently clear unread state the user hasn't actually seen.
  */
-export function useChatController(opts?: { isActive?: boolean }) {
+export function useChatController(opts?: { isActive?: boolean; selectionOperation?: SelectionOperation }) {
   const isActive = opts?.isActive ?? true;
   const { t } = useT("chat");
   const wsId = useWorkspaceId();
-  const activeSessionId = useChatStore((s) => s.activeSessionId);
-  const selectedAgentId = useChatStore((s) => s.selectedAgentId);
-  const selectedProjectId = useChatStore((s) => s.selectedProjectId);
+  const selection = opts?.selectionOperation;
+  const storedSessionId = useChatStore((s) => s.activeSessionId);
+  const storedAgentId = useChatStore((s) => s.selectedAgentId);
+  const storedProjectId = useChatStore((s) => s.selectedProjectId);
+  const activeSessionId = selection ? selection.sessionId ?? null : storedSessionId;
+  const selectedAgentId = selection ? selection.targetId ?? null : storedAgentId;
+  const selectedProjectId = selection ? null : storedProjectId;
   const setActiveSession = useChatStore((s) => s.setActiveSession);
   const setSelectedAgentId = useChatStore((s) => s.setSelectedAgentId);
   const setSelectedProjectId = useChatStore((s) => s.setSelectedProjectId);
@@ -323,10 +330,10 @@ export function useChatController(opts?: { isActive?: boolean }) {
   // authoritative project list settles so a future send cannot carry a stale
   // selection.
   useEffect(() => {
-    if (!projectsLoaded || !selectedProjectId) return;
+    if (selection || !projectsLoaded || !selectedProjectId) return;
     if (projects.some((project) => project.id === selectedProjectId)) return;
     setSelectedProjectId(null);
-  }, [projectsLoaded, projects, selectedProjectId, setSelectedProjectId]);
+  }, [selection, projectsLoaded, projects, selectedProjectId, setSelectedProjectId]);
 
   const qc = useQueryClient();
   const createSession = useCreateChatSession();
@@ -365,7 +372,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
   const activeAgent =
     sessionAgent ??
     availableAgents.find((a) => a.id === selectedAgentId) ??
-    availableAgents[0] ??
+    (selection ? null : availableAgents[0]) ??
     null;
   const isAgentRuntimeBound = !!activeAgent && hasAgentRuntime(activeAgent);
 
@@ -483,12 +490,12 @@ export function useChatController(opts?: { isActive?: boolean }) {
   // rendering an editable empty chat whose send would POST into a nonexistent
   // session. Lives in the shared controller so every surface self-heals.
   useEffect(() => {
-    if (!activeSessionId || !sessionsLoaded) return;
+    if (selection || !activeSessionId || !sessionsLoaded) return;
     if (sessions.some((s) => s.id === activeSessionId)) return;
     if (hasInFlightPendingTask(qc, activeSessionId)) return;
     uiLogger.info("clearing dangling activeSessionId", { sessionId: activeSessionId });
     setActiveSession(null);
-  }, [activeSessionId, sessionsLoaded, sessions, qc, setActiveSession]);
+  }, [selection, activeSessionId, sessionsLoaded, sessions, qc, setActiveSession]);
 
   // Upload transport moved into the coordinated-upload engine inside ChatInput
   // (MUL-5181 L2); surfaces only forward whether the affordance exists.
@@ -537,7 +544,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
         return false;
       }
 
-      const finalContent = content;
+      let finalContent = content;
       const isNewSession = !activeSessionId;
 
       apiLogger.info("sendChatMessage.start", {
@@ -549,51 +556,73 @@ export function useChatController(opts?: { isActive?: boolean }) {
       });
 
       let sessionId: string | null = null;
-      try {
-        sessionId = await ensureSession(finalContent);
-      } catch (err) {
-        apiLogger.error("sendChatMessage.ensureSession.error", err);
-        // A revoked invoke permission blocks session create with a structured
-        // 403 (MUL-4525) — name the cause instead of a generic failure.
-        const reason = dispatchReasonCode(err);
-        toast.error(
-          reason === "invocation_not_allowed"
-            ? t(($) => $.input.send_blocked_toast)
-            : reason === "agent_runtime_required"
-              ? t(($) => $.input.runtime_required_toast)
-              : t(($) => $.input.send_failed_toast),
-        );
-        return false;
-      }
-      if (!sessionId) {
-        apiLogger.warn("sendChatMessage aborted: ensureSession returned null");
-        return false;
-      }
-
-      // Await-then-render: the composer keeps the user's text and attachments
-      // in place (editor locked, button spinning via `submitting`) until the
-      // server accepts the send. Nothing is written into the caches, and the
-      // draft is never cleared, before the roundtrip settles — a slow send never
-      // reads as "posted but the box is still full", and a rejected one keeps
-      // the draft for retry (ChatInput never cleared it).
       let result;
-      try {
-        result = await api.sendChatMessage(sessionId, finalContent, attachmentIds);
-      } catch (err) {
-        apiLogger.error("sendChatMessage.error", { sessionId, err });
-        // Invoke permission can be revoked mid-session; the send is refused with
-        // a structured 403 before anything persists (MUL-4525). Surface the
-        // specific cause so the user knows it is a permission change, not a
-        // transient failure they should retry.
-        const reason = dispatchReasonCode(err);
-        toast.error(
-          reason === "invocation_not_allowed"
-            ? t(($) => $.input.send_blocked_toast)
-            : reason === "agent_runtime_required"
-              ? t(($) => $.input.runtime_required_toast)
-              : t(($) => $.input.send_failed_toast),
-        );
-        return false;
+      if (selection) {
+        try {
+          if (!await qc.fetchQuery(selectionSourceAccessOptions(selection))) return false;
+        } catch {
+          return false;
+        }
+        const accepted = await sendSelectionQuestion({
+          operation: selection, agentId: activeAgent.id, question: content,
+          title: deriveChatTitle(content), attachmentIds,
+          verifySession: (id) => qc.fetchQuery(selectionChatSessionOptions(selection.scope, id)),
+          onSession: (session) => {
+            qc.setQueryData(chatKeys.sessions(wsId), (old: import("@multica/core/types").ChatSession[] | undefined) =>
+              old?.some((row) => row.id === session.id) ? old : [session, ...(old ?? [])]);
+          },
+        });
+        if (!accepted || !isSelectionScopeCurrent(selection.scope)) return false;
+        sessionId = accepted.sessionId;
+        finalContent = accepted.content;
+        result = accepted.result;
+      } else {
+        try {
+          sessionId = await ensureSession(finalContent);
+        } catch (err) {
+          apiLogger.error("sendChatMessage.ensureSession.error", err);
+          // A revoked invoke permission blocks session create with a structured
+          // 403 (MUL-4525) — name the cause instead of a generic failure.
+          const reason = dispatchReasonCode(err);
+          toast.error(
+            reason === "invocation_not_allowed"
+              ? t(($) => $.input.send_blocked_toast)
+              : reason === "agent_runtime_required"
+                ? t(($) => $.input.runtime_required_toast)
+                : t(($) => $.input.send_failed_toast),
+          );
+          return false;
+        }
+        if (!sessionId) {
+          apiLogger.warn("sendChatMessage aborted: ensureSession returned null");
+          return false;
+        }
+
+        // Await-then-render: the composer keeps the user's text and attachments
+        // in place (editor locked, button spinning via `submitting`) until the
+        // server accepts the send. Nothing is written into the caches, and the
+        // draft is never cleared, before the roundtrip settles — a slow send never
+        // reads as "posted but the box is still full", and a rejected one keeps
+        // the draft for retry (ChatInput never cleared it).
+
+        try {
+          result = await api.sendChatMessage(sessionId, finalContent, attachmentIds);
+        } catch (err) {
+          apiLogger.error("sendChatMessage.error", { sessionId, err });
+          // Invoke permission can be revoked mid-session; the send is refused with
+          // a structured 403 before anything persists (MUL-4525). Surface the
+          // specific cause so the user knows it is a permission change, not a
+          // transient failure they should retry.
+          const reason = dispatchReasonCode(err);
+          toast.error(
+            reason === "invocation_not_allowed"
+              ? t(($) => $.input.send_blocked_toast)
+              : reason === "agent_runtime_required"
+                ? t(($) => $.input.runtime_required_toast)
+                : t(($) => $.input.send_failed_toast),
+          );
+          return false;
+        }
       }
       apiLogger.info("sendChatMessage.success", {
         sessionId,
@@ -635,11 +664,14 @@ export function useChatController(opts?: { isActive?: boolean }) {
       // clears the sent draft, and scrubs the shared editor only when the user
       // is still on the session they sent from.
       const live = useChatStore.getState();
-      const stillOnSourceSession = isStillOnComposeTarget(live.activeSessionId, activeSessionId);
-      if (stillOnSourceSession) {
+      const stillOnSourceSession = selection ? isSelectionScopeCurrent(selection.scope) : isStillOnComposeTarget(live.activeSessionId, activeSessionId);
+      if (stillOnSourceSession && !selection) {
         setActiveSession(sessionId);
       }
-      commitInput?.({ extraDraftKeys: [sessionId], clearEditor: stillOnSourceSession });
+      commitInput?.({ extraDraftKeys: selection ? [] : [sessionId], clearEditor: stillOnSourceSession });
+      if (selection) useSelectionActionStore.getState().finishSubmission(selection.id, selection.scope, {
+        status: "saved", sessionId, messageId: result.message_id, taskId: result.task_id, execution: result.queued ? "queued" : "accepted",
+      });
 
       if (stopRequestedBeforeTaskRef.current) {
         stopRequestedBeforeTaskRef.current = false;
@@ -666,6 +698,8 @@ export function useChatController(opts?: { isActive?: boolean }) {
       return true;
     },
     [
+      selection,
+      wsId,
       activeSessionId,
       activeAgent,
       isAgentArchived,

@@ -1,0 +1,14 @@
+"use client";
+
+import type { SelectionExcerpt } from "@multica/core/selection-actions";
+import { useT } from "../i18n";
+
+/** Render the captured text literally; source Markdown is never executable UI. */
+export function SelectionExcerptPreview({ excerpt, sharingWithTask = false }: { excerpt: SelectionExcerpt; sharingWithTask?: boolean }) {
+  const { t } = useT("selection-actions");
+  return <section className="min-w-0 space-y-2" aria-label={t(($) => $.preview.reference)}>
+    <p className="text-caption text-muted-foreground">{t(($) => $.preview.source)}: {excerpt.label}</p>
+    <blockquote className="max-h-44 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-body">{excerpt.text}</blockquote>
+    {sharingWithTask && excerpt.visibility === "private_chat" && <p className="text-caption text-muted-foreground">{t(($) => $.preview.private_notice)}</p>}
+  </section>;
+}

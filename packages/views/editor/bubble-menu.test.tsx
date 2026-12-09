@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+const format = vi.hoisted(() => ({ codeBlock: false }));
 
 vi.mock("@floating-ui/dom", () => ({
   autoUpdate: vi.fn(() => vi.fn()),
@@ -23,6 +25,7 @@ vi.mock("@tiptap/react", () => ({
     italic: false,
     strike: false,
     code: false,
+    codeBlock: format.codeBlock,
     highlight: false,
     link: false,
     blockquote: false,
@@ -50,7 +53,7 @@ vi.mock("../i18n", async () => {
 
 import { EditorBubbleMenu } from "./bubble-menu";
 
-function createEditor(): Editor {
+function createEditor(initialized = false): Editor {
   const chain = {
     focus: vi.fn(),
     toggleBold: vi.fn(),
@@ -79,12 +82,12 @@ function createEditor(): Editor {
   return {
     isEditable: true,
     isDestroyed: false,
-    isInitialized: false,
+    isInitialized: initialized,
     state: {
       selection: { empty: false, from: 1, to: 2 },
       doc: {
         textBetween: () => "selected text",
-        resolve: () => ({ parent: { type: { name: "paragraph" } } }),
+        resolve: () => ({ parent: { type: { name: format.codeBlock ? "codeBlock" : "paragraph" } } }),
       },
     },
     view: {
@@ -102,7 +105,7 @@ function createEditor(): Editor {
 }
 
 describe("EditorBubbleMenu accessibility", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); format.codeBlock = false; });
 
   it("gives every icon-only formatting control an accessible name", () => {
     render(
@@ -141,5 +144,27 @@ describe("EditorBubbleMenu accessibility", () => {
     expect(
       screen.getByLabelText("Close link editor", { selector: "button" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows selection actions for saved code without exposing formatting controls", () => {
+    format.codeBlock = true;
+    render(<EditorBubbleMenu editor={createEditor(true)} selectionActions={<button>Act on selected code</button>} />);
+    expect(screen.getByRole("button", { name: "Act on selected code" })).toBeVisible();
+    expect(screen.queryByLabelText("Bold", { selector: "button" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the owning toolbar visible while a selection action portal receives focus", async () => {
+    const editor = createEditor(true);
+    render(<EditorBubbleMenu editor={editor} selectionActions={<>
+      <button>Selection actions</button>
+      {createPortal(<button data-selection-action-popup="">Append selected text</button>, document.body)}
+    </>} />);
+    const item = screen.getByRole("button", { name: "Append selected text" });
+    fireEvent.mouseDown(item); item.focus();
+    const blur = vi.mocked(editor.on).mock.calls.find(([event]) => event === "blur")?.[1];
+    act(() => blur?.({} as never));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Selection actions" })).toBeVisible());
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(screen.getByRole("button", { name: "Selection actions" })).toBeVisible();
   });
 });
