@@ -518,7 +518,9 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 JOIN selected_ids selected ON selected.id = i.id
 LEFT JOIN issue iss ON iss.id = i.issue_id
@@ -559,6 +561,8 @@ type ListArchivedInboxItemsRow struct {
 	SnoozeRevision int64              `json:"snooze_revision"`
 	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
 	ReminderReason string             `json:"reminder_reason"`
+	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision    int64              `json:"pin_revision"`
 }
 
 // Archived counterpart of ListInboxItems, backing the inbox's "Archived"
@@ -615,6 +619,8 @@ func (q *Queries) ListArchivedInboxItems(ctx context.Context, arg ListArchivedIn
 			&i.SnoozeRevision,
 			&i.RemindedAt,
 			&i.ReminderReason,
+			&i.PinnedAt,
+			&i.PinRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -634,7 +640,9 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id = i.issue_id
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
@@ -677,6 +685,8 @@ type ListInboxItemsRow struct {
 	SnoozeRevision int64              `json:"snooze_revision"`
 	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
 	ReminderReason string             `json:"reminder_reason"`
+	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision    int64              `json:"pin_revision"`
 }
 
 func (q *Queries) ListInboxItems(ctx context.Context, arg ListInboxItemsParams) ([]ListInboxItemsRow, error) {
@@ -712,6 +722,8 @@ func (q *Queries) ListInboxItems(ctx context.Context, arg ListInboxItemsParams) 
 			&i.SnoozeRevision,
 			&i.RemindedAt,
 			&i.ReminderReason,
+			&i.PinnedAt,
+			&i.PinRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -731,7 +743,9 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id=i.issue_id
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
@@ -773,6 +787,8 @@ type ListSnoozedInboxItemsRow struct {
 	SnoozeRevision int64              `json:"snooze_revision"`
 	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
 	ReminderReason string             `json:"reminder_reason"`
+	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision    int64              `json:"pin_revision"`
 }
 
 func (q *Queries) ListSnoozedInboxItems(ctx context.Context, arg ListSnoozedInboxItemsParams) ([]ListSnoozedInboxItemsRow, error) {
@@ -808,6 +824,8 @@ func (q *Queries) ListSnoozedInboxItems(ctx context.Context, arg ListSnoozedInbo
 			&i.SnoozeRevision,
 			&i.RemindedAt,
 			&i.ReminderReason,
+			&i.PinnedAt,
+			&i.PinRevision,
 		); err != nil {
 			return nil, err
 		}

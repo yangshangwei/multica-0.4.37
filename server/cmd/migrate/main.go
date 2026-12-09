@@ -647,6 +647,7 @@ var preRollbackHooks = func() map[string]preMigrationHook {
 	for _, version := range []string{"886_inbox_snooze", "887_inbox_snooze_identity", "888_inbox_snooze_due", "889_inbox_critical_source_identity"} {
 		hooks[version] = ensureInboxSnoozeRollbackSafe
 	}
+	hooks["909_inbox_pinning"] = ensureInboxPinRollbackSafe
 	hooks["430_channel_outbound_message_binding_index"] = refuseChannelChatRouteHistoryRollback
 	return hooks
 }()
@@ -737,6 +738,17 @@ func ensureInboxSnoozeRollbackSafe(ctx context.Context, pool *pgxpool.Pool) erro
 	}
 	if retained {
 		return errors.New("restore retained inbox snoozes before rollback")
+	}
+	return nil
+}
+
+func ensureInboxPinRollbackSafe(ctx context.Context, pool *pgxpool.Pool) error {
+	var retained bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM inbox_snooze WHERE pinned_at IS NOT NULL)`).Scan(&retained); err != nil {
+		return fmt.Errorf("inspect inbox pin rollback state: %w", err)
+	}
+	if retained {
+		return errors.New("unpin retained inbox groups before rollback")
 	}
 	return nil
 }

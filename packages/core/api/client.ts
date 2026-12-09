@@ -147,6 +147,7 @@ import type {
   UpdateRuntimeProfileRequest,
   InboxItem,
   InboxSnoozeReceipt,
+  InboxPinReceipt,
   InboxWorkspaceUnread,
   IssueSubscriber,
   Comment,
@@ -536,6 +537,7 @@ import {
   EMPTY_INBOX_UNREAD_SUMMARY,
   InboxItemListSchema,
   InboxSnoozeReceiptSchema,
+  InboxPinReceiptSchema,
   EMPTY_INBOX_ITEMS,
   NotificationPreferenceResponseSchema,
   EMPTY_NOTIFICATION_PREFERENCE_RESPONSE,
@@ -4903,6 +4905,31 @@ export class ApiClient {
     options?: { workspaceId?: string },
   ): Promise<InboxSnoozeReceipt> {
     return this.writeInboxSnooze(id, "snooze", data, options);
+  }
+
+  async setInboxPin(
+    id: string,
+    data: { pinned: boolean; expected_revision: number },
+    options: { workspaceId: string; issueId: string | null },
+  ): Promise<InboxPinReceipt> {
+    const raw = await this.fetch<unknown>(`/api/inbox/${encodeURIComponent(id)}/pin`, {
+      ...workspaceRequestInit(options),
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    const receipt = parseWithFallback<InboxPinReceipt | null>(raw, InboxPinReceiptSchema, null, {
+      endpoint: "PUT /api/inbox/:id/pin",
+      redact: true,
+    });
+    if (!receipt ||
+      receipt.workspace_id !== options.workspaceId ||
+      receipt.group_kind !== (options.issueId ? "issue" : "item") ||
+      receipt.group_id !== (options.issueId ?? id) ||
+      receipt.pin_revision <= data.expected_revision ||
+      (receipt.pinned_at !== null) !== data.pinned) {
+      throw new Error("Invalid inbox pin response");
+    }
+    return receipt;
   }
 
   async unsnoozeInboxItem(

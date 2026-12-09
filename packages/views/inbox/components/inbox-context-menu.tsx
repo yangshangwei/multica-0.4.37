@@ -55,10 +55,12 @@ const InboxContextMenuContext = createContext<InboxContextMenuValue | null>(null
 export function InboxContextMenuProvider({
   view,
   actions,
+  items,
   children,
 }: {
   view: InboxView;
   actions: InboxRowActions;
+  items?: InboxItem[];
   children: ReactNode;
 }) {
   const [active, setActive] = useState<ActiveMenu | null>(null);
@@ -98,7 +100,8 @@ export function InboxContextMenuProvider({
           while closed. */}
       {active && (
         <InboxContextMenuSingleton
-          item={active.item}
+          item={items?.find((item) => item.workspace_id === active.item.workspace_id
+            && (item.issue_id ?? item.id) === (active.item.issue_id ?? active.item.id)) ?? active.item}
           position={active.position}
           view={view}
           actions={actions}
@@ -159,7 +162,7 @@ function InboxContextMenuSingleton({
           <Fragment key={group[0]?.key ?? index}>
             {index > 0 && <ContextMenuSeparator />}
             {group.map((action) => (
-              <ContextMenuItem key={action.key} onClick={action.onSelect}>
+              <ContextMenuItem key={action.key} onClick={action.onSelect} disabled={action.disabled}>
                 {action.icon}
                 {action.label}
               </ContextMenuItem>

@@ -71,6 +71,11 @@ likewise retains its original result identity.
 
 Personal Inbox snooze postpones the member's reminder group while updates remain recorded; eligible direct mentions, assignments or execution failures can remind them sooner. It does not admit an issue, change status or pause execution.
 
+Personal Inbox pins belong to that member's issue notification group (or an
+individual notification without an issue). They survive new notifications,
+archive/restore and snooze/reminder transitions. Pinning changes only Inbox
+placement, never read state, issue status or another member's Inbox.
+
 ## Iteration fields require a confirmed operation
 
 Ordinary issue update and batch-update, including the public Plugin PATCH,

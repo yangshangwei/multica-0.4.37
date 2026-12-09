@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useImperativeHandle, useLayoutEffect, useState } from "react";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +7,9 @@ import type { InboxItem } from "@multica/core/types";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { renderWithI18n } from "../../test/i18n";
 import { InboxList } from "./inbox-list";
+import { InboxContextMenuProvider } from "./inbox-context-menu";
 
-// Model Virtuoso's mount boundary and deferred destination mount. Browser
+// Model Virtuoso's mount boundary, deferred data and destination mount. Browser
 // acceptance owns actual geometry; these tests exercise real row controls and
 // focus ownership while the virtualizer removes and replaces their DOM nodes.
 const virtual = vi.hoisted(() => ({
@@ -16,18 +17,31 @@ const virtual = vi.hoisted(() => ({
   windowSize: Infinity,
   deferMount: false,
   mountPending: null as (() => void) | null,
+  deferData: false,
+  applyPendingData: null as (() => void) | null,
+  scrollWindow: null as ((start: number) => void) | null,
 }));
 
 vi.mock("react-virtuoso", () => ({
   Virtuoso: forwardRef(function MockVirtuoso(
-    { data, itemContent, components }: {
-      data: InboxItem[];
-      itemContent: (index: number, item: InboxItem) => React.ReactNode;
+    { data, itemContent, components, computeItemKey }: {
+      data: unknown[];
+      itemContent: (index: number, item: unknown) => React.ReactNode;
+      computeItemKey: (index: number, item: unknown) => React.Key;
       components?: { Footer?: React.ComponentType };
     },
     ref: React.Ref<unknown>,
   ) {
     const [start, setStart] = useState(0);
+    const [committedData, setCommittedData] = useState(data);
+    useLayoutEffect(() => {
+      virtual.scrollWindow = setStart;
+      if (virtual.deferData && data !== committedData) {
+        // The parent commits new indices before Virtuoso removes the old row
+        // in its own later commit; no parent rerender is triggered by this flush.
+        virtual.applyPendingData = () => setCommittedData(data);
+      }
+    }, [data, committedData]);
     useImperativeHandle(ref, () => ({
       scrollIntoView: (options: { index: number }) => {
         virtual.scrollIntoView(options);
@@ -37,8 +51,9 @@ vi.mock("react-virtuoso", () => ({
       },
     }));
     const Footer = components?.Footer;
-    return <div>{data.slice(start, start + virtual.windowSize).map((item, index) => (
-      <div key={item.id}>{itemContent(start + index, item)}</div>
+    const renderedData = virtual.deferData ? committedData : data;
+    return <div>{renderedData.slice(start, start + virtual.windowSize).map((item, index) => (
+      <div key={computeItemKey(start + index, item)}>{itemContent(start + index, item)}</div>
     ))}{Footer && <Footer />}</div>;
   }),
 }));
@@ -94,9 +109,194 @@ beforeEach(() => {
   virtual.windowSize = Infinity;
   virtual.deferMount = false;
   virtual.mountPending = null;
+  virtual.deferData = false;
+  virtual.applyPendingData = null;
+  virtual.scrollWindow = null;
 });
 
 describe("InboxList keyboard navigation", () => {
+  it("uses one visible arrow sequence across headers and collapsed pins", () => {
+    const pinned = item("c", { pinned_at: "2026-12-08T00:00:00Z" });
+    const { onSelect } = renderList("issue-c", vi.fn(), [items[0]!, items[1]!, pinned]);
+    primary("c").focus();
+    press(primary("c"), "ArrowDown");
+    expect(primary("a")).toHaveFocus();
+    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: 3 });
+    const heading = screen.getByRole("button", { name: "Pinned 1" });
+    heading.focus();
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute("aria-expanded", "false");
+    expect(heading).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Issue c" })).not.toBeInTheDocument();
+    onSelect.mockClear();
+    expect(onSelect).not.toHaveBeenCalled();
+    primary("b").focus();
+    press(primary("b"), "ArrowUp");
+    expect(primary("a")).toHaveFocus();
+  });
+
+  it("keeps the count and heading when every pin is collapsed", () => {
+    const { onSelect } = renderList("issue-a", vi.fn(), [item("a", { pinned_at: "2026-12-08T00:00:00Z" })]);
+    fireEvent.click(screen.getByRole("button", { name: "Pinned 1" }));
+    expect(screen.getByRole("button", { name: "Pinned 1" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("No notifications")).not.toBeInTheDocument();
+    expect(screen.queryByText("Other messages")).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("keeps a focused logical row when its representative and pin position change", () => {
+    const onSelect = vi.fn();
+    const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
+      <InboxList items={data} view="inbox" selectedKey="issue-a" archivedCount={0}
+        onSelect={onSelect} onAction={vi.fn()} onOpenArchived={vi.fn()} />
+    </NavigationProvider>;
+    const view = renderWithI18n(contents(items));
+    primary("c").focus();
+    view.rerender(contents([items[0]!, items[1]!, { ...items[2]!, id: "new-c", pinned_at: "2026-12-08T00:00:00Z" }]));
+    expect(primary("c")).toHaveFocus();
+    expect(primary("a")).toHaveAttribute("aria-current", "true");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("restores the pin control after it moves across a virtual mount boundary", () => {
+    virtual.windowSize = 2;
+    const onSelect = vi.fn();
+    const actions = { onTogglePin: vi.fn(), onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn() };
+    const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
+      <InboxContextMenuProvider view="inbox" actions={actions} items={data}>
+        <InboxList items={data} view="inbox" selectedKey="issue-a" archivedCount={0}
+          onSelect={onSelect} onAction={actions.onAction} onOpenArchived={vi.fn()} />
+      </InboxContextMenuProvider>
+    </NavigationProvider>;
+    const view = renderWithI18n(contents(items));
+    primary("b").focus();
+    press(primary("b"), "ArrowDown");
+    const pin = within(primary("d").closest('[role="listitem"]') as HTMLElement).getByRole("button", { name: "Pin" });
+    pin.focus();
+    onSelect.mockClear();
+    view.rerender(contents([items[0]!, items[1]!, items[2]!, { ...items[3]!, pinned_at: "2026-12-08T00:00:00Z" }]));
+    expect(screen.getByRole("button", { name: "Unpin" })).toHaveFocus();
+    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: 1 });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(actions.onMarkRead).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("restores the pin control when reordered data commits after its parent (wasPinned=%s)", (wasPinned) => {
+    virtual.windowSize = 2;
+    virtual.deferData = true;
+    const onSelect = vi.fn();
+    const actions = { onTogglePin: vi.fn(), onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn() };
+    const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
+      <InboxContextMenuProvider view="inbox" actions={actions} items={data}>
+        <InboxList items={data} view="inbox" selectedKey="issue-a" archivedCount={0}
+          onSelect={onSelect} onAction={actions.onAction} onOpenArchived={vi.fn()} />
+      </InboxContextMenuProvider>
+    </NavigationProvider>;
+    const withPin = [...items.slice(0, 3), { ...items[3]!, pinned_at: "2026-12-08T00:00:00Z" }];
+    const view = renderWithI18n(contents(wasPinned ? withPin : items));
+    if (!wasPinned) act(() => virtual.scrollWindow?.(2));
+    const pin = within(primary("d").closest('[role="listitem"]') as HTMLElement)
+      .getByRole("button", { name: wasPinned ? "Unpin" : "Pin" });
+    pin.focus();
+    virtual.scrollIntoView.mockClear();
+
+    view.rerender(contents(wasPinned ? items : withPin));
+
+    expect(pin).toHaveFocus();
+    expect(virtual.scrollIntoView).not.toHaveBeenCalled();
+    expect(virtual.applyPendingData).not.toBeNull();
+    act(() => virtual.applyPendingData?.());
+
+    expect(pin).not.toBeInTheDocument();
+    expect(within(primary("d").closest('[role="listitem"]') as HTMLElement)
+      .getByRole("button", { name: wasPinned ? "Pin" : "Unpin" })).toHaveFocus();
+    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: wasPinned ? 3 : 1 });
+    expect(primary("d")).not.toHaveAttribute("aria-current");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(actions.onMarkRead).not.toHaveBeenCalled();
+  });
+
+  it("parks focus without scrolling back when the user scrolls its unchanged row out of view", () => {
+    virtual.windowSize = 2;
+    const { scroller, onSelect } = renderList("issue-a");
+    primary("a").focus();
+
+    act(() => virtual.scrollWindow?.(2));
+
+    expect(screen.queryByRole("button", { name: "Issue a" })).not.toBeInTheDocument();
+    expect(primary("c")).toBeInTheDocument();
+    expect(scroller).toHaveFocus();
+    expect(virtual.scrollIntoView).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    // A later manual return does not resurrect a completed focus handoff.
+    act(() => virtual.scrollWindow?.(0));
+    expect(primary("a")).toBeInTheDocument();
+    expect(scroller).toHaveFocus();
+    expect(virtual.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("cancels deferred reorder focus when another control takes focus before the destination mounts", () => {
+    virtual.windowSize = 2;
+    virtual.deferData = true;
+    virtual.deferMount = true;
+    const onSelect = vi.fn();
+    const actions = { onTogglePin: vi.fn(), onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn() };
+    const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
+      <button type="button">Outside the list</button>
+      <InboxContextMenuProvider view="inbox" actions={actions} items={data}>
+        <InboxList items={data} view="inbox" selectedKey="issue-a" archivedCount={0}
+          onSelect={onSelect} onAction={actions.onAction} onOpenArchived={vi.fn()} />
+      </InboxContextMenuProvider>
+    </NavigationProvider>;
+    const view = renderWithI18n(contents(items));
+    act(() => virtual.scrollWindow?.(2));
+    within(primary("d").closest('[role="listitem"]') as HTMLElement).getByRole("button", { name: "Pin" }).focus();
+
+    view.rerender(contents([...items.slice(0, 3), { ...items[3]!, pinned_at: "2026-12-08T00:00:00Z" }]));
+    act(() => virtual.applyPendingData?.());
+
+    expect(screen.getByRole("list", { name: "Inbox" })).toHaveFocus();
+    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: 1 });
+    expect(virtual.mountPending).not.toBeNull();
+    const outside = screen.getByRole("button", { name: "Outside the list" });
+    outside.focus();
+    act(() => virtual.mountPending?.());
+
+    expect(primary("d")).toBeInTheDocument();
+    expect(outside).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(actions.onMarkRead).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("retains pin focus until expansion unless another control takes it (interrupted=%s)", (interrupted) => {
+    const onSelect = vi.fn();
+    const actions = { onTogglePin: vi.fn(), onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn() };
+    const pinned = { ...items[0]!, pinned_at: "2026-12-08T00:00:00Z" };
+    const ordinary = items[1]!;
+    const contents = (data: InboxItem[], collapsed: boolean) => <NavigationProvider value={adapter}>
+      <button type="button">Outside the list</button>
+      <InboxContextMenuProvider view="inbox" actions={actions} items={data}>
+        <InboxList items={data} view="inbox" selectedKey="issue-a" archivedCount={0}
+          pinsCollapsed={collapsed} onPinsCollapsedChange={vi.fn()}
+          onSelect={onSelect} onAction={actions.onAction} onOpenArchived={vi.fn()} />
+      </InboxContextMenuProvider>
+    </NavigationProvider>;
+    const view = renderWithI18n(contents([pinned, ordinary], true));
+    screen.getByRole("button", { name: "Pin" }).focus();
+    const confirmed = { ...ordinary, pinned_at: "2026-12-08T01:00:00Z" };
+    view.rerender(contents([pinned, confirmed], true));
+    expect(screen.getByRole("list", { name: "Inbox" })).toHaveFocus();
+    if (interrupted) screen.getByRole("button", { name: "Outside the list" }).focus();
+    view.rerender(contents([pinned, confirmed], false));
+    if (interrupted) {
+      expect(screen.getByRole("button", { name: "Outside the list" })).toHaveFocus();
+    } else {
+      expect(within(primary("b").closest('[role="listitem"]') as HTMLElement)
+        .getByRole("button", { name: "Unpin" })).toHaveFocus();
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("offers an empty snoozed view before the archive entry", () => {
     const onOpenSnoozed = vi.fn();
     renderWithI18n(<NavigationProvider value={adapter}>

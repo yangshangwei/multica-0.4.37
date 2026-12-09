@@ -179,8 +179,28 @@ function groupInboxItemsByIssue(items: InboxItem[]): InboxItem[] {
   );
 }
 
-function inboxGroupKey(item: InboxItem): string {
+export function inboxGroupKey(item: InboxItem): string {
   return `${item.workspace_id}:${item.issue_id ? "issue" : "item"}:${item.issue_id ?? item.id}`;
+}
+
+export function isInboxItemPinned(item: InboxItem): boolean {
+  return typeof item.pinned_at === "string" && Number.isFinite(Date.parse(item.pinned_at));
+}
+
+/** Input already follows the view's activity order; only pins change position. */
+export function sortPinnedInboxItems(items: readonly InboxItem[]): InboxItem[] {
+  const pinned: InboxItem[] = [];
+  const ordinary: InboxItem[] = [];
+  for (const item of items) {
+    (isInboxItemPinned(item) ? pinned : ordinary).push(item);
+  }
+  pinned.sort((a, b) => {
+    const timeDifference = inboxTimestamp(b.pinned_at) - inboxTimestamp(a.pinned_at);
+    if (timeDifference !== 0) return timeDifference;
+    const aKey = inboxGroupKey(a), bKey = inboxGroupKey(b);
+    return aKey < bKey ? -1 : aKey > bKey ? 1 : 0;
+  });
+  return [...pinned, ...ordinary];
 }
 
 function inboxTimestamp(value: string | null | undefined): number {

@@ -69,6 +69,17 @@ export interface InboxItem {
   snooze_revision?: number;
   reminded_at?: string | null;
   reminder_reason?: string | null;
+  /** Personal group pin; optional for older backend projections. */
+  pinned_at?: string | null;
+  pin_revision?: number;
+}
+
+export interface InboxPinReceipt {
+  workspace_id: string;
+  group_kind: "issue" | "item";
+  group_id: string;
+  pinned_at: string | null;
+  pin_revision: number;
 }
 
 export interface InboxSnoozeReceipt {

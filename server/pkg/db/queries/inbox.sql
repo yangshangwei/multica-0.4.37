@@ -6,7 +6,9 @@ SELECT i.*,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id = i.issue_id
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
@@ -91,7 +93,9 @@ SELECT i.*,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 JOIN selected_ids selected ON selected.id = i.id
 LEFT JOIN issue iss ON iss.id = i.issue_id
@@ -109,7 +113,9 @@ SELECT i.*,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
-       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason
+       COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
+       s.pinned_at,
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id=i.issue_id
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id

@@ -19,6 +19,8 @@ import { useT } from "../../i18n";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
 import { resolveClickIntent, useIntentNavigate } from "../../navigation";
 import { formatInboxReminderTime } from "./inbox-reminder-time";
+import { inboxGroupKey, isInboxItemPinned } from "@multica/core/inbox/queries";
+import { useInboxPinAction } from "./inbox-item-actions";
 
 // Hook returning a localized relative-time formatter — the i18n equivalent
 // of the previous static `timeAgo` function. Returning a function (rather
@@ -46,6 +48,7 @@ export function InboxListItem({
   position,
   totalCount,
   onSelectionMount,
+  onPinMount,
 }: {
   item: InboxItem;
   view: InboxView;
@@ -57,6 +60,7 @@ export function InboxListItem({
   position?: number;
   totalCount?: number;
   onSelectionMount?: (id: string, button: HTMLButtonElement | null) => void;
+  onPinMount?: (id: string, button: HTMLButtonElement | null) => void;
 }) {
   const { t, i18n } = useT("inbox");
   const timeAgo = useTimeAgo();
@@ -67,6 +71,8 @@ export function InboxListItem({
   const statusLabelOf = useStatusLabel(item.workspace_id);
   const openContextMenu = useInboxContextMenu();
   const rowActions = useInboxRowActions();
+  const pinAction = useInboxPinAction(item, rowActions);
+  const groupKey = inboxGroupKey(item);
   // Null-safe slug (not useWorkspacePaths, which throws): the row renders in
   // tests and could render outside a workspace route; without a slug the
   // modifier-click affordance simply stays off.
@@ -79,8 +85,11 @@ export function InboxListItem({
   const selectionButton = useRef<HTMLButtonElement | null>(null);
   const attachSelection = useCallback((button: HTMLButtonElement | null) => {
     selectionButton.current = button;
-    onSelectionMount?.(item.id, button);
-  }, [item.id, onSelectionMount]);
+    onSelectionMount?.(groupKey, button);
+  }, [groupKey, onSelectionMount]);
+  const attachPin = useCallback((button: HTMLButtonElement | null) => {
+    onPinMount?.(groupKey, button);
+  }, [groupKey, onPinMount]);
   const isArchivedView = view === "archived";
   // Archiving deliberately leaves `read` untouched so unarchiving restores the
   // real unread state, so archived rows would otherwise keep an unread marker
@@ -160,6 +169,8 @@ export function InboxListItem({
               ref={attachSelection}
               type="button"
               data-inbox-selection={item.id}
+              data-inbox-focus-key={groupKey}
+              data-inbox-focus-control="selection"
               aria-current={isSelected ? "true" : undefined}
               aria-describedby={`${detailId} ${timeId}`}
               className={`truncate text-left text-body outline-none ${showUnread ? "font-medium" : "text-muted-foreground"}`}
@@ -168,6 +179,29 @@ export function InboxListItem({
             </button>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {pinAction && (
+              <button
+                ref={attachPin}
+                type="button"
+                title={pinAction.label}
+                aria-label={pinAction.label}
+                aria-pressed={isInboxItemPinned(item)}
+                // Native disabled blurs a keyboard-activated button before the
+                // confirmed pin can move it. Keep focus while blocking repeats.
+                aria-disabled={pinAction.disabled === true}
+                data-inbox-focus-key={groupKey}
+                data-inbox-focus-control="pin"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (pinAction.disabled) return;
+                  pinAction.onSelect();
+                }}
+                onAuxClick={(event) => event.stopPropagation()}
+                className="hidden rounded p-0.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground aria-pressed:text-primary aria-disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-ring [@media(hover:hover)]:group-hover:inline-flex [@media(hover:hover)]:group-focus-within:inline-flex"
+              >
+                {pinAction.icon}
+              </button>
+            )}
             {!isArchivedView && rowActions?.onSnooze && (
               <button
                 type="button"

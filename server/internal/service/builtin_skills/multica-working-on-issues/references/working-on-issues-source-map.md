@@ -8,6 +8,13 @@ line movement into a misleading contract.
 
 ## Triage admission and human decisions
 
+Personal Inbox pinning: `server/internal/handler/inbox_pin.go` (`SetInboxPin`)
+resolves the owned notification group and publishes a private postcommit hint;
+`server/internal/inboxstate/pin.go` (`SetPin`) applies independent-version CAS
+without modifying snooze/read state. `server/pkg/db/queries/inbox.sql` projects
+the retained group state across active, archived and snoozed lists;
+`server/migrations/909_inbox_pinning.up.sql` adds the personal pin fields.
+
 Personal development associations: `server/internal/service/collaboration_work_issue.go`
 and `server/internal/handler/collaboration_work_issue.go` own human-only atomic
 creation, current authority and no-dispatch recovery; `packages/core/collaboration/personal-work*.ts`

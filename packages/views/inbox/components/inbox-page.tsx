@@ -35,6 +35,9 @@ import {
   deduplicateArchivedInboxItems,
   deduplicateSnoozedInboxItems,
   useInboxUnreadCount,
+  inboxGroupKey,
+  isInboxItemPinned,
+  sortPinnedInboxItems,
 } from "@multica/core/inbox/queries";
 import {
   useMarkInboxRead,
@@ -47,6 +50,7 @@ import {
   useSnoozeInboxItem,
   useUnsnoozeInboxItem,
   useUndoInboxSnooze,
+  useSetInboxPin,
 } from "@multica/core/inbox/mutations";
 import {
   filterInboxItems,
@@ -133,6 +137,9 @@ export function InboxPage() {
   const viewRef = useRef(view);
   const [pendingRemovalKey, setPendingRemovalKey] = useState<string | null>(null);
   const [snoozeTarget, setSnoozeTarget] = useState<InboxSnoozeTarget | null>(null);
+  const [pinsCollapsed, setPinsCollapsed] = useState(false);
+  const [pendingPins, setPendingPins] = useState<ReadonlySet<string>>(() => new Set());
+  const pendingPinsRef = useRef(new Set<string>());
   const snoozeTargetRef = useRef<InboxSnoozeTarget | null>(null);
 
   // Sync from URL when searchParams change (e.g. navigation)
@@ -191,9 +198,15 @@ export function InboxPage() {
     [filters, priorityFilterSupport],
   );
   const visibleItems = useMemo(
-    () => filterInboxItems(viewItems, effectiveFilters),
-    [viewItems, effectiveFilters],
+    () => {
+      const filtered = filterInboxItems(viewItems, effectiveFilters);
+      return isInboxView ? sortPinnedInboxItems(filtered) : filtered;
+    },
+    [viewItems, effectiveFilters, isInboxView],
   );
+  const displayedItems = useMemo(() => isInboxView && pinsCollapsed
+    ? visibleItems.filter((item) => !isInboxItemPinned(item)) : visibleItems,
+  [visibleItems, isInboxView, pinsCollapsed]);
   const hasActiveFilters = inboxFilterCount(effectiveFilters) > 0;
 
   const selected =
@@ -361,6 +374,7 @@ export function InboxPage() {
   const snoozeMutation = useSnoozeInboxItem(wsId);
   const unsnoozeMutation = useUnsnoozeInboxItem(wsId);
   const undoSnoozeMutation = useUndoInboxSnooze(wsId);
+  const pinMutation = useSetInboxPin(wsId);
   const snoozeBusy = snoozeMutation.isPending || unsnoozeMutation.isPending;
   const snoozeScopeRef = useRef(wsId);
   const timeAgo = useTimeAgo();
@@ -394,6 +408,7 @@ export function InboxPage() {
     setPendingRemovalKey(null);
     reminderUnreadKeyRef.current = null;
     observedReminderRef.current = null;
+    setPinsCollapsed(false);
   }, [wsId]);
 
   // A reminder arriving while its older detail is already open is a new
@@ -499,6 +514,29 @@ export function InboxPage() {
     });
   };
 
+  const handleTogglePin = (snapshot: InboxItem) => {
+    const groupKey = inboxGroupKey(snapshot);
+    if (pendingPinsRef.current.has(groupKey)) return;
+    // Menus can stay open through a new representative or a remote pin. Resolve
+    // the latest group state at activation rather than invert their old item.
+    const item = viewItems.find((entry) => inboxGroupKey(entry) === groupKey);
+    if (!item) return;
+    const pinned = !isInboxItemPinned(item);
+    pendingPinsRef.current.add(groupKey);
+    setPendingPins(new Set(pendingPinsRef.current));
+    void pinMutation.mutateAsync({
+      id: item.id, issueId: item.issue_id, pinned, expectedRevision: item.pin_revision ?? 0,
+    }).then(() => {
+      if (pinned && snoozeScopeRef.current === wsId) setPinsCollapsed(false);
+    }, (error: unknown) => {
+      toast.error(error instanceof ApiError && error.status === 409
+        ? t(($) => $.pin.changed) : t(($) => $.pin.failed));
+    }).finally(() => {
+      pendingPinsRef.current.delete(groupKey);
+      setPendingPins(new Set(pendingPinsRef.current));
+    });
+  };
+
   // Both archive and unarchive remove the row from the list it was actioned
   // from, so both have to move the selection off it first. `list` is whichever
   // list the row came from — the main one for archive, the archived one for
@@ -520,10 +558,10 @@ export function InboxPage() {
     const target = visibleItems.find((item) => item.id === id);
     const key = target ? target.issue_id ?? target.id : null;
     if (isSnoozedView && key === selectedKeyRef.current) setPendingRemovalKey(key);
-    if (!isSnoozedView) advanceSelectionPast(id, visibleItems);
+    if (!isSnoozedView) advanceSelectionPast(id, displayedItems);
     archiveMutation.mutate(id, {
       onSuccess: () => {
-        if (isSnoozedView && viewRef.current === view) advanceSelectionPast(id, visibleItems);
+        if (isSnoozedView && viewRef.current === view) advanceSelectionPast(id, displayedItems);
         setPendingRemovalKey((current) => current === key ? null : current);
         toast.success(t(($) => $.toasts.archived));
       },
@@ -577,7 +615,7 @@ export function InboxPage() {
       });
       if (snoozeScopeRef.current !== wsId) return;
       if (snoozeTargetRef.current === target) {
-        if (isInboxView && viewRef.current === view) advanceSelectionPast(target.item.id, visibleItems);
+        if (isInboxView && viewRef.current === view) advanceSelectionPast(target.item.id, displayedItems);
         setSnoozeTarget(null);
       }
       showUndo(receipt, target.item, receipt.snoozed_until
@@ -609,7 +647,7 @@ export function InboxPage() {
       (receipt) => {
         if (snoozeScopeRef.current !== wsId) return;
         reminderUnreadKeyRef.current = item.issue_id ?? item.id;
-        if (viewRef.current === view) advanceSelectionPast(id, visibleItems);
+        if (viewRef.current === view) advanceSelectionPast(id, displayedItems);
         showUndo(receipt, item, t(($) => $.snooze.restored));
       },
       (failure: unknown) => toast.error(failure instanceof ApiError && failure.status === 409
@@ -621,7 +659,7 @@ export function InboxPage() {
     onClose={() => setSnoozeTarget(null)} onSave={handleSaveSnooze} onRefresh={handleRefreshSnooze} />;
 
   const handleUnarchive = (id: string) => {
-    advanceSelectionPast(id, visibleItems);
+    advanceSelectionPast(id, displayedItems);
     unarchiveMutation.mutate(id, {
       onSuccess: () => toast.success(t(($) => $.toasts.unarchived)),
       onError: (err) =>
@@ -795,17 +833,22 @@ export function InboxPage() {
   ) : (
     <InboxContextMenuProvider
       view={view}
+      items={viewItems}
       actions={{
         onMarkRead: handleMarkRead,
         onMarkUnread: handleMarkUnread,
         onAction: isArchivedView ? handleUnarchive : handleArchive,
         onSnooze: handleOpenSnooze,
         onUnsnooze: handleUnsnooze,
+        onTogglePin: handleTogglePin,
+        isPinPending: (item) => pendingPins.has(inboxGroupKey(item)),
       }}
     >
       <InboxList
         items={visibleItems}
         view={view}
+        pinsCollapsed={pinsCollapsed}
+        onPinsCollapsedChange={setPinsCollapsed}
         selectedKey={selectedKey}
         archivedCount={archivedItems.length}
         snoozedCount={snoozedQuery.data !== undefined ? snoozedItems.length : undefined}

@@ -2,13 +2,16 @@
 
 import {
   useCallback,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { Archive, ChevronRight, Clock, Inbox } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, Clock, Inbox, Pin } from "lucide-react";
+import { inboxGroupKey, isInboxItemPinned, sortPinnedInboxItems } from "@multica/core/inbox/queries";
 import { isEditableShortcutTarget } from "@multica/core/shortcuts";
 import { isImeComposing } from "@multica/core/utils";
 import type { InboxItem } from "@multica/core/types";
@@ -23,6 +26,10 @@ import { useT } from "../../i18n";
 // is truthful from the first frame and a restored offset sticks. A row is
 // two text lines (body + caption) plus py-2.5.
 const INBOX_ROW_ESTIMATED_HEIGHT = 58;
+type InboxListRow =
+  | { kind: "heading"; key: "pinned" | "other"; count: number }
+  | { kind: "message"; key: string; item: InboxItem; position: number };
+type FocusTarget = { key: string; control: "selection" | "pin"; restore: boolean; sourcePosition?: number };
 
 /**
  * Scrollable, virtualized inbox notification list.
@@ -57,6 +64,8 @@ export function InboxList({
   onOpenSnoozed,
   emptyLabel,
   emptyAction,
+  pinsCollapsed: controlledPinsCollapsed,
+  onPinsCollapsedChange,
 }: {
   items: InboxItem[];
   view: InboxView;
@@ -71,6 +80,8 @@ export function InboxList({
   onOpenSnoozed?: () => void;
   emptyLabel?: string;
   emptyAction?: ReactNode;
+  pinsCollapsed?: boolean;
+  onPinsCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const { t } = useT("inbox");
   // Virtuoso's `customScrollParent` wants the actual HTMLElement, not a ref.
@@ -79,7 +90,13 @@ export function InboxList({
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const scrollRootRef = useRef<HTMLDivElement | null>(null);
   const selectionButtons = useRef(new Map<string, HTMLButtonElement>());
-  const pendingFocus = useRef<string | null>(null);
+  const pinButtons = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocus = useRef<FocusTarget | null>(null);
+  const [, scheduleFocusRestore] = useState(0);
+  const pinnedHeading = useRef<HTMLButtonElement | null>(null);
+  const [localPinsCollapsed, setLocalPinsCollapsed] = useState(false);
+  const pinsCollapsed = controlledPinsCollapsed ?? localPinsCollapsed;
+  const setPinsCollapsed = onPinsCollapsedChange ?? setLocalPinsCollapsed;
   // Pull-based scroll restoration (MUL-4741): assign the saved offset at
   // ref-attach (the seed's estimate spacer gives the container a truthful
   // height on the first commit, so the assignment sticks pre-paint) and feed
@@ -98,6 +115,26 @@ export function InboxList({
   const isArchivedView = view === "archived";
   const isSnoozedView = view === "snoozed";
   const isInboxView = view === "inbox";
+  const orderedItems = useMemo(() => isInboxView ? sortPinnedInboxItems(items) : items, [items, isInboxView]);
+  const pinnedCount = isInboxView ? orderedItems.filter(isInboxItemPinned).length : 0;
+  const visibleItems = useMemo(() => isInboxView && pinsCollapsed
+    ? orderedItems.filter((item) => !isInboxItemPinned(item)) : orderedItems,
+  [orderedItems, isInboxView, pinsCollapsed]);
+  const rows = useMemo(() => {
+    const result: InboxListRow[] = [];
+    if (pinnedCount > 0) result.push({ kind: "heading", key: "pinned", count: pinnedCount });
+    let ordinaryHeading = false;
+    visibleItems.forEach((item, index) => {
+      if (pinnedCount > 0 && !isInboxItemPinned(item) && !ordinaryHeading) {
+        result.push({ kind: "heading", key: "other", count: items.length - pinnedCount });
+        ordinaryHeading = true;
+      }
+      result.push({ kind: "message", key: inboxGroupKey(item), item, position: index + 1 });
+    });
+    return result;
+  }, [items.length, visibleItems, pinnedCount]);
+  const virtualIndices = useMemo(() => new Map(rows.flatMap((row, index) =>
+    row.kind === "message" ? [[row.key, index] as const] : [])), [rows]);
   const viewTitle = isArchivedView
     ? t(($) => $.list.archived_title)
     : isSnoozedView
@@ -107,22 +144,83 @@ export function InboxList({
   // Real row buttons own focus. Park it on the named list only while a virtual
   // destination is absent or the focused row scrolls out of the mounted range.
   // A later focus move cancels the handoff, including controls within the list.
-  const registerSelection = useCallback((id: string, button: HTMLButtonElement | null) => {
+  const focusControl = useCallback((key: string, control: FocusTarget["control"], button: HTMLButtonElement) => {
+    // A remounted row is neither hovered nor focused, so its quick action is
+    // display:none. Focus the title to reveal it before restoring the pin.
+    // Focusing alone never selects or reads a notification.
+    if (control === "pin") selectionButtons.current.get(key)?.focus({ preventScroll: true });
+    button.focus({ preventScroll: true });
+    if (document.activeElement === button) pendingFocus.current = null;
+  }, []);
+  const registerControl = useCallback((key: string, control: FocusTarget["control"], button: HTMLButtonElement | null) => {
     const root = scrollRootRef.current;
+    const buttons = control === "pin" ? pinButtons.current : selectionButtons.current;
     if (!button) {
-      const previous = selectionButtons.current.get(id);
+      const previous = buttons.get(key);
       if (root?.isConnected && previous === document.activeElement) {
+        // Virtuoso may remove the old row in its own later commit, after this
+        // parent's layout effect has already seen the new data. Capture the
+        // departing row's rendered position and request another focus pass.
+        pendingFocus.current ??= {
+          key, control, restore: false,
+          sourcePosition: Number(previous.closest('[role="listitem"]')?.getAttribute("aria-posinset")),
+        };
         root.focus({ preventScroll: true });
+        scheduleFocusRestore((attempt) => attempt + 1);
       }
-      selectionButtons.current.delete(id);
+      buttons.delete(key);
       return;
     }
-    selectionButtons.current.set(id, button);
-    if (pendingFocus.current === id && document.activeElement === root) {
-      pendingFocus.current = null;
-      button.focus({ preventScroll: true });
+    buttons.set(key, button);
+    if (pendingFocus.current?.key === key && pendingFocus.current.control === control
+      && document.activeElement === root && !button.disabled) {
+      focusControl(key, control, button);
     }
-  }, []);
+  }, [focusControl]);
+  const registerSelection = useCallback((key: string, button: HTMLButtonElement | null) => {
+    registerControl(key, "selection", button);
+  }, [registerControl]);
+  const registerPin = useCallback((key: string, button: HTMLButtonElement | null) => {
+    registerControl(key, "pin", button);
+  }, [registerControl]);
+
+  // Reordering can move the focused control outside Virtuoso's mounted range.
+  // Keep that same control, without selecting/reading its notification. A later
+  // user focus move cancels this handoff in the capture handlers below.
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target || document.activeElement !== scrollRootRef.current) return;
+    const index = virtualIndices.get(target.key);
+    if (index === undefined) {
+      // A confirmed pin reaches Query before the page expands its collapsed
+      // group. Keep the handoff through that intermediate render. A deliberate
+      // focus move still cancels it, and removed groups fall through below.
+      if (target.control === "pin" && pinsCollapsed
+        && orderedItems.some((item) => inboxGroupKey(item) === target.key && isInboxItemPinned(item))) {
+        target.restore = true;
+        return;
+      }
+      if (pinsCollapsed && pinnedHeading.current) {
+        pinnedHeading.current.focus({ preventScroll: true });
+      }
+      pendingFocus.current = null;
+      return;
+    }
+    // Scrolling a focused row out of view should only park focus, not scroll
+    // back against the user. Restore only arrow destinations or moved rows.
+    const destination = rows[index];
+    if (!target.restore && destination?.kind === "message" && target.sourcePosition === destination.position) {
+      pendingFocus.current = null;
+      return;
+    }
+    target.restore = true;
+    const button = (target.control === "pin" ? pinButtons : selectionButtons).current.get(target.key);
+    if (button && !button.disabled) {
+      focusControl(target.key, target.control, button);
+    } else if (!button) {
+      virtuosoRef.current?.scrollIntoView({ index });
+    }
+  });
 
   // Arrow keys move the selection instead of scrolling the container — what
   // every mail-style list does (MUL-5622). Bound to the scroll container
@@ -145,7 +243,7 @@ export function InboxList({
     // native scroll there would move the viewport away from the selected row.
     event.preventDefault();
     const focusedId = target.dataset.inboxSelection;
-    const current = items.findIndex((item) => focusedId
+    const current = visibleItems.findIndex((item) => focusedId
       ? item.id === focusedId
       : (item.issue_id ?? item.id) === selectedKey);
     const step = event.key === "ArrowDown" ? 1 : -1;
@@ -154,21 +252,22 @@ export function InboxList({
       current < 0
         ? step === 1
           ? 0
-          : items.length - 1
-        : Math.min(Math.max(current + step, 0), items.length - 1);
+          : visibleItems.length - 1
+        : Math.min(Math.max(current + step, 0), visibleItems.length - 1);
     if (nextIndex === current) return;
-    const nextItem = items[nextIndex];
+    const nextItem = visibleItems[nextIndex];
     if (!nextItem) return;
 
-    const nextButton = selectionButtons.current.get(nextItem.id);
-    pendingFocus.current = nextButton ? null : nextItem.id;
+    const nextKey = inboxGroupKey(nextItem);
+    const nextButton = selectionButtons.current.get(nextKey);
+    pendingFocus.current = nextButton ? null : { key: nextKey, control: "selection", restore: true };
     (nextButton ?? scrollEl)?.focus({ preventScroll: true });
 
     // Virtuoso's own scrollIntoView, never the DOM element's: the target row
     // may not be mounted, and the native call scrolls ancestors too. It is a
     // no-op while the row is already fully visible, so a selection moving
     // inside the viewport does not scroll the list.
-    virtuosoRef.current?.scrollIntoView({ index: nextIndex });
+    virtuosoRef.current?.scrollIntoView({ index: virtualIndices.get(nextKey) ?? nextIndex });
     onSelect(nextItem);
   };
 
@@ -231,17 +330,39 @@ export function InboxList({
     </div>
   );
 
-  const computeItemKey = (_index: number, item: InboxItem) => item.id;
-  const itemContent = (index: number, item: InboxItem) => (
+  const computeItemKey = (_index: number, row: InboxListRow) => row.key;
+  const itemContent = (_index: number, row: InboxListRow) => row.kind === "heading" ? (
+    row.key === "pinned" ? (
+      <button
+        ref={pinnedHeading}
+        type="button"
+        data-inbox-group="pinned"
+        aria-expanded={!pinsCollapsed}
+        aria-label={`${t(($) => $.pin.pinned)} ${row.count}`}
+        onClick={() => setPinsCollapsed(!pinsCollapsed)}
+        className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <Pin className="size-3" />
+        <span>{t(($) => $.pin.pinned)}</span>
+        <span className="tabular-nums">{row.count}</span>
+        {pinsCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
+      </button>
+    ) : (
+      <div className="flex h-8 items-center gap-1.5 px-2 text-caption text-muted-foreground">
+        <span>{t(($) => $.pin.other)}</span><span className="tabular-nums">{row.count}</span>
+      </div>
+    )
+  ) : (
     <InboxListItem
-      item={item}
+      item={row.item}
       view={view}
-      isSelected={(item.issue_id ?? item.id) === selectedKey}
-      position={index + 1}
-      totalCount={items.length}
+      isSelected={(row.item.issue_id ?? row.item.id) === selectedKey}
+      position={row.position}
+      totalCount={visibleItems.length}
       onSelectionMount={registerSelection}
-      onClick={() => onSelect(item)}
-      onAction={() => onAction(item.id)}
+      onPinMount={registerPin}
+      onClick={() => onSelect(row.item)}
+      onAction={() => onAction(row.item.id)}
     />
   );
 
@@ -272,17 +393,17 @@ export function InboxList({
           <Virtuoso
             ref={virtuosoRef}
             customScrollParent={scrollEl}
-            data={items}
+            data={rows}
             computeItemKey={computeItemKey}
             initialScrollTop={restoredScrollTop}
-            initialItemCount={Math.min(items.length, VIRTUOSO_SEED_COUNT)}
+            initialItemCount={Math.min(rows.length, VIRTUOSO_SEED_COUNT)}
             defaultItemHeight={INBOX_ROW_ESTIMATED_HEIGHT}
             increaseViewportBy={{ top: 400, bottom: 400 }}
             itemContent={itemContent}
           />
         ) : (
           <VirtuosoSeed
-            data={items}
+            data={rows}
             itemContent={itemContent}
             computeItemKey={computeItemKey}
             estimatedItemHeight={INBOX_ROW_ESTIMATED_HEIGHT}

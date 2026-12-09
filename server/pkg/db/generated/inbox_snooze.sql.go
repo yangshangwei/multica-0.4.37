@@ -54,7 +54,7 @@ func (q *Queries) EnsureInboxSnooze(ctx context.Context, arg EnsureInboxSnoozePa
 }
 
 const getInboxSnooze = `-- name: GetInboxSnooze :one
-SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at FROM inbox_snooze
+SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at, pinned_at, pin_revision FROM inbox_snooze
 WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND group_kind=$4 AND group_id=$5
 `
 
@@ -91,12 +91,14 @@ func (q *Queries) GetInboxSnooze(ctx context.Context, arg GetInboxSnoozeParams) 
 		&i.UndoToken,
 		&i.UndoSnapshot,
 		&i.CreatedAt,
+		&i.PinnedAt,
+		&i.PinRevision,
 	)
 	return i, err
 }
 
 const listDueInboxSnoozes = `-- name: ListDueInboxSnoozes :many
-SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at FROM inbox_snooze
+SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at, pinned_at, pin_revision FROM inbox_snooze
 WHERE snoozed_until IS NOT NULL AND snoozed_until<=now()
 ORDER BY snoozed_until, workspace_id, recipient_id, group_id
 LIMIT 100
@@ -127,6 +129,8 @@ func (q *Queries) ListDueInboxSnoozes(ctx context.Context) ([]InboxSnooze, error
 			&i.UndoToken,
 			&i.UndoSnapshot,
 			&i.CreatedAt,
+			&i.PinnedAt,
+			&i.PinRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -139,7 +143,7 @@ func (q *Queries) ListDueInboxSnoozes(ctx context.Context) ([]InboxSnooze, error
 }
 
 const lockInboxSnooze = `-- name: LockInboxSnooze :one
-SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at FROM inbox_snooze
+SELECT id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at, pinned_at, pin_revision FROM inbox_snooze
 WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND group_kind=$4 AND group_id=$5
 FOR UPDATE
 `
@@ -177,6 +181,61 @@ func (q *Queries) LockInboxSnooze(ctx context.Context, arg LockInboxSnoozeParams
 		&i.UndoToken,
 		&i.UndoSnapshot,
 		&i.CreatedAt,
+		&i.PinnedAt,
+		&i.PinRevision,
+	)
+	return i, err
+}
+
+const setInboxPin = `-- name: SetInboxPin :one
+UPDATE inbox_snooze
+SET pinned_at=CASE WHEN $1::boolean THEN COALESCE(pinned_at,clock_timestamp()) ELSE NULL::timestamptz END,
+    pin_revision=pin_revision+1
+WHERE workspace_id=$2 AND recipient_type=$3
+  AND recipient_id=$4 AND group_kind=$5 AND group_id=$6
+  AND pin_revision=$7
+RETURNING id, workspace_id, recipient_type, recipient_id, group_kind, group_id, revision, snoozed_until, snoozed_at, issue_revision_watermark, reminded_at, reminder_reason, undo_token, undo_snapshot, created_at, pinned_at, pin_revision
+`
+
+type SetInboxPinParams struct {
+	Pinned           bool        `json:"pinned"`
+	WorkspaceID      pgtype.UUID `json:"workspace_id"`
+	RecipientType    string      `json:"recipient_type"`
+	RecipientID      pgtype.UUID `json:"recipient_id"`
+	GroupKind        string      `json:"group_kind"`
+	GroupID          pgtype.UUID `json:"group_id"`
+	ExpectedRevision int64       `json:"expected_revision"`
+}
+
+func (q *Queries) SetInboxPin(ctx context.Context, arg SetInboxPinParams) (InboxSnooze, error) {
+	row := q.db.QueryRow(ctx, setInboxPin,
+		arg.Pinned,
+		arg.WorkspaceID,
+		arg.RecipientType,
+		arg.RecipientID,
+		arg.GroupKind,
+		arg.GroupID,
+		arg.ExpectedRevision,
+	)
+	var i InboxSnooze
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.RecipientType,
+		&i.RecipientID,
+		&i.GroupKind,
+		&i.GroupID,
+		&i.Revision,
+		&i.SnoozedUntil,
+		&i.SnoozedAt,
+		&i.IssueRevisionWatermark,
+		&i.RemindedAt,
+		&i.ReminderReason,
+		&i.UndoToken,
+		&i.UndoSnapshot,
+		&i.CreatedAt,
+		&i.PinnedAt,
+		&i.PinRevision,
 	)
 	return i, err
 }

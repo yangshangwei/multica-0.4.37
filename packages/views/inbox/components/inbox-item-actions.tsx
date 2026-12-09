@@ -1,6 +1,7 @@
 "use client";
 
-import { Archive, ArchiveRestore, BellRing, Check, CircleDot, Clock, ExternalLink } from "lucide-react";
+import { Archive, ArchiveRestore, BellRing, Check, CircleDot, Clock, ExternalLink, Pin, PinOff } from "lucide-react";
+import { isInboxItemPinned } from "@multica/core/inbox/queries";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
 import type { InboxItem } from "@multica/core/types";
 import type { RowActionItem } from "../../common/row-actions-menu";
@@ -22,6 +23,22 @@ export interface InboxRowActions {
   onAction: (id: string) => void;
   onSnooze?: (id: string, anchor?: HTMLElement) => void;
   onUnsnooze?: (id: string) => void;
+  onTogglePin?: (item: InboxItem) => void;
+  isPinPending?: (item: InboxItem) => boolean;
+}
+
+/** One definition for the hover button, context menu and touch menu. */
+export function useInboxPinAction(item: InboxItem, actions: InboxRowActions | null): RowActionItem | null {
+  const { t } = useT("inbox");
+  if (!actions?.onTogglePin) return null;
+  const pinned = isInboxItemPinned(item);
+  return {
+    key: "pin-toggle",
+    label: pinned ? t(($) => $.pin.unpin) : t(($) => $.pin.pin),
+    icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />,
+    disabled: actions.isPinPending?.(item) === true,
+    onSelect: () => actions.onTogglePin?.(item),
+  };
 }
 
 /**
@@ -44,6 +61,7 @@ export function useInboxItemActions(
   // renderable outside a workspace route; the item just doesn't show.
   const slug = useWorkspaceSlug();
   const intentNavigate = useIntentNavigate();
+  const pinAction = useInboxPinAction(item, actions);
   if (!actions) return [];
 
   const issueHref = slug ? getInboxDestination(item, paths.workspace(slug)) : null;
@@ -51,6 +69,7 @@ export function useInboxItemActions(
   const isSnoozedView = view === "snoozed";
 
   const groups: RowActionItem[][] = [];
+  if (pinAction) groups.push([pinAction]);
 
   // An explicit "Open in new tab" CTA is a foreground open — focus follows,
   // per the navigation spec's right-click row. Only rows that reference an

@@ -17,6 +17,7 @@ export interface RowActionItem {
   label: string;
   onSelect: () => void;
   danger?: boolean;
+  disabled?: boolean;
 }
 
 /**
@@ -88,6 +89,7 @@ export function RowActionsMenu({
               <DropdownMenuItem
                 key={item.key}
                 variant={item.danger ? "destructive" : "default"}
+                disabled={item.disabled}
                 onClick={item.onSelect}
               >
                 {item.icon}

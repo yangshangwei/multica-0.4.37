@@ -18,6 +18,15 @@ WHERE snoozed_until IS NOT NULL AND snoozed_until<=now()
 ORDER BY snoozed_until, workspace_id, recipient_id, group_id
 LIMIT 100;
 
+-- name: SetInboxPin :one
+UPDATE inbox_snooze
+SET pinned_at=CASE WHEN sqlc.arg(pinned)::boolean THEN COALESCE(pinned_at,clock_timestamp()) ELSE NULL::timestamptz END,
+    pin_revision=pin_revision+1
+WHERE workspace_id=sqlc.arg(workspace_id) AND recipient_type=sqlc.arg(recipient_type)
+  AND recipient_id=sqlc.arg(recipient_id) AND group_kind=sqlc.arg(group_kind) AND group_id=sqlc.arg(group_id)
+  AND pin_revision=sqlc.arg(expected_revision)
+RETURNING *;
+
 -- name: DeleteMemberInboxSnoozes :exec
 WITH sources AS (
     DELETE FROM inbox_critical_source WHERE inbox_critical_source.workspace_id=$1 AND inbox_critical_source.recipient_type='member' AND inbox_critical_source.recipient_id=$2

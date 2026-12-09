@@ -64,7 +64,8 @@ vi.mock("@multica/core/issues/stores/draft-store", () => ({
   useIssueDraftStore: { getState: () => ({ setDraft: vi.fn() }) },
 }));
 
-vi.mock("@multica/core/inbox/queries", () => ({
+vi.mock("@multica/core/inbox/queries", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@multica/core/inbox/queries")>(),
   inboxListOptions: () => ({ queryKey: ["inbox", "workspace-1", "list"] }),
   archivedInboxListOptions: () => ({ queryKey: ["inbox", "workspace-1", "archived"] }),
   snoozedInboxListOptions: () => ({ queryKey: ["inbox", "workspace-1", "snoozed"] }),
@@ -89,6 +90,7 @@ const retrySourceContextMutateAsync = vi.fn();
 const snoozeMutateAsync = vi.fn();
 const unsnoozeMutateAsync = vi.fn();
 const undoSnoozeMutateAsync = vi.fn();
+const pinMutateAsync = vi.fn();
 const showIssueLimitUpgradePrompt = vi.hoisted(() => vi.fn());
 
 vi.mock("../../modals/use-issue-limit-upgrade-prompt", () => ({
@@ -111,6 +113,7 @@ vi.mock("@multica/core/inbox/mutations", () => {
     useSnoozeInboxItem: () => ({ mutateAsync: snoozeMutateAsync, isPending: false }),
     useUnsnoozeInboxItem: () => ({ mutateAsync: unsnoozeMutateAsync, isPending: false }),
     useUndoInboxSnooze: () => ({ mutateAsync: undoSnoozeMutateAsync, isPending: false }),
+    useSetInboxPin: () => ({ mutateAsync: pinMutateAsync, isPending: false }),
   };
 });
 
@@ -170,14 +173,20 @@ vi.mock("./inbox-list", () => ({
     onSelect,
     emptyLabel,
     emptyAction,
+    pinsCollapsed,
+    onPinsCollapsedChange,
   }: {
     items: InboxItem[];
     view: string;
     onSelect: (item: InboxItem) => void;
     emptyLabel?: string;
     emptyAction?: React.ReactNode;
+    pinsCollapsed?: boolean;
+    onPinsCollapsedChange?: (collapsed: boolean) => void;
   }) => (
     <div data-testid="list" data-view={view}>
+      <button type="button" aria-label="Toggle pinned section" aria-expanded={!pinsCollapsed}
+        onClick={() => onPinsCollapsedChange?.(!pinsCollapsed)} />
       {items.map((i) => (
         <button key={i.id} data-testid="row" onClick={() => onSelect(i)}>
           {i.id}
@@ -201,6 +210,8 @@ let rowActions: {
   onAction: (id: string) => void;
   onSnooze?: (id: string, anchor?: HTMLElement) => void;
   onUnsnooze?: (id: string) => void;
+  onTogglePin?: (item: InboxItem) => void;
+  isPinPending?: (item: InboxItem) => boolean;
 } | null = null;
 vi.mock("./inbox-context-menu", () => ({
   InboxContextMenuProvider: ({
@@ -221,7 +232,7 @@ vi.mock("../../i18n", () => ({ useT: () => ({
   t: (selector: unknown, options?: { count?: number }) => {
     const key = keyOf(selector);
     return key.startsWith("menu.") ? [key, options?.count].filter((v) => v !== undefined).join(" ")
-      : key.startsWith("snooze.") ? key : "Inbox";
+      : key.startsWith("snooze.") || key.startsWith("pin.") ? key : "Inbox";
   },
   i18n: { language: "en" },
 }) }));
@@ -271,6 +282,7 @@ function reset() {
   snoozeMutateAsync.mockReset().mockResolvedValue(receipt);
   unsnoozeMutateAsync.mockReset().mockResolvedValue({ ...receipt, snoozed_until: null });
   undoSnoozeMutateAsync.mockReset().mockResolvedValue({ ...receipt, snoozed_until: null, undo_token: null });
+  pinMutateAsync.mockReset().mockResolvedValue({});
   showIssueLimitUpgradePrompt.mockClear();
   modalState.modal = null;
   vi.mocked(toast.success).mockClear();
@@ -282,6 +294,73 @@ function reset() {
 }
 
 describe("InboxPage", () => {
+  it("keeps pin failure and repeated pending actions from changing selection or reading", async () => {
+    reset();
+    layout.width = DESKTOP;
+    const selected = item();
+    const target = item({ id: "unread", issue_id: "issue-2", read: false });
+    listData.active = [selected, target];
+    searchParams = new URLSearchParams("issue=issue-1");
+    let rejectPin!: (error: Error) => void;
+    pinMutateAsync.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectPin = reject; }));
+    render(<InboxPage />);
+    act(() => { rowActions!.onTogglePin!(target); rowActions!.onTogglePin!(target); });
+    expect(pinMutateAsync).toHaveBeenCalledExactlyOnceWith({
+      id: "unread", issueId: "issue-2", pinned: true, expectedRevision: 0,
+    });
+    expect(rowActions!.isPinPending!(target)).toBe(true);
+    await act(async () => rejectPin(new Error("private server diagnostic")));
+    expect(rowActions!.isPinPending!(target)).toBe(false);
+    expect(toast.error).toHaveBeenCalledWith("pin.failed");
+    expect(markReadMutate).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(issueDetailProps.at(-1)?.issueId).toBe("issue-1");
+    expect(target.pinned_at).toBeUndefined();
+  });
+
+  it("uses live pin state, expands after success and keeps collapsed selected detail", async () => {
+    reset();
+    layout.width = DESKTOP;
+    const entry = item({ pinned_at: "2026-12-08T00:00:00Z", pin_revision: 4 });
+    listData.active = [entry];
+    searchParams = new URLSearchParams("issue=issue-1");
+    const view = render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle pinned section" }));
+    expect(issueDetailProps.at(-1)?.issueId).toBe("issue-1");
+    expect(replace).not.toHaveBeenCalled();
+    await act(async () => rowActions!.onTogglePin!(item()));
+    expect(pinMutateAsync).toHaveBeenLastCalledWith({
+      id: entry.id, issueId: entry.issue_id, pinned: false, expectedRevision: 4,
+    });
+    listData.active = [{ ...entry, pinned_at: null, pin_revision: 5 }];
+    view.rerender(<InboxPage />);
+    await act(async () => rowActions!.onTogglePin!(entry));
+    expect(pinMutateAsync).toHaveBeenLastCalledWith({
+      id: entry.id, issueId: entry.issue_id, pinned: true, expectedRevision: 5,
+    });
+    expect(screen.getByRole("button", { name: "Toggle pinned section" })).toHaveAttribute("aria-expanded", "true");
+    expect(markReadMutate).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("advances archive selection in pin order and skips collapsed pins", () => {
+    reset();
+    layout.width = DESKTOP;
+    const pinned = item({ id: "pin", issue_id: "pinned-issue", pinned_at: "2026-12-08T00:00:00Z" });
+    const first = item({ id: "first", issue_id: "first-issue" });
+    const last = item({ id: "last", issue_id: "last-issue" });
+    listData.active = [first, last, pinned];
+    searchParams = new URLSearchParams("issue=pinned-issue");
+    const view = render(<InboxPage />);
+    act(() => rowActions!.onAction("pin"));
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=first-issue");
+    searchParams = new URLSearchParams("issue=last-issue");
+    view.rerender(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle pinned section" }));
+    act(() => rowActions!.onAction("last"));
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=first-issue");
+  });
+
   it("keeps a contextual introduction on a populated snoozed list without changing its selection", () => {
     reset();
     listData.snoozed = [item({ id: "snoozed-item", snoozed_until: "2027-01-01T00:00:00Z" })];

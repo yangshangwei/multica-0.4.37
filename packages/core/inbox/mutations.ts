@@ -5,6 +5,57 @@ import { inboxKeys, isInboxItemSnoozed } from "./queries";
 import { useWorkspaceId } from "../hooks";
 import type { InboxItem, InboxSnoozeReceipt } from "../types";
 
+export interface SetInboxPinInput {
+  id: string;
+  issueId: string | null;
+  pinned: boolean;
+  expectedRevision: number;
+}
+
+/** Pin placement changes only after the server confirms this personal group. */
+export function useSetInboxPin(wsId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetInboxPinInput) => api.setInboxPin(input.id, {
+      pinned: input.pinned,
+      expected_revision: input.expectedRevision,
+    }, { workspaceId: wsId, issueId: input.issueId }),
+    retry: false,
+    // Completion callbacks can run after navigation updates this hook's options.
+    onMutate: () => ({ workspaceId: wsId }),
+    onSuccess: async (receipt, _input, context) => {
+      const workspaceId = context.workspaceId;
+      await qc.cancelQueries({ queryKey: inboxKeys.all(workspaceId) });
+      const keys = [
+        inboxKeys.list(workspaceId),
+        inboxKeys.archived(workspaceId),
+        inboxKeys.snoozed(workspaceId),
+      ];
+      const matches = (item: InboxItem) =>
+        item.workspace_id === workspaceId &&
+        (receipt.group_kind === "issue"
+          ? item.issue_id === receipt.group_id
+          : !item.issue_id && item.id === receipt.group_id);
+      // Another device may already have committed a later pin/unpin. A delayed
+      // receipt must not restore an older state in any cached view of its group.
+      if (keys.some((key) =>
+        qc.getQueryData<InboxItem[]>(key)?.some((item) =>
+          matches(item) && (item.pin_revision ?? 0) > receipt.pin_revision,
+        ),
+      )) return;
+      for (const key of keys) {
+        qc.setQueriesData<InboxItem[]>({ queryKey: key, exact: true }, (old) =>
+          old?.map((item) => matches(item)
+            ? { ...item, pinned_at: receipt.pinned_at, pin_revision: receipt.pin_revision }
+            : item),
+        );
+      }
+    },
+    onSettled: (_data, _error, _input, context) =>
+      qc.invalidateQueries({ queryKey: inboxKeys.all(context?.workspaceId ?? wsId) }),
+  });
+}
+
 export function useMarkInboxRead() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();

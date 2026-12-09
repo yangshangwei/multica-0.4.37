@@ -2073,6 +2073,8 @@ type InboxSnooze struct {
 	UndoToken              pgtype.UUID        `json:"undo_token"`
 	UndoSnapshot           []byte             `json:"undo_snapshot"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	PinnedAt               pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision            int64              `json:"pin_revision"`
 }
 
 type InstallationChallenge struct {

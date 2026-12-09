@@ -2910,6 +2910,8 @@ export const InboxItemListSchema = z.array(
       snooze_revision: z.number().int().nonnegative().optional(),
       reminded_at: z.string().datetime({ offset: true }).nullish(),
       reminder_reason: z.string().nullish(),
+      pinned_at: z.string().datetime({ offset: true }).nullish(),
+      pin_revision: z.number().int().nonnegative().optional(),
       read: z.boolean(),
       archived: z.boolean(),
       created_at: z.string(),
@@ -2918,6 +2920,14 @@ export const InboxItemListSchema = z.array(
 );
 
 export const EMPTY_INBOX_ITEMS: InboxItem[] = [];
+
+export const InboxPinReceiptSchema = z.object({
+  workspace_id: z.string().uuid(),
+  group_kind: z.enum(["issue", "item"]),
+  group_id: z.string().uuid(),
+  pinned_at: z.string().datetime({ offset: true }).nullable(),
+  pin_revision: z.number().int().positive(),
+}).loose();
 
 export const InboxSnoozeReceiptSchema = z.object({
   workspace_id: z.string().uuid(),

@@ -193,5 +193,13 @@
       "completed_body": "Your agent has finished. The results are ready for you to review.",
       "caption": "Open an update for context, then archive it when you are done."
     }
+  },
+  "pin": {
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "other": "Other messages",
+    "failed": "Could not save this pin. Try again.",
+    "changed": "This pin changed on another device. Its latest state was kept. Try again."
   }
 }

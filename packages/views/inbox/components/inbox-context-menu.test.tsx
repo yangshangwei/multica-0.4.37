@@ -114,6 +114,72 @@ function renderRow({
 }
 
 describe("inbox row context menu", () => {
+  it("shares pin and unpin between hover, context and touch without selecting", async () => {
+    const onTogglePin = vi.fn();
+    const onSelect = vi.fn();
+    const entry = item();
+    const actions = { onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn(), onTogglePin };
+    const contents = (current: InboxItem) => wrap(
+      <InboxContextMenuProvider view="inbox" actions={actions} items={[current]}>
+        <InboxListItem item={current} view="inbox" isSelected={false} onClick={onSelect} onAction={actions.onAction} />
+      </InboxContextMenuProvider>,
+    );
+    const view = render(contents(entry));
+    const pin = screen.getByRole("button", { name: "Pin" });
+    expect(pin).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(pin);
+    fireEvent(pin, new MouseEvent("auxclick", { button: 1, bubbles: true }));
+    expect(onTogglePin).toHaveBeenCalledExactlyOnceWith(entry);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByRole("listitem"));
+    expect(await screen.findByRole("menuitem", { name: "Pin" })).toBeInTheDocument();
+    const pinned = { ...entry, pinned_at: "2026-12-08T00:00:00Z", pin_revision: 1 };
+    view.rerender(contents(pinned));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unpin" }));
+    expect(onTogglePin).toHaveBeenLastCalledWith(pinned);
+    expect(screen.getByRole("button", { name: "Unpin" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Notification actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unpin" }));
+    expect(onTogglePin).toHaveBeenCalledTimes(3);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(actions.onMarkRead).not.toHaveBeenCalled();
+  });
+
+  it("disables the same pending pin in hover and context menu", async () => {
+    const onTogglePin = vi.fn();
+    const { row } = renderRow({ actions: { onTogglePin, isPinPending: () => true } });
+    expect(screen.getByRole("button", { name: "Pin" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Pin" }));
+    fireEvent.contextMenu(row);
+    expect(await screen.findByRole("menuitem", { name: "Pin" })).toHaveAttribute("aria-disabled", "true");
+    expect(onTogglePin).not.toHaveBeenCalled();
+  });
+
+  it("keeps the pin button focusable during a pending request without repeating it", () => {
+    const onTogglePin = vi.fn();
+    const entry = item();
+    const contents = (pending: boolean) => wrap(
+      <InboxContextMenuProvider view="inbox"
+        actions={{ onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn(), onTogglePin, isPinPending: () => pending }}
+        items={[entry]}>
+        <InboxListItem item={entry} view="inbox" isSelected={false} onClick={vi.fn()} onAction={vi.fn()} />
+      </InboxContextMenuProvider>,
+    );
+    const view = render(contents(false));
+    const pin = screen.getByRole("button", { name: "Pin" });
+    pin.focus();
+    view.rerender(contents(true));
+    expect(pin).toHaveFocus();
+    expect(pin).not.toBeDisabled();
+    expect(pin).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(pin);
+    expect(onTogglePin).not.toHaveBeenCalled();
+    view.rerender(contents(false));
+    expect(pin).toHaveFocus();
+    expect(pin).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("offers snooze for the notification group without selecting its row", async () => {
     const onSnooze = vi.fn();
     const { row } = renderRow({ entry: item({ id: "snooze-1" }), actions: { onSnooze } });
