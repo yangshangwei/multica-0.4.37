@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -46,6 +47,7 @@ export function NavigationProvider({
   // Next.js commits the new RSC payload; on desktop it flips off quickly
   // because react-router commits synchronously — both are correct.
   const [isPending, startTransition] = useTransition();
+  const navigationAttempt = useRef(0);
   // Second pending source: in-page content swaps reported through
   // `useReportNavigating`. The transition above only spans the adapter's
   // push/replace, which on desktop is a synchronous store write — it is
@@ -58,8 +60,17 @@ export function NavigationProvider({
   const wrapped = useMemo<NavigationAdapter>(
     () => ({
       ...value,
-      push: (path: string) => startTransition(() => value.push(path)),
-      replace: (...args: Parameters<NavigationAdapter["replace"]>) => startTransition(() => value.replace(...args)),
+      getNavigationAttemptKey: () => JSON.stringify([navigationAttempt.current, value.getNavigationAttemptKey?.() ?? 0]),
+      push: (path: string) => {
+        navigationAttempt.current += 1;
+        startTransition(() => value.push(path));
+      },
+      replace: (...args: Parameters<NavigationAdapter["replace"]>) => {
+        if (!args[1]?.preserveView) navigationAttempt.current += 1;
+        startTransition(() => value.replace(...args));
+      },
+      back: () => { navigationAttempt.current += 1; value.back(); },
+      forward: value.forward ? () => { navigationAttempt.current += 1; value.forward?.(); } : undefined,
     }),
     [value],
   );

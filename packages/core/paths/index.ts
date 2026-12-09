@@ -4,8 +4,8 @@ export {
   AGENT_FOCUS_CONVERSATION_STARTERS,
 } from "./paths";
 export type { WorkspacePaths } from "./paths";
-export { accountPath, parseAccountPath, accountRouteKey } from "./account";
-export type { AccountDestination, AccountView, AccountTarget, AccountWorkbenchDestination, AccountNotificationsDestination } from "./account";
+export { accountPath, parseAccountPath, accountRouteKey, inboxPath, legacyNotificationsToInbox, isNotificationWindowPosition } from "./account";
+export type { AccountDestination, AccountView, AccountTarget, AccountWorkbenchDestination, AccountNotificationsDestination, AccountInboxDestination, InboxSource, InboxFilter } from "./account";
 export { RESERVED_SLUGS, isReservedSlug } from "./reserved-slugs";
 export {
   WORKSPACE_PAGES,
@@ -38,6 +38,8 @@ export type {
 export { resolvePostAuthDestination, useHasOnboarded } from "./resolve";
 export {
   WorkspaceSlugProvider,
+  WorkspaceScopeProvider,
+  useWorkspaceScope,
   useWorkspaceSlug,
   useRequiredWorkspaceSlug,
   useCurrentWorkspace,

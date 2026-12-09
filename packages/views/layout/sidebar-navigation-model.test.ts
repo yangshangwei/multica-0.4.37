@@ -4,7 +4,7 @@ import { SIDEBAR_NAVIGATION_ENTRIES, sidebarEntryAvailability, sidebarEntryHref,
 
 describe("sidebar navigation catalog", () => {
   it("preserves the complete directory and exposes every customizable module", () => {
-    expect(personalNav.map(x => x.key)).toEqual(["inbox", "myIssues"]);
+    expect(personalNav.map(x => x.key)).toEqual(["myIssues"]);
     expect(workNav.map(x => x.key)).toEqual(["issues", "projects", "iterations", "triage"]);
     expect(aiTeamNav.map(x => x.key)).toEqual(["agents", "squads", "autopilots"]);
     expect(resourceNav.map(x => x.key)).toEqual(["skills", "mcp", "runtimes", "marketplace"]);
@@ -30,6 +30,7 @@ describe("sidebar navigation catalog", () => {
     expect(currentSidebarEntry("/account?view=participating", null)).toBe("collaboration");
     expect(currentSidebarEntry("/account?view=current&issue=11111111-1111-4111-8111-111111111111#description", null)).toBe("collaboration");
     expect(currentSidebarEntry("/account?view=notifications", null)).toBeNull();
+    expect(currentSidebarEntry("/account?view=inbox&source=collaboration&filter=all", null)).toBeNull();
     expect(currentSidebarEntry("/account?administration=collaboration", null)).toBeNull();
   });
 });

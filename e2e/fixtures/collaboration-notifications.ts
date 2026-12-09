@@ -10,27 +10,58 @@ import { openSidebarNavigation } from "./sidebar-navigation";
 export const notificationList = (page: Page) => page.locator('[data-tab-scroll-root="account-notifications-list"]');
 export const notificationRow = (page: Page, id: string) => notificationList(page).locator(`[data-notification-id="${id}"]`);
 export const notificationViews = (page: Page) => page.getByRole("navigation", { name: "Notification views", exact: true });
+export const collaborationMessagesTab = (page: Page) => page.getByRole("tab", { name: /^Collaboration messages(?:\s|$)/ });
 
-/** Enter through the actual sidebar, including its initially collapsed group. */
+/** Enter through the single Inbox, then explicitly browse the collaboration source. */
 export async function openCollaborationNotifications(page: Page, view: CollaborationNotificationView = "all") {
   const navigation = await openSidebarNavigation(page);
-  const directory = navigation.locator('[data-sidebar-scope="collaboration"]');
-  const link = directory.getByRole("link", { name: "Collaboration notifications", exact: true });
-  if (!await link.isVisible()) await directory.getByRole("button", { name: "Expand collaboration navigation", exact: true }).click();
+  const link = navigation.getByRole("link", { name: "Inbox", exact: true });
+  await expect(link).toHaveCount(1);
+  await expect(navigation.getByRole("link", { name: "Collaboration notifications", exact: true })).toHaveCount(0);
   await link.click();
-  await expect(page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await collaborationMessagesTab(page).click();
+  await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-slot="popover-content"]').filter({ has: page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
-  if (view !== "unread") await notificationViews(page).getByRole("link", { name: view === "all" ? "All" : "Archived", exact: true }).click();
-  await expect(notificationViews(page).getByRole("link", { name: view === "all" ? "All" : view === "archived" ? "Archived" : "Unread", exact: true })).toHaveAttribute("aria-current", "page");
+  const filter = notificationViews(page).getByRole("link", { name: view === "all" ? "All" : view === "archived" ? "Archived" : "Unread", exact: true });
+  // Explicit filter navigation leaves an automatic anchor window and clears its selection.
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-current", "page");
   await expect(notificationList(page)).toBeVisible();
   return notificationList(page);
 }
 
-export function notificationPath(view: CollaborationNotificationView, notificationId?: string, issueId?: string, hash = "") {
+export function notificationPath(view: CollaborationNotificationView, notificationId?: string, issueId?: string, hash = "", windowPosition?: string) {
+  const query = new URLSearchParams({ view: "inbox", source: "collaboration", filter: view });
+  if (notificationId) query.set("notification", notificationId);
+  if (windowPosition) query.set("window", windowPosition);
+  if (issueId) query.set("issue", issueId);
+  return `/account?${query}${hash}`;
+}
+
+/** Retain old URLs as compatibility inputs; all visible links use notificationPath. */
+export function legacyNotificationPath(view: CollaborationNotificationView, notificationId?: string, issueId?: string, hash = "") {
   const query = new URLSearchParams({ view: "notifications", filter: view });
   if (notificationId) query.set("notification", notificationId);
   if (issueId) query.set("issue", issueId);
   return `/account?${query}${hash}`;
+}
+
+/** A first exact target must settle to a signed window without changing its identity. */
+export async function expectNotificationWindowPath(readPath: () => Promise<string | null>, view: CollaborationNotificationView,
+  notificationId: string, issueId?: string, hash = "") {
+  let settled = "";
+  await expect(async () => {
+    const actual = await readPath();
+    expect(actual).not.toBeNull();
+    const url = new URL(actual!, "https://notification.invalid");
+    const position = url.searchParams.get("window");
+    expect(position).toMatch(/^ni1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+    expect(position!.length).toBeLessThanOrEqual(2048);
+    expect(actual).toBe(notificationPath(view, notificationId, issueId, hash, position!));
+    settled = actual!;
+  }).toPass({ timeout: 15_000 });
+  return settled;
 }
 
 interface NotificationFact {

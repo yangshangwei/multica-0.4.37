@@ -2,6 +2,8 @@ import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => "ws-1" }));
 import { api } from "@multica/core/api";
 import type { CommentTriggerPreviewAgent } from "@multica/core/types";
 import {
@@ -79,8 +81,7 @@ describe("useCommentTriggerPreview", () => {
       "issue-1",
       "hello with more ordinary text",
       undefined,
-      undefined,
-    );
+      undefined, { workspaceId: "ws-1" });
   });
 
   it("passes editing comment context and refetches when it changes", async () => {
@@ -105,8 +106,7 @@ describe("useCommentTriggerPreview", () => {
       "issue-1",
       content,
       "parent-1",
-      "comment-1",
-    );
+      "comment-1", { workspaceId: "ws-1" });
 
     rerender({ editingCommentId: "comment-2" });
     await advancePreviewDebounce();
@@ -116,8 +116,7 @@ describe("useCommentTriggerPreview", () => {
       "issue-1",
       content,
       "parent-1",
-      "comment-2",
-    );
+      "comment-2", { workspaceId: "ws-1" });
   });
 
   it("does not show previous agents while parent context changes", async () => {
@@ -151,8 +150,7 @@ describe("useCommentTriggerPreview", () => {
       "issue-1",
       "plain reply",
       "kim-thread",
-      undefined,
-    );
+      undefined, { workspaceId: "ws-1" });
   });
 
   it("keeps previous agents while the same context refetches", async () => {
@@ -186,8 +184,7 @@ describe("useCommentTriggerPreview", () => {
       "issue-1",
       `[@Kim](mention://agent/${kimAgent.id})`,
       "same-thread",
-      undefined,
-    );
+      undefined, { workspaceId: "ws-1" });
   });
 
   it("revalidates when the debounced signature repeats — the answer is queue-state dependent", async () => {

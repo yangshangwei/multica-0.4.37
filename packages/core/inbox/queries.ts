@@ -1,3 +1,5 @@
+import { compareInboxInstants } from "./time-order";
+export { compareInboxInstants } from "./time-order";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import type { InboxItem, InboxWorkspaceUnread } from "../types";
@@ -54,10 +56,10 @@ export function snoozedInboxListOptions(wsId: string) {
  * workspaces — the data is account-level, so switching workspaces does not
  * refetch it; only the derived "is this for another workspace" view changes.
  */
-export function inboxUnreadSummaryOptions() {
+export function inboxUnreadSummaryOptions(workspaceId?: string) {
   return queryOptions({
     queryKey: inboxKeys.unreadSummary(),
-    queryFn: () => api.getInboxUnreadSummary(),
+    queryFn: () => api.getInboxUnreadSummary(workspaceId ? { workspaceId } : undefined),
     refetchInterval: 30_000,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
@@ -138,7 +140,7 @@ export function deduplicateSnoozedInboxItems(items: InboxItem[]): InboxItem[] {
       snoozed_until: state?.snoozed_until,
       ...(state?.snooze_revision !== undefined ? { snooze_revision: state.snooze_revision } : {}),
     };
-  }).sort((a, b) => inboxTimestamp(a.snoozed_until) - inboxTimestamp(b.snoozed_until));
+  }).sort((a, b) => compareInboxInstants(a.snoozed_until, b.snoozed_until) || compareIdsDescending(a.id, b.id));
 }
 
 function groupInboxItemsByIssue(items: InboxItem[]): InboxItem[] {
@@ -151,10 +153,7 @@ function groupInboxItemsByIssue(items: InboxItem[]): InboxItem[] {
   }
   const merged: InboxItem[] = [];
   for (const group of groups.values()) {
-    group.sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    );
+    group.sort((a, b) => compareInboxInstants(b.created_at, a.created_at) || compareIdsDescending(a.id, b.id));
     const newest = group[0];
     if (!newest) continue;
 
@@ -173,10 +172,19 @@ function groupInboxItemsByIssue(items: InboxItem[]): InboxItem[] {
     merged.push(newest);
   }
   return merged.sort(
-    (a, b) =>
-      Math.max(inboxTimestamp(b.reminded_at), inboxTimestamp(b.created_at)) -
-      Math.max(inboxTimestamp(a.reminded_at), inboxTimestamp(a.created_at)),
+    (a, b) => compareInboxInstants(
+      laterInboxInstant(b.reminded_at, b.created_at),
+      laterInboxInstant(a.reminded_at, a.created_at),
+    ) || compareIdsDescending(a.id, b.id),
   );
+}
+
+function laterInboxInstant(left: string | null | undefined, right: string | null | undefined): string | null | undefined {
+  return compareInboxInstants(left, right) >= 0 ? left : right;
+}
+
+function compareIdsDescending(left: string, right: string): number {
+  return left === right ? 0 : left < right ? 1 : -1;
 }
 
 export function inboxGroupKey(item: InboxItem): string {

@@ -140,8 +140,8 @@ export const issueKeys = {
    *  the staleTime: Infinity default (#3953). */
   timelineAll: () => ["issues", "timeline"] as const,
   /** Full-issue timeline (single TanStack Query, no cursor). */
-  timeline: (issueId: string) =>
-    [...issueKeys.timelineAll(), issueId] as const,
+  timeline: (issueId: string, wsId?: string) =>
+    [...issueKeys.timelineAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   /** Prefix across all issues — WS task lifecycle events invalidate here so
    *  an open composer's trigger preview refreshes when an agent's queue
    *  state changes (the dedup guard makes the answer queue-dependent). */
@@ -158,25 +158,25 @@ export const issueKeys = {
   issueTriggerPreview: (signature: string) =>
     [...issueKeys.issueTriggerPreviewAll(), signature] as const,
   reactionsAll: () => ["issues", "reactions"] as const,
-  reactions: (issueId: string) =>
-    [...issueKeys.reactionsAll(), issueId] as const,
+  reactions: (issueId: string, wsId?: string) =>
+    [...issueKeys.reactionsAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   subscribersAll: () => ["issues", "subscribers"] as const,
-  subscribers: (issueId: string) =>
-    [...issueKeys.subscribersAll(), issueId] as const,
+  subscribers: (issueId: string, wsId?: string) =>
+    [...issueKeys.subscribersAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   usageAll: () => ["issues", "usage"] as const,
-  usage: (issueId: string) => [...issueKeys.usageAll(), issueId] as const,
+  usage: (issueId: string, wsId?: string) => [...issueKeys.usageAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   attachmentsAll: () => ["issues", "attachments"] as const,
   /** Issue-level attachments — used by the description editor so its
    *  inline file-card / image NodeViews can re-sign download URLs at
    *  click time. */
-  attachments: (issueId: string) =>
-    [...issueKeys.attachmentsAll(), issueId] as const,
+  attachments: (issueId: string, wsId?: string) =>
+    [...issueKeys.attachmentsAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   /** Prefix-match key for invalidating tasks across all issues — used by
    *  the global WS task: prefix path so any task lifecycle event refreshes
    *  every per-issue list, regardless of which issue is currently mounted. */
   tasksAll: () => ["issues", "tasks"] as const,
   /** Per-issue task list (issue-detail Execution log section). */
-  tasks: (issueId: string) => [...issueKeys.tasksAll(), issueId] as const,
+  tasks: (issueId: string, wsId?: string) => [...issueKeys.tasksAll(), issueId, ...(wsId ? [wsId] : [])] as const,
   sourceContextPreview: (wsId: string, anchorCommentId: string) =>
     ["source-context", "preview", wsId, anchorCommentId] as const,
 };
@@ -187,7 +187,7 @@ export function sourceContextPreviewOptions(
 ) {
   return queryOptions({
     queryKey: issueKeys.sourceContextPreview(wsId, anchorCommentId ?? ""),
-    queryFn: () => api.getCommentSubIssuePreview(anchorCommentId!),
+    queryFn: () => api.getCommentSubIssuePreview(anchorCommentId!, { workspaceId: wsId }),
     enabled: !!anchorCommentId,
     staleTime: 0,
   });
@@ -256,10 +256,10 @@ export function flattenIssueBuckets(data: ListIssuesCache) {
   return out;
 }
 
-async function fetchFirstPages(filter: MyIssuesFilter = {}, sort?: IssueSortParam): Promise<ListIssuesCache> {
+async function fetchFirstPages(filter: MyIssuesFilter = {}, sort?: IssueSortParam, workspaceId?: string): Promise<ListIssuesCache> {
   const responses = await Promise.all(
     PAGINATED_CATEGORIES.map((category) =>
-      api.listIssues({ status_category: category, limit: ISSUE_PAGE_SIZE, offset: 0, ...sort, ...filter }),
+      api.listIssues({ status_category: category, limit: ISSUE_PAGE_SIZE, offset: 0, ...sort, ...filter }, { workspaceId }),
     ),
   );
   const byStatus: ListIssuesCache["byStatus"] = {};
@@ -355,7 +355,7 @@ export function issueTableFacetsOptions(
 export function issueListOptions(wsId: string, sort?: IssueSortParam) {
   return queryOptions({
     queryKey: issueKeys.listSorted(wsId, sort),
-    queryFn: () => fetchFirstPages({}, sort),
+    queryFn: () => fetchFirstPages({}, sort, wsId),
     select: flattenIssueBuckets,
     placeholderData: keepPreviousData,
   });
@@ -442,7 +442,7 @@ export function projectGanttIssuesOptions(
 export function issueDetailOptions(wsId: string, id: string) {
   return queryOptions({
     queryKey: issueKeys.detail(wsId, id),
-    queryFn: () => api.getIssue(id),
+    queryFn: ({ signal }) => api.getIssue(id, { workspaceId: wsId, signal }),
   });
 }
 
@@ -471,7 +471,7 @@ export function issueIdentifierOptions(wsId: string, identifier: string) {
     queryKey: issueKeys.identifier(wsId, identifier),
     queryFn: async ({ signal }) => {
       try {
-        return await api.getIssue(identifier, { signal });
+        return await api.getIssue(identifier, { workspaceId: wsId, signal });
       } catch (err) {
         // Unknown identifier / wrong workspace prefix → render as plain text.
         // Any other failure (401/5xx/abort) must keep propagating so the query
@@ -489,7 +489,7 @@ export function issueIdentifierOptions(wsId: string, identifier: string) {
 export function childIssueProgressOptions(wsId: string) {
   return queryOptions({
     queryKey: issueKeys.childProgress(wsId),
-    queryFn: () => api.getChildIssueProgress(),
+    queryFn: () => api.getChildIssueProgress({ workspaceId: wsId }),
     select: (data) => {
       const map = new Map<string, { done: number; total: number }>();
       for (const entry of data.progress) {
@@ -503,7 +503,7 @@ export function childIssueProgressOptions(wsId: string) {
 export function childIssuesOptions(wsId: string, id: string) {
   return queryOptions({
     queryKey: issueKeys.children(wsId, id),
-    queryFn: () => api.listChildIssues(id).then((r) => r.issues),
+    queryFn: () => api.listChildIssues(id, { workspaceId: wsId }).then((r) => r.issues),
     // Child creation can happen while this workspace is not the active
     // realtime subscription (for example, an agent creates it while a
     // desktop tab is showing another workspace). The global Infinity
@@ -542,7 +542,7 @@ async function fetchAndHydrateChildrenByParents(
   for (let i = 0; i < parentIds.length; i += CHILDREN_BY_PARENTS_CHUNK_SIZE) {
     chunks.push([...parentIds.slice(i, i + CHILDREN_BY_PARENTS_CHUNK_SIZE)]);
   }
-  const responses = await Promise.all(chunks.map((c) => api.listChildrenByParents(c)));
+  const responses = await Promise.all(chunks.map((c) => api.listChildrenByParents(c, { workspaceId: wsId })));
   const grouped = new Map<string, Issue[]>();
   for (const response of responses) {
     for (const issue of response.issues) {
@@ -588,34 +588,34 @@ export function childrenByParentsOptions(
  * entries per issue) it added complexity without a UX win and broke reply
  * threads at page boundaries.
  */
-export function issueTimelineOptions(issueId: string) {
+export function issueTimelineOptions(issueId: string, wsId?: string) {
   return queryOptions({
-    queryKey: issueKeys.timeline(issueId),
-    queryFn: () => api.listTimeline(issueId),
+    queryKey: issueKeys.timeline(issueId, wsId),
+    queryFn: () => api.listTimeline(issueId, { workspaceId: wsId }),
   });
 }
 
-export function issueReactionsOptions(issueId: string) {
+export function issueReactionsOptions(issueId: string, wsId?: string) {
   return queryOptions({
-    queryKey: issueKeys.reactions(issueId),
+    queryKey: issueKeys.reactions(issueId, wsId),
     queryFn: async () => {
-      const issue = await api.getIssue(issueId);
+      const issue = await api.getIssue(issueId, { workspaceId: wsId });
       return issue.reactions ?? [];
     },
   });
 }
 
-export function issueSubscribersOptions(issueId: string) {
+export function issueSubscribersOptions(issueId: string, wsId?: string) {
   return queryOptions({
-    queryKey: issueKeys.subscribers(issueId),
-    queryFn: () => api.listIssueSubscribers(issueId),
+    queryKey: issueKeys.subscribers(issueId, wsId),
+    queryFn: () => api.listIssueSubscribers(issueId, { workspaceId: wsId }),
   });
 }
 
-export function issueUsageOptions(issueId: string) {
+export function issueUsageOptions(issueId: string, wsId?: string) {
   return queryOptions({
-    queryKey: issueKeys.usage(issueId),
-    queryFn: () => api.getIssueUsage(issueId),
+    queryKey: issueKeys.usage(issueId, wsId),
+    queryFn: () => api.getIssueUsage(issueId, { workspaceId: wsId }),
   });
 }
 
@@ -623,10 +623,10 @@ export function issueUsageOptions(issueId: string) {
 // an attachment id by matching the markdown URL against this list. The list
 // is workspace-private metadata and lives on the same cache lifetime as the
 // rest of the issue detail surface.
-export function issueAttachmentsOptions(issueId: string) {
+export function issueAttachmentsOptions(issueId: string, wsId?: string) {
   return queryOptions({
-    queryKey: issueKeys.attachments(issueId),
-    queryFn: () => api.listAttachments(issueId),
+    queryKey: issueKeys.attachments(issueId, wsId),
+    queryFn: () => api.listAttachments(issueId, { workspaceId: wsId }),
   });
 }
 

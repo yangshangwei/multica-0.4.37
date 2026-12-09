@@ -45,6 +45,7 @@ import { ActorAvatar } from "../actor-avatar";
 import { AttributionBadge } from "../../issues/components/attribution-badge";
 import { cancelReasonLabel, failureReasonLabel } from "../../agents/components/tabs/task-failure";
 import { RichContent } from "../../rich-content";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { api } from "@multica/core/api";
 import {
   useTranscriptViewStore,
@@ -309,6 +310,7 @@ export function AgentTranscriptDialog({
   headerSlot,
   readState,
 }: AgentTranscriptDialogProps) {
+  const workspaceId = useOptionalWorkspaceId();
   const { t } = useT("agents");
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(() => new Set());
@@ -595,13 +597,13 @@ export function AgentTranscriptDialog({
     let cancelled = false;
 
     if (task.agent_id) {
-      api.getAgent(task.agent_id).then((agent) => {
+      api.getAgent(task.agent_id, { workspaceId }).then((agent) => {
         if (!cancelled) setAgentInfo(agent);
       }).catch(() => {});
     }
 
     if (task.runtime_id) {
-      api.listRuntimes().then((runtimes) => {
+      api.listRuntimes(undefined, undefined, { workspaceId }).then((runtimes) => {
         if (cancelled) return;
         const rt = runtimes.find((r) => r.id === task.runtime_id);
         if (rt) setRuntimeInfo(rt);
@@ -609,7 +611,7 @@ export function AgentTranscriptDialog({
     }
 
     return () => { cancelled = true; };
-  }, [open, task.agent_id, task.runtime_id]);
+  }, [open, task.agent_id, task.runtime_id, workspaceId]);
 
   // Elapsed time for live tasks
   useEffect(() => {

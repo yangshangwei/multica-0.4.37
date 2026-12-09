@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@multica/core/i18n/react";

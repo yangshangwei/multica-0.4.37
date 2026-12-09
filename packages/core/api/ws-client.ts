@@ -32,6 +32,8 @@ export interface WSClientIdentity {
   os?: string;
 }
 
+export type WSSubscriptionScope = "account" | "issue" | "workspace";
+
 export class WSClient {
   private ws: WebSocket | null = null;
   private baseUrl: string;
@@ -51,7 +53,7 @@ export class WSClient {
   private authenticated = false;
   private onAuthenticatedCallbacks = new Set<() => void>();
   private onDisconnectedCallbacks = new Set<() => void>();
-  private scopes = new Map<string, { scope: "account" | "issue"; id: string; count: number }>();
+  private scopes = new Map<string, { scope: WSSubscriptionScope; id: string; count: number }>();
   private anyHandlers = new Set<(msg: WSMessage) => void>();
   private logger: Logger;
 
@@ -258,14 +260,14 @@ export class WSClient {
     return !this.workspaceSlug || this.scopes.size > 0;
   }
 
-  private sendScope(type: "subscribe" | "unsubscribe", scope: "account" | "issue", id: string) {
+  private sendScope(type: "subscribe" | "unsubscribe", scope: WSSubscriptionScope, id: string) {
     if (this.authenticated && this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ type, payload: { scope, id } }));
     }
   }
 
   /** Reference counts keep one wire subscription across multiple consumers. */
-  subscribeScope(scope: "account" | "issue", id: string) {
+  subscribeScope(scope: WSSubscriptionScope, id: string) {
     const key = JSON.stringify([scope, id]);
     const prior = this.scopes.get(key);
     if (prior) prior.count += 1;
@@ -285,7 +287,7 @@ export class WSClient {
   }
 
   /** Recheck a desired scope after a server-side revocation removed its room. */
-  revalidateScope(scope: "account" | "issue", id: string) {
+  revalidateScope(scope: WSSubscriptionScope, id: string) {
     if (this.scopes.has(JSON.stringify([scope, id]))) this.sendScope("subscribe", scope, id);
   }
 

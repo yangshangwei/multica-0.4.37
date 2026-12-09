@@ -1,1 +1,1 @@
-export { InboxPage as default } from "@multica/views/inbox";
+export { LegacyInboxRoute as default } from "@multica/views/inbox";

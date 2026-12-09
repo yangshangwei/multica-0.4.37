@@ -17,6 +17,7 @@ import {
 } from "@multica/core/chat/queries";
 import type { AgentTask } from "@multica/core/types/agent";
 import type { TaskMessagePayload } from "@multica/core/types/events";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { useT } from "../../i18n";
 import { Button } from "@multica/ui/components/ui/button";
 import { AgentTranscriptDialog } from "./agent-transcript-dialog";
@@ -73,6 +74,7 @@ export function TranscriptButton({
   onOpenChange: controlledOnOpenChange,
   headerSlot,
 }: TranscriptButtonProps) {
+  const workspaceId = useOptionalWorkspaceId();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [readError, setReadError] = useState<unknown>(null);
@@ -125,13 +127,13 @@ export function TranscriptButton({
     setLoading(true);
     setReadError(null);
     setLoadedItems(null);
-    api.listTaskMessages(task.id).then((messages) => {
+    api.listTaskMessages(task.id, { workspaceId }).then((messages) => {
       if (current) setLoadedItems(buildTimeline(messages));
     }).catch((error: unknown) => {
       if (current) setReadError(error);
     }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [open, liveCacheMode, liveSession, providedItems, task.id, retryRead]);
+  }, [open, liveCacheMode, liveSession, providedItems, task.id, retryRead, workspaceId]);
 
   useEffect(() => {
     if (!open) return;
@@ -221,11 +223,12 @@ function LiveTranscriptDialog({
   onOpenChange,
   headerSlot,
 }: LiveTranscriptDialogProps) {
+  const workspaceId = useOptionalWorkspaceId();
   const queryClient = useQueryClient();
   const [readError, setReadError] = useState<unknown>(null);
   const [retryRead, setRetryRead] = useState(0);
   const { data } = useQuery({
-    ...taskMessagesOptions(task.id),
+    ...taskMessagesOptions(task.id, workspaceId),
     enabled: false,
   });
 
@@ -240,24 +243,24 @@ function LiveTranscriptDialog({
     let cancelled = false;
     setReadError(null);
     api
-      .listTaskMessages(task.id)
+      .listTaskMessages(task.id, { workspaceId })
       .then((msgs) => {
         if (cancelled) return;
         queryClient.setQueryData<TaskMessagePayload[]>(
-          chatKeys.taskMessages(task.id),
+          chatKeys.taskMessages(task.id, workspaceId),
           msgs,
         );
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setReadError(err);
-          queryClient.removeQueries({ queryKey: chatKeys.taskMessages(task.id), exact: true });
+          queryClient.removeQueries({ queryKey: chatKeys.taskMessages(task.id, workspaceId), exact: true });
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [task.id, isLive, queryClient, retryRead]);
+  }, [task.id, isLive, queryClient, retryRead, workspaceId]);
 
   const items = useMemo(() => buildTimeline(data ?? []), [data]);
 

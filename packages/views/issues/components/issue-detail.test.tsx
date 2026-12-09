@@ -49,6 +49,7 @@ vi.mock("@multica/ui/hooks/use-mobile", () => ({
 // directly so the bridge hook returns the test UUID.
 vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1",
 }));
 
 // ---------------------------------------------------------------------------
@@ -917,7 +918,7 @@ describe("IssueDetail (shared)", () => {
     await waitFor(() => expect(mockApiObj.updateIssue).toHaveBeenCalledWith(
       "issue-1",
       expect.objectContaining({ title: "Reviewed title", title_base: mockIssue.title }),
-    ));
+     { workspaceId: "ws-1" }));
     expect(screen.getByText("Round 1 · Manual submission")).toBeVisible();
   });
 
@@ -1147,7 +1148,7 @@ describe("IssueDetail (shared)", () => {
     // The summary replaces the plain parent row rather than adding a second one.
     expect(screen.getAllByText("Sub-issue of")).toHaveLength(1);
     expect(screen.queryByText(/From TES-7/)).not.toBeInTheDocument();
-    expect(mockApiObj.getIssue).toHaveBeenCalledWith("issue-1");
+    expect(mockApiObj.getIssue).toHaveBeenCalledWith("issue-1", { workspaceId: "ws-1" });
   });
 
   it("opts the description editor into the unmount flush", async () => {
@@ -1573,7 +1574,7 @@ describe("IssueDetail (shared)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry task" }));
 
     await waitFor(() => {
-      expect(mockApiObj.rerunIssue).toHaveBeenCalledWith("issue-1", "task-failed");
+      expect(mockApiObj.rerunIssue).toHaveBeenCalledWith("issue-1", "task-failed", { workspaceId: "ws-1" });
     });
   });
 
@@ -2419,7 +2420,7 @@ describe("IssueDetail (shared)", () => {
           title: "My local title",
           title_base: "Implement authentication",
         }),
-      ),
+       { workspaceId: "ws-1" }),
     );
     expect(
       await screen.findByText("The title was changed concurrently. Compare both versions."),
@@ -2499,7 +2500,7 @@ describe("IssueDetail (shared)", () => {
         assignee_type: null,
         assignee_id: null,
         ...(revision !== undefined ? { expected_revision: revision } : {}),
-      }));
+      }, { workspaceId: "ws-1" }));
       expect(mockApiObj.updateIssue).toHaveBeenCalledOnce();
     });
 
@@ -2512,7 +2513,7 @@ describe("IssueDetail (shared)", () => {
       fireEvent.click(within(row).getByTestId("actor-avatar"));
       fireEvent.click(await screen.findByRole("option", { name: "Unassigned" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(enIssues.revision.conflict));
-      expect(mockApiObj.updateIssue).toHaveBeenCalledWith("child-1", { assignee_type: null, assignee_id: null, expected_revision: 8 });
+      expect(mockApiObj.updateIssue).toHaveBeenCalledWith("child-1", { assignee_type: null, assignee_id: null, expected_revision: 8 }, { workspaceId: "ws-1" });
       expect(mockApiObj.updateIssue).toHaveBeenCalledOnce();
     });
 
@@ -2716,7 +2717,7 @@ describe("IssueDetail (shared)", () => {
           "issue-1",
           "user-1",
           "member",
-        ),
+         { workspaceId: "ws-1" }),
       );
       expect(mockApiObj.unsubscribeFromIssueSubtree).not.toHaveBeenCalled();
     });
@@ -2735,7 +2736,7 @@ describe("IssueDetail (shared)", () => {
           "issue-1",
           "user-1",
           "member",
-        ),
+         { workspaceId: "ws-1" }),
       );
       expect(mockApiObj.unsubscribeFromIssue).not.toHaveBeenCalled();
     });
@@ -2798,7 +2799,7 @@ describe("IssueDetail (shared)", () => {
           "issue-1",
           "user-1",
           "member",
-        ),
+         { workspaceId: "ws-1" }),
       );
       expect(screen.queryByRole("menu")).toBeNull();
     });
@@ -2987,7 +2988,7 @@ describe("IssueDetail (shared)", () => {
           "issue-1",
           "user-1",
           "member",
-        ),
+         { workspaceId: "ws-1" }),
       );
     });
   });

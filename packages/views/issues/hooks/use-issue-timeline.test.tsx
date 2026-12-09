@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1", useOptionalWorkspaceId: () => "ws-1" }));
 import { renderHook, act } from "@testing-library/react";
 
 // Mock @multica/core/issues/mutations to mimic TanStack Query v5's contract:

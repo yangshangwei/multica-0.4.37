@@ -92,6 +92,7 @@ export function onInboxInvalidate(qc: QueryClient, wsId: string) {
 // scoped list invalidation cannot reach.
 export function onInboxSummaryInvalidate(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: inboxKeys.unreadSummary() });
+  qc.invalidateQueries({ queryKey: ["inbox-entry"] });
 }
 
 export function inboxEventWorkspaceId(payload: unknown): string | undefined {

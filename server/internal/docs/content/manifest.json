@@ -142,7 +142,7 @@
         {
           "slug": "inbox",
           "title": "收件箱与订阅",
-          "description": "集中查看分配、提及、评论和智能体失败等需要跟进的动态。"
+          "description": "在一个收件箱中查看工作空间消息与协作消息，分别了解来源范围和未读数。"
         },
         {
           "slug": "collaboration",

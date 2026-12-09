@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { systemNotificationInboxPath } from "@multica/core/inbox";
 import {
   registerSystemNotificationClickHandler,
   type SystemNotificationPayload,
 } from "@multica/core/platform";
-import { paths } from "@multica/core/paths";
 import { useNavigation } from "@multica/views/navigation";
 
 /**
- * Routes browser notification clicks to the source workspace's inbox, focused
+ * Routes browser notification clicks to the unified inbox's source workspace, focused
  * on the clicked item. The web counterpart of the desktop `DesktopInboxBridge`:
  * desktop receives the click via Electron IPC, web wires it through the
  * Notification API's `onclick` (registered here into the core singleton).
@@ -17,10 +18,11 @@ import { useNavigation } from "@multica/views/navigation";
  * The route uses the `slug` the notification was emitted with — the SOURCE
  * workspace — not the active one, so a click always opens the right inbox even
  * after the user switches workspaces (#3766). An empty slug (unresolved
- * source) is ignored. Marking the row read is handled by InboxPage's
- * selected-item effect, which covers the `?issue=` URL-param path.
+ * source) is ignored. A warm directory opens the explicit account destination;
+ * a cold directory immediately opens the source workspace compatibility route.
  */
 export function WebNotificationBridge() {
+  const client = useQueryClient();
   const { push } = useNavigation();
   // The adapter identity changes with the current route; the ref keeps the
   // registered click handler stable while always calling the latest push.
@@ -31,14 +33,13 @@ export function WebNotificationBridge() {
 
   useEffect(() => {
     registerSystemNotificationClickHandler(
-      ({ slug, issueKey }: SystemNotificationPayload) => {
-        if (!slug) return;
-        const inboxPath = `${paths.workspace(slug).inbox()}?issue=${encodeURIComponent(issueKey)}`;
-        pushRef.current(inboxPath);
+      (payload: SystemNotificationPayload) => {
+        const path = systemNotificationInboxPath(client, payload);
+        if (path) pushRef.current(path);
       },
     );
-    return () => registerSystemNotificationClickHandler(null);
-  }, []);
+    return () => { registerSystemNotificationClickHandler(null); };
+  }, [client]);
 
   return null;
 }

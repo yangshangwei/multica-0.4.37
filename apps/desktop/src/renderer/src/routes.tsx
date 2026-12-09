@@ -40,7 +40,7 @@ import {
   TemplateCreateSquadPage,
 } from "@multica/views/squads";
 import { TriagePage } from "@multica/views/triage";
-import { InboxPage } from "@multica/views/inbox";
+import { LegacyInboxRoute } from "@multica/views/inbox";
 import { ChatPage } from "@multica/views/chat";
 import { DocsPage } from "@multica/views/docs";
 import { ChangelogPage } from "@multica/views/changelog";
@@ -262,7 +262,7 @@ export const appRoutes: RouteObject[] = [
           { path: "iterations", element: <IterationsPage mainLandmark />, handle: { title: "Iterations" } },
           { path: "iterations/:id", element: <IterationsPage mainLandmark />, handle: { title: "Iteration" } },
           { path: "triage", element: <TriagePage />, handle: { title: "Triage" } },
-          { path: "inbox", element: <InboxPage />, handle: { title: "Inbox" } },
+          { path: "inbox", element: <LegacyInboxRoute />, handle: { title: "Inbox" } },
           { path: "chat", element: <ChatPage />, handle: { title: "Chat" } },
           {
             path: "attachments/:id/preview",

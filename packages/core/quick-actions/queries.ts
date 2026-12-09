@@ -17,7 +17,7 @@ export const quickActionKeys = {
 };
 
 export function quickActionListOptions(wsId: string, includeArchived = false) {
-  const queryFn = withQueryAccessBoundary(() => api.listQuickActions({ includeArchived }));
+  const queryFn = withQueryAccessBoundary(() => api.listQuickActions({ includeArchived, workspaceId: wsId }));
   return queryOptions({
     queryKey: quickActionKeys.list(wsId, includeArchived),
     queryFn,

@@ -33,9 +33,9 @@ export const githubInstallationRepositoriesOptions = (
     enabled: !!wsId && !!installationId,
   });
 
-export const issuePullRequestsOptions = (issueId: string) =>
+export const issuePullRequestsOptions = (issueId: string, wsId?: string) =>
   queryOptions({
-    queryKey: githubKeys.pullRequests(issueId),
-    queryFn: () => api.listIssuePullRequests(issueId),
+    queryKey: [...githubKeys.pullRequests(issueId), wsId],
+    queryFn: () => api.listIssuePullRequests(issueId, { workspaceId: wsId }),
     enabled: !!issueId,
   });

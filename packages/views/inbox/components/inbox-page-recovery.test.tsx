@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@multica/core/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@multica/core/api")>(),
+  getApi: () => mocks,
   api: { listInbox: mocks.listInbox, listArchivedInbox: mocks.listArchivedInbox, listSnoozedInbox: mocks.listSnoozedInbox },
 }));
 vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "workspace-1" }));

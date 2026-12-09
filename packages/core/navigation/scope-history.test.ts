@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { accountPath } from "../paths";
+import { accountPath, inboxPath } from "../paths";
 import { navigationScope, resolveScopePath, useScopeHistoryStore } from "./scope-history";
 
 const owner = '["server","viewer"]';
@@ -9,6 +9,19 @@ const issue = "00000000-0000-4000-8000-000000000001";
 beforeEach(() => useScopeHistoryStore.getState().setOwner(null));
 
 describe("scope history", () => {
+  it("retains each inbox source without replacing it on fresh entry or another viewer", () => {
+    const store = useScopeHistoryStore.getState();
+    const workspace = inboxPath({ source: "workspace", workspaceId: issue, issueId: issue });
+    const collaboration = inboxPath({ source: "collaboration", notificationId: issue });
+    store.recordInbox(owner, workspace);
+    store.recordInbox(owner, collaboration);
+    store.recordInbox(owner, inboxPath());
+    expect(useScopeHistoryStore.getState().recentInboxPath).toBe(collaboration);
+    expect(useScopeHistoryStore.getState().inboxPaths).toEqual({ [`workspace:${issue}`]: workspace, collaboration });
+    store.recordInbox("other", inboxPath());
+    expect(useScopeHistoryStore.getState().recentInboxPath).toBeNull();
+    expect(useScopeHistoryStore.getState().inboxPaths).toEqual({});
+  });
   it.each(["unread", "all", "archived"])("resumes the exact %s notification selection after workspace navigation", (filter) => {
     const store = useScopeHistoryStore.getState();
     store.setOwner(owner);

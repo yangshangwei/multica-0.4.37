@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 /**
  * Inline media re-sign (MUL-3254).
  *
@@ -63,6 +65,7 @@ export function useResignedInlineMediaURL(
   pickedUrl: string,
   blobFallback: boolean,
 ): string {
+  const wsId = useOptionalWorkspaceId();
   const idFromPickedUrl = attachmentIdFromDownloadURL(pickedUrl);
   const resignAttachmentId = attachmentId ?? idFromPickedUrl;
   const isCrossOriginWebURL = (() => {
@@ -82,8 +85,8 @@ export function useResignedInlineMediaURL(
     ((api.getBaseUrl?.() ?? "") !== "" || isCrossOriginWebURL);
 
   const { data: fresh } = useQuery({
-    queryKey: ["attachment-inline-resign", resignAttachmentId],
-    queryFn: () => api.getAttachment(resignAttachmentId as string),
+    queryKey: ["attachment-inline-resign", wsId, resignAttachmentId],
+    queryFn: () => api.getAttachment(resignAttachmentId as string, { workspaceId: wsId }),
     enabled: needsResign,
     staleTime: RESIGN_STALE_MS,
     gcTime: RESIGN_STALE_MS,
@@ -102,8 +105,8 @@ export function useResignedInlineMediaURL(
   // signed to give — firing the byte fetch earlier would double-download on
   // every CloudFront / presign client.
   const { data: blob } = useQuery({
-    queryKey: ["attachment-inline-blob", resignAttachmentId],
-    queryFn: () => api.getAttachmentBlob(resignAttachmentId as string),
+    queryKey: ["attachment-inline-blob", wsId, resignAttachmentId],
+    queryFn: () => api.getAttachmentBlob(resignAttachmentId as string, { workspaceId: wsId }),
     enabled: needsResign && blobFallback && !!fresh && signedUrl === "",
     staleTime: Infinity,
     gcTime: INLINE_BLOB_GC_MS,

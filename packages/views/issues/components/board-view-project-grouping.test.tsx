@@ -19,7 +19,9 @@ import { IssueContextMenuProvider } from "../actions/issue-actions-context-menu"
 import type { IssueGroupBranches } from "../surface/use-issue-group-branches";
 import { BoardView } from "./board-view";
 
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1" ,
+}));
 
 vi.mock("@multica/core/properties", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@multica/core/properties")>()),

@@ -1,5 +1,6 @@
+import { useSessionMutation, assertMutationSession } from "../hooks/use-session-mutation";
 import { normalizeStatusPatch } from "./status-category";
-import { hashKey, useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { hashKey, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type ConfirmedWriteRequestOptions, type CommentWriteRequestOptions } from "../api";
 import { issueKeys } from "./queries";
 import { projectKeys } from "../projects/queries";
@@ -92,15 +93,17 @@ export function withObservedIssueFieldRevision(
 // ---------------------------------------------------------------------------
 
 function useIssueCreateMutation<TVariables>(
-  mutationFn: (variables: TVariables) => Promise<Issue>,
+  mutationFn: (variables: TVariables, workspaceId: string) => Promise<Issue>,
   options?: ConfirmedWriteRequestOptions,
 ) {
   const qc = useQueryClient();
   const currentWsId = useWorkspaceId();
   const wsId = options?.workspaceId ?? currentWsId;
-  return useMutation({
-    mutationFn,
+  return useSessionMutation({
+    mutationKey: ["useIssueCreateMutation", wsId],
+    mutationFn: (variables: TVariables) => mutationFn(variables, wsId),
     retry: false,
+    settleOnSessionChange: Boolean(options?.sessionScope),
     ...(options?.requireValidResult ? { networkMode: "always" as const } : {}),
     onSuccess: (newIssue) => {
       if (options?.sessionScope && api.getSessionScope() !== options.sessionScope) return;
@@ -130,7 +133,7 @@ function useIssueCreateMutation<TVariables>(
 }
 
 export function useCreateIssue(options?: ConfirmedWriteRequestOptions) {
-  return useIssueCreateMutation((data: CreateIssueRequest) => api.createIssue(data, options), options);
+  return useIssueCreateMutation((data: CreateIssueRequest, workspaceId) => api.createIssue(data, { workspaceId, ...options }), options);
 }
 
 export function useCreateCommentSubIssue() {
@@ -140,13 +143,14 @@ export function useCreateCommentSubIssue() {
   }: {
     anchorCommentId: string;
     data: CreateCommentSubIssueManualRequest;
-  }) => api.createCommentSubIssue(anchorCommentId, data));
+  }, workspaceId) => api.createCommentSubIssue(anchorCommentId, data, { workspaceId }));
 }
 
 export function useUpdateIssue(networkMode: "online" | "always" = "online") {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUpdateIssue", wsId],
     networkMode,
     mutationFn: ({ id, move_intent: moveIntent, ...data }: UpdateIssueMutationInput) => {
       if (!moveIntent && data.completion) {
@@ -158,9 +162,9 @@ export function useUpdateIssue(networkMode: "online" | "always" = "online") {
       // A description queue can finish after its editor has unmounted. Keep
       // its workspace header bound to the mutation's original route.
       if (data.description !== undefined && !moveIntent) return api.updateIssue(id, data, { workspaceId: wsId });
-      if (!moveIntent) return api.updateIssue(id, data);
+      if (!moveIntent) return api.updateIssue(id, data, { workspaceId: wsId });
       const { position: _optimisticPosition, ...target } = data;
-      return api.moveIssue(id, { ...target, ...moveIntent });
+      return api.moveIssue(id, { ...target, ...moveIntent }, { workspaceId: wsId });
     },
     onMutate: ({ id, move_intent: _moveIntent, ...data }) => {
       // A completion receipt, not a predicted done status, establishes success.
@@ -389,20 +393,23 @@ export function useUpdateIssue(networkMode: "online" | "always" = "online") {
 export function useDeleteIssue() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (id: string) => api.deleteIssue(id),
-    onMutate: async (id) => {
+  return useSessionMutation({
+    mutationKey: ["useDeleteIssue", wsId],
+    mutationFn: (id: string) => api.deleteIssue(id, { workspaceId: wsId }),
+    onMutate: async (id, session) => {
       await Promise.all([
         qc.cancelQueries({ queryKey: issueKeys.list(wsId) }),
         qc.cancelQueries({ queryKey: issueKeys.myAll(wsId) }),
         qc.cancelQueries({ queryKey: issueKeys.flatAll(wsId) }),
       ]);
+      assertMutationSession(session);
       const metadata = collectDeletedIssueCacheMetadata(qc, wsId, id);
       await Promise.all(
         metadata.parentIssueIds.map((parentId) =>
           qc.cancelQueries({ queryKey: issueKeys.children(wsId, parentId) }),
         ),
       );
+      assertMutationSession(session);
       const prevLists = qc.getQueriesData<ListIssuesCache>({ queryKey: issueKeys.list(wsId) });
       const prevMyLists = qc.getQueriesData<ListIssuesCache>({
         queryKey: issueKeys.myAll(wsId),
@@ -477,7 +484,8 @@ export function useDeleteIssue() {
 export function useBatchUpdateIssues() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useBatchUpdateIssues", wsId],
     mutationFn: ({
       ids,
       updates,
@@ -486,9 +494,9 @@ export function useBatchUpdateIssues() {
       ids: string[];
       updates: UpdateIssueRequest;
     } & BatchUpdateIssuesOptions) => completion_bindings === undefined
-      ? api.batchUpdateIssues(ids, updates)
-      : api.batchUpdateIssues(ids, updates, { completion_bindings }),
-    onMutate: async ({ ids, updates }) => {
+      ? api.batchUpdateIssues(ids, updates, undefined, { workspaceId: wsId })
+      : api.batchUpdateIssues(ids, updates, { completion_bindings }, { workspaceId: wsId }),
+    onMutate: async ({ ids, updates }, session) => {
       // Control and description-merge fields are not safe optimistic cache
       // patches. The server resolves description against description_base, so
       // preserve the authoritative raw description (including media markers)
@@ -507,11 +515,16 @@ export function useBatchUpdateIssues() {
         ...patch
       } = updates;
       await qc.cancelQueries({ queryKey: issueKeys.list(wsId) });
+      assertMutationSession(session);
       await qc.cancelQueries({ queryKey: issueKeys.myAll(wsId) });
+      assertMutationSession(session);
       await qc.cancelQueries({ queryKey: issueKeys.flatAll(wsId) });
+      assertMutationSession(session);
       await qc.cancelQueries({ queryKey: issueKeys.tableAll(wsId) });
+      assertMutationSession(session);
       if (patch.status !== undefined || patch.priority !== undefined) {
         await qc.cancelQueries({ queryKey: inboxKeys.all(wsId) });
+      assertMutationSession(session);
       }
 
       // Run every issue through the coordinator — the same rules table the
@@ -651,14 +664,16 @@ export function useBatchUpdateIssues() {
 export function useBatchDeleteIssues() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (ids: string[]) => api.batchDeleteIssues(ids),
-    onMutate: async (ids) => {
+  return useSessionMutation({
+    mutationKey: ["useBatchDeleteIssues", wsId],
+    mutationFn: (ids: string[]) => api.batchDeleteIssues(ids, { workspaceId: wsId }),
+    onMutate: async (ids, session) => {
       await Promise.all([
         qc.cancelQueries({ queryKey: issueKeys.list(wsId) }),
         qc.cancelQueries({ queryKey: issueKeys.myAll(wsId) }),
         qc.cancelQueries({ queryKey: issueKeys.flatAll(wsId) }),
       ]);
+      assertMutationSession(session);
       const metadataById = new Map(
         ids.map((id) => [
           id,
@@ -676,6 +691,7 @@ export function useBatchDeleteIssues() {
           qc.cancelQueries({ queryKey: issueKeys.children(wsId, parentId) }),
         ),
       );
+      assertMutationSession(session);
       const prevLists = qc.getQueriesData<ListIssuesCache>({ queryKey: issueKeys.list(wsId) });
       const prevMyLists = qc.getQueriesData<ListIssuesCache>({
         queryKey: issueKeys.myAll(wsId),
@@ -792,8 +808,10 @@ export function useCreateComment(issueId: string, options?: ConfirmedWriteReques
   const qc = useQueryClient();
   const currentWsId = useWorkspaceId();
   const wsId = options?.workspaceId ?? currentWsId;
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useCreateComment", wsId, issueId],
     retry: false,
+    settleOnSessionChange: Boolean(options?.sessionScope),
     ...(options?.requireValidResult ? { networkMode: "always" as const } : {}),
     mutationFn: ({
       content,
@@ -809,7 +827,7 @@ export function useCreateComment(issueId: string, options?: ConfirmedWriteReques
       attachmentIds?: string[];
       suppressAgentIds?: string[];
       requestOptions?: CommentWriteRequestOptions;
-    }) => api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, { ...options, ...requestOptions }),
+    }) => api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, { workspaceId: wsId, ...options, ...requestOptions }),
     onSuccess: (comment) => {
       if (options?.sessionScope && api.getSessionScope() !== options.sessionScope) return;
       if (comment.issue_revision) {
@@ -834,7 +852,7 @@ export function useCreateComment(issueId: string, options?: ConfirmedWriteReques
       // Dedupe by id: the `comment:created` WS event may have already added
       // this entry from the broadcast path before this onSuccess fires. Skip
       // the append if the entry is already in the cache.
-      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId), (old) => {
+      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId), (old) => {
         if (!old) return [entry];
         if (old.some((e) => e.id === entry.id)) return old;
         return sortTimelineEntriesAsc([...old, entry]);
@@ -857,7 +875,8 @@ export function useCreateComment(issueId: string, options?: ConfirmedWriteReques
 export function useUpdateComment(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUpdateComment", wsId, issueId],
     mutationFn: ({
       commentId,
       content,
@@ -872,12 +891,13 @@ export function useUpdateComment(issueId: string) {
       suppressAgentIds?: string[];
       contentBase?: string;
       expectedRevision?: number;
-    }) => api.updateComment(commentId, content, attachmentIds, suppressAgentIds, contentBase, expectedRevision),
-    onMutate: async ({ commentId, content, attachmentIds }) => {
-      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId) });
-      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId));
+    }) => api.updateComment(commentId, content, attachmentIds, suppressAgentIds, contentBase, expectedRevision, { workspaceId: wsId }),
+    onMutate: async ({ commentId, content, attachmentIds }, session) => {
+      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
+      assertMutationSession(session);
+      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId));
       const kept = new Set(attachmentIds);
-      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId), (old) =>
+      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId), (old) =>
         old?.map((e) =>
           e.id === commentId
             ? { ...e, content, attachments: e.attachments?.filter((a) => kept.has(a.id)) }
@@ -888,7 +908,7 @@ export function useUpdateComment(issueId: string) {
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prev !== undefined) {
-        qc.setQueryData(issueKeys.timeline(issueId), ctx.prev);
+        qc.setQueryData(issueKeys.timeline(issueId, wsId), ctx.prev);
       }
     },
     onSuccess: (comment) => {
@@ -902,7 +922,7 @@ export function useUpdateComment(issueId: string) {
       invalidateLastActivitySortedIssueLists(qc, wsId);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
     },
   });
 }
@@ -910,11 +930,13 @@ export function useUpdateComment(issueId: string) {
 export function useDeleteComment(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (commentId: string) => api.deleteComment(commentId),
-    onMutate: async (commentId) => {
-      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId) });
-      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId));
+  return useSessionMutation({
+    mutationKey: ["useDeleteComment", wsId, issueId],
+    mutationFn: (commentId: string) => api.deleteComment(commentId, { workspaceId: wsId }),
+    onMutate: async (commentId, session) => {
+      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
+      assertMutationSession(session);
+      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId));
 
       // Cascade: collect all descendants of the deleted comment.
       const toRemove = new Set<string>([commentId]);
@@ -935,14 +957,14 @@ export function useDeleteComment(issueId: string) {
         }
       }
 
-      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId), (old) =>
+      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId), (old) =>
         old?.filter((e) => !toRemove.has(e.id)),
       );
       return { prev };
     },
     onError: (_err, _id, ctx) => {
       if (ctx?.prev !== undefined) {
-        qc.setQueryData(issueKeys.timeline(issueId), ctx.prev);
+        qc.setQueryData(issueKeys.timeline(issueId, wsId), ctx.prev);
       }
     },
     onSuccess: () => {
@@ -953,7 +975,7 @@ export function useDeleteComment(issueId: string) {
       invalidateLastActivitySortedIssueLists(qc, wsId);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
     },
   });
 }
@@ -1004,14 +1026,17 @@ function collectThreadCommentIds(
 }
 
 export function useResolveComment(issueId: string) {
+  const wsId = useWorkspaceId();
   const qc = useQueryClient();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useResolveComment", wsId, issueId],
     mutationFn: ({ commentId, resolved }: { commentId: string; resolved: boolean }) =>
-      resolved ? api.resolveComment(commentId) : api.unresolveComment(commentId),
-    onMutate: async ({ commentId, resolved }) => {
-      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId) });
-      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId));
-      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId), (old) => {
+      resolved ? api.resolveComment(commentId, { workspaceId: wsId }) : api.unresolveComment(commentId, { workspaceId: wsId }),
+    onMutate: async ({ commentId, resolved }, session) => {
+      await qc.cancelQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
+      assertMutationSession(session);
+      const prev = qc.getQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId));
+      qc.setQueryData<TimelineCache>(issueKeys.timeline(issueId, wsId), (old) => {
         if (!old) return old;
         // Resolving makes this comment the sole resolution in its thread, so
         // mirror the server (ClearOtherThreadResolutions) and clear every other
@@ -1038,32 +1063,33 @@ export function useResolveComment(issueId: string) {
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prev !== undefined) {
-        qc.setQueryData(issueKeys.timeline(issueId), ctx.prev);
+        qc.setQueryData(issueKeys.timeline(issueId, wsId), ctx.prev);
       }
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
     },
   });
 }
 
 export function useToggleCommentReaction(issueId: string) {
+  const wsId = useWorkspaceId();
   const qc = useQueryClient();
-  return useMutation({
-    mutationKey: ["toggleCommentReaction", issueId] as const,
+  return useSessionMutation({
+    mutationKey: ["toggleCommentReaction", issueId, wsId] as const,
     mutationFn: async ({
       commentId,
       emoji,
       existing,
     }: ToggleCommentReactionVars) => {
       if (existing) {
-        await api.removeReaction(commentId, emoji);
+        await api.removeReaction(commentId, emoji, { workspaceId: wsId });
         return null;
       }
-      return api.addReaction(commentId, emoji);
+      return api.addReaction(commentId, emoji, { workspaceId: wsId });
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId, wsId) });
     },
   });
 }
@@ -1075,23 +1101,23 @@ export function useToggleCommentReaction(issueId: string) {
 export function useToggleIssueReaction(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationKey: ["toggleIssueReaction", issueId] as const,
+  return useSessionMutation({
+    mutationKey: ["toggleIssueReaction", issueId, wsId] as const,
     mutationFn: async ({
       emoji,
       existing,
     }: ToggleIssueReactionVars) => {
       if (existing) {
-        await api.removeIssueReaction(issueId, emoji);
+        await api.removeIssueReaction(issueId, emoji, { workspaceId: wsId });
         return null;
       }
-      return api.addIssueReaction(issueId, emoji);
+      return api.addIssueReaction(issueId, emoji, { workspaceId: wsId });
     },
     onSuccess: (reaction) => {
       onIssueAuxiliaryRevision(qc, wsId, issueId, reaction?.issue_revision);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.reactions(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.reactions(issueId, wsId) });
     },
   });
 }
@@ -1101,8 +1127,10 @@ export function useToggleIssueReaction(issueId: string) {
 // ---------------------------------------------------------------------------
 
 export function useToggleIssueSubscriber(issueId: string) {
+  const wsId = useWorkspaceId();
   const qc = useQueryClient();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useToggleIssueSubscriber", wsId, issueId],
     mutationFn: async ({
       userId,
       userType,
@@ -1113,20 +1141,21 @@ export function useToggleIssueSubscriber(issueId: string) {
       subscribed: boolean;
     }) => {
       if (subscribed) {
-        await api.unsubscribeFromIssue(issueId, userId, userType);
+        await api.unsubscribeFromIssue(issueId, userId, userType, { workspaceId: wsId });
       } else {
-        await api.subscribeToIssue(issueId, userId, userType);
+        await api.subscribeToIssue(issueId, userId, userType, { workspaceId: wsId });
       }
     },
-    onMutate: async ({ userId, userType, subscribed }) => {
-      await qc.cancelQueries({ queryKey: issueKeys.subscribers(issueId) });
+    onMutate: async ({ userId, userType, subscribed }, session) => {
+      await qc.cancelQueries({ queryKey: issueKeys.subscribers(issueId, wsId) });
+      assertMutationSession(session);
       const prev = qc.getQueryData<IssueSubscriber[]>(
-        issueKeys.subscribers(issueId),
+        issueKeys.subscribers(issueId, wsId),
       );
 
       if (subscribed) {
         qc.setQueryData<IssueSubscriber[]>(
-          issueKeys.subscribers(issueId),
+          issueKeys.subscribers(issueId, wsId),
           (old) =>
             old?.filter(
               (s) => !(s.user_id === userId && s.user_type === userType),
@@ -1141,7 +1170,7 @@ export function useToggleIssueSubscriber(issueId: string) {
           created_at: new Date().toISOString(),
         };
         qc.setQueryData<IssueSubscriber[]>(
-          issueKeys.subscribers(issueId),
+          issueKeys.subscribers(issueId, wsId),
           (old) => {
             if (
               old?.some(
@@ -1157,10 +1186,10 @@ export function useToggleIssueSubscriber(issueId: string) {
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prev)
-        qc.setQueryData(issueKeys.subscribers(issueId), ctx.prev);
+        qc.setQueryData(issueKeys.subscribers(issueId, wsId), ctx.prev);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: issueKeys.subscribers(issueId) });
+      qc.invalidateQueries({ queryKey: issueKeys.subscribers(issueId, wsId) });
     },
   });
 }
@@ -1172,8 +1201,10 @@ export function useToggleIssueSubscriber(issueId: string) {
  * server be the source of truth.
  */
 export function useUnsubscribeFromIssueSubtree(issueId: string) {
+  const wsId = useWorkspaceId();
   const qc = useQueryClient();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUnsubscribeFromIssueSubtree", wsId, issueId],
     mutationFn: async ({
       userId,
       userType,
@@ -1181,7 +1212,7 @@ export function useUnsubscribeFromIssueSubtree(issueId: string) {
       userId: string;
       userType: "member" | "agent";
     }) => {
-      await api.unsubscribeFromIssueSubtree(issueId, userId, userType);
+      await api.unsubscribeFromIssueSubtree(issueId, userId, userType, { workspaceId: wsId });
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: issueKeys.subscribersAll() });
@@ -1191,7 +1222,7 @@ export function useUnsubscribeFromIssueSubtree(issueId: string) {
 
 /** Text suggestions are temporary: do not write any issue cache or draft here. */
 export function useOptimizeIssueDescription(wsId: string) {
-  return useMutation({
+  return useSessionMutation({
     mutationKey: ["issues", wsId, "optimize-description"],
     mutationFn: ({ signal, onText, ...data }: OptimizeIssueDescriptionRequest & {
       signal?: AbortSignal;
@@ -1204,7 +1235,7 @@ export function useOptimizeIssueDescription(wsId: string) {
 
 /** Suggestions are explicit, uncached actions; no draft or entity cache writes. */
 export function useRecommendIssueCreators(wsId: string) {
-  return useMutation({
+  return useSessionMutation({
     mutationKey: ["issues", wsId, "recommend-creators"],
     mutationFn: ({ text, signal }: { text: string; signal?: AbortSignal }) =>
       api.recommendIssueCreators(text, { workspaceId: wsId, signal }),

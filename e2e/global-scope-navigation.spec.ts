@@ -8,6 +8,7 @@ import { expect, test, type Locator, type Page, type Request, type Route } from 
 import { TestApiClient } from "./fixtures";
 import { deepLink, nativeScreenshot, openDesktop } from "./fixtures/collaboration-native";
 import { openHelpMenu, openSidebarNavigation } from "./fixtures/sidebar-navigation";
+import { collaborationMessagesTab } from "./fixtures/collaboration-notifications";
 
 const apiUrl = process.env.COLLABORATION_E2E_API_URL;
 const databaseUrl = process.env.DATABASE_URL;
@@ -298,18 +299,23 @@ for (const platform of ["Web", "Desktop"] as const) {
       await page.keyboard.press("Enter");
       await expect(page.getByText(fixture.source.title, { exact: true }).last()).toBeVisible();
       await expect(collaborationDirectory.getByRole("link", { name: "Current handling", exact: true })).toBeVisible();
-      const notificationsLink = collaborationDirectory.getByRole("link", { name: "Collaboration notifications", exact: true });
-      await expect(notificationsLink).toHaveAttribute("href", /\/account\?view=notifications&filter=unread$/);
+      await expect(collaborationDirectory.getByRole("link", { name: "Collaboration notifications", exact: true })).toHaveCount(0);
+      const notificationsLink = globalNav(page).getByRole("link", { name: "Inbox", exact: true });
+      await expect(notificationsLink).toHaveCount(1);
+      await expect(notificationsLink).toHaveAttribute("href", new RegExp(`/account\\?view=inbox&workspace=${fixture.second.id}$`));
       await notificationsLink.click();
-      const notificationsHeading = page.getByRole("heading", { name: "Collaboration notifications", exact: true });
+      const notificationsHeading = page.getByRole("heading", { name: "Inbox", exact: true });
       await expect(notificationsHeading).toBeVisible();
+      await collaborationMessagesTab(page).click();
+      await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
       await expect(notificationsLink).toHaveAttribute("aria-current", "page");
       await expect(notificationsLink).toHaveAttribute("data-active");
       await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0);
       await capture(`${platform.toLowerCase()}-scope-notifications.png`);
       await collaborationDirectory.getByRole("button", { name: "Collapse collaboration navigation", exact: true }).click();
       await expect(notificationsHeading).toBeVisible();
-      await expect(notificationsLink).toHaveCount(0);
+      await expect(notificationsLink).toBeVisible();
+      await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
       await expect(collaborationDirectory.getByRole("link", { name: "Current handling", exact: true })).toHaveCount(0);
       await resumeWorkspace(page, fixture.second);
       await expect(page.getByText(fixture.source.title, { exact: true }).last()).toBeVisible();

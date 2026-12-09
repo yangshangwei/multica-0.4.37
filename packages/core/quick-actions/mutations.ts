@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSessionMutation } from "../hooks/use-session-mutation";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { quickActionKeys } from "./queries";
 import { useWorkspaceId } from "../hooks";
@@ -18,7 +19,8 @@ import type {
 export function useCreateQuickAction() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useCreateQuickAction", wsId],
     mutationFn: (data: CreateQuickActionRequest) => api.createQuickAction(data),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: quickActionKeys.all(wsId) });
@@ -29,7 +31,8 @@ export function useCreateQuickAction() {
 export function useUpdateQuickAction() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUpdateQuickAction", wsId],
     mutationFn: ({ id, ...data }: { id: string } & UpdateQuickActionRequest) =>
       api.updateQuickAction(id, data),
     onSettled: () => {
@@ -41,7 +44,8 @@ export function useUpdateQuickAction() {
 export function useDeleteQuickAction() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useDeleteQuickAction", wsId],
     mutationFn: (id: string) => api.deleteQuickAction(id),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: quickActionKeys.all(wsId) });
@@ -65,8 +69,9 @@ export function useDeleteQuickAction() {
 export function useRunQuickAction(issueId: string) {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation<Comment, Error, { quickActionId: string }>({
-    mutationFn: ({ quickActionId }) => api.runQuickAction(issueId, quickActionId),
+  return useSessionMutation<Comment, Error, { quickActionId: string }>({
+    mutationKey: ["runQuickAction", wsId, issueId],
+    mutationFn: ({ quickActionId }) => api.runQuickAction(issueId, quickActionId, { workspaceId: wsId }),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: issueKeys.timeline(issueId) });
       qc.invalidateQueries({ queryKey: issueKeys.tasks(issueId) });

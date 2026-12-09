@@ -18,6 +18,28 @@ import { paths, type WorkspacePaths } from "./paths";
  * already works for workspace IDs.
  */
 const WorkspaceSlugContext = createContext<string | null>(null);
+const WorkspaceScopeContext = createContext<{ id: string; slug: string } | null>(null);
+
+/** Explicit workspace context for a workspace-owned panel rendered under /account. */
+export function WorkspaceScopeProvider({
+  scope,
+  children,
+}: {
+  scope: { id: string; slug: string };
+  children: ReactNode;
+}) {
+  return (
+    <WorkspaceScopeContext.Provider value={scope}>
+      <WorkspaceSlugContext.Provider value={scope.slug}>
+        {children}
+      </WorkspaceSlugContext.Provider>
+    </WorkspaceScopeContext.Provider>
+  );
+}
+
+export function useWorkspaceScope() {
+  return use(WorkspaceScopeContext);
+}
 
 export function WorkspaceSlugProvider({
   slug,
@@ -54,8 +76,10 @@ export function useRequiredWorkspaceSlug(): string {
  * Returns null if slug is missing or doesn't match any workspace in the list.
  */
 export function useCurrentWorkspace(): Workspace | null {
+  const scope = useWorkspaceScope();
   const slug = useWorkspaceSlug();
   const { data: list = [] } = useQuery(workspaceListOptions());
+  if (scope) return list.find((w) => w.id === scope.id) ?? null;
   if (!slug) return null;
   return list.find((w) => w.slug === slug) ?? null;
 }

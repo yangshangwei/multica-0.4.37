@@ -3,20 +3,37 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/service"
 )
 
 func (h *Handler) ListCollaborationNotifications(w http.ResponseWriter, r *http.Request) {
 	prepareCollaborationContentRequest(w, r)
-	limit, before, beforeID, ok := collaborationContentPagination(w, r, 50)
-	if !ok {
-		return
-	}
 	query := r.URL.Query()
-	if len(query["view"]) > 1 || len(query["include_archived"]) > 1 || query.Has("view") && query.Has("include_archived") {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid notification filters"})
+	windowRequest := query.Has("anchor") || query.Has("position") || query.Has("newer_cursor") || strings.HasPrefix(query.Get("cursor"), "ni1.")
+	selectors := 0
+	for key, values := range query {
+		if windowRequest {
+			switch key {
+			case "view", "include_archived", "limit", "cursor", "anchor", "position", "newer_cursor":
+			default:
+				writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid notification query"})
+				return
+			}
+			if len(values) != 1 || values[0] == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid notification query"})
+				return
+			}
+		}
+		if key == "anchor" || key == "position" || key == "newer_cursor" || key == "cursor" {
+			selectors++
+		}
+	}
+	if selectors > 1 || len(query["view"]) > 1 || len(query["include_archived"]) > 1 || query.Has("view") && query.Has("include_archived") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid notification query"})
 		return
 	}
 	view := query.Get("view")
@@ -32,6 +49,41 @@ func (h *Handler) ListCollaborationNotifications(w http.ResponseWriter, r *http.
 			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid archive filter"})
 			return
 		}
+	}
+	if windowRequest {
+		if view == "" || query.Has("include_archived") {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Window requires an explicit view"})
+			return
+		}
+		limit := 50
+		if query.Has("limit") {
+			parsed, err := strconv.Atoi(query.Get("limit"))
+			if err != nil || parsed < 1 || parsed > 100 {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_limit", "error": "Invalid page limit"})
+				return
+			}
+			limit = parsed
+		}
+		var anchor pgtype.UUID
+		if query.Has("anchor") {
+			var ok bool
+			anchor, ok = parseUUIDOrBadRequest(w, query.Get("anchor"), "anchor")
+			if !ok {
+				return
+			}
+		}
+		svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
+		page, err := svc.NotificationWindow(r.Context(), service.CollaborationNotificationWindowQuery{Limit: limit, View: view, AnchorID: anchor, Position: query.Get("position"), NewerCursor: query.Get("newer_cursor"), Cursor: query.Get("cursor")})
+		if err != nil {
+			writeCollaborationError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, page)
+		return
+	}
+	limit, before, beforeID, ok := collaborationContentPagination(w, r, 50)
+	if !ok {
+		return
 	}
 	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
 	page, err := svc.ListNotifications(r.Context(), service.CollaborationNotificationsQuery{

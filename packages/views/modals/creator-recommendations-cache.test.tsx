@@ -6,7 +6,10 @@ import { I18nProvider } from "@multica/core/i18n/react";
 import enModals from "../locales/en/modals.json";
 import { CreatorRecommendations } from "./creator-recommendations";
 const call=vi.hoisted(()=>vi.fn());
-vi.mock("@multica/core/api",async(importOriginal)=>({...await importOriginal<typeof import("@multica/core/api")>(),api:{recommendIssueCreators:call}}));
+vi.mock("@multica/core/api", async (importOriginal) => {
+ const client = { recommendIssueCreators: call };
+ return { ...await importOriginal<typeof import("@multica/core/api")>(), api: client, getApi: () => client };
+});
 vi.mock("@multica/core/issues/stores/quick-create-store",()=>({captureQuickCreateScope:()=>({workspaceId:"ws"}),isQuickCreateScopeCurrent:()=>true}));
 it("does not retain private recommendation variables in the global mutation cache after settlement",async()=>{
  const client=new QueryClient();

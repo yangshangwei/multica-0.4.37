@@ -66,6 +66,7 @@ export function InboxList({
   emptyAction,
   pinsCollapsed: controlledPinsCollapsed,
   onPinsCollapsedChange,
+  revealSelection = false,
 }: {
   items: InboxItem[];
   view: InboxView;
@@ -82,6 +83,8 @@ export function InboxList({
   emptyAction?: ReactNode;
   pinsCollapsed?: boolean;
   onPinsCollapsedChange?: (collapsed: boolean) => void;
+  /** Account entry/deep links reveal a target once, without following data changes. */
+  revealSelection?: boolean;
 }) {
   const { t } = useT("inbox");
   // Virtuoso's `customScrollParent` wants the actual HTMLElement, not a ref.
@@ -135,6 +138,21 @@ export function InboxList({
   }, [items.length, visibleItems, pinnedCount]);
   const virtualIndices = useMemo(() => new Map(rows.flatMap((row, index) =>
     row.kind === "message" ? [[row.key, index] as const] : [])), [rows]);
+  const revealedSelection = useRef<string | null>((restoredScrollTop ?? 0) > 0 ? selectedKey : null);
+  useLayoutEffect(() => {
+    if (!revealSelection || !scrollEl || revealedSelection.current === selectedKey) return;
+    if (!selectedKey) { revealedSelection.current = ""; return; }
+    const target = orderedItems.find((item) => (item.issue_id ?? item.id) === selectedKey);
+    if (!target) return;
+    if (pinsCollapsed && isInboxView && isInboxItemPinned(target)) {
+      setPinsCollapsed(false);
+      return;
+    }
+    const index = virtualIndices.get(inboxGroupKey(target));
+    if (index === undefined || !virtuosoRef.current) return;
+    virtuosoRef.current.scrollIntoView({ index });
+    revealedSelection.current = selectedKey;
+  }, [revealSelection, scrollEl, selectedKey, orderedItems, pinsCollapsed, isInboxView, setPinsCollapsed, virtualIndices]);
   const viewTitle = isArchivedView
     ? t(($) => $.list.archived_title)
     : isSnoozedView

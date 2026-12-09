@@ -55,26 +55,27 @@ export interface CategorizedMentionListProps {
   qc: QueryClient;
   pluginKey: PluginKey;
   buildItems: (query: string) => MentionItem[];
+  getWorkspaceId?: () => string | undefined;
 }
 
 export const CategorizedMentionList = forwardRef<
   MentionListRef,
   CategorizedMentionListProps
 >(function CategorizedMentionList(
-  { query, command, editor, qc, pluginKey, buildItems },
+  { query, command, editor, qc, pluginKey, buildItems, getWorkspaceId },
   ref,
 ) {
   const { t, i18n } = useT("editor");
   const { t: issuesT } = useT("issues");
   const [scope] = useState(() => ({
-    ws: getCurrentWsId() ?? "",
+    ws: (getWorkspaceId?.() ?? getCurrentWsId()) ?? "",
     user: useAuthStore.getState().user?.id,
   }));
   const current = useCallback(
     () =>
-      getCurrentWsId() === scope.ws &&
+      (getWorkspaceId?.() ?? getCurrentWsId()) === scope.ws &&
       useAuthStore.getState().user?.id === scope.user,
-    [scope],
+    [scope, getWorkspaceId],
   );
   const members = useQuery(
     {
@@ -153,6 +154,7 @@ export const CategorizedMentionList = forwardRef<
           limit: 20,
           include_closed: true,
           signal: controller.signal,
+          workspaceId: scope.ws,
         })
         .then((result) => {
           if (!controller.signal.aborted && current())
@@ -172,7 +174,7 @@ export const CategorizedMentionList = forwardRef<
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, retry, current]);
+  }, [query, retry, current, scope.ws]);
 
   const base = current() ? buildItems("") : [];
   const allowed = new Set(base.map(keyOf));

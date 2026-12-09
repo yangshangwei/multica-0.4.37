@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSessionMutation, assertMutationSession } from "../hooks/use-session-mutation";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { propertyKeys } from "./queries";
 import { useWorkspaceId } from "../hooks";
@@ -22,8 +23,9 @@ import type {
 export function useCreateProperty() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
-    mutationFn: (data: CreatePropertyRequest) => api.createProperty(data),
+  return useSessionMutation({
+    mutationKey: ["useCreateProperty", wsId],
+    mutationFn: (data: CreatePropertyRequest) => api.createProperty(data, { workspaceId: wsId }),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: propertyKeys.all(wsId) });
     },
@@ -38,9 +40,10 @@ export function useCreateProperty() {
 export function useUpdateProperty() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
+    mutationKey: ["useUpdateProperty", wsId],
     mutationFn: ({ id, ...data }: { id: string } & UpdatePropertyRequest) =>
-      api.updateProperty(id, data),
+      api.updateProperty(id, data, { workspaceId: wsId }),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: propertyKeys.all(wsId) });
       // Issue caches embed the value bag; a definition change (rename,
@@ -115,15 +118,16 @@ async function cancelIssuePropertyMutationQueries(
 export function useSetIssueProperty() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ issueId, propertyId, value }: { issueId: string; propertyId: string; value: IssuePropertyValue }) =>
-      api.setIssueProperty(issueId, propertyId, value),
+      api.setIssueProperty(issueId, propertyId, value, { workspaceId: wsId }),
     scope: { id: `issue-properties:${wsId}` },
     mutationKey: ["issue-properties", wsId],
-    onMutate: async ({ issueId, propertyId, value }) => {
+    onMutate: async ({ issueId, propertyId, value }, session) => {
       // A response snapshotted before this write must not land after the
       // optimistic patch and revert any denormalized issue projection.
       await cancelIssuePropertyMutationQueries(qc, wsId, issueId);
+      assertMutationSession(session);
       const prev = readIssueProperties(qc, wsId, issueId);
       patchIssueProperties(qc, wsId, issueId, { ...(prev ?? {}), [propertyId]: value });
       return { prevValue: prev?.[propertyId], hadBag: prev !== undefined, issueId, propertyId };
@@ -144,13 +148,14 @@ export function useSetIssueProperty() {
 export function useUnsetIssueProperty() {
   const qc = useQueryClient();
   const wsId = useWorkspaceId();
-  return useMutation({
+  return useSessionMutation({
     mutationFn: ({ issueId, propertyId }: { issueId: string; propertyId: string }) =>
-      api.unsetIssueProperty(issueId, propertyId),
+      api.unsetIssueProperty(issueId, propertyId, { workspaceId: wsId }),
     scope: { id: `issue-properties:${wsId}` },
     mutationKey: ["issue-properties", wsId],
-    onMutate: async ({ issueId, propertyId }) => {
+    onMutate: async ({ issueId, propertyId }, session) => {
       await cancelIssuePropertyMutationQueries(qc, wsId, issueId);
+      assertMutationSession(session);
       const prev = readIssueProperties(qc, wsId, issueId);
       if (prev) {
         const next = { ...prev };

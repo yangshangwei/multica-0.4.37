@@ -6,11 +6,11 @@ import userEvent from "@testing-library/user-event";
 import { defaultScheduler, notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
 import type { CollaborationNotification, CollaborationNotificationView } from "@multica/core/collaboration";
-import { accountPath, type AccountDestination, type AccountNotificationsDestination } from "@multica/core/paths";
-import { NavigationProvider, type NavigationAdapter } from "../navigation";
+import { accountPath, inboxPath, parseAccountPath, type AccountDestination, type AccountInboxDestination, type AccountNotificationsDestination } from "@multica/core/paths";
+import { AppLink, NavigationProvider, type NavigationAdapter } from "../navigation";
 import { ScrollRestorationProvider, type ScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { renderWithI18n } from "../test/i18n";
-import { AccountWorkbenchPage } from "./account-workbench-page";
+import { CollaborationNotificationsPage } from "./notifications-page";
 
 // Core owns wire/filter matrices in api/collaboration-notifications.test.ts;
 // this suite owns page wiring, notification identity, actions and recovery.
@@ -48,21 +48,22 @@ function destination(overrides: Partial<AccountNotificationsDestination> = {}): 
 function page(items: CollaborationNotification[], view: CollaborationNotificationView = "unread", nextCursor: string | null = null, unreadCount = 1) {
   return new Response(JSON.stringify({ items, view, unread_count: unreadCount, next_cursor: nextCursor }));
 }
-function mount(initial = destination(), locale: "en" | "zh-Hans" = "en", restoration: ScrollRestorationAdapter = { get: () => undefined }) {
+function mount(initial: AccountNotificationsDestination | AccountInboxDestination = destination(), locale: "en" | "zh-Hans" = "en", restoration: ScrollRestorationAdapter = { get: () => undefined }, embedded = false, isAnchorCommitAllowed?: () => boolean) {
   setApiInstance(new ApiClient("https://server.example"));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   const push = vi.fn();
-  const content = (current: AccountNotificationsDestination, intent: Partial<NavigationAdapter> = {}) => {
+  const replace = vi.fn();
+  const content = (current: AccountNotificationsDestination | AccountInboxDestination, intent: Partial<NavigationAdapter> = {}) => {
     const url = new URL(accountPath(current), "https://server.example");
     const nav: NavigationAdapter = { pathname: url.pathname, searchParams: url.searchParams, hash: url.hash,
-      push, replace: vi.fn(), back: vi.fn(), getShareableUrl: (path) => path, ...intent };
-    return <QueryClientProvider client={client}><NavigationProvider value={nav}><ScrollRestorationProvider adapter={restoration}>
-      <AccountWorkbenchPage destination={current} navigationInSidebar />
+      push, replace, back: vi.fn(), getShareableUrl: (path) => path, ...intent };
+    return <QueryClientProvider client={client}><NavigationProvider value={nav}><AppLink href="/account?view=current">Open another section</AppLink><ScrollRestorationProvider adapter={restoration}>
+      <CollaborationNotificationsPage destination={current} embedded={embedded} isAnchorCommitAllowed={isAnchorCommitAllowed} />
     </ScrollRestorationProvider></NavigationProvider></QueryClientProvider>;
   };
   const rendered = renderWithI18n(content(initial), { locale });
-  return { ...rendered, client, push, navigate: (current: AccountNotificationsDestination, intent: Partial<NavigationAdapter> = {}) => rendered.rerender(content(current, intent)) };
+  return { ...rendered, client, push, replace, navigate: (current: AccountNotificationsDestination | AccountInboxDestination, intent: Partial<NavigationAdapter> = {}) => rendered.rerender(content(current, intent)) };
 }
 function row(id: string) {
   const element = document.querySelector<HTMLElement>(`[data-notification-id="${id}"]`);
@@ -76,7 +77,7 @@ it("opens the exact information exchange from its preview without marking the no
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationView: "all" }));
   const preview = await screen.findByText("Only numeric codes are needed.");
-  const href = accountPath({ view: "notifications", notificationView: "all", notificationId: firstId, issueId, informationHandoffId: bodyId });
+  const href = inboxPath({ source: "collaboration", inboxFilter: "all", notificationId: firstId, issueId, informationHandoffId: bodyId });
   expect(screen.getByRole("link", { name: "Shared issue" })).toHaveAttribute("href", href);
   await userEvent.click(preview);
   expect(view.push).toHaveBeenLastCalledWith(href);
@@ -94,8 +95,8 @@ it("dispatches the unread page with named filters and an unknown loading count",
   expect(screen.getByRole("heading", { name: "Collaboration notifications" })).toBeInTheDocument();
   const filters = screen.getByRole("navigation", { name: "Notification views" });
   expect(within(filters).getByRole("link", { name: "Unread" })).toHaveAttribute("aria-current", "page");
-  expect(within(filters).getByRole("link", { name: "All" })).toHaveAttribute("href", "/account?view=notifications&filter=all");
-  expect(within(filters).getByRole("link", { name: "Archived" })).toHaveAttribute("href", "/account?view=notifications&filter=archived");
+  expect(within(filters).getByRole("link", { name: "All" })).toHaveAttribute("href", "/account?view=inbox&source=collaboration&filter=all");
+  expect(within(filters).getByRole("link", { name: "Archived" })).toHaveAttribute("href", "/account?view=inbox&source=collaboration&filter=archived");
   expect(screen.getByRole("status", { name: "Loading notifications..." })).toBeInTheDocument();
   expect(screen.queryByText("0 unread")).not.toBeInTheDocument();
   expect(screen.queryByText("No unread notifications.")).not.toBeInTheDocument();
@@ -162,7 +163,7 @@ it.each(["unread", "all", "archived"] as const)("opens the exact %s notification
   const view = mount(destination({ notificationView }));
   const title = await screen.findByRole("link", { name: "Shared issue" });
   const card = title.closest("li")!;
-  const href = `/account?view=notifications&filter=${notificationView}&notification=${firstId}&issue=${issueId}#comment-${commentId}`;
+  const href = `/account?view=inbox&source=collaboration&filter=${notificationView}&notification=${firstId}&issue=${issueId}#comment-${commentId}`;
   for (const target of [card.querySelector("p")!, card.querySelector("time")!, card]) {
     await userEvent.click(target);
     expect(view.push).toHaveBeenCalledExactlyOnceWith(href);
@@ -222,11 +223,11 @@ it("keeps the list and same-issue draft mounted across exact notification select
   const first = await screen.findByRole("link", { name: "First comment" });
   const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
   list.scrollTop = 144;
-  expect(first).toHaveAttribute("href", `/account?view=notifications&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
-  expect(screen.getByRole("link", { name: "Recorded run" })).toHaveAttribute("href", `/account?view=notifications&filter=unread&notification=${runId}&issue=${issueId}#run-${runId}`);
-  expect(screen.getByRole("link", { name: "Issue requirements" })).toHaveAttribute("href", `/account?view=notifications&filter=unread&notification=${bodyId}&issue=${issueId}#description`);
+  expect(first).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
+  expect(screen.getByRole("link", { name: "Recorded run" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${runId}&issue=${issueId}#run-${runId}`);
+  expect(screen.getByRole("link", { name: "Issue requirements" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${bodyId}&issue=${issueId}#description`);
   await userEvent.click(first);
-  expect(view.push).toHaveBeenCalledExactlyOnceWith(`/account?view=notifications&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
+  expect(view.push).toHaveBeenCalledExactlyOnceWith(`/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
   view.navigate(destination({ notificationId: firstId, issueId, commentId }));
   const draft = screen.getByRole("textbox", { name: "Preview draft" });
   await userEvent.type(draft, "Keep this draft");
@@ -240,9 +241,9 @@ it("keeps the list and same-issue draft mounted across exact notification select
   expect(screen.getByTestId("preview-target")).toHaveTextContent(secondCommentId);
   expect(screen.getByRole("link", { name: "Second comment" })).toHaveAttribute("aria-current", "true");
   expect(detailMount).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("link", { name: "Back to notifications" })).toHaveAttribute("href", "/account?view=notifications&filter=unread");
+  expect(screen.getByRole("link", { name: "Back to notifications" })).toHaveAttribute("href", "/account?view=inbox&source=collaboration&filter=unread");
   await userEvent.click(screen.getByRole("link", { name: "All" }));
-  expect(view.push).toHaveBeenLastCalledWith("/account?view=notifications&filter=all");
+  expect(view.push).toHaveBeenLastCalledWith("/account?view=inbox&source=collaboration&filter=all");
 });
 
 it("restores the notification list after data arrives without consuming it again on selection", async () => {
@@ -305,6 +306,48 @@ it("consumes each matching history list offset once with a stable adapter, inclu
   expect(document.querySelector("[data-tab-scroll-root=account-notifications-list]")).toBe(list);
 });
 
+it("positions the selected row on scope resume when no list scroll memento exists", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([notification()]))));
+  const get = vi.fn(() => undefined);
+  const selected = inboxDestination({ notificationId: firstId, issueId, windowPosition: windowToken() });
+  const view = mount(selected, "en", { get });
+  await screen.findByRole("link", { name: "Shared issue" });
+
+  const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
+  const selectedRow = document.querySelector<HTMLElement>(`[data-notification-id="${firstId}"]`)!;
+  const bounds = (top: number, height: number): DOMRect => ({
+    top, bottom: top + height, left: 0, right: 300, width: 300, height, x: 0, y: top, toJSON: () => ({}),
+  });
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(bounds(0, 200));
+  vi.spyOn(selectedRow, "getBoundingClientRect").mockImplementation(() => bounds(300 - list.scrollTop, 100));
+
+  view.navigate(selected, { isScopeResume: true, navigationKey: 5 });
+
+  await waitFor(() => expect(get).toHaveBeenCalledWith("account-notifications-list"));
+  await waitFor(() => expect(list.scrollTop).toBe(200));
+});
+
+it("preserves a zero list scroll memento instead of repositioning the selected row", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([notification()]))));
+  const get = vi.fn(() => ({ top: 0, height: 1200 }));
+  const selected = inboxDestination({ notificationId: firstId, issueId, windowPosition: windowToken() });
+  const view = mount(selected, "en", { get });
+  await screen.findByRole("link", { name: "Shared issue" });
+
+  const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
+  const selectedRow = document.querySelector<HTMLElement>(`[data-notification-id="${firstId}"]`)!;
+  const bounds = (top: number, height: number): DOMRect => ({
+    top, bottom: top + height, left: 0, right: 300, width: 300, height, x: 0, y: top, toJSON: () => ({}),
+  });
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(bounds(0, 200));
+  vi.spyOn(selectedRow, "getBoundingClientRect").mockImplementation(() => bounds(300 - list.scrollTop, 100));
+
+  view.navigate(selected, { isScopeResume: true, navigationKey: 6 });
+
+  await waitFor(() => expect(get).toHaveBeenCalledWith("account-notifications-list"));
+  expect(list.scrollTop).toBe(0);
+});
+
 it("opens an exact target beyond the first page and preserves its preview when the row loads", async () => {
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => new URL(input).searchParams.has("cursor")
     ? page([notification({ id: secondId, event_seq: "9", kind: "ai_failed", run_id: runId, issue_title: "Older run" })])
@@ -353,7 +396,7 @@ it("keeps removed and unavailable notifications content-free even with a stale i
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationId: firstId, issueId, commentId }));
   await screen.findByRole("link", { name: "Other activity" });
-  expect(row(firstId).getByRole("link", { name: "Issue unavailable" })).toHaveAttribute("href", `/account?view=notifications&filter=unread&notification=${firstId}`);
+  expect(row(firstId).getByRole("link", { name: "Issue unavailable" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}`);
   expect(row(secondId).getByText("You were removed from this collaboration issue.")).toBeInTheDocument();
   expect(row(secondId).getByRole("button", { name: "Archive" })).toBeEnabled();
   expect(row(runId).getByText("Activity recorded")).toBeInTheDocument();
@@ -362,7 +405,7 @@ it("keeps removed and unavailable notifications content-free even with a stale i
   expect(detailMount).not.toHaveBeenCalled();
   expect(realtime.mock.calls.every(([, selected]) => selected === null)).toBe(true);
   await userEvent.click(row(firstId).getByRole("link", { name: "Issue unavailable" }).closest("li")!);
-  expect(view.push).toHaveBeenCalledExactlyOnceWith(`/account?view=notifications&filter=unread&notification=${firstId}`);
+  expect(view.push).toHaveBeenCalledExactlyOnceWith(`/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}`);
   view.navigate(destination({ notificationId: secondId, issueId, runId }));
   expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([url]) => String(url).includes("/collaboration-notifications"))).toBe(true);
@@ -589,5 +632,182 @@ it("localizes recipient assignment, filters, timestamps and the list-return acti
   const time = document.querySelector("time")!;
   expect(time).toHaveAttribute("dateTime", timestamp);
   expect(time).toHaveAttribute("title", new Date(timestamp).toLocaleString("zh-Hans"));
-  expect(screen.getByRole("link", { name: "返回通知列表" })).toHaveAttribute("href", "/account?view=notifications&filter=unread");
+  expect(screen.getByRole("link", { name: "返回通知列表" })).toHaveAttribute("href", "/account?view=inbox&source=collaboration&filter=unread");
+});
+
+function windowToken(direction: "position" | "newer" | "older" = "position", boundary = firstId) {
+  const payload = { version: 1, viewer_id: viewerId, view: "unread", direction, created_at: timestamp, id: boundary, center_at: timestamp, center_id: firstId };
+  return `ni1.${btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}.${"a".repeat(43)}`;
+}
+function inboxDestination(overrides: Partial<AccountInboxDestination> = {}): AccountInboxDestination {
+  return { view: "inbox", source: "collaboration", workspaceId: null, inboxFilter: "unread", itemId: null,
+    notificationId: null, windowPosition: null, issueId: null, commentId: null, ...overrides };
+}
+function windowPage(items: CollaborationNotification[], { anchor = false, newer = false, older = false } = {}) {
+  return new Response(JSON.stringify({ window_version: 1, view: "unread", anchor_id: anchor ? firstId : null, position_cursor: windowToken(),
+    newer_cursor: newer ? windowToken("newer", items[0]!.id) : null, next_cursor: older ? windowToken("older", items.at(-1)!.id) : null,
+    items, unread_count: items.length }));
+}
+
+it("anchors a new explicit inbox target, commits its stable window and hides the duplicated heading", async () => {
+  const item = notification({ source_kind: "comment", source_id: commentId });
+  const fetch = vi.fn(async (input: string, _init?: RequestInit) => windowPage([item], { anchor: new URL(input).searchParams.has("anchor") }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const selected = inboxDestination({ notificationId: firstId, issueId, commentId });
+  const view = mount(selected, "en", undefined, true);
+  expect(screen.queryByRole("heading", { name: "Collaboration notifications" })).not.toBeInTheDocument();
+  expect(screen.getByRole("navigation", { name: "Notification views" })).toBeInTheDocument();
+  expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
+  const path = inboxPath({ ...selected, windowPosition: windowToken() });
+  await waitFor(() => expect(view.replace).toHaveBeenCalledExactlyOnceWith(path));
+  expect(new URL(fetch.mock.calls[0]![0]).searchParams.get("anchor")).toBe(firstId);
+  const restored = parseAccountPath(path);
+  if (restored?.view !== "inbox") throw new Error("Fixture route");
+  view.navigate(restored);
+  expect(await screen.findByRole("link", { name: "Shared issue" })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByTestId("preview-target")).toHaveTextContent(commentId);
+  expect(screen.getByRole("link", { name: "Back to notifications" })).toHaveAttribute("href", inboxPath({ source: "collaboration", inboxFilter: "unread", windowPosition: windowToken() }));
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+it("does not replace a manual filter choice when its anchor response arrives late", async () => {
+  let complete!: (value: Response) => void;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; }))));
+  const view = mount(inboxDestination({ notificationId: firstId, issueId }), "en", undefined, true);
+  await waitFor(() => expect(complete).toBeTypeOf("function"));
+  await userEvent.click(screen.getByRole("link", { name: "All" }));
+  expect(view.push).toHaveBeenCalledWith(inboxPath({ source: "collaboration", inboxFilter: "all" }));
+  await act(async () => complete(windowPage([notification()], { anchor: true })));
+  expect(view.replace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
+});
+
+it("does not commit an anchor after a navigation outside the panel while the outgoing route remains mounted", async () => {
+  let complete!: (value: Response) => void;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; }))));
+  const selected = inboxDestination({ notificationId: firstId, issueId });
+  const view = mount(selected, "en", undefined, true);
+  await waitFor(() => expect(complete).toBeTypeOf("function"));
+  await userEvent.click(screen.getByRole("link", { name: "Open another section" }));
+  expect(view.push).toHaveBeenCalledWith("/account?view=current");
+  view.navigate(selected);
+  await act(async () => complete(windowPage([notification()], { anchor: true })));
+  expect(view.replace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
+});
+
+it("does not commit a pending anchor after the host starts a source change before the route updates", async () => {
+  let complete!: (value: Response) => void;
+  let allowed = true;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; }))));
+  const view = mount(inboxDestination({ notificationId: firstId, issueId }), "en", undefined, true, () => allowed);
+  await waitFor(() => expect(complete).toBeTypeOf("function"));
+  allowed = false;
+  await act(async () => complete(windowPage([notification()], { anchor: true })));
+  expect(view.replace).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
+});
+
+it.each(["unsupported", "processed"] as const)("retains manual browsing and the explicit target after an %s anchor response", async (mode) => {
+  const fetch = vi.fn(async (input: string, _init?: RequestInit) => {
+    if (new URL(input).searchParams.has("anchor")) {
+      return mode === "processed" ? new Response(JSON.stringify({ code: "anchor_unavailable" }), { status: 409 }) : page([notification()]);
+    }
+    return page(mode === "processed" ? [] : [notification()]);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = mount(inboxDestination({ notificationId: firstId, issueId }));
+  expect(await screen.findByTestId("collaboration-preview")).toHaveTextContent(issueId);
+  expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+  expect(fetch.mock.calls.some(([url]) => !new URL(url).searchParams.has("anchor"))).toBe(true);
+  expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
+  expect(view.replace).not.toHaveBeenCalled();
+  expect(view.push).not.toHaveBeenCalled();
+});
+
+it("does not downgrade an anchor permission denial to manual private detail", async () => {
+  const fetch = vi.fn(async (_input: string) => new Response(JSON.stringify({ code: "not_found" }), { status: 404 }));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(inboxDestination({ notificationId: firstId, issueId }));
+  await screen.findAllByRole("alert");
+  expect(fetch.mock.calls).toHaveLength(1);
+  expect(screen.queryByTestId("collaboration-preview")).not.toBeInTheDocument();
+});
+
+it("keeps a processed window target and draft across refresh without another anchor or automatic read", async () => {
+  let processed = false;
+  const fetch = vi.fn(async (_input: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      processed = true;
+      return new Response(JSON.stringify({ id: firstId, read_at: timestamp, archived_at: null }));
+    }
+    return windowPage(processed ? [] : [notification()]);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = mount(inboxDestination({ notificationId: firstId, issueId, windowPosition: windowToken() }));
+  await screen.findByRole("link", { name: "Shared issue" });
+  const draft = screen.getByRole("textbox", { name: "Preview draft" });
+  await userEvent.type(draft, "Keep this detail after processing");
+  expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
+  await userEvent.click(row(firstId).getByRole("button", { name: "Mark read" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Shared issue" })).not.toBeInTheDocument());
+  await userEvent.click(screen.getByRole("button", { name: "Refresh notifications" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh notifications" })).toBeEnabled());
+  expect(screen.getByRole("textbox", { name: "Preview draft" })).toBe(draft);
+  expect(draft).toHaveValue("Keep this detail after processing");
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  expect(fetch.mock.calls.every(([url]) => !new URL(url).searchParams.has("anchor"))).toBe(true);
+  expect(view.push).not.toHaveBeenCalled();
+  expect(view.replace).not.toHaveBeenCalled();
+});
+
+it("preserves list position when prepending newer messages and keeps both directions explicit", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
+    const query = new URL(input).searchParams;
+    if (query.has("newer_cursor")) return windowPage([notification({ id: secondId, issue_title: "Newer message" })]);
+    return windowPage([notification()], { newer: true, older: true });
+  })));
+  mount(inboxDestination({ windowPosition: windowToken() }));
+  await screen.findByRole("link", { name: "Shared issue" });
+  const list = screen.getByRole("region", { name: "Notifications" });
+  Object.defineProperty(list, "scrollHeight", { configurable: true, get: () => list.querySelectorAll("[data-notification-id]").length * 100 });
+  list.scrollTop = 40;
+  expect(screen.getByRole("button", { name: "Load older messages" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Load newer messages" }));
+  await screen.findByRole("link", { name: "Newer message" });
+  expect(list.scrollTop).toBe(140);
+  expect(screen.queryByRole("button", { name: "Load newer messages" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Load older messages" })).toBeInTheDocument();
+});
+
+it("shows recovery for an empty stable window without claiming the whole notification collection is empty", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([]))));
+  mount(inboxDestination({ windowPosition: windowToken() }));
+  expect(await screen.findByText("No messages near this position. Return to the latest messages to continue.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Return to latest messages" })).toHaveAttribute("href", inboxPath({ source: "collaboration", inboxFilter: "unread" }));
+  expect(screen.queryByRole("region", { name: "Keep up with your collaboration" })).not.toBeInTheDocument();
+});
+
+it("keeps the visible row at its offset when a background window refresh adds messages above it", async () => {
+  let refreshed = false;
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([
+    ...(refreshed ? [notification({ id: commentId, issue_title: "New arrival" })] : []),
+    notification({ id: secondId, issue_title: "Earlier visible message" }), notification(),
+  ]))));
+  const view = mount(inboxDestination({ windowPosition: windowToken() }));
+  await screen.findByRole("link", { name: "Shared issue" });
+  const list = screen.getByRole("region", { name: "Notifications" });
+  const bounds = (top: number, height: number): DOMRect => ({ top, bottom: top + height, left: 0, right: 300, width: 300, height, x: 0, y: top, toJSON: () => ({}) });
+  vi.spyOn(list, "getBoundingClientRect").mockImplementation(() => bounds(0, 250));
+  for (const item of list.querySelectorAll<HTMLElement>("[data-notification-id]")) {
+    vi.spyOn(item, "getBoundingClientRect").mockImplementation(() => bounds([...list.querySelectorAll("[data-notification-id]")].indexOf(item) * 100 - list.scrollTop, 100));
+  }
+  list.scrollTop = 110;
+  fireEvent.scroll(list);
+  refreshed = true;
+  await act(async () => { await view.client.invalidateQueries({ queryKey: ["collaboration"] }); });
+  await screen.findByRole("link", { name: "New arrival" });
+  expect(list.scrollTop).toBe(210);
+  expect(view.push).not.toHaveBeenCalled();
+  expect(view.replace).not.toHaveBeenCalled();
 });

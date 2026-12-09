@@ -15,6 +15,7 @@ import { CollaborationQueryState } from "./query-state";
 import { CollaborationDetail } from "./collaboration-detail";
 import { CollaborationNotifications } from "./notifications";
 import { CollaborationNotificationsPage } from "./notifications-page";
+import { UnifiedInboxPage } from "../inbox/unified-inbox-page";
 import { CollaborationCreationEntry } from "./creation-form";
 import { CollaborationWelcome } from "./collaboration-welcome";
 import { recoverFocus } from "./focus";
@@ -25,7 +26,8 @@ import adminStyles from "../admin/admin-visual.module.css";
 
 /** Account identity owns every query; selected detail is independent of list membership. */
 export function AccountWorkbenchPage({ destination, administrationHref, navigationInSidebar = false }: { destination: AccountDestination; administrationHref?: string; navigationInSidebar?: boolean }) {
-  return destination.view === "notifications" ? <CollaborationNotificationsPage destination={destination} />
+  return destination.view === "inbox" ? <UnifiedInboxPage destination={destination} />
+    : destination.view === "notifications" ? <CollaborationNotificationsPage destination={destination} />
     : destination.administration ? <AccountAdministrationPage issueId={destination.issueId} />
     : <CollaborationWorkbenchPage destination={destination} administrationHref={administrationHref} navigationInSidebar={navigationInSidebar} />;
 }

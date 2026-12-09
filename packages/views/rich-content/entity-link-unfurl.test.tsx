@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 /**
  * Bare in-app entity URLs render as chips (MUL-5499).
  *

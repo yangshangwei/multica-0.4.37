@@ -64,7 +64,8 @@ export const chatKeys = {
     [...chatKeys.all(wsId), "pending-tasks", "has-any"] as const,
   /** Per-task execution messages — shared with issue agent cards. */
   taskMessagesAll: () => ["task-messages"] as const,
-  taskMessages: (taskId: string) => [...chatKeys.taskMessagesAll(), taskId] as const,
+  taskMessages: (taskId: string, workspaceId?: string) =>
+    [...chatKeys.taskMessagesAll(), taskId, ...(workspaceId ? [workspaceId] : [])] as const,
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -195,10 +196,10 @@ export function chatDraftRestoresOptions(sessionId: string) {
  * task is running) and AssistantMessage (for completed tasks). WS
  * `task:message` events seed this cache in real time via useRealtimeSync.
  */
-export function taskMessagesOptions(taskId: string) {
+export function taskMessagesOptions(taskId: string, workspaceId?: string) {
   return queryOptions({
-    queryKey: chatKeys.taskMessages(taskId),
-    queryFn: () => api.listTaskMessages(taskId),
+    queryKey: chatKeys.taskMessages(taskId, workspaceId),
+    queryFn: () => api.listTaskMessages(taskId, { workspaceId }),
     enabled: isTaskMessageTaskId(taskId),
     staleTime: Infinity,
     // Every write to this cache — this fetch, a backfill, or a realtime batch —
@@ -303,7 +304,7 @@ export function isTaskMessageTimelineHeld(
   qc: QueryClient,
   taskId: string,
 ): boolean {
-  return qc.getQueryCache().find({ queryKey: chatKeys.taskMessages(taskId) }) !== undefined;
+  return qc.getQueryCache().find({ queryKey: chatKeys.taskMessages(taskId), exact: false }) !== undefined;
 }
 
 /**

@@ -29,7 +29,10 @@ describe("page introduction context", () => {
   it.each([
     ["/account", "collaboration", "current"],
     ["/account?view=participating", "collaboration", "participating"],
-    ["/account?view=notifications&filter=archived", "collaboration-notifications", "archived"],
+    ["/account?view=notifications&filter=archived", "inbox", "archived"],
+    ["/account?view=inbox", "inbox", "inbox"],
+    ["/account?view=inbox&source=collaboration&filter=unread", "inbox", "inbox"],
+    ["/account?view=inbox&source=workspace&workspace=11111111-1111-4111-8111-111111111111&filter=snoozed", "inbox", "snoozed"],
   ])("is account safe at %s", (path, id, variant) => {
     expect(context(path, { workspaceSlug: null })).toEqual({ id, variant });
   });

@@ -211,6 +211,7 @@ vi.mock("@multica/core/paths", () => ({
 
 vi.mock("@multica/core/hooks", () => ({
   useWorkspaceId: () => "ws-test",
+  useOptionalWorkspaceId: () => "ws-test",
 }));
 
 vi.mock("./use-issue-limit-upgrade-prompt", () => ({

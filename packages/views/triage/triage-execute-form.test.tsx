@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiClient, setApiInstance } from "@multica/core/api";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
 import type { TriageAssignee, TriageExecutionContext, TriageFields } from "@multica/core/triage";
@@ -29,6 +30,7 @@ vi.mock("@multica/core/auth", async (original) => {
 
 let client: QueryClient;
 beforeEach(() => {
+  setApiInstance(new ApiClient("https://triage.example.test"));
   client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity, gcTime: Infinity } } });
 });
 afterEach(() => { cleanup(); client.clear(); });

@@ -55,6 +55,7 @@ export type UploadResult = Attachment & {
 };
 
 export interface UploadContext {
+  workspaceId?: string;
   issueId?: string;
   commentId?: string;
   chatSessionId?: string;
@@ -97,6 +98,7 @@ export function useFileUpload(
   // placeholder still disappears, which on its own reads as "my file
   // silently vanished" (MUL-4808).
   onError?: (error: Error, file: File) => void,
+  workspaceId?: string,
 ) {
   // In-flight counter, NOT a single boolean. Callers fire multiple uploads
   // concurrently (drag-drop of N files, paste with multiple images) and the
@@ -122,6 +124,7 @@ export function useFileUpload(
       setInFlight((n) => n + 1);
       try {
         const att: Attachment = await api.uploadFile(file, {
+          workspaceId: ctx?.workspaceId ?? workspaceId,
           issueId: ctx?.issueId,
           commentId: ctx?.commentId,
           chatSessionId: ctx?.chatSessionId,
@@ -131,7 +134,7 @@ export function useFileUpload(
         setInFlight((n) => n - 1);
       }
     },
-    [api],
+    [api, workspaceId],
   );
 
   const uploadWithToast = useCallback(

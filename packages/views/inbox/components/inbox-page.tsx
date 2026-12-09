@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { ApiError, errorCode } from "@multica/core/api";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { inboxPath, type AccountInboxDestination, type InboxFilter, useWorkspacePaths } from "@multica/core/paths";
 import { useModalStore } from "@multica/core/modals";
 import {
   getShortcut,
@@ -54,6 +54,7 @@ import {
 } from "@multica/core/inbox/mutations";
 import {
   filterInboxItems,
+  EMPTY_INBOX_FILTERS,
   inboxFiltersForPrioritySupport,
   inboxFilterCount,
   inboxPriorityFilterSupport,
@@ -120,15 +121,24 @@ import {
 import { useT } from "../../i18n";
 import { useIssueLimitUpgradePrompt } from "../../modals/use-issue-limit-upgrade-prompt";
 
-export function InboxPage() {
+export interface InboxPageProps {
+  destination?: AccountInboxDestination;
+  workspaceScope?: { id: string; slug: string };
+  bypassFilters?: boolean;
+  onRestoreFilters?: () => void;
+}
+
+export function InboxPage({ destination, workspaceScope, bypassFilters = false, onRestoreFilters }: InboxPageProps = {}) {
+  const embedded = destination !== undefined;
   const pageGuide = usePageGuideController();
   const { t, i18n } = useT("inbox");
   const showIssueLimitUpgradePrompt = useIssueLimitUpgradePrompt();
   const { searchParams, replace, push } = useNavigation();
-  const urlIssue = searchParams.get("issue") ?? "";
+  const urlIssue = destination ? destination.issueId ?? destination.itemId ?? "" : searchParams.get("issue") ?? "";
+  const routeView = destination?.inboxFilter ?? searchParams.get("view");
   const urlView: InboxView =
-    searchParams.get("view") === ARCHIVED_VIEW_PARAM ? "archived"
-      : searchParams.get("view") === SNOOZED_VIEW_PARAM ? "snoozed" : "inbox";
+    routeView === ARCHIVED_VIEW_PARAM ? "archived"
+      : routeView === SNOOZED_VIEW_PARAM ? "snoozed" : "inbox";
   const wsPaths = useWorkspacePaths();
 
   const [selectedKey, setSelectedKeyState] = useState(() => urlIssue);
@@ -194,8 +204,11 @@ export function InboxPage() {
     [rawItems, rawArchivedItems, rawSnoozedItems],
   );
   const effectiveFilters = useMemo(
-    () => inboxFiltersForPrioritySupport(filters, priorityFilterSupport),
-    [filters, priorityFilterSupport],
+    () => inboxFiltersForPrioritySupport(
+      bypassFilters ? EMPTY_INBOX_FILTERS : destination ? { ...filters, unreadOnly: destination.inboxFilter === "unread" } : filters,
+      priorityFilterSupport,
+    ),
+    [filters, priorityFilterSupport, bypassFilters, destination],
   );
   const visibleItems = useMemo(
     () => {
@@ -227,7 +240,11 @@ export function InboxPage() {
   // painting — and the previous issue stays on screen until it is ready.
   const detailKey = useDeferredValue(selectedKey);
   const detailSwapping = detailKey !== selectedKey;
-  const detailItem = resolveDetailItem(visibleItems, selectedKey, detailKey);
+  const detailItems = embedded ? [...items, ...archivedItems, ...snoozedItems, ...rawItems, ...rawArchivedItems, ...rawSnoozedItems] : visibleItems;
+  const detailItem = resolveDetailItem(detailItems, selectedKey, detailKey);
+  // A processed row can leave its filtered list. The authorized issue query
+  // remains the detail owner; never preserve server payload in local state.
+  const detailIssueId = detailItem?.issue_id ?? (embedded && destination?.issueId === detailKey ? detailKey : null);
 
   // The gap above is invisible to the navigation adapter — the inbox stays on
   // the same route and only rewrites `?issue=` — so report it explicitly and
@@ -248,22 +265,31 @@ export function InboxPage() {
   // the archived view on the next selection.
   const buildInboxUrl = useCallback(
     (nextView: InboxView, key: string) => {
+      if (destination) {
+        const item = [...rawItems, ...rawArchivedItems, ...rawSnoozedItems].find((item) => (item.issue_id ?? item.id) === key);
+        return inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId,
+          inboxFilter: nextView === "inbox" ? (destination.inboxFilter === "unread" && view === "inbox" ? "unread" : "all") : nextView,
+          issueId: item?.issue_id ?? (key && key === destination.issueId ? key : null),
+          itemId: item?.id ?? (key && key === destination.itemId ? key : null),
+          commentId: item?.issue_id ? item.details?.comment_id ?? null : null,
+        });
+      }
       const params = new URLSearchParams();
       if (nextView === "archived") params.set("view", ARCHIVED_VIEW_PARAM);
       if (nextView === "snoozed") params.set("view", SNOOZED_VIEW_PARAM);
       if (key) params.set("issue", key);
       const query = params.toString();
-      const inboxPath = wsPaths.inbox();
-      return query ? `${inboxPath}?${query}` : inboxPath;
+      const workspaceInboxPath = wsPaths.inbox();
+      return query ? `${workspaceInboxPath}?${query}` : workspaceInboxPath;
     },
-    [wsPaths],
+    [wsPaths, destination, workspaceScope?.id, rawItems, rawArchivedItems, rawSnoozedItems, view],
   );
 
   const setSelectedKey = useCallback((key: string) => {
     selectedKeyRef.current = key;
     setSelectedKeyState(key);
-    replace(buildInboxUrl(view, key));
-  }, [replace, buildInboxUrl, view]);
+    (embedded ? push : replace)(buildInboxUrl(view, key));
+  }, [replace, push, embedded, buildInboxUrl, view]);
 
   // Switching views always clears the selection: the two lists are mutually
   // exclusive, so a key carried across would never resolve, and the fallback
@@ -275,8 +301,8 @@ export function InboxPage() {
     setSelectedKeyState("");
     setSnoozeTarget(null);
     setPendingRemovalKey(null);
-    replace(buildInboxUrl(nextView, ""));
-  }, [replace, buildInboxUrl]);
+    (embedded ? push : replace)(buildInboxUrl(nextView, ""));
+  }, [replace, push, embedded, buildInboxUrl]);
 
   const openArchived = useCallback(() => setView("archived"), [setView]);
   const openSnoozed = useCallback(() => setView("snoozed"), [setView]);
@@ -285,8 +311,8 @@ export function InboxPage() {
   // selection instead of treating it as a broken deep link and redirecting to
   // the issue page; the notification still exists, it is simply filtered out.
   useEffect(() => {
-    if (selectionFilteredOut) setSelectedKey("");
-  }, [selectionFilteredOut, setSelectedKey]);
+    if (!embedded && selectionFilteredOut) setSelectedKey("");
+  }, [embedded, selectionFilteredOut, setSelectedKey]);
 
   // Whether the list currently on screen has finished its first load. The
   // fallback and drain effects below both key on this, and getting it wrong in
@@ -300,7 +326,7 @@ export function InboxPage() {
   // and `onInboxIssueDeleted` pruned the cache), the issue detail would 404
   // too — clear the selection and stay on /inbox instead.
   useEffect(() => {
-    if (viewLoading || viewError || !viewHasData) return;
+    if (embedded || viewLoading || viewError || !viewHasData) return;
     if (!selectedKey) return;
     if (selected) return;
     if (pendingRemovalKey === selectedKey) return;
@@ -311,6 +337,7 @@ export function InboxPage() {
     }
     replace(wsPaths.issueDetail(selectedKey));
   }, [
+    embedded,
     viewLoading,
     viewError,
     viewHasData,
@@ -328,7 +355,7 @@ export function InboxPage() {
   // to the main list. Same fallback chat's archived view has. Gated on the load
   // so a cold `?view=archived` open doesn't bounce before the data lands.
   useEffect(() => {
-    if (!isArchivedView) return;
+    if (embedded || !isArchivedView) return;
     if (archivedLoading) return;
     // A failed fetch is also "no items" — bouncing here would swap the error
     // message for the main list and leave the user with no idea it failed.
@@ -341,6 +368,7 @@ export function InboxPage() {
     if (archivedItems.length > 0) return;
     setView("inbox");
   }, [
+    embedded,
     isArchivedView,
     archivedLoading,
     archivedError,
@@ -542,6 +570,7 @@ export function InboxPage() {
   // list the row came from — the main one for archive, the archived one for
   // unarchive.
   const advanceSelectionPast = (id: string, list: InboxItem[]) => {
+    if (embedded) return;
     const idx = list.findIndex((i) => i.id === id);
     const target = idx >= 0 ? list[idx] : null;
     const wasSelected = !!target && (target.issue_id ?? target.id) === selectedKeyRef.current;
@@ -673,6 +702,7 @@ export function InboxPage() {
 
   // Keep the listener stable while using the latest selected-item action.
   const actionOnSelectedRef = useRef<(() => void) | null>(null);
+  const bulkTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     actionOnSelectedRef.current = selected
       ? () => (isArchivedView ? handleUnarchive(selected.id) : handleArchive(selected.id))
@@ -739,11 +769,18 @@ export function InboxPage() {
   </>;
 
   const listHeader = (
-    <PageHeader>
-      <div className="flex flex-1 items-center gap-2">
-        <h1 className="text-body font-semibold">{t(($) => $.page.title)}</h1>
-        <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />
-        {unreadCount > 0 && (
+    <PageHeader leading={embedded ? <></> : undefined} className={embedded ? "h-auto min-h-12 flex-wrap py-1.5" : undefined}>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {embedded ? <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label={t(($) => $.filters.tooltip)}>
+          {(["all", "unread", "snoozed", "archived"] as const).map((filter: InboxFilter) => <Button
+            key={filter} size="sm" variant={destination.inboxFilter === filter ? "secondary" : "ghost"}
+            className="px-2"
+            aria-pressed={destination.inboxFilter === filter}
+            onClick={() => push(inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId, inboxFilter: filter }))}
+          >{filter === "all" ? t(($) => $.unified.all) : filter === "unread" ? t(($) => $.unified.unread) : filter === "snoozed" ? t(($) => $.unified.snoozed) : t(($) => $.unified.archived)}</Button>)}
+        </div> : <h1 className="text-body font-semibold">{t(($) => $.page.title)}</h1>}
+        {!embedded && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}
+        {!embedded && unreadCount > 0 && (
           <NumberFlow
             value={unreadCount}
             animated={false}
@@ -757,15 +794,24 @@ export function InboxPage() {
         wsId={wsId}
         items={viewItems}
         priorityFilterSupport={priorityFilterSupport}
+        unreadOnly={destination ? destination.inboxFilter === "unread" : undefined}
+        onUnreadOnlyChange={destination ? (unread) => push(inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId, inboxFilter: unread ? "unread" : "all" })) : undefined}
       />
       {/* Batch actions are main-view only. Every entry archives from the MAIN
           inbox, so offering them while the archived list is on screen reads as
           "archive all of these" and does the opposite of what it looks like. */}
       {isInboxView && (
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open, details) => {
+          if (!open && details.reason === "escape-key") {
+            requestAnimationFrame(() => bulkTriggerRef.current?.focus({ preventScroll: true }));
+          }
+        }}
+      >
         <DropdownMenuTrigger
           render={
             <Button
+              ref={bulkTriggerRef}
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground"
@@ -775,7 +821,7 @@ export function InboxPage() {
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuContent align="end" className="w-auto" finalFocus={bulkTriggerRef}>
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t(($) => $.menu.entire_inbox)}</DropdownMenuLabel>
             <DropdownMenuItem disabled={batchDisabled || unreadCount === 0} onClick={handleMarkAllRead}>
@@ -850,6 +896,7 @@ export function InboxPage() {
         pinsCollapsed={pinsCollapsed}
         onPinsCollapsedChange={setPinsCollapsed}
         selectedKey={selectedKey}
+        revealSelection={embedded}
         archivedCount={archivedItems.length}
         snoozedCount={snoozedQuery.data !== undefined ? snoozedItems.length : undefined}
         onSelect={handleSelect}
@@ -888,7 +935,10 @@ export function InboxPage() {
   const listPanel = (
     <>
       {listHeader}
-      {!isInboxView && subViewBackRow}
+      {!embedded && !isInboxView && subViewBackRow}
+      {bypassFilters && <div role="status" className="px-3 py-2 text-caption text-muted-foreground">
+        {t(($) => $.unified.bypass)} <Button variant="link" size="sm" onClick={onRestoreFilters}>{t(($) => $.unified.restore_filters)}</Button>
+      </div>}
       {refreshError}
       {list}
     </>
@@ -940,13 +990,13 @@ export function InboxPage() {
     </>
   ) : null;
 
-  const detailContent = detailItem?.issue_id ? (
+  const detailContent = detailIssueId ? (
     // Key by issue_id (not inbox-item id): a new comment/reaction generates a
     // new inbox notification for the same issue, and the dedup helper picks the
     // newest one — keying on its id would remount IssueDetail on every event,
     // wiping the comment composer draft and resetting scroll position.
     <ErrorBoundary
-      resetKeys={[detailItem.issue_id]}
+      resetKeys={[detailIssueId]}
       // The default fallback is a bare message card. On a phone it would be the
       // only thing on screen, so it has to carry the way back too — the bar is
       // the point here, the message is whatever the boundary caught.
@@ -960,11 +1010,13 @@ export function InboxPage() {
       ) : undefined}
     >
       <IssueDetail
-        key={detailItem.issue_id}
-        issueId={detailItem.issue_id}
+        key={`${wsId}:${detailIssueId}`}
+        issueId={detailIssueId}
+        workspaceScope={workspaceScope}
         defaultSidebarOpen={false}
         layoutId="multica_inbox_issue_detail_layout"
-        highlightCommentId={detailItem.details?.comment_id ?? undefined}
+        highlightCommentId={destination?.commentId ?? detailItem?.details?.comment_id ?? undefined}
+        highlightRunId={destination?.runId ?? undefined}
         highlightRequestToken={highlightRequestToken}
         // Host controls replace the detail's fallback navigation trigger; the
         // split layout already owns navigation in the list header.
@@ -979,7 +1031,7 @@ export function InboxPage() {
           setSelectedKey("");
         }}
         onDone={() => {
-          handleArchive(detailItem.id);
+          if (detailItem) handleArchive(detailItem.id);
         }}
       />
     </ErrorBoundary>
@@ -1150,7 +1202,7 @@ export function InboxPage() {
     // of selection get their chrome from different places, so they render
     // differently — `InboxItem.issue_id` is nullable and a null one is a plain
     // notification (a failed quick-create, say), not an issue.
-    if (detailItem?.issue_id) {
+    if (detailIssueId) {
       // No scroll container and no back bar of our own: `IssueDetail` owns
       // both, and takes the way back through `leadingAction`. Wrapping it in
       // an `overflow-y-auto` used to collapse its inner scroller to content

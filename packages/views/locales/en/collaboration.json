@@ -209,7 +209,11 @@
     "aiCompleted": "AI execution completed",
     "aiFailed": "AI execution failed",
     "aiStopped": "AI stop confirmed",
-    "mention": "Mentioned you"
+    "mention": "Mentioned you",
+    "loadNewer": "Load newer messages",
+    "loadOlder": "Load older messages",
+    "returnLatest": "Return to latest messages",
+    "emptyWindow": "No messages near this position. Return to the latest messages to continue."
   },
   "fields": {
     "title": "Issue fields",

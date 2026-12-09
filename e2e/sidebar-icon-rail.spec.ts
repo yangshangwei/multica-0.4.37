@@ -9,6 +9,7 @@ import { TestApiClient } from "./fixtures";
 import { nativeScreenshot, openDesktop } from "./fixtures/collaboration-native";
 import { iterationOptOut } from "./fixtures/iterations-i1";
 import { openHelpMenu, openSidebarNavigation } from "./fixtures/sidebar-navigation";
+import { collaborationMessagesTab } from "./fixtures/collaboration-notifications";
 
 const apiUrl = process.env.COLLABORATION_E2E_API_URL;
 const databaseUrl = process.env.DATABASE_URL;
@@ -19,11 +20,11 @@ type Locale = "en" | "zh-Hans";
 type IconGeometry = { name: string; targetWidth: number; targetHeight: number; iconWidth: number; iconHeight: number; dx: number; dy: number };
 
 const copy = {
-  en: { navigation: "Application navigation", create: "New Issue", chat: "AI Chat", notifications: "Collaboration notifications",
+  en: { navigation: "Application navigation", create: "New Issue", chat: "AI Chat", inbox: "Inbox",
     myIssues: "My Issues", issues: "Workspace issues", projects: "Projects", agents: "Agents", more: "More navigation",
     settings: "Settings", help: "Help", docs: "Docs", changelog: "Changelog", feedback: "Feedback", switchWorkspace: "Switch workspace", startWork: "Start work", collaboration: "Start collaboration",
     current: "Current handling", resources: "Resources & connections", work: "Work", iterations: "Iterations", triage: "Triage" },
-  "zh-Hans": { navigation: "应用导航", create: "新建任务", chat: "AI 对话", notifications: "协作通知",
+  "zh-Hans": { navigation: "应用导航", create: "新建任务", chat: "AI 对话", inbox: "收件箱",
     myIssues: "我的任务", issues: "任务", projects: "项目", agents: "智能体", more: "更多入口",
     settings: "设置", help: "帮助", docs: "使用文档", changelog: "变更说明", feedback: "意见反馈", switchWorkspace: "切换工作空间", startWork: "开始工作", collaboration: "发起协作",
     current: "当前处理", resources: "资源与连接", work: "工作", iterations: "迭代", triage: "分拣台" },
@@ -189,7 +190,7 @@ async function expectCommonEntries(page: Page, workspace: Workspace, locale: Loc
   await expect(toggle(page)).toHaveCount(1);
   const controls = [nav.getByRole("button", { name: text.create, exact: true }),
     nav.getByRole("link", { name: text.chat, exact: true }),
-    nav.getByRole("link", { name: text.notifications, exact: true }),
+    nav.getByRole("link", { name: text.inbox, exact: true }),
     ...[text.myIssues, text.issues, text.projects, text.agents].map((name) => nav.getByRole("link", { name, exact: true })),
     nav.getByRole("button", { name: text.more, exact: true }),
     nav.getByRole("link", { name: text.settings, exact: true }),
@@ -201,7 +202,9 @@ async function expectCommonEntries(page: Page, workspace: Workspace, locale: Loc
   }
   await expect(nav.getByRole("link", { name: text.chat, exact: true })).toHaveAccessibleDescription(new RegExp(workspace.name));
   await expect(nav.getByRole("button", { name: text.create, exact: true })).toHaveAccessibleDescription(new RegExp(workspace.name));
-  await expect(nav.getByRole("link", { name: text.notifications, exact: true })).toHaveAttribute("href", /\/account\?view=notifications&filter=unread$/);
+  await expect(nav.getByRole("link", { name: text.inbox, exact: true })).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: text.inbox, exact: true })).toHaveAttribute("href", new RegExp(`/account\\?view=inbox&workspace=${workspace.id}$`));
+  await expect(nav.getByRole("link", { name: /^(Collaboration notifications|协作通知)$/ })).toHaveCount(0);
   return { controls: dimensions, help: await expectRailHelp(page, locale) };
 }
 
@@ -243,7 +246,7 @@ async function expectRailHelp(page: Page, locale: Locale = "en") {
 async function coarseRailGeometry(page: Page) {
   const nav = navigation(page);
   const controls = [nav.getByRole("button", { name: copy.en.create, exact: true }),
-    ...[copy.en.chat, copy.en.notifications, copy.en.myIssues, copy.en.issues, copy.en.projects, copy.en.agents, copy.en.settings]
+    ...[copy.en.chat, copy.en.inbox, copy.en.myIssues, copy.en.issues, copy.en.projects, copy.en.agents, copy.en.settings]
       .map((name) => nav.getByRole("link", { name, exact: true })),
     nav.getByRole("button", { name: copy.en.more, exact: true }),
     nav.getByRole("button", { name: "Rail viewer", exact: true })];
@@ -358,8 +361,8 @@ for (const platform of ["Web", "Desktop"] as const) {
       if (native) geometry.native = await nativeToolbarGeometry(page);
       const nav = navigation(page);
       const more = nav.getByRole("button", { name: copy.en.more, exact: true });
-      const notifications = nav.getByRole("link", { name: copy.en.notifications, exact: true });
-      await expect(notifications.getByLabel("3", { exact: true })).toBeVisible();
+      const inbox = nav.getByRole("link", { name: copy.en.inbox, exact: true });
+      await expect(inbox.getByLabel("Unread messages", { exact: true })).toBeVisible();
       await expect(nav.getByRole("link", { name: copy.en.issues, exact: true })).toHaveAttribute("aria-current", "location");
       await capture(page, native, info, `${platform.toLowerCase()}-rail-light`);
 
@@ -416,11 +419,14 @@ for (const platform of ["Web", "Desktop"] as const) {
       await expectCommonEntries(page, fixture.second);
       await capture(page, native, info, `${platform.toLowerCase()}-rail-dark`);
       await setTheme(page, "light", Boolean(native));
-      await notifications.click();
-      await expect(page.getByRole("heading", { name: copy.en.notifications, exact: true })).toBeVisible();
+      await inbox.click();
+      await expect(page.getByRole("heading", { name: copy.en.inbox, exact: true })).toBeVisible();
+      await collaborationMessagesTab(page).click();
+      await expect(collaborationMessagesTab(page)).toHaveAttribute("aria-selected", "true");
+      await expect(collaborationMessagesTab(page)).toHaveText("Collaboration messages3");
       if (!native) await collapseAfterWebScopeChange(page);
-      await expect(notifications).toHaveAttribute("aria-current", "page");
-      await expect(notifications.getByLabel("3", { exact: true })).toBeVisible();
+      await expect(inbox).toHaveAttribute("aria-current", "page");
+      await expect(inbox.getByLabel("Unread messages", { exact: true })).toBeVisible();
       await expectWidth(page, 64);
 
       // Creating from account scope keeps the original workspace handoff.

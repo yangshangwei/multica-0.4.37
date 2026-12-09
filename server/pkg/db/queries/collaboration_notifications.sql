@@ -44,3 +44,77 @@ RETURNING *;
 UPDATE collaboration_notification SET archived_at = COALESCE(archived_at, now())
 WHERE id = sqlc.arg(notification_id)::uuid AND recipient_user_id = sqlc.arg(recipient_id)::uuid
 RETURNING *;
+
+-- name: GetOwnedCollaborationNotification :one
+SELECT * FROM collaboration_notification WHERE id=sqlc.arg(notification_id)::uuid AND recipient_user_id=sqlc.arg(recipient_id)::uuid;
+
+-- name: CountActiveCollaborationNotifications :one
+SELECT count(*)::bigint FROM collaboration_notification WHERE recipient_user_id=$1 AND archived_at IS NULL;
+
+-- name: ListCollaborationNotificationsAfter :many
+SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id)
+       ))::boolean AS can_open
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+WHERE n.recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND CASE sqlc.arg(view)::text
+      WHEN '' THEN sqlc.arg(include_archived)::boolean OR n.archived_at IS NULL
+      WHEN 'all' THEN n.archived_at IS NULL
+      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL
+      WHEN 'archived' THEN n.archived_at IS NOT NULL
+      ELSE false
+  END
+  AND (sqlc.narg(after_at)::timestamptz IS NULL OR (n.created_at,n.id) > (sqlc.narg(after_at)::timestamptz,sqlc.narg(after_id)::uuid))
+ORDER BY n.created_at ASC,n.id ASC
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: ListCollaborationNotificationsAtOrBefore :many
+SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id)
+       ))::boolean AS can_open
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+WHERE n.recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND CASE sqlc.arg(view)::text
+      WHEN '' THEN sqlc.arg(include_archived)::boolean OR n.archived_at IS NULL
+      WHEN 'all' THEN n.archived_at IS NULL
+      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL
+      WHEN 'archived' THEN n.archived_at IS NOT NULL
+      ELSE false
+  END
+  AND (n.created_at,n.id) <= (sqlc.arg(center_at)::timestamptz,sqlc.arg(center_id)::uuid)
+ORDER BY n.created_at DESC,n.id DESC
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: GetOldestUnreadCollaborationNotification :one
+SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id)
+       ))::boolean AS can_open
+FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+WHERE n.recipient_user_id=sqlc.arg(recipient_id)::uuid AND n.read_at IS NULL AND n.archived_at IS NULL
+ORDER BY n.created_at ASC,n.id ASC LIMIT 1;
+
+-- name: GetNewestActiveCollaborationNotification :one
+SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id)
+       ))::boolean AS can_open
+FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+WHERE n.recipient_user_id=sqlc.arg(recipient_id)::uuid AND n.archived_at IS NULL
+ORDER BY n.created_at DESC,n.id DESC LIMIT 1;

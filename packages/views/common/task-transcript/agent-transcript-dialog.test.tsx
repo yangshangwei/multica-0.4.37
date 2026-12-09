@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 // @vitest-environment jsdom
 
 import { readFileSync } from "node:fs";

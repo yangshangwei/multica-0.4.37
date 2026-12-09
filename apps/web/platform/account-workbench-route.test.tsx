@@ -8,7 +8,8 @@ const state = vi.hoisted(() => ({
   page: vi.fn(),
 }));
 vi.mock("@multica/views/navigation", async (original) => ({ ...await original<typeof import("@multica/views/navigation")>(), useNavigation: () => state.navigation }));
-vi.mock("@multica/views/i18n", () => ({ useT: () => ({ t: (selector: (value: unknown) => string) => selector({ page: { title: "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
+vi.mock("@multica/views/i18n", () => ({ useT: (namespace: string) => ({ t: (selector: (value: unknown) => string) => selector({ page: { title: namespace === "inbox" ? "Inbox" : "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
+vi.mock("@multica/views/inbox", () => ({ InvalidInboxDestination: () => <p>Invalid inbox link</p> }));
 vi.mock("@multica/views/collaboration", () => ({ AccountWorkbenchPage: (props: { destination: AccountDestination; administrationHref: string; navigationInSidebar: boolean }) => {
   state.page(props);
   return <p>Workbench content</p>;
@@ -54,14 +55,20 @@ it("dispatches notification filter and exact selection while updating the docume
   state.navigation.searchParams = new URLSearchParams({ view: "notifications", filter: "archived", notification: notificationId, issue: issueId });
   state.navigation.hash = "#description";
   const view = render(<AccountWorkbenchRoute />);
-  expect(state.page).toHaveBeenLastCalledWith({
-    destination: { view: "notifications", notificationView: "archived", notificationId, issueId, commentId: null, anchor: "description" },
-    administrationHref: "/admin/collaboration", navigationInSidebar: true,
-  });
-  expect(document.title).toBe("Collaboration notifications | Multica");
+  expect(state.page).not.toHaveBeenCalled();
+  expect(state.navigation.replace).toHaveBeenCalledExactlyOnceWith(`/account?view=inbox&source=collaboration&filter=archived&notification=${notificationId}&issue=${issueId}#description`);
+  expect(document.title).toBe("Inbox | Multica");
   state.navigation.searchParams = new URLSearchParams({ view: "participating" });
   state.navigation.hash = "";
   view.rerender(<AccountWorkbenchRoute />);
   expect(document.title).toBe("Collaboration | Multica");
+  expect(state.navigation.replace).toHaveBeenCalledTimes(1);
+});
+
+it("keeps malformed inbox links recoverable without guessing another destination", () => {
+  state.navigation.searchParams = new URLSearchParams({ view: "inbox", source: "workspace", workspace: "invalid" });
+  render(<AccountWorkbenchRoute />);
+  expect(screen.getByText("Invalid inbox link")).toBeInTheDocument();
+  expect(state.page).not.toHaveBeenCalled();
   expect(state.navigation.replace).not.toHaveBeenCalled();
 });

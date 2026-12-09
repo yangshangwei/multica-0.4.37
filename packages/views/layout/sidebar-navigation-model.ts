@@ -46,7 +46,6 @@ export type NavLabelKey =
 export type NavItem = { key: NavKey; labelKey: NavLabelKey };
 
 export const personalNav: NavItem[] = [
-  { key: "inbox", labelKey: "inbox" },
   { key: "myIssues", labelKey: "my_issues" },
 ];
 
@@ -121,7 +120,7 @@ export function sidebarEntryHref(id: SidebarEntryId, slug: string | null): strin
 }
 export function currentSidebarEntry(path: string, slug: string | null): SidebarEntryId | null {
   const account = parseAccountPath(path);
-  if (account) return account.administration || account.view === "notifications" ? null : "collaboration";
+  if (account) return account.administration || (account.view === "notifications" || account.view === "inbox") ? null : "collaboration";
   const pathname = path.split(/[?#]/)[0]!;
   for (const entry of Object.values(SIDEBAR_NAVIGATION_ENTRIES)) {
     const href = sidebarEntryHref(entry.id, slug);

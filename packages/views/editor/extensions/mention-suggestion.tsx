@@ -94,6 +94,7 @@ interface MentionListProps {
   query: string;
   command: (item: MentionItem) => void;
   includeProjectSearch?: boolean;
+  workspaceId?: string;
 }
 
 export interface MentionListRef {
@@ -198,7 +199,7 @@ function mergeMentionItems(
  *   the issue being viewed is itself cancelled.
  */
 export const MentionList = forwardRef<MentionListRef, MentionListProps>(
-  function MentionList({ items, query, command, includeProjectSearch = false }, ref) {
+  function MentionList({ items, query, command, includeProjectSearch = false, workspaceId }, ref) {
     const { t } = useT("editor");
     // Selection is tracked by item identity, NOT by a positional index. The
     // list is re-bucketed by groupItems() and grows asynchronously (server
@@ -224,7 +225,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         return;
       }
 
-      const wsId = getCurrentWsId();
+      const wsId = workspaceId ?? getCurrentWsId();
       if (!wsId) {
         setIsSearching(false);
         setSearchedQuery(q);
@@ -245,12 +246,14 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
                   limit: SERVER_CONTEXT_SEARCH_LIMIT,
                   include_closed: true,
                   signal: controller.signal,
+                  workspaceId: wsId,
                 }),
                 api.searchProjects({
                   q,
                   limit: SERVER_CONTEXT_SEARCH_LIMIT,
                   include_closed: true,
                   signal: controller.signal,
+                  workspaceId: wsId,
                 }),
               ]);
               if (!cancelled && !controller.signal.aborted) {
@@ -265,6 +268,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
                 limit: SERVER_ISSUE_SEARCH_LIMIT,
                 include_closed: true,
                 signal: controller.signal,
+                  workspaceId: wsId,
               });
               if (!cancelled && !controller.signal.aborted) {
                 setServerItems(res.issues.map(issueToMention));
@@ -286,7 +290,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         clearTimeout(timer);
         controller.abort();
       };
-    }, [includeProjectSearch, normalizedQuery]);
+    }, [includeProjectSearch, normalizedQuery, workspaceId]);
 
     const displayItems = useMemo(() => {
       const currentServerItems = searchedQuery === normalizedQuery ? serverItems : [];
@@ -329,11 +333,11 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
     const selectItem = useCallback(
       (item: MentionItem | undefined) => {
         if (!item || item.disabledReason) return;
-        const wsId = getCurrentWsId();
+        const wsId = workspaceId ?? getCurrentWsId();
         if (wsId) recordMentionUsage(wsId, item);
         command(item);
       },
-      [command],
+      [command, workspaceId],
     );
 
     useImperativeHandle(ref, () => ({
@@ -613,6 +617,7 @@ function matchesMentionQuery(item: MentionItem, query: string): boolean {
 }
 
 interface MentionSuggestionOptions {
+  getWorkspaceId?: () => string | undefined;
   mode?: "default" | "context";
   picker?: "default" | "categorized";
   getContextItems?: () => MentionItem[];
@@ -633,7 +638,7 @@ export function createMentionSuggestion(
     // Read workspace id imperatively because this runs in TipTap factory scope
     // (outside React render). getCurrentWsId() is the non-React singleton set
     // by the URL-driven workspace layout.
-    const wsId = getCurrentWsId();
+    const wsId = options.getWorkspaceId?.() ?? getCurrentWsId();
     if (!wsId) return [];
 
     const members: MemberWithUser[] = qc.getQueryData(workspaceKeys.members(wsId)) ?? [];
@@ -747,7 +752,7 @@ export function createMentionSuggestion(
       ? createSuggestionPopupRender({
         pluginKey,
         component: CategorizedMentionList,
-        getProps: (props) => ({ query: props.query, command: props.command, editor: props.editor, qc, pluginKey, buildItems: buildSyncItems }),
+        getProps: (props) => ({ query: props.query, command: props.command, editor: props.editor, qc, pluginKey, buildItems: buildSyncItems, getWorkspaceId: options.getWorkspaceId }),
         onKeyDown: (ref: MentionListRef | null | undefined, props) => ref?.onKeyDown(props) ?? false,
         guardComposition: true,
       })
@@ -759,6 +764,7 @@ export function createMentionSuggestion(
         query: props.query,
         command: props.command,
         includeProjectSearch: options.mode === "context",
+        workspaceId: options.getWorkspaceId?.(),
       }),
       onKeyDown: (ref, props) => ref?.onKeyDown(props) ?? false,
     }),

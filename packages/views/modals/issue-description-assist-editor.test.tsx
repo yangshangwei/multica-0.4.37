@@ -14,7 +14,8 @@ import { IssueDescriptionAssist } from "./issue-description-assist";
 const optimize = vi.hoisted(() => vi.fn());
 vi.mock("@multica/core/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@multica/core/api")>();
-  return { ...actual, api: { optimizeIssueDescription: optimize } };
+  const client = { optimizeIssueDescription: optimize };
+  return { ...actual, api: client, getApi: () => client };
 });
 
 // jsdom supplies Range but no layout geometry; native ProseMirror focus uses it.

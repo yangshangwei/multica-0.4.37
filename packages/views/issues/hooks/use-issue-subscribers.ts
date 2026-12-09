@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceId } from "@multica/core/hooks";
+
 import { useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IssueSubscriber } from "@multica/core/types";
@@ -37,10 +39,11 @@ function isMissingRouteError(err: unknown): boolean {
 }
 
 export function useIssueSubscribers(issueId: string, userId?: string) {
+  const wsId = useWorkspaceId();
   const qc = useQueryClient();
   const { t } = useT("issues");
   const { data: subscribers = [], isSuccess } = useQuery(
-    issueSubscribersOptions(issueId),
+    issueSubscribersOptions(issueId, wsId),
   );
 
   const toggleMutation = useToggleIssueSubscriber(issueId);
@@ -49,8 +52,8 @@ export function useIssueSubscribers(issueId: string, userId?: string) {
   // Reconnect recovery
   useWSReconnect(
     useCallback(() => {
-      qc.invalidateQueries({ queryKey: issueKeys.subscribers(issueId) });
-    }, [qc, issueId]),
+      qc.invalidateQueries({ queryKey: issueKeys.subscribers(issueId, wsId) });
+    }, [qc, issueId, wsId]),
   );
 
   // --- WS event handlers ---
@@ -62,7 +65,7 @@ export function useIssueSubscribers(issueId: string, userId?: string) {
         const p = payload as SubscriberAddedPayload;
         if (p.issue_id !== issueId) return;
         qc.setQueryData<IssueSubscriber[]>(
-          issueKeys.subscribers(issueId),
+          issueKeys.subscribers(issueId, wsId),
           (old) => {
             if (!old) return old;
             const existing = old.find(
@@ -94,7 +97,7 @@ export function useIssueSubscribers(issueId: string, userId?: string) {
           },
         );
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 
@@ -105,7 +108,7 @@ export function useIssueSubscribers(issueId: string, userId?: string) {
         const p = payload as SubscriberRemovedPayload;
         if (p.issue_id !== issueId) return;
         qc.setQueryData<IssueSubscriber[]>(
-          issueKeys.subscribers(issueId),
+          issueKeys.subscribers(issueId, wsId),
           (old) =>
             old?.filter(
               (s) =>
@@ -113,7 +116,7 @@ export function useIssueSubscribers(issueId: string, userId?: string) {
             ),
         );
       },
-      [qc, issueId],
+      [qc, issueId, wsId],
     ),
   );
 

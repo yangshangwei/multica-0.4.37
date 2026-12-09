@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -55,7 +56,7 @@ func inboxToResponse(i db.InboxItem) InboxItemResponse {
 		Body:          textToPtr(i.Body),
 		Read:          i.Read,
 		Archived:      i.Archived,
-		CreatedAt:     timestampToString(i.CreatedAt),
+		CreatedAt:     i.CreatedAt.Time.Format(time.RFC3339Nano),
 		ActorType:     textToPtr(i.ActorType),
 		ActorID:       uuidToPtr(i.ActorID),
 		Details:       json.RawMessage(i.Details),
@@ -131,7 +132,7 @@ func inboxRowToResponse(r db.ListInboxItemsRow) InboxItemResponse {
 		Body:           inboxListBody(r.Type, r.IssueID, r.Body),
 		Read:           r.EffectiveRead,
 		Archived:       r.Archived,
-		CreatedAt:      timestampToString(r.CreatedAt),
+		CreatedAt:      r.CreatedAt.Time.Format(time.RFC3339Nano),
 		IssueStatus:    textToPtr(r.IssueStatus),
 		IssuePriority:  textToPtr(r.IssuePriority),
 		ActorType:      textToPtr(r.ActorType),

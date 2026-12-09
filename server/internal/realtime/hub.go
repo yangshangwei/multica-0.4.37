@@ -1119,7 +1119,24 @@ func (c *Client) handleSubscribe(scope, id string) {
 			return
 		}
 		c.hub.subscribe(c, scope, id)
-	case ScopeWorkspace, ScopeUser:
+	case ScopeWorkspace:
+		if c.workspaceID == "" && c.accountScope {
+			id = strings.ToLower(id)
+			allowed, err := c.authorizeScope(scope, id)
+			if err != nil || !allowed {
+				reason := "forbidden"
+				if err != nil {
+					reason = "lookup_failed"
+				}
+				M.SubscribeDeniedTotal(scope).Add(1)
+				c.sendJSON(map[string]any{"type": "subscribe_error", "payload": map[string]string{"scope": scope, "id": id, "error": reason}})
+				return
+			}
+			c.hub.subscribe(c, scope, id)
+			break
+		}
+		fallthrough
+	case ScopeUser:
 		// Implicit scopes — only allowed if it matches the connection identity.
 		if (scope == ScopeWorkspace && id != c.workspaceID) || (scope == ScopeUser && id != c.userID) {
 			M.SubscribeDeniedTotal(scope).Add(1)

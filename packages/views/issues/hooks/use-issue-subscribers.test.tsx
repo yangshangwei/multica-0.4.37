@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1", useOptionalWorkspaceId: () => "ws-1" }));
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -272,7 +274,7 @@ describe("useIssueSubscribers subscriptionKnown", () => {
 
     await waitFor(() =>
       expect(
-        queryClient.getQueryState(issueKeys.subscribers("issue-1"))?.status,
+        queryClient.getQueryState(issueKeys.subscribers("issue-1", "ws-1"))?.status,
       ).toBe("error"),
     );
     expect(result.current.subscriptionKnown).toBe(false);

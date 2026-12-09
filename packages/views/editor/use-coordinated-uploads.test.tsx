@@ -1,3 +1,4 @@
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
 // @vitest-environment jsdom
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";

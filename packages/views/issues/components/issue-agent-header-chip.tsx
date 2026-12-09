@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceId } from "@multica/core/hooks";
+
 import { memo, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -23,7 +25,7 @@ import { useT } from "../../i18n";
 // banners in the content column. Replaces the in-body sticky live card.
 //
 // Reads the same per-issue task list as the right-panel Execution log
-// (shared `issueKeys.tasks(issueId)` cache), so the header chip and the log
+// (shared `issueKeys.tasks(issueId, wsId)` cache), so the header chip and the log
 // always agree on what is active. Both surfaces derive from one query, which
 // removes the race where the old workspace-wide agent-task-snapshot refetched
 // slower than this per-issue list and left the chip lagging behind the log's
@@ -47,11 +49,12 @@ interface IssueAgentHeaderChipProps {
 export const IssueAgentHeaderChip = memo(function IssueAgentHeaderChip({
   issueId,
 }: IssueAgentHeaderChipProps) {
+  const wsId = useWorkspaceId();
   const { t } = useT("issues");
   // Same query options as ExecutionLogSection so both observe one cache entry.
   const { data: tasks = [] } = useQuery({
-    queryKey: issueKeys.tasks(issueId),
-    queryFn: () => api.listTasksByIssue(issueId),
+    queryKey: issueKeys.tasks(issueId, wsId),
+    queryFn: () => api.listTasksByIssue(issueId, { workspaceId: wsId }),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });

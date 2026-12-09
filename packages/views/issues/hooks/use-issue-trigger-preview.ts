@@ -1,5 +1,7 @@
 "use client";
 
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
+
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@multica/core/api";
@@ -63,10 +65,11 @@ export function useIssueTriggerPreview(
     (params.isCreate ?? false);
   const enabled = (params.enabled ?? true) && hasTarget;
 
+  const wsId = useOptionalWorkspaceId();
   const signature = useMemo(() => previewSignature(params), [params]);
 
   const previewQuery = useQuery({
-    queryKey: issueKeys.issueTriggerPreview(signature),
+    queryKey: [...issueKeys.issueTriggerPreview(signature), wsId],
     queryFn: () =>
       api.previewIssueTrigger({
         issueIds: params.issueIds,
@@ -74,7 +77,7 @@ export function useIssueTriggerPreview(
         assigneeType: params.assigneeType,
         assigneeId: params.assigneeId,
         status: params.status,
-      }),
+      }, wsId ? { workspaceId: wsId } : undefined),
     enabled,
     retry: false,
     staleTime: 0,

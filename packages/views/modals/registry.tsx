@@ -20,7 +20,7 @@ import { IssueCompletionAuthorizationModal } from "./issue-completion-authorizat
 import { CollaborationConversionOverlayHost } from "../collaboration/conversion-overlay-host";
 import { IssueLimitUpgradeDialog } from "./issue-limit-upgrade-dialog";
 
-export function ModalRegistry() {
+export function ModalRegistry({ workspaceOnly = false }: { workspaceOnly?: boolean }) {
   const modal = useModalStore((s) => s.modal);
   const data = useModalStore((s) => s.data);
   const close = useModalStore((s) => s.close);
@@ -52,7 +52,7 @@ export function ModalRegistry() {
       activeModal = <CreateProjectModal onClose={close} data={data} />;
       break;
     case "feedback":
-      activeModal = <FeedbackModal onClose={close} data={data} />;
+      activeModal = workspaceOnly ? null : <FeedbackModal onClose={close} data={data} />;
       break;
     case "issue-set-parent":
       activeModal = <SetParentIssueModal onClose={close} data={data} />;
@@ -76,10 +76,10 @@ export function ModalRegistry() {
 
   return (
     <>
-      {workspaceIssueCreation && <WorkspaceIssueCreationHandoff intent={workspaceIssueCreation} />}
+      {!workspaceOnly && workspaceIssueCreation && <WorkspaceIssueCreationHandoff intent={workspaceIssueCreation} />}
       {activeModal}
       <IssueLimitUpgradeDialog />
-      <CollaborationConversionOverlayHost />
+      {!workspaceOnly && <CollaborationConversionOverlayHost />}
     </>
   );
 }

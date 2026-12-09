@@ -5,6 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider } from "@multica/core/i18n/react";
 import { Sidebar, useSidebar } from "@multica/ui/components/ui/sidebar";
 import { RESOURCES } from "@multica/views/locales";
+import type { SystemNotificationPayload } from "@multica/core/platform";
+
+const inboxBridge = vi.hoisted(() => ({
+  push: vi.fn(),
+  open: null as ((payload: SystemNotificationPayload) => void) | null,
+}));
 
 // The shell resolves the mocked `getCurrentSlug()` against the workspace list
 // before mounting workspace-scoped chrome, so the list has to contain it or
@@ -78,7 +84,7 @@ vi.mock("@multica/core/workspace", () => ({
 }));
 
 vi.mock("@multica/views/navigation", () => ({
-  useNavigation: () => ({ push: vi.fn() }),
+  useNavigation: () => ({ push: inboxBridge.push }),
 }));
 
 vi.mock("@multica/views/platform", () => ({
@@ -121,7 +127,7 @@ function renderShell() {
     window as unknown as { desktopAPI: Record<string, unknown> }
   ).desktopAPI = {
     onNavigationGesture: () => () => {},
-    onInboxOpen: () => () => {},
+    onInboxOpen: (handler: (payload: SystemNotificationPayload) => void) => { inboxBridge.open = handler; return () => { inboxBridge.open = null; }; },
   };
 
   const qc = new QueryClient({
@@ -129,13 +135,14 @@ function renderShell() {
   });
   qc.setQueryData(["workspace-list"], WORKSPACES);
 
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <I18nProvider locale="en" resources={RESOURCES}>
         <DesktopShell />
       </I18nProvider>
     </QueryClientProvider>,
   );
+  return { ...view, client: qc };
 }
 
 describe("DesktopShell sidebar trigger", () => {
@@ -267,5 +274,42 @@ describe("DesktopShell sidebar trigger", () => {
     expect(header.style.paddingLeft).toBe("200px");
     expect(dragRegion.style.left).toBe("200px");
     expect(canvas.style.marginLeft).toBe("8px");
+  });
+});
+
+describe("DesktopShell system notification navigation", () => {
+  const itemId = "22222222-2222-4222-8222-222222222222";
+  const issueId = "33333333-3333-4333-8333-333333333333";
+  const payload: SystemNotificationPayload = { slug: "original", itemId, issueKey: issueId, title: "Message", body: "" };
+  const workspaceListKey = ["workspaces", "list"] as const;
+
+  beforeEach(() => { inboxBridge.push.mockClear(); inboxBridge.open = null; });
+
+  it("navigates synchronously from a cold directory before any later manual navigation", () => {
+    const { client } = renderShell();
+    const fetch = vi.spyOn(client, "fetchQuery");
+    act(() => {
+      inboxBridge.open?.(payload);
+      expect(inboxBridge.push).toHaveBeenCalledExactlyOnceWith(`/original/inbox?issue=${issueId}&item=${itemId}`);
+      inboxBridge.push("/account?view=participating");
+    });
+    expect(inboxBridge.push.mock.calls.map(([path]) => path)).toEqual([`/original/inbox?issue=${issueId}&item=${itemId}`, "/account?view=participating"]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the cached original workspace and preserves exact item and issue identities for repeated clicks", () => {
+    const { client } = renderShell();
+    client.setQueryData(workspaceListKey, [{ id: "11111111-1111-4111-8111-111111111111", slug: "original" }]);
+    act(() => { inboxBridge.open?.(payload); inboxBridge.open?.({ ...payload, slug: "other" }); });
+    expect(inboxBridge.push.mock.calls.map(([path]) => path)).toEqual([
+      `/account?view=inbox&source=workspace&workspace=11111111-1111-4111-8111-111111111111&filter=all&item=${itemId}&issue=${issueId}`,
+      `/other/inbox?issue=${issueId}&item=${itemId}`,
+    ]);
+  });
+
+  it("ignores notifications with an unresolved workspace source", () => {
+    renderShell();
+    act(() => inboxBridge.open?.({ ...payload, slug: "" }));
+    expect(inboxBridge.push).not.toHaveBeenCalled();
   });
 });

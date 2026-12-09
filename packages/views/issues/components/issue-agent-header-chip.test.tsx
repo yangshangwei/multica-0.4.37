@@ -3,6 +3,8 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1", useOptionalWorkspaceId: () => "ws-1" }));
 import { api } from "@multica/core/api";
 import { chatKeys } from "@multica/core/chat/queries";
 import type { AgentTask } from "@multica/core/types";
@@ -218,7 +220,7 @@ describe("IssueAgentHeaderChip", () => {
   it("keeps the live transcript open after the clicked task row disappears from the active list", async () => {
     const qc = newClient();
     mockState.tasks = [makeTask({ id: LIVE_TASK_ID })];
-    qc.setQueryData(chatKeys.taskMessages(LIVE_TASK_ID), [msg(1)]);
+    qc.setQueryData(chatKeys.taskMessages(LIVE_TASK_ID, "ws-1"), [msg(1)]);
     listTaskMessages.mockResolvedValue([msg(1)]);
 
     const { rerender } = renderChip(qc);
@@ -232,7 +234,7 @@ describe("IssueAgentHeaderChip", () => {
       expect(screen.getAllByTestId("event")).toHaveLength(1);
     });
     expect(screen.getByTestId("active-task-row")).toHaveTextContent(LIVE_TASK_ID);
-    expect(listTaskMessages).toHaveBeenCalledWith(LIVE_TASK_ID);
+    expect(listTaskMessages).toHaveBeenCalledWith(LIVE_TASK_ID, { workspaceId: "ws-1" });
 
     mockState.tasks = [];
     rerender(
@@ -249,7 +251,7 @@ describe("IssueAgentHeaderChip", () => {
   it("refreshes the transcript when the opened task completes", async () => {
     const qc = newClient();
     mockState.tasks = [makeTask({ id: LIVE_TASK_ID, status: "running" })];
-    qc.setQueryData(chatKeys.taskMessages(LIVE_TASK_ID), [msg(1)]);
+    qc.setQueryData(chatKeys.taskMessages(LIVE_TASK_ID, "ws-1"), [msg(1)]);
     listTaskMessages.mockResolvedValue([msg(1)]);
 
     const { rerender } = renderChip(qc);

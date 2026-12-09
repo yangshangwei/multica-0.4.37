@@ -24,7 +24,9 @@ vi.mock("@multica/core/chat", async (importOriginal) => {
     useChatStore: actual.createChatStore({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } }),
   };
 });
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1" ,
+}));
 vi.mock("@multica/core/auth", () => {
   const state = { user: { id: "user-1" } };
   return { useAuthStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) };

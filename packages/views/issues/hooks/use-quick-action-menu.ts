@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@multica/core/api";
-import { useCurrentWorkspace } from "@multica/core/paths";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { quickActionListOptions } from "@multica/core/quick-actions";
 
 /**
@@ -20,14 +20,14 @@ import { quickActionListOptions } from "@multica/core/quick-actions";
  * pre-filtering. A pick the user cannot run fails at the render endpoint and
  * simply inserts nothing, matching how the sidebar reports a refusal.
  *
- * Reads workspace identity through `useCurrentWorkspace` (nullable) rather
+ * Reads workspace identity through `useOptionalWorkspaceId` (nullable) rather
  * than `useWorkspaceId` (throws): the comment composer also mounts outside a
  * workspace route, and an enhancement like this must degrade to "no quick
  * actions in the menu", never take the composer down with it.
  */
 export function useQuickActionMenu(issueId: string) {
-  const workspace = useCurrentWorkspace();
-  const wsId = workspace?.id ?? "";
+  const workspaceId = useOptionalWorkspaceId();
+  const wsId = workspaceId ?? "";
   const { data = [] } = useQuery({
     ...quickActionListOptions(wsId),
     enabled: wsId !== "",
@@ -46,8 +46,8 @@ export function useQuickActionMenu(issueId: string) {
 
   const getQuickActions = useCallback(() => actionsRef.current, []);
   const renderQuickAction = useCallback(
-    (quickActionId: string) => api.renderQuickAction(issueId, quickActionId),
-    [issueId],
+    (quickActionId: string) => api.renderQuickAction(issueId, quickActionId, { workspaceId }),
+    [issueId, workspaceId],
   );
 
   // The extension runs outside React's tree, so it reports failures back here

@@ -31,10 +31,10 @@ export function useGuideSummary(context: PageGuideContext): GuideSummary {
       const t = i18n.getFixedT(null, "chat");
       return { title: layout(($) => $.nav.chat), purpose: t(($) => $.welcome.description), points: [t(($) => $.welcome.features.ideas), t(($) => $.welcome.features.context), t(($) => $.welcome.features.continue)] };
     }
-    case "inbox": {
-      const t = i18n.getFixedT(null, "inbox");
+    case "inbox":
+    case "collaboration-notifications": {
       const view = context.variant === "archived" || context.variant === "snoozed" ? context.variant : "inbox";
-      return { title: layout(($) => $.nav.inbox), purpose: help(($) => $.views.inbox[view]), points: [t(($) => $.welcome.features.progress), t(($) => $.welcome.features.respond), t(($) => $.welcome.features.organize)], distinction: distinction(help(($) => $.distinctions.inbox)) };
+      return { title: layout(($) => $.nav.inbox), purpose: help(($) => $.views.inbox[view]), points: [help(($) => $.inbox.sources.title), help(($) => $.inbox.entry.title), help(($) => $.inbox.read.title)], distinction: distinction(help(($) => $.distinctions.inbox)) };
     }
     case "my-issues": {
       const t = i18n.getFixedT(null, "my-issues");
@@ -98,11 +98,6 @@ export function useGuideSummary(context: PageGuideContext): GuideSummary {
       const t = i18n.getFixedT(null, "collaboration");
       const view = context.variant === "participating" ? "participating" : "current";
       return { title: t(($) => $.page[view]), purpose: t(($) => $.welcome[view].description), points: [t(($) => $.welcome[view].steps.first.title), t(($) => $.welcome[view].steps.second.title), t(($) => $.welcome[view].steps.third.title)], distinction: distinction(help(($) => $.distinctions.collaboration)) };
-    }
-    case "collaboration-notifications": {
-      const t = i18n.getFixedT(null, "collaboration");
-      const filter = context.variant === "all" || context.variant === "archived" ? context.variant : "unread";
-      return { title: t(($) => $.notifications.title), purpose: help(($) => $.views.notifications[filter]), points: [t(($) => $.welcome.notifications.steps.first.title), t(($) => $.welcome.notifications.steps.second.title), t(($) => $.welcome.notifications.steps.third.title)], distinction: distinction(t(($) => $.welcome.notifications.caption)) };
     }
   }
 }

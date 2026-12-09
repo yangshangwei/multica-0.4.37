@@ -270,6 +270,10 @@ export function DesktopNavigationProvider({
       isHistoryTraversal,
       navigationKey,
       viewInstanceKey,
+      getNavigationAttemptKey: () => {
+        const state = useTabStore.getState();
+        return `${state.navigationKey}:${getActiveTab(state)?.id ?? "none"}:${state.mountGeneration}`;
+      },
       openInNewTab: (
         path: string,
         title?: string,

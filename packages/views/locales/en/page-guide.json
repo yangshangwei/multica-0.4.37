@@ -25,7 +25,7 @@
   },
   "views": {
     "inbox": {
-      "inbox": "Review incoming updates and return to their issue or conversation.",
+      "inbox": "One inbox brings workspace and collaboration messages together. Switch sources at the top; each keeps its own scope and unread count.",
       "archived": "Archived updates have been put aside after review; the related work keeps its own status.",
       "snoozed": "Snoozed updates are reminders set aside until their chosen time."
     },
@@ -39,6 +39,22 @@
       "all": "All shows the non-archived collaboration notification list, including read updates.",
       "archived": "Archived shows collaboration notifications you have put aside after review."
     }
+  },
+  "inbox": {
+    "sources": {
+      "title": "Check the source and unread count",
+      "body": "Workspace messages cover one selected workspace. Collaboration messages cover your account's collaboration access across source workspaces. Their badges count unread messages in those scopes; an unavailable count is not zero. You can use collaboration messages without joining a workspace."
+    },
+    "entry": {
+      "title": "Start with the earliest unread message",
+      "body": "Opening Inbox from its main entry selects the earliest unread message across both sources and reveals its row and content. If only one source has unread messages, it opens that source. A due reminder uses its return time. This happens once: new messages, count changes and reconnects keep your current view."
+    },
+    "read": {
+      "title": "Read and organize each source",
+      "body": "Opening a workspace message marks it as read. Collaboration messages stay unread until you choose Mark as read. Archiving or marking either source as read does not complete its issue or accept a delivery."
+    },
+    "navigation": "Message links, manual selections, Back/Forward and restored desktop tabs keep their specified target. With no unread messages, Inbox restores a valid recent position; if only one source has unarchived messages, it opens that source.",
+    "organize": "Workspace filters, pins, snooze and bulk actions remain available; collaboration keeps its own filters and per-message actions. Automatic positioning can temporarily reveal a workspace message hidden by advanced filters without changing saved preferences. If positioning is unavailable, choose a source and browse manually."
   },
   "automation": {
     "trigger": {

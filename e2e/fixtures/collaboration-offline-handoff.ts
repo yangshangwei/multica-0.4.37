@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { CollaborationIssue, CollaborationWorkbench, CollaborationOperation } from "@multica/core/collaboration";
 import { TestApiClient } from "../fixtures";
 import { revealCollaborationDisclosure } from "./collaboration-disclosures";
-import { openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
+import { collaborationMessagesTab, openCollaborationNotifications, notificationPath, notificationRow } from "./collaboration-notifications";
 
 interface Notification {
   id: string; issue_id: string; event_seq: string; kind: string; issue_title: string | null;
@@ -196,7 +196,8 @@ async function archiveTransfer(session: HandoffSession, fixture: OfflineHandoffF
   await expect(row).toHaveCount(0);
   await session.navigate(fixture.accountPath);
   await expect(page.getByRole("heading", { name: fixture.title, exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toHaveCount(0);
+  await expect(collaborationMessagesTab(page)).toHaveCount(0);
   return { notification_id: notification.id, old_href: href, state: (await handoffNotifications(fixture.recipient, fixture.issueId)).find((item) => item.id === notification.id) };
 }
 
@@ -287,7 +288,8 @@ export async function exerciseOfflineHandoff(fixture: OfflineHandoffFixture, cli
   expect(commentDestination.pathname + commentDestination.search + commentDestination.hash).toBe(notificationPath("all", commentNotificationId, fixture.issueId, `#comment-${comment.comment_id}`));
   await commentRow.getByRole("link").click();
   await expect(commentRow).toHaveAttribute("data-selected", "true");
-  await expect(fresh.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+  await expect(fresh.page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(collaborationMessagesTab(fresh.page)).toHaveAttribute("aria-selected", "true");
   await expect(fresh.page.locator('[data-slot="popover-content"]').filter({ has: fresh.page.getByText("Notifications", { exact: true }) })).toHaveCount(0);
   await expect(fresh.page.locator(`[id="comment-${comment.comment_id}"]`)).toBeFocused();
   expect((await handoffNotifications(fixture.recipient, fixture.issueId)).find((item) => item.id === transferNotification.id)).toMatchObject({ read_at: expect.any(String), archived_at: expect.any(String), can_open: true });
@@ -325,7 +327,8 @@ export async function exerciseOfflineHandoff(fixture: OfflineHandoffFixture, cli
   });
   const archivedDestination = new URL(archived.old_href, fixture.apiUrl);
   await fresh.navigate(archivedDestination.pathname + archivedDestination.search + archivedDestination.hash);
-  await expect(fresh.page.getByRole("heading", { name: "Collaboration notifications", exact: true })).toBeVisible();
+  await expect(fresh.page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(collaborationMessagesTab(fresh.page)).toHaveAttribute("aria-selected", "true");
   const denial = fresh.page.getByText("You no longer have access to this issue.", { exact: true });
   await expect(denial).toBeVisible();
   // Observe the settled denied view across a bounded interval; the canonical

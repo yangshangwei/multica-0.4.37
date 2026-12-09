@@ -27,7 +27,26 @@ export interface AccountNotificationsDestination extends AccountTarget {
   administration?: never;
 }
 
-export type AccountDestination = AccountWorkbenchDestination | AccountNotificationsDestination;
+export type InboxSource = "workspace" | "collaboration";
+export type InboxFilter = "all" | "unread" | "snoozed" | "archived";
+export interface AccountInboxDestination extends AccountTarget {
+  view: "inbox";
+  /** A missing source is a fresh entry intent, never a default source. */
+  source: InboxSource | null;
+  workspaceId: string | null;
+  inboxFilter: InboxFilter | null;
+  itemId: string | null;
+  notificationId: string | null;
+  windowPosition: string | null;
+  administration?: never;
+}
+
+export type AccountDestination = AccountWorkbenchDestination | AccountNotificationsDestination | AccountInboxDestination;
+
+/** Position tokens are navigation coordinates, not an authorization grant. */
+export function isNotificationWindowPosition(value: string): boolean {
+  return value.length <= 2048 && /^ni1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(value);
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Shared-context versions are positive signed-64-bit decimal strings.
@@ -40,12 +59,13 @@ export function parseAccountPath(path: string): AccountDestination | null {
   const url = new URL(path, "https://account.invalid");
   if (url.pathname !== "/account" || url.origin !== "https://account.invalid") return null;
   const { searchParams: query } = url;
-  if ([...query.keys()].some((key) => !["view", "issue", "administration", "filter", "notification"].includes(key) || query.getAll(key).length !== 1)) return null;
+  if ([...query.keys()].some((key) => !["view", "issue", "administration", "filter", "notification", "source", "workspace", "item", "window"].includes(key) || query.getAll(key).length !== 1)) return null;
   const view = query.get("view") ?? "current";
-  if (view !== "current" && view !== "participating" && view !== "notifications") return null;
-  if (view !== "notifications" && (query.has("filter") || query.has("notification"))) return null;
+  if (view !== "current" && view !== "participating" && view !== "notifications" && view !== "inbox") return null;
+  if (view !== "inbox" && ["source", "workspace", "item", "window"].some((key) => query.has(key))) return null;
+  if (view !== "notifications" && view !== "inbox" && (query.has("filter") || query.has("notification"))) return null;
   const notificationView = query.get("filter") ?? "unread";
-  if (!isCollaborationNotificationView(notificationView)) return null;
+  if (view !== "inbox" && !isCollaborationNotificationView(notificationView)) return null;
   const notificationId = query.get("notification");
   if (notificationId !== null && !uuid.test(notificationId)) return null;
   const issueId = query.get("issue");
@@ -55,9 +75,28 @@ export function parseAccountPath(path: string): AccountDestination | null {
     return { view, administration: true, issueId: issueId?.toLowerCase() ?? null, commentId: null };
   }
   const target = { issueId: issueId?.toLowerCase() ?? null, commentId: null };
-  const destination: AccountDestination = view === "notifications"
-    ? { view, notificationView, notificationId: notificationId?.toLowerCase() ?? null, ...target }
-    : { view, ...target };
+  let inbox: AccountInboxDestination | null = null;
+  if (view === "inbox") {
+    const source = query.get("source");
+    const workspaceId = query.get("workspace");
+    const itemId = query.get("item");
+    const windowPosition = query.get("window");
+    const filter = query.get("filter");
+    if (source !== null && source !== "workspace" && source !== "collaboration") return null;
+    if (workspaceId !== null && !uuid.test(workspaceId)) return null;
+    if (itemId !== null && !uuid.test(itemId)) return null;
+    if (!source && (filter !== null || itemId !== null || notificationId !== null || issueId !== null || windowPosition !== null || url.hash)) return null;
+    if (source === "workspace" && (!workspaceId || notificationId !== null || windowPosition !== null ||
+      (filter !== null && !["all", "unread", "snoozed", "archived"].includes(filter)))) return null;
+    if (source === "collaboration" && (itemId !== null || workspaceId !== null || (filter !== null && !isCollaborationNotificationView(filter)))) return null;
+    if (windowPosition !== null && !isNotificationWindowPosition(windowPosition)) return null;
+    inbox = { view, source, workspaceId: workspaceId?.toLowerCase() ?? null, itemId: itemId?.toLowerCase() ?? null,
+      notificationId: notificationId?.toLowerCase() ?? null, windowPosition,
+      inboxFilter: source ? (filter ?? (source === "workspace" ? "all" : "unread")) as InboxFilter : null, ...target };
+  }
+  const destination: AccountDestination = inbox ?? (view === "notifications"
+    ? { view, notificationView: notificationView as CollaborationNotificationView, notificationId: notificationId?.toLowerCase() ?? null, ...target }
+    : { view: view as AccountView, ...target });
   if (url.hash === "#description" || url.hash === "#memory") {
     return issueId ? { ...destination, anchor: url.hash === "#memory" ? "memory" : "description" } : null;
   }
@@ -89,6 +128,15 @@ export function accountPath(input: Partial<AccountDestination> = {}): string {
     query.set("filter", input.notificationView ?? "unread");
     if (input.notificationId) query.set("notification", input.notificationId.toLowerCase());
   }
+  if (input.view === "inbox") {
+    if (input.source) query.set("source", input.source);
+    if (input.workspaceId) query.set("workspace", input.workspaceId.toLowerCase());
+    if (input.source) query.set("filter", input.inboxFilter ?? (input.source === "workspace" ? "all" : "unread"));
+    else if (input.inboxFilter) throw new TypeError("Invalid account destination");
+    if (input.itemId) query.set("item", input.itemId.toLowerCase());
+    if (input.notificationId) query.set("notification", input.notificationId.toLowerCase());
+    if (input.windowPosition) query.set("window", input.windowPosition);
+  }
   if (input.administration) query.set("administration", "collaboration");
   if (input.issueId) query.set("issue", input.issueId.toLowerCase());
   const hash = input.informationHandoffId ? `#information-${input.informationHandoffId.toLowerCase()}`
@@ -104,7 +152,19 @@ export function accountPath(input: Partial<AccountDestination> = {}): string {
 export function accountRouteKey(path: string): string | null {
   const parsed = parseAccountPath(path);
   if (!parsed) return null;
+  if (parsed.view === "inbox") return inboxPath({ source: parsed.source, workspaceId: parsed.workspaceId,
+    inboxFilter: parsed.inboxFilter, itemId: parsed.itemId, notificationId: parsed.notificationId,
+    windowPosition: parsed.windowPosition, issueId: parsed.issueId });
   return parsed.view === "notifications"
     ? accountPath({ view: parsed.view, notificationView: parsed.notificationView, notificationId: parsed.notificationId, issueId: parsed.issueId })
     : accountPath({ view: parsed.view, issueId: parsed.issueId, administration: parsed.administration });
+}
+
+export function inboxPath(input: Omit<Partial<AccountInboxDestination>, "view"> = {}): string {
+  return accountPath({ ...input, view: "inbox" });
+}
+
+export function legacyNotificationsToInbox(destination: AccountNotificationsDestination): AccountInboxDestination {
+  return { ...destination, view: "inbox", source: "collaboration", workspaceId: null,
+    inboxFilter: destination.notificationView, itemId: null, windowPosition: null };
 }

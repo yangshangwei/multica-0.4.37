@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => undefined }));
+import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { Markdown } from "@multica/ui/markdown";
 import { ReadonlyContent } from "./readonly-content";
