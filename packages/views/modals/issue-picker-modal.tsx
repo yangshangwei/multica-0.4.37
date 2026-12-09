@@ -4,7 +4,7 @@ import { issueStatusCategory } from "@multica/core/issues";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useInfiniteQuery, type InfiniteData, type QueryKey, type UseInfiniteQueryOptions } from "@tanstack/react-query";
 import type { Issue } from "@multica/core/types";
-import { useWorkspaceId } from "@multica/core/hooks";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { api } from "@multica/core/api";
 import {
   Command,
@@ -37,6 +37,7 @@ interface IssuePickerModalProps {
   excludeIds: string[];
   filterIssue?: (issue: Issue) => boolean;
   browseOptions?: BrowseOptions;
+  workspaceId?: string;
   getStatusLabel?: (status: string) => string;
   onSelect: (issue: Issue) => void | boolean | Promise<void | boolean>;
 }
@@ -49,11 +50,13 @@ export function IssuePickerModal({
   excludeIds,
   filterIssue,
   browseOptions,
+  workspaceId: workspaceIdProp,
   getStatusLabel,
   onSelect,
 }: IssuePickerModalProps) {
   const { t } = useT("modals");
-  const workspaceId = useWorkspaceId();
+  const routeWorkspaceId = useOptionalWorkspaceId();
+  const workspaceId = workspaceIdProp ?? routeWorkspaceId;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Issue[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -85,7 +88,7 @@ export function IssuePickerModal({
       if (debounceRef.current) clearTimeout(debounceRef.current);
       if (abortRef.current) abortRef.current.abort();
 
-      if (!q.trim()) {
+      if (!q.trim() || !workspaceId) {
         setResults([]);
         setIsLoading(false);
         return;

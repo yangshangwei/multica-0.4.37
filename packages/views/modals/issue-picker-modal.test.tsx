@@ -1,4 +1,4 @@
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => mocks.workspaceId }));
 import { useState, type ComponentProps } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,7 @@ import { projectIssueCandidatesOptions } from "@multica/core/projects/queries";
 import { renderWithI18n } from "../test/i18n";
 import { IssuePickerModal } from "./issue-picker-modal";
 
-const mocks = vi.hoisted(() => ({ searchIssues: vi.fn(), listIssues: vi.fn(), getIssue: vi.fn() }));
+const mocks = vi.hoisted(() => ({ searchIssues: vi.fn(), listIssues: vi.fn(), getIssue: vi.fn(), workspaceId: "ws-1" as string | undefined }));
 
 vi.mock("@multica/core/api", async (original) => ({
   ...(await original<typeof import("@multica/core/api")>()),
@@ -85,6 +85,7 @@ async function search() {
 
 describe("IssuePickerModal", () => {
   beforeEach(() => {
+    mocks.workspaceId = "ws-1";
     mocks.searchIssues.mockReset();
     mocks.searchIssues.mockResolvedValue({ issues: [issue()] });
   });
@@ -257,6 +258,7 @@ function BrowsePicker(props: Pick<ComponentProps<typeof IssuePickerModal>, "onSe
 
 describe("IssuePickerModal browsing", () => {
   beforeEach(() => {
+    mocks.workspaceId = "ws-1";
     mocks.listIssues.mockReset().mockResolvedValue({ issues: [issue()], total: 1 });
     mocks.getIssue.mockReset();
     mocks.searchIssues.mockReset();
@@ -385,5 +387,29 @@ describe("IssuePickerModal browsing", () => {
     expect(screen.getByRole("combobox")).toHaveValue("");
     expect(screen.queryByText("Stale result")).not.toBeInTheDocument();
     client.clear();
+  });
+
+  it("renders browseOptions without a route workspace context", async () => {
+    mocks.workspaceId = undefined;
+    const onSelect = vi.fn();
+    mocks.listIssues.mockResolvedValue({ issues: [issue()], total: 1 });
+    renderWithI18n(<BrowsePicker onSelect={onSelect} onOpenChange={vi.fn()} />);
+    const option = await screen.findByRole("option", { name: /Link this issue/ });
+    fireEvent.click(option);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "issue-1" })));
+    expect(mocks.searchIssues).not.toHaveBeenCalled();
+  });
+
+  it("does not search when neither browseOptions nor workspaceId is available", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.workspaceId = undefined;
+      renderWithI18n(<Picker onSelect={vi.fn()} onOpenChange={vi.fn()} />);
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "issue" } });
+      await act(async () => { vi.advanceTimersByTime(350); });
+      expect(mocks.searchIssues).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
