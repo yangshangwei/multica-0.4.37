@@ -1,0 +1,19 @@
+--- a/rimraf.js
++++ b/rimraf.js
+@@ -3,7 +3,15 @@
+ const fs = require("fs")
+ let glob = undefined
+ try {
+-  glob = require("glob")
++  const globApi = require("glob")
++  glob = Object.assign(function (pattern, options, callback) {
++    globApi.glob(pattern, options).then(function (matches) {
++      callback(null, matches)
++    }, callback)
++  }, {
++    sync: globApi.globSync,
++    hasMagic: function (pattern) { return globApi.hasMagic(pattern, { magicalBraces: true }) }
++  })
+ } catch (_err) {
+   // treat glob as optional.
+ }

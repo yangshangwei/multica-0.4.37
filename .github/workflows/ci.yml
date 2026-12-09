@@ -53,6 +53,7 @@ jobs:
               - '.npmrc'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'patches/**'
               - 'turbo.json'
               - 'knip.jsonc'
               - '.github/workflows/ci.yml'
@@ -70,6 +71,7 @@ jobs:
               - 'scripts/dev-env.test.sh'
               - 'scripts/desktop-updates.sh'
               - 'scripts/desktop-updates.test.mjs'
+              - 'scripts/dependency-security-compat.test.mjs'
               - 'docker-compose.desktop-updates.yml'
               - 'deploy/desktop-updates/**'
               - 'scripts/selfhost-wait.sh'
@@ -288,7 +290,7 @@ jobs:
 
       - name: Test desktop download operations
         if: ${{ needs.changes.outputs.frontend == 'true' }}
-        run: node --test scripts/desktop-updates.test.mjs
+        run: node --test scripts/desktop-updates.test.mjs scripts/dependency-security-compat.test.mjs
 
       - name: Verify reserved-slugs.ts is up to date
         if: ${{ needs.changes.outputs.frontend == 'true' }}

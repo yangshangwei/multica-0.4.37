@@ -1,0 +1,19 @@
+--- a/rimraf.js
++++ b/rimraf.js
+@@ -4,7 +4,15 @@
+ var assert = require("assert")
+ var path = require("path")
+ var fs = require("fs")
+-var glob = require("glob")
++var globApi = require("glob")
++var glob = Object.assign(function (pattern, options, callback) {
++  globApi.glob(pattern, options).then(function (matches) {
++    callback(null, matches)
++  }, callback)
++}, {
++  sync: globApi.globSync,
++  hasMagic: function (pattern) { return globApi.hasMagic(pattern, { magicalBraces: true }) }
++})
+ var _0666 = parseInt('666', 8)
+ 
+ var defaultGlobOpts = {
