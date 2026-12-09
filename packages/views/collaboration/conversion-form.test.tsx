@@ -200,6 +200,33 @@ it("preserves edited acceptance values after a transient options failure and ret
   expect(screen.getByLabelText("Start date")).toHaveValue("2026-12-05");
 });
 
+it("shows project icons beside names in the acceptance field and its options", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000077";
+  const project = { id: projectId, name: "Icon project", icon: "icon:rocket" };
+  const triageOptions = { ...options, admission_status: "pending", mode: "accept_and_convert", acceptance_context: {
+    settings: { supported: true, enabled: true, acceptance_status: "todo", require_priority: false, responsibility_mode: "anyone", responsibility_member_id: null, revision: 1 },
+    fields: { default_status: "todo", statuses: [{ key: "todo", name: "Todo", category: "todo" }], labels: [], properties: [],
+      source_options: { projects: [project], parents: [], parents_truncated: false, iterations: [], iterations_enabled: false } },
+    defaults: { status: "todo", priority: "none", project_id: projectId, label_ids: [], start_date: null, due_date: null, current_iteration_id: null },
+  } };
+  const base = backend();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.endsWith("/options") ? json(triageOptions) : base(url, init)));
+  const user = userEvent.setup(); mount();
+  const field = await screen.findByRole("combobox", { name: "Project" });
+  expect(field).toHaveTextContent("Icon project");
+  expect(field.querySelector("svg.lucide-rocket")).not.toBeNull();
+  await user.click(field);
+  const projectOption = await screen.findByRole("option", { name: "Icon project" });
+  expect(projectOption.querySelector("svg.lucide-rocket")).not.toBeNull();
+  const noneOption = screen.getAllByRole("option", { name: "None" })
+    .find(option => option.querySelector("svg.lucide-folder-kanban"));
+  if (!noneOption) throw new Error("Project None option with its icon was not rendered");
+  expect(noneOption.querySelector("svg.lucide-folder-kanban")).not.toBeNull();
+  await user.click(noneOption);
+  expect(field).toHaveTextContent("None");
+  expect(field.querySelector("svg.lucide-folder-kanban")).not.toBeNull();
+});
+
 it("explains an active execution blocker without exposing dispatch controls", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => json({ ...options, eligible: false, blockers: ["conversion_execution_pending"],
     snapshot_token: null, snapshot_expires_at: null, material_totals: null })));

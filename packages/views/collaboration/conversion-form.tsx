@@ -7,7 +7,7 @@ import {
   readConversionFile, isCollaborationScopeCurrent, conversionContentAccessDenied, type CollaborationScope, type CollaborationRecipientAccount,
   type ConversionAcceptanceValues, type ConversionOptions, type ConversionRequest, type ConversionResult, type ConversionSection,
 } from "@multica/core/collaboration";
-import { ChevronDown, FileText, GitBranch, LockKeyhole, MessageSquare, Paperclip } from "lucide-react";
+import { ChevronDown, FileText, FolderKanban, GitBranch, LockKeyhole, MessageSquare, Paperclip } from "lucide-react";
 import { ApiError } from "@multica/core/api";
 import { accountPath } from "@multica/core/paths";
 import { PRIORITY_CONFIG, PRIORITY_DISPLAY_ORDER } from "@multica/core/issues/config";
@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useT } from "../i18n";
 import { useNavigation } from "../navigation";
 import { PriorityIcon } from "../issues/components/priority-icon";
+import { ProjectIcon } from "../projects/components/project-icon";
 import { CollaborationAccountPicker } from "./account-picker";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationIterationInput, CollaborationLabelInput, collaborationSelectClass } from "./field-inputs";
@@ -228,7 +229,15 @@ function AcceptanceFields({ options, value, onChange, active, disabled, rejected
     </span>,
   }));
   const [priorityOpen, setPriorityOpen] = useState(false);
-  useEffect(() => { if (!active || disabled) setPriorityOpen(false); }, [active, disabled]);
+  const [projectOpen, setProjectOpen] = useState(false);
+  useEffect(() => { if (!active || disabled) { setPriorityOpen(false); setProjectOpen(false); } }, [active, disabled]);
+  const projectItems = [
+    { value: "", label: <><FolderKanban className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{t(($) => $.conversion.none)}</span></> },
+    ...context.fields.source_options.projects.map(project => ({
+      value: project.id,
+      label: <><ProjectIcon project={{ icon: project.icon ?? null }} size="sm" /><span className="truncate">{project.name}</span></>,
+    })),
+  ];
   const dateInvalid = Boolean(value.start_date && value.due_date && value.start_date > value.due_date);
   const priorityMissing = context.settings.require_priority && value.priority === "none";
   const optionalRejected = rejectedFields.some(field => ["acceptance_fields.start_date", "acceptance_fields.due_date", "acceptance_fields.label_ids"].includes(field));
@@ -251,7 +260,21 @@ function AcceptanceFields({ options, value, onChange, active, disabled, rejected
           </SelectContent>
         </Select>
       </div>
-      <label htmlFor={`${id}-project`} className="min-w-0 space-y-2"><span className="text-caption">{t(($) => $.conversion.project)}</span><select id={`${id}-project`} className={collaborationSelectClass} value={value.project_id ?? ""} onChange={e => onChange({ ...value, project_id: e.target.value || null })}><option value="">{t(($) => $.conversion.none)}</option>{context.fields.source_options.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+      <div className="min-w-0 space-y-2">
+        <label htmlFor={`${id}-project`} className="text-caption">{t(($) => $.conversion.project)}</label>
+        <Select items={projectItems} value={value.project_id ?? ""} disabled={disabled}
+          open={active && !disabled && projectOpen} onOpenChange={setProjectOpen}
+          onValueChange={projectId => { if (projectId !== null && active && !disabled) onChange({ ...value, project_id: projectId || null }); }}>
+          <SelectTrigger id={`${id}-project`} className="min-h-11 w-full min-w-0 rounded-md bg-background px-2 sm:px-3">
+            <SelectValue className="min-w-0">
+              {projectItems.find(item => item.value === (value.project_id ?? ""))?.label}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false}>
+            {projectItems.map(item => <SelectItem key={item.value || "none"} value={item.value} className="pointer-coarse:min-h-11">{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       <CollaborationIterationInput options={context.fields.source_options} selectedId={value.current_iteration_id} disabled={disabled} allowClearWhenDisabled onChange={selected => { const period = context.fields.source_options.iterations.find(item => item.id === selected); const { expected_iteration_revision: _revision, ...rest } = value; onChange({ ...rest, current_iteration_id: selected, ...(period ? { expected_iteration_revision: period.revision } : {}) }); }} />
     </div>
     {priorityMissing && <p id={`${id}-priority-error`} role="alert" className="text-caption text-destructive">{t(($) => $.conversion.priorityRequired)}</p>}

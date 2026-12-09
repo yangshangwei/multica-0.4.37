@@ -19,6 +19,17 @@ it("preserves minimal source references and rejects a malformed source catalog",
   expect(parseCollaborationFieldOptions({ ...options, source_options: { projects: [], parents: [], iterations: [], iterations_enabled: true } })).toBeNull();
 });
 
+it("retains optional project icons while accepting source catalogs from older servers", () => {
+  const project = { id: issue.id, name: "Icon project", icon: "icon:rocket" };
+  const optionsWithProject = { ...options, source_options: {
+    projects: [project], parents: [], parents_truncated: false, iterations: [], iterations_enabled: true,
+  } };
+  expect(parseCollaborationFieldOptions(optionsWithProject)?.source_options?.projects).toEqual([project]);
+  expect(parseCollaborationFieldOptions({ ...optionsWithProject, source_options: {
+    ...optionsWithProject.source_options, projects: [{ id: issue.id, name: "Icon project" }],
+  } })?.source_options?.projects).toEqual([{ id: issue.id, name: "Icon project" }]);
+});
+
 it("preserves missing older-server fields as unknown and explicit empty fields as empty", () => {
   const older = parseCollaborationIssue(issue);
   expect(older).not.toHaveProperty("labels");

@@ -20,6 +20,12 @@ type CollaborationSourceReference struct {
 	Identifier string `json:"identifier,omitempty"`
 }
 
+type CollaborationProjectReference struct {
+	ID   string  `json:"id"`
+	Name string  `json:"name"`
+	Icon *string `json:"icon,omitempty"`
+}
+
 type CollaborationIterationReference struct {
 	CollaborationSourceReference
 	Revision int64  `json:"revision,string"`
@@ -27,7 +33,7 @@ type CollaborationIterationReference struct {
 }
 
 type CollaborationSourceOptions struct {
-	Projects          []CollaborationSourceReference    `json:"projects"`
+	Projects          []CollaborationProjectReference   `json:"projects"`
 	Parents           []CollaborationSourceReference    `json:"parents"`
 	ParentsTruncated  bool                              `json:"parents_truncated"`
 	Iterations        []CollaborationIterationReference `json:"iterations"`
@@ -44,13 +50,17 @@ type CollaborationSourceStructure struct {
 
 // Call only from a snapshot that has proved current source editing authority.
 func collaborationSourceOptions(ctx context.Context, q *db.Queries, workspace, excluded pgtype.UUID, search string) (*CollaborationSourceOptions, error) {
-	out := &CollaborationSourceOptions{Projects: []CollaborationSourceReference{}, Parents: []CollaborationSourceReference{}, Iterations: []CollaborationIterationReference{}, IterationsEnabled: true}
+	out := &CollaborationSourceOptions{Projects: []CollaborationProjectReference{}, Parents: []CollaborationSourceReference{}, Iterations: []CollaborationIterationReference{}, IterationsEnabled: true}
 	projects, err := q.ListProjects(ctx, db.ListProjectsParams{WorkspaceID: workspace})
 	if err != nil {
 		return nil, err
 	}
 	for _, project := range projects {
-		out.Projects = append(out.Projects, CollaborationSourceReference{ID: util.UUIDToString(project.ID), Name: project.Title})
+		var icon *string
+		if project.Icon.Valid {
+			icon = &project.Icon.String
+		}
+		out.Projects = append(out.Projects, CollaborationProjectReference{ID: util.UUIDToString(project.ID), Name: project.Title, Icon: icon})
 	}
 	ws, err := q.GetWorkspace(ctx, workspace)
 	if err != nil {
