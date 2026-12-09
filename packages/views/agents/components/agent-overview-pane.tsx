@@ -358,7 +358,7 @@ export function AgentOverviewPane({
           variant="line"
           activateOnFocus={false}
           aria-label={t(($) => $.tabs.page_navigation_aria)}
-          className="mx-auto flex w-full max-w-[1440px] justify-start gap-6 p-0 data-[orientation=horizontal]:h-auto"
+          className="flex w-full justify-start gap-6 p-0 data-[orientation=horizontal]:h-auto"
         >
           {TOP_TABS.map((tab) => (
             <TabsTrigger
@@ -387,7 +387,7 @@ export function AgentOverviewPane({
         >
           {activeSection === section.id && <>
             {effectiveView === "overview" && (
-              <div className="mx-auto max-w-[1440px] p-4 sm:p-6">
+              <div className="p-4 sm:p-6">
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <ActivityTab agent={agent} showPerformance={false} />
                   <AgentOverviewSummary

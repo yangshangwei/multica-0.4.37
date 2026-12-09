@@ -501,7 +501,7 @@ function DetailHeader({
 
   return (
     <header className="shrink-0 border-b bg-background px-4 pb-5 pt-3 sm:px-6">
-      <div className="mx-auto max-w-[1440px]">
+      <div className="w-full">
         <div className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
           <AppLink
             href={backHref}
