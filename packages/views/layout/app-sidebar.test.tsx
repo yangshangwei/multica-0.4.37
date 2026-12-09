@@ -580,11 +580,11 @@ describe("common icon navigation", () => {
     const view = renderWithI18n(<AppSidebar />);
     const notification = screen.getByRole("link", { name: "Inbox" });
     expect(notification).toHaveAttribute("href", "/account?view=inbox&workspace=10000000-0000-4000-8000-000000000001");
-    expect(within(notification).getByLabelText("Unread messages")).toBeInTheDocument();
+    expect(within(notification).getByLabelText("3 unread messages")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "AI Chat" })).toHaveAccessibleDescription("Acme · 2 unread messages");
     notificationUnread.current = undefined;
     view.rerender(<AppSidebar />);
-    expect(within(notification).queryByLabelText("Unread messages")).not.toBeInTheDocument();
+    expect(within(notification).queryByLabelText(/unread message/)).not.toBeInTheDocument();
   });
 
   it("marks More when a secondary destination is current", () => {
@@ -856,7 +856,9 @@ it("keeps unread feedback on one inbox link outside collaboration disclosure", (
   notificationUnread.current = 3;
   renderWithI18n(<AppSidebar />);
   const inbox = screen.getByRole("link", { name: "Inbox" });
-  expect(within(inbox).getByLabelText("Unread messages")).toBeInTheDocument();
+  const badge = inbox.querySelector("number-flow-react");
+  expect(within(inbox).getByLabelText("3 unread messages")).toBeInTheDocument();
+  expect(badge?.querySelector("span")?.textContent).toBe("3");
   expect(screen.queryByRole("link", { name: "Collaboration notifications" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Expand collaboration navigation" })).toHaveAttribute("aria-expanded", "false");
 });
@@ -907,13 +909,13 @@ it("reveals collaboration on account routes and resets manual collapse on a new 
 
 it("keeps unread feedback live without displaying unknown or zero as unread", () => {
   const view = renderWithI18n(<AppSidebar />);
-  expect(screen.queryByLabelText("Unread messages")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/unread message/)).not.toBeInTheDocument();
   notificationUnread.current = 3;
   view.rerender(<AppSidebar />);
-  expect(screen.getByLabelText("Unread messages")).toBeInTheDocument();
+  expect(screen.getByLabelText("3 unread messages")).toBeInTheDocument();
   notificationUnread.current = 0;
   view.rerender(<AppSidebar />);
-  expect(screen.queryByLabelText("Unread messages")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/unread message/)).not.toBeInTheDocument();
 });
 
 it("offers one fresh inbox link independently of collaboration disclosure", async () => {
@@ -926,7 +928,7 @@ it("offers one fresh inbox link independently of collaboration disclosure", asyn
   expect(screen.queryByRole("link", { name: "Collaboration notifications" })).not.toBeInTheDocument();
   notificationUnread.current = 3;
   view.rerender(<AppSidebar />);
-  expect(within(link).getByLabelText("Unread messages")).toBeInTheDocument();
+  expect(within(link).getByLabelText("3 unread messages")).toBeInTheDocument();
 });
 
 it("selects Inbox for an archived collaboration message without selecting workbench lists", () => {
@@ -941,7 +943,7 @@ it("selects Inbox for an archived collaboration message without selecting workbe
   if (expand) fireEvent.click(expand);
   expect(container.querySelector('[data-href="/account?view=current"]')).not.toHaveAttribute("data-active");
   expect(container.querySelector('[data-href="/account?view=participating"]')).not.toHaveAttribute("data-active");
-  expect(within(link).getByLabelText("Unread messages")).toBeInTheDocument();
+  expect(within(link).getByLabelText("3 unread messages")).toBeInTheDocument();
 });
 
 it.each(["workspace", "account"])("places collaboration between AI Team and Resources & connections in %s scope", (scope) => {
@@ -1263,7 +1265,7 @@ describe("workspace-switcher unread dot", () => {
   });
 });
 
-describe("workspace-switcher dropdown per-workspace dot", () => {
+describe("workspace-switcher dropdown per-workspace unread count", () => {
   beforeEach(() => {
     summary.current = [];
     // Active workspace is 10000000-0000-4000-8000-000000000001 (see useCurrentWorkspace mock); "Other" is 10000000-0000-4000-8000-000000000002.
@@ -1273,30 +1275,39 @@ describe("workspace-switcher dropdown per-workspace dot", () => {
     ];
   });
 
-  // Row dots are brand dots WITHOUT the aggregate avatar dot's `ring-sidebar`.
-  const rowDots = (container: HTMLElement) =>
-    container.querySelectorAll("span.bg-brand:not(.ring-sidebar)");
+  const rowBadge = (name: string) =>
+    screen.getByText(name).nextElementSibling?.matches("number-flow-react")
+      ? (screen.getByText(name).nextElementSibling as HTMLElement & { animated?: boolean })
+      : null;
 
-  it("dots the specific other workspace that has unread", () => {
+  it("shows the unread count for the specific other workspace that has unread", () => {
     summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 3 }];
-    const { container } = render(<AppSidebar />);
-    // Exactly one row dot, sitting right after the "Other WS" name; the active
-    // row shows the check, not a dot.
-    expect(rowDots(container)).toHaveLength(1);
-    expect(screen.getByText("Other WS").nextElementSibling?.className).toContain("bg-brand");
-    expect(screen.getByText("Active WS").nextElementSibling?.className ?? "").not.toContain("bg-brand");
+    render(<AppSidebar />);
+    const otherBadge = rowBadge("Other WS");
+    expect(otherBadge).not.toBeNull();
+    expect(otherBadge?.querySelector("span")?.textContent).toBe("3");
+    expect(otherBadge?.animated).toBe(false);
+    expect(rowBadge("Active WS")).toBeNull();
   });
 
-  it("does not dot a workspace whose unread count is zero", () => {
+  it("caps other-workspace unread counts at 99+", () => {
+    summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 120 }];
+    render(<AppSidebar />);
+    const otherBadge = rowBadge("Other WS");
+    expect(otherBadge?.querySelector("span")?.textContent).toBe("99+");
+    expect(otherBadge?.getAttribute("aria-label")).toBe("120");
+  });
+
+  it("does not show an unread count for a workspace whose unread count is zero", () => {
     summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000002", count: 0 }];
-    const { container } = render(<AppSidebar />);
-    expect(rowDots(container)).toHaveLength(0);
+    render(<AppSidebar />);
+    expect(rowBadge("Other WS")).toBeNull();
   });
 
-  it("never dots the active workspace even when it has unread", () => {
+  it("never shows an unread count on the active workspace row even when it has unread", () => {
     summary.current = [{ workspace_id: "10000000-0000-4000-8000-000000000001", count: 5 }];
-    const { container } = render(<AppSidebar />);
-    expect(rowDots(container)).toHaveLength(0);
+    render(<AppSidebar />);
+    expect(rowBadge("Active WS")).toBeNull();
   });
 });
 
@@ -1318,13 +1329,16 @@ describe("start-work navigation — AI Chat", () => {
 
   it("keeps persistent Inbox and Chat counters static", () => {
     inboxItems.current = [{ id: "inbox-1", read: false }];
+    notificationUnread.current = 2;
     chatSessions.current = [{ id: "chat-1", unread_count: 2 }];
     const { container } = render(<AppSidebar />);
     const inbox = screen.getByRole("link", { name: "Inbox" });
+    const inboxBadge = inbox.querySelector("number-flow-react") as (HTMLElement & { animated?: boolean }) | null;
     const currentChatBadge = chatBadge(container) as (HTMLElement & { animated?: boolean }) | null;
 
-    expect(within(inbox).getByLabelText("Unread messages")).toBeInTheDocument();
-    expect(inbox.querySelector("number-flow-react")).toBeNull();
+    expect(inboxBadge).not.toBeNull();
+    expect(inboxBadge?.querySelector("span")?.textContent).toBe("3");
+    expect(inboxBadge?.animated).toBe(false);
     expect(currentChatBadge?.animated).toBe(false);
   });
 

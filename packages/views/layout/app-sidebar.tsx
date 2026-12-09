@@ -73,7 +73,7 @@ import {
 import { useCurrentWorkspace, useWorkspacePaths, paths, accountPath, inboxPath, parseAccountPath } from "@multica/core/paths";
 import { workspaceListOptions, myInvitationListOptions, workspaceKeys } from "@multica/core/workspace/queries";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { inboxUnreadSummaryOptions, hasOtherWorkspaceUnread, unreadWorkspaceIds } from "@multica/core/inbox/queries";
+import { inboxUnreadSummaryOptions, hasOtherWorkspaceUnread } from "@multica/core/inbox/queries";
 import { inboxEntryOptions } from "@multica/core/inbox";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { countUnreadChatMessages } from "@multica/core/chat/unread";
@@ -778,17 +778,31 @@ function UnifiedInboxNavigation({ workspace, workspaceActive }: { workspace: Wor
   const workspaceId = destination?.view === "inbox" && destination.workspaceId ? destination.workspaceId
     : destination?.view === "inbox" ? rememberedWorkspace ?? workspace?.id ?? null : workspace?.id ?? null;
   const entry = useQuery({ ...inboxEntryOptions(client, scope, workspaceId), enabled: scope.userId !== "" });
-  const unread = !entry.isError && entry.data && (entry.data.workspace.unread_count > 0 || entry.data.collaboration.unread_count > 0);
+  const unreadCount = !entry.isError && entry.data
+    ? entry.data.workspace.unread_count + entry.data.collaboration.unread_count
+    : 0;
+  const unreadLabel = unreadCount > 0 ? t(($) => $.unified.unread_count, { count: unreadCount }) : undefined;
   const { state, isCompact } = useSidebar();
   const collapsed = state === "collapsed" && !isCompact;
   const selected = destination?.view === "inbox";
   return <SidebarGroup className={collapsed ? "items-center px-0" : undefined}>
     {workspaceActive && <WorkspaceNotificationRealtime scope={scope} />}
     <SidebarMenu><SidebarMenuItem><SidebarMenuButton render={<AppLink href={inboxPath({ workspaceId })} />}
-      isActive={selected} aria-current={selected ? "page" : undefined} aria-label={t(($) => $.page.title)} tooltip={collapsed ? t(($) => $.page.title) : undefined}
+      isActive={selected} aria-current={selected ? "page" : undefined} aria-label={t(($) => $.page.title)}
+      aria-description={unreadLabel}
+      tooltip={collapsed ? (unreadLabel ? `${t(($) => $.page.title)} · ${unreadLabel}` : t(($) => $.page.title)) : undefined}
       className="relative text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent">
       <Inbox aria-hidden />{!collapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.page.title)}</span>}
-      {unread && <span aria-label={t(($) => $.unified.has_unread)} className={cn("size-2 shrink-0 rounded-full bg-brand", collapsed ? "absolute right-1 top-1" : "ml-auto")} />}
+      {unreadCount > 0 && (
+        <span className={collapsed ? "absolute right-0 top-0 rounded bg-sidebar px-0.5 text-micro" : "ml-auto shrink-0"}>
+          <CappedNumberFlow
+            value={unreadCount}
+            animated={false}
+            aria-label={unreadLabel}
+            className={collapsed ? "text-micro" : "text-caption"}
+          />
+        </span>
+      )}
     </SidebarMenuButton></SidebarMenuItem></SidebarMenu>
   </SidebarGroup>;
 }
@@ -865,13 +879,13 @@ interface WorkspacePickerProps {
   creationDisabled: boolean;
   selectWorkspace(slug: string): void;
   otherUnread?: boolean;
-  unreadIds?: ReadonlySet<string>;
+  unreadCounts?: ReadonlyMap<string, number>;
 }
 
 /** The picker observes unread summaries only inside the current workspace route. */
 function ActiveWorkspacePicker(props: WorkspacePickerProps & { workspace: Workspace }) {
   const wsId = props.workspace.id;
-  // Cross-workspace unread summary backs the workspace-switcher dot. One
+  // Cross-workspace unread summary backs the workspace-switcher dot and dropdown counts. One
   // shared cache entry across workspaces; gated on an active workspace since
   // the endpoint resolves through the workspace-member middleware.
   const { data: unreadSummary = EMPTY_INBOX_SUMMARY } = useQuery({
@@ -882,13 +896,17 @@ function ActiveWorkspacePicker(props: WorkspacePickerProps & { workspace: Worksp
     () => hasOtherWorkspaceUnread(unreadSummary, wsId),
     [unreadSummary, wsId],
   );
-  // Which workspaces have unread, so the switcher dropdown can point at the
-  // specific one(s) rather than just the aggregate avatar dot.
-  const unreadWsIds = React.useMemo(() => unreadWorkspaceIds(unreadSummary), [unreadSummary]);
-  return <WorkspacePicker {...props} otherUnread={otherWorkspaceUnread} unreadIds={unreadWsIds} />;
+  const unreadCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of unreadSummary) {
+      if (item.count > 0) counts.set(item.workspace_id, item.count);
+    }
+    return counts;
+  }, [unreadSummary]);
+  return <WorkspacePicker {...props} otherUnread={otherWorkspaceUnread} unreadCounts={unreadCounts} />;
 }
 
-function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled, selectWorkspace, otherUnread = false, unreadIds }: WorkspacePickerProps) {
+function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled, selectWorkspace, otherUnread = false, unreadCounts }: WorkspacePickerProps) {
   const { t } = useT("layout");
   const { push } = useNavigation();
   const client = useQueryClient();
@@ -915,10 +933,13 @@ function WorkspacePicker({ workspace, workspaces, invitations, creationDisabled,
       </SidebarMenuButton>} />
         <DropdownMenuContent align="start" side={iconCollapsed ? "right" : "bottom"} className="min-w-56 max-w-[calc(100vw-2rem)] max-lg:[&_[role=menuitem]]:min-h-11 [@media(any-pointer:coarse)]:[&_[role=menuitem]]:min-h-11">
           <DropdownMenuGroup><DropdownMenuLabel>{t(($) => $.sidebar.workspaces_label)}</DropdownMenuLabel>
-            {workspaces.map((entry) => <DropdownMenuItem key={entry.id} onClick={() => selectWorkspace(entry.slug)}>
-              <WorkspaceAvatar name={entry.name} avatarUrl={entry.avatar_url} size="sm" /><span className="min-w-0 flex-1 truncate">{entry.name}</span>
-              {entry.id === workspace?.id ? <Check aria-hidden className="size-3.5" /> : unreadIds?.has(entry.id) && <span className="size-2 rounded-full bg-brand" />}
-            </DropdownMenuItem>)}
+            {workspaces.map((entry) => {
+              const unreadCount = unreadCounts?.get(entry.id) ?? 0;
+              return <DropdownMenuItem key={entry.id} onClick={() => selectWorkspace(entry.slug)}>
+                <WorkspaceAvatar name={entry.name} avatarUrl={entry.avatar_url} size="sm" /><span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                {entry.id === workspace?.id ? <Check aria-hidden className="size-3.5" /> : unreadCount > 0 && <CappedNumberFlow value={unreadCount} animated={false} className="text-caption text-muted-foreground" />}
+              </DropdownMenuItem>;
+            })}
             {!creationDisabled && <DropdownMenuItem onClick={() => push(paths.newWorkspace())}><Plus aria-hidden />{t(($) => $.sidebar.create_workspace)}</DropdownMenuItem>}
           </DropdownMenuGroup>
           {invitations.length > 0 && <><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>{t(($) => $.sidebar.pending_invitations_label)}</DropdownMenuLabel>

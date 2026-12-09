@@ -14,10 +14,10 @@ import { renderWithI18n } from "../test/i18n";
 import { UnifiedInboxPage } from "./unified-inbox-page";
 
 // Core entry.test.ts owns the decision matrix. This suite owns navigation races and panel admission.
-const f = vi.hoisted(() => ({ entry: vi.fn(), list: vi.fn(), anchor: vi.fn(), window: vi.fn(), panelCommit: vi.fn(), ready: true, unavailable: false }));
+const f = vi.hoisted(() => ({ entry: vi.fn(), list: vi.fn(), summary: vi.fn(), anchor: vi.fn(), window: vi.fn(), panelCommit: vi.fn(), ready: true, unavailable: false, workspaces: [{ id: "00000000-0000-4000-8000-000000000002", slug: "space", name: "Space" }] }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ws = { id: id(2), slug: "space", name: "Space" };
-vi.mock("@multica/core/workspace", () => ({ useWorkspaceList: () => ({ ready: f.ready, unavailable: f.unavailable, workspaces: f.ready ? [{ id: "00000000-0000-4000-8000-000000000002", slug: "space", name: "Space" }] : [], refetch: vi.fn() }) }));
+vi.mock("@multica/core/workspace", () => ({ useWorkspaceList: () => ({ ready: f.ready, unavailable: f.unavailable, workspaces: f.ready ? f.workspaces : [], refetch: vi.fn() }) }));
 vi.mock("@multica/core/collaboration", () => ({
   useCollaborationScope: () => ({ apiScope: "api", server: "server", userId: "00000000-0000-4000-8000-000000000001" }),
   collaborationNotificationsOptions: (_client: unknown, _scope: unknown, _view: unknown, position?: string) => ({ queryKey: position ? ["window", position] : ["notifications"], initialPageParam: undefined, queryFn: position ? f.window : async () => ({ items: [], unread_count: 0 }), getNextPageParam: () => undefined, staleTime: 0 }),
@@ -27,6 +27,7 @@ vi.mock("@multica/core/collaboration", () => ({
 vi.mock("@multica/core/inbox", async (original) => ({ ...await original<typeof import("@multica/core/inbox")>(),
   inboxEntryOptions: () => ({ queryKey: ["entry"], queryFn: f.entry, retry: false, staleTime: 0 }),
   inboxListOptions: () => ({ queryKey: ["list"], queryFn: f.list, retry: false }),
+  inboxUnreadSummaryOptions: () => ({ queryKey: ["summary"], queryFn: f.summary, retry: false, staleTime: 0 }),
   useWorkspaceInboxRealtime: vi.fn(),
 }));
 vi.mock("@multica/core/realtime", () => ({ useCollaborationRealtime: vi.fn() }));
@@ -38,8 +39,10 @@ vi.mock("./components/inbox-page", () => ({ InboxPage: () => <div>Workspace pane
 const clients: QueryClient[] = [];
 beforeEach(() => {
   f.ready = true; f.unavailable = false;
+  f.workspaces = [ws];
   useScopeHistoryStore.setState({ inboxOwner: null, inboxPaths: {}, recentInboxPath: null, inboxWorkspaceId: null, workspacePath: null });
   f.entry.mockResolvedValue(snapshot()); f.list.mockResolvedValue([snapshot().workspace.oldest_unread!.item]);
+  f.summary.mockResolvedValue([]);
   f.anchor.mockResolvedValue(collaborationWindow()); f.window.mockResolvedValue(collaborationWindow());
 });
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); vi.clearAllMocks(); });
@@ -298,4 +301,20 @@ it("restores history without comparing unread messages", async () => {
   const view = mount(inboxPath({ workspaceId: ws.id }), { isHistoryTraversal: true });
   await waitFor(() => expect(view.replace).toHaveBeenCalledWith(inboxPath({ source: "workspace", workspaceId: ws.id, inboxFilter: "all" })));
   expect(view.replace).toHaveBeenCalledTimes(1);
+});
+it("displays unread counts in the workspace selector options", async () => {
+  const secondWs = { id: id(10), slug: "second", name: "Second" };
+  const thirdWs = { id: id(11), slug: "third", name: "Third" };
+  f.workspaces = [ws, secondWs, thirdWs];
+  f.summary.mockResolvedValue([
+    { workspace_id: ws.id, count: 1 },
+    { workspace_id: secondWs.id, count: 120 },
+    { workspace_id: thirdWs.id, count: 0 },
+  ]);
+  mount(inboxPath({ source: "workspace", workspaceId: ws.id, inboxFilter: "all" }));
+  const picker = await screen.findByRole("combobox");
+  await waitFor(() => {
+    const labels = Array.from(picker.querySelectorAll("option")).map((option) => option.textContent);
+    expect(labels).toEqual(["Choose workspace", "Space · 1", "Second · 99+", "Third"]);
+  });
 });

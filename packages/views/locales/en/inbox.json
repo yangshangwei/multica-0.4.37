@@ -228,6 +228,7 @@
     "invalid": "This inbox link is invalid. Open the inbox to continue.",
     "open": "Open inbox",
     "processed": "This message is no longer in the current list.",
-    "has_unread": "Unread messages"
+    "unread_count_one": "{{count}} unread message",
+    "unread_count_other": "{{count}} unread messages"
   }
 }

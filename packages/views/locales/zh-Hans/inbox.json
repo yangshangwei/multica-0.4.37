@@ -224,6 +224,6 @@
     "invalid": "此收件箱链接无效，请重新进入收件箱。",
     "open": "打开收件箱",
     "processed": "此消息已不在当前列表中。",
-    "has_unread": "有未读消息"
+    "unread_count_other": "{{count}} 条未读消息"
   }
 }

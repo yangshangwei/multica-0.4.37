@@ -234,7 +234,13 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
         {selectedSource === "collaboration" ? <p>{t(($) => $.unified.scope)}</p> : directory.workspaces.length > 0 && (directory.workspaces.length > 1 || invalidWorkspace || workspaceDenied
           ? <select aria-label={t(($) => $.unified.choose_workspace)} value={invalidWorkspace || workspaceDenied ? "" : workspaceId ?? ""} className="min-h-8 max-w-full rounded-md border border-input bg-background px-2 text-foreground" onChange={(event) => {
             cancel(); const ws = event.target.value; navigation.push(memory[`workspace:${ws}`] ?? inboxPath({ source: "workspace", workspaceId: ws, inboxFilter: "all" }));
-          }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{summaries.data?.some((summary) => summary.workspace_id === item.id && summary.count > 0) ? " · ●" : ""}</option>)}</select> : workspace && <p className="truncate">{workspace.name}</p>)}
+          }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => {
+            const count = item.id === workspaceId && workspaceCount !== undefined
+              ? workspaceCount
+              : (summaries.data?.find((summary) => summary.workspace_id === item.id)?.count ?? 0);
+            const suffix = count > 0 ? ` · ${count > 99 ? "99+" : count}` : "";
+            return <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{suffix}</option>;
+          })}</select> : workspace && <p className="truncate">{workspace.name}</p>)}
         {workspaceError && <p role="status">{t(($) => $.unified[workspaceError])}</p>}
         {directory.unavailable && <Button variant="link" size="sm" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
       </div>
