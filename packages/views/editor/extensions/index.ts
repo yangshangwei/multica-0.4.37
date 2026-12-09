@@ -58,6 +58,7 @@ import { FileCardExtension } from "./file-card";
 import { ImageView } from "./image-view";
 import { BlockMathExtension, InlineMathExtension } from "./math";
 import { HighlightExtension } from "./highlight";
+import { SelectionReferenceExtension } from "./selection-reference";
 import { codeLowlight } from "../syntax-highlight";
 
 const LinkExtension = Link.extend({ inclusive: false }).configure({
@@ -198,6 +199,7 @@ export function createEditorExtensions(
   const { placeholder: placeholderText } = options;
 
   return [
+    SelectionReferenceExtension,
     StarterKit.configure({
       // Every level Markdown can express. The Markdown parser keeps the source
       // depth of `#`…`######`, but Heading.renderHTML falls back to `levels[0]`

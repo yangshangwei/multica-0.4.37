@@ -43,6 +43,8 @@ export interface Comment {
   // Per-target result of every explicit @agent / @squad mention in this comment
   // (MUL-4525 §2). Present only on create/edit responses; older servers omit it.
   trigger_outcomes?: CommentTriggerOutcome[];
+  /** Original keyed submission receipt; recorded does not mean execution completed. */
+  delegation_receipt?: CommentDelegationReceipt;
 }
 
 // The domain result of one explicitly-mentioned trigger target. Success-shaped
@@ -52,13 +54,26 @@ export type CommentTriggerStatus =
   | "queued"
   | "coalesced"
   | "deferred"
-  | "blocked";
+  | "blocked"
+  | "unknown";
 
 export interface CommentTriggerOutcome {
   target_type: string; // "agent" | "squad"
   target_id: string;
   status: CommentTriggerStatus | string;
   reason_code: string;
+  task_id?: string;
+  executing_agent_id?: string;
+  executing_squad_id?: string;
+  runtime_observation?: { status: string; observed_at: string };
+}
+
+export interface CommentDelegationReceipt {
+  key: string;
+  state: "unknown" | "recorded" | string;
+  comment_id: string;
+  /** Explicit targets only; an empty list says nothing about implicit routing. */
+  targets: CommentTriggerOutcome[];
 }
 
 export type CommentTriggerSource =

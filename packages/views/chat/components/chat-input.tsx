@@ -21,6 +21,11 @@ import { SubmitButton } from "@multica/ui/components/common/submit-button";
 import { ChatAddMenu } from "./chat-add-menu";
 import { CHAT_COLUMN, CHAT_GUTTER } from "./chat-column";
 import { useChatStore, DRAFT_NEW_SESSION } from "@multica/core/chat";
+import { useWorkspaceSlug } from "@multica/core/paths";
+import { getSelectionChatDraftStore, type ChatComposerDraftState } from "@multica/core/chat/selection-draft";
+import { selectionChatSessionOptions } from "@multica/core/chat/selection-queries";
+import { useQueryClient } from "@tanstack/react-query";
+import { hasSelectionReference, isSelectionScopeCurrent, serializeSelectionReference, selectionSourceAccessOptions, useSelectionActionStore } from "@multica/core/selection-actions";
 import { attachmentToDraftUpload, type DraftUpload } from "@multica/core/drafts";
 import { createLogger } from "@multica/core/logger";
 import { formatShortcut, useShortcut } from "@multica/core/shortcuts";
@@ -34,6 +39,11 @@ const logger = createLogger("chat.ui");
 const EMPTY_UPLOADS: DraftUpload[] = [];
 /** Editor identity for the chat composer — see the editorKey note below. */
 const CHAT_COMPOSER_EDITOR_KEY = "chat-composer";
+type ComposerDraftState = ChatComposerDraftState & { storageError?: boolean };
+interface ComposerDraftStore {
+  <T>(selector: (state: ComposerDraftState) => T): T;
+  getState: () => ComposerDraftState;
+}
 
 function attachmentReferenceUrls(attachment: Attachment): string[] {
   const withUploadFields = attachment as Attachment & {
@@ -179,10 +189,21 @@ export function ChatInput({
 }: ChatInputProps) {
   const { t } = useT("chat");
   const { t: tEditor } = useT("editor");
+  const { t: tSelection } = useT("selection-actions");
   const sendShortcut = useShortcut("send");
   const editorRef = useRef<ContentEditorRef>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
+  const selectionOperation = useSelectionActionStore((s) => s.operation);
+  const queryClient = useQueryClient();
+  // Pin the store for this mount, including its unmount debounce and upload callbacks.
+  const [selectionDraftStore] = useState(() => selectionOperation?.action === "ask" &&
+    selectionOperation.draftKey === draftKeyOverride
+    ? getSelectionChatDraftStore(selectionOperation.scope, selectionOperation.id) : null);
+  const [selectionDraftScope] = useState(() => selectionDraftStore ? selectionOperation!.scope : null);
+  const [selectionRegistryPrefix] = useState(() => selectionDraftStore && selectionOperation
+    ? `selection-chat:${JSON.stringify([selectionOperation.scope.server, selectionOperation.scope.viewerId, selectionOperation.scope.workspaceId])}` : "chat");
+  const useDraftStore: ComposerDraftStore = selectionDraftStore ?? useChatStore;
   // Two keys with deliberately different concerns:
   //
   // `draftKey` — zustand storage key. Scopes the in-progress draft per session
@@ -213,13 +234,14 @@ export function ChatInput({
   // their own composer.
   const draftKey = draftKeyOverride ?? activeSessionId ?? DRAFT_NEW_SESSION;
   // Select a primitive — empty-string fallback keeps referential stability.
-  const inputDraft = useChatStore((s) => s.inputDrafts[draftKey] ?? "");
-  const storeUploads = useChatStore(
+  const inputDraft = useDraftStore((s) => s.inputDrafts[draftKey] ?? "");
+  const selectionStorageError = useDraftStore((s) => "storageError" in s && s.storageError);
+  const storeUploads = useDraftStore(
     (s) => s.inputDraftAttachments[draftKey] ?? EMPTY_UPLOADS,
   );
-  const setInputDraft = useChatStore((s) => s.setInputDraft);
-  const setInputDraftAttachments = useChatStore((s) => s.setInputDraftAttachments);
-  const clearInputDraft = useChatStore((s) => s.clearInputDraft);
+  const setInputDraft = useDraftStore((s) => s.setInputDraft);
+  const setInputDraftAttachments = useDraftStore((s) => s.setInputDraftAttachments);
+  const clearInputDraft = useDraftStore((s) => s.clearInputDraft);
   const [isEmpty, setIsEmpty] = useState(!inputDraft.trim());
   // `isEmpty` tracks the LIVE editor, which the persisted draft lags by a
   // debounce, so the send affordance cannot be derived from `inputDraft` alone.
@@ -249,6 +271,21 @@ export function ChatInput({
   // write the editor drives must use the latter.
   const editorDraftKeyRef = useRef(draftKey);
 
+  // Parent layout cleanup runs while the editor handle is still readable.
+  // Capture its persistence owner before route teardown changes the global
+  // workspace mirror; logout cleanup invalidates the captured writer.
+  const workspaceSlug = useWorkspaceSlug();
+  const captureInputDraftWriter = useChatStore((s) => s.captureInputDraftWriter);
+  const writeClosingDraft = useMemo(() => selectionDraftStore
+    ? null : captureInputDraftWriter(workspaceSlug), [captureInputDraftWriter, selectionDraftStore, workspaceSlug]);
+  useLayoutEffect(() => () => {
+    if (!writeClosingDraft) return;
+    const pending = editorRef.current?.flushPendingUpdate();
+    if (pending !== null && pending !== undefined) {
+      writeClosingDraft(editorDraftKeyRef.current, pending);
+    }
+  }, [writeClosingDraft]);
+
   // Write a document into a draft slot: text, plus a prune of the attachments
   // its body no longer references (deleting an image's markdown drops the
   // staged upload with it). Shared by the live `onUpdate` and the draft-switch
@@ -259,8 +296,13 @@ export function ChatInput({
   const commitDraft = useCallback(
     (key: string, markdown: string) => {
       setInputDraft(key, markdown);
+      // Ask flushes its pending editor on close. A completed upload may still
+      // be waiting for its inline replacement or coordinator writeback then,
+      // so this snapshot cannot prove that the user deleted the attachment.
+      // Submit filters attachments against the live body; discard clears them.
+      if (selectionDraftStore) return;
       const uploads =
-        useChatStore.getState().inputDraftAttachments[key] ?? EMPTY_UPLOADS;
+        useDraftStore.getState().inputDraftAttachments[key] ?? EMPTY_UPLOADS;
       if (uploads.length === 0) return;
       // Prune only COMPLETED uploads the body no longer references — deleting
       // an image's markdown drops the staged upload with it. Placeholders
@@ -273,7 +315,7 @@ export function ChatInput({
         setInputDraftAttachments(key, referenced);
       }
     },
-    [setInputDraft, setInputDraftAttachments],
+    [setInputDraft, setInputDraftAttachments, useDraftStore, selectionDraftStore],
   );
   // Submit gate. `uploading` disables the SubmitButton the instant an upload
   // starts; `isBlocked()` is re-read inside handleSend for the paths that skip
@@ -293,16 +335,17 @@ export function ChatInput({
   // engine snapshots `resolveUploadTarget()` at pick time so an upload lands
   // in — and settles against — the draft the editor was HOLDING, even if the
   // user has since switched sessions.
+  const registryPrefix = selectionRegistryPrefix;
   const makeUploadBinding = useCallback((key: string): UploadDraftBinding => ({
-    registryKey: `chat:${key}`,
-    getUploads: () => useChatStore.getState().inputDraftAttachments[key] ?? EMPTY_UPLOADS,
-    addUpload: (u) => useChatStore.getState().addInputDraftUpload(key, u),
-    settleUpload: (id, att) => useChatStore.getState().settleInputDraftUpload(key, id, att),
-    failUpload: (id, err) => useChatStore.getState().failInputDraftUpload(key, id, err),
-    removeUpload: (id) => useChatStore.getState().removeInputDraftUpload(key, id),
-    getBody: () => useChatStore.getState().inputDrafts[key] ?? "",
-    appendToBody: (md) => useChatStore.getState().appendToInputDraft(key, md),
-  }), []);
+    registryKey: `${registryPrefix}:${key}`,
+    getUploads: () => selectionDraftStore && !selectionDraftStore.getState().isCurrent() ? EMPTY_UPLOADS : useDraftStore.getState().inputDraftAttachments[key] ?? EMPTY_UPLOADS,
+    addUpload: (u) => useDraftStore.getState().addInputDraftUpload(key, u),
+    settleUpload: (id, att) => useDraftStore.getState().settleInputDraftUpload(key, id, att),
+    failUpload: (id, err) => useDraftStore.getState().failInputDraftUpload(key, id, err),
+    removeUpload: (id) => useDraftStore.getState().removeInputDraftUpload(key, id),
+    getBody: () => useDraftStore.getState().inputDrafts[key] ?? "",
+    appendToBody: (md) => useDraftStore.getState().appendToInputDraft(key, md),
+  }), [useDraftStore, selectionDraftStore, registryPrefix]);
   const uploadBinding = useMemo(
     () => makeUploadBinding(draftKey),
     [makeUploadBinding, draftKey],
@@ -318,8 +361,18 @@ export function ChatInput({
     gate,
   } = useCoordinatedUploads(uploadBinding, storeUploads, {}, uploadGate, editorRef, {
     resolveUploadTarget: () => makeUploadBinding(editorDraftKeyRef.current),
-    liveRegistryKey: `chat:${loadedDraftKey}`,
+    liveRegistryKey: `${registryPrefix}:${loadedDraftKey}`,
   });
+  const currentGateRef = useRef(gate);
+  currentGateRef.current = gate;
+  const handleScopedUpload = useCallback(async (file: File, uploadId?: string) => {
+    if (selectionDraftStore && (!selectionDraftStore.getState().isCurrent() ||
+      !selectionDraftScope || !isSelectionScopeCurrent(selectionDraftScope))) return null;
+    const result = await handleUpload(file, uploadId);
+    // Workspace navigation may keep the original upload alive; an account or
+    // server change must never insert its result into a still-mounted editor.
+    return selectionDraftStore && !selectionDraftStore.getState().isCurrent() ? null : result;
+  }, [handleUpload, selectionDraftStore, selectionDraftScope]);
 
   // Move the editor from the draft it holds to the draft that is selected.
   //
@@ -366,11 +419,53 @@ export function ChatInput({
     setLoadedDraftKey(draftKey);
     if (!deferredAdoptRef.current) return;
     deferredAdoptRef.current = false;
-    const incoming = useChatStore.getState().inputDrafts[draftKey] ?? "";
+    const incoming = useDraftStore.getState().inputDrafts[draftKey] ?? "";
     logger.debug("input.draft adopting after upload settled", { key: draftKey });
     editorRef.current?.adoptContent(incoming);
     setIsEmpty(!incoming.trim());
-  }, [draftKey, uploadGate.uploading, commitDraft]);
+  }, [draftKey, uploadGate.uploading, commitDraft, useDraftStore]);
+
+  // Quote is a single-use append to the actual loaded document, never a replacement
+  // of the persisted (possibly debounced) value. A pinned upload delays delivery.
+  useEffect(() => {
+    const op = selectionOperation;
+    if (draftKeyOverride || !isVisible || !op || op.action !== "quote" || op.handoff !== "pending" ||
+      op.status !== "draft" || op.targetId !== draftKey || !isSelectionScopeCurrent(op.scope)) return;
+    let frame = 0;
+    let cancelled = false;
+    const stillPending = () => {
+      const live = useSelectionActionStore.getState().operation;
+      return !cancelled && live?.id === op.id && live.revision === op.revision && live.targetId === op.targetId &&
+        live.handoff === "pending" && live.status === "draft" && isSelectionScopeCurrent(op.scope) && editorDraftKeyRef.current === op.targetId;
+    };
+    const deliver = async () => {
+      if (!stillPending() ||
+        editorRef.current?.hasActiveUploads() || currentGateRef.current.isBlocked()) return;
+      if (!editorRef.current?.isReady()) { frame = requestAnimationFrame(() => { void deliver(); }); return; }
+      try {
+        const [sourceAllowed, target] = await Promise.all([
+          queryClient.fetchQuery(selectionSourceAccessOptions(op)),
+          queryClient.fetchQuery(selectionChatSessionOptions(op.scope, op.targetId!)),
+        ]);
+        if (!sourceAllowed || !target || !stillPending() || target.id !== op.targetId ||
+          target.workspace_id !== op.scope.workspaceId || target.creator_id !== op.scope.viewerId || target.channel_source || target.status === "archived") return;
+      } catch { return; }
+      if (!stillPending() || currentGateRef.current.isBlocked()) return;
+      useSelectionActionStore.getState().consumeHandoff(op.id, op.scope, editorDraftKeyRef.current, () => {
+        const editor = editorRef.current;
+        if (!editor || !editor.isReady() || editor.hasActiveUploads()) return false;
+        editor.flushPendingUpdate();
+        if (!hasSelectionReference(editor.getMarkdown(), op.id) &&
+          !editor.insertMarkdownAtEnd(serializeSelectionReference({ ...op.excerpt, id: op.id }))) return false;
+        // Existing attachments are preserved; this handoff only appends material.
+        setInputDraft(editorDraftKeyRef.current, editor.getMarkdown());
+        setIsEmpty(false);
+        return true;
+      });
+    };
+    void deliver();
+    return () => { cancelled = true; cancelAnimationFrame(frame); };
+  }, [selectionOperation, draftKey, draftKeyOverride, isVisible, loadedDraftKey, gate.uploading, setInputDraft, queryClient]);
 
   // Grab keyboard focus when the owner bumps `focusRequest` (a new chat was
   // started) so the user can type immediately. The editor's `focus()` latches
@@ -526,7 +621,7 @@ export function ChatInput({
       // after this one unmounted) survives in both the editor and the store.
       const pendingFlush = editorRef.current?.flushPendingUpdate?.();
       if (pendingFlush != null) commitDraft(editorDraftKeyRef.current, pendingFlush);
-      const draftValueAtSend = useChatStore.getState().inputDrafts[keyAtSend];
+      const draftValueAtSend = useDraftStore.getState().inputDrafts[keyAtSend];
       let committed = false;
       const commitInput = (options?: { extraDraftKeys?: string[]; clearEditor?: boolean }) => {
         if (committed) return;
@@ -541,7 +636,7 @@ export function ChatInput({
         // belongs to the LOADED document and must count as a mid-flight edit.
         const lateMd = editorRef.current?.flushPendingUpdate?.();
         if (lateMd != null) commitDraft(editorDraftKeyRef.current, lateMd);
-        const liveDraft = useChatStore.getState().inputDrafts[keyAtSend];
+        const liveDraft = useDraftStore.getState().inputDrafts[keyAtSend];
         const untouched = liveDraft === undefined || liveDraft === draftValueAtSend;
         if (options?.clearEditor !== false && untouched) {
           editorRef.current?.clearContent();
@@ -633,6 +728,7 @@ export function ChatInput({
         noAgent && "cursor-not-allowed",
       )}
     >
+      {selectionStorageError && <p role="status" className="mb-2 text-sm text-destructive">{tSelection(($) => $.host.storage_error)}</p>}
       <div
         data-slot="chat-input-surface"
         {...(uploadEnabled ? dropZoneProps : {})}
@@ -703,11 +799,12 @@ export function ChatInput({
               commitDraft(editorDraftKeyRef.current, md);
             }}
             onSubmit={submit}
-            onUploadFile={uploadEnabled ? handleUpload : undefined}
+            onUploadFile={uploadEnabled ? handleScopedUpload : undefined}
             pasteAsFileThreshold={PASTE_AS_FILE_THRESHOLD}
             onUploadingChange={uploadGate.onUploadingChange}
             attachments={draftAttachments}
             debounceMs={100}
+            flushPendingOnUnmount={!!selectionDraftStore}
             mentionMode={contextItems ? "context" : "default"}
             mentionContextItems={contextItems}
             enableSlashCommands

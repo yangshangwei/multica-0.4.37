@@ -10,6 +10,7 @@ import { attachmentDownloadPath, contentReferencesAttachment, type Attachment } 
 import { Button } from "@multica/ui/components/ui/button";
 import { ContentEditor, type ContentEditorRef } from "../../editor";
 import { useT } from "../../i18n";
+import { IssueDescriptionSelectionSource } from "../../selection-actions";
 import { RevisionConflictCompare } from "./revision-conflict-compare";
 
 type Props = Pick<ComponentProps<typeof ContentEditor>, "attachments" | "onUploadFile" | "currentIssueId"> & {
@@ -82,20 +83,32 @@ export function IssueDescriptionEditor({
   }
 
   return <>
-    <ContentEditor
-      {...editorProps}
-      ref={editorRef}
-      value={draft?.markdown ?? description}
-      placeholder={t(($) => $.detail.desc_placeholder)}
-      aria-label={t(($) => $.detail.description_label)}
-      onUpdate={(markdown, baseMarkdown) => {
-        if (!sameIdentity()) return;
-        record(markdown, baseMarkdown);
-        if (status !== "conflict") void save();
-      }}
-      debounceMs={1500}
-      flushPendingOnUnmount
-    />
+    <IssueDescriptionSelectionSource issueId={issueId} canCapture={() => {
+      const editor = editorRef.current;
+      return sameIdentity() && !!editor?.isReady() && !editor.hasActiveUploads()
+        && !editor.isContentDirty() && !getIssueDescriptionDraft(draftKey)
+        && status !== "saving" && status !== "conflict" && status !== "unsaved"
+        // Compare the authoritative loaded value, since the editor can
+        // serialize unchanged Markdown differently (for example _em_ as *em*).
+        // A skipped external sync must still make the old document ineligible.
+        && editor.getDocumentBaseMarkdown() === description.trim();
+    }}>
+      {(selectionActions) => <ContentEditor
+        {...editorProps}
+        selectionActions={selectionActions}
+        ref={editorRef}
+        value={draft?.markdown ?? description}
+        placeholder={t(($) => $.detail.desc_placeholder)}
+        aria-label={t(($) => $.detail.description_label)}
+        onUpdate={(markdown, baseMarkdown) => {
+          if (!sameIdentity()) return;
+          record(markdown, baseMarkdown);
+          if (status !== "conflict") void save();
+        }}
+        debounceMs={1500}
+        flushPendingOnUnmount
+      />}
+    </IssueDescriptionSelectionSource>
     {draft && isIssueDescriptionDraftVolatile(draftKey) && (
       <p role="alert" className="mt-2 text-caption text-destructive">
         {t(($) => $.detail.description_only_in_window)}

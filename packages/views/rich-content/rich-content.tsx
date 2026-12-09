@@ -72,6 +72,8 @@ import { Attachment as AttachmentRenderer } from "../editor/attachment";
 import { computeClosedFenceOffsets } from "./streaming-fence";
 import { useT } from "../i18n";
 import { remarkRepairCjkStrongTrailingWhitespace } from "./cjk-emphasis";
+import { selectionReferencesByQuoteOffset } from "./selection-reference";
+import type { SelectionReference } from "@multica/core/selection-actions/reference";
 import {
   CodeBlockShell,
   RichFenceBlock,
@@ -97,6 +99,7 @@ export type RichContentPhase = "streaming" | "settled";
 // inside a code block (MUL-3621).
 
 const ClosedFenceContext = createContext<ReadonlySet<number>>(new Set<number>());
+const SelectionReferenceContext = createContext<ReadonlyMap<number, SelectionReference>>(new Map());
 // Private account content has no authority to resolve workspace resources or
 // fetch public attachment URLs. A future controlled transport can widen this.
 const ResourcePolicyContext = createContext<"workspace" | "restricted">("workspace");
@@ -464,8 +467,21 @@ function RestrictedAwareDiv({ node, children, ...props }: ComponentPropsWithoutR
     return <div {...props}>{children}</div>;
 }
 
+/** References bypass Markdown children: automatic links or mention nodes must
+ * never reinterpret literal snapshot text, including after editor round trips. */
+function RichBlockquote({ node, children, ...props }: ComponentPropsWithoutRef<"blockquote"> & ExtraProps) {
+  const references = useContext(SelectionReferenceContext);
+  const reference = references.get(node?.position?.start.offset ?? -1);
+  if (!reference) return <blockquote {...props}>{children}</blockquote>;
+  return <blockquote {...props}>
+    <p>{reference.locatorPath ? <RichLink href={reference.locatorPath}>{reference.label}</RichLink> : reference.label}</p>
+    <div className="whitespace-pre-wrap break-words">{reference.text}</div>
+  </blockquote>;
+}
+
 // Static component identity preserves text selections across unrelated updates.
 const COMPONENTS: Partial<Components> = {
+  blockquote: RichBlockquote,
   a: RichLink,
   img: RestrictedAwareImage,
   div: RestrictedAwareDiv,
@@ -554,6 +570,7 @@ export const RichContent = memo(function RichContent({
   // with the hast node positions the `code`/`pre` renderers observe. Computing
   // it from the raw pre-preprocess text would mis-match every rewritten node.
   const closedFences = useMemo(() => computeClosedFenceOffsets(processed), [processed]);
+  const references = useMemo(() => selectionReferencesByQuoteOffset(processed), [processed]);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const hover = useLinkHover(wrapperRef, resourcePolicy === "restricted");
@@ -567,7 +584,7 @@ export const RichContent = memo(function RichContent({
   // code block (MUL-3621). A stable element reference lets React bail out.
   const markdown = useMemo(
     () => (
-      <ResourcePolicyContext.Provider value={resourcePolicy}><ClosedFenceContext.Provider value={closedFences}>
+      <ResourcePolicyContext.Provider value={resourcePolicy}><ClosedFenceContext.Provider value={closedFences}><SelectionReferenceContext.Provider value={references}>
         <ReactMarkdown
           remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={REHYPE_PLUGINS}
@@ -576,9 +593,9 @@ export const RichContent = memo(function RichContent({
         >
           {processed}
         </ReactMarkdown>
-      </ClosedFenceContext.Provider></ResourcePolicyContext.Provider>
+      </SelectionReferenceContext.Provider></ClosedFenceContext.Provider></ResourcePolicyContext.Provider>
     ),
-    [processed, closedFences, resourcePolicy],
+    [processed, closedFences, references, resourcePolicy],
   );
 
   return (

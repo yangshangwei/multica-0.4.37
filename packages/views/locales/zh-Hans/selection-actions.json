@@ -1,0 +1,83 @@
+{
+  "menu": {
+    "label": "选中文字的操作",
+    "quote": "引用到对话",
+    "ask": "问一问",
+    "create_issue": "建任务",
+    "more": "更多",
+    "append_issue": "补充到已有任务"
+  },
+  "source": {
+    "description": "任务描述",
+    "comment": "任务评论",
+    "reply": "智能体回复"
+  },
+  "preview": {
+    "reference": "选中文字",
+    "source": "来源",
+    "private_notice": "这段内容来自私人对话。仅将此处展示的材料分享给目标任务的读者，来源链接不会授予私人对话的阅读权限。"
+  },
+  "errors": {
+    "stale": "来源或账号已变化，请重新选中文字。",
+    "prepare": "未能准备这项操作，原有草稿已保留。"
+  },
+  "task": {
+    "create_only": "仅创建",
+    "create_and_start": "创建并开始",
+    "save_default": "设为我的默认",
+    "default_saved": "默认已保存",
+    "preference_failed": "无法保存默认偏好",
+    "instructions": "操作要求",
+    "choose_target": "选择任务",
+    "change_target": "更换任务",
+    "save_note": "保存备注",
+    "request_processing": "请求处理",
+    "preview_loading": "正在检查执行对象",
+    "preview_failed": "无法确认执行对象，请重试",
+    "no_target": "请选择可执行的负责人",
+    "retry": "重试",
+    "check_result": "核对结果",
+    "saved": "材料已保存",
+    "created": "任务已创建",
+    "execution_unknown": "执行状态待确认",
+    "result_unknown": "结果待确认。草稿已保留，请先核对，避免重复提交",
+    "blocked": "执行未被受理",
+    "queued": "已排队",
+    "accepted": "执行请求已受理",
+    "running": "正在运行",
+    "open_task": "查看任务",
+    "scope_unavailable": "无法确认目标任务访问权限",
+    "workspace_visibility": "将分享给此工作空间中有权查看任务的成员",
+    "failed": "提交未被接受，草稿已保留",
+    "close": "关闭"
+  },
+  "host": {
+    "resume": "继续划词操作",
+    "close": "稍后继续",
+    "discard": "放弃此操作",
+    "finish": "完成",
+    "checking": "正在确认来源访问权限...",
+    "unavailable": "来源已不可用，或当前无法确认访问权限。草稿已保留。",
+    "retry": "重新检查",
+    "storage_error": "尚未保存到此设备，请保持页面打开。",
+    "keep_record": "保留记录，继续其他操作",
+    "unresolved": "查看待确认结果（{{count}}）",
+    "retained": "草稿和提交记录已保留，不会自动再次提交。"
+  },
+  "chat": {
+    "choose_session": "选择对话",
+    "choose_agent": "选择智能体",
+    "append_draft": "加入草稿",
+    "open_chat": "打开对话",
+    "question_hint": "填写你的问题，引用文字仅作为参考材料。",
+    "draft_saved": "引用已加入草稿。",
+    "waiting_for_editor": "正在等待目标编辑器和上传完成。",
+    "missing_session": "对话已不可用。",
+    "result_unknown": "结果待确认。草稿已保留，请先核对再发送。",
+    "failed": "请求未被接受，草稿已保留。",
+    "session_saved": "对话已创建，尚未发送的问题已保留。",
+    "check_result": "核对结果",
+    "preparing": "正在准备对话...",
+    "privacy": "只会将选中文字和你主动补充的材料发送到这个私人对话。"
+  }
+}

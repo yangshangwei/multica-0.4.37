@@ -1,0 +1,300 @@
+"use client";
+
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, WriteResponseUnconfirmedError, CommentWriteUnconfirmedError } from "@multica/core/api";
+import {
+  composeSelectionContent, isSelectionScopeCurrent, useSelectionActionStore,
+  selectionSourceAccessOptions, type SelectionOperation, type SelectionExecution,
+} from "@multica/core/selection-actions";
+import { getSelectionIssueDraftStore } from "@multica/core/issues/stores/selection-draft-store";
+import { useCreateIssue, useCreateComment } from "@multica/core/issues/mutations";
+import {
+  selectionIssueCandidatesOptions, selectionIssueTargetOptions, selectionCreatePreviewOptions,
+  selectionCommentPreviewOptions, selectionReceiptOptions, selectionWriteWasRejected, selectionReceiptExecution,
+  selectionCreatePreviewMatches, selectionCommentPreviewMatches,
+} from "@multica/core/issues/queries";
+import { contentReferencesAttachment, type CreateIssueRequest } from "@multica/core/types";
+import { useWorkspacePaths } from "@multica/core/paths";
+import { useActorName } from "@multica/core/workspace/hooks";
+import { Dialog, DialogContent, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Button } from "@multica/ui/components/ui/button";
+import { Checkbox } from "@multica/ui/components/ui/checkbox";
+import { FileUploadButton } from "@multica/ui/components/common/file-upload-button";
+import { ManualCreatePanel, manualDialogContentClass } from "../modals/create-issue";
+import { IssuePickerModal } from "../modals/issue-picker-modal";
+import { useIssueCreateUploads } from "../modals/use-issue-create-uploads";
+import { ContentEditor, ReadonlyContent, useUploadGate, type ContentEditorRef } from "../editor";
+import { AppLink } from "../navigation";
+import { useT } from "../i18n";
+import { SelectionExcerptPreview } from "./excerpt-preview";
+
+export interface SelectionTaskActionsProps {
+  operation: SelectionOperation;
+  onClose: () => void;
+  sourceBlocked?: boolean;
+  sourceFeedback?: ReactNode;
+}
+
+/** Reuses the manual issue form and comment editor with an operation-owned draft. */
+export function SelectionTaskActions(props: SelectionTaskActionsProps) {
+  if (props.operation.action === "create_issue") return <SelectionCreateIssue key={props.operation.id} {...props} />;
+  if (props.operation.action === "append_issue") return <SelectionAppendIssue key={props.operation.id} {...props} />;
+  return null;
+}
+
+function SelectionCreateIssue({ operation, onClose, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
+  const { t } = useT("selection-actions");
+  const scope = operation.scope;
+  const qc = useQueryClient();
+  const draftStore = useMemo(() => getSelectionIssueDraftStore(scope, operation.id), [scope, operation.id]);
+  const useDraft = draftStore;
+  const draft = useDraft(state => state.draft);
+  const defaultIntent = useSelectionActionStore(state => state.defaultCreateIntent);
+  const preferenceStatus = useSelectionActionStore(state => state.preferenceStatus);
+  const intent = draft.selectionIntent ?? defaultIntent;
+  const status = intent === "create_only" ? "backlog" : "todo";
+  const [expanded, setExpanded] = useState(false);
+  const [error, setError] = useState(false);
+  const [savedDefault, setSavedDefault] = useState(false);
+  const sessionScope = useRef(api.getSessionScope()).current;
+  const create = useCreateIssue({ workspaceId: scope.workspaceId, sessionScope, requireValidResult: true });
+  const preview = useQuery(selectionCreatePreviewOptions(scope, draft.manual.assigneeType, draft.manual.assigneeId, intent === "create_and_start"));
+  const { getActorName } = useActorName();
+  const previewReady = intent === "create_only" || (!preview.isPending && !preview.isFetching && !preview.isError &&
+    !preview.isPlaceholderData && (preview.data?.triggers.length ?? 0) > 0 && !preview.data?.blocked?.length);
+  const editable = operation.status === "draft" && isSelectionScopeCurrent(scope);
+  const preferencesReady = preferenceStatus !== "loading" && preferenceStatus !== "saving";
+  const submit = async (request: CreateIssueRequest) => {
+    if (sourceBlocked || !editable || !previewReady || !preferencesReady || !isSelectionScopeCurrent(scope)) return false;
+    setError(false);
+    const store = useSelectionActionStore.getState();
+    if (!store.beginSubmission(operation.id, scope)) return false;
+    const submittedDraft = draftStore.getState().draft;
+    let sent = false;
+    try {
+      if (await qc.fetchQuery(selectionSourceAccessOptions(operation)) !== true) return false;
+      if (intent === "create_and_start") {
+        const fresh = await qc.fetchQuery(selectionCreatePreviewOptions(scope, request.assignee_type, request.assignee_id, true));
+        if (!fresh.triggers.length || fresh.blocked?.length || !selectionCreatePreviewMatches(preview.data, fresh)) { setError(true); return false; }
+      }
+      if (!isSelectionScopeCurrent(scope) || draftStore.getState().draft !== submittedDraft) return false;
+      sent = true;
+      const issue = await create.mutateAsync({
+        ...request,
+        status,
+        description: composeSelectionContent(operation.excerpt, request.description ?? ""),
+      });
+      useSelectionActionStore.getState().finishSubmission(operation.id, scope, {
+        status: "saved", issueId: issue.id, execution: intent === "create_only" ? "none" : "unconfirmed",
+      });
+    } catch (failure) {
+      if (sent) useSelectionActionStore.getState().finishSubmission(operation.id, scope, {
+        status: selectionWriteWasRejected(failure) ? "draft" : "unknown",
+        issueId: failure instanceof WriteResponseUnconfirmedError ? failure.entityId : undefined,
+        execution: intent === "create_only" ? "none" : "unconfirmed",
+      });
+      if (isSelectionScopeCurrent(scope)) setError(true);
+    } finally {
+      if (!sent) useSelectionActionStore.getState().finishSubmission(operation.id, scope, { status: "draft" });
+    }
+    // The selection owner retains the original draft and controls result UI.
+    return false;
+  };
+
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent showCloseButton={false} showMaximizeButton={false} className={manualDialogContentClass(expanded, true)}>
+      {operation.status === "saved" || operation.status === "unknown" ? <TaskResult operation={operation} onClose={onClose} /> :
+        <div className="contents" inert={operation.status === "submitting"}>
+        <ManualCreatePanel onClose={onClose} isExpanded={expanded} setIsExpanded={setExpanded}
+          draftStore={draftStore} uploadRegistryKey={`selection:${scope.server}:${scope.viewerId}:${scope.workspaceId}:${operation.id}`}
+          submission={{ status, label: intent === "create_only" ? t($ => $.task.create_only) : t($ => $.task.create_and_start),
+            blocked: sourceBlocked || !editable || !previewReady || !preferencesReady,
+            onSubmit: submit,
+            context: <div className="mb-3 space-y-3">
+              {sourceFeedback}
+              <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
+              <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
+              <div role="group" className="flex flex-wrap items-center gap-2" aria-label={t($ => $.menu.create_issue)}>
+                <Button size="sm" variant={intent === "create_only" ? "default" : "outline"} aria-pressed={intent === "create_only"}
+                  disabled={!editable} onClick={() => { draftStore.getState().setSelectionIntent("create_only"); setSavedDefault(false); }}>{t($ => $.task.create_only)}</Button>
+                <Button size="sm" variant={intent === "create_and_start" ? "default" : "outline"} aria-pressed={intent === "create_and_start"}
+                  disabled={!editable} onClick={() => { draftStore.getState().setSelectionIntent("create_and_start"); setSavedDefault(false); }}>{t($ => $.task.create_and_start)}</Button>
+                <Button size="sm" variant="ghost" disabled={!editable || !preferencesReady} onClick={async () => {
+                  setSavedDefault(await useSelectionActionStore.getState().saveDefault(intent, scope));
+                }}>{t($ => $.task.save_default)}</Button>
+              </div>
+              {savedDefault && <p role="status" className="text-caption">{t($ => $.task.default_saved)}</p>}
+              {preferenceStatus === "error" && <p role="alert" className="text-caption text-destructive">{t($ => $.task.preference_failed)}</p>}
+              {intent === "create_and_start" && <div className="text-caption" aria-live="polite">
+                {preview.isFetching ? <p>{t($ => $.task.preview_loading)}</p> : preview.isError ? <p role="alert">{t($ => $.task.preview_failed)}</p> : !previewReady ? <p>{t($ => $.task.no_target)}</p> :
+                  preview.data?.triggers.map(target => <p key={target.agent_id}>{getActorName("agent", target.agent_id)}</p>)}
+                {preview.isError && <Button size="sm" variant="outline" onClick={() => void preview.refetch()}>{t($ => $.task.retry)}</Button>}
+              </div>}
+              {error && <p role="alert" className="text-caption text-destructive">{t($ => $.task.failed)}</p>}
+            </div>,
+          }} /></div>}
+    </DialogContent>
+  </Dialog>;
+}
+
+function SelectionAppendIssue({ operation, onClose, sourceBlocked = false, sourceFeedback }: SelectionTaskActionsProps) {
+  const { t } = useT("selection-actions");
+  const scope = operation.scope;
+  const qc = useQueryClient();
+  const draftStore = useMemo(() => getSelectionIssueDraftStore(scope, operation.id), [scope, operation.id]);
+  const useDraft = draftStore;
+  const draft = useDraft(state => state.draft);
+  const processing = draft.selectionRequestProcessing === true;
+  const targetId = operation.targetId ?? "";
+  const target = useQuery(selectionIssueTargetOptions(scope, targetId));
+  const [picker, setPicker] = useState(!targetId);
+  const [error, setError] = useState(false);
+  const [suppressed, setSuppressed] = useState<Set<string>>(() => new Set());
+  const editor = useRef<ContentEditorRef>(null);
+  const uploadGate = useUploadGate(editor);
+  const uploads = useIssueCreateUploads("manual", uploadGate, editor, draftStore, `selection:${scope.server}:${scope.viewerId}:${scope.workspaceId}:${operation.id}`);
+  const sessionScope = useRef(api.getSessionScope()).current;
+  const create = useCreateComment(targetId, { workspaceId: scope.workspaceId, sessionScope, requireValidResult: true });
+  const payload = composeSelectionContent(operation.excerpt, draft.manual.description, { note: !processing });
+  const preview = useQuery(selectionCommentPreviewOptions(scope, targetId, payload, processing && operation.status === "draft" && !!target.data && !target.isError));
+  const receipt = useQuery(selectionReceiptOptions(scope, targetId, operation.requestKey, operation.commentId));
+  const allowed = !!target.data && target.data.workspace_id === scope.workspaceId && !target.data.collaboration;
+  const previewReady = !processing || (!preview.isError && !preview.isFetching && !preview.isPending && !preview.isPlaceholderData &&
+    !!preview.data?.agents.some(agent => !suppressed.has(agent.id)));
+  const editable = operation.status === "draft" && isSelectionScopeCurrent(scope);
+  const submitting = useRef(false);
+
+  const submit = async () => {
+    if (sourceBlocked || !editable || !allowed || target.isError || target.isFetching || !previewReady || uploads.gate.isBlocked() || submitting.current) return;
+    submitting.current = true;
+    setError(false);
+    const live = editor.current?.flushPendingUpdate?.() ?? editor.current?.getMarkdown() ?? draft.manual.description;
+    draftStore.getState().setManual({ description: live });
+    const content = composeSelectionContent(operation.excerpt, live, { note: !processing });
+    // A debounce must not submit a different request than the visible trigger preview.
+    if (processing && content !== payload) { submitting.current = false; return; }
+    const submittedDraft = draftStore.getState().draft;
+    if (!useSelectionActionStore.getState().beginSubmission(operation.id, scope)) { submitting.current = false; return; }
+    let sent = false;
+    try {
+      if (await qc.fetchQuery(selectionSourceAccessOptions(operation)) !== true) return;
+      await qc.fetchQuery(selectionIssueTargetOptions(scope, targetId));
+      if (processing) {
+        const fresh = await qc.fetchQuery(selectionCommentPreviewOptions(scope, targetId, content, true));
+        if (!selectionCommentPreviewMatches(preview.data, fresh)) { setError(true); return; }
+      }
+      if (!isSelectionScopeCurrent(scope) || draftStore.getState().draft !== submittedDraft) return;
+      const attachmentIds = uploads.attachments.filter(attachment => contentReferencesAttachment(live, attachment)).map(attachment => attachment.id);
+      const requestKey = attachmentIds.length ? undefined : operation.requestKey ?? crypto.randomUUID();
+      const store = useSelectionActionStore.getState();
+      if (requestKey) store.update(operation.id, scope, { requestKey });
+      const suppressAgentIds = processing ? preview.data?.agents.filter(agent => suppressed.has(agent.id)).map(agent => agent.id) ?? [] : [];
+      draftStore.getState().setSelectionSubmission({ content, targetId, requestKey, requestProcessing: processing, attachmentIds, suppressAgentIds });
+      sent = true;
+      const comment = await create.mutateAsync({
+        content, type: "comment", attachmentIds: attachmentIds.length ? attachmentIds : undefined,
+        suppressAgentIds,
+        requestOptions: { idempotencyKey: requestKey },
+      });
+      useSelectionActionStore.getState().finishSubmission(operation.id, scope, {
+        status: "saved", commentId: comment.id, issueId: targetId,
+        execution: processing ? selectionReceiptExecution(comment.delegation_receipt) : "none",
+      });
+    } catch (failure) {
+      if (sent && selectionWriteWasRejected(failure)) {
+        useSelectionActionStore.getState().update(operation.id, scope, { requestKey: undefined });
+        draftStore.getState().setSelectionSubmission(undefined);
+      }
+      if (sent) useSelectionActionStore.getState().finishSubmission(operation.id, scope, {
+        status: selectionWriteWasRejected(failure) ? "draft" : "unknown", issueId: targetId,
+        commentId: failure instanceof CommentWriteUnconfirmedError ? failure.commentId : undefined,
+        execution: processing ? "unconfirmed" : "none",
+      });
+      if (isSelectionScopeCurrent(scope)) setError(true);
+    } finally {
+      if (!sent) useSelectionActionStore.getState().finishSubmission(operation.id, scope, { status: "draft" });
+      submitting.current = false;
+    }
+  };
+
+  const checkReceipt = async () => {
+    const result = await receipt.refetch();
+    if (!result.error && result.data && isSelectionScopeCurrent(scope)) useSelectionActionStore.getState().finishSubmission(operation.id, scope, {
+      status: "saved", issueId: targetId, commentId: result.data.comment_id,
+      execution: draft.selectionSubmission?.requestProcessing === true ? selectionReceiptExecution(result.data) : draft.selectionSubmission?.requestProcessing === false ? "none" : "unconfirmed",
+    });
+  };
+
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+      <DialogTitle>{t($ => $.menu.append_issue)}</DialogTitle>
+      {sourceFeedback}
+      <div className="flex flex-wrap items-center gap-2">
+        {allowed && <span className="text-body break-words">{target.data?.identifier} {target.data?.title}</span>}
+        {editable && <Button size="sm" variant="outline" disabled={uploads.gate.uploading} onClick={() => setPicker(true)}>{targetId ? t($ => $.task.change_target) : t($ => $.task.choose_target)}</Button>}
+      </div>
+      {targetId && (!allowed || target.isError) && <div role="alert">
+        <p>{t($ => $.task.scope_unavailable)}</p>
+        <Button size="sm" variant="outline" disabled={target.isFetching} onClick={() => void target.refetch()}>{t($ => $.task.retry)}</Button>
+      </div>}
+      {allowed && (operation.status === "saved" || operation.status === "unknown" ? <TaskResult operation={operation} onClose={onClose}>
+        {operation.status === "unknown" && operation.requestKey && <Button variant="outline" disabled={receipt.isFetching} onClick={() => void checkReceipt()}>{t($ => $.task.check_result)}</Button>}
+        {receipt.isError && <p role="alert">{t($ => $.task.result_unknown)}</p>}
+      </TaskResult> : <div className="contents" inert={operation.status === "submitting"}>
+        <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
+        <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
+        <ContentEditor ref={editor} defaultValue={draft.manual.description} aria-label={t($ => $.task.instructions)}
+          placeholder={t($ => $.task.instructions)} onUpdate={value => draftStore.getState().setManual({ description: value })}
+          onSubmit={() => void submit()} onUploadFile={uploads.handleUpload} onUploadingChange={uploadGate.onUploadingChange}
+          attachments={uploads.attachments} flushPendingOnUnmount debounceMs={100} />
+        <div className="flex items-center gap-2">
+          <FileUploadButton multiple onSelect={file => editor.current?.uploadFile(file)} />
+          <label className="flex items-center gap-2 text-body">
+            <Checkbox checked={processing} disabled={!editable} onCheckedChange={checked => { draftStore.getState().setSelectionRequestProcessing(checked === true); setSuppressed(new Set()); }} />
+            {t($ => $.task.request_processing)}
+          </label>
+        </div>
+        {processing && <div className="space-y-2 text-caption" aria-live="polite">
+          {preview.isFetching || preview.isPending ? <p>{t($ => $.task.preview_loading)}</p> : preview.isError ? <>
+            <p role="alert">{t($ => $.task.preview_failed)}</p>
+            <Button size="sm" variant="outline" onClick={() => void preview.refetch()}>{t($ => $.task.retry)}</Button>
+          </> : <>
+            {preview.data?.agents.map(agent => <label key={agent.id} className="flex items-center gap-2">
+              <Checkbox checked={!suppressed.has(agent.id)} disabled={!editable} onCheckedChange={() => setSuppressed(previous => { const next = new Set(previous); if (next.has(agent.id)) next.delete(agent.id); else next.add(agent.id); return next; })} />{agent.name}
+            </label>)}
+            {(!preview.data?.agents.length || !!preview.data?.blocked?.length) && <p>{t($ => $.task.blocked)}</p>}
+          </>}
+        </div>}
+        {draft.manual.description.trim() && <div className="max-h-40 overflow-y-auto rounded-md bg-muted p-3"><ReadonlyContent content={draft.manual.description} attachments={uploads.attachments} /></div>}
+        {error && <p role="alert" className="text-destructive">{t($ => $.task.failed)}</p>}
+        <Button disabled={sourceBlocked || !editable || !previewReady || target.isError || target.isFetching || uploads.gate.uploading} onClick={() => void submit()}>{processing ? t($ => $.task.request_processing) : t($ => $.task.save_note)}</Button>
+      </div>)}
+      <IssuePickerModal open={picker} onOpenChange={setPicker} title={t($ => $.task.choose_target)} description={t($ => $.task.workspace_visibility)} excludeIds={[]}
+        browseOptions={search => selectionIssueCandidatesOptions(scope, search)} filterIssue={issue => issue.workspace_id === scope.workspaceId && !issue.collaboration}
+        onSelect={issue => {
+          if (!isSelectionScopeCurrent(scope) || uploads.gate.isBlocked() || operation.status !== "draft") return false;
+          editor.current?.flushPendingUpdate?.();
+          setSuppressed(new Set());
+          return useSelectionActionStore.getState().update(operation.id, scope, { targetId: issue.id });
+        }} />
+    </DialogContent>
+  </Dialog>;
+}
+
+function TaskResult({ operation, onClose, children }: SelectionTaskActionsProps & { children?: ReactNode }) {
+  const { t } = useT("selection-actions");
+  const paths = useWorkspacePaths();
+  const executionLabels: Record<SelectionExecution, string> = {
+    none: "", unconfirmed: t($ => $.task.execution_unknown), queued: t($ => $.task.queued),
+    accepted: t($ => $.task.accepted), running: t($ => $.task.running), blocked: t($ => $.task.blocked),
+  };
+  return <div className="space-y-3 p-5" role="status">
+    {operation.action === "create_issue" && <DialogTitle>{t($ => $.menu.create_issue)}</DialogTitle>}
+    <p>{operation.status === "unknown" ? t($ => $.task.result_unknown) : operation.action === "create_issue" ? t($ => $.task.created) : t($ => $.task.saved)}</p>
+    {operation.execution !== "none" && <p>{executionLabels[operation.execution]}</p>}
+    {operation.issueId && <AppLink href={paths.issueDetail(operation.issueId)} className="text-primary underline" onClick={onClose}>{t($ => $.task.open_task)}</AppLink>}
+    {children}
+    <Button variant="outline" onClick={onClose}>{t($ => $.task.close)}</Button>
+  </div>;
+}

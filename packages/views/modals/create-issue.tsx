@@ -3,7 +3,7 @@ import { IterationCandidate } from "../iterations/iteration-assignment";
 import { iterationCapabilitiesOptions, iterationChoicesOptions } from "@multica/core/iterations";
 
 import { issueStatusCategory } from "@multica/core/issues";
-import { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useId, useLayoutEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppLink, resolveClickIntent, useNavigation } from "../navigation";
 import {
@@ -29,6 +29,7 @@ import { cn } from "@multica/ui/lib/utils";
 import { toast } from "sonner";
 import type {
   Issue,
+  CreateIssueRequest,
   IssueStatus,
   IssuePriority,
   IssueAssigneeType,
@@ -65,7 +66,7 @@ import { useActorName } from "@multica/core/workspace/hooks";
 import { useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
-import { useIssueDraftStore, type IssueCreateDraft } from "@multica/core/issues/stores/draft-store";
+import { useIssueDraftStore, type IssueCreateDraft, type IssueDraftStoreHook } from "@multica/core/issues/stores/draft-store";
 import { useCreateModeStore } from "@multica/core/issues/stores/create-mode-store";
 import { captureQuickCreateScope, useQuickCreateStore } from "@multica/core/issues/stores/quick-create-store";
 import {
@@ -209,6 +210,9 @@ export function ManualCreatePanel({
   isExpanded,
   setIsExpanded,
   onNeedsSpace,
+  draftStore = useIssueDraftStore,
+  uploadRegistryKey,
+  submission,
 }: {
   onClose: () => void;
   /** Called with the carry payload to seed the agent panel after switch. */
@@ -220,6 +224,16 @@ export function ManualCreatePanel({
   isExpanded: boolean;
   setIsExpanded: (v: boolean) => void;
   onNeedsSpace?: () => void;
+  draftStore?: IssueDraftStoreHook;
+  uploadRegistryKey?: string;
+  /** The selection owner supplies intent, scope and confirmation; the form owns input. */
+  submission?: {
+    status: IssueStatus;
+    label: string;
+    blocked: boolean;
+    context: ReactNode;
+    onSubmit: (request: CreateIssueRequest) => Promise<boolean>;
+  };
 }) {
   const { t } = useT("modals");
   const { t: tIssues } = useT("issues");
@@ -244,13 +258,14 @@ export function ManualCreatePanel({
   const sourceContextFailureMessage = useSourceContextFailureMessage();
   const showIssueLimitUpgradePrompt = useIssueLimitUpgradePrompt();
 
-  const draft = useIssueDraftStore((s) => s.draft);
-  const setManual = useIssueDraftStore((s) => s.setManual);
-  const setShared = useIssueDraftStore((s) => s.setShared);
-  const setAgent = useIssueDraftStore((s) => s.setAgent);
-  const setActiveMode = useIssueDraftStore((s) => s.setActiveMode);
-  const clearDraft = useIssueDraftStore((s) => s.clearDraft);
-  const setLastAssignee = useIssueDraftStore((s) => s.setLastAssignee);
+  const useDraft = draftStore;
+  const draft = useDraft((s) => s.draft);
+  const setManual = useDraft((s) => s.setManual);
+  const setShared = useDraft((s) => s.setShared);
+  const setAgent = useDraft((s) => s.setAgent);
+  const setActiveMode = useDraft((s) => s.setActiveMode);
+  const clearDraft = useDraft((s) => s.clearDraft);
+  const setLastAssignee = useDraft((s) => s.setLastAssignee);
   const setLastMode = useCreateModeStore((s) => s.setLastMode);
   const keepOpen = useQuickCreateStore((s) => s.keepOpen);
   const setKeepOpen = useQuickCreateStore((s) => s.setKeepOpen);
@@ -267,7 +282,8 @@ export function ManualCreatePanel({
   const { isDragOver: descDragOver, dropZoneProps: descDropZoneProps } = useFileDropZone({
     onDrop: (files) => files.forEach((f) => descEditorRef.current?.uploadFile(f)),
   });
-  const [status, setStatus] = useState<IssueStatus>((data?.status as IssueStatus) || draft.manual.status);
+  const [editableStatus, setStatus] = useState<IssueStatus>((data?.status as IssueStatus) || draft.manual.status);
+  const status = submission?.status ?? editableStatus;
   const [priority, setPriority] = useState<IssuePriority>(
     (data?.priority as IssuePriority | undefined) ?? draft.shared.priority,
   );
@@ -387,7 +403,7 @@ export function ManualCreatePanel({
   // just-finished upload whose markdown link hasn't been inserted yet, and
   // pruning there would drop a live attachment.
   useEffect(() => {
-    const { draft: current } = useIssueDraftStore.getState();
+    const { draft: current } = draftStore.getState();
     const uploads = current.shared.attachments ?? [];
     const kept = uploads.filter(
       (u) =>
@@ -410,7 +426,7 @@ export function ManualCreatePanel({
     attachments: draftAttachments,
     handleUpload,
     gate,
-  } = useIssueCreateUploads("manual", uploadGate, descEditorRef);
+  } = useIssueCreateUploads("manual", uploadGate, descEditorRef, draftStore, uploadRegistryKey);
 
   // Sync field changes to the draft store — manual-only fields to the manual
   // slot, project / priority / due date to the shared slot.
@@ -511,19 +527,27 @@ export function ManualCreatePanel({
     uploadGate: gate,
     normalize: () => title.trim(),
     onSubmit: async (): Promise<boolean> => {
-      if (iterationUnavailable) return false;
+      if (iterationUnavailable || submission?.blocked) return false;
       // Flush the description editor's pending debounce into the store BEFORE
       // snapshotting, so a late flush of pre-submit typing cannot masquerade
       // as an edit made during the request.
       const pendingDesc = descEditorRef.current?.flushPendingUpdate?.();
       if (pendingDesc != null) setManual({ description: pendingDesc });
-      submittedDraftRef.current = useIssueDraftStore.getState().draft;
+      submittedDraftRef.current = draftStore.getState().draft;
       const submittedScope = captureQuickCreateScope(wsId);
       try {
       const description = descEditorRef.current?.getMarkdown()?.trim() || undefined;
       const activeAttachmentIds = draftAttachments
         .filter((a) => contentReferencesAttachment(description ?? "", a))
         .map((a) => a.id);
+      if (submission) return await submission.onSubmit({
+        title: title.trim(), description, status, priority,
+        assignee_type: assigneeType, assignee_id: assigneeId,
+        start_date: startDate || undefined, due_date: dueDate || undefined,
+        attachment_ids: activeAttachmentIds.length > 0 ? activeAttachmentIds : undefined,
+        label_ids: labelIds.length > 0 ? labelIds : undefined,
+        project_id: projectId,
+      });
       let issue: Issue;
       if (anchorCommentId && sourcePreview) {
         issue = await createCommentSubIssueMutation.mutateAsync({
@@ -783,6 +807,7 @@ export function ManualCreatePanel({
     }
   },
     onAccepted: () => {
+      if (submission) return;
       // These preferences derive from the SUBMITTED values, not the live
       // draft — an issue was created, so record them regardless of the guard.
       setLastAssignee(assigneeType, assigneeId);
@@ -796,7 +821,7 @@ export function ManualCreatePanel({
       const lateDesc = descEditorRef.current?.flushPendingUpdate?.();
       if (lateDesc != null) setManual({ description: lateDesc });
       const untouched =
-        useIssueDraftStore.getState().draft === submittedDraftRef.current;
+        draftStore.getState().draft === submittedDraftRef.current;
       if (untouched) clearDraft();
       if (!mountedRef.current || !untouched) return;
       if (keepOpen) {
@@ -812,7 +837,7 @@ export function ManualCreatePanel({
   // at the fix; otherwise hand off to the composer (single-flight + gate live
   // there).
   const handleSubmit = () => {
-    if (iterationUnavailable) return;
+    if (iterationUnavailable || submission?.blocked) return;
     if (anchorCommentId && !sourcePreview) return;
     if (!title.trim()) {
       titleEditorRef.current?.focus();
@@ -834,7 +859,7 @@ export function ManualCreatePanel({
   //   2. The parent-issue context, which is not persisted in the draft (it is a
   //      per-invocation intent from "Add sub issue"), so it rides the carry.
   const switchToAgent = () => {
-    if (scopedIteration) return;
+    if (scopedIteration || submission) return;
     // Serializing mid-upload packs a description that has already lost the
     // pending image into the agent prompt, so gate the switch too.
     if (gate.isBlocked()) return;
@@ -898,7 +923,7 @@ export function ManualCreatePanel({
       // for a missing title — a native-disabled button is not focusable, so
       // keyboard and screen-reader users could never reach the tooltip that
       // explains why nothing happens. `handleSubmit` is the real gate either way.
-      disabled={submitBusy}
+      disabled={submitBusy || submission?.blocked}
       aria-disabled={submitState === "missing_title" || submitState === "source_unavailable" || submitState === "iteration_unavailable" || undefined}
       aria-busy={submitBusy || undefined}
       // The Button base only dims/blocks on native `disabled`, so aria-disabled
@@ -913,7 +938,7 @@ export function ManualCreatePanel({
         tEditor(($) => $.upload.in_progress)
       ) : (
         <>
-          {t(($) => $.create_issue.submit)}
+          {submission?.label ?? t(($) => $.create_issue.submit)}
           {/* Decorative: the accessible name must stay "Create Issue", not
               "Create Issue Command Enter". Absent when `send` is unbound.
               Hidden on phones — no ⌘ key there, and the footer row is at its
@@ -1003,6 +1028,7 @@ export function ManualCreatePanel({
 
             {/* Description — takes remaining space */}
             <div ref={descriptionScrollRef} {...descDropZoneProps} className="relative flex flex-col flex-1 min-h-0 overflow-y-auto px-5">
+              {submission?.context}
               <p id={descriptionLabelId} className="mb-1 text-caption text-muted-foreground">{t(($) => $.create_issue.description_label)}</p>
               <div ref={descriptionContentRef} className="flex min-h-[140px] flex-auto shrink-0 flex-col [&>div]:min-h-0">
                 <ContentEditor
@@ -1014,6 +1040,7 @@ export function ManualCreatePanel({
                   onSubmit={handleSubmit}
                   onUploadFile={handleUpload}
                   onUploadingChange={uploadGate.onUploadingChange}
+                  flushPendingOnUnmount={!!submission}
                   debounceMs={500}
                   attachments={draftAttachments}
                 />
@@ -1061,13 +1088,13 @@ export function ManualCreatePanel({
 
             {/* Pre-trigger preview — a passive caption above the toolbar; reveals
                 when an agent assignee will pick the issue up. */}
-            <CreateRunHint assigneeType={assigneeType} assigneeId={assigneeId} status={status} />
+            {!submission && <CreateRunHint assigneeType={assigneeType} assigneeId={assigneeId} status={status} />}
 
             {/* Property toolbar — each field renders per the Settings → Preferences
                 selection (see showField above). */}
             <div role="group" aria-label={t(($) => $.create_issue.properties_label)} className="flex items-center gap-1.5 px-4 py-2 shrink-0 flex-wrap [&_button]:max-sm:min-h-11 [&_button]:max-sm:min-w-11 [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11 [&_button]:focus-visible:outline-none [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:ring-inset">
               {/* Status */}
-              {showField.status && (
+              {showField.status && !submission && (
                 <StatusPicker
                   status={status}
                   onUpdate={(u) => { if (u.status) updateStatus(u.status); }}
@@ -1139,10 +1166,10 @@ export function ManualCreatePanel({
                 />
               )}
 
-              <IterationCandidate wsId={wsId} value={iterationSelection.id} triggerRender={<PillButton />} onChange={(id, revision) => setIterationSelection({
+              {!submission && <IterationCandidate wsId={wsId} value={iterationSelection.id} triggerRender={<PillButton />} onChange={(id, revision) => setIterationSelection({
                 id, revision, workspaceId: wsId,
                 invalid: id !== null && (!Number.isSafeInteger(revision) || (revision ?? 0) <= 0),
-              })} />
+              })} />}
               {iterationSelection.id && draftStatusCategory(status) === "done" && <label className="flex items-center gap-2"><input type="checkbox" checked={allowCompletedIteration} onChange={event => setAllowCompletedIteration(event.target.checked)} />{tProjects($ => $.iterations.allowCompleted)}</label>}
               {/* Stage — only relevant when creating a sub-issue under a parent */}
               {parentIssueId && (
@@ -1188,7 +1215,7 @@ export function ManualCreatePanel({
 
               {/* Workspace-defined fields use the same typed editors as issue
                   detail, but write into the persisted draft until creation. */}
-              {workspaceProperties
+              {!submission && workspaceProperties
                 .filter(
                   (property) =>
                     Object.prototype.hasOwnProperty.call(propertyValues, property.id) ||
@@ -1297,7 +1324,7 @@ export function ManualCreatePanel({
                   {/* Re-entry points for toolbar fields hidden via
                       Settings → Preferences. Listed in toolbar order; each opens
                       the picker inline (mounting the pill as its anchor). */}
-                  {!showField.status && (
+                  {!showField.status && !submission && (
                     <DropdownMenuItem onClick={() => setFieldPickerOpen("status")}>
                       <StatusIcon
                         status={status}
@@ -1343,7 +1370,7 @@ export function ManualCreatePanel({
                       {t(($) => $.create_issue.set_start_date)}
                     </DropdownMenuItem>
                   )}
-                  {!parentIssueLocked && (parentIssueId && parentIssue ? (
+                  {!submission && !parentIssueLocked && (parentIssueId && parentIssue ? (
                     <DropdownMenuItem onClick={() => setParentPickerOpen(true)}>
                       <ArrowUp className="h-3.5 w-3.5" />
                       {t(($) => $.create_issue.parent_with_id, { identifier: parentIssue.identifier })}
@@ -1354,11 +1381,11 @@ export function ManualCreatePanel({
                       {t(($) => $.create_issue.set_parent)}
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuItem onClick={() => setChildPickerOpen(true)}>
+                  {!submission && <DropdownMenuItem onClick={() => setChildPickerOpen(true)}>
                     <ArrowDown className="h-3.5 w-3.5" />
                     {t(($) => $.create_issue.add_subissue)}
-                  </DropdownMenuItem>
-                  {workspaceProperties.length > 0 && (
+                  </DropdownMenuItem>}
+                  {!submission && workspaceProperties.length > 0 && (
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
                         <Shapes className="h-3.5 w-3.5" />
@@ -1468,7 +1495,7 @@ export function ManualCreatePanel({
                   onSelect={(file) => descEditorRef.current?.uploadFile(file)}
                 />
               </div>
-              {!scopedIteration && <button
+              {!submission && !scopedIteration && <button
                 type="button"
                 onClick={switchToAgent}
                 disabled={gate.uploading}
@@ -1480,14 +1507,14 @@ export function ManualCreatePanel({
                 <ArrowLeftRight aria-hidden className="size-3.5 text-brand transition-transform duration-300 group-hover:rotate-180 motion-reduce:transition-none" />
                 {t(($) => $.create_issue.switch_to_agent)}
               </button>}
-              <label className="flex min-h-7 shrink-0 items-center gap-1.5 text-caption text-muted-foreground cursor-pointer select-none max-sm:min-h-11 pointer-coarse:min-h-11">
+              {!submission && <label className="flex min-h-7 shrink-0 items-center gap-1.5 text-caption text-muted-foreground cursor-pointer select-none max-sm:min-h-11 pointer-coarse:min-h-11">
                 <Switch
                   size="sm"
                   checked={keepOpen}
                   onCheckedChange={setKeepOpen}
                 />
                 {t(($) => $.create_issue.create_another)}
-              </label>
+              </label>}
               {submitState === "missing_title" ? (
                 <TooltipProvider delay={200}>
                   <Tooltip>

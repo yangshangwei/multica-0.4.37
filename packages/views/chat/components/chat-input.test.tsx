@@ -25,6 +25,10 @@ let mockUploadIdSeq = 0;
 vi.mock("@multica/core/api", () => ({
   api: { uploadFile: mockApiUploadFile },
 }));
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...await original<typeof import("@tanstack/react-query")>(),
+  useQueryClient: () => ({ fetchQuery: vi.fn() }),
+}));
 
 function makeUpload(overrides: Partial<UploadResult> & { id: string; link: string; filename: string }): UploadResult {
   return {
@@ -230,6 +234,7 @@ vi.mock("@multica/core/chat", () => {
     settleInputDraftUpload: vi.fn(),
     failInputDraftUpload: vi.fn(),
     removeInputDraftUpload: vi.fn(),
+    captureInputDraftWriter: () => (key: string, value: string) => state.setInputDraft(key, value),
     clearInputDraft: vi.fn(),
   };
   return {

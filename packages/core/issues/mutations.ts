@@ -1,6 +1,6 @@
 import { normalizeStatusPatch } from "./status-category";
 import { hashKey, useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { api } from "../api";
+import { api, type ConfirmedWriteRequestOptions, type CommentWriteRequestOptions } from "../api";
 import { issueKeys } from "./queries";
 import { projectKeys } from "../projects/queries";
 import { inboxKeys } from "../inbox/queries";
@@ -93,12 +93,17 @@ export function withObservedIssueFieldRevision(
 
 function useIssueCreateMutation<TVariables>(
   mutationFn: (variables: TVariables) => Promise<Issue>,
+  options?: ConfirmedWriteRequestOptions,
 ) {
   const qc = useQueryClient();
-  const wsId = useWorkspaceId();
+  const currentWsId = useWorkspaceId();
+  const wsId = options?.workspaceId ?? currentWsId;
   return useMutation({
     mutationFn,
+    retry: false,
+    ...(options?.requireValidResult ? { networkMode: "always" as const } : {}),
     onSuccess: (newIssue) => {
+      if (options?.sessionScope && api.getSessionScope() !== options.sessionScope) return;
       for (const [key, data] of qc.getQueriesData<ListIssuesCache>({ queryKey: issueKeys.list(wsId) })) {
         if (data) qc.setQueryData<ListIssuesCache>(key, addIssueToBuckets(data, newIssue));
       }
@@ -112,6 +117,7 @@ function useIssueCreateMutation<TVariables>(
       }
     },
     onSettled: () => {
+      if (options?.sessionScope && api.getSessionScope() !== options.sessionScope) return;
       qc.invalidateQueries({ queryKey: issueKeys.list(wsId) });
       qc.invalidateQueries({ queryKey: issueKeys.flatAll(wsId) });
       qc.invalidateQueries({ queryKey: issueKeys.tableAll(wsId) });
@@ -123,8 +129,8 @@ function useIssueCreateMutation<TVariables>(
   });
 }
 
-export function useCreateIssue() {
-  return useIssueCreateMutation((data: CreateIssueRequest) => api.createIssue(data));
+export function useCreateIssue(options?: ConfirmedWriteRequestOptions) {
+  return useIssueCreateMutation((data: CreateIssueRequest) => api.createIssue(data, options), options);
 }
 
 export function useCreateCommentSubIssue() {
@@ -782,24 +788,30 @@ export function useBatchDeleteIssues() {
 
 type TimelineCache = TimelineEntry[];
 
-export function useCreateComment(issueId: string) {
+export function useCreateComment(issueId: string, options?: ConfirmedWriteRequestOptions) {
   const qc = useQueryClient();
-  const wsId = useWorkspaceId();
+  const currentWsId = useWorkspaceId();
+  const wsId = options?.workspaceId ?? currentWsId;
   return useMutation({
+    retry: false,
+    ...(options?.requireValidResult ? { networkMode: "always" as const } : {}),
     mutationFn: ({
       content,
       type,
       parentId,
       attachmentIds,
       suppressAgentIds,
+      requestOptions,
     }: {
       content: string;
       type?: string;
       parentId?: string;
       attachmentIds?: string[];
       suppressAgentIds?: string[];
-    }) => api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds),
+      requestOptions?: CommentWriteRequestOptions;
+    }) => api.createComment(issueId, content, type, parentId, attachmentIds, suppressAgentIds, { ...options, ...requestOptions }),
     onSuccess: (comment) => {
+      if (options?.sessionScope && api.getSessionScope() !== options.sessionScope) return;
       if (comment.issue_revision) {
         onIssueAuxiliaryRevision(qc, wsId, issueId, comment.issue_revision);
       } else {

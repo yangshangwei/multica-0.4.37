@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ApiClient } from "@multica/core/api";
+import { ApiClient, setApiInstance } from "@multica/core/api";
 import { EMPTY_USER } from "@multica/core/api/schemas";
 import { createAuthStore, registerAuthStore } from "@multica/core/auth";
 import { getCurrentSlug, getCurrentWsId, setCurrentWorkspace } from "@multica/core/platform";
@@ -40,7 +40,9 @@ vi.mock("@multica/views/modals/registry", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const auth = createAuthStore({ api: new ApiClient(""), storage: { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() } });
+  const api = new ApiClient("");
+  setApiInstance(api);
+  const auth = createAuthStore({ api, storage: { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() } });
   registerAuthStore(auth);
   auth.setState({ status: "authenticated", isLoading: false, user: { ...EMPTY_USER, id: "account-user" } });
   state.sidebar.navigationWorkspace = { id: "preview-workspace", slug: "selected" } as Workspace;

@@ -2,6 +2,8 @@ export {
   ApiClient,
   ApiError,
   SkillCreationUnconfirmedError,
+  WriteResponseUnconfirmedError,
+  CommentWriteUnconfirmedError,
   clientErrorMessage,
   dispatchReasonCode,
   errorCode,
@@ -12,6 +14,8 @@ export {
 export type {
   ApiClientOptions,
   ApiRequestOptions,
+  ConfirmedWriteRequestOptions,
+  CommentWriteRequestOptions,
   SkillRequestOptions,
   ClientRuntimeSnapshot,
   ClientUsageRequest,

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import type {
   IssueStatus,
   IssuePriority,
@@ -64,11 +64,23 @@ export interface IssueCreateAgent {
   actorId?: string;
 }
 
+export interface SelectionIssueSubmission {
+  content: string;
+  targetId?: string;
+  requestKey?: string;
+  requestProcessing: boolean;
+  attachmentIds: string[];
+  suppressAgentIds: string[];
+}
+
 export interface IssueCreateDraft {
   shared: IssueCreateShared;
   manual: IssueCreateManual;
   agent: IssueCreateAgent;
   activeMode: CreateMode;
+  selectionIntent?: "create_only" | "create_and_start";
+  selectionRequestProcessing?: boolean;
+  selectionSubmission?: SelectionIssueSubmission;
 }
 
 const emptyShared = (): IssueCreateShared => ({
@@ -95,7 +107,7 @@ const emptyAgent = (): IssueCreateAgent => ({
   actorId: undefined,
 });
 
-interface IssueDraftStore {
+export interface IssueDraftStore {
   draft: IssueCreateDraft;
   /** In-memory only. While present, writes target an isolated source-context
    *  create session and persistence continues to serialize this ordinary
@@ -111,6 +123,9 @@ interface IssueDraftStore {
   setAgent: (patch: Partial<IssueCreateAgent>) => void;
   setActiveMode: (mode: CreateMode) => void;
   clearDraft: () => void;
+  setSelectionIntent: (intent: "create_only" | "create_and_start") => void;
+  setSelectionRequestProcessing: (value: boolean) => void;
+  setSelectionSubmission: (value: SelectionIssueSubmission | undefined) => void;
   beginIsolatedDraft: () => void;
   endIsolatedDraft: () => void;
   setLastAssignee: (type?: IssueAssigneeType, id?: string) => void;
@@ -175,15 +190,22 @@ function migrateDraft(raw: unknown): IssueCreateDraft {
     manual: { ...emptyManual(), ...((d.manual as Partial<IssueCreateManual>) ?? {}) },
     agent: { ...emptyAgent(), ...((d.agent as Partial<IssueCreateAgent>) ?? {}) },
     activeMode: d.activeMode === "agent" ? "agent" : "manual",
+    selectionIntent: d.selectionIntent === "create_and_start" ? "create_and_start" : d.selectionIntent === "create_only" ? "create_only" : undefined,
+    selectionRequestProcessing: d.selectionRequestProcessing === true,
+    selectionSubmission: d.selectionSubmission as SelectionIssueSubmission | undefined,
   };
 }
 
-export const useIssueDraftStore = create<IssueDraftStore>()(
+export function createIssueDraftStore(name: string, storage: StateStorage) {
+  return create<IssueDraftStore>()(
   persist(
     (set, get) => ({
       draft: migrateDraft(undefined),
       lastAssigneeType: undefined,
       lastAssigneeId: undefined,
+      setSelectionSubmission: (selectionSubmission) => set(s => ({ draft: { ...s.draft, selectionSubmission } })),
+      setSelectionIntent: (selectionIntent) => set(s => ({ draft: { ...s.draft, selectionIntent } })),
+      setSelectionRequestProcessing: (selectionRequestProcessing) => set(s => ({ draft: { ...s.draft, selectionRequestProcessing } })),
       setShared: (patch) =>
         set((s) => ({ draft: { ...s.draft, shared: { ...s.draft.shared, ...patch } } })),
       setManual: (patch) =>
@@ -242,8 +264,8 @@ export const useIssueDraftStore = create<IssueDraftStore>()(
       },
     }),
     {
-      name: "multica_issue_draft",
-      storage: createJSONStorage(() => createWorkspaceAwareStorage(defaultStorage)),
+      name,
+      storage: createJSONStorage(() => storage),
       // An isolated source-context draft must never reach localStorage. Persist
       // the ordinary backup throughout that session; a crash/reload therefore
       // restores the user's normal create draft, not source-specific input.
@@ -265,6 +287,11 @@ export const useIssueDraftStore = create<IssueDraftStore>()(
     },
   ),
 );
+
+}
+
+export const useIssueDraftStore = createIssueDraftStore("multica_issue_draft", createWorkspaceAwareStorage(defaultStorage));
+export type IssueDraftStoreHook = ReturnType<typeof createIssueDraftStore>;
 
 registerForWorkspaceRehydration(() => useIssueDraftStore.persist.rehydrate());
 

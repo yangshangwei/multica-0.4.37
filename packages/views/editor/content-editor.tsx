@@ -39,6 +39,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { cn } from "@multica/ui/lib/utils";
@@ -122,6 +123,8 @@ function hasUploadingNode(editor: Editor): boolean {
 interface ContentEditorBaseProps {
   /** Hide transient editor overlays while retaining its document and uploads. */
   isVisible?: boolean;
+  /** Optional host actions share the format menu position and visibility. */
+  selectionActions?: ReactNode;
   /**
    * `baseMarkdown` is the last authoritative controlled value this editor
    * actually adopted before producing `markdown`. A dirty-editor realtime
@@ -258,6 +261,12 @@ type ContentEditorProps = ContentEditorBaseProps & ContentEditorValueProps;
 
 interface ContentEditorRef {
   getMarkdown: () => string;
+  /** Last controlled/default Markdown actually adopted by this document. */
+  getDocumentBaseMarkdown: () => string;
+  /** False before Tiptap initialization and after destruction. */
+  isReady: () => boolean;
+  /** Live edits not yet emitted to the host; not a server-save acknowledgement. */
+  isContentDirty: () => boolean;
   clearContent: () => void;
   /** Optional focus restoration guard for controls that yield to newer input. */
   focus: (options?: { ifFocusUnchanged?: boolean }) => void;
@@ -366,6 +375,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
   function ContentEditor(
     {
       isVisible = true,
+      selectionActions,
       defaultValue,
       value,
       onUpdate,
@@ -935,6 +945,10 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
       // placeholder no longer serialises at all, which is strictly stronger
       // than scrubbing it back out afterwards.
       getMarkdown: () => editor?.getMarkdown() ?? "",
+      getDocumentBaseMarkdown: () => documentBaseRef.current,
+      isReady: () => !!editor?.isInitialized && !editor.isDestroyed,
+      isContentDirty: () => !!editor && !editor.isDestroyed &&
+        lastEmittedRef.current !== null && normalizeEditorMarkdown(editor) !== lastEmittedRef.current,
       clearContent: () => {
         editor?.commands.clearContent();
       },
@@ -1043,7 +1057,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
         >
           <EditorContent className="flex flex-1 flex-col" editor={editor} />
           {isVisible && showBubbleMenu && (
-            <EditorBubbleMenu editor={editor} currentIssueId={currentIssueId} />
+            <EditorBubbleMenu editor={editor} currentIssueId={currentIssueId} selectionActions={selectionActions} />
           )}
           <LinkHoverCard {...hover} />
         </div>

@@ -13,6 +13,7 @@ import { useCanonicalIssue } from "./canonical-id";
 import {
   useBatchUpdateIssues,
   useCreateComment,
+  useCreateIssue,
   useCreateCommentSubIssue,
   useDeleteComment,
   useResolveComment,
@@ -26,6 +27,7 @@ import {
 } from "./queries";
 import { onIssueUpdated, onIssueAuxiliaryRevision } from "./ws-updaters";
 import { inboxKeys } from "../inbox/queries";
+import { useRecentIssuesStore } from "./stores/recent-issues-store";
 import type {
   InboxItem,
   Issue,
@@ -422,6 +424,50 @@ describe("useCreateCommentSubIssue", () => {
     ).toContainEqual(child);
     expect(qc.getQueryState(listKey)?.isInvalidated).toBe(true);
     qc.clear();
+  });
+});
+
+describe("selection writes retain captured identity", () => {
+  it("does not publish a late issue result or invalidations to a changed API session", async () => {
+    const qc = new QueryClient();
+    const workspaceId = "captured-workspace";
+    const listKey = issueKeys.list(workspaceId);
+    qc.setQueryData<ListIssuesCache>(listKey, { byStatus: { backlog: { issues: [], total: 0 } } });
+    const issue = makeIssue(52, { workspace_id: workspaceId, status: "backlog" });
+    let finish!: (value: Issue) => void;
+    let session = "first";
+    const createIssue = vi.fn(() => new Promise<Issue>(resolve => { finish = resolve; }));
+    setApiInstance({ createIssue, getSessionScope: () => session } as unknown as ApiClient);
+    const options = { workspaceId, sessionScope: "first", requireValidResult: true };
+    const { result, unmount } = renderHook(() => useCreateIssue(options), { wrapper: createWrapper(qc) });
+    act(() => result.current.mutate({ title: "Selected", status: "backlog" }));
+    await waitFor(() => expect(createIssue).toHaveBeenCalledWith({ title: "Selected", status: "backlog" }, options));
+    session = "second";
+    await act(async () => finish(issue));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(qc.getQueryData<ListIssuesCache>(listKey)?.byStatus.backlog?.issues).toEqual([]);
+    expect(qc.getQueryState(listKey)?.isInvalidated).toBe(false);
+    expect(useRecentIssuesStore.getState().byWorkspace[workspaceId]).toBeUndefined();
+    unmount(); qc.clear();
+  });
+
+  it("does not add a late comment to a new session's timeline", async () => {
+    const qc = new QueryClient();
+    const timelineKey = issueKeys.timeline("selected-issue");
+    qc.setQueryData<TimelineEntry[]>(timelineKey, []);
+    let finish!: (value: unknown) => void;
+    let session = "first";
+    const createComment = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    setApiInstance({ createComment, getSessionScope: () => session } as unknown as ApiClient);
+    const options = { workspaceId: "captured-workspace", sessionScope: "first", requireValidResult: true };
+    const { result, unmount } = renderHook(() => useCreateComment("selected-issue", options), { wrapper: createWrapper(qc) });
+    act(() => result.current.mutate({ content: "Selected", requestOptions: { idempotencyKey: "key" } }));
+    await waitFor(() => expect(createComment).toHaveBeenCalledWith("selected-issue", "Selected", undefined, undefined, undefined, undefined, { ...options, idempotencyKey: "key" }));
+    session = "second";
+    await act(async () => finish({ id: "comment", issue_id: "selected-issue", content: "Selected" }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(qc.getQueryData(timelineKey)).toEqual([]);
+    unmount(); qc.clear();
   });
 });
 

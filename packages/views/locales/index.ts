@@ -1,3 +1,5 @@
+import enSelectionActions from "./en/selection-actions.json";
+import zhHansSelectionActions from "./zh-Hans/selection-actions.json";
 import enPageGuide from "./en/page-guide.json";
 import zhHansPageGuide from "./zh-Hans/page-guide.json";
 import enAdmin from "./en/admin.json";
@@ -69,6 +71,7 @@ import zhHansDocs from "./zh-Hans/docs.json";
 // in exactly one place.
 export const RESOURCES: Record<SupportedLocale, LocaleResources> = {
   en: {
+    "selection-actions": enSelectionActions,
     "page-guide": enPageGuide,
     collaboration: enCollaboration,
     common: enCommon,
@@ -103,6 +106,7 @@ export const RESOURCES: Record<SupportedLocale, LocaleResources> = {
     desktop: enDesktop,
   },
   "zh-Hans": {
+    "selection-actions": zhHansSelectionActions,
     "page-guide": zhHansPageGuide,
     collaboration: zhHansCollaboration,
     common: zhHansCommon,
