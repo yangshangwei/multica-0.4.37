@@ -8,7 +8,7 @@ import type { PinnedItem } from "@multica/core/types";
 import { cn } from "@multica/ui/lib/utils";
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@multica/ui/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@multica/ui/components/ui/dropdown-menu";
-import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, BookmarkX, GripVertical, MoreHorizontal } from "lucide-react";
 import { AppLink } from "../navigation";
 import { useT } from "../i18n";
 
@@ -95,25 +95,45 @@ export function SortablePinItem({ pin, href, pathname, onUnpin, label, iconNode,
 } & PinMoveActions) {
   const { t } = useT("layout");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: pin.id });
+  const [menuOpen, setMenuOpen] = useState(false);
   const row = useRef<HTMLLIElement | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const isActive = isActiveOverride ?? pathname === href;
   return <SidebarMenuItem ref={(element) => { row.current = element; setNodeRef(element); }} data-pin-id={pin.id}
     style={{ transform: CSS.Transform.toString(transform), transition }}
-    className={cn("group/pin flex min-w-0 items-center", isDragging && "opacity-30")}>
+    className={cn("group/pin relative flex min-w-0 items-center", isDragging && "opacity-30")}>
     <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
       aria-label={t(($) => $.sidebar.pin_reorder, { name: label })}
       aria-roledescription={t(($) => $.sidebar.pin_drag_role)}
-      className={cn(pinControlClass, "touch-none cursor-grab active:cursor-grabbing")}>
+      className={cn(
+        pinControlClass,
+        "touch-none cursor-grab active:cursor-grabbing",
+        "lg:absolute lg:-left-1.5 lg:top-1/2 lg:z-10 lg:h-6 lg:w-3.5 lg:-translate-y-1/2 lg:opacity-0 lg:transition-opacity lg:hover:bg-transparent",
+        "lg:group-hover/pin:opacity-100 lg:group-focus-within/pin:opacity-100",
+        "[@media(any-pointer:coarse)]:static [@media(any-pointer:coarse)]:translate-y-0 [@media(any-pointer:coarse)]:opacity-100",
+        (menuOpen || isDragging) && "lg:opacity-100",
+      )}>
       <GripVertical aria-hidden className="size-3.5" />
     </button>
-    <SidebarMenuButton size="sm" isActive={isActive} aria-current={isActive ? "page" : undefined}
+    <SidebarMenuButton isActive={isActive} aria-current={isActive ? "page" : undefined}
       title={label} render={<AppLink ref={linkRef} href={href} newTabTitle={label} draggable={false} />} onClick={onNavigate}
-      className="min-w-0 flex-1 text-muted-foreground hover:not-data-active:bg-sidebar-accent/70 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground">
+      className={cn(
+        "min-w-0 flex-1 text-muted-foreground hover:not-data-active:bg-sidebar-accent/70 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground",
+        "lg:group-hover/pin:pr-8 lg:group-focus-within/pin:pr-8",
+        "[@media(any-pointer:coarse)]:pr-2",
+        menuOpen && "lg:pr-8",
+      )}>
       {iconNode}<span className="min-w-0 flex-1 truncate">{label}</span>
     </SidebarMenuButton>
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label={t(($) => $.sidebar.pin_actions, { name: label })} className={pinControlClass}>
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenuTrigger aria-label={t(($) => $.sidebar.pin_actions, { name: label })}
+        className={cn(
+          pinControlClass,
+          "lg:absolute lg:right-1 lg:top-1/2 lg:z-10 lg:size-6 lg:-translate-y-1/2 lg:opacity-0 lg:transition-opacity",
+          "lg:group-hover/pin:opacity-100 lg:group-focus-within/pin:opacity-100",
+          "[@media(any-pointer:coarse)]:static [@media(any-pointer:coarse)]:translate-y-0 [@media(any-pointer:coarse)]:opacity-100",
+          menuOpen && "lg:bg-sidebar-accent lg:text-sidebar-accent-foreground lg:opacity-100",
+        )}>
         <MoreHorizontal aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start" className="max-w-[calc(100vw-2rem)]" finalFocus={() => returnFocus.current ?? true}>
@@ -131,7 +151,7 @@ export function SortablePinItem({ pin, href, pathname, onUnpin, label, iconNode,
             ?? current?.closest("nav")?.querySelector<HTMLElement>('[data-sidebar="menu-button"]') ?? null;
           onUnpin();
         }}>
-          <PinOff aria-hidden />{t(($) => $.sidebar.unpin_tooltip)}
+          <BookmarkX aria-hidden />{t(($) => $.sidebar.unpin_tooltip)}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

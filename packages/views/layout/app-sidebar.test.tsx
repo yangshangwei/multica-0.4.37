@@ -14,8 +14,10 @@ import { openCreateIssueWithPreference } from "@multica/core/issues/stores/creat
 import { AppSidebar } from "./app-sidebar";
 import { renderWithI18n } from "../test/i18n";
 
-const { authState, eventCallbacks, invalidateQueries, logout, queryLog, enabledQueryLog, iterationCapability, triageSettings, appForeground, chatSessions, chatStore, detail, deletePin, inboxItems, menuState, navigation, navigationPush, notificationUnread, pins, sidebarState, summary, workspaces } = vi.hoisted(() => ({
+const { authState, cachedQueries, cacheListeners, eventCallbacks, invalidateQueries, logout, queryLog, enabledQueryLog, iterationCapability, triageSettings, appForeground, chatSessions, chatStore, detail, deletePin, inboxItems, menuState, navigation, navigationPush, notificationUnread, pins, sidebarState, summary, workspaces } = vi.hoisted(() => ({
   authState: { user: { id: "user-1", name: "Alex", email: "alex@example.test" }, status: "authenticated" },
+  cachedQueries: new Map<string, unknown>(),
+  cacheListeners: new Set<(event: { type: string; query: { queryKey: readonly unknown[] } }) => void>(),
   eventCallbacks: new Map<string, () => void>(),
   invalidateQueries: vi.fn(),
   logout: vi.fn(),
@@ -311,10 +313,26 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
     if (queryKey[0] === "chat" && queryKey[2] === "sessions") return { data: chatSessions.current };
     return { data: [] };
   },
-  useQueryClient: () => ({ fetchQuery: vi.fn(), invalidateQueries, getQueryCache: () => ({ find: () => undefined }) }),
+  useQueryClient: () => ({
+    fetchQuery: vi.fn(),
+    invalidateQueries,
+    getQueryCache: () => ({
+      find: ({ queryKey }: { queryKey?: readonly unknown[] } = {}) => {
+        if (!queryKey) return undefined;
+        const key = JSON.stringify(queryKey);
+        return cachedQueries.has(key) ? { state: { data: cachedQueries.get(key) } } : undefined;
+      },
+      subscribe: (listener: (event: { type: string; query: { queryKey: readonly unknown[] } }) => void) => {
+        cacheListeners.add(listener);
+        return () => { cacheListeners.delete(listener); };
+      },
+    }),
+  }),
 }));
 
 beforeEach(() => {
+  cachedQueries.clear();
+  cacheListeners.clear();
   useModalStore.getState().close();
   vi.mocked(openCreateIssueWithPreference).mockClear();
   useSidebarPreferences.setState({ navigationByOwner: {}, groups: { work: true, ai: false, resources: false, collaboration: false } });
@@ -806,6 +824,59 @@ it.each([
     expect(queryLog).not.toContain("inbox");
     expect(queryLog).not.toContain("pins");
   }
+});
+
+it("keeps cached pinned items visible in account inbox preview without issuing workspace queries", () => {
+  navigation.current = { pathname: "/account", search: "view=inbox&workspace=10000000-0000-4000-8000-000000000002" };
+  queryLog.length = 0;
+  enabledQueryLog.length = 0;
+  const workspace: Workspace = {
+    id: "10000000-0000-4000-8000-000000000002", name: "Other workspace", slug: "other", description: null, context: null,
+    settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
+    created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
+  };
+  cachedQueries.set(JSON.stringify(["pins"]), pins.current);
+  cachedQueries.set(JSON.stringify(["issue"]), { identifier: "OTHER-6", title: "[OTHER-6] Cached pinned issue", status: "in_progress" });
+  renderWithI18n(<AppSidebar navigationWorkspace={workspace} />);
+  const pinLink = screen.getByRole("link", { name: "[OTHER-6] Cached pinned issue" });
+  expect(pinLink).toHaveAttribute("href", "/other/issues/issue-1");
+  expect(screen.queryByRole("button", { name: /Reorder/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
+  expect(queryLog).not.toContain("pins");
+  expect(queryLog).not.toContain("issue");
+  expect(enabledQueryLog.every((key) => key === "workspaces" || key === "invitations" || key === "inbox-entry")).toBe(true);
+});
+
+it("reacts immediately when pins are added or removed in the cache while in account inbox preview", () => {
+  const wsId = "10000000-0000-4000-8000-000000000002";
+  navigation.current = { pathname: "/account", search: `view=inbox&workspace=${wsId}` };
+  const workspace: Workspace = {
+    id: wsId, name: "Other workspace", slug: "other", description: null, context: null,
+    settings: {}, repos: [], issue_prefix: "OTHER", avatar_url: null,
+    created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z",
+  };
+  cachedQueries.set(JSON.stringify(["issue"]), { identifier: "OTHER-6", title: "[OTHER-6] Live pinned issue", status: "in_progress" });
+  renderWithI18n(<AppSidebar navigationWorkspace={workspace} />);
+  expect(screen.queryByRole("link", { name: "[OTHER-6] Live pinned issue" })).not.toBeInTheDocument();
+
+  act(() => {
+    cachedQueries.set(JSON.stringify(["pins"]), pins.current);
+    for (const listener of cacheListeners) {
+      listener({ type: "updated", query: { queryKey: ["pins", wsId, "user-1", "list"] } });
+    }
+  });
+
+  expect(screen.getByRole("link", { name: "[OTHER-6] Live pinned issue" })).toHaveAttribute("href", "/other/issues/issue-1");
+
+  act(() => {
+    cachedQueries.set(JSON.stringify(["pins"]), []);
+    for (const listener of cacheListeners) {
+      listener({ type: "updated", query: { queryKey: ["pins", wsId, "user-1", "list"] } });
+    }
+  });
+
+  expect(screen.queryByRole("link", { name: "[OTHER-6] Live pinned issue" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
 });
 
 it("starts collaboration independently beside its collapsed disclosure", async () => {

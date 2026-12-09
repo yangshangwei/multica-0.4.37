@@ -378,7 +378,7 @@ export function PinRow({
         pathname={pathname}
         onUnpin={onUnpin}
         label={view.name}
-        iconNode={<Layers className="!size-3.5 shrink-0" />}
+        iconNode={<Layers aria-hidden className="shrink-0" />}
         // Active only when this exact view is open on its surface — the
         // path alone also matches the plain tab.
         isActiveOverride={
@@ -394,11 +394,10 @@ export function PinRow({
     if (!issue) return null;
     const label = issue.title;
     const iconNode = (
-      /* Override parent [&_svg]:size-4 — pinned items need smaller icons to match sm size */
       <StatusIcon
         status={issue.status}
         category={issueStatusCategory(issue) ?? undefined}
-        className="!size-3.5 shrink-0"
+        className="shrink-0"
       />
     );
     if (inMenu) return <PinMenuItem linkRef={focusRecoveredLink} href={href} label={label} iconNode={iconNode} isActive={pathname === href} />;
@@ -437,9 +436,9 @@ export function PinRow({
 function PinSkeleton() {
   return (
     <SidebarMenuItem>
-      <div className="flex h-7 w-full items-center gap-2 px-2">
-        <div className="size-3.5 shrink-0 rounded-sm bg-sidebar-accent/40" />
-        <div className="h-3 w-24 rounded bg-sidebar-accent/40" />
+      <div className="flex h-8 w-full items-center gap-2 px-2">
+        <div className="size-4 shrink-0 rounded-sm bg-sidebar-accent/40" />
+        <div className="h-3.5 w-24 rounded bg-sidebar-accent/40" />
       </div>
     </SidebarMenuItem>
   );
@@ -1067,18 +1066,172 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
   </>;
 }
 
-/** Cached capabilities may reveal links, but account scope never requests them. */
+function readCachedQuery<T>(
+  client: ReturnType<typeof useQueryClient>,
+  queryKey: readonly unknown[],
+): T | undefined {
+  return client.getQueryCache().find({ queryKey, exact: true })?.state.data as T | undefined;
+}
+
+function useCachedPinsSubscription(client: ReturnType<typeof useQueryClient>, wsId: string) {
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const cache = client.getQueryCache();
+    if (typeof cache.subscribe !== "function") return;
+    return cache.subscribe((event) => {
+      if (event.type !== "added" && event.type !== "updated" && event.type !== "removed") return;
+      const [scope, queryWsId, kind] = event.query.queryKey;
+      if (
+        (scope === "pins" && queryWsId === wsId) ||
+        ((scope === "issues" || scope === "projects" || scope === "issue-views") && queryWsId === wsId && kind === "detail")
+      ) {
+        setVersion((v) => v + 1);
+      }
+    });
+  }, [client, wsId]);
+}
+
+function PinnedGroupSection({ count, children }: { count: number; children: React.ReactNode }) {
+  const { t } = useT("layout");
+  return (
+    <Collapsible key="entity-pins" defaultOpen>
+      <SidebarGroup className="group/pinned">
+        <SidebarGroupLabel render={<CollapsibleTrigger />} data-pin-disclosure
+          className="group/trigger cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
+          <span className="min-w-0 flex-1 truncate">{t(($) => $.sidebar.pinned_label)}</span>
+          <span className="text-micro tabular-nums text-muted-foreground">{count}</span>
+          <ChevronRight aria-hidden className="size-3 transition-transform duration-150 motion-reduce:transition-none group-data-[panel-open]/trigger:rotate-90" />
+        </SidebarGroupLabel>
+        <CollapsibleContent><SidebarGroupContent>{children}</SidebarGroupContent></CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
+  );
+}
+
+/** Cached capabilities and pins may reveal links, but account scope never requests them. */
 function WorkspacePreview({ workspace, overflow, collaborationNavigation }: { workspace: Workspace; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
+  const client = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id);
+  const { state, isCompact } = useSidebar();
+  const iconCollapsed = state === "collapsed" && !isCompact;
+  const setActiveView = useActiveIssueViewStore((s) => s.setActive);
+  const p = paths.workspace(workspace.slug);
   const { data: iteration } = useQuery({ ...iterationCapabilitiesOptions(workspace.id), enabled: false });
   const { data: triage } = useQuery({ ...triageSettingsOptions(workspace.id), enabled: false });
-  return <WorkspaceLinks workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation}
+  useCachedPinsSubscription(client, workspace.id);
+
+  // Read cached pins and details directly without mounting workspace queries or mutations.
+  const cachedPins = userId
+    ? readCachedQuery<PinnedItem[]>(client, pinListOptions(workspace.id, userId).queryKey) ?? EMPTY_PINS
+    : EMPTY_PINS;
+  const resolvedPins: Array<{
+    id: string;
+    href: string;
+    label: string;
+    iconNode: React.ReactNode;
+    onNavigate?: () => void;
+  }> = cachedPins.flatMap((pin) => {
+    if (pin.item_type === "issue") {
+      const issue = readCachedQuery<Awaited<ReturnType<typeof api.getIssue>>>(
+        client,
+        issueDetailOptions(workspace.id, pin.item_id).queryKey,
+      );
+      if (!issue) return [];
+      return [{
+        id: pin.id,
+        href: p.issueDetail(pin.item_id),
+        label: issue.title,
+        iconNode: (
+          <StatusIcon
+            status={issue.status}
+            category={issueStatusCategory(issue) ?? undefined}
+            className="shrink-0"
+          />
+        ),
+      }];
+    }
+    if (pin.item_type === "project") {
+      const project = readCachedQuery<Awaited<ReturnType<typeof api.getProject>>>(
+        client,
+        projectDetailOptions(workspace.id, pin.item_id).queryKey,
+      );
+      if (!project) return [];
+      return [{
+        id: pin.id,
+        href: p.projectDetail(pin.item_id),
+        label: project.title,
+        iconNode: <ProjectIcon project={project} size="sm" />,
+      }];
+    }
+    if (pin.item_type === "view") {
+      const view = readCachedQuery<Awaited<ReturnType<typeof api.getIssueView>>>(
+        client,
+        issueViewDetailOptions(workspace.id, pin.item_id).queryKey,
+      );
+      if (!view) return [];
+      const scopeType: "workspace" | "my" | "project" =
+        view.scope_type === "my"
+          ? "my"
+          : view.scope_type === "project" && view.scope_id
+            ? "project"
+            : "workspace";
+      const viewPath =
+        scopeType === "my"
+          ? p.myIssues()
+          : scopeType === "project"
+            ? p.projectDetail(view.scope_id!)
+            : p.issues();
+      const containerKey = issueViewContainerKey(workspace.id, {
+        scope_type: scopeType,
+        scope_id: scopeType === "project" ? view.scope_id : null,
+      });
+      return [{
+        id: pin.id,
+        href: `${viewPath}?view=${view.id}`,
+        label: view.name,
+        iconNode: <Layers aria-hidden className="shrink-0" />,
+        onNavigate: () => setActiveView(containerKey, view.id),
+      }];
+    }
+    return [];
+  });
+
+  const pinned = resolvedPins.length > 0 ? (iconCollapsed ? resolvedPins.map((item) => (
+    <PinMenuItem
+      key={item.id}
+      href={item.href}
+      label={item.label}
+      iconNode={item.iconNode}
+      isActive={false}
+      onNavigate={item.onNavigate}
+    />
+  )) : (
+    <PinnedGroupSection count={resolvedPins.length}>
+      <SidebarMenu className="gap-0.5">
+        {resolvedPins.map((item) => (
+          <SidebarMenuItem key={item.id} data-pin-id={item.id} className="min-w-0">
+            <SidebarMenuButton
+              title={item.label}
+              render={<AppLink href={item.href} newTabTitle={item.label} draggable={false} />}
+              onClick={item.onNavigate}
+              className="min-w-0 flex-1 text-muted-foreground hover:not-data-active:bg-sidebar-accent/70 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground"
+            >
+              {item.iconNode}
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </PinnedGroupSection>
+  )) : null;
+
+  return <WorkspaceLinks workspace={workspace} pinned={pinned} overflow={overflow} collaborationNavigation={collaborationNavigation}
     iterationEnabled={iteration?.supported === true && iteration.manual === true && iteration.enabled === true}
     triageEnabled={triage?.enabled === true} />;
 }
 
 /** Workspace hooks and implicit-header mutations mount only under the active route. */
 function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: { workspace: Workspace; overflow: SidebarOverflowProps; collaborationNavigation: React.ReactNode }) {
-  const { t } = useT("layout");
   const { pathname } = useNavigation();
   const userId = useAuthStore((state) => state.user?.id);
   const p = useWorkspacePaths();
@@ -1111,22 +1264,12 @@ function WorkspaceNavigation({ workspace, overflow, collaborationNavigation }: {
   const isActivePinnedRoute = pinnedItems.some((pin) => pathname === getPinHref(pin));
   const pinned = pinnedItems.length > 0 ? (iconCollapsed ? pinnedItems.map((pin) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
     onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} inMenu />) : (
-    <Collapsible key="entity-pins" defaultOpen>
-      <SidebarGroup className="group/pinned">
-        <SidebarGroupLabel render={<CollapsibleTrigger />} data-pin-disclosure
-          className="group/trigger cursor-pointer hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
-          <span>{t(($) => $.sidebar.pinned_label)}</span>
-          <ChevronRight aria-hidden className="!size-3 ml-1 stroke-[2.5] transition-transform duration-200 motion-reduce:transition-none group-data-[panel-open]/trigger:rotate-90" />
-          <span className="ml-auto text-micro text-muted-foreground">{pinnedItems.length}</span>
-        </SidebarGroupLabel>
-        <CollapsibleContent><SidebarGroupContent>
-          <SidebarPinList key={`${wsId}:${userId}`} pins={pinnedItems} onReorder={(items) => reorderPins.mutate(items)}>
-            {(pin, moveActions) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
-              onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} moveActions={moveActions} />}
-          </SidebarPinList>
-        </SidebarGroupContent></CollapsibleContent>
-      </SidebarGroup>
-    </Collapsible>
+    <PinnedGroupSection count={pinnedItems.length}>
+      <SidebarPinList key={`${wsId}:${userId}`} pins={pinnedItems} onReorder={(items) => reorderPins.mutate(items)}>
+        {(pin, moveActions) => <PinRow key={pin.id} pin={pin} href={getPinHref(pin)} pathname={pathname}
+          onUnpin={() => deletePin.mutate({ itemType: pin.item_type, itemId: pin.item_id })} wsId={wsId} moveActions={moveActions} />}
+      </SidebarPinList>
+    </PinnedGroupSection>
   )) : null;
   return <>
     {!overflow.simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive chatUnread={chatUnread} />}
