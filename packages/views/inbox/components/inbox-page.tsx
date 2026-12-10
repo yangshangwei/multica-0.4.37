@@ -124,11 +124,12 @@ import { useIssueLimitUpgradePrompt } from "../../modals/use-issue-limit-upgrade
 export interface InboxPageProps {
   destination?: AccountInboxDestination;
   workspaceScope?: { id: string; slug: string };
+  headerSlot?: ReactNode;
   bypassFilters?: boolean;
   onRestoreFilters?: () => void;
 }
 
-export function InboxPage({ destination, workspaceScope, bypassFilters = false, onRestoreFilters }: InboxPageProps = {}) {
+export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilters = false, onRestoreFilters }: InboxPageProps = {}) {
   const embedded = destination !== undefined;
   const pageGuide = usePageGuideController();
   const { t, i18n } = useT("inbox");
@@ -770,28 +771,8 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
     {content}
   </>;
 
-  const listHeader = (
-    <PageHeader leading={embedded ? <></> : undefined} className={embedded ? "h-auto min-h-12 flex-wrap py-1.5" : undefined}>
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {embedded ? <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label={t(($) => $.filters.tooltip)}>
-          {(["all", "unread", "snoozed", "archived"] as const).map((filter: InboxFilter) => <Button
-            key={filter} size="sm" variant={destination.inboxFilter === filter ? "secondary" : "ghost"}
-            className="px-2"
-            aria-pressed={destination.inboxFilter === filter}
-            onClick={() => push(inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId, inboxFilter: filter }))}
-          >{filter === "all" ? t(($) => $.unified.all) : filter === "unread" ? t(($) => $.unified.unread) : filter === "snoozed" ? t(($) => $.unified.snoozed) : t(($) => $.unified.archived)}</Button>)}
-        </div> : <h1 className="text-body font-semibold">{t(($) => $.page.title)}</h1>}
-        {!embedded && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}
-        {!embedded && unreadCount > 0 && (
-          <NumberFlow
-            value={unreadCount}
-            animated={false}
-            format={{ maximumFractionDigits: 0 }}
-            aria-label={String(unreadCount)}
-            className="text-caption text-muted-foreground"
-          />
-        )}
-      </div>
+  const listActions = (
+    <div className="flex shrink-0 items-center gap-0.5">
       <InboxFilterMenu
         wsId={wsId}
         items={viewItems}
@@ -847,6 +828,37 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
         </DropdownMenuContent>
       </DropdownMenu>
       )}
+    </div>
+  );
+
+  const listHeader = embedded ? (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-3 pb-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label={t(($) => $.filters.tooltip)}>
+        {(["all", "unread", "snoozed", "archived"] as const).map((filter: InboxFilter) => <Button
+          key={filter} size="sm" variant={destination.inboxFilter === filter ? "secondary" : "ghost"}
+          className="h-7 px-2 text-caption"
+          aria-pressed={destination.inboxFilter === filter}
+          onClick={() => push(inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId, inboxFilter: filter }))}
+        >{filter === "all" ? t(($) => $.unified.all) : filter === "unread" ? t(($) => $.unified.unread) : filter === "snoozed" ? t(($) => $.unified.snoozed) : t(($) => $.unified.archived)}</Button>)}
+      </div>
+      {listActions}
+    </div>
+  ) : (
+    <PageHeader>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <h1 className="text-body font-semibold">{t(($) => $.page.title)}</h1>
+        <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />
+        {unreadCount > 0 && (
+          <NumberFlow
+            value={unreadCount}
+            animated={false}
+            format={{ maximumFractionDigits: 0 }}
+            aria-label={String(unreadCount)}
+            className="text-caption text-muted-foreground"
+          />
+        )}
+      </div>
+      {listActions}
     </PageHeader>
   );
 
@@ -936,6 +948,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
 
   const listPanel = (
     <>
+      {headerSlot}
       {listHeader}
       {!embedded && !isInboxView && subViewBackRow}
       {bypassFilters && <div role="status" className="px-3 py-2 text-caption text-muted-foreground">
@@ -1201,6 +1214,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
   if (showWelcome) {
     return withPageGuide(
       <div data-inbox-page="" className="flex min-h-0 flex-1 flex-col">
+        {headerSlot}
         {listHeader}
         <InboxWelcome onOpenIssues={() => push(wsPaths.myIssues())} onOpenSnoozed={openSnoozed} />
       </div>
@@ -1213,6 +1227,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
     if (viewLoading) {
       return withPageGuide(
         <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">
+          {headerSlot}
           {listHeader}
           <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -1270,6 +1285,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
       <><ResizablePanelGroup data-inbox-page="" orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         <ResizablePanel id="list" defaultSize={320} minSize={240} maxSize={480} groupResizeBehavior="preserve-pixel-size">
           <div className="flex flex-col border-r h-full">
+            {headerSlot}
             {listHeader}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
               {Array.from({ length: 5 }).map((_, i) => (

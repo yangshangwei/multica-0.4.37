@@ -20,6 +20,8 @@ import {
 import { useCollaborationRealtime } from "@multica/core/realtime";
 import { Button } from "@multica/ui/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
+import { cn } from "@multica/ui/lib/utils";
+import { FloatingChat } from "../chat/floating-chat";
 import { CollaborationNotificationsPage } from "../collaboration/notifications-page";
 import { PageGuideEntry } from "../help/page-guide-entry";
 import { useT } from "../i18n";
@@ -27,6 +29,7 @@ import { PageHeader } from "../layout/page-header";
 import { ModalRegistry } from "../modals/registry";
 import { currentPath, useNavigation } from "../navigation";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
+import { SelectionActionHost } from "../selection-actions/selection-action-host";
 import { InboxPage } from "./components/inbox-page";
 
 class EntryTargetChanged extends Error {}
@@ -214,51 +217,84 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
   const workspaceError = directory.unavailable ? "workspace_failed" : invalidWorkspace || workspaceDenied ? "workspace_unavailable" : directory.ready && !workspace ? "no_workspace" : null;
   function retry() { cancel(); manualNavigationKey.current = null; void directory.refetch(); setAttempt((value) => value + 1); }
 
+  const hasWorkspacePanel = selectedSource === "workspace" && Boolean(workspace) && !workspaceDenied;
+  const hasCollaborationPanel = selectedSource === "collaboration";
+  const hasEmbeddedPanel = hasWorkspacePanel || hasCollaborationPanel;
+  const showWorkspaceSelector = selectedSource !== "collaboration" && directory.workspaces.length > 0 && (directory.workspaces.length > 1 || invalidWorkspace || workspaceDenied);
+  const showSingleWorkspaceLabel = selectedSource !== "collaboration" && !showWorkspaceSelector && Boolean(workspace);
+  const showScopeBar = selectedSource === "collaboration" || showWorkspaceSelector || showSingleWorkspaceLabel || Boolean(workspaceError) || directory.unavailable;
+
+  const inboxHeader = (
+    <div className={cn("shrink-0", !hasEmbeddedPanel && "border-b")}>
+      <PageHeader>
+        <Inbox aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <h1 className="min-w-0 truncate text-body font-semibold">{t(($) => $.page.title)}</h1>
+          <PageGuideEntry context={{ id: "inbox", variant: destination.inboxFilter === "archived" || destination.inboxFilter === "snoozed" ? destination.inboxFilter : "inbox" }} />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          aria-label={t(($) => $.unified.retry)}
+          title={t(($) => $.unified.retry)}
+          disabled={entry.isFetching}
+          onClick={() => { if (auto) retry(); else void entry.refetch(); }}
+        >
+          <RefreshCw aria-hidden className={cn("size-3.5", entry.isFetching && "animate-spin")} />
+        </Button>
+      </PageHeader>
+      <div className="space-y-2 px-3 pt-2.5 pb-2">
+        <TabsList aria-label={t(($) => $.unified.sources)} className="grid h-8 w-full grid-cols-2">
+          {(["workspace", "collaboration"] as const).map((source) => {
+            const count = source === "workspace" ? workspaceCount : collaborationCount;
+            return <TabsTrigger key={source} value={source} disabled={source === "workspace" && !manualWorkspace} className="min-w-0 gap-1.5 px-2 text-caption data-active:font-semibold pointer-coarse:min-h-9">
+              <span className="truncate">{t(($) => $.unified[source])}</span>
+              <span className="shrink-0 rounded bg-background/70 px-1 text-caption tabular-nums text-muted-foreground" aria-label={count === undefined ? t(($) => $.unified.unknown) : undefined}>{count ?? "—"}</span>
+            </TabsTrigger>;
+          })}
+        </TabsList>
+        {showScopeBar && <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+          {selectedSource === "collaboration" ? <p className="leading-snug">{t(($) => $.unified.scope)}</p>
+            : showWorkspaceSelector ? <select aria-label={t(($) => $.unified.choose_workspace)} value={invalidWorkspace || workspaceDenied ? "" : workspaceId ?? ""} className="h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-caption text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-9" onChange={(event) => {
+              cancel(); const ws = event.target.value; navigation.push(memory[`workspace:${ws}`] ?? inboxPath({ source: "workspace", workspaceId: ws, inboxFilter: "all" }));
+            }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => {
+              const count = item.id === workspaceId && workspaceCount !== undefined
+                ? workspaceCount
+                : (summaries.data?.find((summary) => summary.workspace_id === item.id)?.count ?? 0);
+              const suffix = count > 0 ? ` · ${count > 99 ? "99+" : count}` : "";
+              return <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{suffix}</option>;
+            })}</select>
+            : showSingleWorkspaceLabel && workspace ? <p className="truncate font-medium text-foreground">{workspace.name}</p> : null}
+          {workspaceError && <p role="status" className="leading-snug">{t(($) => $.unified[workspaceError])}</p>}
+          {directory.unavailable && <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
+        </div>}
+      </div>
+    </div>
+  );
+
   return <main className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground"
     onPointerDownCapture={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) cancelAutomaticEntry(event.target); }}
     onKeyDownCapture={(event) => { if (event.key === "Enter" || event.key === " ") cancelAutomaticEntry(event.target); }}>
-    <PageHeader><Inbox aria-hidden className="size-4 text-muted-foreground" /><div className="flex min-w-0 flex-1 items-center gap-2"><h1 className="min-w-0 truncate text-body font-medium">{t(($) => $.page.title)}</h1>
-      <PageGuideEntry context={{ id: "inbox", variant: destination.inboxFilter === "archived" || destination.inboxFilter === "snoozed" ? destination.inboxFilter : "inbox" }} /></div>
-      <Button variant="ghost" size="icon" aria-label={t(($) => $.unified.retry)} disabled={entry.isFetching} onClick={() => { if (auto) retry(); else void entry.refetch(); }}><RefreshCw aria-hidden className="size-4" /></Button>
-    </PageHeader>
-    <Tabs value={selectedSource} onValueChange={(value) => { if (value === "workspace" && manualWorkspace || value === "collaboration") switchSource(value); }} className="min-h-0 flex-1 gap-0">
-      <TabsList variant="line" aria-label={t(($) => $.unified.sources)} className="mx-4 my-2 h-auto! max-w-full justify-start gap-4">
-        {(["workspace", "collaboration"] as const).map((source) => {
-          const count = source === "workspace" ? workspaceCount : collaborationCount;
-          return <TabsTrigger key={source} value={source} disabled={source === "workspace" && !manualWorkspace} className="min-h-11 min-w-0 flex-initial whitespace-normal px-1 data-active:font-semibold">
-            <span>{t(($) => $.unified[source])}</span><span className="shrink-0 rounded bg-muted px-1.5 text-caption tabular-nums" aria-label={count === undefined ? t(($) => $.unified.unknown) : undefined}>{count ?? "—"}</span>
-          </TabsTrigger>;
-        })}
-      </TabsList>
-      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 text-caption text-muted-foreground">
-        {selectedSource === "collaboration" ? <p>{t(($) => $.unified.scope)}</p> : directory.workspaces.length > 0 && (directory.workspaces.length > 1 || invalidWorkspace || workspaceDenied
-          ? <select aria-label={t(($) => $.unified.choose_workspace)} value={invalidWorkspace || workspaceDenied ? "" : workspaceId ?? ""} className="min-h-8 max-w-full rounded-md border border-input bg-background px-2 text-foreground" onChange={(event) => {
-            cancel(); const ws = event.target.value; navigation.push(memory[`workspace:${ws}`] ?? inboxPath({ source: "workspace", workspaceId: ws, inboxFilter: "all" }));
-          }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => {
-            const count = item.id === workspaceId && workspaceCount !== undefined
-              ? workspaceCount
-              : (summaries.data?.find((summary) => summary.workspace_id === item.id)?.count ?? 0);
-            const suffix = count > 0 ? ` · ${count > 99 ? "99+" : count}` : "";
-            return <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{suffix}</option>;
-          })}</select> : workspace && <p className="truncate">{workspace.name}</p>)}
-        {workspaceError && <p role="status">{t(($) => $.unified[workspaceError])}</p>}
-        {directory.unavailable && <Button variant="link" size="sm" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
-      </div>
+    <Tabs value={selectedSource} onValueChange={(value) => { if (value === "workspace" && manualWorkspace || value === "collaboration") switchSource(value); }} className="flex min-h-0 flex-1 flex-col gap-0">
+      {!hasEmbeddedPanel && inboxHeader}
       {auto && <div role="status" className="space-y-3 px-4 py-8 text-body text-muted-foreground">
         <p>{t(($) => $.unified[directory.unavailable || invalidWorkspace ? "unavailable" : status ?? "resolving"])}</p>
         {(status === "unavailable" || status === "changed") && <Button variant="outline" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
       </div>}
-      <TabsContent value="workspace" className="min-h-0 overflow-hidden">
-        {selectedSource === "workspace" && workspace && !workspaceDenied && <WorkspaceScopeProvider key={`${owner}:${workspace.id}`} scope={{ id: workspace.id, slug: workspace.slug }}>
+      <TabsContent value="workspace" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {hasWorkspacePanel && workspace && <WorkspaceScopeProvider key={`${owner}:${workspace.id}`} scope={{ id: workspace.id, slug: workspace.slug }}>
           <WorkspaceRealtime workspaceId={workspace.id} />
-          <InboxPage destination={destination} workspaceScope={{ id: workspace.id, slug: workspace.slug }} bypassFilters={bypass} onRestoreFilters={() => {
+          <InboxPage destination={destination} workspaceScope={{ id: workspace.id, slug: workspace.slug }} headerSlot={inboxHeader} bypassFilters={bypass} onRestoreFilters={() => {
             setBypassPath(null); restoration?.setViewState?.("inbox-bypass-filters", undefined);
           }} />
           <ModalRegistry workspaceOnly />
+          <SelectionActionHost />
+          <FloatingChat />
         </WorkspaceScopeProvider>}
       </TabsContent>
-      <TabsContent value="collaboration" className="min-h-0 overflow-hidden">
-        {selectedSource === "collaboration" && <CollaborationNotificationsPage destination={destination} embedded
+      <TabsContent value="collaboration" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {hasCollaborationPanel && <CollaborationNotificationsPage destination={destination} embedded headerSlot={inboxHeader}
           isAnchorCommitAllowed={() => manualNavigationKey.current !== latest.current.navigationKey && route.current.getNavigationAttemptKey?.() === routeAttempt.current.attempt} />}
       </TabsContent>
     </Tabs>

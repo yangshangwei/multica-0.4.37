@@ -1,7 +1,7 @@
 "use client";
 
 import { PageGuideEntry } from "../help/page-guide-entry";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Archive, ArrowLeft, Bell, Check, Inbox, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ApiClient } from "@multica/core/api";
@@ -29,8 +29,9 @@ type NotificationDestination = AccountInboxDestination & { inboxFilter: Collabor
 type AnchorRead = { pending: boolean; error: Error | null; retry: () => void };
 
 /** Notification identity and exact content stay route-owned across confirmed writes. */
-export function CollaborationNotificationsPage({ destination: input, embedded = false, isAnchorCommitAllowed }: {
+export function CollaborationNotificationsPage({ destination: input, embedded = false, headerSlot, isAnchorCommitAllowed }: {
   destination: AccountInboxDestination | AccountNotificationsDestination; embedded?: boolean;
+  headerSlot?: ReactNode;
   /** The host fences source/workspace navigation before its route has committed. */
   isAnchorCommitAllowed?: () => boolean;
 }) {
@@ -117,23 +118,46 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
       <Button type="button" size="icon" variant="ghost" aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)}
         className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-4" /></Button>
     </PageHeader>}
-    <div className={`${PAGE_GUTTER} shrink-0 space-y-3 py-3`}>
-      {!embedded && <p className="text-caption text-muted-foreground">{t(($) => $.notifications.description)}</p>}
+    {!embedded && <div className={`${PAGE_GUTTER} shrink-0 space-y-3 py-3`}>
+      <p className="text-caption text-muted-foreground">{t(($) => $.notifications.description)}</p>
       <nav aria-label={t(($) => $.notifications.views)} className="flex min-w-0 flex-wrap gap-1">
         {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={inboxPath({ source: "collaboration", inboxFilter: view })}
           aria-current={destination.inboxFilter === view ? "page" : undefined}
           className="inline-flex min-h-8 items-center rounded-md px-3 py-2 text-body text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
           {t(($) => $.notifications.filters[view])}
         </AppLink>)}
-        {embedded && <Button type="button" size="icon" variant="ghost" className="ml-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-          aria-label={t(($) => $.notifications.refresh)} disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-4" /></Button>}
       </nav>
       {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
         className="inline-flex min-h-8 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
-    </div>
+    </div>}
     <div className={cn("grid min-h-0 flex-1 grid-cols-1 grid-rows-1", !showWelcome && "lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]")}>
-      <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
-        root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
+      {embedded ? <div
+        aria-hidden={compact && hasSelection || undefined}
+        inert={compact && hasSelection}
+        className={cn(
+          destination.notificationId ? "invisible lg:visible" : "visible",
+          "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col",
+          !showWelcome && "lg:border-r lg:border-border",
+        )}
+      >
+        {headerSlot}
+        <div className="shrink-0 space-y-1.5 border-b px-3 pb-2">
+          <nav aria-label={t(($) => $.notifications.views)} className="flex min-w-0 flex-wrap items-center gap-1">
+            {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={inboxPath({ source: "collaboration", inboxFilter: view })}
+              aria-current={destination.inboxFilter === view ? "page" : undefined}
+              className="inline-flex h-7 items-center rounded-md px-2 text-caption text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+              {t(($) => $.notifications.filters[view])}
+            </AppLink>)}
+            <Button type="button" size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)} disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-3.5" /></Button>
+          </nav>
+          {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
+            className="inline-flex min-h-7 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
+        </div>
+        <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
+          root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} embedded returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
+      </div> : <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
+        root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />}
       {/* Overlapping compact cells retain real list geometry and its scroll offset. */}
       {!showWelcome && <div key={`${identity}:${destination.issueId ?? "notification"}`} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
         className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col lg:col-start-2`}>
@@ -156,9 +180,9 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
   </section>;
 }
 
-function NotificationsList({ scope, query, anchorRead, items, destination, root, hidden, showWelcome, returnRestorationKey, onActionSettled }: {
+function NotificationsList({ scope, query, anchorRead, items, destination, root, hidden, showWelcome, embedded = false, returnRestorationKey, onActionSettled }: {
   scope: CollaborationScope; query: NotificationsQuery; anchorRead?: AnchorRead; items: CollaborationNotification[]; destination: NotificationDestination;
-  root: RefObject<HTMLElement | null>; hidden: boolean; showWelcome: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
+  root: RefObject<HTMLElement | null>; hidden: boolean; showWelcome: boolean; embedded?: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
   const restoration = useScrollRestorationAdapter();
@@ -224,8 +248,12 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   const error = anchorRead ? anchorRead.error : query.error;
   const retry = () => anchorRead ? anchorRead.retry() : query.isFetchPreviousPageError ? loadNewer() : void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
   return <section ref={root} onScroll={rememberVisibleRow} data-tab-scroll-root="account-notifications-list" tabIndex={-1} aria-label={t(($) => $.notifications.list)}
-    aria-hidden={hidden || undefined} inert={hidden}
-    className={cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", !showWelcome && "px-2 pb-6 lg:border-r lg:border-border")}>
+    aria-hidden={!embedded && hidden || undefined} inert={!embedded && hidden}
+    className={cn(
+      embedded ? "min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        : cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"),
+      !showWelcome && (embedded ? "px-2 pt-2 pb-6" : "px-2 pb-6 lg:border-r lg:border-border"),
+    )}>
     {pending && <div role="status" aria-label={t(($) => $.notifications.loading)} className="space-y-4 px-3 py-4">
       <span className="sr-only">{t(($) => $.notifications.loading)}</span>
       {[0, 1, 2].map((key) => <div key={key} aria-hidden="true" className="space-y-2"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-2/3" /></div>)}

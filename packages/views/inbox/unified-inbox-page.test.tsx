@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,9 +33,11 @@ vi.mock("@multica/core/inbox", async (original) => ({ ...await original<typeof i
 }));
 vi.mock("@multica/core/realtime", () => ({ useCollaborationRealtime: vi.fn() }));
 vi.mock("../modals/registry", () => ({ ModalRegistry: () => null }));
-vi.mock("../collaboration/notifications-page", () => ({ CollaborationNotificationsPage: ({ isAnchorCommitAllowed }: { isAnchorCommitAllowed?: () => boolean }) =>
-  <div>Collaboration panel<button onClick={() => { if (isAnchorCommitAllowed?.() !== false) f.panelCommit(); }}>Commit pending anchor</button></div> }));
-vi.mock("./components/inbox-page", () => ({ InboxPage: () => <div>Workspace panel</div> }));
+vi.mock("../selection-actions/selection-action-host", () => ({ SelectionActionHost: () => <div data-testid="selection-action-host" /> }));
+vi.mock("../chat/floating-chat", () => ({ FloatingChat: () => <div data-testid="floating-chat" /> }));
+vi.mock("../collaboration/notifications-page", () => ({ CollaborationNotificationsPage: ({ headerSlot, isAnchorCommitAllowed }: { headerSlot?: ReactNode; isAnchorCommitAllowed?: () => boolean }) =>
+  <div>{headerSlot}Collaboration panel<button onClick={() => { if (isAnchorCommitAllowed?.() !== false) f.panelCommit(); }}>Commit pending anchor</button></div> }));
+vi.mock("./components/inbox-page", () => ({ InboxPage: ({ headerSlot }: { headerSlot?: ReactNode }) => <div>{headerSlot}Workspace panel</div> }));
 
 const clients: QueryClient[] = [];
 beforeEach(() => {
@@ -317,4 +320,13 @@ it("displays unread counts in the workspace selector options", async () => {
     const labels = Array.from(picker.querySelectorAll("option")).map((option) => option.textContent);
     expect(labels).toEqual(["Choose workspace", "Space · 1", "Second · 99+", "Third"]);
   });
+});
+it("mounts SelectionActionHost and FloatingChat only in the workspace inbox panel", async () => {
+  mount(inboxPath({ source: "workspace", workspaceId: ws.id, inboxFilter: "all" }));
+  expect(await screen.findByTestId("selection-action-host")).toBeInTheDocument();
+  expect(screen.getByTestId("floating-chat")).toBeInTheDocument();
+  mount(inboxPath({ source: "collaboration", inboxFilter: "unread" }));
+  await waitFor(() => expect(screen.getByText("Collaboration panel")).toBeInTheDocument());
+  expect(screen.getAllByTestId("selection-action-host")).toHaveLength(1);
+  expect(screen.getAllByTestId("floating-chat")).toHaveLength(1);
 });
