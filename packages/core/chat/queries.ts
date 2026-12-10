@@ -77,7 +77,7 @@ export function isTaskMessageTaskId(taskId: string | null | undefined): taskId i
 export function chatSessionsOptions(wsId: string) {
   return queryOptions({
     queryKey: chatKeys.sessions(wsId),
-    queryFn: () => api.listChatSessions({ status: "all" }),
+    queryFn: ({ signal }) => api.listChatSessions({ status: "all" }, { workspaceId: wsId, signal }),
     staleTime: Infinity,
   });
 }
@@ -121,7 +121,7 @@ export function countUnreadChatSessions(sessions: ChatSession[]): number {
 export function chatPinnedAgentsOptions(wsId: string) {
   return queryOptions({
     queryKey: chatKeys.pinnedAgents(wsId),
-    queryFn: () => api.listChatPinnedAgents(),
+    queryFn: ({ signal }) => api.listChatPinnedAgents({ workspaceId: wsId, signal }),
     staleTime: Infinity,
   });
 }
@@ -129,26 +129,26 @@ export function chatPinnedAgentsOptions(wsId: string) {
 export function chatSessionOptions(wsId: string, id: string) {
   return queryOptions({
     queryKey: chatKeys.session(wsId, id),
-    queryFn: () => api.getChatSession(id),
+    queryFn: ({ signal }) => api.getChatSession(id, { workspaceId: wsId, signal }),
     enabled: !!id,
     staleTime: Infinity,
   });
 }
 
-export function chatMessagesOptions(sessionId: string) {
+export function chatMessagesOptions(sessionId: string, wsId?: string) {
   return queryOptions({
     queryKey: chatKeys.messages(sessionId),
-    queryFn: () => api.listChatMessages(sessionId),
+    queryFn: ({ signal }) => api.listChatMessages(sessionId, wsId ? { workspaceId: wsId, signal } : { signal }),
     enabled: !!sessionId,
     staleTime: Infinity,
   });
 }
 
-export function chatMessagesPageOptions(sessionId: string, limit = 50) {
+export function chatMessagesPageOptions(sessionId: string, limit = 50, wsId?: string) {
   return infiniteQueryOptions({
     queryKey: chatKeys.messagesPage(sessionId),
-    queryFn: ({ pageParam }) =>
-      api.listChatMessagesPage(sessionId, { before: pageParam, limit }),
+    queryFn: ({ pageParam, signal }) =>
+      api.listChatMessagesPage(sessionId, { before: pageParam, limit }, wsId ? { workspaceId: wsId, signal } : { signal }),
     initialPageParam: null as { created_at: string; id: string } | null,
     getNextPageParam: (lastPage) =>
       lastPage.has_more ? lastPage.next_cursor ?? undefined : undefined,
@@ -162,10 +162,10 @@ export function chatMessagesPageOptions(sessionId: string, limit = 50) {
  * Refetched via WS invalidation in useRealtimeSync when chat:message / chat:done
  * / task:completed / task:failed arrive.
  */
-export function pendingChatTaskOptions(sessionId: string) {
+export function pendingChatTaskOptions(sessionId: string, wsId?: string) {
   return queryOptions({
     queryKey: chatKeys.pendingTask(sessionId),
-    queryFn: () => api.getPendingChatTask(sessionId),
+    queryFn: ({ signal }) => api.getPendingChatTask(sessionId, wsId ? { workspaceId: wsId, signal } : { signal }),
     enabled: !!sessionId,
     staleTime: Infinity,
   });
@@ -182,10 +182,10 @@ export function pendingChatTaskOptions(sessionId: string) {
  * does arrive. The response is tiny (usually empty), so the extra fetches
  * are negligible.
  */
-export function chatDraftRestoresOptions(sessionId: string) {
+export function chatDraftRestoresOptions(sessionId: string, wsId?: string) {
   return queryOptions({
     queryKey: chatKeys.draftRestores(sessionId),
-    queryFn: () => api.listChatDraftRestores(sessionId),
+    queryFn: ({ signal }) => api.listChatDraftRestores(sessionId, wsId ? { workspaceId: wsId, signal } : { signal }),
     enabled: !!sessionId,
     staleTime: 0,
   });
@@ -315,7 +315,7 @@ export function isTaskMessageTimelineHeld(
 export function pendingChatTasksOptions(wsId: string) {
   return queryOptions({
     queryKey: chatKeys.pendingTasks(wsId),
-    queryFn: () => api.listPendingChatTasks(),
+    queryFn: ({ signal }) => api.listPendingChatTasks({ workspaceId: wsId, signal }),
     staleTime: Infinity,
   });
 }
@@ -330,7 +330,7 @@ export function pendingChatTasksOptions(wsId: string) {
 export function hasPendingChatTasksOptions(wsId: string) {
   return queryOptions({
     queryKey: chatKeys.pendingTasksHasAny(wsId),
-    queryFn: () => api.hasAnyPendingChatTasks(),
+    queryFn: ({ signal }) => api.hasAnyPendingChatTasks({ workspaceId: wsId, signal }),
     staleTime: Infinity,
   });
 }

@@ -138,7 +138,7 @@ export function ChatWindow() {
     fetchNextPage: fetchOlderMessages,
     hasNextPage: hasOlderMessages,
     isFetchingNextPage: isFetchingOlderMessages,
-  } = useInfiniteQuery(chatMessagesPageOptions(activeSessionId ?? ""));
+  } = useInfiniteQuery(chatMessagesPageOptions(activeSessionId ?? "", 50, wsId));
   const messagesError = messagesIsError ||
     (messagesFetching && messagesErrorUpdatedAt > messagesDataUpdatedAt);
   // When no active session, always show empty — don't use stale cache.
@@ -158,7 +158,7 @@ export function ChatWindow() {
   //
   // This is the SOLE source for pendingTaskId — no mirror in the store.
   const { data: pendingTask, isLoading: pendingTaskLoading } = useQuery(
-    pendingChatTaskOptions(activeSessionId ?? ""),
+    pendingChatTaskOptions(activeSessionId ?? "", wsId),
   );
   const showSkeleton =
     !!activeSessionId && (messagesLoading || pendingTaskLoading);
@@ -518,7 +518,7 @@ export function ChatWindow() {
       // the draft for retry (ChatInput never cleared it).
       let result;
       try {
-        result = await api.sendChatMessage(sessionId, finalContent, attachmentIds);
+        result = await api.sendChatMessage(sessionId, finalContent, attachmentIds, { workspaceId: wsId });
       } catch (err) {
         apiLogger.error("sendChatMessage.error", { sessionId, err });
         const reason = dispatchReasonCode(err);
@@ -1296,7 +1296,7 @@ function SessionDropdown({
     queryClient.invalidateQueries({ queryKey: chatKeys.messages(session.id) });
     queryClient.invalidateQueries({ queryKey: chatKeys.messagesPage(session.id) });
 
-    api.cancelTaskById(task.task_id).then(
+    api.cancelTaskById(task.task_id, { workspaceId: wsId }).then(
       (result) => {
         const restored = result.cancelled_chat_message;
         if (restored?.restore_to_input) {

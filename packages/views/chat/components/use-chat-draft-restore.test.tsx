@@ -54,7 +54,10 @@ vi.mock("@multica/core/api", () => ({
     consumeChatDraftRestore: h.consumeChatDraftRestore,
   },
 }));
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({
+  useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1",
+}));
 vi.mock("@multica/core/chat", () => ({
   useChatStore: Object.assign(
     (sel: (s: typeof h.store) => unknown) => sel(h.store),
@@ -138,7 +141,7 @@ describe("useChatDraftRestore ownership (#5219)", () => {
     // client the user was looking at.
     expect(h.store.markDraftRestoreApplied).toHaveBeenCalledWith("msg-1");
     await waitFor(() => expect(h.consumeChatDraftRestore).toHaveBeenCalledTimes(1));
-    expect(h.consumeChatDraftRestore).toHaveBeenCalledWith("sA", "msg-1");
+    expect(h.consumeChatDraftRestore).toHaveBeenCalledWith("sA", "msg-1", { workspaceId: "ws-1" });
   });
 
   it("drops an unclaimed offer when the composer is hidden mid-flight", async () => {

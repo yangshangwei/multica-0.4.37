@@ -16,7 +16,9 @@ vi.mock("@multica/core/selection-actions", () => ({
 vi.mock("@multica/core/chat", () => ({ useChatStore: { getState: () => ({ activeSessionId: h.activeSessionId, floatingChatEnabled: h.floating, setActiveSession: h.active, setOpen: h.open }) } }));
 vi.mock("@multica/core/chat/selection-queries", () => ({ selectionChatSessionOptions: () => ({ queryKey: ["target"] }) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ fetchQuery: h.query, invalidateQueries: vi.fn() }) }));
-vi.mock("@multica/core/paths", () => ({ useWorkspacePaths: () => ({ chat: () => "/space/chat" }) }));
+vi.mock("@multica/core/paths", () => ({
+  useWorkspacePaths: () => ({ chat: () => "/space/chat" }),
+}));
 vi.mock("../navigation", () => ({ useNavigation: () => ({ pathname: h.pathname, push: h.push }) }));
 vi.mock("../i18n", async () => {
   const strings = (await import("../locales/en/selection-actions.json")).default;
@@ -92,5 +94,17 @@ describe("selection chat action handoff", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Quote and open chat" })); });
     expect(h.active).not.toHaveBeenCalled(); expect(h.close).not.toHaveBeenCalled();
+  });
+  it("opens the floating chat window in place from the unified inbox when floating chat is enabled", async () => {
+    h.pathname = "/account/inbox";
+    h.floating = true;
+    h.operation = operation("quote");
+    render(<SelectionChatActions operation={h.operation} onClose={h.close} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "existing" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Quote and open chat" })); });
+    expect(h.active).toHaveBeenCalledWith("existing");
+    expect(h.open).toHaveBeenCalledWith(true);
+    expect(h.push).not.toHaveBeenCalled();
+    expect(h.close).toHaveBeenCalledOnce();
   });
 });

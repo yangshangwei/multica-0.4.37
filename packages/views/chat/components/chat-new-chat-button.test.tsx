@@ -227,13 +227,13 @@ describe("NewChatButton", () => {
     expect(screen.queryByText("张三")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Set current as default" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unpin Alpha from favorites" }));
-    await waitFor(() => expect(api.unpinChatAgent).toHaveBeenCalledWith("mine-alpha"));
+    await waitFor(() => expect(api.unpinChatAgent).toHaveBeenCalledWith("mine-alpha", { workspaceId: "ws-1" }));
   });
 
   it("pins through the existing chat mutation and leaves the picker open", async () => {
     renderPicker();
     fireEvent.click(await screen.findByRole("button", { name: "Pin Alpha to favorites" }));
-    await waitFor(() => expect(api.pinChatAgent).toHaveBeenCalledWith("mine-alpha"));
+    await waitFor(() => expect(api.pinChatAgent).toHaveBeenCalledWith("mine-alpha", { workspaceId: "ws-1" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -249,7 +249,7 @@ describe("NewChatButton", () => {
     const pinButton = await screen.findByRole("button", { name: "Pin Beta to favorites" });
     pinButton.focus();
     fireEvent.click(pinButton);
-    await waitFor(() => expect(api.pinChatAgent).toHaveBeenCalledWith("other-beta"));
+    await waitFor(() => expect(api.pinChatAgent).toHaveBeenCalledWith("other-beta", { workspaceId: "ws-1" }));
     expect(screen.getByRole("heading", { name: "Favorites" })).toBeInTheDocument();
     expect(screen.getByText("Alpha")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);

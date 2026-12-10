@@ -28,6 +28,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useScrollFade } from "@multica/ui/hooks/use-scroll-fade";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { isTaskMessageTaskId, taskMessagesOptions } from "@multica/core/chat/queries";
 import { ChatReplySelectionSource } from "../../selection-actions";
 import { RichContent } from "../../rich-content";
@@ -245,10 +246,11 @@ export function ChatMessageList({
   // current via setQueryData on task:message events. Only used here to decide
   // whether the live row exists and to feed the status pill — the row itself
   // reads the same cache entry through AssistantMessage.
+  const wsId = useOptionalWorkspaceId();
   const showLiveTimeline = !!pendingTaskId && !pendingAlreadyPersisted;
   const canFetchLiveTimeline = isTaskMessageTaskId(pendingTaskId) && !pendingAlreadyPersisted;
   const { data: liveTaskMessages } = useQuery({
-    ...taskMessagesOptions(pendingTaskId ?? ""),
+    ...taskMessagesOptions(pendingTaskId ?? "", wsId),
     enabled: canFetchLiveTimeline,
   });
   const hasLive = showLiveTimeline && (liveTaskMessages?.length ?? 0) > 0;
@@ -560,13 +562,14 @@ function AssistantMessage({
   /** This turn is Mika's onboarding opening — render starter cards, not chips. */
   showStarterCards?: boolean;
 }) {
+  const wsId = useOptionalWorkspaceId();
   const canFetchTaskMessages = isTaskMessageTaskId(taskId);
 
   // Use the shared taskMessagesOptions so this cache entry is the same one
   // seeded by useRealtimeSync during task execution — zero refetch when the
   // task finishes, since WS already populated it.
   const { data: taskMessages } = useQuery({
-    ...taskMessagesOptions(taskId ?? ""),
+    ...taskMessagesOptions(taskId ?? "", wsId),
     enabled: canFetchTaskMessages,
   });
 

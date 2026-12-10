@@ -18,6 +18,7 @@ import type { ChatSession } from "../types";
 
 vi.mock("../hooks", () => ({
   useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1",
 }));
 
 const WS_ID = "ws-1";
@@ -166,7 +167,7 @@ describe("useSetChatSessionProject", () => {
       await result.current.mutateAsync({ sessionId: "s1", projectId: null });
     });
 
-    expect(updateChatSession).toHaveBeenCalledWith("s1", { project_id: null });
+    expect(updateChatSession).toHaveBeenCalledWith("s1", { project_id: null }, { workspaceId: WS_ID });
     expect(qc.getQueryData<ChatSession[]>(chatKeys.sessions(WS_ID))![0]!.project_id).toBeNull();
   });
 

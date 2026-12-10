@@ -71,10 +71,10 @@ export function useChatTaskActions(
       try {
         let result: CancelTaskResponse;
         try {
-          result = await api.cancelTaskById(
-            taskId,
-            queuedAction ? { queuedAction, sessionId } : undefined,
-          );
+          const cancelOptions = queuedAction
+            ? { queuedAction, sessionId, ...(wsId ? { workspaceId: wsId } : {}) }
+            : wsId ? { workspaceId: wsId } : undefined;
+          result = await api.cancelTaskById(taskId, cancelOptions);
         } catch (err) {
           if (!(derivedQueuedAction && err instanceof ApiError && err.status === 409)) {
             throw err;
@@ -82,7 +82,7 @@ export function useChatTaskActions(
           // The daemon claimed the task after our cached queued snapshot.
           // Preserve Stop semantics by cancelling its new active state.
           queuedAction = undefined;
-          result = await api.cancelTaskById(taskId);
+          result = await api.cancelTaskById(taskId, wsId ? { workspaceId: wsId } : undefined);
         }
         const restored = result.cancelled_chat_message;
         if (restored) {
@@ -161,7 +161,7 @@ export function useChatTaskActions(
     const pendingKey = chatKeys.pendingTask(activeSessionId);
     await qc.cancelQueries({ queryKey: pendingKey });
     try {
-      await api.clearQueuedChatTasks(activeSessionId);
+      await api.clearQueuedChatTasks(activeSessionId, wsId ? { workspaceId: wsId } : undefined);
       const pending = qc.getQueryData<ChatPendingTask>(pendingKey);
       for (const task of pending?.queued_tasks ?? []) {
         if (task.message_id) {
@@ -200,7 +200,7 @@ export function useChatTaskActions(
       );
       let prioritizeSucceeded = false;
       try {
-        const result = await api.prioritizeQueuedChatTask(activeSessionId, taskId);
+        const result = await api.prioritizeQueuedChatTask(activeSessionId, taskId, wsId ? { workspaceId: wsId } : undefined);
         if (result.task_id !== taskId) throw new Error("invalid prioritize response");
         prioritizeSucceeded = true;
         if (result.active_task_id) {

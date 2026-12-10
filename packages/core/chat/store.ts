@@ -13,6 +13,30 @@ import { createLogger } from "../logger";
 
 const logger = createLogger("chat.store");
 
+let hostWorkspaceSlugBinding: { token: symbol; slug: string } | null = null;
+const hostRehydrators = new Set<() => void>();
+
+function getEffectiveChatSlug(): string | null {
+  return getCurrentSlug() ?? hostWorkspaceSlugBinding?.slug ?? null;
+}
+
+/** Bind an explicit workspace panel host (e.g. unified account inbox) when no route workspace is active. */
+export function bindChatHostWorkspaceSlug(slug: string): () => void {
+  const token = Symbol("chat-host-workspace-slug");
+  const prevSlug = hostWorkspaceSlugBinding?.slug ?? null;
+  hostWorkspaceSlugBinding = { token, slug };
+  if (prevSlug !== slug && !getCurrentSlug()) {
+    for (const fn of hostRehydrators) fn();
+  }
+  return () => {
+    if (hostWorkspaceSlugBinding?.token !== token) return;
+    hostWorkspaceSlugBinding = null;
+    if (!getCurrentSlug()) {
+      for (const fn of hostRehydrators) fn();
+    }
+  };
+}
+
 const AGENT_STORAGE_KEY = "multica:chat:selectedAgentId";
 const PROJECT_STORAGE_KEY = "multica:chat:selectedProjectId";
 const SESSION_STORAGE_KEY = "multica:chat:activeSessionId";
@@ -368,7 +392,7 @@ export function createChatStore(options: ChatStoreOptions) {
   let draftGeneration = 0;
 
   const wsKey = (base: string) => {
-    const slug = getCurrentSlug();
+    const slug = getEffectiveChatSlug();
     return slug ? `${base}:${slug}` : base;
   };
 
@@ -496,13 +520,13 @@ export function createChatStore(options: ChatStoreOptions) {
       writePendingSendRestores(storage, wsKey(PENDING_SEND_RESTORES_KEY), next);
       set({ pendingSendRestores: next });
     },
-    captureInputDraftWriter: (slug = getCurrentSlug()) => {
+    captureInputDraftWriter: (slug = getEffectiveChatSlug()) => {
       const generation = draftGeneration;
       const key = slug ? `${DRAFTS_KEY}:${slug}` : DRAFTS_KEY;
       return (sessionId, draft) => {
         // Logout/server teardown invalidates callbacks before old editors unmount.
         if (generation !== draftGeneration) return;
-        if (getCurrentSlug() === slug) {
+        if (getEffectiveChatSlug() === slug) {
           if (!draft && get().inputDrafts[sessionId] === undefined) return;
           get().setInputDraft(sessionId, draft);
           return;
@@ -665,7 +689,7 @@ export function createChatStore(options: ChatStoreOptions) {
     resetInMemory: () => store.setState({ pendingSendRestores: {} }),
   });
 
-  registerForWorkspaceRehydration(() => {
+  const rehydrate = () => {
     const nextSession = storage.getItem(wsKey(SESSION_STORAGE_KEY));
     const nextAgent = storage.getItem(wsKey(AGENT_STORAGE_KEY));
     const nextProject = storage.getItem(wsKey(PROJECT_STORAGE_KEY));
@@ -696,8 +720,11 @@ export function createChatStore(options: ChatStoreOptions) {
       inputDraftAttachments: nextDraftAttachments,
       appliedDraftRestoreIds: readAppliedRestores(storage, wsKey(APPLIED_RESTORES_KEY)),
       pendingSendRestores: readPendingSendRestores(storage, wsKey(PENDING_SEND_RESTORES_KEY)),
+      isExpanded: storage.getItem(wsKey(CHAT_EXPANDED_KEY)) === "true",
     });
-  });
+  };
+  registerForWorkspaceRehydration(rehydrate);
+  hostRehydrators.add(rehydrate);
 
   return store;
 }

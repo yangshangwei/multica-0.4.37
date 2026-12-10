@@ -180,7 +180,7 @@ export function ChatThreadList({
     queryClient.invalidateQueries({ queryKey: chatKeys.messages(session.id) });
     queryClient.invalidateQueries({ queryKey: chatKeys.messagesPage(session.id) });
 
-    api.cancelTaskById(task.task_id).then(
+    api.cancelTaskById(task.task_id, { workspaceId: wsId }).then(
       (result) => {
         const restored = result.cancelled_chat_message;
         if (restored?.restore_to_input) {

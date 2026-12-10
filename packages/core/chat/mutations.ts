@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { useWorkspaceId } from "../hooks";
+import { useOptionalWorkspaceId, useWorkspaceId } from "../hooks";
 import { chatKeys, sortChatSessions, QUICK_ACTIONS_PENDING_TIMEOUT_MS } from "./queries";
 import { createLogger } from "../logger";
 import type {
@@ -26,10 +26,11 @@ const logger = createLogger("chat.mut");
  */
 export function useConsumeChatDraftRestore() {
   const qc = useQueryClient();
+  const wsId = useOptionalWorkspaceId();
 
   return useMutation({
     mutationFn: ({ sessionId, restoreId }: { sessionId: string; restoreId: string }) =>
-      api.consumeChatDraftRestore(sessionId, restoreId),
+      api.consumeChatDraftRestore(sessionId, restoreId, wsId ? { workspaceId: wsId } : undefined),
     retry: 3,
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     onMutate: ({ sessionId, restoreId }) => {
@@ -55,7 +56,7 @@ export function usePinChatAgent() {
   const wsId = useWorkspaceId();
 
   return useMutation({
-    mutationFn: (agentId: string) => api.pinChatAgent(agentId),
+    mutationFn: (agentId: string) => api.pinChatAgent(agentId, { workspaceId: wsId }),
     onMutate: async (agentId) => {
       await qc.cancelQueries({ queryKey: chatKeys.pinnedAgents(wsId) });
       const prev = qc.getQueryData<ChatPinnedAgent[]>(chatKeys.pinnedAgents(wsId));
@@ -82,7 +83,7 @@ export function useUnpinChatAgent() {
   const wsId = useWorkspaceId();
 
   return useMutation({
-    mutationFn: (agentId: string) => api.unpinChatAgent(agentId),
+    mutationFn: (agentId: string) => api.unpinChatAgent(agentId, { workspaceId: wsId }),
     onMutate: async (agentId) => {
       await qc.cancelQueries({ queryKey: chatKeys.pinnedAgents(wsId) });
       const prev = qc.getQueryData<ChatPinnedAgent[]>(chatKeys.pinnedAgents(wsId));
@@ -112,7 +113,7 @@ export function useCreateChatSession() {
         project_id: data.project_id,
         titleLength: data.title?.length ?? 0,
       });
-      return api.createChatSession(data);
+      return api.createChatSession(data, undefined, { workspaceId: wsId });
     },
     onSuccess: (session) => {
       logger.info("createChatSession.success", { sessionId: session.id, agentId: session.agent_id });
@@ -139,7 +140,7 @@ export function useMarkChatSessionRead() {
   return useMutation({
     mutationFn: (sessionId: string) => {
       logger.info("markChatSessionRead.start", { sessionId });
-      return api.markChatSessionRead(sessionId);
+      return api.markChatSessionRead(sessionId, { workspaceId: wsId });
     },
     onMutate: async (sessionId) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -178,7 +179,7 @@ export function useUpdateChatSession() {
         sessionId: data.sessionId,
         titleLength: data.title.length,
       });
-      return api.updateChatSession(data.sessionId, { title: data.title });
+      return api.updateChatSession(data.sessionId, { title: data.title }, { workspaceId: wsId });
     },
     onMutate: async ({ sessionId, title }) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -213,7 +214,7 @@ export function useSetChatSessionProject() {
   return useMutation({
     mutationFn: (data: { sessionId: string; projectId: string | null }) => {
       logger.info("setChatSessionProject.start", data);
-      return api.updateChatSession(data.sessionId, { project_id: data.projectId });
+      return api.updateChatSession(data.sessionId, { project_id: data.projectId }, { workspaceId: wsId });
     },
     onMutate: async ({ sessionId, projectId }) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -253,7 +254,7 @@ export function useSetChatSessionPinned() {
   return useMutation({
     mutationFn: (data: { sessionId: string; pinned: boolean }) => {
       logger.info("setChatSessionPinned.start", data);
-      return api.setChatSessionPinned(data.sessionId, data.pinned);
+      return api.setChatSessionPinned(data.sessionId, data.pinned, { workspaceId: wsId });
     },
     onMutate: async ({ sessionId, pinned }) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -300,7 +301,7 @@ export function useSetChatSessionArchived() {
   return useMutation({
     mutationFn: (data: { sessionId: string; archived: boolean }) => {
       logger.info("setChatSessionArchived.start", data);
-      return api.setChatSessionArchived(data.sessionId, data.archived);
+      return api.setChatSessionArchived(data.sessionId, data.archived, { workspaceId: wsId });
     },
     onMutate: async ({ sessionId, archived }) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -349,7 +350,7 @@ export function useDeleteChatSession() {
   return useMutation({
     mutationFn: (sessionId: string) => {
       logger.info("deleteChatSession.start", { sessionId });
-      return api.deleteChatSession(sessionId);
+      return api.deleteChatSession(sessionId, { workspaceId: wsId });
     },
     onMutate: async (sessionId) => {
       await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
@@ -383,10 +384,11 @@ export function useDeleteChatSession() {
  */
 export function useRegenerateChatQuickActions() {
   const qc = useQueryClient();
+  const wsId = useOptionalWorkspaceId();
 
   return useMutation({
     mutationFn: ({ sessionId, messageId }: { sessionId: string; messageId: string }) =>
-      api.regenerateChatQuickActions(sessionId, messageId),
+      api.regenerateChatQuickActions(sessionId, messageId, wsId ? { workspaceId: wsId } : undefined),
     onMutate: ({ sessionId, messageId }) => {
       const previous = qc.getQueryData<ChatQuickActionsPendingState | null>(
         chatKeys.quickActionsPending(sessionId),

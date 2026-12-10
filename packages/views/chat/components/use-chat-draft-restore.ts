@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOptionalWorkspaceId } from "@multica/core/hooks";
 import { chatDraftRestoresOptions } from "@multica/core/chat/queries";
 import { useConsumeChatDraftRestore } from "@multica/core/chat/mutations";
 import { useChatStore } from "@multica/core/chat";
@@ -93,6 +94,7 @@ export interface RestoreDraftRequest {
  */
 export function useChatDraftRestore(activeSessionId: string | null, enabled = true) {
   const qc = useQueryClient();
+  const wsId = useOptionalWorkspaceId();
   const [restoreDraftRequest, setRestoreDraftRequest] = useState<RestoreDraftRequest | null>(null);
 
   const appliedRestoreIds = useChatStore((s) => s.appliedDraftRestoreIds);
@@ -108,7 +110,7 @@ export function useChatDraftRestore(activeSessionId: string | null, enabled = tr
   // arrives — so a client that was offline across the broadcast still recovers
   // the prompt here. Disabled composers do not even fetch: no offer, no claim.
   const { data: draftRestoresData } = useQuery({
-    ...chatDraftRestoresOptions(activeSessionId ?? ""),
+    ...chatDraftRestoresOptions(activeSessionId ?? "", wsId),
     enabled: enabled && !!activeSessionId,
   });
   const restores = draftRestoresData?.restores;

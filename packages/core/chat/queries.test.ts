@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
+
+const listChatSessions = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("../api", () => ({ api: { listChatSessions } }));
 
 import type { TaskMessagePayload } from "../types/events";
 import type { ChatSession } from "../types/chat";
 import {
+  chatSessionsOptions,
   countUnreadChatSessions,
   isTaskMessageTaskId,
   isTaskMessageTimelineHeld,
@@ -197,5 +201,18 @@ describe("countUnreadChatSessions", () => {
     ];
 
     expect(countUnreadChatSessions(sessions)).toBe(0);
+  });
+});
+
+describe("chatSessionsOptions", () => {
+  it("passes the explicit workspaceId and signal to api.listChatSessions", async () => {
+    listChatSessions.mockClear();
+    const client = new QueryClient();
+    await client.fetchQuery(chatSessionsOptions("ws-explicit"));
+    expect(listChatSessions).toHaveBeenCalledWith(
+      { status: "all" },
+      expect.objectContaining({ workspaceId: "ws-explicit", signal: expect.any(AbortSignal) }),
+    );
+    client.clear();
   });
 });

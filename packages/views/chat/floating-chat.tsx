@@ -1,7 +1,9 @@
 "use client";
 
-import { useChatStore } from "@multica/core/chat";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useLayoutEffect } from "react";
+import { bindChatHostWorkspaceSlug, useChatStore } from "@multica/core/chat";
+import { useWorkspacePaths, useWorkspaceScope } from "@multica/core/paths";
+import { usePopupVisibility } from "@multica/ui/components/ui/popup-visibility";
 import { useNavigation } from "../navigation";
 import { ChatFab } from "./components/chat-fab";
 import { ChatWindow } from "./components/chat-window";
@@ -9,8 +11,9 @@ import { isFloatingChatRouteSuppressed } from "./floating-chat-visibility";
 
 /**
  * Mount point for the floating chat overlay (FAB + window). Rendered once in
- * each app shell's dashboard layout; owns the two gates that decide whether the
- * overlay exists at all:
+ * each app shell's dashboard layout and inside explicit workspace panels (such
+ * as the unified account inbox); owns the gates that decide whether the overlay
+ * exists at all:
  *
  *  1. The floating-chat preference in Settings → Preferences (`floatingChatEnabled`). When a user turns
  *     the floating window off, Chat lives only in its dedicated tab.
@@ -22,8 +25,17 @@ export function FloatingChat() {
   const enabled = useChatStore((s) => s.floatingChatEnabled);
   const { pathname } = useNavigation();
   const wsPaths = useWorkspacePaths();
+  const explicitScope = useWorkspaceScope();
+  const visible = usePopupVisibility();
+  const explicitSlug = explicitScope && visible ? explicitScope.slug : null;
+
+  useLayoutEffect(() => {
+    if (!explicitSlug) return;
+    return bindChatHostWorkspaceSlug(explicitSlug);
+  }, [explicitSlug]);
 
   if (!enabled) return null;
+  if (explicitScope && !visible) return null;
   // Suppress on the Chat tab — it renders the same conversation full-page.
   if (isFloatingChatRouteSuppressed(pathname, wsPaths.chat())) return null;
 

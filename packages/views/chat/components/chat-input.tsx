@@ -743,7 +743,7 @@ export function ChatInput({
         noAgent && "cursor-not-allowed",
       )}
     >
-      {selectionStorageError && <p role="status" className="mb-2 text-sm text-destructive">{tSelection(($) => $.host.storage_error)}</p>}
+      {selectionStorageError && <p role="status" className="mb-2 text-body text-destructive">{tSelection(($) => $.host.storage_error)}</p>}
       <div
         data-slot="chat-input-surface"
         {...(uploadEnabled ? dropZoneProps : {})}

@@ -83,7 +83,10 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "ws-1" }));
+vi.mock("@multica/core/hooks", () => ({
+  useWorkspaceId: () => "ws-1",
+  useOptionalWorkspaceId: () => "ws-1",
+}));
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: (sel: (s: { user: { id: string } }) => unknown) =>
     sel({ user: { id: "user-1" } }),
@@ -560,6 +563,7 @@ describe("useChatController queued task actions", () => {
     expect(api.cancelTaskById).toHaveBeenCalledWith("task-queued", {
       queuedAction: "edit",
       sessionId: "sA",
+      workspaceId: "ws-1",
     });
     expect(h.removeFromCaches).toHaveBeenCalledWith(
       expect.anything(),
@@ -592,6 +596,7 @@ describe("useChatController queued task actions", () => {
       expect(api.cancelTaskById).toHaveBeenCalledWith(taskId, {
         queuedAction: "edit",
         sessionId: "sA",
+        workspaceId: "ws-1",
       });
     });
   });
@@ -619,7 +624,7 @@ describe("useChatController queued task actions", () => {
     act(() => result.current.handleStop());
 
     await waitFor(() => {
-      expect(api.cancelTaskById).toHaveBeenCalledWith(taskId, undefined);
+      expect(api.cancelTaskById).toHaveBeenCalledWith(taskId, { workspaceId: "ws-1" });
       expect(h.store.enqueuePendingSendRestore).toHaveBeenCalledWith(
         expect.objectContaining({ content: "Keep this prompt" }),
       );
@@ -655,8 +660,9 @@ describe("useChatController queued task actions", () => {
       expect(api.cancelTaskById).toHaveBeenNthCalledWith(1, taskId, {
         queuedAction: "edit",
         sessionId: "sA",
+        workspaceId: "ws-1",
       });
-      expect(api.cancelTaskById).toHaveBeenNthCalledWith(2, taskId);
+      expect(api.cancelTaskById).toHaveBeenNthCalledWith(2, taskId, { workspaceId: "ws-1" });
       expect(h.store.enqueuePendingSendRestore).toHaveBeenCalledWith(
         expect.objectContaining({ content: "Stop and restore this" }),
       );
@@ -683,6 +689,7 @@ describe("useChatController queued task actions", () => {
     expect(api.cancelTaskById).toHaveBeenCalledWith("task-queued", {
       queuedAction: "remove",
       sessionId: "sA",
+      workspaceId: "ws-1",
     });
     expect(h.removeFromCaches).toHaveBeenCalled();
     expect(h.store.enqueuePendingSendRestore).not.toHaveBeenCalled();
@@ -752,7 +759,7 @@ describe("useChatController queued task actions", () => {
     });
 
     expect(api.clearQueuedChatTasks).toHaveBeenCalledTimes(1);
-    expect(api.clearQueuedChatTasks).toHaveBeenCalledWith("sA");
+    expect(api.clearQueuedChatTasks).toHaveBeenCalledWith("sA", { workspaceId: "ws-1" });
     expect(api.cancelTaskById).not.toHaveBeenCalled();
     expect(h.removeFromCaches).toHaveBeenCalledWith(
       expect.anything(),
@@ -802,8 +809,8 @@ describe("useChatController queued task actions", () => {
       await result.current.handleSendQueuedTaskNow("task-queued");
     });
 
-    expect(api.prioritizeQueuedChatTask).toHaveBeenCalledWith("sA", "task-queued");
-    expect(api.cancelTaskById).toHaveBeenCalledWith("task-active", undefined);
+    expect(api.prioritizeQueuedChatTask).toHaveBeenCalledWith("sA", "task-queued", { workspaceId: "ws-1" });
+    expect(api.cancelTaskById).toHaveBeenCalledWith("task-active", { workspaceId: "ws-1" });
     expect(
       vi.mocked(api.prioritizeQueuedChatTask).mock.invocationCallOrder[0],
     ).toBeLessThan(vi.mocked(api.cancelTaskById).mock.invocationCallOrder[0]!);

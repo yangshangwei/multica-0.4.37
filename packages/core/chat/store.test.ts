@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createChatStore, DRAFT_NEW_SESSION } from "./store";
+import { bindChatHostWorkspaceSlug, createChatStore, DRAFT_NEW_SESSION } from "./store";
 import type { StorageAdapter } from "../types";
 import type { Attachment } from "../types";
 
@@ -401,5 +401,36 @@ describe("chat store — draft upload ops", () => {
     expect(store.getState().inputDrafts["session-2"]).toBe(
       "[doc.pdf](/api/attachments/att-2/download)",
     );
+  });
+});
+
+describe("chat store — explicit host workspace slug binding", () => {
+  it("isolates activeSessionId and drafts per explicit workspace slug and rehydrates on switch", () => {
+    const storage = memStorage();
+    const store = createChatStore({ storage });
+
+    const unbindA = bindChatHostWorkspaceSlug("space-a");
+    store.getState().setActiveSession("session-a");
+    store.getState().setInputDraft("session-a", "Draft in A");
+    expect(storage.getItem("multica:chat:activeSessionId:space-a")).toBe("session-a");
+
+    const unbindB = bindChatHostWorkspaceSlug("space-b");
+    expect(store.getState().activeSessionId).toBeNull();
+    expect(store.getState().inputDrafts).toEqual({});
+    store.getState().setActiveSession("session-b");
+    store.getState().setInputDraft("session-b", "Draft in B");
+
+    // Stale unbind from A must not disrupt B.
+    unbindA();
+    expect(store.getState().activeSessionId).toBe("session-b");
+
+    // Switching back to A restores A's session and draft.
+    const unbindA2 = bindChatHostWorkspaceSlug("space-a");
+    expect(store.getState().activeSessionId).toBe("session-a");
+    expect(store.getState().inputDrafts["session-a"]).toBe("Draft in A");
+
+    unbindB();
+    unbindA2();
+    expect(store.getState().activeSessionId).toBeNull();
   });
 });

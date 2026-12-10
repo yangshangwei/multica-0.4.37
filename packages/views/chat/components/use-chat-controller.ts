@@ -244,7 +244,7 @@ export function useChatController(opts?: { isActive?: boolean; selectionOperatio
     fetchNextPage: fetchOlderMessages,
     hasNextPage: hasOlderMessages,
     isFetchingNextPage: isFetchingOlderMessages,
-  } = useInfiniteQuery(chatMessagesPageOptions(activeSessionId ?? ""));
+  } = useInfiniteQuery(chatMessagesPageOptions(activeSessionId ?? "", 50, wsId));
   const messagesError = messagesIsError ||
     (messagesFetching && messagesErrorUpdatedAt > messagesDataUpdatedAt);
 
@@ -252,7 +252,7 @@ export function useChatController(opts?: { isActive?: boolean; selectionOperatio
   const allMessages = [...messagePages].reverse().flatMap((page) => page.messages);
 
   const { data: pendingTask, isLoading: pendingTaskLoading } = useQuery(
-    pendingChatTaskOptions(activeSessionId ?? ""),
+    pendingChatTaskOptions(activeSessionId ?? "", wsId),
   );
   const showSkeleton =
     !!activeSessionId && (messagesLoading || pendingTaskLoading);
@@ -606,7 +606,7 @@ export function useChatController(opts?: { isActive?: boolean; selectionOperatio
         // the draft for retry (ChatInput never cleared it).
 
         try {
-          result = await api.sendChatMessage(sessionId, finalContent, attachmentIds);
+          result = await api.sendChatMessage(sessionId, finalContent, attachmentIds, { workspaceId: wsId });
         } catch (err) {
           apiLogger.error("sendChatMessage.error", { sessionId, err });
           // Invoke permission can be revoked mid-session; the send is refused with
