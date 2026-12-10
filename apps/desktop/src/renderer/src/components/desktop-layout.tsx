@@ -380,13 +380,13 @@ export function DesktopShell({ onRetryWorkspaceList = () => {} }: { onRetryWorks
                     froze until the destination committed (MUL-6404). */}
                 <NavigationProgress />
                 <TabContent />
+                {slug && <SelectionActionHost />}
                 {slug && <FloatingChat />}
               </MainCanvas>
             </div>
           </SidebarProvider>
         </div>
         {slug ? <ModalRegistry /> : <FeedbackModalHost />}
-        {slug && <SelectionActionHost />}
         {slug && <SearchCommand />}
         <WindowOverlay />
       </WorkspaceSlugProvider>

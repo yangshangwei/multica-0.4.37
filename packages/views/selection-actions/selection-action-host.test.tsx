@@ -1,14 +1,17 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PopupVisibilityProvider } from "@multica/ui/components/ui/popup-visibility";
 import type { SelectionOperation } from "@multica/core/selection-actions";
 import { renderWithI18n } from "../test/i18n";
 import { SelectionActionHost } from "./selection-action-host";
 
 const mocks = vi.hoisted(() => ({
-  workspace: { id: "workspace", slug: "space" }, viewer: "viewer", current: true,
+  workspace: { id: "workspace", slug: "space" }, explicitScope: null as { id: string; slug: string } | null, currentSlug: "space" as string | null,
+  viewer: "viewer", current: true,
   operation: null as SelectionOperation | null, operations: [] as SelectionOperation[], presentationRevision: 1,
   unresolvedOperations: [] as SelectionOperation[],
   access: { isPending: false, isError: false, data: true as boolean | undefined, isFetching: false, refetch: vi.fn() },
+  unbindHost: vi.fn(), bindHost: vi.fn(),
   hydrate: vi.fn(), activate: vi.fn(), discard: vi.fn(), clearTaskDraft: vi.fn(), clearChatDraft: vi.fn(), detachUnknown: vi.fn(), restoreUnknown: vi.fn(),
 }));
 vi.mock("@multica/core/chat/selection-draft", () => ({ discardSelectionChatDraft: mocks.clearChatDraft }));
@@ -16,9 +19,13 @@ vi.mock("@multica/core/issues/stores/selection-draft-store", () => ({ clearSelec
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: (select: (value: unknown) => unknown) => select({ user: { id: mocks.viewer }, status: "authenticated" }),
 }));
-vi.mock("@multica/core/paths", () => ({ useCurrentWorkspace: () => mocks.workspace }));
-vi.mock("@multica/core/platform", () => ({ getCurrentSlug: () => "space", subscribeToCurrentSlug: () => () => {} }));
+vi.mock("@multica/core/paths", () => ({
+  useCurrentWorkspace: () => mocks.workspace,
+  useWorkspaceScope: () => mocks.explicitScope,
+}));
+vi.mock("@multica/core/platform", () => ({ getCurrentSlug: () => mocks.currentSlug, subscribeToCurrentSlug: () => () => {} }));
 vi.mock("@multica/core/selection-actions", () => ({
+  bindSelectionHostWorkspace: (workspaceId: string) => { mocks.bindHost(workspaceId); return mocks.unbindHost; },
   captureSelectionScope: () => ({ server: "server", viewerId: mocks.viewer, workspaceId: mocks.workspace.id, generation: 1 }),
   isSelectionScopeCurrent: () => mocks.current,
   selectionSourceAccessOptions: () => ({}),
@@ -37,7 +44,8 @@ vi.mock("./selection-operation-recovery", () => ({ SelectionOperationRecovery: (
 
 beforeEach(() => {
   mocks.current = true; mocks.viewer = "viewer"; mocks.presentationRevision = 1;
-  mocks.workspace = { id: "workspace", slug: "space" };
+  mocks.workspace = { id: "workspace", slug: "space" }; mocks.explicitScope = null; mocks.currentSlug = "space";
+  mocks.bindHost.mockReset(); mocks.unbindHost.mockReset();
   mocks.hydrate.mockReset(); mocks.activate.mockReset(); mocks.discard.mockReset();
   mocks.clearTaskDraft.mockReset(); mocks.clearChatDraft.mockReset();
   mocks.detachUnknown.mockReset(); mocks.restoreUnknown.mockReset(); mocks.operations = []; mocks.unresolvedOperations = [];
@@ -156,15 +164,49 @@ describe("selection workspace host", () => {
     expect(mocks.clearTaskDraft).toHaveBeenCalledWith(mocks.operation!.scope, "operation");
     expect(mocks.discard).toHaveBeenCalledWith("operation", mocks.operation!.scope);
   });
-  it("lists multiple unfinished operations in the recovery bar without revealing private snapshots", () => {
+  it("collapses multiple unfinished operations into a centered pill and expands an upward list without revealing private snapshots", () => {
     const first = { ...mocks.operation!, id: "first", action: "create_issue" as const };
     const second = { ...mocks.operation!, id: "second", action: "quote" as const };
     mocks.operation = null;
     mocks.operations = [first, second];
     renderWithI18n(<SelectionActionHost />);
-    expect(screen.getByText("Unfinished actions (2)")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Unfinished actions (2)" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Quote in chat #2" })).not.toBeInTheDocument();
     expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Discard Create issue #1" }));
+    expect(mocks.clearTaskDraft).toHaveBeenCalledWith(first.scope, "first");
+    expect(mocks.discard).toHaveBeenCalledWith("first", first.scope);
+
     fireEvent.click(screen.getByRole("button", { name: "Quote in chat #2" }));
     expect(mocks.activate).toHaveBeenCalledWith("second", expect.objectContaining({ workspaceId: "workspace" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+  it("closes the expanded unfinished actions list on Escape", () => {
+    const first = { ...mocks.operation!, id: "first", action: "create_issue" as const };
+    const second = { ...mocks.operation!, id: "second", action: "quote" as const };
+    mocks.operation = null;
+    mocks.operations = [first, second];
+    renderWithI18n(<SelectionActionHost />);
+    const toggle = screen.getByRole("button", { name: "Unfinished actions (2)" });
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Quote in chat #2" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Quote in chat #2" })).not.toBeInTheDocument();
+  });
+  it("binds and hydrates an explicit panel workspace when outside workspace routes and unbinds when hidden", () => {
+    mocks.currentSlug = null;
+    mocks.explicitScope = { id: "workspace", slug: "space" };
+    const view = renderWithI18n(<PopupVisibilityProvider visible><SelectionActionHost /></PopupVisibilityProvider>);
+    expect(mocks.bindHost).toHaveBeenCalledWith("workspace");
+    expect(mocks.hydrate).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "workspace" }));
+    expect(screen.getByText("private source snapshot")).toBeInTheDocument();
+    view.rerender(<PopupVisibilityProvider visible={false}><SelectionActionHost /></PopupVisibilityProvider>);
+    expect(mocks.unbindHost).toHaveBeenCalledOnce();
+    expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
   });
 });
