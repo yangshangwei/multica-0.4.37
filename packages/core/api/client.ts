@@ -4899,9 +4899,10 @@ export class ApiClient {
   // (queued/dispatched/running) plus each agent's most recent terminal task.
   // Powers the front-end's "active wins, else latest terminal" presence
   // derivation; one fetch backs every per-agent presence read in the app.
-  // Workspace is resolved server-side from the X-Workspace-Slug header.
-  async getAgentTaskSnapshot(): Promise<AgentTask[]> {
-    return this.fetch(`/api/agent-task-snapshot`);
+  // Workspace is resolved server-side from an explicit request scope or the
+  // active workspace slug when this endpoint is used on a workspace route.
+  async getAgentTaskSnapshot(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<AgentTask[]> {
+    return this.fetch(`/api/agent-task-snapshot`, workspaceRequestInit(options));
   }
 
   // Independent workspace-level projection. Unlike the task snapshot, this

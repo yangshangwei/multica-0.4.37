@@ -57,7 +57,7 @@ export const agentRunCountsKeys = {
 export function agentTaskSnapshotOptions(wsId: string) {
   return queryOptions({
     queryKey: agentTaskSnapshotKeys.list(wsId),
-    queryFn: () => api.getAgentTaskSnapshot(),
+    queryFn: ({ signal }) => api.getAgentTaskSnapshot({ workspaceId: wsId, signal }),
     staleTime: 30 * 1000,
     gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,

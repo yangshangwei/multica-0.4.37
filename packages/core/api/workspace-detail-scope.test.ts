@@ -33,4 +33,16 @@ describe("ordinary inbox detail workspace requests", () => {
     expect(headers.get("X-Workspace-ID")).toBe(workspaceId);
     expect(headers.get("X-Workspace-Slug")).toBe("");
   });
+
+  it("sends the captured workspace for agent task snapshots", async () => {
+    const request = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", request);
+
+    await new ApiClient("https://example.test").getAgentTaskSnapshot(options);
+
+    expect(request.mock.calls[0]?.[0]).toBe("https://example.test/api/agent-task-snapshot");
+    const headers = new Headers(request.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("X-Workspace-ID")).toBe(workspaceId);
+    expect(headers.get("X-Workspace-Slug")).toBe("");
+  });
 });
