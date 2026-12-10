@@ -13,6 +13,7 @@ import enEditor from "../locales/en/editor.json";
 
 const mocks = vi.hoisted(() => ({ uploadFile: vi.fn() }));
 vi.mock("@multica/core/api", () => ({ api: { uploadFile: mocks.uploadFile, getSessionScope: () => "session" } }));
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => "workspace" }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 const scope = { server: "server", viewerId: "viewer", workspaceId: "workspace", generation: 1 };
 const gate = { uploading: false, onUploadingChange: () => {}, isBlocked: () => false };

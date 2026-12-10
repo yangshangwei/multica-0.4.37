@@ -11,7 +11,7 @@ vi.mock("@multica/core/api", async (original) => ({
   ...(await original<typeof import("@multica/core/api")>()),
   api: { listIssues: mocks.listIssues },
 }));
-vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "workspace-1" }));
+vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "workspace-1", useOptionalWorkspaceId: () => "workspace-1" }));
 vi.mock("@multica/core/issues/mutations", () => ({
   useUpdateIssue: () => ({ mutateAsync: mocks.updateIssue }),
 }));

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { serializeSelectionReference } from "@multica/core/selection-actions/reference";
 vi.mock("@multica/core/config", () => ({ useConfigStore: (read: (state: { cdnDomain: string }) => unknown) => read({ cdnDomain: "" }) }));
 vi.mock("@multica/core/paths", () => ({ useWorkspaceSlug: () => "space" }));
+vi.mock("@multica/core/hooks", () => ({ useOptionalWorkspaceId: () => null }));
 vi.mock("../../navigation", () => ({ useOptionalNavigation: () => null, resolveClickIntent: () => "push", useAppOrigin: () => null }));
 vi.mock("../../issues/hooks", () => ({ useResolveIssueIdentifier: () => null }));
 vi.mock("../../i18n", async () => { const strings = (await import("../../locales/en/editor.json")).default; return { useT: () => ({ t: (read: (value: typeof strings) => string) => read(strings) }) }; });
