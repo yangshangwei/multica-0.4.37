@@ -16,7 +16,7 @@ On Web and Desktop, open **Inbox** in the sidebar and switch between **Workspace
 | Workspace messages | One selected workspace | Opening a message marks it as read. |
 | Collaboration messages | Your account's collaboration access, across source workspaces | Use **Mark as read** explicitly. Opening the message keeps its unread state. |
 
-Each tab shows its own unread count and scope. Workspace counts group notifications for the same issue and exclude archived and future-snoozed groups. Collaboration counts include your unread, unarchived notifications. A count that could not be loaded is unavailable, not zero. Collaboration messages remain accessible when you have no workspace membership; their content still depends on your current collaboration permissions.
+Each tab shows its own unread count and scope, and the workspace selector also shows unread counts so you can spot pending updates across workspaces. Workspace counts group notifications for the same issue and exclude archived and future-snoozed groups. Collaboration counts include your unread, unarchived notifications. A count that could not be loaded is unavailable, not zero. Collaboration messages remain accessible when you have no workspace membership; their content still depends on your current collaboration permissions.
 
 Wide windows show the list and detail side by side. Narrow windows show the selected detail with a way back to the list. Switching sources preserves their separate filters and positions.
 
@@ -79,9 +79,17 @@ From the inbox menu you can also:
 - archive notifications for issues in `done` or `cancelled`;
 - open Archived and restore a notification.
 
+## Pin important messages
+
+Keep important notification groups at the top of your inbox with **Pin** (or **Unpin**) from the row hover controls, context menu, or touch actions menu. Pinned items stay in the **Pinned** section above **Other messages**.
+
+Pins are saved on your personal notification-group state on the server and sync across devices. Receiving newer notifications on the same issue, restoring an archived group, or having a snoozed reminder return keeps the same pin preference.
+
+Pinning only organizes your own inbox view — it does not change read state, snooze reminders, or the underlying issue. If another device changed the pin in the meantime, the latest state is kept and you are prompted to try again.
+
 ## Snooze a notification
 
-On Web and Desktop, use the clock on a notification row, **Snooze...** in its actions menu, or the detail action to choose when to return to it. Quick choices are **In 1 hour**, **In 3 hours**, **Tomorrow**, **In 3 days**, and **In 1 week**. Day choices use 09:00 in your local timezone; each choice shows its actual reminder time. You can also choose a future date and time.
+On Web and Desktop, use the clock on a notification row, **Snooze...** in its actions menu, or the snooze control in the right-hand detail actions to choose when to return to it. Quick choices are **In 1 hour**, **In 3 hours**, **Tomorrow**, **In 3 days**, and **In 1 week**. Day choices use 09:00 in your local timezone; each choice shows its actual reminder time. You can also choose a future date and time.
 
 Snooze applies to your whole notification group for that issue. It moves to **Snoozed**, before **Archived** at the bottom of the list, and temporarily leaves the active unread count. Other members' notifications, the issue's status and dates, subscriptions, and agent runs keep their usual behavior. Notifications without an issue are snoozed individually.
 
