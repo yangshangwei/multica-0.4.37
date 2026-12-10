@@ -364,14 +364,16 @@ import type {
   CreateCloudRuntimeNodeRequest,
   ListCloudRuntimeNodesParams,
 } from "../runtimes/cloud-runtime";
-import type { DocsManifest, DocsPage } from "../docs/types";
+import type { DocsManifest, DocsPage, DocsSearchIndex } from "../docs/types";
 import type { ChangelogFeed } from "../changelog/types";
 import { parseChangelog } from "../changelog/schema";
 import {
   DocsManifestSchema,
   DocsPageSchema,
+  DocsSearchIndexSchema,
   EMPTY_DOCS_MANIFEST,
   EMPTY_DOCS_PAGE,
+  EMPTY_DOCS_SEARCH_INDEX,
 } from "../docs/schema";
 import { type Logger, noopLogger } from "../logger";
 import { createRequestId, createSafeId } from "../utils";
@@ -6004,12 +6006,13 @@ export class ApiClient {
   // Chat Sessions
   async listChatSessions(
     params?: { status?: string },
-    workspaceSlug?: string,
+    workspaceOrOptions?: string | { workspaceId?: string; signal?: AbortSignal },
   ): Promise<ChatSession[]> {
     const query = params?.status ? `?status=${params.status}` : "";
-    const raw: unknown = await this.fetch(`/api/chat/sessions${query}`, {
-      headers: workspaceHeader(workspaceSlug),
-    });
+    const init = typeof workspaceOrOptions === "string"
+      ? { headers: workspaceHeader(workspaceOrOptions) }
+      : workspaceRequestInit(workspaceOrOptions);
+    const raw: unknown = await this.fetch(`/api/chat/sessions${query}`, init);
     return parseWithFallback(raw, ChatSessionListSchema, EMPTY_CHAT_SESSION_LIST, {
       endpoint: "GET /api/chat/sessions",
     });
@@ -6055,8 +6058,8 @@ export class ApiClient {
     return session;
   }
 
-  async deleteChatSession(id: string): Promise<void> {
-    await this.fetch(`/api/chat/sessions/${id}`, { method: "DELETE" });
+  async deleteChatSession(id: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/chat/sessions/${id}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
   // Refresh the quick-action suggestions for a session's latest assistant turn.
@@ -6072,8 +6075,10 @@ export class ApiClient {
   async regenerateChatQuickActions(
     sessionId: string,
     messageId: string,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<void> {
     await this.fetch(`/api/chat/sessions/${sessionId}/quick-actions/regenerate`, {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ message_id: messageId }),
     });
@@ -6082,41 +6087,54 @@ export class ApiClient {
   async updateChatSession(
     id: string,
     data: { title: string } | { project_id: string | null },
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<ChatSession> {
     return this.fetch(`/api/chat/sessions/${id}`, {
+      ...workspaceRequestInit(options),
       method: "PATCH",
       body: JSON.stringify(data),
     });
   }
 
-  async setChatSessionPinned(id: string, pinned: boolean): Promise<ChatSession> {
+  async setChatSessionPinned(
+    id: string,
+    pinned: boolean,
+    options?: { workspaceId?: string; signal?: AbortSignal },
+  ): Promise<ChatSession> {
     return this.fetch(`/api/chat/sessions/${id}/pin`, {
+      ...workspaceRequestInit(options),
       method: "PATCH",
       body: JSON.stringify({ pinned }),
     });
   }
 
-  async setChatSessionArchived(id: string, archived: boolean): Promise<ChatSession> {
+  async setChatSessionArchived(
+    id: string,
+    archived: boolean,
+    options?: { workspaceId?: string; signal?: AbortSignal },
+  ): Promise<ChatSession> {
     return this.fetch(`/api/chat/sessions/${id}/archive`, {
+      ...workspaceRequestInit(options),
       method: "PATCH",
       body: JSON.stringify({ archived }),
     });
   }
 
   // Quick-agent bar: per-user pinned agents.
-  async listChatPinnedAgents(): Promise<ChatPinnedAgent[]> {
-    return this.fetch("/api/chat/pinned-agents");
+  async listChatPinnedAgents(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatPinnedAgent[]> {
+    return this.fetch("/api/chat/pinned-agents", workspaceRequestInit(options));
   }
 
-  async pinChatAgent(agentId: string): Promise<ChatPinnedAgent> {
+  async pinChatAgent(agentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatPinnedAgent> {
     return this.fetch("/api/chat/pinned-agents", {
+      ...workspaceRequestInit(options),
       method: "POST",
       body: JSON.stringify({ agent_id: agentId }),
     });
   }
 
-  async unpinChatAgent(agentId: string): Promise<void> {
-    await this.fetch(`/api/chat/pinned-agents/${agentId}`, { method: "DELETE" });
+  async unpinChatAgent(agentId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/chat/pinned-agents/${agentId}`, { ...workspaceRequestInit(options), method: "DELETE" });
   }
 
   async listChatMessages(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatMessage[]> {
@@ -6225,8 +6243,8 @@ export class ApiClient {
     );
   }
 
-  async getPendingChatTask(sessionId: string): Promise<ChatPendingTask> {
-    const raw = await this.fetch<unknown>(`/api/chat/sessions/${sessionId}/pending-task`);
+  async getPendingChatTask(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatPendingTask> {
+    const raw = await this.fetch<unknown>(`/api/chat/sessions/${sessionId}/pending-task`, workspaceRequestInit(options));
     return parseWithFallback(raw, ChatPendingTaskSchema, EMPTY_CHAT_PENDING_TASK, {
       endpoint: "GET /api/chat/sessions/:id/pending-task",
     });
@@ -6235,10 +6253,11 @@ export class ApiClient {
   async prioritizeQueuedChatTask(
     sessionId: string,
     taskId: string,
+    options?: { workspaceId?: string; signal?: AbortSignal },
   ): Promise<PrioritizeQueuedChatTaskResponse> {
     const raw = await this.fetch<unknown>(
       `/api/chat/sessions/${sessionId}/queued-tasks/${taskId}/prioritize`,
-      { method: "POST" },
+      { ...workspaceRequestInit(options), method: "POST" },
     );
     return parseWithFallback(
       raw,
@@ -6248,8 +6267,9 @@ export class ApiClient {
     );
   }
 
-  async clearQueuedChatTasks(sessionId: string): Promise<void> {
+  async clearQueuedChatTasks(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
     await this.fetch(`/api/chat/sessions/${sessionId}/queued-tasks`, {
+      ...workspaceRequestInit(options),
       method: "DELETE",
     });
   }
@@ -6259,10 +6279,10 @@ export class ApiClient {
    * A 404 means the backend predates the endpoint — treat as "nothing
    * pending" so older servers never error the composer.
    */
-  async listChatDraftRestores(sessionId: string): Promise<ChatDraftRestoresResponse> {
+  async listChatDraftRestores(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatDraftRestoresResponse> {
     let raw: unknown;
     try {
-      raw = await this.fetch<unknown>(`/api/chat/sessions/${sessionId}/draft-restores`);
+      raw = await this.fetch<unknown>(`/api/chat/sessions/${sessionId}/draft-restores`, workspaceRequestInit(options));
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         return { restores: [] };
@@ -6275,22 +6295,23 @@ export class ApiClient {
   }
 
   /** Idempotent consume — deleting an already-consumed restore is a 204 no-op. */
-  async consumeChatDraftRestore(sessionId: string, restoreId: string): Promise<void> {
+  async consumeChatDraftRestore(sessionId: string, restoreId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
     await this.fetch(`/api/chat/sessions/${sessionId}/draft-restores/${restoreId}`, {
+      ...workspaceRequestInit(options),
       method: "DELETE",
     });
   }
 
-  async listPendingChatTasks(): Promise<PendingChatTasksResponse> {
-    return this.fetch(`/api/chat/pending-tasks`);
+  async listPendingChatTasks(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<PendingChatTasksResponse> {
+    return this.fetch(`/api/chat/pending-tasks`, workspaceRequestInit(options));
   }
 
-  async hasAnyPendingChatTasks(): Promise<HasPendingChatTasksResponse> {
-    return this.fetch(`/api/chat/pending-tasks/has-any`);
+  async hasAnyPendingChatTasks(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<HasPendingChatTasksResponse> {
+    return this.fetch(`/api/chat/pending-tasks/has-any`, workspaceRequestInit(options));
   }
 
-  async markChatSessionRead(sessionId: string): Promise<void> {
-    await this.fetch(`/api/chat/sessions/${sessionId}/read`, { method: "POST" });
+  async markChatSessionRead(sessionId: string, options?: { workspaceId?: string; signal?: AbortSignal }): Promise<void> {
+    await this.fetch(`/api/chat/sessions/${sessionId}/read`, { ...workspaceRequestInit(options), method: "POST" });
   }
 
   // Advertises the durable draft-restore capability (#5219). The server only
@@ -6299,7 +6320,7 @@ export class ApiClient {
   // it we would be treated as a pre-#5219 client and get the legacy behaviour.
   async cancelTaskById(
     taskId: string,
-    options?: { queuedAction?: "edit" | "remove"; sessionId?: string },
+    options?: { queuedAction?: "edit" | "remove"; sessionId?: string; workspaceId?: string; signal?: AbortSignal },
   ): Promise<CancelTaskResponse> {
     const params = new URLSearchParams();
     if (options?.queuedAction) {
@@ -6309,9 +6330,11 @@ export class ApiClient {
       params.set("queue_action", options.queuedAction);
     }
     const query = params.size > 0 ? `?${params}` : "";
+    const wsInit = workspaceRequestInit(options);
     const raw = await this.fetch<unknown>(`/api/tasks/${taskId}/cancel${query}`, {
+      ...wsInit,
       method: "POST",
-      headers: { "X-Client-Capabilities": CHAT_DRAFT_RESTORE_CAPABILITY },
+      headers: { ...wsInit.headers, "X-Client-Capabilities": CHAT_DRAFT_RESTORE_CAPABILITY },
     });
     return parseWithFallback(raw, CancelTaskResponseSchema, EMPTY_CANCEL_TASK_RESPONSE, {
       endpoint: "POST /api/tasks/{taskId}/cancel",
@@ -7812,6 +7835,13 @@ export class ApiClient {
     const raw = await this.fetch<unknown>(`/api/docs/page?${search.toString()}`);
     return parseWithFallback(raw, DocsPageSchema, EMPTY_DOCS_PAGE, {
       endpoint: "GET /api/docs/page",
+    });
+  }
+
+  async getDocsSearchIndex(): Promise<DocsSearchIndex> {
+    const raw = await this.fetch<unknown>("/api/docs/search-index");
+    return parseWithFallback(raw, DocsSearchIndexSchema, EMPTY_DOCS_SEARCH_INDEX, {
+      endpoint: "GET /api/docs/search-index",
     });
   }
 

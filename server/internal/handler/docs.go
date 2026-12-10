@@ -40,11 +40,21 @@ var docsAssetContentTypes = map[string]string{
 
 // GetDocsManifest returns the in-app documentation navigation tree.
 //
-// The manifest is the allowlist the other two endpoints validate against: a
+// The manifest is the allowlist the other endpoints validate against: a
 // slug or asset path absent from it does not resolve, so a client can only ask
 // for content this build actually published.
 func (h *Handler) GetDocsManifest(w http.ResponseWriter, r *http.Request) {
 	resource := docs.Manifest(h.cfg.ServerVersion)
+	if docsNotModified(w, r, resource.ETag(), docsRevalidate) {
+		return
+	}
+	writeDocsResource(w, resource.Content(), "application/json")
+}
+
+// GetDocsSearchIndex returns the pre-built section-level search index for the
+// embedded documentation bundle.
+func (h *Handler) GetDocsSearchIndex(w http.ResponseWriter, r *http.Request) {
+	resource := docs.SearchIndex()
 	if docsNotModified(w, r, resource.ETag(), docsRevalidate) {
 		return
 	}

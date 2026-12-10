@@ -17,6 +17,7 @@ export const docsKeys = {
   all: ["docs"] as const,
   manifest: () => [...docsKeys.all, "manifest"] as const,
   page: (slug: string) => [...docsKeys.all, "page", slug] as const,
+  searchIndex: () => [...docsKeys.all, "searchIndex"] as const,
 };
 
 /**
@@ -50,6 +51,25 @@ export function docsPageOptions(slug: string) {
     queryKey: docsKeys.page(slug),
     queryFn: () => api.getDocsPage(slug),
     enabled: slug.length > 0,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+}
+
+/**
+ * Pre-built section-level search index for all embedded docs pages.
+ *
+ * Loaded lazily when the user opens docs search or the global command palette,
+ * then cached for the lifetime of the server build. An older server build
+ * returns 404, so `retry: false` lets the caller fall back to manifest-level
+ * title matching promptly.
+ */
+export function docsSearchIndexOptions(enabled = true) {
+  return queryOptions({
+    queryKey: docsKeys.searchIndex(),
+    queryFn: () => api.getDocsSearchIndex(),
+    enabled,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,

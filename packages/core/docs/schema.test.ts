@@ -6,7 +6,7 @@
 // mount (CLAUDE.md, Testing).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../api/client";
-import { EMPTY_DOCS_MANIFEST, EMPTY_DOCS_PAGE } from "./schema";
+import { EMPTY_DOCS_MANIFEST, EMPTY_DOCS_PAGE, EMPTY_DOCS_SEARCH_INDEX } from "./schema";
 
 const API_ORIGIN = "https://api.example.test";
 
@@ -153,5 +153,46 @@ describe("docsAssetUrl", () => {
     expect(new ApiClient(API_ORIGIN).docsAssetUrl("images/docs/运行时 1.webp")).toBe(
       `${API_ORIGIN}/api/docs/assets/images/docs/%E8%BF%90%E8%A1%8C%E6%97%B6%201.webp`,
     );
+  });
+});
+
+describe("getDocsSearchIndex", () => {
+  it("parses well-formed section entries", async () => {
+    stubFetch({
+      entries: [
+        {
+          slug: "environment-variables",
+          group: "部署与运维",
+          title: "环境变量",
+          description: "服务端配置",
+          section: "API 与数据库",
+          anchor: "api-与数据库",
+          depth: 2,
+          content: "DATABASE_URL 连接地址",
+        },
+      ],
+    });
+
+    const index = await new ApiClient(API_ORIGIN).getDocsSearchIndex();
+    expect(index.entries).toHaveLength(1);
+    expect(index.entries[0]).toMatchObject({
+      slug: "environment-variables",
+      group: "部署与运维",
+      section: "API 与数据库",
+      anchor: "api-与数据库",
+      depth: 2,
+    });
+  });
+
+  it("falls back cleanly when entries is the wrong type", async () => {
+    stubFetch({ entries: "invalid" });
+    await expect(new ApiClient(API_ORIGIN).getDocsSearchIndex()).resolves.toEqual(
+      EMPTY_DOCS_SEARCH_INDEX,
+    );
+  });
+
+  it("throws on 404 so callers can fall back to manifest search", async () => {
+    stubFetch({ error: "not found" }, 404);
+    await expect(new ApiClient(API_ORIGIN).getDocsSearchIndex()).rejects.toThrow();
   });
 });

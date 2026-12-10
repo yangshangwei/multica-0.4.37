@@ -7,6 +7,20 @@
   "toc": {
     "heading": "本页内容"
   },
+  "search": {
+    "trigger": "搜索文档…",
+    "placeholder": "搜索文档标题、小节、配置项或命令…",
+    "dialog_title": "搜索使用文档",
+    "dialog_description": "按标题、小节或正文关键词搜索全部内嵌文档",
+    "shortcut": "/",
+    "current_page_sections": "本页小节",
+    "results_heading": "搜索结果",
+    "results_count_other": "共 {{count}} 条结果",
+    "empty": "未找到匹配的文档内容。",
+    "type_to_search": "输入关键词搜索全部文档、环境变量或命令。",
+    "title_only_fallback": "当前服务端仅支持按页面标题搜索。",
+    "clear": "清空搜索"
+  },
   "content_language_notice": "文档目前只有中文版本。",
   "server_version": "文档对应 {{version}}",
   "loading": "正在加载文档…",

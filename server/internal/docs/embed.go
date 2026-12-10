@@ -53,6 +53,21 @@ type tocItem struct {
 	ID    string `json:"id"`
 }
 
+type searchIndexData struct {
+	Entries []searchEntry `json:"entries"`
+}
+
+type searchEntry struct {
+	Slug        string  `json:"slug"`
+	Group       *string `json:"group"`
+	Title       string  `json:"title"`
+	Description string  `json:"description,omitempty"`
+	Section     *string `json:"section"`
+	Anchor      *string `json:"anchor"`
+	Depth       int     `json:"depth"`
+	Content     string  `json:"content"`
+}
+
 // Resource is an immutable embedded document resource.
 type Resource struct {
 	content []byte
@@ -66,9 +81,10 @@ func (r Resource) Content() []byte { return bytes.Clone(r.content) }
 func (r Resource) ETag() string { return r.etag }
 
 type bundle struct {
-	manifest manifestData
-	pages    map[string]Resource
-	assets   map[string]Resource
+	manifest    manifestData
+	pages       map[string]Resource
+	assets      map[string]Resource
+	searchIndex Resource
 }
 
 // Manifest returns the navigation manifest with the running server version.
@@ -92,6 +108,12 @@ func Page(slug string) (Resource, bool) {
 func Asset(assetPath string) (Resource, bool) {
 	resource, ok := embeddedBundle.assets[assetPath]
 	return resource, ok
+}
+
+// SearchIndex returns the pre-built section-level search index for all
+// published documentation pages.
+func SearchIndex() Resource {
+	return embeddedBundle.searchIndex
 }
 
 func mustLoadBundle(fsys fs.FS) *bundle {
@@ -139,6 +161,26 @@ func loadBundle(fsys fs.FS) (*bundle, error) {
 		}
 		loaded.assets[assetPath] = newResource(data)
 	}
+	searchBytes, err := fs.ReadFile(fsys, path.Join(contentRoot, "search-index.json"))
+	if err != nil {
+		return nil, fmt.Errorf("read search index: %w", err)
+	}
+	var searchIndex searchIndexData
+	if err := decodeJSON(searchBytes, &searchIndex); err != nil {
+		return nil, fmt.Errorf("decode search index: %w", err)
+	}
+	for _, entry := range searchIndex.Entries {
+		if _, exists := loaded.pages[entry.Slug]; !exists {
+			return nil, fmt.Errorf("search index references unpublished slug %q", entry.Slug)
+		}
+		if strings.TrimSpace(entry.Title) == "" || entry.Depth < 1 {
+			return nil, fmt.Errorf("search index entry for %q has invalid metadata", entry.Slug)
+		}
+		if entry.Anchor != nil && strings.TrimSpace(*entry.Anchor) == "" {
+			return nil, fmt.Errorf("search index entry for %q has empty anchor", entry.Slug)
+		}
+	}
+	loaded.searchIndex = newResource(searchBytes)
 	return loaded, nil
 }
 

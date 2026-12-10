@@ -65,3 +65,20 @@ export interface DocsPage {
   body: string;
   toc: DocsTocItem[];
 }
+
+/** One section-level entry in the pre-built documentation search index. */
+export interface DocsSearchEntry {
+  slug: string;
+  group: string | null;
+  title: string;
+  description?: string;
+  section: string | null;
+  anchor: string | null;
+  depth: number;
+  content: string;
+}
+
+/** Pre-built search index returned by `GET /api/docs/search-index`. */
+export interface DocsSearchIndex {
+  entries: DocsSearchEntry[];
+}

@@ -8,8 +8,13 @@
     "members": "成员",
     "projects": "项目",
     "issues": "任务",
+    "docs": "使用文档",
     "cancelled": "已取消",
     "recent": "最近"
+  },
+  "docs": {
+    "search_all": "在使用文档中搜索 “{{query}}”",
+    "more_count_other": "查看全部 {{count}} 条文档结果"
   },
   "commands": {
     "current_theme_aria": "当前主题",

@@ -42,6 +42,18 @@ func TestEmbeddedBundle(t *testing.T) {
 	if !ok || len(asset.Content()) == 0 || asset.ETag() == "" {
 		t.Fatalf("unexpected asset: ok=%v size=%d etag=%q", ok, len(asset.Content()), asset.ETag())
 	}
+
+	index := SearchIndex()
+	if index.ETag() == "" {
+		t.Fatal("search index ETag is empty")
+	}
+	var decodedIndex searchIndexData
+	if err := json.Unmarshal(index.Content(), &decodedIndex); err != nil {
+		t.Fatalf("decode search index: %v", err)
+	}
+	if len(decodedIndex.Entries) == 0 {
+		t.Fatal("search index has no entries")
+	}
 }
 
 func TestLookupsRejectAnythingOutsideManifest(t *testing.T) {
@@ -110,6 +122,22 @@ func TestLoadBundleValidatesManifestAndResources(t *testing.T) {
 				"content/assets/images/docs/unlisted.webp": &fstest.MapFile{Data: []byte("image")},
 			},
 		},
+		{
+			name:     "search index references unpublished slug",
+			manifest: manifestJSON("welcome", nil),
+			files: fstest.MapFS{
+				"content/pages/welcome.json":    &fstest.MapFile{Data: []byte(`{"slug":"welcome","title":"Welcome","description":"","body":"Hello","toc":[]}`)},
+				"content/search-index.json":     &fstest.MapFile{Data: []byte(`{"entries":[{"slug":"ghost","group":null,"title":"Ghost","section":null,"anchor":null,"depth":1,"content":""}]}`)},
+			},
+		},
+		{
+			name:     "malformed search index",
+			manifest: manifestJSON("welcome", nil),
+			files: fstest.MapFS{
+				"content/pages/welcome.json":    &fstest.MapFile{Data: []byte(`{"slug":"welcome","title":"Welcome","description":"","body":"Hello","toc":[]}`)},
+				"content/search-index.json":     &fstest.MapFile{Data: []byte(`{"entries":[{"slug":"welcome","title":"Welcome","extra":true}]}`)},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -119,6 +147,9 @@ func TestLoadBundleValidatesManifestAndResources(t *testing.T) {
 				files = fstest.MapFS{}
 			}
 			files["content/manifest.json"] = &fstest.MapFile{Data: []byte(tt.manifest)}
+			if _, ok := files["content/search-index.json"]; !ok {
+				files["content/search-index.json"] = &fstest.MapFile{Data: []byte(`{"entries":[]}`)}
+			}
 			if _, err := loadBundle(files); err == nil {
 				t.Fatal("loadBundle succeeded, want validation error")
 			}
@@ -133,6 +164,7 @@ func TestLoadBundleUsesManifestAsWhitelist(t *testing.T) {
 		"content/pages/unlisted.json":              &fstest.MapFile{Data: []byte(`{"slug":"unlisted","title":"Unlisted","description":"","body":"","toc":[]}`)},
 		"content/assets/images/docs/listed.webp":   &fstest.MapFile{Data: []byte("listed")},
 		"content/assets/images/docs/unlisted.webp": &fstest.MapFile{Data: []byte("unlisted")},
+		"content/search-index.json":                &fstest.MapFile{Data: []byte(`{"entries":[{"slug":"welcome","group":"Start","title":"Welcome","section":null,"anchor":null,"depth":1,"content":"Hello"}]}`)},
 	}
 	loaded, err := loadBundle(files)
 	if err != nil {

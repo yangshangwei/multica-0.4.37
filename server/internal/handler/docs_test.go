@@ -323,3 +323,39 @@ func TestGetDocsPageTOCCarriesHeadingIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestGetDocsSearchIndexReturnsEntriesAndHonorsETag(t *testing.T) {
+	h := docsTestHandler("")
+	res := testutil.Call(t, h.GetDocsSearchIndex, testutil.JSONRequest(http.MethodGet, "/api/docs/search-index", nil)).
+		Want(http.StatusOK)
+
+	if got := res.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", got)
+	}
+	if got := res.Header().Get("Cache-Control"); got != docsRevalidate {
+		t.Errorf("Cache-Control = %q, want %q", got, docsRevalidate)
+	}
+	etag := res.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("search index response has no ETag")
+	}
+
+	var index struct {
+		Entries []struct {
+			Slug    string  `json:"slug"`
+			Title   string  `json:"title"`
+			Section *string `json:"section"`
+			Anchor  *string `json:"anchor"`
+			Depth   int     `json:"depth"`
+			Content string  `json:"content"`
+		} `json:"entries"`
+	}
+	res.JSON(&index)
+	if len(index.Entries) == 0 {
+		t.Fatal("search index returned no entries")
+	}
+
+	revalidated := testutil.WithHeaders(
+		testutil.JSONRequest(http.MethodGet, "/api/docs/search-index", nil), "If-None-Match", etag)
+	testutil.Call(t, h.GetDocsSearchIndex, revalidated).Want(http.StatusNotModified)
+}

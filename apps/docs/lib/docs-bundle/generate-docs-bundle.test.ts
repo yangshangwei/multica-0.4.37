@@ -53,6 +53,7 @@ describe("generateDocsBundle", () => {
     expect(generateDocsBundle({ docsRoot, assetsRoot, outputRoot })).toEqual({
       pageCount: 2,
       assetCount: 1,
+      searchEntryCount: 4,
     });
 
     const page = readJson(resolve(outputRoot, "pages/index.json"));
@@ -74,6 +75,47 @@ describe("generateDocsBundle", () => {
       "image-bytes",
     );
     expect(existsSync(resolve(outputRoot, "stale.json"))).toBe(false);
+
+    const searchIndex = readJson(resolve(outputRoot, "search-index.json"));
+    expect(searchIndex.entries).toEqual([
+      {
+        slug: "index",
+        group: "开始",
+        title: "欢迎",
+        description: "起点",
+        section: null,
+        anchor: null,
+        depth: 1,
+        content: "",
+      },
+      {
+        slug: "index",
+        group: "开始",
+        title: "欢迎",
+        section: "概览",
+        anchor: "概览",
+        depth: 2,
+        content: "当心",
+      },
+      {
+        slug: "developers/contributing",
+        group: "开发",
+        title: "参与",
+        section: null,
+        anchor: null,
+        depth: 1,
+        content: "",
+      },
+      {
+        slug: "developers/contributing",
+        group: "开发",
+        title: "参与",
+        section: "准备",
+        anchor: "准备",
+        depth: 2,
+        content: "",
+      },
+    ]);
   });
 });
 

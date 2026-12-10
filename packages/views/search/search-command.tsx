@@ -3,10 +3,12 @@
 import { issueStatusCategory } from "@multica/core/issues";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
   Check,
   Clock,
   Copy,
   FileText,
+  Hash,
   Link2,
   Loader2,
   MessageSquare,
@@ -38,6 +40,12 @@ import {
 } from "@multica/core/issues/stores";
 import { issueDetailOptions, issueTimelineOptions } from "@multica/core/issues/queries";
 import { useWorkspaceId } from "@multica/core";
+import {
+  docsManifestOptions,
+  docsSearchIndexOptions,
+  manifestToSearchEntries,
+  searchDocsIndex,
+} from "@multica/core/docs";
 import { iterationCapabilitiesOptions } from "@multica/core/iterations";
 import { triageSettingsOptions } from "@multica/core/triage";
 import { accountPath, parseAccountPath, useWorkspacePaths, WORKSPACE_PAGES } from "@multica/core/paths";
@@ -373,6 +381,11 @@ export function SearchCommand() {
   const p: WorkspacePaths = useWorkspacePaths();
   const { theme, setTheme } = useTheme();
   const { data: members = [] } = useQuery(memberListOptions(wsId));
+  const docsSearchIndexQuery = useQuery(docsSearchIndexOptions(open));
+  const docsManifestQuery = useQuery({
+    ...docsManifestOptions(),
+    enabled: open && docsSearchIndexQuery.isError,
+  });
 
   // Resolve each recent issue via its cached detail entry. Recent items are
   // typically already in the detail cache because the user has opened them;
@@ -586,10 +599,30 @@ export function SearchCommand() {
       .slice(0, 10);
   }, [members, query]);
 
+  const docsEntries = useMemo(() => {
+    if (docsSearchIndexQuery.data && docsSearchIndexQuery.data.entries.length > 0) {
+      return docsSearchIndexQuery.data.entries;
+    }
+    return manifestToSearchEntries(docsManifestQuery.data);
+  }, [docsSearchIndexQuery.data, docsManifestQuery.data]);
+
+  const docsSearch = useMemo(() => {
+    const q = query.trim();
+    if (!q || docsEntries.length === 0) {
+      return { results: [], total: 0 };
+    }
+    const all = searchDocsIndex(docsEntries, q, { matchesPinyin });
+    return {
+      results: all.slice(0, 5),
+      total: all.length,
+    };
+  }, [docsEntries, query]);
+
   const hasResults =
     results.issues.length > 0 ||
     results.projects.length > 0 ||
-    filteredMembers.length > 0;
+    filteredMembers.length > 0 ||
+    docsSearch.results.length > 0;
 
   // Rows answering an earlier query are still painted while the next request
   // is in flight — that is what keeps the list from strobing on every
@@ -716,6 +749,21 @@ export function SearchCommand() {
     },
     [intentNavigate, consumeIntent, setOpen, p],
   );
+
+  const handleDocSelect = useCallback(
+    (slug: string, anchor: string | null) => {
+      setOpen(false);
+      intentNavigate(p.docsPage(slug, anchor ?? undefined), consumeIntent());
+    },
+    [intentNavigate, consumeIntent, setOpen, p],
+  );
+
+  const handleSearchInDocs = useCallback(() => {
+    const q = query.trim();
+    setOpen(false);
+    const href = q ? `${p.docs()}?q=${encodeURIComponent(q)}` : p.docs();
+    intentNavigate(href, consumeIntent());
+  }, [query, setOpen, p, intentNavigate, consumeIntent]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -935,6 +983,73 @@ export function SearchCommand() {
                     onSelect={handleSelect}
                   />
                 ))}
+              </CommandPrimitive.Group>
+            )}
+
+            {docsSearch.results.length > 0 && (
+              <CommandPrimitive.Group
+                heading={t(($) => $.groups.docs)}
+                className={GROUP_CLASS}
+              >
+                {docsSearch.results.map((result) => {
+                  const { entry, snippet, highlightQuery } = result;
+                  const value = entry.anchor
+                    ? `doc:${entry.slug}#${entry.anchor}`
+                    : `doc:${entry.slug}`;
+                  const DocIcon = entry.anchor ? Hash : BookOpen;
+                  return (
+                    <CommandPrimitive.Item
+                      key={value}
+                      value={value}
+                      onSelect={() => handleDocSelect(entry.slug, entry.anchor)}
+                      className="flex cursor-default select-none flex-col gap-1 rounded-lg px-3 py-2.5 text-body outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-accent"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <DocIcon className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate">
+                          <HighlightText text={entry.title} query={highlightQuery} />
+                          {entry.section ? (
+                            <>
+                              <span className="text-muted-foreground">{" › "}</span>
+                              <HighlightText
+                                text={entry.section}
+                                query={highlightQuery}
+                              />
+                            </>
+                          ) : null}
+                        </span>
+                        {entry.group ? (
+                          <span className="ml-auto shrink-0 text-caption text-muted-foreground">
+                            {entry.group}
+                          </span>
+                        ) : null}
+                      </div>
+                      {snippet ? (
+                        <div className="flex items-start gap-2 pl-[26px]">
+                          <span className="truncate text-caption text-muted-foreground">
+                            <HighlightText text={snippet} query={highlightQuery} />
+                          </span>
+                        </div>
+                      ) : null}
+                    </CommandPrimitive.Item>
+                  );
+                })}
+                {docsSearch.total > docsSearch.results.length ? (
+                  <CommandPrimitive.Item
+                    key="doc:search-all"
+                    value="doc:search-all"
+                    onSelect={handleSearchInDocs}
+                    className="flex cursor-default select-none items-center gap-2.5 rounded-lg px-3 py-2 text-body outline-none data-selected:bg-accent"
+                  >
+                    <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {t(($) => $.docs.search_all, { query: query.trim() })}
+                    </span>
+                    <span className="ml-auto shrink-0 text-caption text-muted-foreground">
+                      {t(($) => $.docs.more_count, { count: docsSearch.total })}
+                    </span>
+                  </CommandPrimitive.Item>
+                ) : null}
               </CommandPrimitive.Group>
             )}
 

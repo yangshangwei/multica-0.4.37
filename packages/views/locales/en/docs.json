@@ -7,6 +7,21 @@
   "toc": {
     "heading": "On this page"
   },
+  "search": {
+    "trigger": "Search docs…",
+    "placeholder": "Search titles, sections, env vars, or commands…",
+    "dialog_title": "Search documentation",
+    "dialog_description": "Search titles, sections, and body content across embedded docs",
+    "shortcut": "/",
+    "current_page_sections": "On this page",
+    "results_heading": "Results",
+    "results_count_one": "{{count}} result",
+    "results_count_other": "{{count}} results",
+    "empty": "No matching documentation found.",
+    "type_to_search": "Type keywords to search docs, environment variables, or commands.",
+    "title_only_fallback": "This server build only supports title search.",
+    "clear": "Clear search"
+  },
   "content_language_notice": "Documentation is currently available in Chinese only.",
   "server_version": "Docs for {{version}}",
   "loading": "Loading documentation…",

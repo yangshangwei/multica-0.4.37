@@ -15,6 +15,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsxToDirective } from "../apps/docs/lib/docs-bundle/jsx-to-directive.mjs";
 import { buildNav, extractToc, parseFrontmatter } from "../apps/docs/lib/docs-bundle/parse-page.mjs";
+import { buildSearchIndex } from "../apps/docs/lib/docs-bundle/search-index.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const defaultDocsRoot = resolve(repoRoot, "apps/docs/content/docs");
@@ -45,8 +46,14 @@ export function generateDocsBundle({
     copyFileSync(resolve(assetsRoot, asset), target);
   }
 
+  const searchIndex = buildSearchIndex(nav, pages);
   writeJson(resolve(outputRoot, "manifest.json"), { ...nav, assets });
-  return { pageCount: pages.size, assetCount: assets.length };
+  writeJson(resolve(outputRoot, "search-index.json"), searchIndex);
+  return {
+    pageCount: pages.size,
+    assetCount: assets.length,
+    searchEntryCount: searchIndex.entries.length,
+  };
 }
 
 function loadPages(docsRoot) {
@@ -105,6 +112,8 @@ function writeJson(path, value) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { pageCount, assetCount } = generateDocsBundle();
-  console.log(`Generated ${pageCount} docs pages and ${assetCount} assets.`);
+  const { pageCount, assetCount, searchEntryCount } = generateDocsBundle();
+  console.log(
+    `Generated ${pageCount} docs pages, ${assetCount} assets, and ${searchEntryCount} search index entries.`,
+  );
 }

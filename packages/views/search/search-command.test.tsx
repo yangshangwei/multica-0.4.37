@@ -94,6 +94,9 @@ const {
   mockCommentExpandAll,
   mockResolvedCollapseAll,
   mockResolvedExpandAll,
+  mockDocsSearchIndex,
+  mockDocsSearchIndexError,
+  mockDocsManifest,
 } = vi.hoisted(() => ({
   mockPush: vi.fn(),
   mockReplace: vi.fn(),
@@ -141,6 +144,36 @@ const {
   mockCommentExpandAll: vi.fn(),
   mockResolvedCollapseAll: vi.fn(),
   mockResolvedExpandAll: vi.fn(),
+  mockDocsSearchIndex: {
+    current: undefined as
+      | {
+          entries: Array<{
+            slug: string;
+            group: string | null;
+            title: string;
+            description?: string;
+            section: string | null;
+            anchor: string | null;
+            depth: number;
+            content: string;
+          }>;
+        }
+      | undefined,
+  },
+  mockDocsSearchIndexError: { current: false },
+  mockDocsManifest: {
+    current: undefined as
+      | {
+          title: string;
+          groups: Array<{
+            label: string | null;
+            items: Array<{ slug: string; title: string; description?: string }>;
+          }>;
+          assets: string[];
+          serverVersion: string;
+        }
+      | undefined,
+  },
 }));
 
 vi.mock("@multica/core/api", () => ({
@@ -268,6 +301,17 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
     if (key[0] === "workspaces" && key[2] === "squads") {
       return { data: mockSquads.current };
     }
+    if (key[0] === "docs" && key[1] === "searchIndex") {
+      if (opts.enabled === false) return { data: undefined, isError: false };
+      return {
+        data: mockDocsSearchIndex.current,
+        isError: mockDocsSearchIndexError.current,
+      };
+    }
+    if (key[0] === "docs" && key[1] === "manifest") {
+      if (opts.enabled === false) return { data: undefined };
+      return { data: mockDocsManifest.current };
+    }
     if (opts.enabled === false) return { data: undefined };
     return { data: resolveIssue(key) };
   },
@@ -333,6 +377,9 @@ describe("SearchCommand", () => {
     mockCommentExpandAll.mockReset();
     mockResolvedCollapseAll.mockReset();
     mockResolvedExpandAll.mockReset();
+    mockDocsSearchIndex.current = undefined;
+    mockDocsSearchIndexError.current = false;
+    mockDocsManifest.current = undefined;
 
     // cmdk calls scrollIntoView on the first selected item, which jsdom doesn't implement
     Element.prototype.scrollIntoView = vi.fn();
@@ -1439,6 +1486,93 @@ describe("SearchCommand", () => {
 
       expect(mockPush).not.toHaveBeenCalled();
       expect(useSearchStore.getState().open).toBe(true);
+    });
+  });
+
+  describe("documentation search", () => {
+    it("surfaces matching documentation sections and navigates to the section anchor", async () => {
+      mockDocsSearchIndex.current = {
+        entries: [
+          {
+            slug: "environment-variables",
+            group: "部署与运维",
+            title: "环境变量",
+            section: "API 与数据库",
+            anchor: "api-与数据库",
+            depth: 2,
+            content: "配置 JWT_SECRET 与 DATABASE_URL。",
+          },
+        ],
+      };
+
+      const user = userEvent.setup();
+      renderSearch();
+
+      const input = screen.getByPlaceholderText("Type a command or search...");
+      await user.type(input, "JWT_SECRET");
+
+      const docItem = await screen.findByRole("option", { name: /API 与数据库/ });
+      expect(docItem).toHaveTextContent("环境变量");
+      await user.click(docItem);
+
+      expect(mockPush).toHaveBeenCalledWith(
+        "/ws-test/docs/environment-variables#api-%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%BA%93",
+      );
+      expect(useSearchStore.getState().open).toBe(false);
+    });
+
+    it("caps inline docs results at 5 and offers a jump to full in-app docs search", async () => {
+      mockDocsSearchIndex.current = {
+        entries: Array.from({ length: 7 }, (_, i) => ({
+          slug: `doc-${i}`,
+          group: "部署",
+          title: `配置指南 ${i}`,
+          section: null,
+          anchor: null,
+          depth: 1,
+          content: "配置 TOKEN_KEY。",
+        })),
+      };
+
+      const user = userEvent.setup();
+      renderSearch();
+
+      const input = screen.getByPlaceholderText("Type a command or search...");
+      await user.type(input, "TOKEN_KEY");
+
+      const moreOption = await screen.findByRole("option", {
+        name: /Search "TOKEN_KEY" in docs/,
+      });
+      expect(moreOption).toHaveTextContent("View all 7 doc results");
+      await user.click(moreOption);
+
+      expect(mockPush).toHaveBeenCalledWith("/ws-test/docs?q=TOKEN_KEY");
+    });
+
+    it("falls back to manifest entries when search-index fails", async () => {
+      mockDocsSearchIndexError.current = true;
+      mockDocsManifest.current = {
+        title: "文档",
+        groups: [
+          {
+            label: "运维",
+            items: [{ slug: "offline-upgrade", title: "离线升级", description: "内网升级步骤" }],
+          },
+        ],
+        assets: [],
+        serverVersion: "0.4.37",
+      };
+
+      const user = userEvent.setup();
+      renderSearch();
+
+      const input = screen.getByPlaceholderText("Type a command or search...");
+      await user.type(input, "离线升级");
+
+      const docItem = await screen.findByRole("option", { name: /离线升级/ });
+      await user.click(docItem);
+
+      expect(mockPush).toHaveBeenCalledWith("/ws-test/docs/offline-upgrade");
     });
   });
 });

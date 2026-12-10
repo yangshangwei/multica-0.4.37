@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { DocsManifest, DocsPage } from "./types";
+import type { DocsManifest, DocsPage, DocsSearchIndex } from "./types";
 
 /**
  * Zod schemas for the in-app documentation endpoints.
@@ -59,6 +59,37 @@ export const DocsPageSchema = z
   })
   .loose();
 
+export const DocsSearchEntrySchema = z
+  .object({
+    slug: z.string().default(""),
+    group: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    title: z.string().default(""),
+    description: z.string().optional(),
+    section: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    anchor: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    depth: z.number().default(1),
+    content: z.string().default(""),
+  })
+  .loose();
+
+export const DocsSearchIndexSchema = z
+  .object({
+    entries: z.array(DocsSearchEntrySchema).default([]),
+  })
+  .loose();
+
 /**
  * Fallbacks for `parseWithFallback`. An empty manifest renders the reader's
  * error state rather than an empty sidebar that looks like "no documentation
@@ -77,4 +108,8 @@ export const EMPTY_DOCS_PAGE: DocsPage = {
   description: "",
   body: "",
   toc: [],
+};
+
+export const EMPTY_DOCS_SEARCH_INDEX: DocsSearchIndex = {
+  entries: [],
 };

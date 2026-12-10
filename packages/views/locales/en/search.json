@@ -8,8 +8,14 @@
     "members": "Members",
     "projects": "Projects",
     "issues": "Issues",
+    "docs": "Docs",
     "cancelled": "Cancelled",
     "recent": "Recent"
+  },
+  "docs": {
+    "search_all": "Search \"{{query}}\" in docs",
+    "more_count_one": "View {{count}} doc result",
+    "more_count_other": "View all {{count}} doc results"
   },
   "commands": {
     "current_theme_aria": "Current theme",

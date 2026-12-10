@@ -1670,6 +1670,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		// these pages reference are served publicly (see /api/docs/assets/*).
 		r.Get("/api/docs/manifest", h.GetDocsManifest)
 		r.Get("/api/docs/page", h.GetDocsPage)
+		r.Get("/api/docs/search-index", h.GetDocsSearchIndex)
 		// Release history belongs to the deployment, not a selected workspace.
 		r.Get("/api/changelog", h.GetChangelog)
 

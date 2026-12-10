@@ -35,7 +35,7 @@ import { api } from "@multica/core/api";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { CodeBlock, InlineCode } from "@multica/ui/markdown";
 import { cn } from "@multica/ui/lib/utils";
-import { AppLink } from "../navigation";
+import { AppLink, useOptionalNavigation } from "../navigation";
 import { DocsCallout } from "./docs-callout";
 import { DocsDiagram } from "./docs-diagram";
 import { DocsCommunityLinks } from "./docs-community-links";
@@ -113,6 +113,7 @@ export function DocsContent({
   className?: string;
 }) {
   const paths = useWorkspacePaths();
+  const navigation = useOptionalNavigation();
 
   const components = useMemo<Components>(() => {
     const docsPagePath = (slug: string, anchor?: string) =>
@@ -162,7 +163,21 @@ export function DocsContent({
         }
         if (resolved.kind === "anchor") {
           return (
-            <a href={resolved.href} className={linkClass} {...props}>
+            <a
+              href={resolved.href}
+              className={linkClass}
+              onClick={(e) => {
+                props.onClick?.(e);
+                if (e.defaultPrevented || !navigation) return;
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                const search = navigation.searchParams.toString();
+                navigation.push(
+                  `${navigation.pathname}${search ? `?${search}` : ""}${resolved.href}`,
+                );
+              }}
+              {...props}
+            >
               {children}
             </a>
           );
@@ -263,7 +278,7 @@ export function DocsContent({
         <td className="border-b border-border px-3 py-2 align-top last:border-b-0">{children}</td>
       ),
     } as Components;
-  }, [paths]);
+  }, [paths, navigation]);
 
   return (
     <div className={cn("min-w-0", className)}>
