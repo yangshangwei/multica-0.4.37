@@ -112,6 +112,25 @@ describe("ProjectPicker open state under create-dialog wiring", () => {
     await user.click(await screen.findByRole("button", { name: /mobile web/i }));
     await expectClosed();
   });
+
+  // Regression: Base UI awaits `getAnimations()` on close with
+  // `treatAbortedAsFinished = false`. An aborted exit animation on Windows
+  // Electron left `PopoverContent` mounted indefinitely after `open` became
+  // `false` (clicks outside did nothing; Escape closed the outer dialog).
+  it("disables close animations/transitions on popover content so unmounting cannot stall", async () => {
+    const user = userEvent.setup();
+
+    render(<CreateDialogHarness onUpdate={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /no project/i }));
+    await screen.findByPlaceholderText("Search projects...");
+
+    const popup = document.querySelector<HTMLElement>('[data-slot="popover-content"]');
+    expect(popup).not.toBeNull();
+    expect(popup?.className).toContain("data-closed:animate-none");
+    expect(popup?.className).toContain("data-closed:transition-none");
+    expect(popup?.className).not.toContain("data-closed:animate-out");
+  });
 });
 
 // The pill's quick-clear (MUL-5862). It is a sibling button inside the pill
