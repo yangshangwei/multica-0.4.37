@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, type ReactNode } from "react";
+import { useCallback, useRef } from "react";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
@@ -14,14 +14,13 @@ import { useRestoredScrollRef, useRestoredViewState, useViewStateWriter } from "
 interface AgentTemplatesMarketPanelProps {
   workspaceId: string;
   active: boolean;
-  leading?: ReactNode;
 }
 
 export function AgentTemplatesMarketPanel(props: AgentTemplatesMarketPanelProps) {
   return <AgentTemplatesMarketPanelContent key={props.workspaceId} {...props} />;
 }
 
-function AgentTemplatesMarketPanelContent({ workspaceId, active, leading }: AgentTemplatesMarketPanelProps) {
+function AgentTemplatesMarketPanelContent({ workspaceId, active }: AgentTemplatesMarketPanelProps) {
   const { t } = useT("agents");
   const paths = useWorkspacePaths();
   const { data, isPending, isError, refetch } = useRoleTemplates({ enabled: active && !!workspaceId });
@@ -52,12 +51,11 @@ function AgentTemplatesMarketPanelContent({ workspaceId, active, leading }: Agen
       aria-label={t(($) => $.role_templates.market_title)}
       aria-busy={active && isPending}
       data-tab-scroll-root="agent-template-market"
-      className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto py-4", PAGE_GUTTER)}
+      className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto pt-4 pb-chat-launcher", PAGE_GUTTER)}
     >
-      {leading}
       <div className="w-full">
-        <h2 className="text-balance text-title-lg font-semibold">{t(($) => $.role_templates.market_title)}</h2>
-        <p className="mt-2 max-w-2xl text-pretty text-body text-muted-foreground">{t(($) => $.role_templates.market_description)}</p>
+        <h2 className="sr-only">{t(($) => $.role_templates.market_title)}</h2>
+        <p className="max-w-[75ch] text-pretty text-caption text-muted-foreground">{t(($) => $.role_templates.market_description)}</p>
         {isError ? (
           <div role="alert" className="mt-8 flex flex-wrap items-center gap-3 text-body text-muted-foreground">
             <p>{t(($) => $.role_templates.load_failed)}</p>

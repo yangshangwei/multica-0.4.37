@@ -156,24 +156,29 @@ describe("MarketplacePage", () => {
     expect(state.push).toHaveBeenCalledWith("/acme/marketplace?type=skills");
   });
 
-  it("keeps the example and its docs in sync with committed category navigation", async () => {
+  it("keeps the on-demand example and its docs in sync with committed category navigation", async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<Page />);
-    const example = () => within(screen.getByRole("figure", { name: "Usage example" }));
-    expect(example().getByText("Playwright", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText("Playwright", { exact: true })).not.toBeInTheDocument();
 
-    await userEvent.setup().click(screen.getByRole("tab", { name: "Skills" }));
+    await user.click(screen.getByRole("button", { name: enLayout.marketplace.example.show }));
+    const example = () => within(screen.getByRole("dialog", { name: enLayout.marketplace.example.label }));
+    expect(example().getByText("Playwright", { exact: true })).toBeVisible();
+    expect(example().getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/acme/docs/mcp");
+
+    await user.click(screen.getByRole("tab", { name: "Skills" }));
     expect(state.push).toHaveBeenCalledWith("/acme/marketplace?type=skills");
-    expect(example().getByText("Playwright", { exact: true })).toBeInTheDocument();
 
     state.searchParams = new URLSearchParams("type=skills");
     rerender(<Page />);
+    await user.click(screen.getByRole("button", { name: enLayout.marketplace.example.show }));
     expect(example().queryByText("Playwright", { exact: true })).not.toBeInTheDocument();
-    expect(example().getByText("Sign-up checklist", { exact: true })).toBeInTheDocument();
+    expect(example().getByText("Sign-up checklist", { exact: true })).toBeVisible();
     expect(example().getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/acme/docs/skills");
 
     state.searchParams = new URLSearchParams();
     rerender(<Page />);
-    expect(example().getByText("Playwright", { exact: true })).toBeInTheDocument();
+    expect(example().getByText("Playwright", { exact: true })).toBeVisible();
     expect(example().getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", "/acme/docs/mcp");
   });
 

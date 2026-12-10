@@ -85,9 +85,9 @@ function McpTemplateCatalogContent({
   );
   return (
     <div className="@container/mcp-market min-w-0 space-y-4 pointer-coarse:[&_[data-slot=button]]:min-h-11 pointer-coarse:[&_[data-slot=button]]:min-w-11 pointer-coarse:[&_[data-slot=input]]:min-h-11" data-testid="mcp-market">
-      <div className="space-y-2">
-        <div className="flex min-w-0 flex-col gap-3 @5xl/mcp-market:flex-row @5xl/mcp-market:items-center @5xl/mcp-market:gap-4">
-          <div className="relative w-full min-w-0 @5xl/mcp-market:max-w-xl @5xl/mcp-market:flex-1">
+      <div className="space-y-2.5">
+        <div className="flex min-w-0 flex-col gap-2.5 @4xl/mcp-market:flex-row @4xl/mcp-market:items-center @4xl/mcp-market:justify-between @4xl/mcp-market:gap-4">
+          <div className="relative w-full min-w-0 @4xl/mcp-market:max-w-md @4xl/mcp-market:flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -102,45 +102,52 @@ function McpTemplateCatalogContent({
               placeholder={t(($) => $.mcp.market.search)}
             />
           </div>
-          <div role="group" className="flex min-w-0 flex-wrap items-center gap-1 @5xl/mcp-market:shrink-0" aria-label={t(($) => $.mcp.market.source_filter)}>
-            <span className="mr-2 text-caption text-muted-foreground">{t(($) => $.mcp.market.source_filter)}</span>
-            {sources.map((item) => (
-              <Button
-                key={item.value}
-                size="sm"
-                variant={source === item.value ? "secondary" : "ghost"}
-                className={source === item.value ? "font-semibold" : "font-normal"}
-                aria-label={item.label}
-                aria-pressed={source === item.value}
-                onClick={() => {
-                  setSource(item.value);
-                  if (!filterMcpTemplates(usable, item.value, "all", "").some((template) => template.category === category)) setCategory("all");
-                  if (item.value === "deployment") void templates.refetch();
-                }}
-              >
-                {item.label}
-                {templates.data !== undefined ? (
-                  <span className="text-caption tabular-nums text-muted-foreground">
-                    {filterMcpTemplates(usable, item.value, "all", "").length}
-                  </span>
-                ) : null}
-              </Button>
-            ))}
+          <div role="group" className="flex min-w-0 flex-wrap items-center gap-2 @4xl/mcp-market:shrink-0" aria-label={t(($) => $.mcp.market.source_filter)}>
+            <span className="text-caption text-muted-foreground">{t(($) => $.mcp.market.source_filter)}</span>
+            <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-[3px]">
+              {sources.map((item) => {
+                const selectedSource = source === item.value;
+                return (
+                  <Button
+                    key={item.value}
+                    size="sm"
+                    variant="ghost"
+                    className={selectedSource
+                      ? "h-7 rounded-md bg-background px-2.5 font-semibold text-foreground shadow-xs hover:bg-background"
+                      : "h-7 rounded-md px-2.5 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground"}
+                    aria-label={item.label}
+                    aria-pressed={selectedSource}
+                    onClick={() => {
+                      setSource(item.value);
+                      if (!filterMcpTemplates(usable, item.value, "all", "").some((template) => template.category === category)) setCategory("all");
+                      if (item.value === "deployment") void templates.refetch();
+                    }}
+                  >
+                    {item.label}
+                    {templates.data !== undefined ? (
+                      <span className="text-caption tabular-nums text-muted-foreground">
+                        {filterMcpTemplates(usable, item.value, "all", "").length}
+                      </span>
+                    ) : null}
+                  </Button>
+                );
+              })}
+            </div>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div
             role="group"
-            className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto py-1 @3xl/mcp-market:w-auto @3xl/mcp-market:flex-1 @3xl/mcp-market:flex-wrap @3xl/mcp-market:overflow-visible @3xl/mcp-market:py-0"
+            className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto py-0.5 @3xl/mcp-market:w-auto @3xl/mcp-market:flex-1 @3xl/mcp-market:flex-wrap @3xl/mcp-market:overflow-visible @3xl/mcp-market:py-0"
             aria-label={t(($) => $.mcp.market.category_filter)}
           >
-            <span className="mr-2 shrink-0 whitespace-nowrap text-caption text-muted-foreground">{t(($) => $.mcp.market.category_filter)}</span>
+            <span className="mr-1.5 shrink-0 whitespace-nowrap text-caption text-muted-foreground">{t(($) => $.mcp.market.category_filter)}</span>
             {categories.map((item) => (
               <Button
                 key={item.value}
                 size="sm"
                 variant={activeCategory === item.value ? "secondary" : "ghost"}
-                className={activeCategory === item.value ? "font-semibold" : "font-normal"}
+                className={activeCategory === item.value ? "font-semibold" : "font-normal text-muted-foreground hover:text-foreground"}
                 aria-pressed={activeCategory === item.value}
                 onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
                 onClick={() => setCategory(item.value)}
@@ -228,14 +235,14 @@ function McpTemplateCatalogContent({
           return (
             <div
               key={mcpTemplateIdentity(template)}
-              className="min-w-0 overflow-hidden rounded-lg border bg-card"
+              className="min-w-0 overflow-hidden rounded-xl border border-surface-border bg-card"
             >
               <button
                 type="button"
                 aria-label={t(($) => $.mcp.market.view, {
                   name: template.title || template.key,
                 })}
-                className="flex h-full w-full flex-col items-start gap-3 rounded-lg p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
+                className="group flex h-full w-full flex-col items-start gap-2.5 rounded-xl p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
                 onClick={(event) => {
                   opener.current = event.currentTarget;
                   restoringFocus.current = true;
@@ -244,14 +251,26 @@ function McpTemplateCatalogContent({
               >
                 <div className="flex w-full min-w-0 items-start gap-3">
                   <McpTemplateIcon templateKey={template.key} source={template.source} category={template.category} />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <h3 className="text-title-sm font-medium [overflow-wrap:anywhere]">
-                      {template.title || template.key}
-                    </h3>
-                    <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
-                      {categoryLabel ? <>{categoryLabel}{" · "}</> : null}
-                      {template.source === "deployment" ? t(($) => $.mcp.market.source_deployment) : t(($) => $.mcp.market.source_builtin)}
-                      {" · "}{mcpTransportLabel(mcpTemplateTransport(template))}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-title-sm font-medium [overflow-wrap:anywhere]">
+                        {template.title || template.key}
+                      </h3>
+                      <ArrowRight
+                        className="mt-1 size-3.5 shrink-0 text-faint-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transform-none"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+                      <span>
+                        {categoryLabel ? <>{categoryLabel}{" · "}</> : null}
+                        {mcpTransportLabel(mcpTemplateTransport(template))}
+                      </span>
+                      {template.source === "deployment" ? (
+                        <span className="rounded-full bg-brand/8 px-1.5 py-0.5 text-micro font-medium text-info-foreground dark:bg-brand/12">
+                          {t(($) => $.mcp.market.source_deployment)}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                 </div>
@@ -259,7 +278,7 @@ function McpTemplateCatalogContent({
                   {template.description}
                 </p>
                 {preparation ? (
-                  <p className="line-clamp-2 text-caption text-muted-foreground [overflow-wrap:anywhere]" title={preparation}>
+                  <p className="mt-auto line-clamp-2 text-caption text-muted-foreground [overflow-wrap:anywhere]" title={preparation}>
                     {preparation}
                   </p>
                 ) : null}
@@ -269,10 +288,6 @@ function McpTemplateCatalogContent({
                     {related.map((server) => server.name).join(", ")}
                   </p>
                 ) : null}
-                <span className="mt-auto inline-flex items-center gap-1.5 pt-1 text-body font-medium">
-                  {t(($) => $.mcp.market.view_action)}
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </span>
               </button>
             </div>
           );

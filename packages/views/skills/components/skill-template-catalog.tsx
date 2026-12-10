@@ -82,8 +82,8 @@ function SkillTemplateCatalogContent({ workspaceId, skills, skillsError, active 
   }
 
   return (
-    <div className="min-h-0 min-w-0 flex-1 overflow-y-auto @container/catalog">
-      <div className="space-y-5 px-4 pb-12 pt-4 @2xl/catalog:px-6">
+    <div className="min-w-0 @container/catalog">
+      <div className="space-y-4">
         <div className="space-y-3">
           <div className="relative max-w-xl">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -12,8 +12,7 @@ import { McpMarketPanel } from "../mcp";
 import { currentPath, useNavigation } from "../navigation";
 import { SkillMarketPanel } from "../skills";
 import { AgentTemplatesMarketPanel } from "./agent-templates-market-panel";
-import { MARKETPLACE_CATEGORIES, MarketplaceCompactExample, MarketplaceWelcome, type MarketplaceCategory } from "./marketplace-welcome";
-import styles from "./marketplace-welcome.module.css";
+import { MARKETPLACE_CATEGORIES, MarketplaceWelcome, type MarketplaceCategory } from "./marketplace-welcome";
 import { SquadTemplatesMarketPanel } from "./squad-templates-market-panel";
 
 const catalogs = {
@@ -39,7 +38,7 @@ function WorkspaceMarketplace({ workspaceId }: { workspaceId: string }) {
   if (!visited.has(type)) setVisited(new Set([...visited, type]));
 
   function selectType(value: unknown) {
-    const next = MARKETPLACE_CATEGORIES.find((category) => category.value === value);
+    const next = MARKETPLACE_CATEGORIES.find((item) => item.value === value);
     if (!next || next.value === type) return;
     const searchParams = new URLSearchParams(navigation.searchParams);
     searchParams.set("type", next.value);
@@ -47,7 +46,7 @@ function WorkspaceMarketplace({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", styles.marketplace)}>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <CollectionPageHeader guide={{ id: "marketplace", variant: type }} icon={Store} title={t(($) => $.nav.marketplace)} />
       <Tabs value={type} onValueChange={selectType} className="min-h-0 min-w-0 flex-1 gap-0">
         <MarketplaceWelcome category={category} />
@@ -55,7 +54,6 @@ function WorkspaceMarketplace({ workspaceId }: { workspaceId: string }) {
           const active = item.value === type;
           // Agent templates own their scroller so the creation route can restore it.
           const Catalog = item.value === "agent-templates" ? null : catalogs[item.value];
-          const example = <MarketplaceCompactExample category={item} active={active} />;
 
           return (
             <TabsContent
@@ -64,15 +62,12 @@ function WorkspaceMarketplace({ workspaceId }: { workspaceId: string }) {
               keepMounted
               hidden={!active}
               inert={!active}
-              className={Catalog ? cn("min-h-0 min-w-0 overflow-y-auto py-4", PAGE_GUTTER) : "flex min-h-0 min-w-0 flex-col overflow-hidden"}
+              className={Catalog ? cn("min-h-0 min-w-0 overflow-y-auto pt-4 pb-chat-launcher", PAGE_GUTTER) : "flex min-h-0 min-w-0 flex-col overflow-hidden"}
             >
               {visited.has(item.value) && (Catalog ? (
-                <>
-                  {example}
-                  <Catalog workspaceId={workspaceId} active={active} />
-                </>
+                <Catalog workspaceId={workspaceId} active={active} />
               ) : (
-                <AgentTemplatesMarketPanel workspaceId={workspaceId} active={active} leading={example} />
+                <AgentTemplatesMarketPanel workspaceId={workspaceId} active={active} />
               ))}
             </TabsContent>
           );

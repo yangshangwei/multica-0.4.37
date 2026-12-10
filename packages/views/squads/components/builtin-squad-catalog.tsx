@@ -42,8 +42,8 @@ export function BuiltinSquadCatalog({ squads, active = true }: { squads: readonl
         aria-busy={catalog.isPending}
         className="min-w-0 w-full @container"
       >
-        <h2 id={headingId} className="text-title-sm font-semibold">{t(($) => $.catalog.title)}</h2>
-        <p className="mt-1 max-w-[70ch] text-caption text-muted-foreground">{t(($) => $.catalog.description)}</p>
+        <h2 id={headingId} className="sr-only">{t(($) => $.catalog.title)}</h2>
+        <p className="max-w-[75ch] text-caption text-muted-foreground">{t(($) => $.catalog.description)}</p>
         {catalog.isError ? (
           <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
             <p>{t(($) => $.catalog.error)}</p>

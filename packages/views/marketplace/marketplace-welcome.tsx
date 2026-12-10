@@ -1,16 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { ArrowDownRight, ArrowRight, BookOpen, Bot, ChevronDown, Circle, ClipboardList, Plug, UsersRound } from "lucide-react";
+import { ArrowDownRight, BookOpen, Bot, Circle, ClipboardList, Plug, UsersRound } from "lucide-react";
 import { DOCS_SLUGS } from "@multica/core/docs";
 import { useWorkspacePaths } from "@multica/core/paths";
+import { Button } from "@multica/ui/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@multica/ui/components/ui/popover";
+import { TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
 import { cn } from "@multica/ui/lib/utils";
 import { useT } from "../i18n";
 import { PAGE_GUTTER } from "../layout/page-header";
 import { AppLink } from "../navigation";
-import { useRestoredViewState, useViewStateWriter } from "../platform/scroll-restoration";
-import styles from "./marketplace-welcome.module.css";
 
 export const MARKETPLACE_CATEGORIES = [
   { value: "mcp", copyKey: "mcp", icon: Plug, docs: DOCS_SLUGS.mcp },
@@ -21,97 +20,96 @@ export const MARKETPLACE_CATEGORIES = [
 
 export type MarketplaceCategory = (typeof MARKETPLACE_CATEGORIES)[number];
 
-function ExampleTicket({ category }: { category: MarketplaceCategory }) {
+function ExamplePopover({ category }: { category: MarketplaceCategory }) {
   const { t } = useT("layout");
   const paths = useWorkspacePaths();
   const { icon: Icon, copyKey } = category;
 
   return (
-    <div className={styles.ticket}>
-      <div className={styles.ticketHeader}>
-        <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-title-sm font-semibold">{t(($) => $.marketplace.example.task)}</p>
-        <span className={styles.exampleLabel}>{t(($) => $.marketplace.example.label)}</span>
-      </div>
-      <div aria-live="polite" className={styles.ticketBody}>
-        <div key={category.value} className={styles.caseDetail}>
-          <div className={styles.capabilityStep}>
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 gap-1.5 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
+          />
+        }
+      >
+        <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+        <span>{t(($) => $.marketplace.example.show)}</span>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        aria-label={t(($) => $.marketplace.example.label)}
+        className="w-[min(24rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
+      >
+        <div className="flex items-start gap-2 border-b border-surface-border px-3.5 py-3">
+          <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-body font-semibold text-foreground [overflow-wrap:anywhere]">
+            {t(($) => $.marketplace.example.task)}
+          </p>
+          <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-caption text-muted-foreground">
+            {t(($) => $.marketplace.example.label)}
+          </span>
+        </div>
+        <div aria-live="polite" className="space-y-2.5 px-3.5 py-3">
+          <div className="flex items-start gap-2.5 rounded-md bg-brand/8 px-2.5 py-2 text-info-foreground dark:bg-brand/12">
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div>
-              <p className="text-body font-semibold">{t(($) => $.marketplace[copyKey].resource)}</p>
-              <p className="mt-0.5 text-label text-foreground">{t(($) => $.marketplace[copyKey].setup)}</p>
+            <div className="min-w-0">
+              <p className="text-body font-semibold [overflow-wrap:anywhere]">
+                {t(($) => $.marketplace[copyKey].resource)}
+              </p>
+              <p className="mt-0.5 text-label text-foreground [overflow-wrap:anywhere]">
+                {t(($) => $.marketplace[copyKey].setup)}
+              </p>
             </div>
           </div>
-          <p className={styles.outcome}>
+          <p className="flex items-start gap-2 px-1 text-label text-muted-foreground [overflow-wrap:anywhere]">
             <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-info-foreground" aria-hidden="true" />
-            {t(($) => $.marketplace[copyKey].outcome)}
+            <span>{t(($) => $.marketplace[copyKey].outcome)}</span>
           </p>
         </div>
-      </div>
-      <div className={styles.ticketFooter}>
-        <AppLink href={paths.docsPage(category.docs)} className={styles.docsLink}>
-          <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
-          {t(($) => $.marketplace.example.docs)}
-        </AppLink>
-      </div>
-    </div>
+        <div className="border-t border-surface-border px-3.5 py-2">
+          <AppLink
+            href={paths.docsPage(category.docs)}
+            className="inline-flex min-h-8 items-center gap-1.5 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+          >
+            <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t(($) => $.marketplace.example.docs)}</span>
+          </AppLink>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 export function MarketplaceWelcome({ category }: { category: MarketplaceCategory }) {
   const { t } = useT("layout");
-  const id = useId();
 
   return (
-    <section aria-labelledby={id} className={cn(styles.welcome, PAGE_GUTTER)}>
-      <div className={styles.intro}>
-        <h2 id={id} className={styles.title}>{t(($) => $.marketplace.welcome.title)}</h2>
-        <p className={styles.description}>{t(($) => $.marketplace.welcome.description)}</p>
-        <BaseTabs.List activateOnFocus={false} aria-label={t(($) => $.marketplace.type_label)} className={styles.directory}>
-          {MARKETPLACE_CATEGORIES.map(({ value, icon: Icon, copyKey }) => {
-            const labelId = `${id}-${value}`;
-            const purposeId = `${labelId}-purpose`;
-
-            return (
-              <BaseTabs.Tab key={value} value={value} aria-labelledby={labelId} aria-describedby={purposeId} className={styles.entry}>
-                <Icon className={styles.entryIcon} aria-hidden="true" />
-                <span className="min-w-0">
-                  <span id={labelId} className="block font-semibold">{t(($) => $.marketplace[copyKey].label)}</span>
-                  <span id={purposeId} className={styles.purpose}>{t(($) => $.marketplace[copyKey].purpose)}</span>
-                </span>
-                <ArrowRight className={styles.entryArrow} aria-hidden="true" />
-              </BaseTabs.Tab>
-            );
-          })}
-        </BaseTabs.List>
-      </div>
-      <figure className={styles.wideExample} aria-label={t(($) => $.marketplace.example.label)}>
-        <ExampleTicket category={category} />
-      </figure>
-    </section>
-  );
-}
-
-export function MarketplaceCompactExample({ category, active = true }: { category: MarketplaceCategory; active?: boolean }) {
-  const { t } = useT("layout");
-  const entryKey = `marketplace-example-${category.value}`;
-  const restoredOpen = useRestoredViewState(entryKey);
-  const writeViewState = useViewStateWriter();
-  const [open, setOpen] = useState(() => restoredOpen === "true");
-
-  return (
-    <details open={open} onToggle={(event) => {
-      const nextOpen = event.currentTarget.open;
-      if (!active || nextOpen === open) return;
-      setOpen(nextOpen);
-      writeViewState(entryKey, String(nextOpen));
-    }} className={styles.compactExample}>
-      <summary className={styles.summary}>
-        <BookOpen className="size-4 shrink-0 text-info-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1">{t(($) => $.marketplace.example.show)}</span>
-        <ChevronDown className={styles.chevron} aria-hidden="true" />
-      </summary>
-      <ExampleTicket category={category} />
-    </details>
+    <div className={cn("flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-surface-border bg-background", PAGE_GUTTER)}>
+      <TabsList
+        variant="line"
+        activateOnFocus={false}
+        aria-label={t(($) => $.marketplace.type_label)}
+        className="h-11 min-w-0 flex-1 justify-start gap-1 overflow-x-auto p-0 data-[orientation=horizontal]:h-11"
+      >
+        {MARKETPLACE_CATEGORIES.map(({ value, icon: Icon, copyKey }) => (
+          <TabsTrigger
+            key={value}
+            value={value}
+            title={t(($) => $.marketplace[copyKey].purpose)}
+            className="h-full flex-none gap-1.5 rounded-none px-2.5 text-label font-medium text-muted-foreground hover:text-foreground data-active:font-semibold data-active:text-foreground data-[orientation=horizontal]:after:bottom-0 data-[orientation=horizontal]:after:h-0.5 after:bg-brand pointer-coarse:min-h-11"
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t(($) => $.marketplace[copyKey].label)}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <ExamplePopover category={category} />
+    </div>
   );
 }
