@@ -21,15 +21,18 @@ import { QuickCreateActorPicker } from "./quick-create-actor-picker";
 const EMPTY_ACTORS: QuickCreateActorRef[] = [];
 
 export function ManualCreateAssigneePicker({
-  wsId, assigneeType, assigneeId, onUpdate, triggerRender, open, onOpenChange,
+  wsId, assigneeType, assigneeId, onUpdate, trigger, triggerRender, open, onOpenChange, side, align,
 }: {
   wsId: string;
   assigneeType: IssueAssigneeType | null;
   assigneeId: string | null;
   onUpdate: (updates: Partial<UpdateIssueRequest>) => void;
+  trigger?: React.ReactNode;
   triggerRender?: React.ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  side?: "top" | "bottom";
+  align?: "start" | "center" | "end";
 }) {
   const { t } = useT("issues");
   const { getActorName } = useActorName();
@@ -91,12 +94,14 @@ export function ManualCreateAssigneePicker({
       }
     }}
     triggerRender={triggerRender}
-    trigger={assigneeType && assigneeId ? <>
+    trigger={trigger ?? (assigneeType && assigneeId ? <>
       <ActorAvatar actorType={assigneeType} actorId={assigneeId} size="sm" enableHoverCard showStatusDot />
       <span className="truncate">{getActorName(assigneeType, assigneeId)}</span>
-    </> : <span className="text-muted-foreground">{t(($) => $.pickers.assignee.trigger_unassigned)}</span>}
+    </> : <span className="text-muted-foreground">{t(($) => $.pickers.assignee.trigger_unassigned)}</span>)}
     open={open}
     onOpenChange={onOpenChange}
+    side={side}
+    align={align}
     agentState={{
       pending: agentsQuery.isPending || membersQuery.isPending,
       error: agentsQuery.isError || membersQuery.isError,

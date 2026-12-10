@@ -44,8 +44,18 @@ vi.mock("../utils/status-label", () => ({
 vi.mock("./pickers/status-picker", () => ({
   StatusPicker: ({ triggerRender }: { triggerRender: React.ReactElement }) => triggerRender,
 }));
-vi.mock("./pickers/assignee-picker", () => ({
-  AssigneePicker: ({ triggerRender }: { triggerRender: React.ReactElement }) => triggerRender,
+vi.mock("../../modals/manual-create-assignee-picker", () => ({
+  ManualCreateAssigneePicker: ({
+    triggerRender,
+    trigger,
+  }: {
+    triggerRender: React.ReactElement<{ children?: React.ReactNode }>;
+    trigger?: React.ReactNode;
+  }) => (
+    <button type="button" {...triggerRender.props}>
+      {trigger}
+    </button>
+  ),
 }));
 vi.mock("../../common/actor-avatar", () => ({
   ActorAvatar: () => <span data-testid="actor-avatar" />,

@@ -39,7 +39,7 @@ import { useT } from "../../i18n";
 import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
 import { StatusIcon } from "./status-icon";
 import { StatusPicker } from "./pickers/status-picker";
-import { AssigneePicker } from "./pickers/assignee-picker";
+import { ManualCreateAssigneePicker } from "../../modals/manual-create-assignee-picker";
 import { useStatusLabel } from "../utils/status-label";
 
 export interface InboxFloatingControls {
@@ -185,7 +185,8 @@ export function DetailFloatingActionBar({
               }
             />
 
-            <AssigneePicker
+            <ManualCreateAssigneePicker
+              wsId={wsId}
               assigneeType={issue.assignee_type}
               assigneeId={issue.assignee_id}
               side="top"
@@ -197,25 +198,26 @@ export function DetailFloatingActionBar({
                   variant="ghost"
                   size="sm"
                   className="h-8 [@media(pointer:coarse)]:min-h-11 gap-1.5 rounded-full px-2.5 text-label font-medium text-foreground"
-                >
-                  {issue.assignee_type && issue.assignee_id ? (
-                    <>
-                      <ActorAvatar
-                        actorType={issue.assignee_type}
-                        actorId={issue.assignee_id}
-                        size="sm"
-                      />
-                      <span className="hidden max-w-28 truncate sm:inline">{assigneeName}</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserCircle2 className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="hidden text-muted-foreground sm:inline">
-                        {t(($) => $.table.unassigned)}
-                      </span>
-                    </>
-                  )}
-                </Button>
+                />
+              }
+              trigger={
+                issue.assignee_type && issue.assignee_id ? (
+                  <>
+                    <ActorAvatar
+                      actorType={issue.assignee_type}
+                      actorId={issue.assignee_id}
+                      size="sm"
+                    />
+                    <span className="hidden max-w-28 truncate sm:inline">{assigneeName}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserCircle2 className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="hidden text-muted-foreground sm:inline">
+                      {t(($) => $.table.unassigned)}
+                    </span>
+                  </>
+                )
               }
             />
 
