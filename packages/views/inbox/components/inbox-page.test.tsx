@@ -1044,6 +1044,44 @@ describe("InboxPage", () => {
     },
   );
 
+  it("renders labeled snooze controls after the primary action on non-issue notification details", () => {
+    reset();
+    layout.width = DESKTOP;
+    listData.active = [item({ id: "iter-1", issue_id: null, type: "iteration", title: "Iteration 2" })];
+
+    render(<InboxPage />);
+    fireEvent.click(screen.getByTestId("row"));
+
+    const openAction = screen.getByTestId("open-triage-notification");
+    const snoozeButton = screen.getByRole("button", { name: "snooze.action" });
+    expect(snoozeButton).toHaveTextContent("snooze.action");
+    expect(snoozeButton).not.toHaveAttribute("title");
+    expect(openAction.compareDocumentPosition(snoozeButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("renders labeled snooze controls in the snoozed view for non-issue notification details", () => {
+    reset();
+    layout.width = DESKTOP;
+    searchParams = new URLSearchParams("view=snoozed");
+    listData.snoozed = [item({
+      id: "iter-snoozed",
+      issue_id: null,
+      type: "iteration",
+      title: "Iteration 2",
+      snoozed_until: "2030-06-16T09:00:00Z",
+    })];
+
+    render(<InboxPage />);
+    fireEvent.click(screen.getByTestId("row"));
+
+    const changeTimeButton = screen.getByRole("button", { name: "snooze.change_time" });
+    const remindNowButton = screen.getByRole("button", { name: "snooze.remind_now" });
+    expect(changeTimeButton).toHaveTextContent("snooze.change_time");
+    expect(changeTimeButton).not.toHaveAttribute("title");
+    expect(remindNowButton).toHaveTextContent("snooze.remind_now");
+    expect(remindNowButton).not.toHaveAttribute("title");
+  });
+
   it.each([PHONE, FOLD_INNER])(
     "keeps a working detail back action in the %ipx compact layout",
     (width) => {

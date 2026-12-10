@@ -974,24 +974,48 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
     </div>
   ) : null;
 
-  const renderDetailSnoozeControls = (variant: "ghost" | "outline") => detailItem && !isArchivedView ? (
-    <>
-      <Button variant={variant} size="icon-sm" disabled={snoozeBusy}
-        aria-label={isSnoozedView ? t(($) => $.snooze.change_time) : t(($) => $.snooze.action)}
-        title={isSnoozedView ? t(($) => $.snooze.change_time) : t(($) => $.snooze.action)}
-        aria-haspopup="dialog" aria-expanded="false"
-        onClick={(event) => handleOpenSnooze(detailItem.id, event.currentTarget)}
-        className={cn("shrink-0 [@media(pointer:coarse)]:size-11", variant === "ghost" && "text-muted-foreground")}>
-        <Clock className={variant === "outline" ? "size-3.5" : undefined} />
-      </Button>
-      {isSnoozedView && <Button variant={variant} size="icon-sm" disabled={snoozeBusy}
-        aria-label={t(($) => $.snooze.remind_now)} title={t(($) => $.snooze.remind_now)}
-        onClick={() => handleUnsnooze(detailItem.id)}
-        className={cn("shrink-0 [@media(pointer:coarse)]:size-11", variant === "ghost" && "text-muted-foreground")}>
-        <BellRing className={variant === "outline" ? "size-3.5" : undefined} />
-      </Button>}
-    </>
-  ) : null;
+  const renderDetailSnoozeControls = (variant: "ghost" | "outline") => {
+    if (!detailItem || isArchivedView) return null;
+    const labeled = variant === "outline";
+    const snoozeLabel = isSnoozedView ? t(($) => $.snooze.change_time) : t(($) => $.snooze.action);
+    const remindNowLabel = t(($) => $.snooze.remind_now);
+    const buttonClassName = cn(
+      "shrink-0",
+      labeled ? "[@media(pointer:coarse)]:min-h-11" : "[@media(pointer:coarse)]:size-11 text-muted-foreground",
+    );
+    return (
+      <>
+        <Button
+          variant={variant}
+          size={labeled ? "sm" : "icon-sm"}
+          disabled={snoozeBusy}
+          aria-label={labeled ? undefined : snoozeLabel}
+          title={labeled ? undefined : snoozeLabel}
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          onClick={(event) => handleOpenSnooze(detailItem.id, event.currentTarget)}
+          className={buttonClassName}
+        >
+          <Clock className={labeled ? "size-3.5" : undefined} />
+          {labeled && snoozeLabel}
+        </Button>
+        {isSnoozedView && (
+          <Button
+            variant={variant}
+            size={labeled ? "sm" : "icon-sm"}
+            disabled={snoozeBusy}
+            aria-label={labeled ? undefined : remindNowLabel}
+            title={labeled ? undefined : remindNowLabel}
+            onClick={() => handleUnsnooze(detailItem.id)}
+            className={buttonClassName}
+          >
+            <BellRing className={labeled ? "size-3.5" : undefined} />
+            {labeled && remindNowLabel}
+          </Button>
+        )}
+      </>
+    );
+  };
 
   const detailSnoozeControls = renderDetailSnoozeControls("outline");
   const detailSnoozeHeaderControls = renderDetailSnoozeControls("ghost");
@@ -1067,10 +1091,10 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
           <p className="mt-1 whitespace-pre-wrap text-body">{detailItem.details.original_prompt}</p>
         </div>
       )}
-      <div className="mt-4 flex gap-2">
-        {detailSnoozeControls}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {(detailItem.type === "iteration" || detailItem.type === "triage" || detailItem.type === "project_update") && (
           <Button
+            size="sm"
             data-testid="open-triage-notification"
             onClick={() => {
               const destination = getInboxDestination(detailItem, wsPaths);
@@ -1137,6 +1161,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
             {t(($) => $.detail.edit_advanced)}
           </Button>
         )}
+        {detailSnoozeControls}
         {/* Mirrors the row action: the button always reverses the view the
             item is being read in. */}
         {isArchivedView ? (
@@ -1145,7 +1170,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
             size="sm"
             onClick={() => handleUnarchive(detailItem.id)}
           >
-            <ArchiveRestore className="mr-1.5 h-3.5 w-3.5" />
+            <ArchiveRestore className="size-3.5" />
             {t(($) => $.detail.unarchive)}
           </Button>
         ) : (
@@ -1154,7 +1179,7 @@ export function InboxPage({ destination, workspaceScope, bypassFilters = false, 
             size="sm"
             onClick={() => handleArchive(detailItem.id)}
           >
-            <Archive className="mr-1.5 h-3.5 w-3.5" />
+            <Archive className="size-3.5" />
             {t(($) => $.detail.archive)}
           </Button>
         )}
