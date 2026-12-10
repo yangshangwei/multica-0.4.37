@@ -15,18 +15,7 @@ Every contract below is traced to source in `references/working-on-issues-source
 
 ## Collaboration tasks require their own workflow
 
-Before collaboration delivery, files, recovery or knowledge proposals, read
-`references/collaboration-workflow.md`: human responsibility, exact-request
-recovery and retained history. Shared AI execution is removed. Old collaboration
-credentials cannot fall back to ordinary execution or human credentials.
-Before working on a converted issue, read [Conversion](references/collaboration-workflow.md#conversion): a human can dispatch the same ordinary or triage issue as collaboration; the dispatcher owns acceptance while original authorship remains. Recheck current classification before ordinary writes or execution.
-
-For a person's associated development issue, use ordinary issue commands; the person selects and submits results.
-Read [Personal development](references/collaboration-workflow.md#personal-development) before copying selected handoff materials, choosing a target project, recovering a creation request or treating the private association as permission to read or deliver elsewhere.
-
-Project acceptance may trigger independent server-side knowledge adoption. Read
-[Managed knowledge](references/collaboration-workflow.md#managed-knowledge) for
-source authority, historical manual exclusion, reopen validity and the limits of execution preparation evidence.
+Before collaboration delivery, files, recovery or knowledge proposals, read `references/collaboration-workflow.md` (human responsibility, exact-request recovery, retained history; shared AI execution is removed and old credentials cannot fall back to ordinary/human paths). For converted issues, read [Conversion](references/collaboration-workflow.md#conversion): recheck current classification before ordinary writes or execution. For personal development issues, use ordinary issue commands and read [Personal development](references/collaboration-workflow.md#personal-development) before copying handoff materials, choosing a target project, or recovering requests. For server-side knowledge adoption on project acceptance, read [Managed knowledge](references/collaboration-workflow.md#managed-knowledge).
 
 ## Triage admission precedes formal issue work
 
@@ -69,12 +58,7 @@ triage does not erase review history or request identities. Deleted intake/actio
 results cannot be recreated by replaying their request IDs; a consumed CSV row
 likewise retains its original result identity.
 
-Personal Inbox snooze postpones the member's reminder group while updates remain recorded; eligible direct mentions, assignments or execution failures can remind them sooner. It does not admit an issue, change status or pause execution.
-
-Personal Inbox pins belong to that member's issue notification group (or an
-individual notification without an issue). They survive new notifications,
-archive/restore and snooze/reminder transitions. Pinning changes only Inbox
-placement, never read state, issue status or another member's Inbox.
+Personal Inbox snooze postpones the member's reminder group while updates remain recorded; eligible direct mentions, assignments or execution failures can remind them sooner. It does not admit an issue, change status or pause execution. Personal Inbox pins belong to that member's issue notification group (or individual notification without an issue), survive new notifications, archive/restore and snooze/reminder transitions, and change only Inbox placement — never read state, issue status or another member's Inbox.
 
 ## Iteration fields require a confirmed operation
 

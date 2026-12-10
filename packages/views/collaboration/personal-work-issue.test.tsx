@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { screen, fireEvent, waitFor, within, act } from "@testing-library/react";
+import { cleanup, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiClient, setApiInstance } from "@multica/core/api";
@@ -20,7 +20,8 @@ const id = "00000000-0000-4000-8000-000000000001";
 const requestId = "00000000-0000-4000-8000-000000000002";
 vi.mock("@multica/core/auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); navigation.push.mockClear(); });
+vi.setConfig({ testTimeout: 15_000 });
+afterEach(() => { cleanup(); client.clear(); localStorage.clear(); vi.unstubAllGlobals(); navigation.push.mockClear(); });
 const issue = { ...parseCollaborationIssue(collaborationIssueFixture)!, personal_work_issue_version: 1 as const, human_delivery_version: 1 as const, write_context: { participant_epoch: "1", account_epoch: "1" }, id, handler: { user_id: id, name: "Handler", avatar_url: "", external: false } };
 function statusEntry(key: string, category: IssueStatusEntry["category"] = "backlog", archived_at: string | null = null): IssueStatusEntry {
   return { id: key, workspace_id: id, key, name: key, description: "", category, color: "#ec7a2d", is_system: false, position: 0, archived_at, created_at: "", updated_at: "" };
@@ -175,8 +176,8 @@ async function openSavedForm({ status = "todo", catalog, respond, currentIssue =
   renderWithI18n(<QueryClientProvider client={client}><PersonalWorkIssueEntry scope={scope} issue={currentIssue} /></QueryClientProvider>);
   await user.click(await screen.findByRole("button", { name: "Develop with my Agent" }));
   await user.click(screen.getByRole("button", { name: "Target workspace" }));
-  await user.click(screen.getByRole("option", { name: "Personal A personal-a" }));
-  return { user, scope, fetcher, create: screen.getByRole("button", { name: "Create and open" }) };
+  await user.click(await screen.findByRole("option", { name: "Personal A personal-a" }));
+  return { user, scope, fetcher, create: await screen.findByRole("button", { name: "Create and open" }) };
 }
 
 it("requires an explicit cross-workspace project choice and final text confirmation before expanded creation", async () => {

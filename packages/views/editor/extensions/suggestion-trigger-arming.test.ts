@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { Editor, Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
@@ -46,10 +46,12 @@ function suggestionProbe(name: string, char: "@" | "/", pluginKey: PluginKey) {
   });
 }
 
+const activeEditors: Array<{ editor: Editor; element: HTMLDivElement }> = [];
+
 function makeEditor(content?: object) {
   const element = document.createElement("div");
   document.body.appendChild(element);
-  return new Editor({
+  const editor = new Editor({
     element,
     extensions: [
       StarterKit,
@@ -61,7 +63,17 @@ function makeEditor(content?: object) {
     ],
     content: content ?? { type: "doc", content: [{ type: "paragraph" }] },
   });
+  activeEditors.push({ editor, element });
+  return editor;
 }
+
+afterEach(() => {
+  while (activeEditors.length > 0) {
+    const entry = activeEditors.pop()!;
+    entry.editor.destroy();
+    entry.element.remove();
+  }
+});
 
 /** Fires a real `paste` event, so the whole handlePaste chain runs. */
 function paste(editor: Editor, text: string, html = ""): void {

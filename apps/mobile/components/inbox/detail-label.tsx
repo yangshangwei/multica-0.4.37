@@ -37,6 +37,7 @@ const PRIORITY_LABEL: Record<IssuePriority, string> = {
 const TYPE_LABEL: Record<InboxItemType | "project_update", string> = {
   triage: "Triage update",
   issue_assigned: "Assigned",
+  issue_reminder: "Task reminder",
   issue_subscribed: "Subscribed",
   unassigned: "Unassigned",
   assignee_changed: "Reassigned",
@@ -126,6 +127,10 @@ export function InboxDetailLabel({
           return `Assigned to ${name}`;
         }
         return TYPE_LABEL[item.type];
+      case "issue_reminder": {
+        const note = singleLine(item.body) || singleLine(details.note);
+        return note || TYPE_LABEL[item.type];
+      }
       case "unassigned":
         return "Removed assignee";
       case "due_date_changed":
