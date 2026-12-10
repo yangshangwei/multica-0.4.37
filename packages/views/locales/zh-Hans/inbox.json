@@ -103,6 +103,7 @@
   "types": {
     "triage": "分拣动态",
     "issue_assigned": "已分配",
+    "issue_reminder": "任务提醒",
     "issue_subscribed": "已订阅",
     "unassigned": "已取消分配",
     "assignee_changed": "分配人已更改",

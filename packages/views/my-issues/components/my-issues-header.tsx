@@ -11,6 +11,7 @@ import { type MyIssuesScope } from "@multica/core/issues/stores/my-issues-view-s
 import { useViewStore } from "@multica/core/issues/stores/view-store-context";
 import { useT } from "../../i18n";
 import { WorkspaceAgentWorkingChip } from "../../issues/components/workspace-agent-working-chip";
+import { IssueReminderFilterChip } from "../../issues/components/issue-reminder-filter-chip";
 import {
   IssueDisplayControls,
   ViewRefreshIndicator,
@@ -136,6 +137,7 @@ export function MyIssuesHeader({
               {tIssues(($) => $.agent_activity.filter_active_label)}
             </span>
           )}
+          <IssueReminderFilterChip />
           <WorkspaceAgentWorkingChip
             value={agentRunningFilter}
             onToggle={toggleAgentRunningFilter}

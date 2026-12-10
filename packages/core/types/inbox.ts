@@ -7,6 +7,7 @@ export type InboxItemType =
   | "triage"
   | "project_update"
   | "issue_assigned"
+  | "issue_reminder"
   | "issue_subscribed"
   | "unassigned"
   | "assignee_changed"

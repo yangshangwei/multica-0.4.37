@@ -91,6 +91,7 @@ export type WSEventType =
   | "property:created"
   | "property:updated"
   | "issue_status:changed"
+  | "issue_reminder:updated"
   | "pin:created"
   | "pin:deleted"
   | "pin:reordered"

@@ -105,6 +105,7 @@
   "types": {
     "triage": "Triage update",
     "issue_assigned": "Assigned",
+    "issue_reminder": "Task reminder",
     "issue_subscribed": "Subscribed",
     "unassigned": "Unassigned",
     "assignee_changed": "Assignee changed",

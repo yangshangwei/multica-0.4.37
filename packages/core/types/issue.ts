@@ -248,3 +248,16 @@ export interface IssueCreatorRecommendation {
 export interface RecommendIssueCreatorsResponse {
   recommendations: IssueCreatorRecommendation[];
 }
+
+export interface IssueReminder {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  issue_id: string;
+  remind_at: string;
+  reminded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type IssueReminderFilter = "has_reminder" | "today" | "due";

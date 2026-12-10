@@ -125,6 +125,8 @@ const (
 	// The `action` in the payload is advisory (it makes a frame in devtools
 	// self-describing); nothing routes on it.
 	EventIssueStatusChanged = "issue_status:changed"
+	// Emitted when a member sets, updates, delivers, or clears a personal issue reminder.
+	EventIssueReminderUpdated = "issue_reminder:updated"
 
 	// Pin events
 	EventPinCreated   = "pin:created"

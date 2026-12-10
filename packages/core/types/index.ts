@@ -366,6 +366,11 @@ export type {
 
 export type { OptimizeIssueDescriptionRequest, OptimizeIssueDescriptionResponse } from "./issue";
 
-export type { IssueCreatorRecommendation, RecommendIssueCreatorsResponse } from "./issue";
+export type {
+  IssueCreatorRecommendation,
+  RecommendIssueCreatorsResponse,
+  IssueReminder,
+  IssueReminderFilter,
+} from "./issue";
 
 export type * from "./project-p1";

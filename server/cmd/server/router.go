@@ -2294,6 +2294,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 			// Issues
 			r.Route("/api/issues", func(r chi.Router) {
 				r.Get("/limit-usage", h.GetIssueLimitUsage)
+				r.Get("/reminders", h.ListMyIssueReminders)
 				r.Post("/table/groups", h.ListIssueTableGroups)
 				r.Post("/table/rows", h.ListIssueTableRows)
 				r.Post("/table/facets", h.ListIssueTableFacets)
@@ -2314,6 +2315,8 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				r.Post("/batch-delete", h.BatchDeleteIssues)
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", h.GetIssue)
+					r.Put("/reminder", h.SetIssueReminder)
+					r.Delete("/reminder", h.ClearIssueReminder)
 					r.Get("/my-collaboration", h.GetWorkIssueCollaboration)
 					r.Put("/", h.UpdateIssue)
 					r.Post("/budget", h.EnableIssueBudget)

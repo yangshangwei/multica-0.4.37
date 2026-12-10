@@ -368,6 +368,9 @@ deleted_activity AS (
 deleted_inbox_snoozes AS (
  DELETE FROM inbox_snooze WHERE workspace_id=$1
 ),
+deleted_issue_reminders AS (
+ DELETE FROM issue_reminder WHERE workspace_id=$1
+),
 deleted_inbox_critical_sources AS (
  DELETE FROM inbox_critical_source WHERE workspace_id=$1
 ),

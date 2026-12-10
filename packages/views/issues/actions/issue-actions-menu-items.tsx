@@ -8,6 +8,7 @@ import {
   ArrowUp,
   Calendar,
   CalendarClock,
+  Clock,
   ExternalLink,
   FolderOpen,
   Link2,
@@ -21,6 +22,9 @@ import {
 } from "lucide-react";
 import type { Issue } from "@multica/core/types";
 import { resolveWorkdirCopyTarget } from "@multica/core/issues";
+import { useClearIssueReminder, useIssueReminder, useSetIssueReminder } from "@multica/core/issues/reminders";
+import { inboxSnoozePresets } from "@multica/core/inbox";
+import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
 import { todayDateOnly, addDaysDateOnly } from "@multica/core/issues/date";
 import { api } from "@multica/core/api";
 import {
@@ -107,9 +111,14 @@ export function IssueActionsMenuItems({
   onOpenConversion,
   onDeletedFallbackPath,
 }: IssueActionsMenuItemsProps) {
-  const { t } = useT("issues");
+  const { t, i18n } = useT("issues");
+  const { t: tInbox } = useT("inbox");
   const { t: tCollaboration } = useT("collaboration");
   const wsId = useWorkspaceId();
+  const issueReminder = useIssueReminder(wsId, issue.id);
+  const setIssueReminder = useSetIssueReminder(wsId);
+  const clearIssueReminder = useClearIssueReminder(wsId);
+  const reminderPresets = useMemo(() => inboxSnoozePresets(new Date()), []);
   const statusOptions = useStatusOptions(wsId);
   const { categoryOf, colorOf } = useIssueStatuses(wsId);
   const {
@@ -302,6 +311,51 @@ export function IssueActionsMenuItems({
               <P.Separator />
               <P.Item onClick={() => updateField({ due_date: null })}>
                 {t(($) => $.actions.due_clear)}
+              </P.Item>
+            </>
+          )}
+        </P.SubContent>
+      </P.Sub>
+
+      {/* Personal reminder */}
+      <P.Sub>
+        <P.SubTrigger>
+          <Clock className="h-3.5 w-3.5" />
+          {issueReminder ? t(($) => $.reminder.change_title) : t(($) => $.reminder.action)}
+        </P.SubTrigger>
+        <P.SubContent>
+          {reminderPresets.map((preset) => (
+            <P.Item
+              key={preset.key}
+              onClick={() => {
+                const iso = preset.date.toISOString();
+                void setIssueReminder
+                  .mutateAsync({ issueId: issue.id, remindAt: iso })
+                  .then(() => {
+                    toast.success(
+                      t(($) => $.reminder.saved_toast, {
+                        time: formatInboxReminderTime(iso, i18n?.language ?? "en"),
+                      }),
+                    );
+                  })
+                  .catch(() => toast.error(t(($) => $.reminder.save_failed)));
+              }}
+            >
+              {tInbox(($) => $.snooze.presets[preset.key])}
+            </P.Item>
+          ))}
+          {issueReminder && (
+            <>
+              <P.Separator />
+              <P.Item
+                onClick={() => {
+                  void clearIssueReminder
+                    .mutateAsync({ issueId: issue.id })
+                    .then(() => toast.success(t(($) => $.reminder.cleared_toast)))
+                    .catch(() => toast.error(t(($) => $.reminder.clear_failed)));
+                }}
+              >
+                {t(($) => $.reminder.clear)}
               </P.Item>
             </>
           )}

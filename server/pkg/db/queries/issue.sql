@@ -349,6 +349,9 @@ WITH target AS (
 cleared_inbox_snoozes AS (
  DELETE FROM inbox_snooze WHERE inbox_snooze.workspace_id=$2 AND inbox_snooze.group_kind='issue' AND inbox_snooze.group_id IN (SELECT target.id FROM target)
 ),
+cleared_issue_reminders AS (
+ DELETE FROM issue_reminder WHERE issue_reminder.workspace_id=$2 AND issue_reminder.issue_id IN (SELECT target.id FROM target)
+),
 cleared_inbox_critical_sources AS (
  DELETE FROM inbox_critical_source WHERE inbox_critical_source.workspace_id=$2 AND inbox_critical_source.group_kind='issue' AND inbox_critical_source.group_id IN (SELECT target.id FROM target)
 ),

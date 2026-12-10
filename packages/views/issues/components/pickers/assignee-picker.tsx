@@ -59,6 +59,7 @@ interface AssigneePickerProps {
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
   align?: "start" | "center" | "end";
+  side?: "top" | "bottom" | "left" | "right";
 }
 
 /**
@@ -103,6 +104,7 @@ function AssigneePickerImpl({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   align,
+  side,
 }: AssigneePickerProps) {
   const { t } = useT("issues");
   const listboxId = useId();
@@ -178,6 +180,7 @@ function AssigneePickerImpl({
       }}
       width="w-64"
       align={align}
+      side={side}
       triggerAriaLabel={triggerAriaLabel}
       triggerAriaDescription={triggerAriaLabel ? triggerLabel : undefined}
       searchable

@@ -16,6 +16,8 @@ import { clearWorkspaceStorage } from "../platform/storage-cleanup";
 import { defaultStorage } from "../platform/storage";
 import { getCurrentWsId, getCurrentSlug } from "../platform/workspace-storage";
 import { issueKeys } from "../issues/queries";
+import { issueReminderKeys, upsertIssueReminderInList } from "../issues/reminders";
+import type { IssueReminder } from "../types";
 import { projectKeys } from "../projects/queries";
 import { triageKeys } from "../triage/queries";
 import { onTriageUpdated, invalidateTriageIssue } from "../triage/cache";
@@ -987,7 +989,7 @@ export function useRealtimeSync(
       "iteration:updated",
       "triage:updated",
       "workspace:updated",
-      "issue:updated", "issue:created", "issue:deleted", "issue_attachments:changed", "issue_labels:changed", "issue_metadata:changed", "issue_properties:changed", "property:created", "property:updated", "inbox:new",
+      "issue:updated", "issue:created", "issue:deleted", "issue_reminder:updated", "issue_attachments:changed", "issue_labels:changed", "issue_metadata:changed", "issue_properties:changed", "property:created", "property:updated", "inbox:new",
       "comment:created", "comment:updated", "comment:deleted",
       "comment:resolved", "comment:unresolved",
       "activity:created",
@@ -1082,6 +1084,16 @@ export function useRealtimeSync(
       if (!issue) return;
       const wsId = issue.workspace_id ?? getCurrentWsId();
       if (wsId) onIssueCreated(qc, wsId, issue);
+    });
+
+    const unsubIssueReminderUpdated = ws.on("issue_reminder:updated", (p) => {
+      const wsId = getCurrentWsId();
+      if (!wsId) return;
+      const payload = p as { issue_id?: string; reminder?: IssueReminder | null };
+      if (!payload?.issue_id) return;
+      qc.setQueryData<IssueReminder[]>(issueReminderKeys.all(wsId), (old) =>
+        upsertIssueReminderInList(old, payload.issue_id!, payload.reminder ?? null),
+      );
     });
 
     const unsubIssueDeleted = ws.on("issue:deleted", (p) => {
@@ -1785,6 +1797,7 @@ export function useRealtimeSync(
       unsubTriageUpdated();
       unsubIssueUpdated();
       unsubIssueCreated();
+      unsubIssueReminderUpdated();
       unsubIssueDeleted();
       unsubIssueAttachmentsChanged();
       unsubIssueLabelsChanged();

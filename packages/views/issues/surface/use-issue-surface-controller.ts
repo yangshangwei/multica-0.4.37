@@ -32,6 +32,7 @@ import {
 import type { IssueDateFilter, SortField } from "@multica/core/issues/stores/view-store";
 import { propertyListOptions } from "@multica/core/properties";
 import { propertyIdFromViewKey } from "@multica/core/issues/stores/view-store";
+import { useIssueRemindersMap } from "@multica/core/issues/reminders";
 import { useViewStore } from "@multica/core/issues/stores/view-store-context";
 import type { IssueFilters } from "../utils/filter";
 import type { ChildProgress } from "../components/list-row";
@@ -238,6 +239,8 @@ export function useIssueSurfaceController({
   const labelFilters = useViewStore((s) => s.labelFilters);
   const propertyFilters = useViewStore((s) => s.propertyFilters);
   const agentRunningFilter = useViewStore((s) => s.agentRunningFilter);
+  const reminderFilter = useViewStore((s) => s.reminderFilter);
+  const remindersByIssue = useIssueRemindersMap(wsId);
   const showSubIssues = useViewStore((s) => s.showSubIssues);
   const ganttShowCompleted = useViewStore((s) => s.ganttShowCompleted);
   const cardProperties = useViewStore((s) => s.cardProperties);
@@ -722,6 +725,7 @@ export function useIssueSurfaceController({
         labelFilters,
         effectivePropertyFilters,
         agentRunningFilter,
+        reminderFilter,
         showSubIssues,
         dateParams,
         debouncedActiveSearch,
@@ -729,6 +733,7 @@ export function useIssueSurfaceController({
     [
       externalCollaborators,
       agentRunningFilter,
+      reminderFilter,
       assigneeFilters,
       creatorFilters,
       dateParams,
@@ -765,6 +770,8 @@ export function useIssueSurfaceController({
     assigneeFilters,
     includeNoAssignee,
     agentRunningFilter,
+    reminderFilter,
+    remindersByIssue,
     creatorFilters,
     projectFilters: viewProjectFilters,
     includeNoProject: viewIncludeNoProject,

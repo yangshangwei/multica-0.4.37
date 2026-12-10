@@ -1017,5 +1017,32 @@
     "move_down": "下移 {{name}}",
     "moving": "正在移动 {{name}}…",
     "moved": "已将 {{name}} 移至当前分组第 {{position}} 位。"
+  },
+  "floating_bar": {
+    "aria_label": "任务快捷操作",
+    "mark_done": "标记完成",
+    "reopen": "重新打开",
+    "scroll_to_bottom": "滚到底部"
+  },
+  "reminder": {
+    "action": "提醒",
+    "title": "设置任务提醒",
+    "change_title": "修改提醒",
+    "confirm": "设置提醒",
+    "save_change": "保存提醒时间",
+    "clear": "清除提醒",
+    "due_label": "提醒已到期",
+    "due_count": "{{count}} 条到期",
+    "filter_trigger": "提醒（{{count}}）",
+    "filter_all": "已设提醒",
+    "filter_today": "今日提醒",
+    "filter_due": "已到期提醒",
+    "filter_clear": "清除提醒筛选",
+    "hint": "个人提醒仅你自己可见。到点后会向你的收件箱推送一条未读提醒；若任务提前完成则自动取消。",
+    "saved_toast": "已设置提醒：{{time}}",
+    "cleared_toast": "已清除提醒",
+    "save_failed": "无法保存提醒，请重试。",
+    "clear_failed": "无法清除提醒，请重试。",
+    "undo": "撤销"
   }
 }

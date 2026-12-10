@@ -1048,5 +1048,32 @@
     "move_down": "Move {{name}} down",
     "moving": "Moving {{name}}…",
     "moved": "Moved {{name}} to position {{position}} in this group."
+  },
+  "floating_bar": {
+    "aria_label": "Task quick actions",
+    "mark_done": "Mark done",
+    "reopen": "Reopen",
+    "scroll_to_bottom": "Scroll to bottom"
+  },
+  "reminder": {
+    "action": "Remind",
+    "title": "Remind me about this task",
+    "change_title": "Change reminder",
+    "confirm": "Set reminder",
+    "save_change": "Update reminder",
+    "clear": "Clear reminder",
+    "due_label": "Reminder due",
+    "due_count": "{{count}} due",
+    "filter_trigger": "Reminders ({{count}})",
+    "filter_all": "With reminder",
+    "filter_today": "Remind today",
+    "filter_due": "Reminder due",
+    "filter_clear": "Clear reminder filter",
+    "hint": "Personal reminder only visible to you. Sends an unread notification to your Inbox when due, and clears automatically if the task finishes.",
+    "saved_toast": "Reminder set for {{time}}",
+    "cleared_toast": "Reminder cleared",
+    "save_failed": "Could not save reminder. Try again.",
+    "clear_failed": "Could not clear reminder. Try again.",
+    "undo": "Undo"
   }
 }

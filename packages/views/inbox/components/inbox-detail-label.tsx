@@ -21,6 +21,7 @@ export function useTypeLabels(): Record<InboxItemType, string> {
     triage: t(($) => $.types.triage),
     project_update: t(($) => $.types.project_update),
     issue_assigned: t(($) => $.types.issue_assigned),
+    issue_reminder: t(($) => $.types.issue_reminder),
     issue_subscribed: t(($) => $.types.issue_subscribed),
     unassigned: t(($) => $.types.unassigned),
     assignee_changed: t(($) => $.types.assignee_changed),

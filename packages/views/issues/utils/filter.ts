@@ -1,4 +1,5 @@
-import type { Issue, IssueStatus, IssuePriority, IssueAssigneeGroup } from "@multica/core/types";
+import type { Issue, IssueStatus, IssuePriority, IssueAssigneeGroup, IssueReminder, IssueReminderFilter } from "@multica/core/types";
+import { matchesIssueReminderFilter } from "@multica/core/issues/reminders";
 import type { ActorFilterValue } from "@multica/core/issues/stores/view-store";
 import type { IssueActivityState } from "../surface/activity";
 
@@ -23,6 +24,8 @@ export interface IssueFilters {
   // `/api/working-agents` projection so filter.ts stays free of fetching.
   agentRunningFilter?: boolean;
   runningIssueIds?: ReadonlySet<string>;
+  reminderFilter?: IssueReminderFilter | null;
+  remindersByIssue?: ReadonlyMap<string, IssueReminder>;
   // "Show sub-issues" display toggle. When explicitly `false`, hide issues
   // that have a parent so only top-level issues remain. Undefined / true keeps
   // the default behaviour of showing everything, so existing callers that omit
@@ -43,6 +46,7 @@ export interface IssueFilterState {
   labelFilters: string[];
   propertyFilters?: Record<string, string[]>;
   workingOnly: boolean;
+  reminderFilter?: IssueReminderFilter | null;
   /** See IssueFilters.showSubIssues — only an explicit `false` hides. */
   showSubIssues?: boolean;
 }
@@ -50,6 +54,7 @@ export interface IssueFilterState {
 export interface IssueFilterContext {
   activityByIssueId?: ReadonlyMap<string, IssueActivityState>;
   runningIssueIds?: ReadonlySet<string>;
+  remindersByIssue?: ReadonlyMap<string, IssueReminder>;
 }
 
 /**
@@ -137,6 +142,12 @@ export function applyIssueFilters(
     if (applyWorkingOnly && !issueIsWorking(issue.id, context))
       return false;
 
+    if (
+      filters.reminderFilter &&
+      !matchesIssueReminderFilter(context.remindersByIssue?.get(issue.id), filters.reminderFilter)
+    )
+      return false;
+
     if (hideSubIssues && issue.parent_issue_id) return false;
 
     if (statusFilters.length > 0 && !statusFilters.includes(issue.status))
@@ -209,9 +220,10 @@ export function filterIssues(issues: Issue[], filters: IssueFilters): Issue[] {
       labelFilters: filters.labelFilters,
       propertyFilters: filters.propertyFilters,
       workingOnly: filters.agentRunningFilter === true,
+      reminderFilter: filters.reminderFilter ?? null,
       showSubIssues: filters.showSubIssues,
     },
-    { runningIssueIds: filters.runningIssueIds },
+    { runningIssueIds: filters.runningIssueIds, remindersByIssue: filters.remindersByIssue },
   );
 }
 
@@ -229,23 +241,31 @@ export function filterAssigneeGroups(
     showSubIssues?: boolean;
     agentRunningFilter?: boolean;
     runningIssueIds?: ReadonlySet<string>;
+    reminderFilter?: IssueReminderFilter | null;
+    remindersByIssue?: ReadonlyMap<string, IssueReminder>;
     propertyFilters?: Record<string, string[]>;
   },
 ): IssueAssigneeGroup[] | undefined {
   const applyRunning = filters.agentRunningFilter === true;
   const hideSubIssues = filters.showSubIssues === false;
+  const applyReminder = Boolean(filters.reminderFilter);
   const hasPropertyFilters = Object.values(filters.propertyFilters ?? {}).some(
     (selected) => selected.length > 0,
   );
-  if (!groups || (!applyRunning && !hideSubIssues && !hasPropertyFilters)) return groups;
+  if (!groups || (!applyRunning && !hideSubIssues && !applyReminder && !hasPropertyFilters)) return groups;
 
-  const { runningIssueIds } = filters;
+  const { runningIssueIds, remindersByIssue, reminderFilter } = filters;
   return groups
     .map((group) => {
       const issues = group.issues.filter((issue) => {
         if (applyRunning && !(runningIssueIds?.has(issue.id) ?? false))
           return false;
         if (hideSubIssues && issue.parent_issue_id) return false;
+        if (
+          applyReminder &&
+          !matchesIssueReminderFilter(remindersByIssue?.get(issue.id), reminderFilter ?? null)
+        )
+          return false;
         if (hasPropertyFilters && !issueMatchesPropertyFilters(issue, filters.propertyFilters))
           return false;
         return true;

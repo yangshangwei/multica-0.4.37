@@ -22,6 +22,7 @@ export function StatusPicker({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   align,
+  side,
   getOptionDescription,
 }: {
   /**
@@ -37,6 +38,7 @@ export function StatusPicker({
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
   align?: "start" | "center" | "end";
+  side?: "top" | "bottom" | "left" | "right";
   /** Explain a status in forms without changing the default compact picker. */
   getOptionDescription?: (option: StatusOption) => string | undefined;
 }) {
@@ -78,6 +80,7 @@ export function StatusPicker({
       }}
       width={getOptionDescription ? "w-80 max-w-[calc(100vw-2rem)]" : "w-52"}
       align={align}
+      side={side}
       triggerRender={triggerRender}
       searchable={searchable}
       searchPlaceholder={t(($) => $.filters.search_status)}

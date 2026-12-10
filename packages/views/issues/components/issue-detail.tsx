@@ -92,7 +92,7 @@ import { RevisionConflictCompare } from "./revision-conflict-compare";
 import { CommentInput } from "./comment-input";
 import { CurrentIssueRenderContextProvider } from "../current-issue-render-context";
 import { ResolvedThreadBar } from "./resolved-thread-bar";
-import { getShortcut, shortcutMatchesEvent } from "@multica/core/shortcuts";
+import { getShortcut, isEditableShortcutTarget, isPortalLayerShortcutTarget, shortcutMatchesEvent } from "@multica/core/shortcuts";
 import { isImeComposing } from "@multica/core/utils";
 import { ThreadMinimap } from "./thread-minimap";
 import { ThreadNavPanel, mentionsUser, type ThreadNavThread } from "./thread-nav-panel";
@@ -111,6 +111,10 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { useRecentContextStore } from "@multica/core/chat";
 import { useModalStore } from "@multica/core/modals";
 import { issueListOptions, issueDetailOptions, childIssuesOptions, childIssueProgressOptions, issueAttachmentsOptions } from "@multica/core/issues/queries";
+import { useClearIssueReminder, useIssueReminder, useSetIssueReminder } from "@multica/core/issues/reminders";
+import { ReminderTimePicker } from "../../common/reminder-time-picker";
+import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
+import { DetailFloatingActionBar, type InboxFloatingControls } from "./detail-floating-action-bar";
 import { SourceCollaborationAccount, SourceCollaborationDetail } from "../../collaboration/source-bridge";
 import { findSourceIssue } from "@multica/core/issues";
 import { projectDetailOptions } from "@multica/core/projects/queries";
@@ -1042,6 +1046,12 @@ interface IssueDetailProps {
    * snooze controls), rendered alongside the detail's own quick actions.
    */
   headerActions?: ReactNode;
+  /**
+   * When embedded in the Inbox detail pane, supplies the inbox-specific
+   * floating action controls (snooze / archive / unread) for the shared
+   * bottom floating pill.
+   */
+  inboxFloatingControls?: InboxFloatingControls;
   /** A retained identifier resolution can fail independently of UUID data. */
   resolutionError?: { isRetrying: boolean; onRetry: () => void };
 }
@@ -1219,8 +1229,8 @@ function ScopedIssueDetail(props: IssueDetailProps) {
   return <OrdinaryIssueDetail {...props} />;
 }
 
-function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRunId, highlightRequestToken, leadingAction, headerActions, resolutionError }: IssueDetailProps) {
-  const { t } = useT("issues");
+function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistoryOpenChange, onDelete, onDone, defaultSidebarOpen = true, layoutId = "multica_issue_detail_layout", presentation = "default", reviewContext, highlightCommentId, highlightRunId, highlightRequestToken, leadingAction, headerActions, inboxFloatingControls, resolutionError }: IssueDetailProps) {
+  const { t, i18n } = useT("issues");
   const timeAgo = useTimeAgo();
   const id = issueId;
   const user = useAuthStore((s) => s.user);
@@ -1363,6 +1373,88 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
   // User preference: pin the bottom comment bar to the scroll viewport. Off
   // below `md` regardless of the preference — see the hook.
   const stickyComposer = useStickyComposer();
+  const issueReminder = useIssueReminder(wsId, id);
+  const setIssueReminder = useSetIssueReminder(wsId);
+  const clearIssueReminder = useClearIssueReminder(wsId);
+  const [reminderAnchor, setReminderAnchor] = useState<HTMLElement | null>(null);
+  const reminderButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+
+  useEffect(() => {
+    const el = scrollContainerEl;
+    if (!el) return;
+    const update = () => {
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      setShowScrollToBottom(distanceFromBottom > 240);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    return () => el.removeEventListener("scroll", update);
+  }, [scrollContainerEl]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isImeComposing(event)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isEditableShortcutTarget(event.target) || isPortalLayerShortcutTarget(event.target)) return;
+      if (event.key.toLowerCase() !== "h") return;
+      if (inboxFloatingControls) {
+        if (inboxFloatingControls.isArchived) return;
+        event.preventDefault();
+        const anchor = reminderButtonRef.current ?? document.body;
+        inboxFloatingControls.onSnooze(anchor);
+        return;
+      }
+      event.preventDefault();
+      setReminderAnchor(reminderButtonRef.current ?? document.body);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inboxFloatingControls]);
+
+  const handleSaveIssueReminder = useCallback(
+    async (isoTime: string) => {
+      const previousRemindAt = issueReminder?.remind_at ?? null;
+      await setIssueReminder.mutateAsync({ issueId: id, remindAt: isoTime });
+      const formatted = formatInboxReminderTime(isoTime, i18n?.language ?? "en");
+      toast.success(t(($) => $.reminder.saved_toast, { time: formatted }), {
+        action: {
+          label: t(($) => $.reminder.undo),
+          onClick: () => {
+            if (previousRemindAt) {
+              void setIssueReminder.mutateAsync({ issueId: id, remindAt: previousRemindAt });
+            } else {
+              void clearIssueReminder.mutateAsync({ issueId: id });
+            }
+          },
+        },
+      });
+    },
+    [clearIssueReminder, i18n?.language, id, issueReminder?.remind_at, setIssueReminder, t],
+  );
+
+  const handleClearIssueReminder = useCallback(async () => {
+    const previousRemindAt = issueReminder?.remind_at ?? null;
+    await clearIssueReminder.mutateAsync({ issueId: id });
+    toast.success(t(($) => $.reminder.cleared_toast), previousRemindAt
+      ? {
+          action: {
+            label: t(($) => $.reminder.undo),
+            onClick: () => {
+              void setIssueReminder.mutateAsync({ issueId: id, remindAt: previousRemindAt });
+            },
+          },
+        }
+      : undefined);
+  }, [clearIssueReminder, id, issueReminder?.remind_at, setIssueReminder, t]);
+
+  const handleScrollToBottom = useCallback(() => {
+    scrollContainerEl?.scrollTo({
+      top: scrollContainerEl.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [scrollContainerEl]);
 
   // Per-session: which resolved threads the user has temporarily expanded.
   // Not persisted (matches Linear) — reload collapses everything back to bars.
@@ -3530,12 +3622,54 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
               the column's py-8 so the at-rest layout doesn't shift. */}
           <div
             ref={composerRef}
+            onFocusCapture={() => setComposerFocused(true)}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setComposerFocused(false);
+              }
+            }}
             className={cn(
               "mt-4",
               stickyComposer &&
                 "sticky bottom-0 z-10 -mb-4 bg-background pb-4 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
             )}
           >
+            <div className="mb-3">
+              <DetailFloatingActionBar
+                issue={issue}
+                executionAllowed={executionAllowed}
+                hidden={composerFocused}
+                showScrollToBottom={showScrollToBottom}
+                onScrollToBottom={handleScrollToBottom}
+                onUpdateField={handleUpdateField}
+                reminder={issueReminder}
+                reminderBusy={setIssueReminder.isPending || clearIssueReminder.isPending}
+                onOpenReminder={(anchor) => setReminderAnchor(anchor)}
+                reminderButtonRef={reminderButtonRef}
+                isPinned={actions.isPinned}
+                onTogglePin={actions.togglePin}
+                onCopyLink={actions.copyLink}
+                onDelete={() =>
+                  actions.openDeleteConfirm({
+                    onDeletedFallbackPath: onDelete ? undefined : paths.issues(),
+                  })
+                }
+                inboxControls={inboxFloatingControls}
+              />
+            </div>
+            {!inboxFloatingControls && (
+              <ReminderTimePicker
+                open={reminderAnchor !== null}
+                anchor={reminderAnchor}
+                side="top"
+                align="center"
+                currentRemindAt={issueReminder?.remind_at ?? null}
+                busy={setIssueReminder.isPending || clearIssueReminder.isPending}
+                onClose={() => setReminderAnchor(null)}
+                onSave={handleSaveIssueReminder}
+                onClear={issueReminder ? handleClearIssueReminder : undefined}
+              />
+            )}
             {/* key={id}: web's /issues/[id] route doesn't remount on
                 issueId change, so without an explicit key the editor
                 keeps the previous issue's in-memory content and the

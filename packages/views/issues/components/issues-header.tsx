@@ -122,6 +122,7 @@ import { NO_PROPERTY_VALUE } from "../utils/filter";
 import { matchesPinyin } from "../../editor/extensions/pinyin-match";
 import { FILTER_ITEM_CLASS, HoverCheck } from "../../common/hover-check";
 import { WorkspaceAgentWorkingChip } from "./workspace-agent-working-chip";
+import { IssueReminderFilterChip } from "./issue-reminder-filter-chip";
 import { TableColumnPicker } from "./table-view";
 import { SourceCollaborationFilter } from "../../collaboration/source-filter";
 
@@ -1210,6 +1211,7 @@ export function IssuesHeader({
               {t(($) => $.agent_activity.filter_active_label)}
             </span>
           )}
+          <IssueReminderFilterChip />
           <WorkspaceAgentWorkingChip
             value={agentRunningFilter}
             onToggle={toggleAgentRunningFilter}

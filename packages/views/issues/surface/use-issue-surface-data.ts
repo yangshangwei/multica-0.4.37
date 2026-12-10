@@ -3,7 +3,8 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@multica/core/api";
-import type { Issue, Project } from "@multica/core/types";
+import type { Issue, IssueReminder, IssueReminderFilter, Project } from "@multica/core/types";
+import { matchesIssueReminderFilter } from "@multica/core/issues/reminders";
 import { ALL_STATUSES } from "@multica/core/issues/config";
 import { projectListOptions } from "@multica/core/projects/queries";
 import { childIssueProgressOptions } from "@multica/core/issues/queries";
@@ -116,6 +117,8 @@ export function useIssueSurfaceData({
   assigneeFilters,
   includeNoAssignee,
   agentRunningFilter,
+  reminderFilter,
+  remindersByIssue,
   creatorFilters,
   projectFilters,
   includeNoProject,
@@ -145,6 +148,8 @@ export function useIssueSurfaceData({
   assigneeFilters: IssueFilterState["assigneeFilters"];
   includeNoAssignee: boolean;
   agentRunningFilter: boolean;
+  reminderFilter?: IssueReminderFilter | null;
+  remindersByIssue?: ReadonlyMap<string, IssueReminder>;
   creatorFilters: IssueFilterState["creatorFilters"];
   projectFilters: string[];
   includeNoProject: boolean;
@@ -168,8 +173,8 @@ export function useIssueSurfaceData({
     void refetchGantt({ cancelRefetch: false });
   }, [refetchGantt]);
   const workingFilterContext = useMemo(
-    () => ({ runningIssueIds: workingIssueIDs }),
-    [workingIssueIDs],
+    () => ({ runningIssueIds: workingIssueIDs, remindersByIssue }),
+    [remindersByIssue, workingIssueIDs],
   );
   const bucketedIssues = serverStatusBranches.enabled
     ? serverStatusBranches.issues
@@ -201,11 +206,13 @@ export function useIssueSurfaceData({
       labelFilters,
       propertyFilters,
       workingOnly: agentRunningFilter,
+      reminderFilter: reminderFilter ?? null,
       showSubIssues,
     }),
     [
       assigneeFilters,
       agentRunningFilter,
+      reminderFilter,
       creatorFilters,
       includeNoAssignee,
       includeNoProject,
@@ -221,7 +228,11 @@ export function useIssueSurfaceData({
   const issues = useMemo(
     () =>
       serverStatusBranches.enabled
-        ? surfaceIssues
+        ? reminderFilter
+          ? surfaceIssues.filter((issue) =>
+              matchesIssueReminderFilter(remindersByIssue?.get(issue.id), reminderFilter),
+            )
+          : surfaceIssues
         : applyIssueFilters(
             surfaceIssues,
             baseFilterState,
@@ -229,6 +240,8 @@ export function useIssueSurfaceData({
           ),
     [
       baseFilterState,
+      reminderFilter,
+      remindersByIssue,
       serverStatusBranches.enabled,
       surfaceIssues,
       workingFilterContext,
@@ -388,6 +401,8 @@ export function useIssueSurfaceData({
       includeNoAssignee,
       agentRunningFilter,
       runningIssueIds: workingIssueIDs,
+      reminderFilter: reminderFilter ?? null,
+      remindersByIssue,
       creatorFilters,
       projectFilters,
       includeNoProject,
@@ -398,6 +413,8 @@ export function useIssueSurfaceData({
     [
       assigneeFilters,
       agentRunningFilter,
+      reminderFilter,
+      remindersByIssue,
       creatorFilters,
       includeNoAssignee,
       includeNoProject,

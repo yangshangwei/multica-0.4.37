@@ -4478,6 +4478,12 @@ func (h *Handler) UpdateIssue(w http.ResponseWriter, r *http.Request) {
 	slog.Info("issue updated", append(logger.RequestAttrs(r), "issue_id", id, "workspace_id", workspaceID)...)
 
 	h.fillStatusCategory(r.Context(), issue.WorkspaceID, &resp)
+	if req.Status != nil && prevIssue.Status != issue.Status && (resp.StatusCategory == "done" || resp.StatusCategory == "cancelled") {
+		_ = h.Queries.DeleteIssueRemindersByIssue(r.Context(), db.DeleteIssueRemindersByIssueParams{
+			WorkspaceID: issue.WorkspaceID,
+			IssueID:     issue.ID,
+		})
+	}
 	assigneeChanged := (req.AssigneeType != nil || req.AssigneeID != nil || assigneeFieldsTouched(rawFields)) &&
 		(prevIssue.AssigneeType.String != issue.AssigneeType.String || uuidToString(prevIssue.AssigneeID) != uuidToString(issue.AssigneeID))
 	statusChanged := req.Status != nil && prevIssue.Status != issue.Status

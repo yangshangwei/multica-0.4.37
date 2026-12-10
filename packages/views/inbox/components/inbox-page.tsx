@@ -705,11 +705,16 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
 
   // Keep the listener stable while using the latest selected-item action.
   const actionOnSelectedRef = useRef<(() => void) | null>(null);
+  const toggleReadOnSelectedRef = useRef<(() => void) | null>(null);
   const bulkTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     actionOnSelectedRef.current = selected
       ? () => (isArchivedView ? handleUnarchive(selected.id) : handleArchive(selected.id))
       : null;
+    toggleReadOnSelectedRef.current =
+      selected && !isArchivedView
+        ? () => (selected.read ? handleMarkUnread(selected.id) : handleMarkRead(selected.id))
+        : null;
   });
 
   useEffect(() => {
@@ -718,6 +723,18 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
       if (isEditableShortcutTarget(event.target)) return;
       if (isPortalLayerShortcutTarget(event.target)) return;
       if (useModalStore.getState().modal) return;
+      if (
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "u"
+      ) {
+        const toggleRead = toggleReadOnSelectedRef.current;
+        if (!toggleRead) return;
+        event.preventDefault();
+        toggleRead();
+        return;
+      }
       if (!shortcutMatchesEvent(getShortcut("archiveInboxItem"), event)) return;
       const run = actionOnSelectedRef.current;
       if (!run) return;
@@ -1067,6 +1084,21 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
           ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{isCompact && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}</div>
           : false}
         headerActions={detailSnoozeHeaderControls}
+        inboxFloatingControls={detailItem ? {
+          isArchived: isArchivedView,
+          isSnoozed: isSnoozedView,
+          isRead: detailItem.read === true,
+          isPinned: isInboxItemPinned(detailItem),
+          snoozeBusy,
+          pinBusy: pendingPins.has(inboxGroupKey(detailItem)),
+          onSnooze: (anchor) => handleOpenSnooze(detailItem.id, anchor),
+          onUnsnooze: isSnoozedView ? () => handleUnsnooze(detailItem.id) : undefined,
+          onArchiveToggle: () =>
+            isArchivedView ? handleUnarchive(detailItem.id) : handleArchive(detailItem.id),
+          onReadToggle: () =>
+            detailItem.read ? handleMarkUnread(detailItem.id) : handleMarkRead(detailItem.id),
+          onPinToggle: !isArchivedView ? () => handleTogglePin(detailItem) : undefined,
+        } : undefined}
         onDelete={() => {
           // Issue cleanup deletes its inbox rows server-side, and the
           // issue:deleted WS event prunes them from the inbox cache. Just clear

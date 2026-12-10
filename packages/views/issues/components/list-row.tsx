@@ -29,6 +29,7 @@ import { useIssueSurfaceSelection } from "../surface/selection-context";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { useT } from "../../i18n";
 import { ReorderControls, type ReorderOptions } from "./reorder-controls";
+import { IssueReminderBadge } from "./issue-reminder-badge";
 
 export interface ChildProgress {
   done: number;
@@ -164,6 +165,7 @@ function ListRowContent({
               <IssueCalendarDate value={issue.start_date!} />
             </span>
           )}
+          <IssueReminderBadge issueId={issue.id} />
           {showDueDate && (
             <span className="shrink-0 text-caption text-muted-foreground">
               <IssueCalendarDate value={issue.due_date!} />

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { IssueStatus, IssueStatusCategory, IssuePriority } from "../../types";
+import type { IssueStatus, IssueStatusCategory, IssuePriority, IssueReminderFilter } from "../../types";
 import { createWorkspaceAwareStorage, registerForWorkspaceRehydration } from "../../platform/workspace-storage";
 import { defaultStorage } from "../../platform/storage";
 
@@ -206,6 +206,7 @@ export interface IssueViewState {
   // running state changes second-to-second, a persisted toggle would let
   // users return to an empty list with no obvious cause.
   agentRunningFilter: boolean;
+  reminderFilter: IssueReminderFilter | null;
   sortBy: SortField;
   sortDirection: SortDirection;
   cardProperties: CardProperties;
@@ -263,6 +264,7 @@ export interface IssueViewState {
   setPropertyFilterValues: (propertyId: string, optionIds: string[]) => void;
   setDateFilter: (filter: IssueDateFilter | null) => void;
   toggleAgentRunningFilter: () => void;
+  setReminderFilter: (filter: IssueReminderFilter | null) => void;
   hideStatus: (category: IssueStatusCategory) => void;
   showStatus: (category: IssueStatusCategory) => void;
   clearFilters: () => void;
@@ -310,6 +312,7 @@ export const viewStoreSlice = (set: StoreApi<IssueViewState>["setState"]): Issue
   propertyFilters: {},
   dateFilter: null,
   agentRunningFilter: false,
+  reminderFilter: null,
   sortBy: "position",
   sortDirection: "asc",
   cardProperties: {
@@ -418,6 +421,7 @@ export const viewStoreSlice = (set: StoreApi<IssueViewState>["setState"]): Issue
   setDateFilter: (filter) => set({ dateFilter: filter }),
   toggleAgentRunningFilter: () =>
     set((state) => ({ agentRunningFilter: !state.agentRunningFilter })),
+  setReminderFilter: (filter) => set({ reminderFilter: filter }),
   hideStatus: (category) =>
     set((state) =>
       state.hiddenStatusCategories.includes(category)
@@ -442,6 +446,7 @@ export const viewStoreSlice = (set: StoreApi<IssueViewState>["setState"]): Issue
       propertyFilters: {},
       dateFilter: null,
       agentRunningFilter: false,
+  reminderFilter: null,
       // Reset restores every column, matching what it did when hiding a column
       // was expressed as a status filter.
       hiddenStatusCategories: [],

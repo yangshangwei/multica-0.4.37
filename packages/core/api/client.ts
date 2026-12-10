@@ -5052,6 +5052,44 @@ export class ApiClient {
     return this.writeInboxSnooze(id, "snooze", data, options);
   }
 
+  async listMyIssueReminders(
+    options?: { workspaceId?: string },
+  ): Promise<{ reminders: import("../types").IssueReminder[] }> {
+    const raw = await this.fetch<{ reminders?: import("../types").IssueReminder[] }>(
+      "/api/issues/reminders",
+      workspaceRequestInit(options),
+    );
+    return { reminders: Array.isArray(raw?.reminders) ? raw.reminders : [] };
+  }
+
+  async setIssueReminder(
+    issueId: string,
+    remindAt: string,
+    options?: { workspaceId?: string },
+  ): Promise<import("../types").IssueReminder> {
+    return this.fetch<import("../types").IssueReminder>(
+      `/api/issues/${encodeURIComponent(issueId)}/reminder`,
+      {
+        ...workspaceRequestInit(options),
+        method: "PUT",
+        body: JSON.stringify({ remind_at: remindAt }),
+      },
+    );
+  }
+
+  async clearIssueReminder(
+    issueId: string,
+    options?: { workspaceId?: string },
+  ): Promise<void> {
+    await this.fetch<void>(
+      `/api/issues/${encodeURIComponent(issueId)}/reminder`,
+      {
+        ...workspaceRequestInit(options),
+        method: "DELETE",
+      },
+    );
+  }
+
   async setInboxPin(
     id: string,
     data: { pinned: boolean; expected_revision: number },
