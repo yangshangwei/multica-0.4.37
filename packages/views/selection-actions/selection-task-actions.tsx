@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, WriteResponseUnconfirmedError, CommentWriteUnconfirmedError } from "@multica/core/api";
+import { issueStatusCategory } from "@multica/core/issues";
 import {
   composeSelectionContent, isSelectionScopeCurrent, useSelectionActionStore,
   selectionSourceAccessOptions, type SelectionOperation, type SelectionExecution,
@@ -17,15 +18,18 @@ import {
 import { contentReferencesAttachment, type CreateIssueRequest } from "@multica/core/types";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { useActorName } from "@multica/core/workspace/hooks";
-import { AlertTriangle, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown } from "lucide-react";
 import { cn } from "@multica/ui/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@multica/ui/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@multica/ui/components/ui/popover";
 import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { FileUploadButton } from "@multica/ui/components/common/file-upload-button";
 import { ManualCreatePanel, manualDialogContentClass } from "../modals/create-issue";
-import { IssuePickerModal } from "../modals/issue-picker-modal";
+import { IssuePickerPanel } from "../modals/issue-picker-modal";
 import { useIssueCreateUploads } from "../modals/use-issue-create-uploads";
+import { StatusIcon } from "../issues/components/status-icon";
+import { useStatusLabel } from "../issues/utils/status-label";
 import { ContentEditor, ReadonlyContent, useUploadGate, type ContentEditorRef } from "../editor";
 import { AppLink } from "../navigation";
 import { useT } from "../i18n";
@@ -159,7 +163,13 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
   const processing = draft.selectionRequestProcessing === true;
   const targetId = operation.targetId ?? "";
   const target = useQuery(selectionIssueTargetOptions(scope, targetId));
-  const [picker, setPicker] = useState(!targetId);
+  const getStatusLabel = useStatusLabel(scope.workspaceId);
+  const editable = operation.status === "draft" && isSelectionScopeCurrent(scope);
+  const [picker, setPicker] = useState(false);
+  const pickerSelectingRef = useRef(false);
+  const handlePickerSelectingChange = useCallback((selecting: boolean) => {
+    pickerSelectingRef.current = selecting;
+  }, []);
   const [error, setError] = useState(false);
   const [suppressed, setSuppressed] = useState<Set<string>>(() => new Set());
   const editor = useRef<ContentEditorRef>(null);
@@ -173,7 +183,6 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
   const allowed = !!target.data && target.data.workspace_id === scope.workspaceId && !target.data.collaboration;
   const previewReady = !processing || (!preview.isError && !preview.isFetching && !preview.isPending && !preview.isPlaceholderData &&
     !!preview.data?.agents.some(agent => !suppressed.has(agent.id)));
-  const editable = operation.status === "draft" && isSelectionScopeCurrent(scope);
   const submitting = useRef(false);
 
   const submit = async () => {
@@ -237,18 +246,101 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
     });
   };
 
+  const pickerOpen = picker && editable;
+  const targetLabel = allowed && target.data ? `${target.data.identifier} ${target.data.title}` : "";
+
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+    <DialogContent
+      className="max-h-[85dvh] overflow-y-auto sm:max-w-xl"
+      closeLabel={t($ => $.task.close)}
+    >
       <DialogTitle>{t($ => $.menu.append_issue)}</DialogTitle>
       {sourceFeedback}
-      <div className="flex flex-wrap items-center gap-2">
-        {allowed && <span className="text-body break-words">{target.data?.identifier} {target.data?.title}</span>}
-        {editable && <Button size="sm" variant="outline" disabled={uploads.gate.uploading} onClick={() => setPicker(true)}>{targetId ? t($ => $.task.change_target) : t($ => $.task.choose_target)}</Button>}
-      </div>
+      {editable ? (
+        <Popover
+          open={pickerOpen}
+          onOpenChange={(nextOpen, eventDetails) => {
+            if (pickerSelectingRef.current) {
+              eventDetails.cancel();
+              return;
+            }
+            setPicker(nextOpen);
+          }}
+        >
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={uploads.gate.uploading}
+                className="w-full justify-between gap-2 font-normal"
+                aria-label={targetId ? `${t($ => $.task.change_target)}${targetLabel ? `: ${targetLabel}` : ""}` : t($ => $.task.choose_target)}
+              />
+            }
+          >
+            {allowed && target.data ? (
+              <span className="flex min-w-0 items-center gap-2">
+                <StatusIcon
+                  status={target.data.status}
+                  category={issueStatusCategory(target.data) ?? undefined}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
+                <span className="shrink-0 text-muted-foreground">{target.data.identifier}</span>
+                <span className="truncate">{target.data.title}</span>
+              </span>
+            ) : (
+              <span className="truncate text-muted-foreground">{t($ => $.task.choose_target)}</span>
+            )}
+            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", pickerOpen && "rotate-180")} aria-hidden="true" />
+          </PopoverTrigger>
+          <PopoverContent align="start" sideOffset={4} className="w-[var(--anchor-width)] p-0">
+            <IssuePickerPanel
+              open={pickerOpen}
+              onOpenChange={setPicker}
+              title={t($ => $.task.choose_target)}
+              excludeIds={[]}
+              browseOptions={search => selectionIssueCandidatesOptions(scope, search)}
+              filterIssue={issue => issue.workspace_id === scope.workspaceId && !issue.collaboration}
+              getStatusLabel={getStatusLabel}
+              onSelectingChange={handlePickerSelectingChange}
+              autoFocus
+              onSelect={issue => {
+                if (!isSelectionScopeCurrent(scope) || uploads.gate.isBlocked() || operation.status !== "draft") return false;
+                editor.current?.flushPendingUpdate?.();
+                setSuppressed(new Set());
+                return useSelectionActionStore.getState().update(operation.id, scope, { targetId: issue.id });
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      ) : (
+        allowed && target.data && (
+          <div className="flex items-center gap-2 text-body">
+            <StatusIcon
+              status={target.data.status}
+              category={issueStatusCategory(target.data) ?? undefined}
+              className="h-3.5 w-3.5 shrink-0"
+            />
+            <span className="shrink-0 text-muted-foreground">{target.data.identifier}</span>
+            <span className="min-w-0 break-words">{target.data.title}</span>
+          </div>
+        )
+      )}
       {targetId && (!allowed || target.isError) && <div role="alert">
         <p>{t($ => $.task.scope_unavailable)}</p>
         <Button size="sm" variant="outline" disabled={target.isFetching} onClick={() => void target.refetch()}>{t($ => $.task.retry)}</Button>
       </div>}
+      {!targetId && (
+        <>
+          <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
+          <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
+          {editable && onDiscard && (
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
+              <Button type="button" variant="destructive" onClick={onDiscard}>{t($ => $.host.discard_short)}</Button>
+            </div>
+          )}
+        </>
+      )}
       {allowed && (operation.status === "saved" || operation.status === "unknown" ? <TaskResult
         operation={operation}
         onClose={onClose}
@@ -285,19 +377,21 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
         </div>}
         {draft.manual.description.trim() && <div className="max-h-40 overflow-y-auto rounded-md bg-muted p-3"><ReadonlyContent content={draft.manual.description} attachments={uploads.attachments} /></div>}
         {error && <p role="alert" className="text-destructive">{t($ => $.task.failed)}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={sourceBlocked || !editable || !previewReady || target.isError || target.isFetching || uploads.gate.uploading} onClick={() => void submit()}>{processing ? t($ => $.task.request_processing) : t($ => $.task.save_note)}</Button>
-          {editable && onDiscard && <Button type="button" variant="ghost" onClick={onDiscard}>{t($ => $.host.discard_short)}</Button>}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
+          {editable && onDiscard && (
+            <Button type="button" variant="destructive" onClick={onDiscard}>
+              {t($ => $.host.discard_short)}
+            </Button>
+          )}
+          <Button
+            variant={processing ? "brand" : "default"}
+            disabled={sourceBlocked || !editable || !previewReady || target.isError || target.isFetching || uploads.gate.uploading}
+            onClick={() => void submit()}
+          >
+            {processing ? t($ => $.task.request_processing) : t($ => $.task.save_note)}
+          </Button>
         </div>
       </div>)}
-      <IssuePickerModal open={picker} onOpenChange={setPicker} title={t($ => $.task.choose_target)} description={t($ => $.task.workspace_visibility)} excludeIds={[]}
-        browseOptions={search => selectionIssueCandidatesOptions(scope, search)} filterIssue={issue => issue.workspace_id === scope.workspaceId && !issue.collaboration}
-        onSelect={issue => {
-          if (!isSelectionScopeCurrent(scope) || uploads.gate.isBlocked() || operation.status !== "draft") return false;
-          editor.current?.flushPendingUpdate?.();
-          setSuppressed(new Set());
-          return useSelectionActionStore.getState().update(operation.id, scope, { targetId: issue.id });
-        }} />
     </DialogContent>
   </Dialog>;
 }

@@ -102,18 +102,19 @@ beforeEach(() => {
 });
 
 describe("selection task destinations", () => {
-  it("exposes the initial real issue picker and returns to the append form after selection", async () => {
+  it("keeps the inline issue dropdown collapsed until clicked and reveals the append form after selection", async () => {
     const user = userEvent.setup();
     setup("append_issue", null);
-    const picker = await screen.findByRole("dialog", { name: "Choose issue" });
-    const search = screen.getByRole("combobox", { name: "Choose issue" });
-    expect(picker).toContainElement(search);
+    const append = await screen.findByRole("dialog", { name: "Add to existing issue" });
+    expect(screen.queryByRole("dialog", { name: "Choose issue" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Choose issue" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Choose issue" }));
+    const search = await screen.findByRole("combobox", { name: "Choose issue" });
     expect(search.closest('[aria-hidden="true"]')).toBeNull();
     await waitFor(() => expect(search).toHaveFocus());
     await user.type(search, "Destination");
     await user.click(await screen.findByRole("option", { name: /Destination/ }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Choose issue" })).not.toBeInTheDocument());
-    const append = screen.getByRole("dialog", { name: "Add to existing issue" });
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Choose issue" })).not.toBeInTheDocument());
     expect(append).toContainElement(await screen.findByRole("textbox", { name: "Instructions" }));
     expect(screen.getByRole("button", { name: "Save note" })).toBeEnabled();
     expect(operationStore.getState().operation.targetId).toBe(mocks.target.id);
@@ -121,12 +122,13 @@ describe("selection task destinations", () => {
     expect(mocks.comment).not.toHaveBeenCalled();
     expect(mocks.close).not.toHaveBeenCalled();
   });
-  it("keeps instructions when changing the target and dismisses only the nested picker on Escape", async () => {
+  it("keeps instructions when changing the target and dismisses only the dropdown on Escape", async () => {
     const user = userEvent.setup();
     setup("append_issue");
     const original = await screen.findByRole("textbox", { name: "Instructions" });
     await user.type(original, "Keep the independent processing instructions");
-    await user.click(screen.getByRole("button", { name: "Change issue" }));
+    await user.click(screen.getByRole("button", { name: /Change issue/ }));
+    expect(screen.queryByRole("dialog", { name: "Choose issue" })).not.toBeInTheDocument();
     const search = await screen.findByRole("combobox", { name: "Choose issue" });
     expect(search.closest('[aria-hidden="true"]')).toBeNull();
     await waitFor(() => expect(search).toHaveFocus());
@@ -135,7 +137,7 @@ describe("selection task destinations", () => {
     expect(restored).toHaveValue("Keep the independent processing instructions");
     expect(operationStore.getState().operation.targetId).toBe(mocks.otherTarget.id);
     await user.type(restored, " and the latest edit");
-    const change = screen.getByRole("button", { name: "Change issue" });
+    const change = screen.getByRole("button", { name: /Change issue/ });
     await user.click(change);
     const nextSearch = await screen.findByRole("combobox", { name: "Choose issue" });
     await waitFor(() => expect(nextSearch).toHaveFocus());

@@ -29,20 +29,23 @@ type BrowseOptions = (search: string) => UseInfiniteQueryOptions<
   IssuePickerPage, Error, InfiniteData<IssuePickerPage>, QueryKey, number
 >;
 
-interface IssuePickerModalProps {
+export interface IssuePickerPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
+  description?: string;
   excludeIds: string[];
   filterIssue?: (issue: Issue) => boolean;
   browseOptions?: BrowseOptions;
   workspaceId?: string;
   getStatusLabel?: (status: string) => string;
   onSelect: (issue: Issue) => void | boolean | Promise<void | boolean>;
+  onSelectingChange?: (selecting: boolean) => void;
+  autoFocus?: boolean;
+  className?: string;
 }
 
-export function IssuePickerModal({
+export function IssuePickerPanel({
   open,
   onOpenChange,
   title,
@@ -53,7 +56,10 @@ export function IssuePickerModal({
   workspaceId: workspaceIdProp,
   getStatusLabel,
   onSelect,
-}: IssuePickerModalProps) {
+  onSelectingChange,
+  autoFocus = false,
+  className,
+}: IssuePickerPanelProps) {
   const { t } = useT("modals");
   const routeWorkspaceId = useOptionalWorkspaceId();
   const workspaceId = workspaceIdProp ?? routeWorkspaceId;
@@ -74,14 +80,18 @@ export function IssuePickerModal({
       setIsLoading(false);
       setIsSelecting(false);
       setSelectionFailed(false);
+      onSelectingChange?.(false);
+    } else if (autoFocus) {
+      inputRef.current?.focus();
     }
 
     return () => {
       selectionRef.current = null;
+      onSelectingChange?.(false);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       abortRef.current?.abort();
     };
-  }, [open, workspaceId]);
+  }, [open, workspaceId, autoFocus, onSelectingChange]);
 
   const search = useCallback(
     (q: string) => {
@@ -129,6 +139,7 @@ export function IssuePickerModal({
     const selection = Symbol();
     selectionRef.current = selection;
     setIsSelecting(true);
+    onSelectingChange?.(true);
     setSelectionFailed(false);
     try {
       const result = await onSelect(issue);
@@ -141,15 +152,93 @@ export function IssuePickerModal({
       if (selectionRef.current === selection) {
         selectionRef.current = null;
         setIsSelecting(false);
+        onSelectingChange?.(false);
       }
     }
   };
 
   return (
+    <Command shouldFilter={false} label={title} className={className}>
+      <CommandInput
+        ref={inputRef}
+        placeholder={t(($) => $.issue_picker.search_placeholder)}
+        value={query}
+        disabled={isSelecting}
+        onValueChange={(v) => {
+          setQuery(v);
+          setSelectionFailed(false);
+          if (!browseOptions) search(v);
+        }}
+      />
+      {description && (
+        <p aria-hidden="true" className="px-3 pt-2 text-caption text-muted-foreground">
+          {description}
+        </p>
+      )}
+      {selectionFailed && (
+        <p role="alert" className="px-3 pt-2 text-body text-destructive">
+          {t(($) => $.issue_picker.select_failed)}
+        </p>
+      )}
+      {browseOptions ? open && <BrowseIssueResults
+        query={query}
+        browseOptions={browseOptions}
+        excludeIds={excludeIds}
+        filterIssue={filterIssue}
+        isSelecting={isSelecting}
+        onSelect={selectIssue}
+        getStatusLabel={getStatusLabel}
+        focusInput={() => inputRef.current?.focus()}
+      /> : <CommandList aria-busy={isSelecting}>
+        {isLoading && (
+          <div className="py-6 text-center text-body text-muted-foreground">
+            {t(($) => $.issue_picker.searching)}
+          </div>
+        )}
+        {!isLoading && query.trim() && filteredResults.length === 0 && (
+          <CommandEmpty>{t(($) => $.issue_picker.no_results)}</CommandEmpty>
+        )}
+        {!isLoading && !query.trim() && (
+          <div className="py-6 text-center text-body text-muted-foreground">
+            {t(($) => $.issue_picker.prompt_to_search)}
+          </div>
+        )}
+        <IssuePickerItems issues={filteredResults} isSelecting={isSelecting} onSelect={selectIssue} />
+      </CommandList>}
+    </Command>
+  );
+}
+
+interface IssuePickerModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  excludeIds: string[];
+  filterIssue?: (issue: Issue) => boolean;
+  browseOptions?: BrowseOptions;
+  workspaceId?: string;
+  getStatusLabel?: (status: string) => string;
+  onSelect: (issue: Issue) => void | boolean | Promise<void | boolean>;
+}
+
+export function IssuePickerModal({
+  open,
+  onOpenChange,
+  title,
+  description,
+  ...panelProps
+}: IssuePickerModalProps) {
+  const selectingRef = useRef(false);
+  const handleSelectingChange = useCallback((selecting: boolean) => {
+    selectingRef.current = selecting;
+  }, []);
+
+  return (
     <CommandDialog
       open={open}
       onOpenChange={(nextOpen, eventDetails) => {
-        if (selectionRef.current) {
+        if (selectingRef.current) {
           eventDetails.cancel();
           return;
         }
@@ -158,52 +247,14 @@ export function IssuePickerModal({
       title={title}
       description={description}
     >
-      <Command shouldFilter={false} label={title}>
-        <CommandInput
-          ref={inputRef}
-          placeholder={t(($) => $.issue_picker.search_placeholder)}
-          value={query}
-          disabled={isSelecting}
-          onValueChange={(v) => {
-            setQuery(v);
-            setSelectionFailed(false);
-            if (!browseOptions) search(v);
-          }}
-        />
-        <p aria-hidden="true" className="px-3 pt-2 text-caption text-muted-foreground">
-          {description}
-        </p>
-        {selectionFailed && (
-          <p role="alert" className="px-3 pt-2 text-body text-destructive">
-            {t(($) => $.issue_picker.select_failed)}
-          </p>
-        )}
-        {browseOptions ? open && <BrowseIssueResults
-          query={query}
-          browseOptions={browseOptions}
-          excludeIds={excludeIds}
-          filterIssue={filterIssue}
-          isSelecting={isSelecting}
-          onSelect={selectIssue}
-          getStatusLabel={getStatusLabel}
-          focusInput={() => inputRef.current?.focus()}
-        /> : <CommandList aria-busy={isSelecting}>
-          {isLoading && (
-            <div className="py-6 text-center text-body text-muted-foreground">
-              {t(($) => $.issue_picker.searching)}
-            </div>
-          )}
-          {!isLoading && query.trim() && filteredResults.length === 0 && (
-            <CommandEmpty>{t(($) => $.issue_picker.no_results)}</CommandEmpty>
-          )}
-          {!isLoading && !query.trim() && (
-            <div className="py-6 text-center text-body text-muted-foreground">
-              {t(($) => $.issue_picker.prompt_to_search)}
-            </div>
-          )}
-          <IssuePickerItems issues={filteredResults} isSelecting={isSelecting} onSelect={selectIssue} />
-        </CommandList>}
-      </Command>
+      <IssuePickerPanel
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={description}
+        onSelectingChange={handleSelectingChange}
+        {...panelProps}
+      />
     </CommandDialog>
   );
 }
