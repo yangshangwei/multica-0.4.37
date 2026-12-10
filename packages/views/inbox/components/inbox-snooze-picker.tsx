@@ -36,7 +36,7 @@ export function InboxSnoozePicker({
   target: InboxSnoozeTarget | null;
   busy: boolean;
   onClose: () => void;
-  onSave: (until: string) => Promise<void>;
+  onSave: (until: string, note?: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
   const { t, i18n } = useT("inbox");
@@ -52,6 +52,7 @@ export function InboxSnoozePicker({
   const [openedAt, setOpenedAt] = useState(() => new Date());
   const [custom, setCustom] = useState(false);
   const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
   const [originalTime, setOriginalTime] = useState<{ value: string; date: Date } | null>(null);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -80,6 +81,7 @@ export function InboxSnoozePicker({
     setOpenedAt(now);
     const initialValue = initial ? toInboxLocalDateTime(initial) : "";
     setValue(initialValue);
+    setNote(current?.item.snooze_note ?? "");
     setOriginalTime(initial ? { value: initialValue, date: initial } : null);
     setCustom(false);
     setError("");
@@ -119,7 +121,8 @@ export function InboxSnoozePicker({
     inFlight.current = true;
     setSaving(true);
     try {
-      await onSave(date.toISOString());
+      const trimmed = note.trim();
+      await onSave(date.toISOString(), trimmed || undefined);
     } catch (failure) {
       const changed = failure instanceof ApiError && failure.status === 409;
       setConflict(changed);
@@ -204,6 +207,18 @@ export function InboxSnoozePicker({
               <PopoverPrimitive.Title className="min-w-0 flex-1 text-body font-semibold">
                 {target?.item.snoozed_until ? t(($) => $.snooze.change_time) : t(($) => $.snooze.title)}
               </PopoverPrimitive.Title>
+            </div>
+            <div className="px-1">
+              <Input
+                type="text"
+                value={note}
+                maxLength={200}
+                disabled={pending}
+                placeholder={t(($) => $.snooze.note_placeholder)}
+                aria-label={t(($) => $.snooze.note_label)}
+                onChange={(event) => setNote(event.target.value)}
+                className="h-9 [@media(pointer:coarse)]:min-h-11 w-full text-body"
+              />
             </div>
             {!custom ? (
               <div ref={timesRef} role="group" aria-label={t(($) => $.snooze.title)} className="space-y-0.5">

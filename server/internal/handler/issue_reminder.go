@@ -7,7 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -23,6 +25,7 @@ type IssueReminderResponse struct {
 	UserID      string  `json:"user_id"`
 	IssueID     string  `json:"issue_id"`
 	RemindAt    string  `json:"remind_at"`
+	Note        string  `json:"note"`
 	RemindedAt  *string `json:"reminded_at"`
 	CreatedAt   string  `json:"created_at"`
 	UpdatedAt   string  `json:"updated_at"`
@@ -35,6 +38,7 @@ func issueReminderToResponse(r db.IssueReminder) IssueReminderResponse {
 		UserID:      uuidToString(r.UserID),
 		IssueID:     uuidToString(r.IssueID),
 		RemindAt:    r.RemindAt.Time.UTC().Format(time.RFC3339Nano),
+		Note:        r.Note,
 		RemindedAt:  inboxTimePtr(r.RemindedAt),
 		CreatedAt:   r.CreatedAt.Time.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   r.UpdatedAt.Time.UTC().Format(time.RFC3339Nano),
@@ -84,6 +88,7 @@ func (h *Handler) SetIssueReminder(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		RemindAt string `json:"remind_at"`
+		Note     string `json:"note"`
 	}
 	decoder := json.NewDecoder(io.LimitReader(r.Body, 16<<10))
 	decoder.DisallowUnknownFields()
@@ -101,12 +106,18 @@ func (h *Handler) SetIssueReminder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "remind_at must be in the future")
 		return
 	}
+	note := strings.TrimSpace(req.Note)
+	if utf8.RuneCountInString(note) > 200 {
+		writeError(w, http.StatusBadRequest, "note must be at most 200 characters")
+		return
+	}
 
 	row, err := h.Queries.UpsertIssueReminder(r.Context(), db.UpsertIssueReminderParams{
 		WorkspaceID: issue.WorkspaceID,
 		UserID:      parseUUID(userID),
 		IssueID:     issue.ID,
 		RemindAt:    pgtype.Timestamptz{Time: remindAt.UTC(), Valid: true},
+		Note:        note,
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save issue reminder")
@@ -161,10 +172,18 @@ func (h *Handler) deliverDueIssueRemindersOnce(ctx context.Context) error {
 			tx.Rollback(ctx)
 			return err
 		}
-		details, _ := json.Marshal(map[string]string{
+		detailMap := map[string]string{
 			"reminder_id": uuidToString(delivered.ID),
 			"remind_at":   delivered.RemindAt.Time.UTC().Format(time.RFC3339Nano),
-		})
+		}
+		if delivered.Note != "" {
+			detailMap["note"] = delivered.Note
+		}
+		details, _ := json.Marshal(detailMap)
+		body := pgtype.Text{Valid: false}
+		if delivered.Note != "" {
+			body = pgtype.Text{String: delivered.Note, Valid: true}
+		}
 		item, err := q.CreateInboxItem(ctx, db.CreateInboxItemParams{
 			ID:            dbid.NewV7(),
 			WorkspaceID:   candidate.WorkspaceID,
@@ -174,7 +193,7 @@ func (h *Handler) deliverDueIssueRemindersOnce(ctx context.Context) error {
 			Severity:      "attention",
 			IssueID:       candidate.IssueID,
 			Title:         candidate.IssueTitle,
-			Body:          pgtype.Text{Valid: false},
+			Body:          body,
 			ActorType:     pgtype.Text{String: "system", Valid: true},
 			ActorID:       pgtype.UUID{Valid: false},
 			Details:       details,

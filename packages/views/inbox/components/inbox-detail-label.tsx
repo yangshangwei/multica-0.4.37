@@ -97,6 +97,11 @@ export function InboxDetailLabel({ item }: { item: InboxItem }) {
       }
       return <span>{typeLabels[item.type]}</span>;
     }
+    case "issue_reminder": {
+      const note = item.body || details.note;
+      if (note) return <span>{note}</span>;
+      return <span>{typeLabels[item.type]}</span>;
+    }
     case "unassigned":
       return <span>{t(($) => $.labels.removed_assignee)}</span>;
     case "assignee_changed": {

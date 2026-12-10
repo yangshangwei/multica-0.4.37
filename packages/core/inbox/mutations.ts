@@ -302,10 +302,11 @@ function useInboxSnoozeMutation<Variables>(
 }
 
 export function useSnoozeInboxItem(wsId: string) {
-  return useInboxSnoozeMutation(wsId, (input: { id: string; snoozedUntil: string; expectedRevision: number }) =>
+  return useInboxSnoozeMutation(wsId, (input: { id: string; snoozedUntil: string; expectedRevision: number; note?: string }) =>
     api.snoozeInboxItem(input.id, {
       snoozed_until: input.snoozedUntil,
       expected_revision: input.expectedRevision,
+      ...(input.note !== undefined ? { note: input.note } : {}),
     }, { workspaceId: wsId }),
   );
 }

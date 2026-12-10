@@ -2910,6 +2910,7 @@ export const InboxItemListSchema = z.array(
       snooze_revision: z.number().int().nonnegative().optional(),
       reminded_at: z.string().datetime({ offset: true }).nullish(),
       reminder_reason: z.string().nullish(),
+  snooze_note: z.string().nullish(),
       pinned_at: z.string().datetime({ offset: true }).nullish(),
       pin_revision: z.number().int().nonnegative().optional(),
       read: z.boolean(),
@@ -2937,6 +2938,7 @@ export const InboxSnoozeReceiptSchema = z.object({
   snoozed_until: z.string().datetime({ offset: true }).nullable(),
   reminded_at: z.string().datetime({ offset: true }).nullable(),
   reminder_reason: z.string().nullish(),
+  snooze_note: z.string().nullish(),
   undo_token: z.string().min(1).nullish(),
 }).loose();
 

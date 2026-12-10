@@ -632,7 +632,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     setSnoozeTarget({ item, anchor: trigger, focusScope: trigger?.closest<HTMLElement>("[data-inbox-page]") ?? null });
   };
 
-  const handleSaveSnooze = async (until: string) => {
+  const handleSaveSnooze = async (until: string, note?: string) => {
     // Submit the revision rendered by this picker; the ref's passive effect
     // may still hold the previous target immediately after a conflict refresh.
     const target = snoozeTarget;
@@ -644,6 +644,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
         id: target.item.id,
         snoozedUntil: until,
         expectedRevision: target.item.snooze_revision ?? 0,
+        ...(note ? { note } : {}),
       });
       if (snoozeScopeRef.current !== wsId) return;
       if (snoozeTargetRef.current === target) {
@@ -1089,6 +1090,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
           isSnoozed: isSnoozedView,
           isRead: detailItem.read === true,
           isPinned: isInboxItemPinned(detailItem),
+          snoozedUntil: detailItem.snoozed_until ?? null,
+          snoozeNote: detailItem.snooze_note ?? null,
           snoozeBusy,
           pinBusy: pendingPins.has(inboxGroupKey(detailItem)),
           onSnooze: (anchor) => handleOpenSnooze(detailItem.id, anchor),

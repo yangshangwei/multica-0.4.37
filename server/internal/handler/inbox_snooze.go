@@ -7,7 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +27,7 @@ type InboxSnoozeReceipt struct {
 	SnoozedUntil   *string `json:"snoozed_until"`
 	RemindedAt     *string `json:"reminded_at"`
 	ReminderReason *string `json:"reminder_reason"`
+	SnoozeNote     *string `json:"snooze_note,omitempty"`
 	UndoToken      *string `json:"undo_token"`
 }
 
@@ -44,7 +47,7 @@ func inboxReasonPtr(value string) *string {
 }
 
 func inboxSnoozeReceipt(state inboxstate.State) InboxSnoozeReceipt {
-	return InboxSnoozeReceipt{WorkspaceID: uuidToString(state.WorkspaceID), GroupKind: state.GroupKind, GroupID: uuidToString(state.GroupID), Revision: state.Revision, SnoozedUntil: inboxTimePtr(state.SnoozedUntil), RemindedAt: inboxTimePtr(state.RemindedAt), ReminderReason: textToPtr(state.ReminderReason), UndoToken: uuidToPtr(state.UndoToken)}
+	return InboxSnoozeReceipt{WorkspaceID: uuidToString(state.WorkspaceID), GroupKind: state.GroupKind, GroupID: uuidToString(state.GroupID), Revision: state.Revision, SnoozedUntil: inboxTimePtr(state.SnoozedUntil), RemindedAt: inboxTimePtr(state.RemindedAt), ReminderReason: textToPtr(state.ReminderReason), SnoozeNote: inboxReasonPtr(state.Note), UndoToken: uuidToPtr(state.UndoToken)}
 }
 
 func (h *Handler) publishInboxState(state inboxstate.State) {
@@ -94,6 +97,7 @@ func (h *Handler) changeInboxSnooze(w http.ResponseWriter, r *http.Request, acti
 		Until     string `json:"snoozed_until"`
 		Revision  *int64 `json:"expected_revision"`
 		UndoToken string `json:"undo_token"`
+		Note      string `json:"note"`
 	}
 	decoder := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
 	decoder.DisallowUnknownFields()
@@ -125,6 +129,10 @@ func (h *Handler) changeInboxSnooze(w http.ResponseWriter, r *http.Request, acti
 				writeError(w, 400, "invalid snoozed_until")
 				return
 			}
+			if utf8.RuneCountInString(strings.TrimSpace(request.Note)) > 200 {
+				writeError(w, 400, "note must be at most 200 characters")
+				return
+			}
 		} else if request.Until != "" {
 			writeError(w, 400, "invalid unsnooze request")
 			return
@@ -152,7 +160,12 @@ func (h *Handler) changeInboxSnooze(w http.ResponseWriter, r *http.Request, acti
 	if err == nil {
 		switch action {
 		case "snooze":
+			note := strings.TrimSpace(request.Note)
 			err = inboxstate.Snooze(r.Context(), tx, &state, until, *request.Revision)
+			if err == nil {
+				state.Note = note
+				err = inboxstate.Save(r.Context(), tx, state)
+			}
 		case "unsnooze":
 			err = inboxstate.Unsnooze(r.Context(), tx, &state, *request.Revision)
 		case "undo":

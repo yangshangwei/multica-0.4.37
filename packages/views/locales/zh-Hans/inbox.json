@@ -68,7 +68,9 @@
     "undo_failed": "无法撤销这次提醒修改。",
     "undo_changed": "这条提醒已有后续修改，已保留最新状态。",
     "saved": "已延后至 {{time}}",
-    "restored": "通知已回到收件箱"
+    "restored": "通知已回到收件箱",
+    "note_label": "延后备注（可选）",
+    "note_placeholder": "添加延后备注（可选）…"
   },
   "list": {
     "empty": "暂无通知",

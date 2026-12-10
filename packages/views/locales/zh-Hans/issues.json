@@ -1043,6 +1043,10 @@
     "cleared_toast": "已清除提醒",
     "save_failed": "无法保存提醒，请重试。",
     "clear_failed": "无法清除提醒，请重试。",
-    "undo": "撤销"
+    "undo": "撤销",
+    "note_label": "提醒备注（可选）",
+    "note_placeholder": "添加提醒备注（可选）…",
+    "banner_scheduled": "提醒：{{time}}",
+    "edit": "修改"
   }
 }

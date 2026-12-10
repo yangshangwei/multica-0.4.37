@@ -80,9 +80,9 @@ export function useIssueReminder(wsId: string, issueId: string): IssueReminder |
 export function useSetIssueReminder(wsId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ issueId, remindAt }: { issueId: string; remindAt: string }) =>
-      api.setIssueReminder(issueId, remindAt, { workspaceId: wsId }),
-    onMutate: async ({ issueId, remindAt }) => {
+    mutationFn: ({ issueId, remindAt, note }: { issueId: string; remindAt: string; note?: string }) =>
+      api.setIssueReminder(issueId, remindAt, { workspaceId: wsId, note }),
+    onMutate: async ({ issueId, remindAt, note }) => {
       const key = issueReminderKeys.all(wsId);
       await qc.cancelQueries({ queryKey: key });
       const previous = qc.getQueryData<IssueReminder[]>(key);
@@ -93,6 +93,7 @@ export function useSetIssueReminder(wsId: string) {
         user_id: "",
         issue_id: issueId,
         remind_at: remindAt,
+        note: note?.trim() ?? "",
         reminded_at: null,
         created_at: nowIso,
         updated_at: nowIso,

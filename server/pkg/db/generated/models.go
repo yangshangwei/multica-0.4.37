@@ -2075,6 +2075,7 @@ type InboxSnooze struct {
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 	PinnedAt               pgtype.Timestamptz `json:"pinned_at"`
 	PinRevision            int64              `json:"pin_revision"`
+	Note                   string             `json:"note"`
 }
 
 type InstallationChallenge struct {
@@ -2378,6 +2379,7 @@ type IssueReminder struct {
 	RemindedAt  pgtype.Timestamptz `json:"reminded_at"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Note        string             `json:"note"`
 }
 
 type IssueSourceContext struct {

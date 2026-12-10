@@ -70,6 +70,7 @@ export interface InboxItem {
   snooze_revision?: number;
   reminded_at?: string | null;
   reminder_reason?: string | null;
+  snooze_note?: string | null;
   /** Personal group pin; optional for older backend projections. */
   pinned_at?: string | null;
   pin_revision?: number;
@@ -91,5 +92,6 @@ export interface InboxSnoozeReceipt {
   snoozed_until: string | null;
   reminded_at: string | null;
   reminder_reason?: string | null;
+  snooze_note?: string | null;
   undo_token?: string | null;
 }

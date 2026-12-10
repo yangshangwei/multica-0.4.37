@@ -47,6 +47,8 @@ export interface InboxFloatingControls {
   isSnoozed: boolean;
   isRead: boolean;
   isPinned: boolean;
+  snoozedUntil?: string | null;
+  snoozeNote?: string | null;
   snoozeBusy?: boolean;
   pinBusy?: boolean;
   onSnooze: (anchor: HTMLElement) => void;
@@ -143,7 +145,7 @@ export function DetailFloatingActionBar({
   return (
     <div
       data-slot="detail-floating-action-bar"
-      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
       className={cn(
         "pointer-events-none flex w-full items-center justify-center gap-2 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
         hidden ? "translate-y-2 opacity-0" : "translate-y-0 opacity-100",
@@ -354,6 +356,7 @@ export function DetailFloatingActionBar({
                 size="sm"
                 disabled={reminderBusy}
                 aria-haspopup="dialog"
+                title={reminder?.note || undefined}
                 data-testid="issue-floating-reminder-button"
                 onClick={(event) => onOpenReminder(event.currentTarget)}
                 className={cn(

@@ -5046,10 +5046,17 @@ export class ApiClient {
 
   async snoozeInboxItem(
     id: string,
-    data: { snoozed_until: string; expected_revision: number },
+    data: { snoozed_until: string; expected_revision: number; note?: string },
     options?: { workspaceId?: string },
   ): Promise<InboxSnoozeReceipt> {
-    return this.writeInboxSnooze(id, "snooze", data, options);
+    const payload: Record<string, string | number> = {
+      snoozed_until: data.snoozed_until,
+      expected_revision: data.expected_revision,
+    };
+    if (data.note !== undefined && data.note.trim() !== "") {
+      payload.note = data.note.trim();
+    }
+    return this.writeInboxSnooze(id, "snooze", payload, options);
   }
 
   async listMyIssueReminders(
@@ -5065,14 +5072,18 @@ export class ApiClient {
   async setIssueReminder(
     issueId: string,
     remindAt: string,
-    options?: { workspaceId?: string },
+    options?: { workspaceId?: string; note?: string },
   ): Promise<import("../types").IssueReminder> {
+    const body: { remind_at: string; note?: string } = { remind_at: remindAt };
+    if (options?.note !== undefined) {
+      body.note = options.note.trim();
+    }
     return this.fetch<import("../types").IssueReminder>(
       `/api/issues/${encodeURIComponent(issueId)}/reminder`,
       {
         ...workspaceRequestInit(options),
         method: "PUT",
-        body: JSON.stringify({ remind_at: remindAt }),
+        body: JSON.stringify(body),
       },
     );
   }

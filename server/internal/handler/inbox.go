@@ -39,6 +39,7 @@ type InboxItemResponse struct {
 	SnoozeRevision           int64                              `json:"snooze_revision"`
 	RemindedAt               *string                            `json:"reminded_at"`
 	ReminderReason           *string                            `json:"reminder_reason"`
+	SnoozeNote               *string                            `json:"snooze_note,omitempty"`
 	PinnedAt                 *string                            `json:"pinned_at"`
 	PinRevision              int64                              `json:"pin_revision"`
 }
@@ -142,6 +143,7 @@ func inboxRowToResponse(r db.ListInboxItemsRow) InboxItemResponse {
 		SnoozeRevision: r.SnoozeRevision,
 		RemindedAt:     inboxTimePtr(r.RemindedAt),
 		ReminderReason: inboxReasonPtr(r.ReminderReason),
+		SnoozeNote:     inboxReasonPtr(r.SnoozeNote),
 		PinnedAt:       inboxTimePtr(r.PinnedAt),
 		PinRevision:    r.PinRevision,
 	}
@@ -166,6 +168,7 @@ func (h *Handler) enrichInboxResponse(ctx context.Context, resp InboxItemRespons
 		resp.SnoozeRevision = state.Revision
 		resp.RemindedAt = inboxTimePtr(state.RemindedAt)
 		resp.ReminderReason = textToPtr(state.ReminderReason)
+		resp.SnoozeNote = inboxReasonPtr(state.Note)
 		resp.PinnedAt = inboxTimePtr(state.PinnedAt)
 		resp.PinRevision = state.PinRevision
 	}

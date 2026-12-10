@@ -14,11 +14,12 @@ WHERE r.workspace_id = $1
   AND r.issue_id = $3;
 
 -- name: UpsertIssueReminder :one
-INSERT INTO issue_reminder (workspace_id, user_id, issue_id, remind_at, reminded_at)
-VALUES ($1, $2, $3, $4, NULL)
+INSERT INTO issue_reminder (workspace_id, user_id, issue_id, remind_at, note, reminded_at)
+VALUES ($1, $2, $3, $4, $5, NULL)
 ON CONFLICT (workspace_id, user_id, issue_id)
 DO UPDATE SET
     remind_at = EXCLUDED.remind_at,
+    note = EXCLUDED.note,
     reminded_at = NULL,
     updated_at = now()
 RETURNING *;
@@ -51,6 +52,7 @@ SELECT r.id,
        r.user_id,
        r.issue_id,
        r.remind_at,
+       r.note,
        i.title AS issue_title,
        i.number AS issue_number
 FROM issue_reminder r

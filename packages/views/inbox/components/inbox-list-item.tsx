@@ -257,8 +257,8 @@ export function InboxListItem({
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p id={detailId} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
             {view === "snoozed" && reminderTime
-              ? t(($) => $.snooze.remind_at, { time: reminderTime })
-              : <>{item.reminded_at && showUnread && <span>{t(($) => $.snooze.reminder)} · </span>}<InboxDetailLabel item={item} /></>}
+              ? <>{t(($) => $.snooze.remind_at, { time: reminderTime })}{item.snooze_note ? ` · ${item.snooze_note}` : ""}</>
+              : <>{item.reminded_at && showUnread && <span>{t(($) => $.snooze.reminder)}{item.snooze_note ? ` · ${item.snooze_note}` : ""} · </span>}<InboxDetailLabel item={item} /></>}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {/* Badge only, no hover card (MUL-5189). "An agent is on this"

@@ -70,7 +70,9 @@
     "undo_failed": "Could not undo this reminder change.",
     "undo_changed": "This reminder changed after your action. Its latest state was kept.",
     "saved": "Snoozed until {{time}}",
-    "restored": "Notification returned to your inbox"
+    "restored": "Notification returned to your inbox",
+    "note_label": "Snooze note (optional)",
+    "note_placeholder": "Add a note (optional)…"
   },
   "list": {
     "empty": "No notifications",

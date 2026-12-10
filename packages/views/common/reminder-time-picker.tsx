@@ -23,9 +23,10 @@ export interface ReminderTimePickerProps {
   side?: "top" | "bottom";
   align?: "start" | "center" | "end";
   currentRemindAt?: string | null;
+  currentNote?: string | null;
   busy?: boolean;
   onClose: () => void;
-  onSave: (isoTime: string) => Promise<void>;
+  onSave: (isoTime: string, note: string) => Promise<void>;
   onClear?: () => Promise<void>;
 }
 
@@ -40,6 +41,7 @@ export function ReminderTimePicker({
   side = "top",
   align = "center",
   currentRemindAt,
+  currentNote,
   busy = false,
   onClose,
   onSave,
@@ -57,6 +59,7 @@ export function ReminderTimePicker({
   const [openedAt, setOpenedAt] = useState(() => new Date());
   const [custom, setCustom] = useState(false);
   const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
   const [originalTime, setOriginalTime] = useState<{ value: string; date: Date } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -80,10 +83,11 @@ export function ReminderTimePicker({
     setOpenedAt(now);
     const initialValue = initial ? toInboxLocalDateTime(initial) : "";
     setValue(initialValue);
+    setNote(currentNote ?? "");
     setOriginalTime(initial ? { value: initialValue, date: initial } : null);
     setCustom(false);
     setError("");
-  }, [open, currentRemindAt]);
+  }, [open, currentRemindAt, currentNote]);
 
   useEffect(() => {
     if (custom && open) inputRef.current?.focus();
@@ -104,7 +108,7 @@ export function ReminderTimePicker({
     inFlight.current = true;
     setSaving(true);
     try {
-      await onSave(date.toISOString());
+      await onSave(date.toISOString(), note.trim());
       onClose();
     } catch {
       setError(t(($) => $.reminder.save_failed));
@@ -205,6 +209,19 @@ export function ReminderTimePicker({
                   {formatInboxReminderTime(currentRemindAt, locale)}
                 </span>
               )}
+            </div>
+
+            <div className="px-1">
+              <Input
+                type="text"
+                value={note}
+                maxLength={200}
+                disabled={pending}
+                placeholder={t(($) => $.reminder.note_placeholder)}
+                aria-label={t(($) => $.reminder.note_label)}
+                onChange={(event) => setNote(event.target.value)}
+                className="h-9 [@media(pointer:coarse)]:min-h-11 w-full text-body"
+              />
             </div>
 
             {!custom ? (

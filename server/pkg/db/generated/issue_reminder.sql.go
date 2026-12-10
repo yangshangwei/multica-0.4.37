@@ -66,7 +66,7 @@ func (q *Queries) DeleteIssueRemindersByIssue(ctx context.Context, arg DeleteIss
 }
 
 const getIssueReminder = `-- name: GetIssueReminder :one
-SELECT r.id, r.workspace_id, r.user_id, r.issue_id, r.remind_at, r.reminded_at, r.created_at, r.updated_at
+SELECT r.id, r.workspace_id, r.user_id, r.issue_id, r.remind_at, r.reminded_at, r.created_at, r.updated_at, r.note
 FROM issue_reminder r
 WHERE r.workspace_id = $1
   AND r.user_id = $2
@@ -91,6 +91,7 @@ func (q *Queries) GetIssueReminder(ctx context.Context, arg GetIssueReminderPara
 		&i.RemindedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Note,
 	)
 	return i, err
 }
@@ -101,6 +102,7 @@ SELECT r.id,
        r.user_id,
        r.issue_id,
        r.remind_at,
+       r.note,
        i.title AS issue_title,
        i.number AS issue_number
 FROM issue_reminder r
@@ -119,6 +121,7 @@ type ListDueIssueRemindersRow struct {
 	UserID      pgtype.UUID        `json:"user_id"`
 	IssueID     pgtype.UUID        `json:"issue_id"`
 	RemindAt    pgtype.Timestamptz `json:"remind_at"`
+	Note        string             `json:"note"`
 	IssueTitle  string             `json:"issue_title"`
 	IssueNumber int32              `json:"issue_number"`
 }
@@ -138,6 +141,7 @@ func (q *Queries) ListDueIssueReminders(ctx context.Context) ([]ListDueIssueRemi
 			&i.UserID,
 			&i.IssueID,
 			&i.RemindAt,
+			&i.Note,
 			&i.IssueTitle,
 			&i.IssueNumber,
 		); err != nil {
@@ -152,7 +156,7 @@ func (q *Queries) ListDueIssueReminders(ctx context.Context) ([]ListDueIssueRemi
 }
 
 const listIssueRemindersByUser = `-- name: ListIssueRemindersByUser :many
-SELECT r.id, r.workspace_id, r.user_id, r.issue_id, r.remind_at, r.reminded_at, r.created_at, r.updated_at
+SELECT r.id, r.workspace_id, r.user_id, r.issue_id, r.remind_at, r.reminded_at, r.created_at, r.updated_at, r.note
 FROM issue_reminder r
 JOIN issue i ON i.id = r.issue_id AND i.workspace_id = r.workspace_id
 WHERE r.workspace_id = $1
@@ -183,6 +187,7 @@ func (q *Queries) ListIssueRemindersByUser(ctx context.Context, arg ListIssueRem
 			&i.RemindedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Note,
 		); err != nil {
 			return nil, err
 		}
@@ -200,7 +205,7 @@ SET reminded_at = now(),
     updated_at = now()
 WHERE id = $1
   AND reminded_at IS NULL
-RETURNING id, workspace_id, user_id, issue_id, remind_at, reminded_at, created_at, updated_at
+RETURNING id, workspace_id, user_id, issue_id, remind_at, reminded_at, created_at, updated_at, note
 `
 
 func (q *Queries) MarkIssueReminderDelivered(ctx context.Context, id pgtype.UUID) (IssueReminder, error) {
@@ -215,19 +220,21 @@ func (q *Queries) MarkIssueReminderDelivered(ctx context.Context, id pgtype.UUID
 		&i.RemindedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Note,
 	)
 	return i, err
 }
 
 const upsertIssueReminder = `-- name: UpsertIssueReminder :one
-INSERT INTO issue_reminder (workspace_id, user_id, issue_id, remind_at, reminded_at)
-VALUES ($1, $2, $3, $4, NULL)
+INSERT INTO issue_reminder (workspace_id, user_id, issue_id, remind_at, note, reminded_at)
+VALUES ($1, $2, $3, $4, $5, NULL)
 ON CONFLICT (workspace_id, user_id, issue_id)
 DO UPDATE SET
     remind_at = EXCLUDED.remind_at,
+    note = EXCLUDED.note,
     reminded_at = NULL,
     updated_at = now()
-RETURNING id, workspace_id, user_id, issue_id, remind_at, reminded_at, created_at, updated_at
+RETURNING id, workspace_id, user_id, issue_id, remind_at, reminded_at, created_at, updated_at, note
 `
 
 type UpsertIssueReminderParams struct {
@@ -235,6 +242,7 @@ type UpsertIssueReminderParams struct {
 	UserID      pgtype.UUID        `json:"user_id"`
 	IssueID     pgtype.UUID        `json:"issue_id"`
 	RemindAt    pgtype.Timestamptz `json:"remind_at"`
+	Note        string             `json:"note"`
 }
 
 func (q *Queries) UpsertIssueReminder(ctx context.Context, arg UpsertIssueReminderParams) (IssueReminder, error) {
@@ -243,6 +251,7 @@ func (q *Queries) UpsertIssueReminder(ctx context.Context, arg UpsertIssueRemind
 		arg.UserID,
 		arg.IssueID,
 		arg.RemindAt,
+		arg.Note,
 	)
 	var i IssueReminder
 	err := row.Scan(
@@ -254,6 +263,7 @@ func (q *Queries) UpsertIssueReminder(ctx context.Context, arg UpsertIssueRemind
 		&i.RemindedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Note,
 	)
 	return i, err
 }

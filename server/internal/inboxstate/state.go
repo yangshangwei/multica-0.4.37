@@ -96,8 +96,8 @@ func Read(ctx context.Context, executor db.DBTX, g Group) (State, error) {
 
 func Save(ctx context.Context, tx pgx.Tx, state State) error {
 	args := ForState(state).args()
-	args = append(args, state.Revision, state.SnoozedUntil, state.SnoozedAt, state.IssueRevisionWatermark, state.RemindedAt, state.ReminderReason, state.UndoToken, state.UndoSnapshot)
-	_, err := tx.Exec(ctx, `UPDATE inbox_snooze SET revision=$6,snoozed_until=$7,snoozed_at=$8,issue_revision_watermark=$9,reminded_at=$10,reminder_reason=$11,undo_token=$12,undo_snapshot=$13 WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND group_kind=$4 AND group_id=$5`, args...)
+	args = append(args, state.Revision, state.SnoozedUntil, state.SnoozedAt, state.IssueRevisionWatermark, state.RemindedAt, state.ReminderReason, state.UndoToken, state.UndoSnapshot, state.Note)
+	_, err := tx.Exec(ctx, `UPDATE inbox_snooze SET revision=$6,snoozed_until=$7,snoozed_at=$8,issue_revision_watermark=$9,reminded_at=$10,reminder_reason=$11,undo_token=$12,undo_snapshot=$13,note=$14 WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND group_kind=$4 AND group_id=$5`, args...)
 	return err
 }
 
@@ -161,6 +161,7 @@ func Clear(state *State) {
 	state.SnoozedUntil = pgtype.Timestamptz{}
 	state.RemindedAt = pgtype.Timestamptz{}
 	state.ReminderReason = pgtype.Text{}
+	state.Note = ""
 }
 
 type snapshot struct {
@@ -169,11 +170,12 @@ type snapshot struct {
 	Watermark  pgtype.Int8        `json:"watermark"`
 	RemindedAt pgtype.Timestamptz `json:"reminded_at"`
 	Reason     pgtype.Text        `json:"reason"`
+	Note       string             `json:"note,omitempty"`
 	Reads      map[string]bool    `json:"reads,omitempty"`
 }
 
 func capture(ctx context.Context, tx pgx.Tx, state State, reads bool) ([]byte, error) {
-	s := snapshot{Until: state.SnoozedUntil, At: state.SnoozedAt, Watermark: state.IssueRevisionWatermark, RemindedAt: state.RemindedAt, Reason: state.ReminderReason}
+	s := snapshot{Until: state.SnoozedUntil, At: state.SnoozedAt, Watermark: state.IssueRevisionWatermark, RemindedAt: state.RemindedAt, Reason: state.ReminderReason, Note: state.Note}
 	if reads {
 		var id pgtype.UUID
 		var read bool
@@ -311,6 +313,7 @@ func Undo(ctx context.Context, tx pgx.Tx, state *State, token pgtype.UUID) error
 	state.SnoozedUntil, state.SnoozedAt = prior.Until, prior.At
 	state.IssueRevisionWatermark = prior.Watermark
 	state.RemindedAt, state.ReminderReason = prior.RemindedAt, prior.Reason
+	state.Note = prior.Note
 	InvalidateUndo(state)
 	if _, err = Expire(ctx, tx, state, now); err != nil {
 		return err

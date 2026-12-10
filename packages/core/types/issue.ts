@@ -255,6 +255,7 @@ export interface IssueReminder {
   user_id: string;
   issue_id: string;
   remind_at: string;
+  note?: string;
   reminded_at: string | null;
   created_at: string;
   updated_at: string;

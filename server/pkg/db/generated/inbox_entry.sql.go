@@ -21,7 +21,8 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN s.snoozed_until ELSE s.reminded_at END::timestamptz AS reminded_at,
        COALESCE(CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN 'due'::text ELSE s.reminder_reason END,'')::text AS reminder_reason,
        s.pinned_at,
-       COALESCE(s.pin_revision,0)::bigint AS pin_revision
+       COALESCE(s.pin_revision,0)::bigint AS pin_revision,
+       COALESCE(CASE WHEN i.archived THEN ''::text ELSE s.note END,'')::text AS snooze_note
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id = i.issue_id
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
@@ -66,6 +67,7 @@ type GetInboxEntryItemRow struct {
 	ReminderReason string             `json:"reminder_reason"`
 	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
 	PinRevision    int64              `json:"pin_revision"`
+	SnoozeNote     string             `json:"snooze_note"`
 }
 
 func (q *Queries) GetInboxEntryItem(ctx context.Context, arg GetInboxEntryItemParams) (GetInboxEntryItemRow, error) {
@@ -97,6 +99,7 @@ func (q *Queries) GetInboxEntryItem(ctx context.Context, arg GetInboxEntryItemPa
 		&i.ReminderReason,
 		&i.PinnedAt,
 		&i.PinRevision,
+		&i.SnoozeNote,
 	)
 	return i, err
 }

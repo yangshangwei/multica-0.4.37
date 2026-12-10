@@ -1074,6 +1074,10 @@
     "cleared_toast": "Reminder cleared",
     "save_failed": "Could not save reminder. Try again.",
     "clear_failed": "Could not clear reminder. Try again.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "note_label": "Reminder note (optional)",
+    "note_placeholder": "Add a note (optional)…",
+    "banner_scheduled": "Reminder: {{time}}",
+    "edit": "Edit"
   }
 }

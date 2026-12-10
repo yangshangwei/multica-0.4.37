@@ -115,6 +115,7 @@ import { useClearIssueReminder, useIssueReminder, useSetIssueReminder } from "@m
 import { ReminderTimePicker } from "../../common/reminder-time-picker";
 import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
 import { DetailFloatingActionBar, type InboxFloatingControls } from "./detail-floating-action-bar";
+import { IssueReminderBanner } from "./issue-reminder-banner";
 import { SourceCollaborationAccount, SourceCollaborationDetail } from "../../collaboration/source-bridge";
 import { findSourceIssue } from "@multica/core/issues";
 import { projectDetailOptions } from "@multica/core/projects/queries";
@@ -1414,16 +1415,21 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
   }, [inboxFloatingControls]);
 
   const handleSaveIssueReminder = useCallback(
-    async (isoTime: string) => {
+    async (isoTime: string, note: string) => {
       const previousRemindAt = issueReminder?.remind_at ?? null;
-      await setIssueReminder.mutateAsync({ issueId: id, remindAt: isoTime });
+      const previousNote = issueReminder?.note ?? "";
+      await setIssueReminder.mutateAsync({ issueId: id, remindAt: isoTime, note });
       const formatted = formatInboxReminderTime(isoTime, i18n?.language ?? "en");
       toast.success(t(($) => $.reminder.saved_toast, { time: formatted }), {
         action: {
           label: t(($) => $.reminder.undo),
           onClick: () => {
             if (previousRemindAt) {
-              void setIssueReminder.mutateAsync({ issueId: id, remindAt: previousRemindAt });
+              void setIssueReminder.mutateAsync({
+                issueId: id,
+                remindAt: previousRemindAt,
+                note: previousNote,
+              });
             } else {
               void clearIssueReminder.mutateAsync({ issueId: id });
             }
@@ -1431,23 +1437,28 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
         },
       });
     },
-    [clearIssueReminder, i18n?.language, id, issueReminder?.remind_at, setIssueReminder, t],
+    [clearIssueReminder, i18n?.language, id, issueReminder?.note, issueReminder?.remind_at, setIssueReminder, t],
   );
 
   const handleClearIssueReminder = useCallback(async () => {
     const previousRemindAt = issueReminder?.remind_at ?? null;
+    const previousNote = issueReminder?.note ?? "";
     await clearIssueReminder.mutateAsync({ issueId: id });
     toast.success(t(($) => $.reminder.cleared_toast), previousRemindAt
       ? {
           action: {
             label: t(($) => $.reminder.undo),
             onClick: () => {
-              void setIssueReminder.mutateAsync({ issueId: id, remindAt: previousRemindAt });
+              void setIssueReminder.mutateAsync({
+                issueId: id,
+                remindAt: previousRemindAt,
+                note: previousNote,
+              });
             },
           },
         }
       : undefined);
-  }, [clearIssueReminder, id, issueReminder?.remind_at, setIssueReminder, t]);
+  }, [clearIssueReminder, id, issueReminder?.note, issueReminder?.remind_at, setIssueReminder, t]);
 
   const handleScrollToBottom = useCallback(() => {
     scrollContainerEl?.scrollTo({
@@ -3149,6 +3160,26 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
               {issue.title}
             </div>
           )}
+          <IssueReminderBanner
+            className="mt-3"
+            reminder={inboxFloatingControls ? null : issueReminder}
+            inboxSnooze={
+              inboxFloatingControls && !inboxFloatingControls.isArchived
+                ? {
+                    snoozedUntil: inboxFloatingControls.snoozedUntil,
+                    snoozeNote: inboxFloatingControls.snoozeNote,
+                    onEdit: inboxFloatingControls.onSnooze,
+                  }
+                : undefined
+            }
+            busy={
+              inboxFloatingControls
+                ? inboxFloatingControls.snoozeBusy
+                : setIssueReminder.isPending || clearIssueReminder.isPending
+            }
+            onEdit={(anchor) => setReminderAnchor(anchor)}
+            onClear={() => void handleClearIssueReminder()}
+          />
           {presentation === "triage" && reviewContext && (
             <div className="mt-3">{reviewContext}</div>
           )}
@@ -3622,12 +3653,6 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
               the column's py-8 so the at-rest layout doesn't shift. */}
           <div
             ref={composerRef}
-            onFocusCapture={() => setComposerFocused(true)}
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                setComposerFocused(false);
-              }
-            }}
             className={cn(
               "mt-4",
               stickyComposer &&
@@ -3664,6 +3689,7 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
                 side="top"
                 align="center"
                 currentRemindAt={issueReminder?.remind_at ?? null}
+                currentNote={issueReminder?.note ?? ""}
                 busy={setIssueReminder.isPending || clearIssueReminder.isPending}
                 onClose={() => setReminderAnchor(null)}
                 onSave={handleSaveIssueReminder}
@@ -3675,13 +3701,22 @@ function OrdinaryIssueDetail({ issueId, iterationHistoryOpen, onIterationHistory
                 keeps the previous issue's in-memory content and the
                 next keystroke would flush it into the new issue's
                 draft key. */}
-            <CommentInput
-              key={id}
-              issueId={id}
-              executionAllowed={executionAllowed}
-              onSubmit={submitComment}
-              onAccepted={scrollToTimelineBottom}
-            />
+            <div
+              onFocusCapture={() => setComposerFocused(true)}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setComposerFocused(false);
+                }
+              }}
+            >
+              <CommentInput
+                key={id}
+                issueId={id}
+                executionAllowed={executionAllowed}
+                onSubmit={submitComment}
+                onAccepted={scrollToTimelineBottom}
+              />
+            </div>
           </div>
         </div>
         </div>
