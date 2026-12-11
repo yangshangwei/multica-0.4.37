@@ -43,11 +43,16 @@ export function usePopupSize({ maximized, onMaximizedChange }: PopupSizeProps) {
 }
 
 /** Shared by built-in chrome and custom dialog/sheet headers. */
-export function PopupMaximize({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
+export function PopupMaximize({ className, onClick, maximizeLabel, restoreLabel, ...props }: React.ComponentProps<typeof Button> & {
+  maximizeLabel?: string
+  restoreLabel?: string
+}) {
   const size = React.useContext(PopupSizeContext)
   const { t } = useTranslation("ui")
   if (!size) throw new Error("PopupMaximize must be rendered inside popup content")
-  const label = size.maximized ? t(($) => $.restore_popup) : t(($) => $.maximize_popup)
+  const label = size.maximized
+    ? restoreLabel ?? t(($) => $.restore_popup)
+    : maximizeLabel ?? t(($) => $.maximize_popup)
   return (
     <Button
       variant="ghost"

@@ -58,6 +58,8 @@
   "host": {
     "resume": "Resume unfinished action",
     "close": "Continue later",
+    "expand_dialog": "Expand dialog",
+    "restore_dialog": "Restore dialog",
     "discard": "Discard this action",
     "discard_short": "Discard",
     "finish": "Done",

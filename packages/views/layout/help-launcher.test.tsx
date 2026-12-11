@@ -148,12 +148,10 @@ describe("HelpLauncher", () => {
     expect(screen.getByRole("link", { name: "Changelog" })).not.toHaveAttribute("target");
   });
 
-  // The menu must not be the thing that throws if it is ever mounted outside a
-  // workspace route: the entry is dropped, the rest of the menu still renders.
-  it("omits the docs entry with no workspace in scope, without crashing", () => {
+  it("keeps docs and changelog available without a workspace in scope", () => {
     expect(() => renderHelp(null)).not.toThrow();
-    expect(screen.queryByText("Docs")).not.toBeInTheDocument();
-    expect(screen.queryByText("Changelog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/account?view=current&help=docs");
+    expect(screen.getByRole("link", { name: "Changelog" })).toHaveAttribute("href", "/account?view=current&help=changelog");
     expect(screen.getByText("Feedback")).toBeInTheDocument();
   });
 

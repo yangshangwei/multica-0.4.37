@@ -80,7 +80,12 @@ export function SelectionChatActions({ operation, onClose, onDiscard, sourceBloc
   const saved = operation.status === "saved";
   const locked = unknown || saved || operation.status === "submitting";
 
-  return <div className="space-y-4" data-selection-action-popup>
+  return <div
+    className={operation.action === "ask"
+      ? "flex min-h-0 flex-col gap-4 group-data-[maximized=true]/popup:flex-1"
+      : "space-y-4"}
+    data-selection-action-popup
+  >
     <SelectionExcerptPreview excerpt={operation.excerpt} />
     {operation.action === "quote" ? <>
       <label className="flex flex-col gap-2 text-body">
@@ -100,7 +105,7 @@ export function SelectionChatActions({ operation, onClose, onDiscard, sourceBloc
       {(failed || c.sessionsError) && <p role="alert" className="text-body text-destructive">{t(($) => $.chat.missing_session)}</p>}
       {saved && <p role="status" className="text-body">{t(($) => $.chat.draft_saved)}</p>}
     </> : <>
-      <div className="space-y-2.5">
+      <div className="flex min-h-0 flex-col gap-2.5 group-data-[maximized=true]/popup:flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-body text-foreground">{t(($) => $.chat.question_hint)}</p>
           {!operation.sessionId && <AgentPicker agents={c.availableAgents} userId={c.user?.id} currentAgentId={operation.targetId}
@@ -133,12 +138,11 @@ export function SelectionChatActions({ operation, onClose, onDiscard, sourceBloc
       {unknown && <p role="alert" className="text-body">{t(($) => $.chat.result_unknown)}</p>}
       {!unknown && failed && <p role="alert" className="text-body text-destructive">{operation.sessionId ? t(($) => $.chat.session_saved) : t(($) => $.chat.failed)}</p>}
       {saved && <p role="status" className="text-body">{operation.execution === "queued" ? t(($) => $.task.queued) : t(($) => $.task.accepted)}</p>}
-      {((!locked && onDiscard) || operation.sessionId || unknown) && <DialogFooter>
-        {!locked && onDiscard && <Button type="button" variant="ghost" size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={onDiscard}>{t(($) => $.host.discard_short)}</Button>}
-        {(operation.sessionId || unknown) && <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => {
+      {(operation.sessionId || unknown) && <DialogFooter>
+        <Button variant="outline" className="pointer-coarse:min-h-11" onClick={() => {
           if (operation.sessionId) openChat(operation.sessionId);
           else { void qc.invalidateQueries({ queryKey: chatKeys.sessions(operation.scope.workspaceId) }); navigation.push(paths.chat()); onClose(); }
-        }}>{unknown ? t(($) => $.chat.check_result) : t(($) => $.chat.open_chat)}</Button>}
+        }}>{unknown ? t(($) => $.chat.check_result) : t(($) => $.chat.open_chat)}</Button>
       </DialogFooter>}
     </>}
   </div>;

@@ -3,10 +3,9 @@
 /**
  * DocsPage — the in-app documentation reader.
  *
- * One component serves both routes: `/{slug}/docs` (no page selected, shows the
- * index) and `/{slug}/docs/{...page}`. They share the nav tree, the loading and
- * failure states, and the chrome, so splitting them would mean maintaining two
- * copies of all three.
+ * One component serves workspace-scoped docs routes and account-scoped help
+ * destinations. Both share the nav tree, loading and failure states, and chrome,
+ * so splitting them would mean maintaining multiple copies of the reader.
  *
  * The manifest is what makes the reader legible when things go wrong. It is a
  * property of the server build, so a deployment older than this feature answers
@@ -21,7 +20,7 @@ import { BookOpen, CircleAlert, FileQuestion, Search, ServerOff } from "lucide-r
 import { ApiError } from "@multica/core/api";
 import { docsManifestOptions, docsPageOptions } from "@multica/core/docs";
 import type { DocsManifest } from "@multica/core/docs";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useHelpPaths } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { cn } from "@multica/ui/lib/utils";
@@ -34,7 +33,7 @@ import { DocsSearchDialog } from "./docs-search-dialog";
 
 export function DocsPage({ slug }: { slug?: string }) {
   const { t } = useT("docs");
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
   const navigation = useNavigation();
   const manifest = useQuery(docsManifestOptions());
   const page = useQuery(docsPageOptions(slug ?? ""));
@@ -259,7 +258,7 @@ function DocsNav({
   onOpenSearch: () => void;
 }) {
   const { t } = useT("docs");
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
 
   return (
     <nav
@@ -344,7 +343,7 @@ function DocsIndex({
   loading: boolean;
 }) {
   const { t } = useT("docs");
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
   const isEmpty = !loading && (manifest?.groups.length ?? 0) === 0;
 
   if (loading) return <DocsBodySkeleton />;

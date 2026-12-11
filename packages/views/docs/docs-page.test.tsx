@@ -133,11 +133,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderDocsPage(slug?: string) {
+function renderDocsPage(slug?: string, workspaceSlug: string | null = "acme") {
   return render(
     <I18nProvider locale="en" resources={TEST_RESOURCES}>
       <QueryClientProvider client={client}>
-        <WorkspaceSlugProvider slug="acme">
+        <WorkspaceSlugProvider slug={workspaceSlug}>
           <NavigationProvider value={navigation}>
             <DocsPage slug={slug} />
           </NavigationProvider>
@@ -178,6 +178,19 @@ describe("DocsPage search and anchor scrolling", () => {
 
     expect(await screen.findByText(enDocs.search.current_page_sections)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "自定义运行时配置" })).toBeInTheDocument();
+  });
+
+  it("keeps article navigation inside the account route without workspace context", async () => {
+    const user = userEvent.setup();
+    navigation.pathname = "/account";
+    renderDocsPage(undefined, null);
+
+    const [docsNavigationLink] = await screen.findAllByRole("link", { name: "环境变量" });
+    await user.click(docsNavigationLink!);
+
+    expect(navigation.push).toHaveBeenCalledWith(
+      "/account?view=current&help=docs&page=environment-variables",
+    );
   });
 
   it("prefills and clears `?q=` from URL query parameter", async () => {

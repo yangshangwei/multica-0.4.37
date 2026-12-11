@@ -56,11 +56,15 @@ function DialogContent({
   maximized,
   onMaximizedChange,
   showMaximizeButton = true,
+  maximizeLabel,
+  restoreLabel,
   ...props
 }: DialogPrimitive.Popup.Props & PopupSizeProps & {
   showCloseButton?: boolean
   keepMounted?: boolean
   closeLabel?: string
+  maximizeLabel?: string
+  restoreLabel?: string
 }) {
   const visible = usePopupVisibility()
   const size = usePopupSize({ maximized, onMaximizedChange })
@@ -84,7 +88,7 @@ function DialogContent({
           {children}
           {(showMaximizeButton || showCloseButton) && (
             <div data-slot="popup-controls" className="absolute top-2 right-2 z-10 flex items-center gap-1">
-              {showMaximizeButton && <PopupMaximize />}
+              {showMaximizeButton && <PopupMaximize maximizeLabel={maximizeLabel} restoreLabel={restoreLabel} />}
               {showCloseButton && (
                 <DialogPrimitive.Close
                   data-slot="dialog-close"

@@ -359,8 +359,15 @@ function SelectionActionDestination({ operation, onClose, onDiscard, workspaceSw
   </>;
   if (operation.action === "quote" || operation.action === "ask") {
     return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-xl" closeLabel={t(($) => $.host.close)}>
-        <DialogHeader className="pr-16">
+      <DialogContent
+        className="sm:max-w-xl"
+        showMaximizeButton={operation.action === "ask"}
+        data-popup-size-variant={operation.action === "ask" ? "comfortable" : undefined}
+        maximizeLabel={operation.action === "ask" ? t(($) => $.host.expand_dialog) : undefined}
+        restoreLabel={operation.action === "ask" ? t(($) => $.host.restore_dialog) : undefined}
+        closeLabel={t(($) => $.host.close)}
+      >
+        <DialogHeader>
           <DialogTitle>{operation.action === "quote" ? t(($) => $.menu.quote) : t(($) => $.menu.ask)}</DialogTitle>
           <DialogDescription>{t(($) => $.chat.privacy)}</DialogDescription>
         </DialogHeader>

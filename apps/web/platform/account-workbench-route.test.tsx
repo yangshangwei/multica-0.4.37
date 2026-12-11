@@ -8,8 +8,10 @@ const state = vi.hoisted(() => ({
   page: vi.fn(),
 }));
 vi.mock("@multica/views/navigation", async (original) => ({ ...await original<typeof import("@multica/views/navigation")>(), useNavigation: () => state.navigation }));
-vi.mock("@multica/views/i18n", () => ({ useT: (namespace: string) => ({ t: (selector: (value: unknown) => string) => selector({ page: { title: namespace === "inbox" ? "Inbox" : "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
+vi.mock("@multica/views/i18n", () => ({ useT: (namespace: string) => ({ t: (selector: (value: unknown) => string) => selector({ title: namespace === "docs" ? "Docs" : "Changelog", page: { title: namespace === "inbox" ? "Inbox" : "Collaboration" }, notifications: { title: "Collaboration notifications" } }) }) }));
 vi.mock("@multica/views/inbox", () => ({ InvalidInboxDestination: () => <p>Invalid inbox link</p> }));
+vi.mock("@multica/views/docs", () => ({ DocsPage: ({ slug }: { slug?: string }) => <p>Docs content {slug ?? "index"}</p> }));
+vi.mock("@multica/views/changelog", () => ({ ChangelogPage: () => <p>Changelog content</p> }));
 vi.mock("@multica/views/collaboration", () => ({ AccountWorkbenchPage: (props: { destination: AccountDestination; administrationHref: string; navigationInSidebar: boolean }) => {
   state.page(props);
   return <p>Workbench content</p>;
@@ -40,6 +42,20 @@ it("keeps explicit account view and anchored issue selection while the sidebar o
     administrationHref: "/admin/collaboration", navigationInSidebar: true,
   });
   expect(state.navigation.replace).not.toHaveBeenCalled();
+});
+
+it("opens deployment docs and changelog in the account scope", () => {
+  state.navigation.searchParams = new URLSearchParams({ view: "current", help: "docs", page: "developers/contributing" });
+  const view = render(<AccountWorkbenchRoute />);
+  expect(screen.getByText("Docs content developers/contributing")).toBeInTheDocument();
+  expect(state.page).not.toHaveBeenCalled();
+  expect(state.navigation.replace).not.toHaveBeenCalled();
+  expect(document.title).toBe("Docs | Multica");
+
+  state.navigation.searchParams = new URLSearchParams({ view: "current", help: "changelog" });
+  view.rerender(<AccountWorkbenchRoute />);
+  expect(screen.getByText("Changelog content")).toBeInTheDocument();
+  expect(document.title).toBe("Changelog | Multica");
 });
 
 it("normalizes an invalid account destination without mounting private content", () => {

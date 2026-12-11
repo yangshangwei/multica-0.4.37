@@ -12,7 +12,7 @@ import {
   type DocsManifest,
   type DocsPage,
 } from "@multica/core/docs";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useHelpPaths } from "@multica/core/paths";
 import { createShortcutChord } from "@multica/core/shortcuts";
 import {
   Dialog,
@@ -48,7 +48,7 @@ export function DocsSearchDialog({
   currentPage?: DocsPage;
 }) {
   const { t } = useT("docs");
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
   const intentNavigate = useIntentNavigate();
   const [query, setQuery] = useState(initialQuery);
 

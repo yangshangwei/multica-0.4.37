@@ -16,6 +16,32 @@ describe("account destinations", () => {
     expect(accountPath()).toBe("/account?view=current");
   });
 
+  it("round-trips deployment docs and changelog destinations without a workspace", () => {
+    const docs = accountPath({ help: "docs", helpPage: "developers/contributing", helpAnchor: "自定义配置" });
+    expect(docs).toBe("/account?view=current&help=docs&page=developers%2Fcontributing#%E8%87%AA%E5%AE%9A%E4%B9%89%E9%85%8D%E7%BD%AE");
+    expect(parseAccountPath(docs)).toEqual({
+      view: "current", issueId: null, commentId: null, help: "docs",
+      helpPage: "developers/contributing", helpAnchor: "自定义配置",
+    });
+    expect(accountRouteKey(docs)).toBe("/account?view=current&help=docs&page=developers%2Fcontributing");
+
+    const changelog = accountPath({ help: "changelog", helpVersion: "0.9.5", helpReleaseId: "fork:multica/v0.9.5" });
+    expect(changelog).toBe("/account?view=current&help=changelog&version=0.9.5#fork%3Amultica%2Fv0.9.5");
+    expect(parseAccountPath(changelog)).toEqual({
+      view: "current", issueId: null, commentId: null, help: "changelog",
+      helpVersion: "0.9.5", helpReleaseId: "fork:multica/v0.9.5",
+    });
+    expect(accountRouteKey(changelog)).toBe("/account?view=current&help=changelog");
+  });
+
+  it("rejects help parameters mixed with account workbench targets", () => {
+    expect(parseAccountPath("/account?view=participating&help=docs")).toBeNull();
+    expect(parseAccountPath("/account?view=current&help=docs&filter=unread")).toBeNull();
+    expect(parseAccountPath("/account?view=current&help=changelog&page=agents")).toBeNull();
+    expect(() => accountPath({ help: "docs", issueId })).toThrow(TypeError);
+    expect(() => accountPath({ help: "changelog", helpPage: "agents" })).toThrow(TypeError);
+  });
+
   it.each(["unread", "all", "archived"] as const)("round-trips the %s notification view and a content-free selection", (notificationView) => {
     const path = accountPath({ view: "notifications", notificationView, notificationId });
     expect(path).toBe(`/account?view=notifications&filter=${notificationView}&notification=${notificationId}`);

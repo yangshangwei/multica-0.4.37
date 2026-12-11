@@ -30,27 +30,19 @@ export function HelpMenuContent({ versionSlot, onFeedback, pageGuide, onPageIntr
   const { t } = useT("layout");
   const serverVersion = useConfigStore((state) => state.serverVersion);
   const workspaceSlug = useWorkspaceSlug();
+  const docsHref = workspaceSlug ? paths.workspace(workspaceSlug).docs() : paths.account({ help: "docs" });
+  const changelogHref = workspaceSlug ? paths.workspace(workspaceSlug).changelog() : paths.account({ help: "changelog" });
   return <>
         {pageGuide && onPageIntroduction ? <CurrentPageIntroduction context={pageGuide} onOpen={onPageIntroduction} /> : null}
         {/* Reference pages and feedback are served by this deployment. */}
-        {workspaceSlug ? (
-          <>
-          <DropdownMenuItem
-            render={
-              <AppLink href={paths.workspace(workspaceSlug).docs()} />
-            }
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            {t(($) => $.help.docs)}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            render={<AppLink href={paths.workspace(workspaceSlug).changelog()} />}
-          >
-            <FileText aria-hidden="true" className="h-3.5 w-3.5" />
-            {t(($) => $.help.changelog)}
-          </DropdownMenuItem>
-          </>
-        ) : null}
+        <DropdownMenuItem render={<AppLink href={docsHref} />}>
+          <BookOpen className="h-3.5 w-3.5" />
+          {t(($) => $.help.docs)}
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<AppLink href={changelogHref} />}>
+          <FileText aria-hidden="true" className="h-3.5 w-3.5" />
+          {t(($) => $.help.changelog)}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={onFeedback ?? (() => useModalStore.getState().open("feedback"))}
         >

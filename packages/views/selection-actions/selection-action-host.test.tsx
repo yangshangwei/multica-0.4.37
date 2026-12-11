@@ -68,6 +68,17 @@ describe("selection workspace host", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume unfinished action" }));
     expect(screen.getByText("private source snapshot")).toBeInTheDocument();
   });
+  it("uses a comfortable expanded frame for the ask dialog", () => {
+    mocks.operation = { ...mocks.operation!, action: "ask", targetId: "agent" };
+    renderWithI18n(<SelectionActionHost />);
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-popup-size-variant", "comfortable");
+    expect(screen.getByRole("button", { name: "Expand dialog" })).toBeInTheDocument();
+  });
+  it("keeps the quote dialog compact without a maximize control", () => {
+    mocks.operation = { ...mocks.operation!, action: "quote" };
+    renderWithI18n(<SelectionActionHost />);
+    expect(screen.queryByRole("button", { name: "Maximize" })).not.toBeInTheDocument();
+  });
   it("a new presentation request reopens an existing retained operation", () => {
     const view = renderWithI18n(<SelectionActionHost />);
     fireEvent.click(screen.getByRole("button", { name: "Close task action" }));

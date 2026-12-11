@@ -13,6 +13,13 @@ export interface AccountTarget {
   anchor?: "description" | "memory";
   /** Exact shared-context version; implies the memory section. */
   memoryVersion?: string | null;
+  /** Deployment help remains reachable when the viewer has no active workspace. */
+  help?: "docs" | "changelog";
+  helpPage?: string;
+  helpQuery?: string;
+  helpVersion?: string;
+  helpReleaseId?: string;
+  helpAnchor?: string;
 }
 
 export interface AccountWorkbenchDestination extends AccountTarget {
@@ -54,14 +61,59 @@ function memoryVersion(value: string): boolean {
   return /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 }
 
+function decodeHelpHash(hash: string): string | null {
+  if (!hash) return null;
+  try {
+    const value = decodeURIComponent(hash.slice(1));
+    return value.length <= 2048 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function containsControlCharacters(value: string): boolean {
+  return [...value].some((character) => character.charCodeAt(0) < 32);
+}
+
+function validHelpPage(value: string | null): value is string {
+  return value !== null && value.length > 0 && value.length <= 512 &&
+    value.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".." && !segment.includes("\\") && !containsControlCharacters(segment));
+}
+
 export function parseAccountPath(path: string): AccountDestination | null {
   if (!/^\/account(?:[?#]|$)/.test(path)) return null;
   const url = new URL(path, "https://account.invalid");
   if (url.pathname !== "/account" || url.origin !== "https://account.invalid") return null;
   const { searchParams: query } = url;
-  if ([...query.keys()].some((key) => !["view", "issue", "administration", "filter", "notification", "source", "workspace", "item", "window"].includes(key) || query.getAll(key).length !== 1)) return null;
+  if ([...query.keys()].some((key) => !["view", "issue", "administration", "filter", "notification", "source", "workspace", "item", "window", "help", "page", "q", "version"].includes(key) || query.getAll(key).length !== 1)) return null;
   const view = query.get("view") ?? "current";
   if (view !== "current" && view !== "participating" && view !== "notifications" && view !== "inbox") return null;
+  const help = query.get("help");
+  if (help !== null) {
+    const helpHash = decodeHelpHash(url.hash);
+    if ((help !== "docs" && help !== "changelog") || view !== "current" || query.has("issue") || query.has("administration") || url.hash && !helpHash) return null;
+    const allowedKeys = help === "docs" ? ["view", "help", "page", "q"] : ["view", "help", "version"];
+    if ([...query.keys()].some((key) => !allowedKeys.includes(key))) return null;
+    const page = query.get("page");
+    const searchQuery = query.get("q");
+    const version = query.get("version");
+    if (help === "docs") {
+      if (version !== null || page !== null && !validHelpPage(page) || searchQuery !== null && searchQuery.length > 512) return null;
+      return {
+        view: "current", issueId: null, commentId: null, help,
+        ...(page !== null ? { helpPage: page } : {}),
+        ...(searchQuery !== null ? { helpQuery: searchQuery } : {}),
+        ...(helpHash !== null ? { helpAnchor: helpHash } : {}),
+      };
+    }
+    if (page !== null || searchQuery !== null || version !== null && (version.length === 0 || version.length > 128 || containsControlCharacters(version))) return null;
+    return {
+      view: "current", issueId: null, commentId: null, help,
+      ...(version !== null ? { helpVersion: version } : {}),
+      ...(helpHash !== null ? { helpReleaseId: helpHash } : {}),
+    };
+  }
+  if (query.has("page") || query.has("q") || query.has("version")) return null;
   if (view !== "inbox" && ["source", "workspace", "item", "window"].some((key) => query.has(key))) return null;
   if (view !== "notifications" && view !== "inbox" && (query.has("filter") || query.has("notification"))) return null;
   const notificationView = query.get("filter") ?? "unread";
@@ -122,6 +174,41 @@ export function parseAccountPath(path: string): AccountDestination | null {
 }
 
 export function accountPath(input: Partial<AccountDestination> = {}): string {
+  if (input.help !== undefined) {
+    const hasOtherTarget = [input.issueId, input.commentId, input.runId, input.submissionId, input.informationHandoffId, input.anchor, input.memoryVersion, input.administration].some(Boolean);
+    if ((input.help !== "docs" && input.help !== "changelog") || input.view && input.view !== "current" || hasOtherTarget) {
+      throw new TypeError("Invalid account help destination");
+    }
+
+    const query = new URLSearchParams({ view: "current", help: input.help });
+    let hash = "";
+    if (input.help === "docs") {
+      if (input.helpPage && !validHelpPage(input.helpPage) || input.helpVersion || input.helpReleaseId) {
+        throw new TypeError("Invalid documentation destination");
+      }
+      if (input.helpPage) query.set("page", input.helpPage);
+      if (input.helpQuery !== undefined) {
+        if (input.helpQuery.length > 512) throw new TypeError("Invalid documentation query");
+        query.set("q", input.helpQuery);
+      }
+      if (input.helpAnchor) hash = `#${encodeURIComponent(input.helpAnchor)}`;
+    } else {
+      if (input.helpPage || input.helpQuery || input.helpAnchor || input.helpVersion !== undefined && (input.helpVersion.length === 0 || input.helpVersion.length > 128 || containsControlCharacters(input.helpVersion))) {
+        throw new TypeError("Invalid changelog destination");
+      }
+      if (input.helpVersion) query.set("version", input.helpVersion);
+      if (input.helpReleaseId) hash = `#${encodeURIComponent(input.helpReleaseId)}`;
+    }
+    if (input.helpAnchor && input.helpReleaseId || input.helpReleaseId && input.helpReleaseId.length > 2048) {
+      throw new TypeError("Invalid account help anchor");
+    }
+    const path = `/account?${query}${hash}`;
+    if (!parseAccountPath(path)) throw new TypeError("Invalid account help destination");
+    return path;
+  }
+  if (input.helpPage || input.helpQuery || input.helpVersion || input.helpReleaseId || input.helpAnchor) {
+    throw new TypeError("Help parameters require a help destination");
+  }
   if ([input.runId, input.submissionId, input.informationHandoffId, input.commentId, input.anchor, input.memoryVersion].filter(Boolean).length > 1) throw new TypeError("Invalid account destination");
   const query = new URLSearchParams({ view: input.view ?? "current" });
   if (input.view === "notifications") {
@@ -152,6 +239,8 @@ export function accountPath(input: Partial<AccountDestination> = {}): string {
 export function accountRouteKey(path: string): string | null {
   const parsed = parseAccountPath(path);
   if (!parsed) return null;
+  if (parsed.help === "docs") return accountPath({ help: "docs", helpPage: parsed.helpPage });
+  if (parsed.help === "changelog") return accountPath({ help: "changelog" });
   if (parsed.view === "inbox") return inboxPath({ source: parsed.source, workspaceId: parsed.workspaceId,
     inboxFilter: parsed.inboxFilter, itemId: parsed.itemId, notificationId: parsed.notificationId,
     windowPosition: parsed.windowPosition, issueId: parsed.issueId });

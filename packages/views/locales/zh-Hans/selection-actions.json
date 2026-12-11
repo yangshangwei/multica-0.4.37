@@ -58,6 +58,8 @@
   "host": {
     "resume": "继续未完成的操作",
     "close": "稍后继续",
+    "expand_dialog": "展开弹窗",
+    "restore_dialog": "还原弹窗",
     "discard": "放弃此操作",
     "discard_short": "放弃",
     "finish": "完成",

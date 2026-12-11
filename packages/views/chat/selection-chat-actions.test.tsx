@@ -88,6 +88,11 @@ describe("selection chat action handoff", () => {
     render(<SelectionChatActions operation={h.operation} onClose={h.close} />);
     expect(screen.getByTestId("input")).toBeDisabled(); expect(screen.getByRole("alert")).toHaveTextContent("Result unknown"); expect(h.send).not.toHaveBeenCalled();
   });
+  it("keeps the ask draft closeable without a duplicate discard button", () => {
+    h.operation = { ...operation("ask"), targetId: "agent" };
+    render(<SelectionChatActions operation={h.operation} onClose={h.close} onDiscard={h.discard} />);
+    expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  });
   it("discards a late target lookup after identity changes", async () => {
     h.operation = operation("quote"); h.query.mockImplementation(async () => { h.current = false; return true; });
     render(<SelectionChatActions operation={h.operation} onClose={h.close} />);

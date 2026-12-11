@@ -92,3 +92,19 @@ export function useWorkspacePaths(): WorkspacePaths {
   const slug = useRequiredWorkspaceSlug();
   return paths.workspace(slug);
 }
+
+/** Help content can use a workspace route or the workspace-independent account route. */
+export function useHelpPaths(): Pick<WorkspacePaths, "docs" | "docsPage" | "changelog"> {
+  const slug = useWorkspaceSlug();
+  if (slug) return paths.workspace(slug);
+
+  return {
+    docs: () => paths.account({ help: "docs" }),
+    docsPage: (page, anchor) => paths.account({ help: "docs", helpPage: page, helpAnchor: anchor }),
+    changelog: (selection) => paths.account({
+      help: "changelog",
+      helpVersion: selection?.version,
+      helpReleaseId: selection?.releaseId,
+    }),
+  };
+}

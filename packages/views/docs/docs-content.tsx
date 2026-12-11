@@ -32,7 +32,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { api } from "@multica/core/api";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useHelpPaths } from "@multica/core/paths";
 import { CodeBlock, InlineCode } from "@multica/ui/markdown";
 import { cn } from "@multica/ui/lib/utils";
 import { AppLink, useOptionalNavigation } from "../navigation";
@@ -112,7 +112,7 @@ export function DocsContent({
   body: string;
   className?: string;
 }) {
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
   const navigation = useOptionalNavigation();
 
   const components = useMemo<Components>(() => {

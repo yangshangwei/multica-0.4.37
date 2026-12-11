@@ -62,10 +62,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function page() {
+function page(workspaceSlug: string | null = "acme") {
   return (
     <QueryClientProvider client={client}>
-      <WorkspaceSlugProvider slug="acme">
+      <WorkspaceSlugProvider slug={workspaceSlug}>
         <NavigationProvider value={navigation}>
           <ChangelogPage desktopVersion="0.4.37-desktop" />
         </NavigationProvider>
@@ -110,6 +110,18 @@ describe("ChangelogPage", () => {
     rerender(page());
     await waitFor(() => expect(screen.getByRole("heading", { name: "Official baseline" })).toHaveFocus());
     expect(link).toHaveAttribute("aria-current", "location");
+  });
+
+  it("keeps release links in the account route without workspace context", async () => {
+    navigation = { ...navigation, pathname: "/account" };
+    render(page(null));
+
+    const nav = await screen.findByRole("navigation", { name: en.navigation });
+    fireEvent.click(within(nav).getByRole("link", { name: /v0.4.37/ }));
+
+    expect(navigation.push).toHaveBeenCalledWith(
+      "/account?view=current&help=changelog#upstream%3Amultica-ai%2Fmultica%3Av0.4.37",
+    );
   });
 
   it("leaves history readable when an updater version is absent", async () => {

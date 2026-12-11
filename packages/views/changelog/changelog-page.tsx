@@ -11,7 +11,7 @@ import {
   selectRelease,
   type ChangelogRelease,
 } from "@multica/core/changelog";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useHelpPaths } from "@multica/core/paths";
 import { Badge } from "@multica/ui/components/ui/badge";
 import { Button } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
@@ -28,9 +28,9 @@ const RELEASE_SELECTION_STATE = "changelog-selection";
 export function ChangelogPage({ desktopVersion }: { desktopVersion?: string | null }) {
   const { t } = useT("changelog");
   const locale = useLocale();
-  const paths = useWorkspacePaths();
+  const paths = useHelpPaths();
   const navigation = useNavigation();
-  const active = navigation.pathname.replace(/\/$/, "") === paths.changelog();
+  const active = navigation.pathname.replace(/\/$/, "") === paths.changelog().split("?")[0];
   const foreground = useAppForeground();
   const query = useQuery(changelogOptions(active));
   const { refetch } = query;

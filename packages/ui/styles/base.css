@@ -53,6 +53,20 @@
     translate: none !important;
     transform: none !important;
   }
+
+  /* The selected-text ask composer benefits from more room, but does not need
+   * to occupy the whole viewport. Keep its expanded frame centered and give
+   * the editor the remaining height inside it. */
+  [data-popup-size][data-popup-size-variant="comfortable"][data-maximized="true"] {
+    inset: 0 !important;
+    margin: auto !important;
+    width: min(calc(100dvw - 2rem), 56rem) !important;
+    max-width: min(calc(100dvw - 2rem), 56rem) !important;
+    height: min(76dvh, 42rem) !important;
+    max-height: min(76dvh, 42rem) !important;
+    translate: none !important;
+    transform: none !important;
+  }
 }
 
 /* Reserve space only for built-in controls. Custom headers arrange their own
