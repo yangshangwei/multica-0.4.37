@@ -10,6 +10,7 @@ import { copyText } from "@multica/ui/lib/clipboard";
 import { Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { RichContent } from "../rich-content";
+import { CollaborationDescriptionSelectionSource } from "../selection-actions";
 import { StatusIcon } from "../issues/components/status-icon";
 import { useT } from "../i18n";
 import { useCollaborationLabels } from "./labels";
@@ -183,7 +184,11 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
     });
   }
   const requirements = <section key="requirements" id="description" tabIndex={-1} className="min-w-0 space-y-3"><h3 className="text-title-sm font-semibold">{t(($) => $.detail.description)}</h3>
-      <div className="max-w-[75ch]"><RichContent resourcePolicy="restricted" content={issue.description} /></div>
+      <div className="max-w-[75ch]">
+        <CollaborationDescriptionSelectionSource issueId={issue.id} issueTitle={issue.title}>
+          <RichContent resourcePolicy="restricted" content={issue.description} />
+        </CollaborationDescriptionSelectionSource>
+      </div>
       <Button variant="link" size="sm" className="h-auto max-w-full whitespace-normal px-0 py-1 text-caption text-muted-foreground underline-offset-4 pointer-coarse:min-h-11" onClick={(event) => auxiliary.current?.open("files", event.currentTarget)}>{t(($) => $.detail.referenceFiles)}</Button>
     </section>;
   return <div ref={root} className="@container/collaboration-detail mx-auto w-full min-w-0 max-w-4xl space-y-8">

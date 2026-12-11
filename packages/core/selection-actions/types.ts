@@ -12,11 +12,14 @@ export interface SelectionExcerpt {
   source:
     | { kind: "issue_description"; issueId: string }
     | { kind: "issue_comment"; issueId: string; commentId: string }
-    | { kind: "chat_reply"; sessionId: string; messageId: string };
+    | { kind: "chat_reply"; sessionId: string; messageId: string }
+    | { kind: "collaboration_description"; issueId: string }
+    | { kind: "collaboration_comment"; issueId: string; commentId: string }
+    | { kind: "collaboration_delivery"; issueId: string; submissionId: string };
   label: string;
   locatorPath?: string;
   capturedAt: string;
-  visibility: "workspace" | "private_chat";
+  visibility: "workspace" | "private_chat" | "collaboration";
 }
 export type SelectionExecution = "none" | "unconfirmed" | "accepted" | "queued" | "running" | "blocked";
 export interface SelectionOperation {

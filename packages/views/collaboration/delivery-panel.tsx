@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@multica/ui
 import { useLocale, useT } from "../i18n";
 import { AppLink } from "../navigation";
 import { RichContent } from "../rich-content";
+import { CollaborationDeliverySelectionSource } from "../selection-actions";
 import { CollaborationAttachmentList } from "./attachment-panel";
 import { CollaborationQueryState } from "./query-state";
 import { KnowledgeAutomationStatus } from "./knowledge-automation-status";
@@ -96,7 +97,7 @@ export function CollaborationDeliveryPanel({ scope, issue, submissionId, navigat
         <h3 className="text-title-sm font-semibold">{title}</h3>
         {issue.delivery?.current && (stage === "pending_acceptance" || stage === "waiting_information" || stage === "legacy_review") && <span className="max-w-full rounded-md bg-muted px-2 py-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">{t(($) => $.delivery.stages[stage])}</span>}
       </div>
-      {submission ? <CollaborationSubmissionRecord scope={scope} issueId={issue.id} submission={submission} primary />
+      {submission ? <CollaborationSubmissionRecord scope={scope} issueId={issue.id} issueTitle={issue.title} submission={submission} primary />
         : <p className="text-body text-muted-foreground">{issue.delivery === undefined ? t(($) => $.delivery.unavailable) : t(($) => $.delivery.empty)}</p>}
       {issue.status_category === "done" && submission?.decision === null && <p className="text-body text-muted-foreground">{t(($) => $.delivery.noAcceptanceRecorded)}</p>}
     </div>
@@ -126,7 +127,7 @@ export function CollaborationDeliveryPanel({ scope, issue, submissionId, navigat
                 <span className="text-muted-foreground">{decisionKind ? t(($) => $.delivery.decisions[decisionKind]) : t(($) => $.delivery.noDecision)}</span>
               </span>
             </CollapsibleTrigger>
-            <CollapsibleContent className="min-w-0 px-3 pb-4 pt-3"><CollaborationSubmissionRecord scope={scope} issueId={issue.id} submission={item} /></CollapsibleContent>
+            <CollapsibleContent className="min-w-0 px-3 pb-4 pt-3"><CollaborationSubmissionRecord scope={scope} issueId={issue.id} issueTitle={issue.title} submission={item} /></CollapsibleContent>
           </Collapsible>
         </li>; })}</ol>
         {historyHasNextPage && <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={historyFetching} onClick={() => void history.fetchNextPage()}>{t(($) => $.page.more)}</Button>}
@@ -139,7 +140,7 @@ export function CollaborationDeliveryPanel({ scope, issue, submissionId, navigat
 }
 
 /** Render only the exact immutable submission projected by the Server. */
-export function CollaborationSubmissionRecord({ scope, issueId, submission, primary = false }: { scope: CollaborationScope; issueId: string; submission: CollaborationSubmission; primary?: boolean }) {
+export function CollaborationSubmissionRecord({ scope, issueId, issueTitle, submission, primary = false }: { scope: CollaborationScope; issueId: string; issueTitle?: string; submission: CollaborationSubmission; primary?: boolean }) {
   const { t } = useT("collaboration");
   const locale = useLocale();
   const decision = submission.decision;
@@ -150,10 +151,18 @@ export function CollaborationSubmissionRecord({ scope, issueId, submission, prim
     </dl>
     {submission.evidence_state !== "available" && <p className="text-body text-muted-foreground">{t(($) => $.delivery.legacy)}</p>}
     <div className="min-w-0 max-w-[75ch] space-y-2"><h4 className={primary ? "text-caption font-medium text-muted-foreground" : "text-body font-medium"}>{t(($) => $.delivery.result)}</h4>
-      {submission.result !== null ? <RichContent content={submission.result} resourcePolicy="restricted" /> : <p className="text-body text-muted-foreground">{t(($) => $.delivery.resultUnavailable)}</p>}
+      {submission.result !== null ? (
+        <CollaborationDeliverySelectionSource issueId={issueId} issueTitle={issueTitle} submissionId={submission.id}>
+          <RichContent content={submission.result} resourcePolicy="restricted" />
+        </CollaborationDeliverySelectionSource>
+      ) : <p className="text-body text-muted-foreground">{t(($) => $.delivery.resultUnavailable)}</p>}
     </div>
     {submission.basis !== "" && <div className="min-w-0 max-w-[75ch] space-y-2"><h4 className="text-body font-medium">{primary ? t(($) => $.delivery.judgmentBasis) : t(($) => $.delivery.basis)}</h4>
-      {submission.basis !== null ? <RichContent content={submission.basis} resourcePolicy="restricted" /> : <p className="text-body text-muted-foreground">{t(($) => $.delivery.basisUnavailable)}</p>}
+      {submission.basis !== null ? (
+        <CollaborationDeliverySelectionSource issueId={issueId} issueTitle={issueTitle} submissionId={submission.id}>
+          <RichContent content={submission.basis} resourcePolicy="restricted" />
+        </CollaborationDeliverySelectionSource>
+      ) : <p className="text-body text-muted-foreground">{t(($) => $.delivery.basisUnavailable)}</p>}
     </div>}
     <SubmissionFiles scope={scope} issueId={issueId} attachmentIds={submission.attachment_ids} />
     {submission.source_comment_id && <AppLink href={accountPath({ view: "participating", issueId, commentId: submission.source_comment_id })} className="inline-flex min-h-9 items-center text-caption text-muted-foreground underline underline-offset-4 pointer-coarse:min-h-11">{t(($) => $.delivery.sourceComment)}</AppLink>}
@@ -163,7 +172,11 @@ export function CollaborationSubmissionRecord({ scope, issueId, submission, prim
         <div><dt>{t(($) => $.delivery.decidedBy)}</dt><dd>{decision.actor?.name ?? t(($) => $.detail.unknownAuthor)}</dd></div>
         <div><dt>{t(($) => $.delivery.decisionAt)}</dt><dd><time dateTime={decision.created_at}>{new Date(decision.created_at).toLocaleString(locale)}</time></dd></div>
       </dl>
-      {decision.reason !== null && <RichContent content={decision.reason} resourcePolicy="restricted" />}
+      {decision.reason !== null && (
+        <CollaborationDeliverySelectionSource issueId={issueId} issueTitle={issueTitle} submissionId={submission.id}>
+          <RichContent content={decision.reason} resourcePolicy="restricted" />
+        </CollaborationDeliverySelectionSource>
+      )}
       {decision.target_user_id && <details className="text-caption text-muted-foreground"><summary className="cursor-pointer py-1 pointer-coarse:min-h-11">{t(($) => $.delivery.revisionRecipient)}</summary><p className="py-2 [overflow-wrap:anywhere]">{decision.target_user_id}</p></details>}
     </div>}
   </div>;

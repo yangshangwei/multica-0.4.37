@@ -1,16 +1,25 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CollaborationComment } from "@multica/core/collaboration";
 import type { ChatMessage, TimelineEntry } from "@multica/core/types";
 import { renderWithI18n } from "../test/i18n";
-import { ChatReplySelectionSource, CommentSelectionSource } from "./source-adapters";
+import {
+  ChatReplySelectionSource,
+  CollaborationCommentSelectionSource,
+  CollaborationDeliverySelectionSource,
+  CollaborationDescriptionSelectionSource,
+  CommentSelectionSource,
+} from "./source-adapters";
 
 const mocks = vi.hoisted(() => ({
   scope: { server: "server", viewerId: "viewer", workspaceId: "workspace", generation: 1 },
+  workspaceScope: { id: "workspace", slug: "team" } as { id: string; slug: string } | null,
   begin: vi.fn(),
 }));
 vi.mock("@multica/core/paths", async (original) => ({
   ...await original<typeof import("@multica/core/paths")>(),
   useCurrentWorkspace: () => ({ id: "workspace", slug: "team" }),
+  useWorkspaceScope: () => mocks.workspaceScope,
 }));
 vi.mock("@multica/core/selection-actions", () => ({
   captureSelectionScope: () => mocks.scope,
@@ -28,6 +37,7 @@ function select(element: HTMLElement) {
   fireEvent.pointerUp(element);
 }
 beforeEach(() => {
+  mocks.workspaceScope = { id: "workspace", slug: "team" };
   mocks.begin.mockReset().mockReturnValue({ id: "operation" });
   Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect(20, 20, 80, 20) });
 });
@@ -58,6 +68,74 @@ describe("selection source adapters", () => {
     await waitFor(() => expect(mocks.begin).toHaveBeenCalledWith("create_issue", expect.objectContaining({
       text: "reply text", visibility: "private_chat", locatorPath: "/team/chat?session=session",
       source: { kind: "chat_reply", sessionId: "session", messageId: "message" },
+    }), mocks.scope));
+  });
+  it("captures collaboration description, comment, and delivery with account locators only when a workspace scope is bound", async () => {
+    const issueId = "00000000-0000-4000-8000-000000000001";
+    const commentId = "00000000-0000-4000-8000-000000000002";
+    const submissionId = "00000000-0000-4000-8000-000000000003";
+    const collabComment = { id: commentId, deleted_at: null } as unknown as CollaborationComment;
+
+    mocks.workspaceScope = null;
+    const noWs = renderWithI18n(
+      <CollaborationDescriptionSelectionSource issueId={issueId} issueTitle="Collab task">
+        <p>collab description</p>
+      </CollaborationDescriptionSelectionSource>,
+    );
+    select(screen.getByText("collab description"));
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    noWs.unmount();
+
+    mocks.workspaceScope = { id: "workspace", slug: "team" };
+    const descView = renderWithI18n(
+      <CollaborationDescriptionSelectionSource issueId={issueId} issueTitle="Collab task">
+        <p>collab description</p>
+      </CollaborationDescriptionSelectionSource>,
+    );
+    select(screen.getByText("collab description"));
+    fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+    await waitFor(() => expect(mocks.begin).toHaveBeenCalledWith("ask", expect.objectContaining({
+      text: "collab description",
+      visibility: "collaboration",
+      locatorPath: `/account?view=participating&issue=${issueId}#description`,
+      source: { kind: "collaboration_description", issueId },
+    }), mocks.scope));
+    descView.unmount();
+
+    const commentView = renderWithI18n(
+      <CollaborationCommentSelectionSource issueId={issueId} issueTitle="Collab task" comment={collabComment}>
+        <p>collab comment</p>
+      </CollaborationCommentSelectionSource>,
+    );
+    select(screen.getByText("collab comment"));
+    fireEvent.click(screen.getByRole("button", { name: "Quote in chat" }));
+    await waitFor(() => expect(mocks.begin).toHaveBeenCalledWith("quote", expect.objectContaining({
+      text: "collab comment",
+      visibility: "collaboration",
+      locatorPath: `/account?view=participating&issue=${issueId}#comment-${commentId}`,
+      source: { kind: "collaboration_comment", issueId, commentId },
+    }), mocks.scope));
+    commentView.rerender(
+      <CollaborationCommentSelectionSource issueId={issueId} issueTitle="Collab task" comment={{ ...collabComment, deleted_at: "2026-12-10T00:00:00Z" }}>
+        <p>collab comment</p>
+      </CollaborationCommentSelectionSource>,
+    );
+    select(screen.getByText("collab comment"));
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    commentView.unmount();
+
+    renderWithI18n(
+      <CollaborationDeliverySelectionSource issueId={issueId} issueTitle="Collab task" submissionId={submissionId}>
+        <p>delivery result</p>
+      </CollaborationDeliverySelectionSource>,
+    );
+    select(screen.getByText("delivery result"));
+    fireEvent.click(screen.getByRole("button", { name: "Create issue" }));
+    await waitFor(() => expect(mocks.begin).toHaveBeenCalledWith("create_issue", expect.objectContaining({
+      text: "delivery result",
+      visibility: "collaboration",
+      locatorPath: `/account?view=participating&issue=${issueId}#delivery-${submissionId}`,
+      source: { kind: "collaboration_delivery", issueId, submissionId },
     }), mocks.scope));
   });
 });

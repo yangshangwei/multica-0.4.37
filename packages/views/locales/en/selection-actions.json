@@ -10,12 +10,16 @@
   "source": {
     "description": "Issue description",
     "comment": "Task comment",
-    "reply": "Agent reply"
+    "reply": "Agent reply",
+    "collaboration_description": "Collaboration description",
+    "collaboration_comment": "Collaboration comment",
+    "collaboration_delivery": "Collaboration delivery"
   },
   "preview": {
     "reference": "Selected text",
     "source": "Source",
-    "private_notice": "This excerpt comes from a private chat. Only the material shown here will be shared with readers of the target issue. The source link does not grant access to the private chat."
+    "private_notice": "This excerpt comes from a private chat. Only the material shown here will be shared with readers of the target issue. The source link does not grant access to the private chat.",
+    "collaboration_notice": "This excerpt comes from a collaboration issue. Only the material shown here will be shared with readers of the target issue. The source link is only accessible to participants of the collaboration issue."
   },
   "errors": {
     "stale": "The source or account changed. Select the text again.",
@@ -64,7 +68,9 @@
     "storage_error": "Not saved on this device yet. Keep this page open.",
     "keep_record": "Keep record and continue",
     "unresolved": "Review unconfirmed result ({{count}})",
-    "retained": "The draft and submission record are retained. Nothing will be submitted again."
+    "retained": "The draft and submission record are retained. Nothing will be submitted again.",
+    "target_workspace": "Target workspace",
+    "switch_workspace_hint": "Switching workspace discards the current unsaved draft"
   },
   "chat": {
     "choose_session": "Choose conversation",

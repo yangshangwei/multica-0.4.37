@@ -1,10 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { paths, useCurrentWorkspace } from "@multica/core/paths";
+import type { CollaborationComment } from "@multica/core/collaboration";
+import { accountPath, paths, useCurrentWorkspace, useWorkspaceScope } from "@multica/core/paths";
 import type { ChatMessage, TimelineEntry } from "@multica/core/types";
 import { useT } from "../i18n";
 import { SelectionSource } from "./selection-source";
+
+function safeAccountLocator(input: Parameters<typeof accountPath>[0]): string | undefined {
+  try {
+    return accountPath(input);
+  } catch {
+    return undefined;
+  }
+}
 
 export function IssueDescriptionSelectionSource({ issueId, issueIdentifier, canCapture, children }: {
   issueId: string;
@@ -44,5 +53,57 @@ export function ChatReplySelectionSource({ message, sessionTitle, children }: { 
     label: sessionTitle ? `${t(($) => $.source.reply)} · ${sessionTitle}` : t(($) => $.source.reply),
     locatorPath: paths.workspace(workspace.slug).chatSession(message.chat_session_id),
     visibility: "private_chat",
+  } : null}>{children}</SelectionSource>;
+}
+
+export function CollaborationDescriptionSelectionSource({ issueId, issueTitle, children }: {
+  issueId: string;
+  issueTitle?: string;
+  children: ReactNode;
+}) {
+  const workspace = useWorkspaceScope();
+  const { t } = useT("selection-actions");
+  const baseLabel = t(($) => $.source.collaboration_description);
+  return <SelectionSource workspaceId={workspace?.id ?? null} source={workspace ? {
+    source: { kind: "collaboration_description", issueId },
+    label: issueTitle ? `${baseLabel} · ${issueTitle}` : baseLabel,
+    locatorPath: safeAccountLocator({ view: "participating", issueId, anchor: "description" }),
+    visibility: "collaboration",
+  } : null}>{children}</SelectionSource>;
+}
+
+export function CollaborationCommentSelectionSource({ issueId, issueTitle, comment, omitted = false, children }: {
+  issueId: string;
+  issueTitle?: string;
+  comment: CollaborationComment;
+  omitted?: boolean;
+  children: ReactNode;
+}) {
+  const workspace = useWorkspaceScope();
+  const { t } = useT("selection-actions");
+  const eligible = comment.deleted_at === null && !omitted;
+  const baseLabel = t(($) => $.source.collaboration_comment);
+  return <SelectionSource workspaceId={workspace?.id ?? null} source={workspace && eligible ? {
+    source: { kind: "collaboration_comment", issueId, commentId: comment.id },
+    label: issueTitle ? `${baseLabel} · ${issueTitle}` : baseLabel,
+    locatorPath: safeAccountLocator({ view: "participating", issueId, commentId: comment.id }),
+    visibility: "collaboration",
+  } : null}>{children}</SelectionSource>;
+}
+
+export function CollaborationDeliverySelectionSource({ issueId, issueTitle, submissionId, children }: {
+  issueId: string;
+  issueTitle?: string;
+  submissionId: string;
+  children: ReactNode;
+}) {
+  const workspace = useWorkspaceScope();
+  const { t } = useT("selection-actions");
+  const baseLabel = t(($) => $.source.collaboration_delivery);
+  return <SelectionSource workspaceId={workspace?.id ?? null} source={workspace ? {
+    source: { kind: "collaboration_delivery", issueId, submissionId },
+    label: issueTitle ? `${baseLabel} · ${issueTitle}` : baseLabel,
+    locatorPath: safeAccountLocator({ view: "participating", issueId, submissionId }),
+    visibility: "collaboration",
   } : null}>{children}</SelectionSource>;
 }

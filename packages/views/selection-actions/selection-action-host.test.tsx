@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PopupVisibilityProvider } from "@multica/ui/components/ui/popup-visibility";
 import type { SelectionOperation } from "@multica/core/selection-actions";
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   unresolvedOperations: [] as SelectionOperation[],
   access: { isPending: false, isError: false, data: true as boolean | undefined, isFetching: false, refetch: vi.fn() },
   unbindHost: vi.fn(), bindHost: vi.fn(),
-  hydrate: vi.fn(), activate: vi.fn(), discard: vi.fn(), clearTaskDraft: vi.fn(), clearChatDraft: vi.fn(), detachUnknown: vi.fn(), restoreUnknown: vi.fn(),
+  hydrate: vi.fn(), begin: vi.fn(), activate: vi.fn(), discard: vi.fn(), clearTaskDraft: vi.fn(), clearChatDraft: vi.fn(), detachUnknown: vi.fn(), restoreUnknown: vi.fn(),
 }));
 vi.mock("@multica/core/chat/selection-draft", () => ({ discardSelectionChatDraft: mocks.clearChatDraft }));
 vi.mock("@multica/core/issues/stores/selection-draft-store", () => ({ clearSelectionIssueDraft: mocks.clearTaskDraft }));
@@ -31,7 +31,7 @@ vi.mock("@multica/core/selection-actions", () => ({
   selectionSourceAccessOptions: () => ({}),
   useSelectionActionStore: Object.assign((select: (value: unknown) => unknown) => select({
     operation: mocks.operation, operations: mocks.operations.length ? mocks.operations : mocks.operation ? [mocks.operation] : [], unresolvedOperations: mocks.unresolvedOperations, generation: 1, presentationRevision: mocks.presentationRevision, persistenceError: false,
-  }), { getState: () => ({ operation: mocks.operation, operations: mocks.operations.length ? mocks.operations : mocks.operation ? [mocks.operation] : [], hydrate: mocks.hydrate, activate: mocks.activate, discard: mocks.discard, detachUnknown: mocks.detachUnknown, restoreUnknown: mocks.restoreUnknown }) }),
+  }), { getState: () => ({ operation: mocks.operation, operations: mocks.operations.length ? mocks.operations : mocks.operation ? [mocks.operation] : [], hydrate: mocks.hydrate, begin: mocks.begin, activate: mocks.activate, discard: mocks.discard, detachUnknown: mocks.detachUnknown, restoreUnknown: mocks.restoreUnknown }) }),
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => mocks.access }));
 vi.mock("../chat/selection-chat-actions", () => ({ SelectionChatActions: ({ operation, onClose }: { operation: SelectionOperation; onClose: () => void }) =>
@@ -46,7 +46,7 @@ beforeEach(() => {
   mocks.current = true; mocks.viewer = "viewer"; mocks.presentationRevision = 1;
   mocks.workspace = { id: "workspace", slug: "space" }; mocks.explicitScope = null; mocks.currentSlug = "space";
   mocks.bindHost.mockReset(); mocks.unbindHost.mockReset();
-  mocks.hydrate.mockReset(); mocks.activate.mockReset(); mocks.discard.mockReset();
+  mocks.hydrate.mockReset(); mocks.begin.mockReset(); mocks.activate.mockReset(); mocks.discard.mockReset();
   mocks.clearTaskDraft.mockReset(); mocks.clearChatDraft.mockReset();
   mocks.detachUnknown.mockReset(); mocks.restoreUnknown.mockReset(); mocks.operations = []; mocks.unresolvedOperations = [];
   mocks.access = { isPending: false, isError: false, data: true, isFetching: false, refetch: vi.fn() };
@@ -208,5 +208,46 @@ describe("selection workspace host", () => {
     view.rerender(<PopupVisibilityProvider visible={false}><SelectionActionHost /></PopupVisibilityProvider>);
     expect(mocks.unbindHost).toHaveBeenCalledOnce();
     expect(screen.queryByText("private source snapshot")).not.toBeInTheDocument();
+  });
+  it("switches target workspace in draft state by discarding the old draft and re-beginning in the new workspace", async () => {
+    mocks.hydrate.mockResolvedValue(true);
+    const onSelectWorkspace = vi.fn();
+    const workspaces = [
+      { id: "workspace", name: "Space One", slug: "space" },
+      { id: "workspace-2", name: "Space Two", slug: "space-2" },
+    ];
+    const view = renderWithI18n(
+      <SelectionActionHost workspaceSwitcher={{ workspaces, currentWorkspaceId: "workspace", onSelectWorkspace }} />,
+    );
+    const switcher = screen.getByRole("combobox", { name: "Target workspace" });
+    expect(switcher).toHaveValue("workspace");
+
+    fireEvent.change(switcher, { target: { value: "workspace-2" } });
+    expect(mocks.clearTaskDraft).toHaveBeenCalledWith(mocks.operation!.scope, "operation");
+    expect(mocks.discard).toHaveBeenCalledWith("operation", mocks.operation!.scope);
+    expect(onSelectWorkspace).toHaveBeenCalledWith("workspace-2");
+
+    mocks.workspace = { id: "workspace-2", slug: "space-2" };
+    mocks.currentSlug = "space-2";
+    view.rerender(
+      <SelectionActionHost workspaceSwitcher={{ workspaces, currentWorkspaceId: "workspace-2", onSelectWorkspace }} />,
+    );
+    await waitFor(() => expect(mocks.begin).toHaveBeenCalledWith(
+      "create_issue",
+      mocks.operation!.excerpt,
+      expect.objectContaining({ workspaceId: "workspace-2" }),
+    ));
+  });
+  it("renders target workspace as read-only when the operation is no longer a draft", () => {
+    mocks.operation = { ...mocks.operation!, status: "saved", issueId: "created" };
+    const workspaces = [
+      { id: "workspace", name: "Space One", slug: "space" },
+      { id: "workspace-2", name: "Space Two", slug: "space-2" },
+    ];
+    renderWithI18n(
+      <SelectionActionHost workspaceSwitcher={{ workspaces, currentWorkspaceId: "workspace", onSelectWorkspace: vi.fn() }} />,
+    );
+    expect(screen.queryByRole("combobox", { name: "Target workspace" })).not.toBeInTheDocument();
+    expect(screen.getByText("Space One")).toBeInTheDocument();
   });
 });

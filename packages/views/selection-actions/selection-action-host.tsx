@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronUp, Layers, ListPlus, MessageCircleQuestion, MessageSquareQuote, PlusCircle, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers, ListPlus, MessageCircleQuestion, MessageSquareQuote, PlusCircle, X } from "lucide-react";
 import { useAuthStore } from "@multica/core/auth";
 import { discardSelectionChatDraft } from "@multica/core/chat/selection-draft";
 import { clearSelectionIssueDraft } from "@multica/core/issues/stores/selection-draft-store";
@@ -10,8 +10,9 @@ import { useCurrentWorkspace, useWorkspaceScope } from "@multica/core/paths";
 import { getCurrentSlug, subscribeToCurrentSlug } from "@multica/core/platform";
 import {
   bindSelectionHostWorkspace, captureSelectionScope, isSelectionScopeCurrent, selectionSourceAccessOptions,
-  useSelectionActionStore, type SelectionOperation,
+  useSelectionActionStore, type SelectionAction, type SelectionExcerpt, type SelectionOperation,
 } from "@multica/core/selection-actions";
+import type { Workspace } from "@multica/core/types";
 import { Button } from "@multica/ui/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@multica/ui/components/ui/dialog";
 import { usePopupVisibility } from "@multica/ui/components/ui/popup-visibility";
@@ -20,8 +21,14 @@ import { SelectionChatActions } from "../chat/selection-chat-actions";
 import { SelectionTaskActions } from "./selection-task-actions";
 import { SelectionOperationRecovery } from "./selection-operation-recovery";
 
+export interface SelectionWorkspaceSwitcher {
+  workspaces: Pick<Workspace, "id" | "name" | "slug">[];
+  currentWorkspaceId: string;
+  onSelectWorkspace: (workspaceId: string) => void;
+}
+
 /** Mounted once in the active workspace shell, outside retained Desktop tabs. */
-export function SelectionActionHost() {
+export function SelectionActionHost({ workspaceSwitcher }: { workspaceSwitcher?: SelectionWorkspaceSwitcher } = {}) {
   const workspace = useCurrentWorkspace();
   const explicitScope = useWorkspaceScope();
   const visible = usePopupVisibility();
@@ -37,6 +44,7 @@ export function SelectionActionHost() {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
+  const pendingSwitchRef = useRef<{ action: SelectionAction; excerpt: SelectionExcerpt; targetWorkspaceId: string } | null>(null);
   const { t } = useT("selection-actions");
 
   const explicitWorkspaceId = explicitScope && workspace && explicitScope.id === workspace.id && visible ? workspace.id : null;
@@ -50,7 +58,18 @@ export function SelectionActionHost() {
   useEffect(() => {
     if (!workspace || authStatus !== "authenticated" || !readyForScope) return;
     const scope = captureSelectionScope(workspace.id, viewerId);
-    if (scope) void useSelectionActionStore.getState().hydrate(scope);
+    if (!scope) return;
+    let cancelled = false;
+    void Promise.resolve(useSelectionActionStore.getState().hydrate(scope)).then((ready) => {
+      if (cancelled || !ready) return;
+      const pendingSwitch = pendingSwitchRef.current;
+      if (!pendingSwitch || pendingSwitch.targetWorkspaceId !== workspace.id) return;
+      pendingSwitchRef.current = null;
+      if (!isSelectionScopeCurrent(scope)) return;
+      useSelectionActionStore.getState().begin(pendingSwitch.action, pendingSwitch.excerpt, scope);
+      setDismissed(null);
+    });
+    return () => { cancelled = true; };
   }, [workspace, viewerId, authStatus, readyForScope, generation]);
 
   const rawScope = workspace && authStatus === "authenticated" && readyForScope
@@ -243,10 +262,38 @@ export function SelectionActionHost() {
 
   const onDiscard = canDiscardOperation(activeOperation) ? () => discardOperation(activeOperation) : undefined;
 
-  return <SelectionActionDestination key={presentation!} operation={activeOperation} onClose={close} onDiscard={onDiscard} />;
+  const handleSwitchWorkspace = workspaceSwitcher && activeOperation.status === "draft"
+    ? (nextWorkspaceId: string) => {
+        if (!nextWorkspaceId || nextWorkspaceId === workspaceSwitcher.currentWorkspaceId) return;
+        if (!workspaceSwitcher.workspaces.some((item) => item.id === nextWorkspaceId)) return;
+        if (activeOperation.status !== "draft" || !isSelectionScopeCurrent(activeOperation.scope)) return;
+        pendingSwitchRef.current = {
+          action: activeOperation.action,
+          excerpt: activeOperation.excerpt,
+          targetWorkspaceId: nextWorkspaceId,
+        };
+        discardOperation(activeOperation);
+        workspaceSwitcher.onSelectWorkspace(nextWorkspaceId);
+      }
+    : undefined;
+
+  return <SelectionActionDestination
+    key={presentation!}
+    operation={activeOperation}
+    onClose={close}
+    onDiscard={onDiscard}
+    workspaceSwitcher={workspaceSwitcher}
+    onSwitchWorkspace={handleSwitchWorkspace}
+  />;
 }
 
-function SelectionActionDestination({ operation, onClose, onDiscard }: { operation: SelectionOperation; onClose: () => void; onDiscard?: () => void }) {
+function SelectionActionDestination({ operation, onClose, onDiscard, workspaceSwitcher, onSwitchWorkspace }: {
+  operation: SelectionOperation;
+  onClose: () => void;
+  onDiscard?: () => void;
+  workspaceSwitcher?: SelectionWorkspaceSwitcher;
+  onSwitchWorkspace?: (workspaceId: string) => void;
+}) {
   const { t } = useT("selection-actions");
   const access = useQuery(selectionSourceAccessOptions(operation));
   const persistenceError = useSelectionActionStore((state) => state.persistenceError);
@@ -268,7 +315,42 @@ function SelectionActionDestination({ operation, onClose, onDiscard }: { operati
     </Dialog>;
   }
   const sourceBlocked = access.isError;
+  const currentWorkspace = workspaceSwitcher?.workspaces.find((item) => item.id === workspaceSwitcher.currentWorkspaceId);
+  const canSwitchWorkspace = Boolean(
+    workspaceSwitcher &&
+    workspaceSwitcher.workspaces.length > 1 &&
+    operation.status === "draft" &&
+    onSwitchWorkspace,
+  );
+  const workspaceControl = workspaceSwitcher && workspaceSwitcher.workspaces.length > 0 ? (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border bg-muted/30 px-3 py-2 text-caption">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="shrink-0 text-muted-foreground">{t(($) => $.host.target_workspace)}</span>
+        {canSwitchWorkspace ? (
+          <div className="relative min-w-0">
+            <select
+              aria-label={t(($) => $.host.target_workspace)}
+              value={workspaceSwitcher.currentWorkspaceId}
+              onChange={(event) => onSwitchWorkspace?.(event.target.value)}
+              className="h-7 max-w-52 appearance-none truncate rounded-md border border-border bg-background pl-2.5 pr-7 text-caption font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {workspaceSwitcher.workspaces.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          </div>
+        ) : (
+          <span className="truncate font-medium text-foreground">{currentWorkspace?.name ?? ""}</span>
+        )}
+      </div>
+      {canSwitchWorkspace && (
+        <span className="text-caption text-muted-foreground">{t(($) => $.host.switch_workspace_hint)}</span>
+      )}
+    </div>
+  ) : null;
   const sourceFeedback = <>
+    {workspaceControl}
     {sourceBlocked && <div role="alert" className="space-y-2 text-body">
     <p>{t(($) => $.host.unavailable)}</p>
     <Button variant="outline" disabled={access.isFetching} onClick={() => void access.refetch()}>{t(($) => $.host.retry)}</Button>

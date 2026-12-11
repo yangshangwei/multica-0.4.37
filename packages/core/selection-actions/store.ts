@@ -12,11 +12,14 @@ type Identity = Omit<SelectionScope, "generation">;
 const text = z.string();
 const excerptSchema = z.object({
   version: z.literal(1), text, label: text, capturedAt: text, locatorPath: text.optional(),
-  visibility: z.enum(["workspace", "private_chat"]),
+  visibility: z.enum(["workspace", "private_chat", "collaboration"]),
   source: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("issue_description"), issueId: text }),
     z.object({ kind: z.literal("issue_comment"), issueId: text, commentId: text }),
     z.object({ kind: z.literal("chat_reply"), sessionId: text, messageId: text }),
+    z.object({ kind: z.literal("collaboration_description"), issueId: text }),
+    z.object({ kind: z.literal("collaboration_comment"), issueId: text, commentId: text }),
+    z.object({ kind: z.literal("collaboration_delivery"), issueId: text, submissionId: text }),
   ]),
 });
 const intentSchema = z.enum(["create_only", "create_and_start"]);

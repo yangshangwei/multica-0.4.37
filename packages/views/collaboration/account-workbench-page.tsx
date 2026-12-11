@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { useCollaborationLabels } from "./labels";
 import { CollaborationQueryState } from "./query-state";
 import { CollaborationDetail } from "./collaboration-detail";
+import { CollaborationSelectionHost } from "./collaboration-selection-host";
 import { CollaborationNotifications } from "./notifications";
 import { CollaborationNotificationsPage } from "./notifications-page";
 import { UnifiedInboxPage } from "../inbox/unified-inbox-page";
@@ -45,7 +46,7 @@ function CollaborationWorkbenchPage({ destination, administrationHref, navigatio
   const { t } = useT("collaboration");
   const scope = useCollaborationScope();
   useCollaborationRealtime(scope, destination.issueId);
-  return <main className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground">
+  return <main className="relative flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground">
     <header className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 md:gap-y-3 md:px-6 md:py-4">
       <div className="flex min-w-0 items-center gap-2"><h1 className="text-title font-semibold">{navigationInSidebar ? destination.view === "current" ? t(($) => $.page.current) : t(($) => $.page.participating) : t(($) => $.page.title)}</h1>
         <PageGuideEntry context={{ id: "collaboration", variant: destination.view }} />
@@ -64,7 +65,9 @@ function CollaborationWorkbenchPage({ destination, administrationHref, navigatio
       </div>
       <p className="w-full text-caption text-muted-foreground">{t(($) => $.beta.description)}</p>
     </header>
-    <WorkbenchBody key={`${scope.apiScope}:${scope.userId}:${accountRouteKey(accountPath(destination))}`} scope={scope} destination={destination} />
+    <CollaborationSelectionHost scope={scope} issueId={destination.issueId}>
+      <WorkbenchBody key={`${scope.apiScope}:${scope.userId}:${accountRouteKey(accountPath(destination))}`} scope={scope} destination={destination} />
+    </CollaborationSelectionHost>
   </main>;
 }
 

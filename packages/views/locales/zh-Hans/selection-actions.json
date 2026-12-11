@@ -10,12 +10,16 @@
   "source": {
     "description": "任务描述",
     "comment": "任务评论",
-    "reply": "智能体回复"
+    "reply": "智能体回复",
+    "collaboration_description": "协作任务描述",
+    "collaboration_comment": "协作任务评论",
+    "collaboration_delivery": "协作任务交付结果"
   },
   "preview": {
     "reference": "选中文字",
     "source": "来源",
-    "private_notice": "这段内容来自私人对话。仅将此处展示的材料分享给目标任务的读者，来源链接不会授予私人对话的阅读权限。"
+    "private_notice": "这段内容来自私人对话。仅将此处展示的材料分享给目标任务的读者，来源链接不会授予私人对话的阅读权限。",
+    "collaboration_notice": "这段内容来自协作任务。仅将此处展示的材料分享给目标任务的读者，来源链接仅对协作任务参与者可见。"
   },
   "errors": {
     "stale": "来源或账号已变化，请重新选中文字。",
@@ -64,7 +68,9 @@
     "storage_error": "尚未保存到此设备，请保持页面打开。",
     "keep_record": "保留记录，继续其他操作",
     "unresolved": "查看待确认结果（{{count}}）",
-    "retained": "草稿和提交记录已保留，不会自动再次提交。"
+    "retained": "草稿和提交记录已保留，不会自动再次提交。",
+    "target_workspace": "目标工作空间",
+    "switch_workspace_hint": "切换目标工作空间后会清空当前未提交草稿"
   },
   "chat": {
     "choose_session": "选择对话",

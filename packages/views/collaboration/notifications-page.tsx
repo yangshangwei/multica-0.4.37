@@ -50,6 +50,7 @@ import { useLocale, useT, useTimeAgo } from "../i18n";
 import { PAGE_GUTTER, PageHeader } from "../layout/page-header";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { CollaborationDetail } from "./collaboration-detail";
+import { CollaborationSelectionHost } from "./collaboration-selection-host";
 import { recoverFocus } from "./focus";
 import { useCollaborationLabels } from "./labels";
 import { useCollaborationNotificationLabel } from "./notifications";
@@ -280,9 +281,10 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
     </section>
   </>;
 
-  return <section className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground" onClickCapture={(event) => {
+  return <section className="relative flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground" onClickCapture={(event) => {
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.target instanceof Element && event.target.closest("a[href]")) abandonedAnchor.current = true;
   }}>
+    <CollaborationSelectionHost scope={scope} issueId={readableIssueId}>
     {!embedded && <PageHeader>
       <Bell aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2"><h1 className="min-w-0 truncate text-body font-medium">{t(($) => $.notifications.title)}</h1>
@@ -348,6 +350,7 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
         </div>}
       </div>
     )}
+    </CollaborationSelectionHost>
   </section>;
 }
 

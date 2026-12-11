@@ -13,6 +13,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, MoreHorizontal } from "lucide-
 import { useLocale, useT, useTimeAgo } from "../i18n";
 import { AppLink } from "../navigation";
 import { RichContent } from "../rich-content";
+import { CollaborationCommentSelectionSource } from "../selection-actions";
 import { CollaborationCommentHistory } from "./comment-history";
 import { CollaborationCommentAttachments } from "./attachment-panel";
 import { CollaborationReactionButtons, CollaborationResolveButton, useCollaborationDiscussion } from "./discussion-actions";
@@ -277,7 +278,11 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
         {contentStale && <p role="status" className="text-caption">{t(($) => $.recall.revisionChanged)}</p>}
         {!!contentError && <CollaborationQueryState error={contentError} />}
         <Button type="button" variant="outline" className="pointer-coarse:min-h-11" disabled={contentLoading} onClick={onLoadContent}>{contentLoading ? t(($) => $.page.loading) : contentStale ? t(($) => $.recall.refresh) : t(($) => $.recall.loadContent)}</Button>
-      </div> : <RichContent resourcePolicy="restricted" content={comment.content} />}
+      </div> : (
+        <CollaborationCommentSelectionSource issueId={issue.id} issueTitle={issue.title} comment={comment} omitted={omitted}>
+          <RichContent resourcePolicy="restricted" content={comment.content} />
+        </CollaborationCommentSelectionSource>
+      )}
     {comment.deleted_at === null && !omitted && <CollaborationCommentAttachments scope={scope} issueId={issue.id} attachmentIds={comment.attachment_ids} />}
     {!deleted && <div role="group" aria-label={t(($) => $.commentActions.discussion)} className="flex min-w-0 flex-wrap items-center gap-1">
       {canReply && <Button type="button" variant="ghost" size="sm" className="font-normal text-muted-foreground pointer-coarse:min-h-11" disabled={replyDisabled} onClick={() => onReply(comment)}>{t(($) => $.commentActions.reply)}</Button>}

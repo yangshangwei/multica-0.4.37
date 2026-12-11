@@ -10,5 +10,6 @@ export function SelectionExcerptPreview({ excerpt, sharingWithTask = false }: { 
     <p className="truncate text-caption text-muted-foreground" title={excerpt.label}>{t(($) => $.preview.source)}: {excerpt.label}</p>
     <blockquote className="max-h-44 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-body">{excerpt.text}</blockquote>
     {sharingWithTask && excerpt.visibility === "private_chat" && <p className="text-caption text-muted-foreground">{t(($) => $.preview.private_notice)}</p>}
+    {sharingWithTask && excerpt.visibility === "collaboration" && <p className="text-caption text-muted-foreground">{t(($) => $.preview.collaboration_notice)}</p>}
   </section>;
 }

@@ -7,6 +7,7 @@ import type { SelectionOperation } from "./types";
 
 const mocks = vi.hoisted(() => ({
   getIssue: vi.fn(), listComments: vi.fn(), getChatSession: vi.fn(), listChatMessages: vi.fn(),
+  getCollaborationIssue: vi.fn(), getCollaborationComment: vi.fn(), getCollaborationDeliveryHistory: vi.fn(),
   getSessionScope: vi.fn(() => "session"), current: vi.fn(() => true),
 }));
 vi.mock("../api", async (importOriginal) => {
@@ -32,6 +33,21 @@ beforeEach(() => {
   mocks.listComments.mockResolvedValue([{ id: "comment", issue_id: "issue", type: "comment", author_type: "member" }]);
   mocks.getChatSession.mockResolvedValue({ id: "chat", workspace_id: "workspace", creator_id: "viewer" });
   mocks.listChatMessages.mockResolvedValue([{ id: "reply", chat_session_id: "chat", role: "assistant" }]);
+  mocks.getCollaborationIssue.mockResolvedValue({
+    id: "collab-issue",
+    capabilities: { read: true },
+    delivery: { current: null, latest: { id: "sub-latest", issue_id: "collab-issue" }, has_history: true },
+  });
+  mocks.getCollaborationComment.mockResolvedValue({
+    id: "collab-comment",
+    issue_id: "collab-issue",
+    deleted_at: null,
+  });
+  mocks.getCollaborationDeliveryHistory.mockResolvedValue({
+    issue_id: "collab-issue",
+    items: [{ id: "sub-history", issue_id: "collab-issue" }],
+    next_cursor: null,
+  });
 });
 
 describe("selection source restoration authority", () => {
@@ -93,5 +109,72 @@ describe("selection source restoration authority", () => {
     mocks.getIssue.mockRejectedValueOnce(new Error("access denied"));
     await expect(check()).rejects.toThrow("access denied");
     expect(selectionSourceAccessOptions(operation).retry).toBe(false);
+  });
+  it("validates collaboration description, comment, and delivery sources via collaboration APIs", async () => {
+    const descOp: SelectionOperation = {
+      ...operation,
+      excerpt: {
+        ...operation.excerpt,
+        visibility: "collaboration",
+        source: { kind: "collaboration_description", issueId: "collab-issue" },
+      },
+    };
+    expect(await check(descOp)).toBe(true);
+    expect(mocks.getCollaborationIssue).toHaveBeenCalledWith("collab-issue", { signal: expect.any(AbortSignal) });
+
+    mocks.getCollaborationIssue.mockResolvedValueOnce({ id: "collab-issue", capabilities: { read: false } });
+    expect(await check(descOp)).toBe(false);
+
+    const commentOp: SelectionOperation = {
+      ...operation,
+      excerpt: {
+        ...operation.excerpt,
+        visibility: "collaboration",
+        source: { kind: "collaboration_comment", issueId: "collab-issue", commentId: "collab-comment" },
+      },
+    };
+    expect(await check(commentOp)).toBe(true);
+    mocks.getCollaborationComment.mockResolvedValueOnce({
+      id: "collab-comment",
+      issue_id: "collab-issue",
+      deleted_at: "2026-12-10T00:00:00Z",
+    });
+    expect(await check(commentOp)).toBe(false);
+
+    const latestDeliveryOp: SelectionOperation = {
+      ...operation,
+      excerpt: {
+        ...operation.excerpt,
+        visibility: "collaboration",
+        source: { kind: "collaboration_delivery", issueId: "collab-issue", submissionId: "sub-latest" },
+      },
+    };
+    expect(await check(latestDeliveryOp)).toBe(true);
+    expect(mocks.getCollaborationDeliveryHistory).not.toHaveBeenCalled();
+
+    const historyDeliveryOp: SelectionOperation = {
+      ...operation,
+      excerpt: {
+        ...operation.excerpt,
+        visibility: "collaboration",
+        source: { kind: "collaboration_delivery", issueId: "collab-issue", submissionId: "sub-history" },
+      },
+    };
+    expect(await check(historyDeliveryOp)).toBe(true);
+    expect(mocks.getCollaborationDeliveryHistory).toHaveBeenCalledWith(
+      "collab-issue",
+      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal) },
+    );
+
+    const missingDeliveryOp: SelectionOperation = {
+      ...operation,
+      excerpt: {
+        ...operation.excerpt,
+        visibility: "collaboration",
+        source: { kind: "collaboration_delivery", issueId: "collab-issue", submissionId: "sub-missing" },
+      },
+    };
+    expect(await check(missingDeliveryOp)).toBe(false);
   });
 });

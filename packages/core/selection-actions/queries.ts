@@ -31,6 +31,46 @@ export function selectionSourceAccessOptions(operation: SelectionOperation) {
           available = messages.some((message) => message.id === source.messageId &&
             message.chat_session_id === source.sessionId && message.role === "assistant" &&
             !message.failure_reason && message.message_kind !== "no_response");
+        } else if (
+          source.kind === "collaboration_description" ||
+          source.kind === "collaboration_comment" ||
+          source.kind === "collaboration_delivery"
+        ) {
+          const issue = await api.getCollaborationIssue(source.issueId, { signal });
+          assertCurrent();
+          if (!issue || issue.id !== source.issueId || issue.capabilities.read !== true) return false;
+          if (source.kind === "collaboration_description") {
+            available = true;
+          } else if (source.kind === "collaboration_comment") {
+            const comment = await api.getCollaborationComment(source.issueId, source.commentId, { signal });
+            assertCurrent();
+            available = Boolean(
+              comment &&
+              comment.id === source.commentId &&
+              comment.issue_id === source.issueId &&
+              comment.deleted_at === null,
+            );
+          } else {
+            if (
+              issue.delivery?.latest?.id === source.submissionId ||
+              issue.delivery?.current?.id === source.submissionId
+            ) {
+              available = true;
+            } else if (issue.delivery?.has_history) {
+              let cursor: string | undefined;
+              for (let pageIndex = 0; pageIndex < 50; pageIndex++) {
+                const page = await api.getCollaborationDeliveryHistory(source.issueId, { limit: 100, cursor }, { signal });
+                assertCurrent();
+                if (!page) break;
+                if (page.items.some((item) => item.id === source.submissionId && item.issue_id === source.issueId)) {
+                  available = true;
+                  break;
+                }
+                if (!page.next_cursor) break;
+                cursor = page.next_cursor;
+              }
+            }
+          }
         } else {
           const issue = await api.getIssue(source.issueId, options);
           assertCurrent();
