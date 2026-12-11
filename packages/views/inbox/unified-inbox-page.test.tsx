@@ -15,13 +15,13 @@ import { renderWithI18n } from "../test/i18n";
 import { UnifiedInboxPage } from "./unified-inbox-page";
 
 // Core entry.test.ts owns the decision matrix. This suite owns navigation races and panel admission.
-const f = vi.hoisted(() => ({ entry: vi.fn(), list: vi.fn(), summary: vi.fn(), anchor: vi.fn(), window: vi.fn(), panelCommit: vi.fn(), ready: true, unavailable: false, workspaces: [{ id: "00000000-0000-4000-8000-000000000002", slug: "space", name: "Space" }] }));
+const f = vi.hoisted(() => ({ entry: vi.fn(), list: vi.fn(), summary: vi.fn(), collab: vi.fn(), anchor: vi.fn(), window: vi.fn(), panelCommit: vi.fn(), ready: true, unavailable: false, workspaces: [{ id: "00000000-0000-4000-8000-000000000002", slug: "space", name: "Space" }] }));
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ws = { id: id(2), slug: "space", name: "Space" };
 vi.mock("@multica/core/workspace", () => ({ useWorkspaceList: () => ({ ready: f.ready, unavailable: f.unavailable, workspaces: f.ready ? f.workspaces : [], refetch: vi.fn() }) }));
 vi.mock("@multica/core/collaboration", () => ({
   useCollaborationScope: () => ({ apiScope: "api", server: "server", userId: "00000000-0000-4000-8000-000000000001" }),
-  collaborationNotificationsOptions: (_client: unknown, _scope: unknown, _view: unknown, position?: string) => ({ queryKey: position ? ["window", position] : ["notifications"], initialPageParam: undefined, queryFn: position ? f.window : async () => ({ items: [], unread_count: 0 }), getNextPageParam: () => undefined, staleTime: 0 }),
+  collaborationNotificationsOptions: (_client: unknown, _scope: unknown, _view: unknown, position?: string) => ({ queryKey: position ? ["window", position] : ["notifications"], initialPageParam: undefined, queryFn: position ? f.window : f.collab, getNextPageParam: () => undefined, staleTime: 0 }),
   collaborationNotificationAnchorOptions: () => ({ queryKey: ["anchor"], queryFn: f.anchor, retry: false, staleTime: 0 }),
   collaborationIssueOptions: () => ({ queryKey: ["issue"], queryFn: async () => ({}) }),
 }));
@@ -46,6 +46,7 @@ beforeEach(() => {
   useScopeHistoryStore.setState({ inboxOwner: null, inboxPaths: {}, recentInboxPath: null, inboxWorkspaceId: null, workspacePath: null });
   f.entry.mockResolvedValue(snapshot()); f.list.mockResolvedValue([snapshot().workspace.oldest_unread!.item]);
   f.summary.mockResolvedValue([]);
+  f.collab.mockResolvedValue({ items: [], unread_count: 0 });
   f.anchor.mockResolvedValue(collaborationWindow()); f.window.mockResolvedValue(collaborationWindow());
 });
 afterEach(() => { clients.splice(0).forEach((client) => client.clear()); vi.clearAllMocks(); });
@@ -147,7 +148,7 @@ it("surfaces a replacement query failure without retrying the entry", async () =
 it("keeps ordinary target validation on the replacement list without recomputing the entry", async () => {
   let resolve!: (value: InboxItem[]) => void;
   f.list.mockImplementation(() => new Promise<InboxItem[]>((done) => { resolve = done; }));
-  const view = mount(undefined, {}, undefined, (client) => client.setQueryData(["list"], [snapshot().workspace.oldest_unread!.item]));
+  const view = mount(undefined, {}, undefined, (client) => client.setQueryData(["list"], [snapshot().workspace.oldest_unread!.item], { updatedAt: 1 }));
   await waitFor(() => expect(f.list).toHaveBeenCalledTimes(1));
   act(() => { void view.client.invalidateQueries({ queryKey: ["list"] }); });
   await waitFor(() => expect(f.list).toHaveBeenCalledTimes(2));
@@ -329,4 +330,12 @@ it("mounts SelectionActionHost and FloatingChat only in the workspace inbox pane
   await waitFor(() => expect(screen.getByText("Collaboration panel")).toBeInTheDocument());
   expect(screen.getAllByTestId("selection-action-host")).toHaveLength(1);
   expect(screen.getAllByTestId("floating-chat")).toHaveLength(1);
+});
+it("reuses a fresh matching ordinary list and avoids eager summary or collaboration queries on single-workspace entry", async () => {
+  const target = inboxPath({ source: "workspace", workspaceId: ws.id, itemId: id(3), issueId: id(4), commentId: id(5), inboxFilter: "all" });
+  const view = mount(undefined, {}, undefined, (client) => client.setQueryData(["list"], [snapshot().workspace.oldest_unread!.item]));
+  await waitFor(() => expect(view.replace).toHaveBeenCalledExactlyOnceWith(target));
+  expect(f.list).not.toHaveBeenCalled();
+  expect(f.summary).not.toHaveBeenCalled();
+  expect(f.collab).not.toHaveBeenCalled();
 });

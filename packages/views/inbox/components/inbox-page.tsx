@@ -168,10 +168,18 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   const { data: rawItems = [] } = inboxQuery;
   const items = useMemo(() => deduplicateInboxItems(rawItems), [rawItems]);
 
-  // Fetched in both views, not just the archived one: the main list's entry
-  // into the archive is labelled with this count, so it has to be known before
-  // the user goes there.
-  const archivedQuery = useQuery(archivedInboxListOptions(wsId));
+  const isArchivedView = view === "archived";
+  const isSnoozedView = view === "snoozed";
+  const isInboxView = view === "inbox";
+  const needsEmptyHistoryCheck = isInboxView && inboxQuery.isSuccess && rawItems.length === 0;
+
+  // Load archive and snoozed lists on demand rather than fanning them out on
+  // every main-inbox mount. When the active inbox is empty we still probe both
+  // so first-use welcome gating keeps existing archived/snoozed history intact.
+  const archivedQuery = useQuery({
+    ...archivedInboxListOptions(wsId),
+    enabled: isArchivedView || needsEmptyHistoryCheck,
+  });
   const {
     data: rawArchivedItems = [],
     isLoading: archivedLoading,
@@ -182,13 +190,13 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     [rawArchivedItems],
   );
 
-  const snoozedQuery = useQuery(snoozedInboxListOptions(wsId));
+  const snoozedQuery = useQuery({
+    ...snoozedInboxListOptions(wsId),
+    enabled: isSnoozedView || Boolean(snoozeTarget) || needsEmptyHistoryCheck,
+  });
   const { data: rawSnoozedItems = [] } = snoozedQuery;
   const snoozedItems = useMemo(() => deduplicateSnoozedInboxItems(rawSnoozedItems), [rawSnoozedItems]);
 
-  const isArchivedView = view === "archived";
-  const isSnoozedView = view === "snoozed";
-  const isInboxView = view === "inbox";
   const viewQuery = isArchivedView ? archivedQuery : isSnoozedView ? snoozedQuery : inboxQuery;
   const viewError = viewQuery.isError;
   const viewHasData = viewQuery.data !== undefined;
@@ -929,7 +937,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
         onPinsCollapsedChange={setPinsCollapsed}
         selectedKey={selectedKey}
         revealSelection={embedded}
-        archivedCount={archivedItems.length}
+        archivedCount={archivedQuery.data !== undefined ? archivedItems.length : undefined}
         snoozedCount={snoozedQuery.data !== undefined ? snoozedItems.length : undefined}
         onSelect={handleSelect}
         onAction={isArchivedView ? handleUnarchive : handleArchive}

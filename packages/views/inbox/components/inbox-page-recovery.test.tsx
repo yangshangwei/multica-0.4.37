@@ -240,4 +240,12 @@ describe("InboxPage query recovery", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not refresh notifications");
     expect(screen.queryByRole("heading", { name: enInbox.welcome.title })).not.toBeInTheDocument();
   });
+
+  it("defers archived and snoozed fetches while the main inbox has active notifications", async () => {
+    mocks.listInbox.mockResolvedValue([notification]);
+    renderInbox(false, false, false, false, false);
+    await waitFor(() => expect(mocks.listInbox).toHaveBeenCalledTimes(1));
+    expect(mocks.listArchivedInbox).not.toHaveBeenCalled();
+    expect(mocks.listSnoozedInbox).not.toHaveBeenCalled();
+  });
 });

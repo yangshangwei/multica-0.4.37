@@ -71,9 +71,9 @@ export function InboxList({
   items: InboxItem[];
   view: InboxView;
   selectedKey: string;
-  // Deduplicated archived-issue count. Only read in the main view, to label the
-  // entry into the archive; the entry hides at zero.
-  archivedCount: number;
+  // Deduplicated archived-issue count when loaded; undefined keeps the entry
+  // reachable on demand without eagerly fetching the full archive list.
+  archivedCount?: number;
   snoozedCount?: number;
   onSelect: (item: InboxItem) => void;
   onAction: (id: string) => void;
@@ -291,11 +291,11 @@ export function InboxList({
 
   // These destinations stay outside the notification scroller so their
   // position and focus do not depend on the virtualized rows.
-  const archivedEntry = isInboxView && archivedCount > 0 ? (
+  const archivedEntry = isInboxView && (archivedCount === undefined || archivedCount > 0) ? (
     <button
       type="button"
       onClick={onOpenArchived}
-      aria-label={`${t(($) => $.list.archived_title)} ${archivedCount}`}
+      aria-label={`${t(($) => $.list.archived_title)}${archivedCount === undefined ? "" : ` ${archivedCount}`}`}
       className="flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
     >
       <span className="flex size-7 shrink-0 items-center justify-center">
@@ -304,9 +304,11 @@ export function InboxList({
       <span className="min-w-0 flex-1 truncate font-medium">
         {t(($) => $.list.archived_title)}
       </span>
-      <span className="shrink-0 tabular-nums text-muted-foreground">
-        {" "}{archivedCount}
-      </span>
+      {archivedCount !== undefined && (
+        <span className="shrink-0 tabular-nums text-muted-foreground">
+          {" "}{archivedCount}
+        </span>
+      )}
       <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
     </button>
   ) : null;

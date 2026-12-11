@@ -10,9 +10,11 @@ export { parseInboxEntryResponse as parseInboxEntry } from "../api/inbox-entry-s
 export const inboxEntryKey = (scope: CollaborationScope, workspaceId: string | null) =>
   ["inbox-entry", scope.apiScope, scope.userId, workspaceId?.toLowerCase() ?? null] as const;
 
+export const INBOX_ENTRY_STALE_TIME_MS = 15_000;
+
 export function inboxEntryOptions(client: QueryClient, scope: CollaborationScope, workspaceId: string | null) {
   return queryOptions({
-    queryKey: inboxEntryKey(scope, workspaceId), staleTime: 0, retry: false,
+    queryKey: inboxEntryKey(scope, workspaceId), staleTime: INBOX_ENTRY_STALE_TIME_MS, retry: false,
     refetchOnWindowFocus: "always", refetchOnReconnect: "always", refetchInterval: 30_000,
     queryFn: withQueryAccessBoundary(({ signal }) => protectCollaborationRead(client, scope, null,
       () => getApi().getInboxEntry({ workspaceId: workspaceId ?? undefined }, { signal }))),

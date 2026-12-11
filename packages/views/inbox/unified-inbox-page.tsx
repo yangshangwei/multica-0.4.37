@@ -10,9 +10,11 @@ import { useWorkspaceList } from "@multica/core/workspace";
 import {
   archivedInboxListOptions, cancelInboxEntryIntent, commitInboxEntryIntent, createInboxEntryIntent,
   deduplicateArchivedInboxItems, deduplicateInboxItems, deduplicateSnoozedInboxItems,
-  inboxEntryOptions, inboxListOptions, inboxUnreadSummaryOptions, isInboxEntryIntentCurrent, recomputeInboxEntryIntent,
-  resolveInboxEntry, snoozedInboxListOptions, useWorkspaceInboxRealtime, type InboxEntryIntent,
+  INBOX_ENTRY_STALE_TIME_MS, inboxEntryOptions, inboxListOptions, inboxUnreadSummaryOptions,
+  isInboxEntryIntentCurrent, recomputeInboxEntryIntent, resolveInboxEntry, snoozedInboxListOptions,
+  useWorkspaceInboxRealtime, type InboxEntryIntent,
 } from "@multica/core/inbox";
+import type { InboxItem } from "@multica/core/types";
 import {
   collaborationIssueOptions, collaborationNotificationAnchorOptions, collaborationNotificationsOptions,
   useCollaborationScope,
@@ -62,11 +64,13 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
       directory.workspaces.find((item) => item.slug === rememberedSlug) ?? directory.workspaces[0];
   const workspaceId = workspace?.id ?? null;
   const invalidWorkspace = directory.ready && destination.workspaceId !== null && !workspace;
+  const selectedSource = destination.source;
   const entry = useQuery({ ...inboxEntryOptions(client, scope, workspaceId), enabled: scope.userId !== "" && !invalidWorkspace });
-  const summaries = useQuery({ ...inboxUnreadSummaryOptions(workspaceId ?? undefined), enabled: workspaceId !== null });
-  const ordinary = useQuery({ ...inboxListOptions(workspaceId ?? ""), enabled: workspaceId !== null && !invalidWorkspace });
-  const collaboration = useInfiniteQuery({ ...collaborationNotificationsOptions(client, scope), enabled: scope.userId !== "" });
+  const ordinary = useQuery({ ...inboxListOptions(workspaceId ?? ""), enabled: workspaceId !== null && !invalidWorkspace && selectedSource !== "collaboration" });
+  const collaboration = useInfiniteQuery({ ...collaborationNotificationsOptions(client, scope), enabled: scope.userId !== "" && entry.isError });
   const workspaceDenied = ordinary.error instanceof ApiError && [401, 403, 404].includes(ordinary.error.status);
+  const showWorkspaceSelector = selectedSource !== "collaboration" && directory.workspaces.length > 0 && (directory.workspaces.length > 1 || invalidWorkspace || workspaceDenied);
+  const summaries = useQuery({ ...inboxUnreadSummaryOptions(workspaceId ?? undefined), enabled: workspaceId !== null && showWorkspaceSelector });
   const manualWorkspace = workspaceDenied ? directory.workspaces.find((item) => item.id !== workspaceId) : workspace ?? directory.workspaces[0];
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"resolving" | "unavailable" | "changed" | null>(null);
@@ -87,7 +91,6 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
   }
   const isRestore = navigation.isHistoryTraversal === true || navigation.isScopeResume === true;
   const auto = destination.source === null;
-  const selectedSource = destination.source;
 
   useEffect(() => { useScopeHistoryStore.getState().recordInbox(owner, path); }, [owner, path]);
 
@@ -119,16 +122,32 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
     }
 
     async function prepare(target: AccountInboxDestination, unread: boolean): Promise<AccountInboxDestination> {
+      async function prepareWorkspaceList<TKey extends QueryKey>(
+        listOptions: FetchQueryOptions<InboxItem[], Error, InboxItem[], TKey>,
+        dedupe: (items: InboxItem[]) => InboxItem[],
+        target: AccountInboxDestination,
+        unread: boolean,
+      ): Promise<AccountInboxDestination> {
+        const matches = (items: InboxItem[]) => {
+          const item = dedupe(items).find((row) => target.itemId ? row.id === target.itemId : row.issue_id === target.issueId);
+          return Boolean(item && (!unread || !item.read));
+        };
+        const before = client.getQueryState(listOptions.queryKey)?.dataUpdatedAt ?? 0;
+        const existing = await readQuery({ ...listOptions, staleTime: INBOX_ENTRY_STALE_TIME_MS });
+        if (matches(existing)) return target;
+        const after = client.getQueryState(listOptions.queryKey)?.dataUpdatedAt ?? 0;
+        if (after === before) {
+          const refreshed = await readQuery({ ...listOptions, staleTime: 0 });
+          if (matches(refreshed)) return target;
+        }
+        throw new EntryTargetChanged();
+      }
       if (target.source === "workspace" && target.workspaceId && (target.itemId || target.issueId)) {
         const ws = target.workspaceId;
         const filter = target.inboxFilter;
-        const rows = filter === "archived"
-          ? deduplicateArchivedInboxItems(await readQuery({ ...archivedInboxListOptions(ws), staleTime: 0 }))
-          : filter === "snoozed" ? deduplicateSnoozedInboxItems(await readQuery({ ...snoozedInboxListOptions(ws), staleTime: 0 }))
-            : deduplicateInboxItems(await readQuery({ ...inboxListOptions(ws), staleTime: 0 }));
-        const item = rows.find((row) => target.itemId ? row.id === target.itemId : row.issue_id === target.issueId);
-        if (!item || unread && item.read) throw new EntryTargetChanged();
-        return target;
+        if (filter === "archived") return prepareWorkspaceList(archivedInboxListOptions(ws), deduplicateArchivedInboxItems, target, unread);
+        if (filter === "snoozed") return prepareWorkspaceList(snoozedInboxListOptions(ws), deduplicateSnoozedInboxItems, target, unread);
+        return prepareWorkspaceList(inboxListOptions(ws), deduplicateInboxItems, target, unread);
       }
       if (target.source === "collaboration" && target.notificationId) {
         const view = target.inboxFilter === "all" || target.inboxFilter === "archived" ? target.inboxFilter : "unread";
@@ -220,7 +239,6 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
   const hasWorkspacePanel = selectedSource === "workspace" && Boolean(workspace) && !workspaceDenied;
   const hasCollaborationPanel = selectedSource === "collaboration";
   const hasEmbeddedPanel = hasWorkspacePanel || hasCollaborationPanel;
-  const showWorkspaceSelector = selectedSource !== "collaboration" && directory.workspaces.length > 0 && (directory.workspaces.length > 1 || invalidWorkspace || workspaceDenied);
   const showSingleWorkspaceLabel = selectedSource !== "collaboration" && !showWorkspaceSelector && Boolean(workspace);
   const showScopeBar = selectedSource === "collaboration" || showWorkspaceSelector || showSingleWorkspaceLabel || Boolean(workspaceError) || directory.unavailable;
 

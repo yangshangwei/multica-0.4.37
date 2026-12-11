@@ -9,7 +9,7 @@ import { withHumanDeliveryContract } from "../collaboration/test-server";
 import { noopLogger } from "../logger";
 import { setCurrentWorkspace } from "../platform/workspace-storage";
 import { inboxPath, parseAccountPath, type AccountInboxDestination } from "../paths/account";
-import { cancelInboxEntryIntent, collaborationInboxDestination, commitInboxEntryIntent, createInboxEntryIntent, inboxEntryOptions, isInboxEntryIntentCurrent, recomputeInboxEntryIntent, resolveInboxEntry } from "./entry";
+import { cancelInboxEntryIntent, collaborationInboxDestination, commitInboxEntryIntent, createInboxEntryIntent, INBOX_ENTRY_STALE_TIME_MS, inboxEntryOptions, isInboxEntryIntentCurrent, recomputeInboxEntryIntent, resolveInboxEntry } from "./entry";
 import { inboxEpochMicroseconds } from "./time-order";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -149,11 +149,12 @@ describe("entry query transport", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
     return { client, options: inboxEntryOptions(client, collaborationScope(id(1)), id(2)) };
   }
-  it("uses explicit workspace query and excludes ambient workspace headers", async () => {
+  it("uses explicit workspace query, bounded freshness, and excludes ambient workspace headers", async () => {
     setCurrentWorkspace("ambient", id(9));
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(entry())));
     vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const { client, options } = setup();
+    expect(options.staleTime).toBe(INBOX_ENTRY_STALE_TIME_MS);
     expect((await client.fetchQuery(options)).workspace.workspace_id).toBe(id(2));
     const [url, init] = fetch.mock.calls[0]!;
     expect(new URL(url).searchParams.get("workspace_id")).toBe(id(2));
