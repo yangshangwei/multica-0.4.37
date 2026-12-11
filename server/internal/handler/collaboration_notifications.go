@@ -116,6 +116,10 @@ func (h *Handler) ArchiveCollaborationNotification(w http.ResponseWriter, r *htt
 	h.setCollaborationNotificationState(w, r, "archive")
 }
 
+func (h *Handler) UnarchiveCollaborationNotification(w http.ResponseWriter, r *http.Request) {
+	h.setCollaborationNotificationState(w, r, "unarchive")
+}
+
 func (h *Handler) setCollaborationNotificationState(w http.ResponseWriter, r *http.Request, action string) {
 	prepareCollaborationContentRequest(w, r)
 	id, ok := parseUUIDOrBadRequest(w, chi.URLParam(r, "notificationId"), "notification_id")
@@ -140,6 +144,10 @@ func (h *Handler) ReadCollaborationIssueNotifications(w http.ResponseWriter, r *
 
 func (h *Handler) ArchiveCollaborationIssueNotifications(w http.ResponseWriter, r *http.Request) {
 	h.setCollaborationIssueNotificationsState(w, r, "archive")
+}
+
+func (h *Handler) UnarchiveCollaborationIssueNotifications(w http.ResponseWriter, r *http.Request) {
+	h.setCollaborationIssueNotificationsState(w, r, "unarchive")
 }
 
 func (h *Handler) setCollaborationIssueNotificationsState(w http.ResponseWriter, r *http.Request, action string) {

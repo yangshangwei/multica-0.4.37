@@ -1194,6 +1194,29 @@ describe("InboxPage", () => {
       expect(archiveMutate).not.toHaveBeenCalled();
     });
 
+    it("offers unarchive instead of archive in the issue detail header while reading the archive", () => {
+      reset();
+      layout.width = DESKTOP;
+      searchParams = new URLSearchParams("view=archived");
+      listData.archived = [
+        item({ id: "archived-1", issue_id: "issue-9", archived: true }),
+      ];
+
+      render(<InboxPage />);
+      fireEvent.click(screen.getByTestId("row"));
+
+      const lastProps = issueDetailProps.at(-1);
+      expect(lastProps?.onDone).toBeUndefined();
+      const headerActions = lastProps?.headerActions;
+      if (!isValidElement(headerActions)) throw new Error("Missing detail unarchive control");
+      const controls = render(headerActions);
+      fireEvent.click(controls.container.querySelector("button")!);
+      controls.unmount();
+
+      expect(unarchiveMutate).toHaveBeenCalledWith("archived-1", expect.anything());
+      expect(archiveMutate).not.toHaveBeenCalled();
+    });
+
     it("leaves the selection on the next notification", () => {
       reset();
       layout.width = DESKTOP;

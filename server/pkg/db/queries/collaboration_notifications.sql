@@ -48,6 +48,11 @@ UPDATE collaboration_notification SET archived_at = COALESCE(archived_at, now())
 WHERE id = sqlc.arg(notification_id)::uuid AND recipient_user_id = sqlc.arg(recipient_id)::uuid
 RETURNING *;
 
+-- name: UnarchiveCollaborationNotification :one
+UPDATE collaboration_notification SET archived_at = NULL
+WHERE id = sqlc.arg(notification_id)::uuid AND recipient_user_id = sqlc.arg(recipient_id)::uuid
+RETURNING *;
+
 -- name: MarkCollaborationIssueNotificationsRead :execrows
 UPDATE collaboration_notification SET read_at = now()
 WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
@@ -60,6 +65,12 @@ UPDATE collaboration_notification SET archived_at = now()
 WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
   AND issue_id = sqlc.arg(issue_id)::uuid
   AND archived_at IS NULL;
+
+-- name: UnarchiveCollaborationIssueNotifications :execrows
+UPDATE collaboration_notification SET archived_at = NULL
+WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND issue_id = sqlc.arg(issue_id)::uuid
+  AND archived_at IS NOT NULL;
 
 -- name: MarkAllCollaborationNotificationsRead :execrows
 UPDATE collaboration_notification SET read_at = now()

@@ -1852,12 +1852,12 @@ export class ApiClient {
     return isWindow && view !== undefined ? parseCollaborationNotificationWindow(raw, view, params) : parseCollaborationNotifications(raw, view);
   }
 
-  async updateCollaborationNotification(id: string, action: "read" | "archive", options?: { signal?: AbortSignal }) {
+  async updateCollaborationNotification(id: string, action: "read" | "archive" | "unarchive", options?: { signal?: AbortSignal }) {
     const result = parseCollaborationNotificationReceipt(await this.fetchCollaboration(`/api/me/collaboration-notifications/${encodeURIComponent(id)}/${action}`, { method: "POST", signal: options?.signal }));
     return result && sameResourceIdentity(result.id, id) ? result : null;
   }
 
-  async updateCollaborationIssueNotifications(issueId: string, action: "read" | "archive", options?: { signal?: AbortSignal }) {
+  async updateCollaborationIssueNotifications(issueId: string, action: "read" | "archive" | "unarchive", options?: { signal?: AbortSignal }) {
     return parseCollaborationNotificationBatchReceipt(
       await this.fetchCollaboration(`/api/me/collaboration-notifications/issues/${encodeURIComponent(issueId)}/${action}`, { method: "POST", signal: options?.signal }),
     );

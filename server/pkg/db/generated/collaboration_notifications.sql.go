@@ -604,3 +604,54 @@ func (q *Queries) MarkCollaborationNotificationRead(ctx context.Context, arg Mar
 	)
 	return i, err
 }
+
+const unarchiveCollaborationIssueNotifications = `-- name: UnarchiveCollaborationIssueNotifications :execrows
+UPDATE collaboration_notification SET archived_at = NULL
+WHERE recipient_user_id = $1::uuid
+  AND issue_id = $2::uuid
+  AND archived_at IS NOT NULL
+`
+
+type UnarchiveCollaborationIssueNotificationsParams struct {
+	RecipientID pgtype.UUID `json:"recipient_id"`
+	IssueID     pgtype.UUID `json:"issue_id"`
+}
+
+func (q *Queries) UnarchiveCollaborationIssueNotifications(ctx context.Context, arg UnarchiveCollaborationIssueNotificationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unarchiveCollaborationIssueNotifications, arg.RecipientID, arg.IssueID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unarchiveCollaborationNotification = `-- name: UnarchiveCollaborationNotification :one
+UPDATE collaboration_notification SET archived_at = NULL
+WHERE id = $1::uuid AND recipient_user_id = $2::uuid
+RETURNING id, recipient_user_id, issue_id, event_seq, kind, is_mention, created_at, read_at, archived_at, source_kind, source_id, run_id
+`
+
+type UnarchiveCollaborationNotificationParams struct {
+	NotificationID pgtype.UUID `json:"notification_id"`
+	RecipientID    pgtype.UUID `json:"recipient_id"`
+}
+
+func (q *Queries) UnarchiveCollaborationNotification(ctx context.Context, arg UnarchiveCollaborationNotificationParams) (CollaborationNotification, error) {
+	row := q.db.QueryRow(ctx, unarchiveCollaborationNotification, arg.NotificationID, arg.RecipientID)
+	var i CollaborationNotification
+	err := row.Scan(
+		&i.ID,
+		&i.RecipientUserID,
+		&i.IssueID,
+		&i.EventSeq,
+		&i.Kind,
+		&i.IsMention,
+		&i.CreatedAt,
+		&i.ReadAt,
+		&i.ArchivedAt,
+		&i.SourceKind,
+		&i.SourceID,
+		&i.RunID,
+	)
+	return i, err
+}

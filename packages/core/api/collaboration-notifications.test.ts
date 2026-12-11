@@ -90,7 +90,7 @@ describe("collaboration notification transport", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_SENTINEL");
   });
 
-  it.each(["read", "archive"] as const)("retains the confirmed %s receipt without private issue data", async (action) => {
+  it.each(["read", "archive", "unarchive"] as const)("retains the confirmed %s receipt without private issue data", async (action) => {
     const receipt = { id: notification.id, read_at: action === "read" ? timestamp : null, archived_at: action === "archive" ? timestamp : null };
     const fetch = vi.fn().mockResolvedValue(response(receipt));
     vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));

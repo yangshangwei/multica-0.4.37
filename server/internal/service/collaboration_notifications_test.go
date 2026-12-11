@@ -65,6 +65,14 @@ func TestCollaborationNotificationArchiveIsIdempotentWithoutMarkingRead(t *testi
 	if err != nil || len(retained.Items) != 1 || retained.Items[0].ReadAt != nil || retained.Items[0].ArchivedAt == nil {
 		t.Fatalf("legacy mixed history lost archived unread state: %+v %v", retained, err)
 	}
+	restored, err := f.svc.SetNotificationState(ctx, id, "unarchive")
+	if err != nil || restored.ReadAt != nil || restored.ArchivedAt != nil {
+		t.Fatalf("unarchive lost unread state or kept archived_at: %+v %v", restored, err)
+	}
+	afterRestore, err := f.svc.ListNotifications(ctx, CollaborationNotificationsQuery{Limit: 50})
+	if err != nil || len(afterRestore.Items) != 1 || afterRestore.UnreadCount != 1 {
+		t.Fatalf("unarchived notification did not return to active unread list: %+v %v", afterRestore, err)
+	}
 }
 
 func TestCollaborationBodyEditNotifiesOnlyAddedHumanMentions(t *testing.T) {

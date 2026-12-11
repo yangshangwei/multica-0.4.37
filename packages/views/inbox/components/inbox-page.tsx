@@ -1093,6 +1093,18 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
 
   const detailSnoozeControls = renderDetailSnoozeControls("outline");
   const detailSnoozeHeaderControls = renderDetailSnoozeControls("ghost");
+  const detailHeaderActions = isArchivedView && detailItem ? (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={t(($) => $.detail.unarchive)}
+      title={t(($) => $.detail.unarchive)}
+      onClick={() => handleUnarchive(detailItem.id)}
+      className="shrink-0 text-muted-foreground [@media(pointer:coarse)]:size-11"
+    >
+      <ArchiveRestore />
+    </Button>
+  ) : detailSnoozeHeaderControls;
 
   const detailContent = detailIssueId ? (
     // Key by issue_id (not inbox-item id): a new comment/reaction generates a
@@ -1127,7 +1139,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
         leadingAction={compactBackAction
           ? <div className="flex min-w-0 items-center gap-2">{compactBackAction}{isCompact && <PageGuideEntry context={{ id: "inbox", variant: view }} controller={pageGuide} />}</div>
           : false}
-        headerActions={detailSnoozeHeaderControls}
+        headerActions={detailHeaderActions}
         inboxFloatingControls={detailItem ? {
           isArchived: isArchivedView,
           isSnoozed: isSnoozedView,
@@ -1152,7 +1164,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
           // longer exists.
           setSelectedKey("");
         }}
-        onDone={() => {
+        onDone={isArchivedView ? undefined : () => {
           if (detailItem) handleArchive(detailItem.id);
         }}
       />

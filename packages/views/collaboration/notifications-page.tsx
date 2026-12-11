@@ -3,7 +3,7 @@
 import { PageGuideEntry } from "../help/page-guide-entry";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
-import { Archive, ArrowLeft, Bell, Check, CheckCheck, ChevronDown, ChevronRight, Inbox, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Bell, Check, CheckCheck, ChevronDown, ChevronRight, Inbox, MoreHorizontal, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ApiClient } from "@multica/core/api";
@@ -595,7 +595,9 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
     ? confirmedSingle.archived_at !== null
     : confirmedIssueAction === "archive"
       ? true
-      : group.archived;
+      : confirmedIssueAction === "unarchive"
+        ? false
+        : group.archived;
   const canOpen = group.canOpen;
 
   const previewSource = canOpen
@@ -629,7 +631,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
   const actionable = attention !== null;
   const date = new Date(item.created_at);
 
-  async function change(action: "read" | "archive") {
+  async function change(action: "read" | "archive" | "unarchive") {
     if (isPending) return;
     let rowStaysInView = true;
     try {
@@ -637,7 +639,9 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
         await updateIssue.mutateAsync({ issueId: group.issueId, action });
         rowStaysInView = action === "read"
           ? destination.inboxFilter === "all"
-          : destination.inboxFilter === "archived";
+          : action === "archive"
+            ? destination.inboxFilter === "archived"
+            : destination.inboxFilter !== "archived";
       } else {
         const receipt = await updateSingle.mutateAsync({ id: item.id, action });
         rowStaysInView = destination.inboxFilter === "archived" ? receipt.archived_at !== null
@@ -735,6 +739,20 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
                 <Archive aria-hidden="true" className="size-3.5" />
               </Button>
             )}
+            {isArchivedView && archived && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t(($) => $.page.unarchive)}
+                title={t(($) => $.page.unarchive)}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={isPending}
+                onClick={() => void change("unarchive")}
+              >
+                <ArchiveRestore aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
           </div>
           {canOpen && group.issueStatus && (
             <StatusPill
@@ -767,12 +785,22 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
       )}
       {isPending && (
         <p role="status" className="mt-2 pl-3 text-caption text-muted-foreground">
-          {activeAction === "read" ? t(($) => $.notifications.reading) : t(($) => $.notifications.archiving)}
+          {activeAction === "read"
+            ? t(($) => $.notifications.reading)
+            : activeAction === "unarchive"
+              ? t(($) => $.notifications.unarchiving)
+              : t(($) => $.notifications.archiving)}
         </p>
       )}
       {activeError && (
         <div role="alert" className="mt-2 space-y-2 pl-3 text-caption">
-          <p>{activeAction === "archive" ? t(($) => $.notifications.archiveError) : t(($) => $.notifications.readError)}</p>
+          <p>
+            {activeAction === "archive"
+              ? t(($) => $.notifications.archiveError)
+              : activeAction === "unarchive"
+                ? t(($) => $.notifications.unarchiveError)
+                : t(($) => $.notifications.readError)}
+          </p>
           <Button
             {...rowLinkInteractiveProps}
             type="button"
@@ -781,7 +809,11 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
             className="h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11"
             onClick={(event) => { event.stopPropagation(); void change(activeAction ?? "read"); }}
           >
-            {activeAction === "archive" ? t(($) => $.notifications.retryArchive) : t(($) => $.notifications.retryRead)}
+            {activeAction === "archive"
+              ? t(($) => $.notifications.retryArchive)
+              : activeAction === "unarchive"
+                ? t(($) => $.notifications.retryUnarchive)
+                : t(($) => $.notifications.retryRead)}
           </Button>
         </div>
       )}

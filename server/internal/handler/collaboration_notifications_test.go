@@ -300,4 +300,11 @@ func TestCollaborationNotificationStatusProjectionAndBatchActions(t *testing.T) 
 	if batch.UpdatedCount != 1 || batch.UnreadCount != 0 {
 		t.Fatalf("unexpected issue archive batch result: %+v", batch)
 	}
+
+	// Unarchive issueB notifications via issue-level unarchive.
+	unarchiveIssueReq := withURLParam(authed(http.MethodPost, "/api/me/collaboration-notifications/issues/"+issueB+"/unarchive"), "issueId", issueB)
+	testutil.Call(t, testHandler.UnarchiveCollaborationIssueNotifications, unarchiveIssueReq).Want(http.StatusOK).JSON(&batch)
+	if batch.UpdatedCount != 1 || batch.UnreadCount != 0 {
+		t.Fatalf("unexpected issue unarchive batch result: %+v", batch)
+	}
 }

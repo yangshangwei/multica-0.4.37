@@ -128,7 +128,7 @@ export function useUpdateCollaborationNotification(scope: CollaborationScope) {
   const client = useQueryClient();
   return useMutation({
     mutationKey: [...collaborationKeys.notifications(scope), "update"], retry: false, networkMode: "always",
-    mutationFn: ({ id, action }: { id: string; action: "read" | "archive" }) => protectCollaborationRead(client, scope, null, () => getApi().updateCollaborationNotification(id, action)),
+    mutationFn: ({ id, action }: { id: string; action: "read" | "archive" | "unarchive" }) => protectCollaborationRead(client, scope, null, () => getApi().updateCollaborationNotification(id, action)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });
       void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
@@ -140,7 +140,7 @@ export function useUpdateCollaborationIssueNotifications(scope: CollaborationSco
   const client = useQueryClient();
   return useMutation({
     mutationKey: [...collaborationKeys.notifications(scope), "update-issue"], retry: false, networkMode: "always",
-    mutationFn: ({ issueId, action }: { issueId: string; action: "read" | "archive" }) =>
+    mutationFn: ({ issueId, action }: { issueId: string; action: "read" | "archive" | "unarchive" }) =>
       protectCollaborationRead(client, scope, null, () => getApi().updateCollaborationIssueNotifications(issueId, action)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });

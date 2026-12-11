@@ -630,8 +630,37 @@ it("awaits archive confirmation without marking read and keeps the archived unre
   expect(row(firstId).getByText("Unread", { selector: ".sr-only" })).toBeInTheDocument();
   expect(row(firstId).getByRole("button", { name: "Mark read" })).toBeEnabled();
   expect(row(firstId).queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
+  expect(row(firstId).getByRole("button", { name: "Unarchive" })).toBeEnabled();
   expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST").map(([input]) => new URL(input).pathname)).toEqual([`/api/me/collaboration-notifications/issues/${issueId}/archive`]);
   expect(view.push).not.toHaveBeenCalled();
+});
+
+it("unarchives an archived collaboration notification row and removes it from the archived view", async () => {
+  let archivedAt: string | null = timestamp;
+  const fetch = vi.fn(async (input: string, options?: RequestInit) => {
+    const pathname = new URL(input).pathname;
+    if (options?.method === "POST" && pathname === `/api/me/collaboration-notifications/issues/${issueId}/unarchive`) {
+      archivedAt = null;
+      return batchReceipt(1, 1);
+    }
+    const view = new URL(input).searchParams.get("view") === "archived" ? "archived" : "all";
+    return page(
+      view === "archived"
+        ? (archivedAt ? [notification({ archived_at: archivedAt })] : [])
+        : (archivedAt ? [] : [notification({ archived_at: null })]),
+      view,
+      null,
+      archivedAt ? 0 : 1,
+    );
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(destination({ notificationView: "archived" }));
+  await screen.findByRole("link", { name: "Shared issue" });
+  await userEvent.click(row(firstId).getByRole("button", { name: "Unarchive" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Shared issue" })).not.toBeInTheDocument());
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST").map(([input]) => new URL(input).pathname)).toEqual([
+    `/api/me/collaboration-notifications/issues/${issueId}/unarchive`,
+  ]);
 });
 
 it("shows an unavailable filtered read instead of a false empty view on an older server", async () => {

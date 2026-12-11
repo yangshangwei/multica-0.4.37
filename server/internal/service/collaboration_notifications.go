@@ -217,7 +217,7 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 
 func (s *CollaborationService) SetNotificationState(ctx context.Context, id pgtype.UUID, action string) (CollaborationNotificationState, error) {
 	var out CollaborationNotificationState
-	if !id.Valid || (action != "read" && action != "archive") {
+	if !id.Valid || (action != "read" && action != "archive" && action != "unarchive") {
 		return out, collaborationError(http.StatusBadRequest, "invalid_notification_request")
 	}
 	tx, err := s.TxStarter.Begin(ctx)
@@ -241,10 +241,13 @@ func (s *CollaborationService) SetNotificationState(ctx context.Context, id pgty
 		return out, err
 	}
 	var row db.CollaborationNotification
-	if action == "read" {
+	switch action {
+	case "read":
 		row, err = q.MarkCollaborationNotificationRead(ctx, db.MarkCollaborationNotificationReadParams{NotificationID: id, RecipientID: viewer})
-	} else {
+	case "archive":
 		row, err = q.ArchiveCollaborationNotification(ctx, db.ArchiveCollaborationNotificationParams{NotificationID: id, RecipientID: viewer})
+	case "unarchive":
+		row, err = q.UnarchiveCollaborationNotification(ctx, db.UnarchiveCollaborationNotificationParams{NotificationID: id, RecipientID: viewer})
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, collaborationError(http.StatusNotFound, "not_found")
@@ -295,14 +298,18 @@ func (s *CollaborationService) runBatchNotificationMutation(ctx context.Context,
 }
 
 func (s *CollaborationService) SetIssueNotificationsState(ctx context.Context, issueID pgtype.UUID, action string) (CollaborationNotificationBatchResult, error) {
-	if !issueID.Valid || (action != "read" && action != "archive") {
+	if !issueID.Valid || (action != "read" && action != "archive" && action != "unarchive") {
 		return CollaborationNotificationBatchResult{}, collaborationError(http.StatusBadRequest, "invalid_notification_request")
 	}
 	return s.runBatchNotificationMutation(ctx, func(ctx context.Context, q *db.Queries, viewer pgtype.UUID) (int64, error) {
-		if action == "read" {
+		switch action {
+		case "read":
 			return q.MarkCollaborationIssueNotificationsRead(ctx, db.MarkCollaborationIssueNotificationsReadParams{RecipientID: viewer, IssueID: issueID})
+		case "archive":
+			return q.ArchiveCollaborationIssueNotifications(ctx, db.ArchiveCollaborationIssueNotificationsParams{RecipientID: viewer, IssueID: issueID})
+		default:
+			return q.UnarchiveCollaborationIssueNotifications(ctx, db.UnarchiveCollaborationIssueNotificationsParams{RecipientID: viewer, IssueID: issueID})
 		}
-		return q.ArchiveCollaborationIssueNotifications(ctx, db.ArchiveCollaborationIssueNotificationsParams{RecipientID: viewer, IssueID: issueID})
 	})
 }
 

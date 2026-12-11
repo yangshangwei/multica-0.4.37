@@ -1682,8 +1682,10 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		r.Post("/api/me/collaboration-notifications/archive-read", h.ArchiveReadCollaborationNotifications)
 		r.Post("/api/me/collaboration-notifications/issues/{issueId}/read", h.ReadCollaborationIssueNotifications)
 		r.Post("/api/me/collaboration-notifications/issues/{issueId}/archive", h.ArchiveCollaborationIssueNotifications)
+		r.Post("/api/me/collaboration-notifications/issues/{issueId}/unarchive", h.UnarchiveCollaborationIssueNotifications)
 		r.Post("/api/me/collaboration-notifications/{notificationId}/read", h.ReadCollaborationNotification)
 		r.Post("/api/me/collaboration-notifications/{notificationId}/archive", h.ArchiveCollaborationNotification)
+		r.Post("/api/me/collaboration-notifications/{notificationId}/unarchive", h.UnarchiveCollaborationNotification)
 		// Creation uses the persisted default-disabled creation gate. Existing
 		// content and recovery continue to use current object/account authority.
 		r.Get("/api/collaboration/creation-options", h.GetCollaborationCreationOptions)
