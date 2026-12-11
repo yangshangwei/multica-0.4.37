@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>收件箱待处理方案</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #25242a;
+        background: #f4f4f6;
+        font-synthesis: none;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      a { color: inherit; }
+      .page { width: min(1480px, 100%); margin: 0 auto; padding: 28px 24px 48px; }
+      header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+      h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 650; }
+      .intro { max-width: 740px; margin: 6px 0 0; color: #5d5b63; font-size: 14px; line-height: 21px; }
+      .recommendation { flex: 0 0 auto; padding: 10px 12px; border-radius: 6px; background: #29282e; color: #fff; font-size: 13px; line-height: 19px; }
+      .recommendation strong { color: #d4deff; }
+      .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 18px; color: #54525b; font-size: 12px; line-height: 18px; }
+      .legend strong { color: #302f35; }
+      .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+      article { min-width: 0; overflow: hidden; border: 1px solid #dedde2; border-radius: 7px; background: #fff; }
+      .option-head { min-height: 148px; padding: 15px 16px 13px; border-bottom: 1px solid #e7e6ea; }
+      .option-key { color: #5e5b65; font-size: 11px; font-weight: 650; }
+      h2 { margin: 7px 0 5px; font-size: 17px; line-height: 24px; font-weight: 630; }
+      .description { margin: 0; color: #5d5b63; font-size: 13px; line-height: 19px; }
+      .tradeoff { margin: 8px 0 0; color: #615f67; font-size: 12px; line-height: 18px; }
+      .tradeoff strong { color: #36343b; }
+      figure { margin: 0; padding: 12px; background: #f7f7f9; }
+      figure a { display: block; }
+      figure img { display: block; width: 100%; height: auto; border: 1px solid #e1e0e5; background: #fff; }
+      figcaption { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; color: #5d5b63; font-size: 11px; line-height: 16px; }
+      details { margin: 0 12px 12px; border-top: 1px solid #e7e6ea; }
+      summary { width: fit-content; padding-top: 10px; color: #4b4a52; font-size: 12px; cursor: pointer; }
+      details figure { padding: 10px 0 0; background: #fff; }
+      .prototype { display: inline-flex; align-items: center; min-height: 34px; margin-top: 18px; padding: 0 11px; border: 1px solid #bfc0c7; border-radius: 6px; background: #fff; color: #2b2a31; text-decoration: none; font-size: 12px; font-weight: 600; }
+      .prototype:hover { border-color: #3f68c5; color: #3159b5; }
+      .note { margin: 13px 0 0; color: #5d5b63; font-size: 12px; line-height: 18px; }
+      @media (max-width: 1000px) {
+        header { align-items: start; flex-direction: column; gap: 12px; }
+        .gallery { grid-template-columns: 1fr; max-width: 720px; }
+        .option-head { min-height: 0; }
+      }
+      @media (max-width: 560px) {
+        .page { padding: 18px 12px 32px; }
+        h1 { font-size: 21px; line-height: 28px; }
+        .recommendation { width: 100%; }
+        .legend { display: block; }
+        .legend span { display: block; margin-top: 4px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <div>
+          <h1>让必须处理的任务先被看见</h1>
+          <p class="intro">现在的收件箱主要靠行尾图标区分任务状态。把“要不要人行动”单独表达出来，才能避免审批、失败和阻塞事项混进普通动态里。</p>
+        </div>
+        <div class="recommendation"><strong>建议：</strong>先用 A 的优先分组，叠加 B 的具体行动标签</div>
+      </header>
+      <p class="legend">
+        <span><strong>需处理</strong>：当前需要用户采取行动</span>
+        <span><strong>需关注</strong>：值得留意，但不要求立即操作</span>
+        <span><strong>普通动态</strong>：可快速扫过，不占用高优先级信号</span>
+        <span>任务流程状态（待办、进行中、待验收）与已读状态分开保留</span>
+      </p>
+      <section class="gallery" aria-label="三个收件箱方案">
+        <article>
+          <div class="option-head">
+            <div class="option-key">方案 A · 信息架构 · 推荐</div>
+            <h2>优先处理区</h2>
+            <p class="description">需要人行动的任务置顶分组，普通通知留在下方。</p>
+            <p class="tradeoff"><strong>适合：</strong>通知较多、必须快速找到待处理任务。<strong>取舍：</strong>列表按处理需要分组，不完全按时间排列。</p>
+          </div>
+          <figure>
+            <a href="option-a-desktop.png" target="_blank" rel="noreferrer"><img src="option-a-desktop.png" alt="方案 A 桌面效果：收件箱顶部显示需要处理分组，下方显示其他动态" /></a>
+            <figcaption><span>桌面布局</span><span>浏览器视口 1440 × 1000</span></figcaption>
+          </figure>
+          <details>
+            <summary>查看手机效果</summary>
+            <figure>
+              <a href="option-a-mobile.png" target="_blank" rel="noreferrer"><img src="option-a-mobile.png" alt="方案 A 手机效果：优先处理分组在普通动态之前" /></a>
+              <figcaption><span>手机布局</span><span>浏览器视口 390 × 844</span></figcaption>
+            </figure>
+          </details>
+        </article>
+        <article>
+          <div class="option-head">
+            <div class="option-key">方案 B · 最小改动</div>
+            <h2>行内行动标签</h2>
+            <p class="description">保留时间流，在必须行动的任务旁显示下一步，例如“开始处理”“验收提交”“查看失败”。</p>
+            <p class="tradeoff"><strong>适合：</strong>想保留当前列表排序和阅读习惯。<strong>取舍：</strong>待处理任务仍可能被大量动态淹没。</p>
+          </div>
+          <figure>
+            <a href="option-b-desktop.png" target="_blank" rel="noreferrer"><img src="option-b-desktop.png" alt="方案 B 桌面效果：时间流中的任务行内展示具体行动标签" /></a>
+            <figcaption><span>桌面布局</span><span>浏览器视口 1440 × 1000</span></figcaption>
+          </figure>
+          <details>
+            <summary>查看手机效果</summary>
+            <figure>
+              <a href="option-b-mobile.png" target="_blank" rel="noreferrer"><img src="option-b-mobile.png" alt="方案 B 手机效果：时间流中的待处理任务仍有文字行动标签" /></a>
+              <figcaption><span>手机布局</span><span>浏览器视口 390 × 844</span></figcaption>
+            </figure>
+          </details>
+        </article>
+        <article>
+          <div class="option-head">
+            <div class="option-key">方案 C · 强任务感</div>
+            <h2>待我处理队列</h2>
+            <p class="description">把需人工处理的事项集中成短队列，每一行给出下一步和直接入口。</p>
+            <p class="tradeoff"><strong>适合：</strong>以清空待办为主的工作方式。<strong>取舍：</strong>需要为每类事件提供准确、稳定的动作文案。</p>
+          </div>
+          <figure>
+            <a href="option-c-desktop.png" target="_blank" rel="noreferrer"><img src="option-c-desktop.png" alt="方案 C 桌面效果：独立的待我处理任务队列，每项提供下一步和操作按钮" /></a>
+            <figcaption><span>桌面布局</span><span>浏览器视口 1440 × 1000</span></figcaption>
+          </figure>
+          <details>
+            <summary>查看手机效果</summary>
+            <figure>
+              <a href="option-c-mobile.png" target="_blank" rel="noreferrer"><img src="option-c-mobile.png" alt="方案 C 手机效果：待处理队列按钮移动到任务行下方" /></a>
+              <figcaption><span>手机布局</span><span>浏览器视口 390 × 844</span></figcaption>
+            </figure>
+          </details>
+        </article>
+      </section>
+      <a class="prototype" href="http://localhost:4173/inbox-priority-options/index.html">打开可切换方案的交互原型</a>
+      <p class="note">界面中的任务名称、状态和数量均为演示数据。落地前需把真实事件映射为“需处理 / 需关注 / 普通动态”，并确认打开任务只改变已读状态，不会自动清除待处理语义。</p>
+    </main>
+  </body>
+</html>
