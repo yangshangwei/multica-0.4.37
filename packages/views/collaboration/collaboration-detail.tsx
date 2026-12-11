@@ -207,21 +207,39 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           <Button variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" aria-describedby={`work-draft-${proposal.transferId}`} onClick={() => setWorkResult(proposal)}>{t(($) => $.personalWork.reviewDelivery)}</Button>
         </div>) : null;
         const personalWorkPanel = statusPanel || workDrafts ? <>{statusPanel}{workDrafts}</> : null;
-        return <CollaborationWorkflow renderHeader={participants => <header className="space-y-4">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <h2 className="min-w-0 flex-1 text-display-sm font-semibold [overflow-wrap:anywhere]">{issue.title}</h2>
-        <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => {
-          void copyText(navigation.getShareableUrl(accountPath({ ...destination, view: "participating", ...(destination.runId ? { runId: null, anchor: "description" as const } : {}) }))).then((copied) => {
-            if (copied) toast.success(tIssues(($) => $.detail.link_copied));
-            else toast.error(tIssues(($) => $.detail.link_copy_failed));
-          });
-        }}><Link2 className="size-4" />{tIssues(($) => $.actions.copy_link)}</Button>
+        return <CollaborationWorkflow renderHeader={(participants, headerActions) => <header className="space-y-3">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <h2 className="min-w-0 flex-1 text-display-sm font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</h2>
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
+          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11" onClick={() => {
+            void copyText(navigation.getShareableUrl(accountPath({ ...destination, view: "participating", ...(destination.runId ? { runId: null, anchor: "description" as const } : {}) }))).then((copied) => {
+              if (copied) toast.success(tIssues(($) => $.detail.link_copied));
+              else toast.error(tIssues(($) => $.detail.link_copy_failed));
+            });
+          }}><Link2 className="size-3.5" />{tIssues(($) => $.actions.copy_link)}</Button>
+          {headerActions}
+        </div>
       </div>
-      <dl className="flex flex-wrap items-end gap-x-8 gap-y-3 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:text-body [&_dd]:[overflow-wrap:anywhere]">
-        <div><dt>{t(($) => $.detail.status)}</dt><dd className="inline-flex items-center gap-1.5"><StatusIcon status={issue.status} category={issue.status_category} className="size-3.5 shrink-0" /><span>{labels.status(issue.status)}</span></dd></div>
-        <div><dt>{t(($) => $.detail.handler)}</dt><dd>{issue.handler.name}{issue.handler.external === true && <span className="ml-2 text-caption text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd></div>
-        <div className="min-w-0 max-w-full basis-full md:basis-auto"><dt className="sr-only">{t(($) => $.participants.title)}</dt><dd className="md:-mb-2">{participants}</dd></div>
-        {issue.due_date && <div><dt>{t(($) => $.workflow.dueDate)}</dt><dd>{issue.due_date}</dd></div>}
+      <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-caption [&_dd]:[overflow-wrap:anywhere]">
+        <div className="inline-flex min-w-0 items-center">
+          <dt className="sr-only">{t(($) => $.detail.status)}</dt>
+          <dd className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 font-medium text-foreground">
+            <StatusIcon status={issue.status} category={issue.status_category} className="size-3.5 shrink-0" />
+            <span>{labels.status(issue.status)}</span>
+          </dd>
+        </div>
+        <div className="inline-flex min-w-0 items-center gap-1.5">
+          <dt className="text-muted-foreground">{t(($) => $.detail.handler)}</dt>
+          <dd className="font-medium text-foreground">{issue.handler.name}{issue.handler.external === true && <span className="ml-1.5 font-normal text-muted-foreground">{t(($) => $.detail.external)}</span>}</dd>
+        </div>
+        {participants && <div className="inline-flex min-w-0 max-w-full items-center">
+          <dt className="sr-only">{t(($) => $.participants.title)}</dt>
+          <dd className="min-w-0 max-w-full">{participants}</dd>
+        </div>}
+        {issue.due_date && <div className="inline-flex min-w-0 items-center gap-1.5">
+          <dt className="text-muted-foreground">{t(($) => $.workflow.dueDate)}</dt>
+          <dd className="tabular-nums text-foreground">{issue.due_date}</dd>
+        </div>}
       </dl>
       {issue.human_delivery_version !== 1 && <p role="status" className="text-body text-muted-foreground">{t(($) => $.page.upgradeRequired)}</p>}
     </header>} resultFromWork={workResult?.scope.userId === scope.userId && workResult.scope.server === scope.server && workResult.scope.issueId === issue.id ? workResult : null} key={`workflow:${identity}`} scope={scope} issue={issue} resultFromComment={resultComment?.identity === identity ? resultComment.comment : null}
@@ -242,12 +260,12 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion [data-general-composer] textarea");
           textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
         }} renderLayout={({ workflow, deliveryActions }) => <>
-      <div className="space-y-4">{workflow}
+      <div className="flex flex-col gap-4">{workflow}
       <CollaborationDetailAuxiliary key={`auxiliary:${identity}`} ref={auxiliary} scope={scope} issue={issue}
         destination={returning && (destination.anchor === "memory" || destination.memoryVersion) ? { ...destination, anchor: undefined, memoryVersion: null } : destination}
         isScopeResume={restoringPosition} navigationKey={navigation.navigationKey} />
     </div>
-    <div className="min-w-0 space-y-8">
+    <div className="mt-8 min-w-0 space-y-8">
     <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} actions={deliveryActions}
       renderLayout={({ current, history }) => readingOrder?.identity === identity && readingOrder.deliveryFirst ? [current, requirements, history] : [requirements, current, history]} submissionId={returning ? null : destination.submissionId}
       navigationKey={navigation.navigationKey} isScopeResume={restoringPosition || informationReady !== informationObservation}

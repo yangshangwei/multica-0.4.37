@@ -1279,3 +1279,25 @@ it("transitions directly to in_progress on Start work when only one in-progress 
   const write = fetcher.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ status: "in_progress", status_options_version: "b".repeat(64) });
 });
+
+it("places More actions in renderHeader during deliveryLayout instead of rendering an empty standalone workflow bar", async () => {
+  setApiInstance(new ApiClient("https://server.example"));
+  const source = { ...issue, status: "in_review", status_category: "in_review" as const, ai_policy: "manual" as const,
+    delivery: { current: submission, latest: submission, has_history: true }, capabilities: { ...issue.capabilities, return_acceptance: true, change_ai_policy: true } };
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({})))));
+  renderWithI18n(<QueryClientProvider client={client}>
+    <CollaborationWorkflow scope={collaborationScope(id)} issue={source} renderLayout={deliveryLayout}
+      renderHeader={(participants, headerActions) => <header data-testid="delivery-header">{participants}<div data-testid="header-actions">{headerActions}</div></header>} />
+  </QueryClientProvider>);
+  const headerActions = screen.getByTestId("header-actions");
+  const trigger = within(headerActions).getByRole("button", { name: "More actions" });
+  expect(trigger).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "More actions" })).toHaveLength(1);
+  const workflowSection = screen.getByRole("region", { name: "Issue actions" });
+  expect(within(workflowSection).queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+  expect(workflowSection).toBeEmptyDOMElement();
+  const user = userEvent.setup();
+  await user.click(trigger);
+  await user.click(await screen.findByRole("menuitem", { name: "Edit issue" }));
+  expect(await screen.findByRole("form", { name: "Edit issue" })).toBeVisible();
+});

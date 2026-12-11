@@ -63,7 +63,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
   personalWork?: ReactNode;
   toolbarAction?: ReactNode;
-  renderHeader?: (participants: ReactNode) => ReactNode;
+  renderHeader?: (participants: ReactNode, headerActions?: ReactNode) => ReactNode;
   renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode;
   information?: (actions: CollaborationInformationActions) => ReactNode;
   embedded?: boolean; constrained?: boolean; onDismiss?: () => void; onApplied?: () => void; onBusyChange?: (busy: boolean) => void; dismissRef?: Ref<() => void>;
@@ -322,15 +322,32 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     </AlertDialogContent>}
   </AlertDialog>;
   const exteriorFeedback = !removalOpen && (!formOpen || reviewingDiscussion) ? feedback : null;
-  const workflow = <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
-    <div className={`@container/workflow min-w-0 shrink-0 ${deliveryLayout ? "" : "overflow-hidden rounded-lg border border-surface-border bg-card"}`}>
+  const moveMoreToHeader = deliveryLayout && renderHeader !== undefined;
+  const moreMenu = moreGroups.length > 0 ? <DropdownMenu>
+    <DropdownMenuTrigger ref={menuTrigger} disabled={locked} render={moveMoreToHeader
+      ? <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11" />
+      : <Button variant="ghost" className="ms-auto pointer-coarse:min-h-11" />}>
+      {t(($) => $.delivery.more)}<ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" finalFocus={() => selection ? false : menuTrigger.current}>
+      {moreGroups.map((group, index) => <Fragment key={group[0]}>
+        {index > 0 && <DropdownMenuSeparator />}
+        {group.map((action) => <DropdownMenuItem key={action} disabled={locked} variant={action === "cancel" ? "destructive" : "default"} className="max-w-80 whitespace-normal pointer-coarse:min-h-11" onClick={() => select(action, menuTrigger.current)}>{actionLabel(action)}</DropdownMenuItem>)}
+      </Fragment>)}
+    </DropdownMenuContent>
+  </DropdownMenu> : null;
+  const headerActions = moveMoreToHeader ? moreMenu : null;
+  const hasInlineToolbar = secondary.length > 0 || Boolean(toolbarAction) || (!moveMoreToHeader && moreMenu !== null);
+  const hasWorkflowCard = !deliveryLayout || Boolean(personalWork) || hasInlineToolbar;
+  const workflow = <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring empty:hidden`}>
+    {hasWorkflowCard && <div className={`@container/workflow min-w-0 shrink-0 ${deliveryLayout ? "space-y-3" : "overflow-hidden rounded-lg border border-surface-border bg-card"}`}>
       {!deliveryLayout && <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
         {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => void handlePrimaryClick(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
         {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
       </div>}
-      {personalWork && <div className="space-y-3 border-t border-surface-border bg-muted/20 px-4 py-3 empty:hidden">{personalWork}</div>}
-      {(secondary.length > 0 || toolbarAction || moreGroups.length > 0) && <div className={`flex min-w-0 flex-wrap items-center gap-1 ${deliveryLayout ? "" : "border-t border-surface-border px-2 py-1.5"}`}>
+      {personalWork && <div className={`space-y-3 bg-muted/20 px-4 py-3 empty:hidden ${deliveryLayout ? "rounded-lg border border-surface-border" : "border-t border-surface-border"}`}>{personalWork}</div>}
+      {hasInlineToolbar && <div className={`flex min-w-0 flex-wrap items-center gap-1 ${deliveryLayout ? "" : "border-t border-surface-border px-2 py-1.5"}`}>
         {secondary.map((action) => {
           const Icon = secondaryIcons[action];
           return <Button key={action} variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(action, event.currentTarget)}>
@@ -339,19 +356,9 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         })}
         {secondary.length > 0 && toolbarAction && <span aria-hidden="true" className="mx-1 h-4 w-px bg-surface-border" />}
         {toolbarAction}
-        {moreGroups.length > 0 && <DropdownMenu>
-          <DropdownMenuTrigger ref={menuTrigger} disabled={locked} render={<Button variant="ghost" className="ms-auto pointer-coarse:min-h-11" />}>
-            {t(($) => $.delivery.more)}<ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" finalFocus={() => selection ? false : menuTrigger.current}>
-            {moreGroups.map((group, index) => <Fragment key={group[0]}>
-              {index > 0 && <DropdownMenuSeparator />}
-              {group.map((action) => <DropdownMenuItem key={action} disabled={locked} variant={action === "cancel" ? "destructive" : "default"} className="max-w-80 whitespace-normal pointer-coarse:min-h-11" onClick={() => select(action, menuTrigger.current)}>{actionLabel(action)}</DropdownMenuItem>)}
-            </Fragment>)}
-          </DropdownMenuContent>
-        </DropdownMenu>}
+        {!moveMoreToHeader && moreMenu}
       </div>}
-    </div>
+    </div>}
     {information?.({ disabled: locked,
       requestInformation: available.includes("request_information") ? opener => { if (!locked) select("request_information", opener); } : undefined,
       returnInformation: available.includes("return_information") ? opener => { if (!locked) select("return_information", opener); } : undefined })}
@@ -386,7 +393,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     </div>
     {discussion && <div className="mt-4"><CollaborationDiscussionNotice summary={discussion} /></div>}
   </> : null;
-  return renderLayout ? <div ref={actionRoot} tabIndex={-1} className="min-w-0 space-y-8 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">{renderHeader?.(participants)}{renderLayout({ workflow, deliveryActions })}{removalConfirmation}</div> : <>{renderHeader?.(participants)}{workflow}{removalConfirmation}</>;
+  return renderLayout ? <div ref={actionRoot} tabIndex={-1} className="min-w-0 space-y-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">{renderHeader?.(participants, headerActions)}{renderLayout({ workflow, deliveryActions })}{removalConfirmation}</div> : <>{renderHeader?.(participants, headerActions)}{workflow}{removalConfirmation}</>;
 }
 
 function WorkflowForm({ scope, issue, action, opening, initialStatus, restoredAction, locked, busy, modal, constrained, feedback, onBusyChange, onInput, submit, close, startWork = false, resultFromComment, resultFromWork, onResultPrepared, discussion, onViewDiscussion, authorizationRequired }: {
