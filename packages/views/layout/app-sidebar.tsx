@@ -586,13 +586,15 @@ export function AppSidebar({ topSlot, searchSlot, versionSlot, personalAppearanc
         {!simple && <SidebarWorkspaceLinks workspace={workspace} workspaceActive={false} />}
         {workspace && <WorkspacePreview workspace={workspace} overflow={overflow} collaborationNavigation={collaborationNavigation} />}
       </>}
-      {!workspace && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}><SidebarGroupContent>
-        {workspaceListUnavailable ? <SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={onRetryWorkspaces}>
-          <RefreshCw aria-hidden /><span className={iconCollapsed ? "sr-only" : undefined}>{t(($) => $.sidebar.retry_workspaces)}</span>
-        </SidebarMenuButton></SidebarMenuItem></SidebarMenu> : !iconCollapsed && <p className="px-2 py-2 text-caption text-muted-foreground">{t(($) => $.sidebar.no_workspace_selected)}</p>}
-        {!simple && iconCollapsed && <SidebarMore {...overflow} />}
+      {!workspace && <>
+        {(workspaceListUnavailable || !iconCollapsed || !simple) && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}><SidebarGroupContent>
+          {workspaceListUnavailable ? <SidebarMenu><SidebarMenuItem><SidebarMenuButton onClick={onRetryWorkspaces}>
+            <RefreshCw aria-hidden /><span className={iconCollapsed ? "sr-only" : undefined}>{t(($) => $.sidebar.retry_workspaces)}</span>
+          </SidebarMenuButton></SidebarMenuItem></SidebarMenu> : !iconCollapsed && <p className="px-2 py-2 text-caption text-muted-foreground">{t(($) => $.sidebar.no_workspace_selected)}</p>}
+          {!simple && iconCollapsed && <SidebarMore {...overflow} />}
+        </SidebarGroupContent></SidebarGroup>}
         {simple && <SimpleNavigation overflow={overflow} />}
-      </SidebarGroupContent></SidebarGroup>}
+      </>}
     </div>
     {!workspace && !simple && collaborationNavigation}
   </>;
@@ -832,8 +834,9 @@ function CollaborationNavigation({ simple, onAccountResume, onStartCollaboration
   const disclosure = useNavigationGroupDisclosure("collaboration", destination !== null && !destination.administration);
   const { state, isCompact } = useSidebar();
   const iconCollapsed = state === "collapsed" && !isCompact;
-  return <SidebarGroup data-sidebar-scope="collaboration" className={iconCollapsed ? "items-center px-0 py-0" : undefined}>
-    {!simple && !iconCollapsed && <Collapsible {...disclosure}>
+  if (simple || iconCollapsed) return null;
+  return <SidebarGroup data-sidebar-scope="collaboration">
+    <Collapsible {...disclosure}>
       <div className="flex min-w-0 items-center gap-1">
       <Tooltip>
         <SidebarGroupLabel aria-label={disclosure.open ? collaboration(($) => $.page.collapseNavigation) : collaboration(($) => $.page.expandNavigation)} aria-description={collaboration(($) => $.beta.description)} render={<TooltipTrigger render={<CollapsibleTrigger />} />} className="h-auto min-h-8 min-w-0 flex-1 shrink cursor-pointer gap-2 text-left hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground max-lg:min-h-11 [@media(any-pointer:coarse)]:min-h-11">
@@ -867,7 +870,7 @@ function CollaborationNavigation({ simple, onAccountResume, onStartCollaboration
         </SidebarMenuButton>
       </SidebarMenuItem>}
       </SidebarMenu></SidebarGroupContent></CollapsibleContent>}
-    </Collapsible>}
+    </Collapsible>
   </SidebarGroup>;
 }
 
@@ -1048,7 +1051,6 @@ function WorkspaceLinks({ workspace, personalCounts, pinned, isActivePinnedRoute
       trailing={count !== undefined && (count > 0 || item.key === "triage") ? <CappedNumberFlow value={count} animated={false} className="ml-auto text-caption" /> : undefined} />;
   })}</SidebarMenu>;
   return <>
-    {overflow.simple && <SidebarGroup className={iconCollapsed ? "items-center px-0" : undefined}>{renderRows(personalNav.filter((item) => item.key === "inbox"))}</SidebarGroup>}
     {overflow.simple && collaborationNavigation}
     {overflow.simple && <SimpleNavigation workspace={workspace} overflow={overflow} iterationEnabled={iterationEnabled} triageEnabled={triageEnabled} chatUnread={chatUnread} />}
     {!overflow.simple && iconCollapsed && <SidebarGroup className="items-center px-0"><SidebarGroupContent>

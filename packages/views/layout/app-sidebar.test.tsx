@@ -105,7 +105,7 @@ vi.mock("@multica/ui/components/ui/sidebar", async (importOriginal) => {
   Sidebar: (props: React.ComponentProps<typeof actual.Sidebar>) => sidebarState.real ? <actual.Sidebar {...props} /> : <>{props.children}</>,
   SidebarContent: ({ children }: { children: React.ReactNode }) => <div data-slot="sidebar-content">{children}</div>,
   SidebarFooter: ({ children }: { children: React.ReactNode }) => <div data-slot="sidebar-footer">{children}</div>,
-  SidebarGroup: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SidebarGroup: ({ children, ...props }: React.ComponentProps<"div">) => <div data-slot="sidebar-group" {...props}>{children}</div>,
   SidebarGroupContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   SidebarGroupLabel: ({ children, render, ...props }: React.ComponentProps<"div"> & { render?: React.ReactElement<React.ComponentProps<"div">> }) => {
     if (render) return cloneElement(render, props, children);
@@ -1812,6 +1812,23 @@ describe("simple navigation presentation", () => {
     act(() => { useSidebarPreferences.getState().setPinnedNavigation(owner,["myIssues"]); useSidebarPreferences.getState().setNavigationMode(owner,"simple"); });
     expect(screen.queryByRole("link", {name:"AI Chat"})).not.toBeInTheDocument();
     expect(screen.getByRole("button", {name:"More"})).toHaveAccessibleDescription("AI Chat has 4 unread messages");
+  });
+
+  it.each([true, false])("omits empty and nested sidebar groups in simple mode (hasWorkspace: %s)", (hasWorkspace) => {
+    if (!hasWorkspace) {
+      navigation.current = { pathname: "/account", search: "" };
+      setCurrentWorkspace(null, null);
+    }
+    const { container } = renderWithI18n(<AppSidebar navigationWorkspace={hasWorkspace ? undefined : null} />);
+    const owner = JSON.stringify(["http://127.0.0.1:8080", "user-1"]);
+    act(() => useSidebarPreferences.getState().setNavigationMode(owner, "simple"));
+    const content = container.querySelector('[data-slot="sidebar-content"]')!;
+    const groups = [...content.querySelectorAll('[data-slot="sidebar-group"]')];
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(group.textContent?.trim().length).toBeGreaterThan(0);
+      expect(group.parentElement?.closest('[data-slot="sidebar-group"]')).toBeNull();
+    }
   });
 });
 
