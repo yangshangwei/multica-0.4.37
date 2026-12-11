@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isCancelledError, useInfiniteQuery, useQuery, useQueryClient, type FetchQueryOptions, type QueryKey } from "@tanstack/react-query";
-import { Inbox, RefreshCw } from "lucide-react";
+import { ChevronDown, Inbox, RefreshCw } from "lucide-react";
 import { ApiError } from "@multica/core/api";
 import { useScopeHistoryStore, navigationScope } from "@multica/core/navigation";
 import { accountRouteKey, inboxPath, parseAccountPath, WorkspaceScopeProvider, type AccountInboxDestination } from "@multica/core/paths";
@@ -242,31 +242,43 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
   const showSingleWorkspaceLabel = selectedSource !== "collaboration" && !showWorkspaceSelector && Boolean(workspace);
   const showScopeBar = selectedSource === "collaboration" || showWorkspaceSelector || showSingleWorkspaceLabel || Boolean(workspaceError) || directory.unavailable;
 
-  const inboxHeader = (
+  const renderInboxHeader = (headerActions?: ReactNode, refresh?: { onRefresh: () => void; isFetching: boolean }) => (
     <div className={cn("shrink-0", !hasEmbeddedPanel && "border-b")}>
       <PageHeader>
         <Inbox aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <h1 className="min-w-0 truncate text-body font-semibold">{t(($) => $.page.title)}</h1>
-          <PageGuideEntry context={{ id: "inbox", variant: destination.inboxFilter === "archived" || destination.inboxFilter === "snoozed" ? destination.inboxFilter : "inbox" }} />
+          <PageGuideEntry
+            compactMode="container"
+            context={{ id: "inbox", variant: destination.inboxFilter === "archived" || destination.inboxFilter === "snoozed" ? destination.inboxFilter : "inbox" }}
+          />
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-          aria-label={t(($) => $.unified.retry)}
-          title={t(($) => $.unified.retry)}
-          disabled={entry.isFetching}
-          onClick={() => { if (auto) retry(); else void entry.refetch(); }}
-        >
-          <RefreshCw aria-hidden className={cn("size-3.5", entry.isFetching && "animate-spin")} />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {headerActions}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-label={t(($) => $.unified.retry)}
+            title={t(($) => $.unified.retry)}
+            disabled={entry.isFetching || refresh?.isFetching}
+            onClick={() => {
+              if (auto) retry();
+              else {
+                void entry.refetch();
+                refresh?.onRefresh();
+              }
+            }}
+          >
+            <RefreshCw aria-hidden className={cn("size-3.5", (entry.isFetching || refresh?.isFetching) && "animate-spin")} />
+          </Button>
+        </div>
       </PageHeader>
       <div className="space-y-2 px-3 pt-2.5 pb-2">
         <TabsList aria-label={t(($) => $.unified.sources)} className="grid h-8 w-full grid-cols-2">
           {(["workspace", "collaboration"] as const).map((source) => {
             const count = source === "workspace" ? workspaceCount : collaborationCount;
-            return <TabsTrigger key={source} value={source} disabled={source === "workspace" && !manualWorkspace} className="min-w-0 gap-1.5 px-2 text-caption data-active:font-semibold pointer-coarse:min-h-9">
+            return <TabsTrigger key={source} value={source} disabled={source === "workspace" && !manualWorkspace} className="min-w-0 gap-1 px-1.5 text-caption data-active:font-semibold @[280px]/inbox:gap-1.5 @[280px]/inbox:px-2 pointer-coarse:min-h-9">
               <span className="truncate">{t(($) => $.unified[source])}</span>
               <span className="shrink-0 rounded bg-background/70 px-1 text-caption tabular-nums text-muted-foreground" aria-label={count === undefined ? t(($) => $.unified.unknown) : undefined}>{count ?? "—"}</span>
             </TabsTrigger>;
@@ -274,15 +286,18 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
         </TabsList>
         {showScopeBar && <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
           {selectedSource === "collaboration" ? <p className="leading-snug">{t(($) => $.unified.scope)}</p>
-            : showWorkspaceSelector ? <select aria-label={t(($) => $.unified.choose_workspace)} value={invalidWorkspace || workspaceDenied ? "" : workspaceId ?? ""} className="h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-caption text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-9" onChange={(event) => {
-              cancel(); const ws = event.target.value; navigation.push(memory[`workspace:${ws}`] ?? inboxPath({ source: "workspace", workspaceId: ws, inboxFilter: "all" }));
-            }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => {
-              const count = item.id === workspaceId && workspaceCount !== undefined
-                ? workspaceCount
-                : (summaries.data?.find((summary) => summary.workspace_id === item.id)?.count ?? 0);
-              const suffix = count > 0 ? ` · ${count > 99 ? "99+" : count}` : "";
-              return <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{suffix}</option>;
-            })}</select>
+            : showWorkspaceSelector ? <div className="relative w-full min-w-0">
+              <select aria-label={t(($) => $.unified.choose_workspace)} value={invalidWorkspace || workspaceDenied ? "" : workspaceId ?? ""} className="h-7 w-full min-w-0 appearance-none truncate rounded-md border border-border bg-muted/40 pl-2.5 pr-7 text-caption font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-9" onChange={(event) => {
+                cancel(); const ws = event.target.value; navigation.push(memory[`workspace:${ws}`] ?? inboxPath({ source: "workspace", workspaceId: ws, inboxFilter: "all" }));
+              }}><option value="" disabled>{t(($) => $.unified.choose_workspace)}</option>{directory.workspaces.map((item) => {
+                const count = item.id === workspaceId && workspaceCount !== undefined
+                  ? workspaceCount
+                  : (summaries.data?.find((summary) => summary.workspace_id === item.id)?.count ?? 0);
+                const suffix = count > 0 ? ` · ${count > 99 ? "99+" : count}` : "";
+                return <option key={item.id} value={item.id} disabled={workspaceDenied && item.id === workspaceId}>{item.name}{suffix}</option>;
+              })}</select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            </div>
             : showSingleWorkspaceLabel && workspace ? <p className="truncate font-medium text-foreground">{workspace.name}</p> : null}
           {workspaceError && <p role="status" className="leading-snug">{t(($) => $.unified[workspaceError])}</p>}
           {directory.unavailable && <Button variant="link" size="sm" className="h-auto px-0 text-caption" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
@@ -290,8 +305,9 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
       </div>
     </div>
   );
+  const inboxHeader = renderInboxHeader();
 
-  return <main className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground"
+  return <main className="@container/inbox flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground"
     onPointerDownCapture={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) cancelAutomaticEntry(event.target); }}
     onKeyDownCapture={(event) => { if (event.key === "Enter" || event.key === " ") cancelAutomaticEntry(event.target); }}>
     <Tabs value={selectedSource} onValueChange={(value) => { if (value === "workspace" && manualWorkspace || value === "collaboration") switchSource(value); }} className="flex min-h-0 flex-1 flex-col gap-0">
@@ -303,7 +319,7 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
       <TabsContent value="workspace" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {hasWorkspacePanel && workspace && <WorkspaceScopeProvider key={`${owner}:${workspace.id}`} scope={{ id: workspace.id, slug: workspace.slug }}>
           <WorkspaceRealtime workspaceId={workspace.id} />
-          <InboxPage destination={destination} workspaceScope={{ id: workspace.id, slug: workspace.slug }} headerSlot={inboxHeader} bypassFilters={bypass} onRestoreFilters={() => {
+          <InboxPage destination={destination} workspaceScope={{ id: workspace.id, slug: workspace.slug }} renderHeader={renderInboxHeader} bypassFilters={bypass} onRestoreFilters={() => {
             setBypassPath(null); restoration?.setViewState?.("inbox-bypass-filters", undefined);
           }} />
           <ModalRegistry workspaceOnly />
@@ -312,7 +328,7 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
         </WorkspaceScopeProvider>}
       </TabsContent>
       <TabsContent value="collaboration" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {hasCollaborationPanel && <CollaborationNotificationsPage destination={destination} embedded headerSlot={inboxHeader}
+        {hasCollaborationPanel && <CollaborationNotificationsPage destination={destination} embedded renderHeader={renderInboxHeader}
           isAnchorCommitAllowed={() => manualNavigationKey.current !== latest.current.navigationKey && route.current.getNavigationAttemptKey?.() === routeAttempt.current.attempt} />}
       </TabsContent>
     </Tabs>

@@ -31,12 +31,21 @@ export function PageGuideHost({ context, controller }: { context: PageGuideConte
     : null;
 }
 
-export function PageGuideEntry({ context, controller }: { context: PageGuideContext; controller?: PageGuideController }) {
+export function PageGuideEntry({
+  context,
+  controller,
+  compactMode = "viewport",
+}: {
+  context: PageGuideContext;
+  controller?: PageGuideController;
+  compactMode?: "viewport" | "container";
+}) {
   const { t } = useT("layout");
   const summary = useGuideSummary(context);
   const local = usePageGuideController();
   const active = controller ?? local;
   const { presentation, setPresentation, trigger, handingOff, stale, close, restoreFocus } = active;
+  const containerCompact = compactMode === "container";
   return <>
     <Popover open={presentation === "summary"} onOpenChange={(next) => {
       if (next) { handingOff.current = false; stale.current = false; setPresentation("summary"); }
@@ -44,8 +53,10 @@ export function PageGuideEntry({ context, controller }: { context: PageGuideCont
     }}>
       <Tooltip>
         <PopoverTrigger ref={trigger} render={<TooltipTrigger />} aria-label={t(($) => $.help.introduction_for, { name: summary.title })}
-          className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-md text-caption text-muted-foreground outline-none hover:bg-surface-hover hover:text-foreground data-popup-open:bg-surface-selected data-popup-open:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:size-11 lg:w-auto lg:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
-          <CircleHelp aria-hidden className="size-3.5" /><span className="hidden lg:inline">{t(($) => $.help.introduction)}</span>
+          className={containerCompact
+            ? "inline-flex size-7 shrink-0 items-center justify-center gap-1.5 rounded-md text-caption text-muted-foreground outline-none hover:bg-surface-hover hover:text-foreground data-popup-open:bg-surface-selected data-popup-open:text-foreground focus-visible:ring-2 focus-visible:ring-ring @[300px]/inbox:w-auto @[300px]/inbox:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            : "inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-md text-caption text-muted-foreground outline-none hover:bg-surface-hover hover:text-foreground data-popup-open:bg-surface-selected data-popup-open:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:size-11 lg:w-auto lg:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"}>
+          <CircleHelp aria-hidden className="size-3.5" /><span className={containerCompact ? "hidden @[300px]/inbox:inline" : "hidden lg:inline"}>{t(($) => $.help.introduction)}</span>
         </PopoverTrigger>
         <TooltipContent>{t(($) => $.help.introduction_for, { name: summary.title })}</TooltipContent>
       </Tooltip>

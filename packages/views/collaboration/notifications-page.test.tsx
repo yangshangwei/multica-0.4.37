@@ -16,6 +16,9 @@ import { CollaborationNotificationsPage } from "./notifications-page";
 // this suite owns page wiring, notification identity, actions and recovery.
 const viewerId = "00000000-0000-4000-8000-000000000001";
 const issueId = "00000000-0000-4000-8000-000000000002";
+const secondIssueId = "00000000-0000-4000-8000-000000000012";
+const thirdIssueId = "00000000-0000-4000-8000-000000000022";
+const fourthIssueId = "00000000-0000-4000-8000-000000000032";
 const firstId = "00000000-0000-4000-8000-000000000003";
 const secondId = "00000000-0000-4000-8000-000000000004";
 const commentId = "00000000-0000-4000-8000-000000000005";
@@ -25,6 +28,25 @@ const bodyId = "00000000-0000-4000-8000-000000000008";
 const timestamp = "2026-11-21T10:00:00Z";
 const detailMount = vi.hoisted(() => vi.fn());
 const realtime = vi.hoisted(() => vi.fn());
+const resizableLayout = vi.hoisted(() => ({
+  useDefaultLayout: vi.fn(),
+  onLayoutChanged: vi.fn(),
+}));
+vi.mock("react-resizable-panels", () => ({
+  useDefaultLayout: (options: unknown) => {
+    resizableLayout.useDefaultLayout(options);
+    return { defaultLayout: undefined, onLayoutChanged: resizableLayout.onLayoutChanged };
+  },
+}));
+vi.mock("@multica/ui/components/ui/resizable", () => ({
+  ResizablePanelGroup: ({ children, onLayoutChanged }: { children: React.ReactNode; onLayoutChanged?: (layout: Record<string, number>) => void }) => (
+    <div data-testid="resizable-panel-group" data-has-layout-handler={onLayoutChanged ? "true" : "false"}>{children}</div>
+  ),
+  ResizablePanel: ({ children, id }: { children: React.ReactNode; id?: string }) => (
+    <div data-testid={id ? `resizable-panel-${id}` : "resizable-panel"}>{children}</div>
+  ),
+  ResizableHandle: () => <div data-testid="resizable-handle" />,
+}));
 vi.mock("@multica/core/auth", () => {
   const state = { status: "authenticated", user: { id: "00000000-0000-4000-8000-000000000001", name: "Viewer" } };
   return { useAuthStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), { getState: () => state }) };
@@ -47,6 +69,9 @@ function destination(overrides: Partial<AccountNotificationsDestination> = {}): 
 }
 function page(items: CollaborationNotification[], view: CollaborationNotificationView = "unread", nextCursor: string | null = null, unreadCount = 1) {
   return new Response(JSON.stringify({ items, view, unread_count: unreadCount, next_cursor: nextCursor }));
+}
+function batchReceipt(updatedCount = 1, unreadCount = 0) {
+  return new Response(JSON.stringify({ updated_count: updatedCount, unread_count: unreadCount }));
 }
 function mount(initial: AccountNotificationsDestination | AccountInboxDestination = destination(), locale: "en" | "zh-Hans" = "en", restoration: ScrollRestorationAdapter = { get: () => undefined }, embedded = false, isAnchorCommitAllowed?: () => boolean) {
   setApiInstance(new ApiClient("https://server.example"));
@@ -129,7 +154,7 @@ it("keeps the notification list root and keyboard focus when archiving the final
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") {
       archived = true;
-      return new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp }));
+      return batchReceipt(1, 0);
     }
     return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
   })));
@@ -196,7 +221,7 @@ it("retries a failed later page without losing loaded rows or calling a write", 
   const fetch = vi.fn(async (input: string, _options?: RequestInit) => {
     if (new URL(input).searchParams.has("cursor")) {
       laterReads += 1;
-      return laterReads === 1 ? new Response("{}", { status: 503 }) : page([notification({ id: secondId, issue_title: "Older notification", event_seq: "9" })]);
+      return laterReads === 1 ? new Response("{}", { status: 503 }) : page([notification({ id: secondId, issue_id: secondIssueId, issue_title: "Older notification", event_seq: "9" })]);
     }
     return page([notification()], "unread", "older-page");
   });
@@ -214,32 +239,31 @@ it("retries a failed later page without losing loaded rows or calling a write", 
 });
 
 it("keeps the list and same-issue draft mounted across exact notification selections", async () => {
-  const items = [notification({ source_kind: "comment", source_id: commentId, issue_title: "First comment" }),
-    notification({ id: secondId, event_seq: "9", source_kind: "comment", source_id: secondCommentId, issue_title: "Second comment" }),
-    notification({ id: runId, event_seq: "8", kind: "ai_failed", run_id: runId, issue_title: "Recorded run" }),
-    notification({ id: bodyId, event_seq: "7", source_kind: "body", issue_title: "Issue requirements" })];
+  const items = [
+    notification({ source_kind: "comment", source_id: commentId, issue_title: "First comment" }),
+    notification({ id: secondId, issue_id: secondIssueId, event_seq: "9", source_kind: "comment", source_id: secondCommentId, issue_title: "Second comment" }),
+    notification({ id: runId, issue_id: thirdIssueId, event_seq: "8", kind: "ai_failed", run_id: runId, issue_title: "Recorded run" }),
+    notification({ id: bodyId, issue_id: fourthIssueId, event_seq: "7", source_kind: "body", issue_title: "Issue requirements" }),
+  ];
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page(items, "unread", null, 4))));
   const view = mount();
   const first = await screen.findByRole("link", { name: "First comment" });
   const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
   list.scrollTop = 144;
   expect(first).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
-  expect(screen.getByRole("link", { name: "Recorded run" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${runId}&issue=${issueId}#run-${runId}`);
-  expect(screen.getByRole("link", { name: "Issue requirements" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${bodyId}&issue=${issueId}#description`);
+  expect(screen.getByRole("link", { name: "Recorded run" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${runId}&issue=${thirdIssueId}#run-${runId}`);
+  expect(screen.getByRole("link", { name: "Issue requirements" })).toHaveAttribute("href", `/account?view=inbox&source=collaboration&filter=unread&notification=${bodyId}&issue=${fourthIssueId}#description`);
   await userEvent.click(first);
   expect(view.push).toHaveBeenCalledExactlyOnceWith(`/account?view=inbox&source=collaboration&filter=unread&notification=${firstId}&issue=${issueId}#comment-${commentId}`);
   view.navigate(destination({ notificationId: firstId, issueId, commentId }));
   const draft = screen.getByRole("textbox", { name: "Preview draft" });
   await userEvent.type(draft, "Keep this draft");
-  await userEvent.click(screen.getByRole("link", { name: "Second comment" }));
-  expect(view.push).toHaveBeenCalledTimes(2);
-  view.navigate(destination({ notificationId: secondId, issueId, commentId: secondCommentId }));
+  view.navigate(destination({ notificationId: firstId, issueId, commentId: secondCommentId }));
   expect(document.querySelector("[data-tab-scroll-root=account-notifications-list]")).toBe(list);
   expect(list.scrollTop).toBe(144);
   expect(screen.getByRole("textbox", { name: "Preview draft" })).toBe(draft);
   expect(draft).toHaveValue("Keep this draft");
   expect(screen.getByTestId("preview-target")).toHaveTextContent(secondCommentId);
-  expect(screen.getByRole("link", { name: "Second comment" })).toHaveAttribute("aria-current", "true");
   expect(detailMount).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("link", { name: "Back to notifications" })).toHaveAttribute("href", "/account?view=inbox&source=collaboration&filter=unread");
   await userEvent.click(screen.getByRole("link", { name: "All" }));
@@ -415,8 +439,8 @@ it("awaits read confirmation, retains the selected preview and recovers focus wh
   let readAt: string | null = null;
   let confirm!: () => void;
   const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
-    if (options?.method === "POST") return new Promise<Response>((ready) => { confirm = () => { readAt = timestamp; ready(new Response(JSON.stringify({ id: firstId, read_at: readAt, archived_at: null }))); }; });
-    return page([...(readAt ? [] : [notification()]), notification({ id: secondId, event_seq: "9", issue_title: "Still unread" })], "unread", null, readAt ? 1 : 2);
+    if (options?.method === "POST") return new Promise<Response>((ready) => { confirm = () => { readAt = timestamp; ready(batchReceipt(1, 1)); }; });
+    return page([...(readAt ? [] : [notification()]), notification({ id: secondId, issue_id: secondIssueId, event_seq: "9", issue_title: "Still unread" })], "unread", null, readAt ? 1 : 2);
   });
   vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
   const view = mount(destination({ notificationId: firstId, issueId }));
@@ -442,7 +466,7 @@ it("recovers to a stable list before a confirmed archive's final Query projectio
   let reads = 0;
   const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") return new Promise<Response>((ready) => {
-      confirm = () => ready(new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp })));
+      confirm = () => ready(batchReceipt(1, 0));
     });
     reads += 1;
     return reads === 1 ? page([notification()], "all") : new Promise<Response>((ready) => {
@@ -486,7 +510,7 @@ it("keeps stable recovery after a confirmed archive when refetch fails, without 
   const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") {
       archived = true;
-      return new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp }));
+      return batchReceipt(1, 0);
     }
     if (archived && failRead) return new Response("{}", { status: 503 });
     return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
@@ -514,7 +538,7 @@ it("preserves a live preview control's focus while a confirmed archive removes t
   let confirm!: () => void;
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") return new Promise<Response>((ready) => {
-      confirm = () => { archived = true; ready(new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: timestamp }))); };
+      confirm = () => { archived = true; ready(batchReceipt(1, 0)); };
     });
     return page(archived ? [] : [notification()], "all", null, archived ? 0 : 1);
   })));
@@ -536,7 +560,7 @@ it("recovers within the surviving All row after confirmed read", async () => {
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (_input: string, options?: RequestInit) => {
     if (options?.method === "POST") {
       readAt = timestamp;
-      return new Response(JSON.stringify({ id: firstId, read_at: readAt, archived_at: null }));
+      return batchReceipt(1, 0);
     }
     return page([notification({ read_at: readAt })], "all", null, readAt ? 0 : 1);
   })));
@@ -588,7 +612,7 @@ it("awaits archive confirmation without marking read and keeps the archived unre
   let archivedAt: string | null = null;
   let confirm!: () => void;
   const fetch = vi.fn(async (input: string, options?: RequestInit) => {
-    if (options?.method === "POST") return new Promise<Response>((ready) => { confirm = () => { archivedAt = timestamp; ready(new Response(JSON.stringify({ id: firstId, read_at: null, archived_at: archivedAt }))); }; });
+    if (options?.method === "POST") return new Promise<Response>((ready) => { confirm = () => { archivedAt = timestamp; ready(batchReceipt(1, 0)); }; });
     const view = new URL(input).searchParams.get("view") === "archived" ? "archived" : "all";
     return page(view === "all" ? archivedAt ? [] : [notification()] : [notification({ archived_at: archivedAt })], view, null, archivedAt ? 0 : 1);
   });
@@ -606,7 +630,7 @@ it("awaits archive confirmation without marking read and keeps the archived unre
   expect(row(firstId).getByText("Unread", { selector: ".sr-only" })).toBeInTheDocument();
   expect(row(firstId).getByRole("button", { name: "Mark read" })).toBeEnabled();
   expect(row(firstId).queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
-  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST").map(([input]) => new URL(input).pathname)).toEqual([`/api/me/collaboration-notifications/${firstId}/archive`]);
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST").map(([input]) => new URL(input).pathname)).toEqual([`/api/me/collaboration-notifications/issues/${issueId}/archive`]);
   expect(view.push).not.toHaveBeenCalled();
 });
 
@@ -739,7 +763,7 @@ it("keeps a processed window target and draft across refresh without another anc
   const fetch = vi.fn(async (_input: string, init?: RequestInit) => {
     if (init?.method === "POST") {
       processed = true;
-      return new Response(JSON.stringify({ id: firstId, read_at: timestamp, archived_at: null }));
+      return batchReceipt(1, 0);
     }
     return windowPage(processed ? [] : [notification()]);
   });
@@ -764,7 +788,7 @@ it("keeps a processed window target and draft across refresh without another anc
 it("preserves list position when prepending newer messages and keeps both directions explicit", async () => {
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async (input: string) => {
     const query = new URL(input).searchParams;
-    if (query.has("newer_cursor")) return windowPage([notification({ id: secondId, issue_title: "Newer message" })]);
+    if (query.has("newer_cursor")) return windowPage([notification({ id: secondId, issue_id: secondIssueId, issue_title: "Newer message" })]);
     return windowPage([notification()], { newer: true, older: true });
   })));
   mount(inboxDestination({ windowPosition: windowToken() }));
@@ -791,8 +815,8 @@ it("shows recovery for an empty stable window without claiming the whole notific
 it("keeps the visible row at its offset when a background window refresh adds messages above it", async () => {
   let refreshed = false;
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([
-    ...(refreshed ? [notification({ id: commentId, issue_title: "New arrival" })] : []),
-    notification({ id: secondId, issue_title: "Earlier visible message" }), notification(),
+    ...(refreshed ? [notification({ id: commentId, issue_id: thirdIssueId, issue_title: "New arrival" })] : []),
+    notification({ id: secondId, issue_id: secondIssueId, issue_title: "Earlier visible message" }), notification(),
   ]))));
   const view = mount(inboxDestination({ windowPosition: windowToken() }));
   await screen.findByRole("link", { name: "Shared issue" });
@@ -810,4 +834,193 @@ it("keeps the visible row at its offset when a background window refresh adds me
   expect(list.scrollTop).toBe(210);
   expect(view.push).not.toHaveBeenCalled();
   expect(view.replace).not.toHaveBeenCalled();
+});
+
+it("groups notifications into 3 collapsible attention tiers, auto-downgrades terminal issues, and renders status", async () => {
+  const items = [
+    notification({ id: firstId, issue_id: issueId, kind: "ai_failed", issue_title: "Blocked AI task", issue_status: "in_progress", workspace_name: "Alpha" }),
+    notification({ id: secondId, issue_id: secondIssueId, kind: "information_requested", issue_title: "Waiting for info", issue_status: "blocked" }),
+    notification({ id: runId, issue_id: thirdIssueId, kind: "ai_failed", issue_title: "Done task downgraded", issue_status: "done" }),
+  ];
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page(items, "unread", null, 3))));
+  mount();
+
+  await screen.findByRole("link", { name: "Blocked AI task" });
+  const blockedHeading = screen.getByRole("button", { name: "Blocked & failed 1" });
+  const waitingHeading = screen.getByRole("button", { name: "Needs response & review 1" });
+  const otherHeading = screen.getByRole("button", { name: "Other updates 1" });
+  expect(blockedHeading).toHaveAttribute("aria-expanded", "true");
+  expect(waitingHeading).toHaveAttribute("aria-expanded", "true");
+  expect(otherHeading).toHaveAttribute("aria-expanded", "true");
+
+  expect(row(firstId).getByText("AI failed")).toBeInTheDocument();
+  expect(row(firstId).getByText("In progress")).toBeInTheDocument();
+  expect(row(secondId).getByText("Info requested")).toBeInTheDocument();
+  expect(row(runId).getByText("Done")).toBeInTheDocument();
+  expect(row(runId).queryByText("AI failed")).not.toBeInTheDocument();
+
+  await userEvent.click(blockedHeading);
+  expect(blockedHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: "Blocked AI task" })).not.toBeInTheDocument();
+  await userEvent.click(blockedHeading);
+  expect(await screen.findByRole("link", { name: "Blocked AI task" })).toBeInTheDocument();
+});
+
+it("merges same-issue notifications with highest attention badge, merged count, and issue-level batch actions", async () => {
+  let cleared = false;
+  const items = [
+    notification({ id: firstId, issue_id: issueId, kind: "comment_created", issue_title: "Merged task", issue_status: "in_review", created_at: "2026-11-21T10:05:00Z" }),
+    notification({ id: secondId, issue_id: issueId, event_seq: "9", kind: "ai_failed", issue_title: "Merged task", issue_status: "in_review", created_at: "2026-11-21T10:00:00Z" }),
+  ];
+  const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
+    if (options?.method === "POST") {
+      cleared = true;
+      return batchReceipt(2, 0);
+    }
+    return page(cleared ? [] : items, "unread", null, cleared ? 0 : 2);
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount();
+
+  await screen.findByRole("link", { name: "Merged task" });
+  expect(document.querySelectorAll("[data-notification-id]")).toHaveLength(1);
+  expect(row(firstId).getByText("AI failed")).toBeInTheDocument();
+  expect(row(firstId).getByText("2 unread")).toBeInTheDocument();
+  await userEvent.click(row(firstId).getByRole("button", { name: "Mark read" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Merged task" })).not.toBeInTheDocument());
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => new URL(url).pathname)).toEqual([
+    `/api/me/collaboration-notifications/issues/${issueId}/read`,
+  ]);
+});
+
+it("supports mark-all-read and archive-read batch controls in the header", async () => {
+  let unreadCount = 2;
+  let allRead = false;
+  let archivedRead = false;
+  const fetch = vi.fn(async (input: string, options?: RequestInit) => {
+    const pathname = new URL(input).pathname;
+    if (options?.method === "POST" && pathname.endsWith("/read-all")) {
+      allRead = true;
+      unreadCount = 0;
+      return batchReceipt(2, 0);
+    }
+    if (options?.method === "POST" && pathname.endsWith("/archive-read")) {
+      archivedRead = true;
+      return batchReceipt(2, 0);
+    }
+    return page(
+      archivedRead ? [] : [notification({ read_at: allRead ? timestamp : null })],
+      "all",
+      null,
+      unreadCount,
+    );
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(destination({ notificationView: "all" }));
+
+  await screen.findByRole("link", { name: "Shared issue" });
+  const markAllButton = screen.getByRole("button", { name: "Mark all read" });
+  expect(markAllButton).toBeEnabled();
+  await userEvent.click(markAllButton);
+  await waitFor(() => expect(markAllButton).toBeDisabled());
+
+  await userEvent.click(screen.getByRole("button", { name: "Batch actions" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Archive read" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Shared issue" })).not.toBeInTheDocument());
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => new URL(url).pathname)).toEqual([
+    "/api/me/collaboration-notifications/read-all",
+    "/api/me/collaboration-notifications/archive-read",
+  ]);
+});
+
+it("renders a resizable split pane sharing the inbox layout key when notifications are shown", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([notification()], "unread"))));
+  mount(inboxPath({ source: "collaboration", inboxFilter: "unread" }) ? {
+    view: "inbox",
+    source: "collaboration",
+    workspaceId: null,
+    inboxFilter: "unread",
+    issueId: null,
+    itemId: null,
+    notificationId: null,
+    windowPosition: null,
+    commentId: null,
+  } : destination(), "en", { get: () => undefined }, true);
+
+  await screen.findByRole("link", { name: "Shared issue" });
+  expect(resizableLayout.useDefaultLayout).toHaveBeenCalledWith({ id: "multica_inbox_layout" });
+  expect(screen.getByTestId("resizable-panel-group")).toHaveAttribute("data-has-layout-handler", "true");
+  expect(screen.getByTestId("resizable-panel-list")).toBeInTheDocument();
+  expect(screen.getByTestId("resizable-handle")).toBeInTheDocument();
+  expect(screen.getByTestId("resizable-panel-detail")).toBeInTheDocument();
+});
+
+it("hides the resize handle and skips layout persistence on the empty welcome state", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([], "unread", null, 0))));
+  mount(destination({ notificationView: "unread" }));
+
+  expect(await screen.findByRole("region", { name: "Keep up with your collaboration" })).toBeInTheDocument();
+  expect(screen.getByTestId("resizable-panel-group")).toHaveAttribute("data-has-layout-handler", "false");
+  expect(screen.getByTestId("resizable-panel-list")).toBeInTheDocument();
+  expect(screen.queryByTestId("resizable-handle")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("resizable-panel-detail")).not.toBeInTheDocument();
+});
+
+it("places batch actions in renderHeader and keeps the embedded filter bar free of action buttons", async () => {
+  const fetch = vi.fn(async () => page([notification()], "unread"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  setApiInstance(new ApiClient("https://server.example"));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  const current: AccountInboxDestination = {
+    view: "inbox",
+    source: "collaboration",
+    workspaceId: null,
+    inboxFilter: "unread",
+    issueId: null,
+    itemId: null,
+    notificationId: null,
+    windowPosition: null,
+    commentId: null,
+  };
+  const url = new URL(accountPath(current), "https://server.example");
+  const nav: NavigationAdapter = {
+    pathname: url.pathname,
+    searchParams: url.searchParams,
+    hash: url.hash,
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    getShareableUrl: (path) => path,
+  };
+  renderWithI18n(
+    <QueryClientProvider client={client}>
+      <NavigationProvider value={nav}>
+        <ScrollRestorationProvider adapter={{ get: () => undefined }}>
+          <CollaborationNotificationsPage
+            destination={current}
+            embedded
+            renderHeader={(actions, refresh) => (
+              <div data-testid="embedded-header">
+                {actions}
+                <button type="button" onClick={() => refresh?.onRefresh()}>Header refresh</button>
+              </div>
+            )}
+          />
+        </ScrollRestorationProvider>
+      </NavigationProvider>
+    </QueryClientProvider>,
+  );
+
+  await screen.findByRole("link", { name: "Shared issue" });
+  const header = screen.getByTestId("embedded-header");
+  expect(within(header).getByRole("button", { name: "Mark all read" })).toBeInTheDocument();
+  expect(within(header).getByRole("button", { name: "Batch actions" })).toBeInTheDocument();
+
+  const filterNav = screen.getByRole("navigation", { name: "Notification views" });
+  expect(within(filterNav).queryByRole("button")).not.toBeInTheDocument();
+
+  const callsBeforeRefresh = fetch.mock.calls.length;
+  await userEvent.click(within(header).getByRole("button", { name: "Header refresh" }));
+  await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(callsBeforeRefresh));
 });

@@ -213,7 +213,50 @@
     "loadNewer": "Load newer messages",
     "loadOlder": "Load older messages",
     "returnLatest": "Return to latest messages",
-    "emptyWindow": "No messages near this position. Return to the latest messages to continue."
+    "emptyWindow": "No messages near this position. Return to the latest messages to continue.",
+    "attention": {
+      "blockedHeading": "Blocked & failed",
+      "waitingHeading": "Needs response & review",
+      "otherHeading": "Other updates",
+      "badges": {
+        "ai_failed": "AI failed",
+        "ai_stopped": "AI stopped",
+        "stage_rollback_observed": "Stage rolled back",
+        "information_requested": "Info requested",
+        "acceptance_submitted": "Needs acceptance",
+        "stage_proposal": "Proposal pending",
+        "mention": "Mentioned",
+        "assigned": "Assigned",
+        "transferred": "Transferred"
+      },
+      "reasons": {
+        "ai_failed": "AI execution failed — review or retry",
+        "ai_stopped": "AI execution stopped — check next steps",
+        "stage_rollback_observed": "Stage rolled back — review the change",
+        "information_requested": "Waiting for your information reply",
+        "acceptance_submitted": "Result submitted — awaiting acceptance",
+        "stage_proposal": "Stage proposal awaiting your confirmation",
+        "mention": "You were mentioned — reply when ready",
+        "assigned": "Assigned to you for handling",
+        "transferred": "Transferred to you for handling"
+      }
+    },
+    "group": {
+      "updates_one": "{{count}} update",
+      "updates_other": "{{count}} updates",
+      "unread_one": "{{count}} unread",
+      "unread_other": "{{count}} unread"
+    },
+    "batch": {
+      "markAllRead": "Mark all read",
+      "archiveRead": "Archive read",
+      "moreActions": "Batch actions",
+      "markAllReadDone": "Marked all notifications as read",
+      "archiveReadDone": "Archived read notifications",
+      "nothingToArchive": "No read notifications to archive",
+      "markAllReadError": "Could not mark all notifications as read. Try again.",
+      "archiveReadError": "Could not archive read notifications. Try again."
+    }
   },
   "fields": {
     "title": "Issue fields",

@@ -213,7 +213,48 @@
     "loadNewer": "加载更新消息",
     "loadOlder": "加载更早消息",
     "returnLatest": "返回最新消息",
-    "emptyWindow": "此位置附近暂无消息，可返回最新消息继续查看。"
+    "emptyWindow": "此位置附近暂无消息，可返回最新消息继续查看。",
+    "attention": {
+      "blockedHeading": "阻塞与异常",
+      "waitingHeading": "待响应与确认",
+      "otherHeading": "其他协作动态",
+      "badges": {
+        "ai_failed": "AI 失败",
+        "ai_stopped": "AI 已停止",
+        "stage_rollback_observed": "阶段回退",
+        "information_requested": "待补充信息",
+        "acceptance_submitted": "待验收",
+        "stage_proposal": "方案待确认",
+        "mention": "提及了你",
+        "assigned": "分配给你",
+        "transferred": "转交给你"
+      },
+      "reasons": {
+        "ai_failed": "AI 执行失败，请查看原因或重试",
+        "ai_stopped": "AI 执行已停止，等待你确认后续处理",
+        "stage_rollback_observed": "任务阶段发生回退，请及时核查",
+        "information_requested": "等待你补充所需信息",
+        "acceptance_submitted": "结果已提交，等待你验收确认",
+        "stage_proposal": "新阶段方案等待你确认",
+        "mention": "有人提及了你，等待回复",
+        "assigned": "该协作任务已分配给你处理",
+        "transferred": "任务处理权已转交给你"
+      }
+    },
+    "group": {
+      "updates_other": "{{count}} 条动态",
+      "unread_other": "{{count}} 条未读"
+    },
+    "batch": {
+      "markAllRead": "全部标为已读",
+      "archiveRead": "归档已读",
+      "moreActions": "批量操作",
+      "markAllReadDone": "已将全部通知标为已读",
+      "archiveReadDone": "已归档已读通知",
+      "nothingToArchive": "没有可归档的已读通知",
+      "markAllReadError": "无法全部标为已读，请重试。",
+      "archiveReadError": "无法归档已读通知，请重试。"
+    }
   },
   "fields": {
     "title": "任务字段",

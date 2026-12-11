@@ -225,8 +225,8 @@
     "changed": "置顶状态已在其他设备更改，已保留最新状态，请重试。"
   },
   "unified": {
-    "workspace": "工作空间消息",
-    "collaboration": "协作消息",
+    "workspace": "工作空间",
+    "collaboration": "协作",
     "sources": "消息来源",
     "scope": "当前账号 · 所有协作",
     "choose_workspace": "选择工作空间",
@@ -242,8 +242,8 @@
     "restore_filters": "恢复筛选",
     "all": "全部",
     "unread": "未读",
-    "snoozed": "稍后提醒",
-    "archived": "已归档",
+    "snoozed": "延后",
+    "archived": "归档",
     "newer": "加载更新消息",
     "older": "加载更早消息",
     "latest": "返回最新消息",

@@ -175,7 +175,7 @@ func TestCollaborationNotificationsHTTPFilteredPrivacyKeepsExactTargets(t *testi
 					t.Fatalf("archived unread result lost its exact run or became read: %+v", item)
 				}
 			case "removed":
-				if item.CanOpen || item.IssueTitle != nil || item.SourceKind != "issue" || item.SourceID.Valid || item.RunID != nil {
+				if item.CanOpen || item.IssueTitle != nil || item.IssueStatus != nil || item.WorkspaceName != nil || item.SourceKind != "issue" || item.SourceID.Valid || item.RunID != nil {
 					t.Fatalf("removed notification exposed private content: %+v", item)
 				}
 			}
@@ -189,7 +189,7 @@ func TestCollaborationNotificationsHTTPFilteredPrivacyKeepsExactTargets(t *testi
 			t.Fatalf("retained filtered notification states vanished after access loss: %+v", page)
 		}
 		for _, item := range page.Items {
-			if item.CanOpen || item.IssueTitle != nil || item.SourceKind != "issue" || item.SourceID.Valid || item.RunID != nil {
+			if item.CanOpen || item.IssueTitle != nil || item.IssueStatus != nil || item.WorkspaceName != nil || item.SourceKind != "issue" || item.SourceID.Valid || item.RunID != nil {
 				t.Fatalf("filtered retained notification restored private content: %+v", item)
 			}
 		}
@@ -237,5 +237,67 @@ func TestCollaborationNotificationHTTPRechecksRecipientAndObjectAccess(t *testin
 	testutil.Call(t, testHandler.ListCollaborationNotifications, request(external, "")).Want(http.StatusOK).JSON(&page)
 	if len(page.Items) != 0 || page.UnreadCount != 0 {
 		t.Fatalf("archived notification remains unread: %+v", page)
+	}
+}
+
+func TestCollaborationNotificationStatusProjectionAndBatchActions(t *testing.T) {
+	issueA := collaborationBoundaryIssue(t, testWorkspaceID)
+	issueB := collaborationBoundaryIssue(t, testWorkspaceID)
+	dbfx.Exec(t, `UPDATE issue SET status='in_review' WHERE id=$1`, issueA)
+	dbfx.Exec(t, `UPDATE issue SET status='done' WHERE id=$1`, issueB)
+	reader := dbfx.User(t, "Batch reader", "batch-reader-"+uuid.NewString()+"@example.test")
+	for _, issueID := range []string{issueA, issueB} {
+		dbfx.InsertNoID(t, "issue_participant", testutil.Cols{"issue_id": issueID, "user_id": reader}, "issue_id=$1 AND user_id=$2", issueID, reader)
+	}
+	dbfx.Insert(t, "collaboration_notification", testutil.Cols{"recipient_user_id": reader, "issue_id": issueA, "event_seq": 1, "kind": "assigned", "is_mention": false, "source_kind": "issue"})
+	dbfx.Insert(t, "collaboration_notification", testutil.Cols{"recipient_user_id": reader, "issue_id": issueA, "event_seq": 2, "kind": "information_requested", "is_mention": false, "source_kind": "issue"})
+	dbfx.Insert(t, "collaboration_notification", testutil.Cols{"recipient_user_id": reader, "issue_id": issueB, "event_seq": 1, "kind": "ai_failed", "is_mention": false, "source_kind": "issue"})
+
+	authed := func(method, path string) *http.Request {
+		r := newRequest(method, path, nil)
+		return r.WithContext(auth.WithAuthenticatedPrincipal(r.Context(), auth.AuthenticatedPrincipal{UserID: reader, Kind: auth.CredentialJWT}))
+	}
+
+	var list collaborationNotificationHTTPPage
+	testutil.Call(t, testHandler.ListCollaborationNotifications, authed(http.MethodGet, "/api/me/collaboration-notifications?view=unread")).Want(http.StatusOK).JSON(&list)
+	if len(list.Items) != 3 || list.UnreadCount != 3 {
+		t.Fatalf("expected 3 unread notifications, got %+v", list)
+	}
+	statuses := map[string]string{}
+	for _, item := range list.Items {
+		if item.IssueStatus == nil || item.WorkspaceName == nil || *item.WorkspaceName == "" {
+			t.Fatalf("readable notification missing status/workspace projection: %+v", item)
+		}
+		statuses[uuidToString(item.IssueID)] = *item.IssueStatus
+	}
+	if statuses[issueA] != "in_review" || statuses[issueB] != "done" {
+		t.Fatalf("unexpected projected issue statuses: %+v", statuses)
+	}
+
+	// Mark all unread notifications for issueA as read.
+	var batch service.CollaborationNotificationBatchResult
+	readIssueReq := withURLParam(authed(http.MethodPost, "/api/me/collaboration-notifications/issues/"+issueA+"/read"), "issueId", issueA)
+	testutil.Call(t, testHandler.ReadCollaborationIssueNotifications, readIssueReq).Want(http.StatusOK).JSON(&batch)
+	if batch.UpdatedCount != 2 || batch.UnreadCount != 1 {
+		t.Fatalf("unexpected issue read batch result: %+v", batch)
+	}
+
+	// Archive all read notifications (should archive issueA's 2 read notifications, leaving issueB unread).
+	testutil.Call(t, testHandler.ArchiveReadCollaborationNotifications, authed(http.MethodPost, "/api/me/collaboration-notifications/archive-read")).Want(http.StatusOK).JSON(&batch)
+	if batch.UpdatedCount != 2 || batch.UnreadCount != 1 {
+		t.Fatalf("unexpected archive-read result: %+v", batch)
+	}
+
+	// Mark all remaining unread notifications read.
+	testutil.Call(t, testHandler.ReadAllCollaborationNotifications, authed(http.MethodPost, "/api/me/collaboration-notifications/read-all")).Want(http.StatusOK).JSON(&batch)
+	if batch.UpdatedCount != 1 || batch.UnreadCount != 0 {
+		t.Fatalf("unexpected read-all result: %+v", batch)
+	}
+
+	// Archive issueB notifications via issue-level archive.
+	archiveIssueReq := withURLParam(authed(http.MethodPost, "/api/me/collaboration-notifications/issues/"+issueB+"/archive"), "issueId", issueB)
+	testutil.Call(t, testHandler.ArchiveCollaborationIssueNotifications, archiveIssueReq).Want(http.StatusOK).JSON(&batch)
+	if batch.UpdatedCount != 1 || batch.UnreadCount != 0 {
+		t.Fatalf("unexpected issue archive batch result: %+v", batch)
 	}
 }

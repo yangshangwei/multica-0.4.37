@@ -138,6 +138,8 @@ export type CollaborationCommentInput = z.infer<typeof CollaborationCommentInput
 export const CollaborationNotificationSchema = z.object({
   id: uuid, issue_id: uuid.nullable(), event_seq: positiveVersion, kind: z.string(), is_mention: z.boolean(),
   source_kind: z.enum(["issue", "comment", "body"]), source_id: uuid.nullable(), issue_title: z.string().nullable(),
+  issue_status: z.string().min(1).nullish().catch(undefined),
+  workspace_name: z.string().min(1).nullish().catch(undefined),
   // Additive so installed clients can keep opening the issue without run support.
   run_id: uuid.optional(),
   information_handoff_id: uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000").nullish().catch(undefined),
@@ -147,7 +149,9 @@ export const CollaborationNotificationSchema = z.object({
   .refine((value) => value.can_open ? value.issue_id !== null && value.issue_title !== null && (value.source_kind !== "comment" || value.source_id !== null) : value.issue_title === null && value.source_kind === "issue" && value.source_id === null)
   .refine((value) => value.run_id === undefined || (value.can_open && !value.is_mention &&
     value.source_kind === "issue" && value.source_id === null && ["ai_completed", "ai_failed", "ai_stopped"].includes(value.kind)))
-  .transform(({ information_handoff_id, information_preview, ...value }) => ({ ...value,
+  .transform(({ information_handoff_id, information_preview, issue_status, workspace_name, ...value }) => ({ ...value,
+    ...(value.can_open && value.kind !== "removed" && issue_status ? { issue_status } : {}),
+    ...(value.can_open && value.kind !== "removed" && workspace_name ? { workspace_name } : {}),
     ...(information_handoff_id && value.can_open && !value.is_mention && value.source_kind === "issue" && value.source_id === null &&
       value.run_id === undefined && ["information_requested", "information_returned"].includes(value.kind)
       ? { information_handoff_id, ...(information_preview != null ? { information_preview } : {}) } : {}),
@@ -167,6 +171,10 @@ export const CollaborationNotificationsSchema = z.object({
   position_cursor: z.string().min(1).max(2048).optional(), newer_cursor: z.string().max(2048).nullable().optional(),
 }).refine((value) => value.items.every((item) => notificationMatchesView(item, value.view)));
 export const CollaborationNotificationReceiptSchema = z.object({ id: uuid, read_at: timestamp.nullable(), archived_at: timestamp.nullable() });
+export const CollaborationNotificationBatchReceiptSchema = z.object({
+  updated_count: z.number().int().nonnegative().safe(),
+  unread_count: z.number().int().nonnegative().safe(),
+});
 
 function parse<T>(data: unknown, schema: z.ZodType<T>, endpoint: string): T | null {
   return parseWithFallback<T | null>(data, schema, null, { endpoint, redact: true });
@@ -185,6 +193,7 @@ export function parseCollaborationNotifications(data: unknown, requestedView?: C
   return parse(data, schema, "collaboration notifications");
 }
 export const parseCollaborationNotificationReceipt = (data: unknown) => parse(data, CollaborationNotificationReceiptSchema, "collaboration notification receipt");
+export const parseCollaborationNotificationBatchReceipt = (data: unknown) => parse(data, CollaborationNotificationBatchReceiptSchema, "collaboration notification batch receipt");
 export type CollaborationComment = z.infer<typeof CollaborationCommentSchema>;
 export type CollaborationComments = z.infer<typeof CollaborationCommentsSchema>;
 export type CollaborationMentionTargets = z.infer<typeof CollaborationMentionTargetsSchema>;
@@ -195,3 +204,4 @@ export function matchesCollaborationCommentAttachments(receipt: CollaborationCom
   return actual.length === expected.length && actual.every((id) => expected.includes(id));
 }
 export type CollaborationNotification = z.infer<typeof CollaborationNotificationSchema>;
+export type CollaborationNotificationBatchReceipt = z.infer<typeof CollaborationNotificationBatchReceiptSchema>;

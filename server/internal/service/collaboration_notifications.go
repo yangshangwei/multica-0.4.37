@@ -98,6 +98,8 @@ type CollaborationNotificationView struct {
 	SourceID             pgtype.UUID `json:"source_id"`
 	RunID                *string     `json:"run_id,omitempty"`
 	IssueTitle           *string     `json:"issue_title"`
+	IssueStatus          *string     `json:"issue_status,omitempty"`
+	WorkspaceName        *string     `json:"workspace_name,omitempty"`
 	CanOpen              bool        `json:"can_open"`
 	CreatedAt            time.Time   `json:"created_at"`
 	ReadAt               *time.Time  `json:"read_at"`
@@ -116,6 +118,11 @@ type CollaborationNotificationState struct {
 	ID         pgtype.UUID `json:"id"`
 	ReadAt     *time.Time  `json:"read_at"`
 	ArchivedAt *time.Time  `json:"archived_at"`
+}
+
+type CollaborationNotificationBatchResult struct {
+	UpdatedCount int64 `json:"updated_count"`
+	UnreadCount  int64 `json:"unread_count"`
 }
 
 func collaborationContentTime(value pgtype.Timestamptz) *time.Time {
@@ -188,7 +195,7 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 			out.HasMore = true
 			break
 		}
-		item, projectErr := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.CanOpen, informationFences)
+		item, projectErr := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, informationFences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -249,4 +256,64 @@ func (s *CollaborationService) SetNotificationState(ctx context.Context, id pgty
 		return out, err
 	}
 	return CollaborationNotificationState{ID: row.ID, ReadAt: collaborationContentTime(row.ReadAt), ArchivedAt: collaborationContentTime(row.ArchivedAt)}, nil
+}
+
+func (s *CollaborationService) runBatchNotificationMutation(ctx context.Context, mutate func(context.Context, *db.Queries, pgtype.UUID) (int64, error)) (CollaborationNotificationBatchResult, error) {
+	var out CollaborationNotificationBatchResult
+	tx, err := s.TxStarter.Begin(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer rollbackCollaborationQueue(ctx, tx)
+	q := s.Queries.WithTx(tx)
+	viewer, err := collaborationNotificationViewer(ctx, q)
+	if err != nil {
+		return out, err
+	}
+	users, err := q.LockCollaborationUsers(ctx, []pgtype.UUID{viewer})
+	if err != nil {
+		return out, err
+	}
+	if len(users) != 1 {
+		return out, collaborationError(http.StatusForbidden, "forbidden")
+	}
+	if err = authorizeWorkflowAccount(ctx, q, viewer, users[0]); err != nil {
+		return out, err
+	}
+	updated, err := mutate(ctx, q, viewer)
+	if err != nil {
+		return out, err
+	}
+	unread, err := q.CountUnreadCollaborationNotifications(ctx, viewer)
+	if err != nil {
+		return out, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return out, err
+	}
+	return CollaborationNotificationBatchResult{UpdatedCount: updated, UnreadCount: unread}, nil
+}
+
+func (s *CollaborationService) SetIssueNotificationsState(ctx context.Context, issueID pgtype.UUID, action string) (CollaborationNotificationBatchResult, error) {
+	if !issueID.Valid || (action != "read" && action != "archive") {
+		return CollaborationNotificationBatchResult{}, collaborationError(http.StatusBadRequest, "invalid_notification_request")
+	}
+	return s.runBatchNotificationMutation(ctx, func(ctx context.Context, q *db.Queries, viewer pgtype.UUID) (int64, error) {
+		if action == "read" {
+			return q.MarkCollaborationIssueNotificationsRead(ctx, db.MarkCollaborationIssueNotificationsReadParams{RecipientID: viewer, IssueID: issueID})
+		}
+		return q.ArchiveCollaborationIssueNotifications(ctx, db.ArchiveCollaborationIssueNotificationsParams{RecipientID: viewer, IssueID: issueID})
+	})
+}
+
+func (s *CollaborationService) MarkAllNotificationsRead(ctx context.Context) (CollaborationNotificationBatchResult, error) {
+	return s.runBatchNotificationMutation(ctx, func(ctx context.Context, q *db.Queries, viewer pgtype.UUID) (int64, error) {
+		return q.MarkAllCollaborationNotificationsRead(ctx, viewer)
+	})
+}
+
+func (s *CollaborationService) ArchiveReadNotifications(ctx context.Context) (CollaborationNotificationBatchResult, error) {
+	return s.runBatchNotificationMutation(ctx, func(ctx context.Context, q *db.Queries, viewer pgtype.UUID) (int64, error) {
+		return q.ArchiveReadCollaborationNotifications(ctx, viewer)
+	})
 }

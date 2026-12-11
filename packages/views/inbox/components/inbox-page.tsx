@@ -127,11 +127,12 @@ export interface InboxPageProps {
   destination?: AccountInboxDestination;
   workspaceScope?: { id: string; slug: string };
   headerSlot?: ReactNode;
+  renderHeader?: (actions: ReactNode) => ReactNode;
   bypassFilters?: boolean;
   onRestoreFilters?: () => void;
 }
 
-export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilters = false, onRestoreFilters }: InboxPageProps = {}) {
+export function InboxPage({ destination, workspaceScope, headerSlot, renderHeader, bypassFilters = false, onRestoreFilters }: InboxPageProps = {}) {
   const embedded = destination !== undefined;
   const pageGuide = usePageGuideController();
   const { t, i18n } = useT("inbox");
@@ -883,17 +884,19 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     </div>
   );
 
+  const resolvedHeader = renderHeader ? renderHeader(listActions) : headerSlot;
+
   const listHeader = embedded ? (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-3 pb-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label={t(($) => $.filters.tooltip)}>
+    <div className="flex shrink-0 items-center gap-1 border-b px-3 pb-2">
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 @[280px]/inbox:gap-1" aria-label={t(($) => $.filters.tooltip)}>
         {(["all", "unread", "snoozed", "archived"] as const).map((filter: InboxFilter) => <Button
           key={filter} size="sm" variant={destination.inboxFilter === filter ? "secondary" : "ghost"}
-          className="h-7 px-2 text-caption"
+          className="h-7 min-w-0 flex-1 px-1.5 text-caption @[280px]/inbox:flex-initial @[280px]/inbox:px-2"
           aria-pressed={destination.inboxFilter === filter}
           onClick={() => push(inboxPath({ source: "workspace", workspaceId: workspaceScope?.id ?? destination.workspaceId, inboxFilter: filter }))}
-        >{filter === "all" ? t(($) => $.unified.all) : filter === "unread" ? t(($) => $.unified.unread) : filter === "snoozed" ? t(($) => $.unified.snoozed) : t(($) => $.unified.archived)}</Button>)}
+        ><span className="truncate">{filter === "all" ? t(($) => $.unified.all) : filter === "unread" ? t(($) => $.unified.unread) : filter === "snoozed" ? t(($) => $.unified.snoozed) : t(($) => $.unified.archived)}</span></Button>)}
       </div>
-      {listActions}
+      {!renderHeader && listActions}
     </div>
   ) : (
     <PageHeader>
@@ -1006,7 +1009,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
 
   const listPanel = (
     <>
-      {headerSlot}
+      {resolvedHeader}
       {listHeader}
       {!embedded && !isInboxView && subViewBackRow}
       {bypassFilters && <div role="status" className="px-3 py-2 text-caption text-muted-foreground">
@@ -1276,7 +1279,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   ) : null;
 
   if (viewLoadFailed) {
-    return withPageGuide(<div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
+    return withPageGuide(<div data-inbox-page="" className="@container/inbox flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
   }
 
   // Empty filtered/sub-views are not first-use states. Wait for all existing
@@ -1288,8 +1291,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     );
   if (showWelcome) {
     return withPageGuide(
-      <div data-inbox-page="" className="flex min-h-0 flex-1 flex-col">
-        {headerSlot}
+      <div data-inbox-page="" className="@container/inbox flex min-h-0 flex-1 flex-col">
+        {resolvedHeader}
         {listHeader}
         <InboxWelcome onOpenIssues={() => push(wsPaths.myIssues())} onOpenSnoozed={openSnoozed} />
       </div>
@@ -1301,8 +1304,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   if (isCompact) {
     if (viewLoading) {
       return withPageGuide(
-        <div data-inbox-page="" className="flex flex-1 flex-col min-h-0">
-          {headerSlot}
+        <div data-inbox-page="" className="@container/inbox flex flex-1 flex-col min-h-0">
+          {resolvedHeader}
           {listHeader}
           <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -1350,7 +1353,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     }
 
     // Compact: full-screen list
-    return withPageGuide(<div data-inbox-page="" className="flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
+    return withPageGuide(<div data-inbox-page="" className="@container/inbox flex flex-1 flex-col min-h-0">{listPanel}{snoozePicker}</div>);
   }
 
   // -- Desktop layout: resizable two-panel -----------------------------------
@@ -1359,8 +1362,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     return withPageGuide(
       <><ResizablePanelGroup data-inbox-page="" orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
         <ResizablePanel id="list" defaultSize={320} minSize={240} maxSize={480} groupResizeBehavior="preserve-pixel-size">
-          <div className="flex flex-col border-r h-full">
-            {headerSlot}
+          <div className="@container/inbox flex flex-col border-r h-full">
+            {resolvedHeader}
             {listHeader}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-1 p-2">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -1389,7 +1392,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   return withPageGuide(
     <><ResizablePanelGroup data-inbox-page="" orientation="horizontal" className="flex-1 min-h-0" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
       <ResizablePanel id="list" defaultSize={320} minSize={240} maxSize={480} groupResizeBehavior="preserve-pixel-size">
-      <div className="flex flex-col border-r h-full">
+      <div className="@container/inbox flex flex-col border-r h-full">
         {listPanel}
       </div>
       </ResizablePanel>

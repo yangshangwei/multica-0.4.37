@@ -78,9 +78,11 @@ export { collaborationCommentWithinByteLimit } from "./text-limits";
 export * from "./discussion-schema";
 export { parseCollaborationDiscussionDraft, prepareCollaborationDiscussion, executeCollaborationDiscussion } from "./discussion";
 export { collaborationIssueReactionsOptions } from "./content-queries";
-export { collaborationCommentsOptions, collaborationCommentOptions, collaborationCommentHistoryOptions, collaborationMentionTargetsOptions, collaborationNotificationsOptions, collaborationNotificationAnchorOptions, collaborationActivityOptions, useUpdateCollaborationNotification } from "./content-queries";
+export { collaborationCommentsOptions, collaborationCommentOptions, collaborationCommentHistoryOptions, collaborationMentionTargetsOptions, collaborationNotificationsOptions, collaborationNotificationAnchorOptions, collaborationActivityOptions, useUpdateCollaborationNotification, useUpdateCollaborationIssueNotifications, useMarkAllCollaborationNotificationsRead, useArchiveReadCollaborationNotifications } from "./content-queries";
 export { COLLABORATION_NOTIFICATION_VIEWS, isCollaborationNotificationView } from "./notification-view";
 export type { CollaborationNotificationView } from "./notification-view";
+export { isTerminalCollaborationStatus, resolveCollaborationAttention, collaborationNotificationGroupKey, groupCollaborationNotificationsByIssue, splitCollaborationAttention } from "./notification-attention";
+export type { CollaborationAttentionPriority, CollaborationAttentionReason, CollaborationAttention, CollaborationNotificationGroup } from "./notification-attention";
 // Historical stage refusals and ordinary completion authorization.
 export * from "./stage-schema";
 export * from "./completion-schema";

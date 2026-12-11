@@ -1,27 +1,60 @@
 "use client";
 
 import { PageGuideEntry } from "../help/page-guide-entry";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import { Archive, ArrowLeft, Bell, Check, Inbox, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useDefaultLayout } from "react-resizable-panels";
+import { Archive, ArrowLeft, Bell, Check, CheckCheck, ChevronDown, ChevronRight, Inbox, MoreHorizontal, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { ApiClient } from "@multica/core/api";
 import { collaborationInboxDestination } from "@multica/core/inbox";
-import { COLLABORATION_NOTIFICATION_VIEWS, collaborationNotificationAnchorOptions, collaborationNotificationsOptions, flattenNotificationPages, isCollaborationNotificationView, isCollaborationDenied, useCollaborationScope, useUpdateCollaborationNotification, type CollaborationNotification, type CollaborationNotificationView, type CollaborationScope } from "@multica/core/collaboration";
+import {
+  COLLABORATION_NOTIFICATION_VIEWS,
+  collaborationNotificationAnchorOptions,
+  collaborationNotificationsOptions,
+  flattenNotificationPages,
+  groupCollaborationNotificationsByIssue,
+  isCollaborationDenied,
+  isCollaborationNotificationView,
+  splitCollaborationAttention,
+  useArchiveReadCollaborationNotifications,
+  useCollaborationScope,
+  useMarkAllCollaborationNotificationsRead,
+  useUpdateCollaborationIssueNotifications,
+  useUpdateCollaborationNotification,
+  type CollaborationNotification,
+  type CollaborationNotificationGroup,
+  type CollaborationNotificationView,
+  type CollaborationScope,
+} from "@multica/core/collaboration";
 import { useCollaborationRealtime } from "@multica/core/realtime";
 import { accountPath, inboxPath, legacyNotificationsToInbox, parseAccountPath, type AccountInboxDestination, type AccountNotificationsDestination } from "@multica/core/paths";
 import { Button, buttonVariants } from "@multica/ui/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@multica/ui/components/ui/dropdown-menu";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@multica/ui/components/ui/resizable";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { useIsCompact } from "@multica/ui/hooks/use-mobile";
+import { cn } from "@multica/ui/lib/utils";
+import { StatusPill } from "../issues/components";
 import { AppLink, currentPath, rowLinkInteractiveProps, useNavigation, useRowLink } from "../navigation";
 import { useLocale, useT, useTimeAgo } from "../i18n";
 import { PAGE_GUTTER, PageHeader } from "../layout/page-header";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { CollaborationDetail } from "./collaboration-detail";
 import { recoverFocus } from "./focus";
+import { useCollaborationLabels } from "./labels";
 import { useCollaborationNotificationLabel } from "./notifications";
 import { CollaborationQueryState } from "./query-state";
 import { CollaborationWelcome } from "./collaboration-welcome";
-import { cn } from "@multica/ui/lib/utils";
 
 type NotificationPage = NonNullable<Awaited<ReturnType<ApiClient["getCollaborationNotifications"]>>>;
 type NotificationsQuery = UseInfiniteQueryResult<InfiniteData<NotificationPage>>;
@@ -29,9 +62,10 @@ type NotificationDestination = AccountInboxDestination & { inboxFilter: Collabor
 type AnchorRead = { pending: boolean; error: Error | null; retry: () => void };
 
 /** Notification identity and exact content stay route-owned across confirmed writes. */
-export function CollaborationNotificationsPage({ destination: input, embedded = false, headerSlot, isAnchorCommitAllowed }: {
+export function CollaborationNotificationsPage({ destination: input, embedded = false, headerSlot, renderHeader, isAnchorCommitAllowed }: {
   destination: AccountInboxDestination | AccountNotificationsDestination; embedded?: boolean;
   headerSlot?: ReactNode;
+  renderHeader?: (actions: ReactNode, refresh?: { onRefresh: () => void; isFetching: boolean }) => ReactNode;
   /** The host fences source/workspace navigation before its route has committed. */
   isAnchorCommitAllowed?: () => boolean;
 }) {
@@ -87,6 +121,14 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
     (!selected || selected.can_open === true && selected.kind !== "removed" && selected.issue_id === destination.issueId) ? destination.issueId : null;
   useCollaborationRealtime(scope, readableIssueId);
   const compact = useIsCompact();
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: "multica_inbox_layout",
+  });
+  const handleLayoutChanged = useCallback((layout: Record<string, number>) => {
+    if ("list" in layout && "detail" in layout) {
+      onLayoutChanged(layout);
+    }
+  }, [onLayoutChanged]);
   const identity = `${scope.apiScope}:${scope.userId}`;
   const listRoot = useRef<HTMLElement>(null);
   const detailRoot = useRef<HTMLElement>(null);
@@ -103,9 +145,141 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
   const notificationLabel = useCollaborationNotificationLabel();
   const showWelcome = !needsAnchor && !destination.windowPosition && query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && items.length === 0 && !hasSelection && destination.issueId === null;
   const backHref = inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter, windowPosition: destination.windowPosition });
+  const markAllRead = useMarkAllCollaborationNotificationsRead(scope);
+  const archiveRead = useArchiveReadCollaborationNotifications(scope);
+  const batchBusy = markAllRead.isPending || archiveRead.isPending;
+  const isArchivedView = destination.inboxFilter === "archived";
+
+  async function handleMarkAllRead() {
+    if (batchBusy || !unread) return;
+    try {
+      await markAllRead.mutateAsync();
+      await query.refetch({ cancelRefetch: false });
+      toast.success(t(($) => $.notifications.batch.markAllReadDone));
+    } catch {
+      toast.error(t(($) => $.notifications.batch.markAllReadError));
+    }
+  }
+
+  async function handleArchiveRead() {
+    if (batchBusy) return;
+    try {
+      const receipt = await archiveRead.mutateAsync();
+      await query.refetch({ cancelRefetch: false });
+      if (receipt && receipt.updated_count === 0) {
+        toast.success(t(($) => $.notifications.batch.nothingToArchive));
+      } else {
+        toast.success(t(($) => $.notifications.batch.archiveReadDone));
+      }
+    } catch {
+      toast.error(t(($) => $.notifications.batch.archiveReadError));
+    }
+  }
+
+  const batchControls = !isArchivedView ? (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <Button
+        type="button"
+        size={embedded ? "icon-sm" : "icon"}
+        variant="ghost"
+        aria-label={t(($) => $.notifications.batch.markAllRead)}
+        title={t(($) => $.notifications.batch.markAllRead)}
+        className={cn(embedded ? "text-muted-foreground" : "", "pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+        disabled={batchBusy || !unread || unread <= 0}
+        onClick={() => void handleMarkAllRead()}
+      >
+        <CheckCheck aria-hidden="true" className={embedded ? "size-3.5" : "size-4"} />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              size={embedded ? "icon-sm" : "icon"}
+              variant="ghost"
+              aria-label={t(($) => $.notifications.batch.moreActions)}
+              title={t(($) => $.notifications.batch.moreActions)}
+              className={cn(embedded ? "text-muted-foreground" : "", "pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+              disabled={batchBusy || !query.data}
+            />
+          }
+        >
+          <MoreHorizontal aria-hidden="true" className={embedded ? "size-3.5" : "size-4"} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            disabled={batchBusy || !unread || unread <= 0}
+            onClick={() => void handleMarkAllRead()}
+          >
+            <CheckCheck aria-hidden="true" className="size-4" />
+            {t(($) => $.notifications.batch.markAllRead)}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={batchBusy}
+            onClick={() => void handleArchiveRead()}
+          >
+            <Archive aria-hidden="true" className="size-4" />
+            {t(($) => $.notifications.batch.archiveRead)}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ) : null;
+
   function restoreActionFocus(row: HTMLElement | null) {
     recoverFocus(() => row?.querySelector<HTMLElement>("a, button:not(:disabled)"), () => listRoot.current, () => backLink.current, () => detailRoot.current);
   }
+  const resolvedHeader = renderHeader
+    ? renderHeader(batchControls, {
+        onRefresh: () => { void retryRead(); },
+        isFetching: needsAnchor ? anchor.isFetching : query.isFetching,
+      })
+    : headerSlot;
+
+  const embeddedControls = (
+    <div className="shrink-0 space-y-1.5 border-b px-3 pb-2">
+      <nav aria-label={t(($) => $.notifications.views)} className="flex min-w-0 items-center gap-0.5 @[280px]/inbox:gap-1">
+        {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={inboxPath({ source: "collaboration", inboxFilter: view })}
+          aria-current={destination.inboxFilter === view ? "page" : undefined}
+          className={cn(
+            "inline-flex h-7 min-w-0 items-center justify-center rounded-md px-1.5 text-caption text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @[280px]/inbox:px-2 pointer-coarse:min-h-11",
+            renderHeader && "flex-1 @[280px]/inbox:flex-initial",
+          )}>
+          <span className="truncate">{t(($) => $.notifications.filters[view])}</span>
+        </AppLink>)}
+        {!renderHeader && <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {batchControls}
+          <Button type="button" size="icon-sm" variant="ghost" className="text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)} disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-3.5" /></Button>
+        </div>}
+      </nav>
+      {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
+        className="inline-flex min-h-7 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
+    </div>
+  );
+
+  const notificationsList = (
+    <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
+      root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} embedded={embedded} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
+  );
+
+  const detailSection = <>
+    {hasSelection && <div className="shrink-0 border-b px-4 lg:hidden">
+      <AppLink ref={backLink} href={backHref} className="inline-flex min-h-11 items-center gap-2 rounded-md text-body text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" className="size-4" />{t(($) => $.notifications.back)}</AppLink>
+    </div>}
+    <section ref={detailRoot} data-tab-scroll-root="account-detail" tabIndex={-1} aria-label={t(($) => $.detail.title)}
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] px-4 pb-10 pt-4 outline-none lg:px-8">
+      {hasSelection ? <>
+        {selectedOutside && <p role="status" className="mb-6 text-caption text-muted-foreground">{t(($) => $.notifications.filteredOut)}</p>}
+        {readableIssueId ? <CollaborationDetail key={`${identity}:${readableIssueId}`} scope={scope} destination={destination} returnRestorationKey={returnRestorationKey} />
+          : (needsAnchor ? anchor.isPending : query.isPending) ? <p role="status" className="py-8 text-body text-muted-foreground">{t(($) => $.notifications.loading)}</p>
+            : needsAnchor && anchor.error ? <CollaborationQueryState error={anchor.error} retry={() => void anchor.refetch()} />
+              : query.error && !query.data ? <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />
+              : <p className="py-8 text-body text-muted-foreground">{selected?.kind === "removed" ? notificationLabel("removed") : t(($) => $.page.notificationUnavailable)}</p>}
+      </> : <p className="mx-auto max-w-prose py-16 text-body text-muted-foreground">{t(($) => $.notifications.select)}</p>}
+    </section>
+  </>;
+
   return <section className="flex h-full min-h-0 min-w-0 flex-col bg-background text-foreground" onClickCapture={(event) => {
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.target instanceof Element && event.target.closest("a[href]")) abandonedAnchor.current = true;
   }}>
@@ -115,6 +289,7 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
         <PageGuideEntry context={{ id: "collaboration-notifications", variant: destination.inboxFilter }} />
       </div>
       {unread !== undefined && unread > 0 && <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{t(($) => $.page.unread, { count: unread })}</span>}
+      {batchControls}
       <Button type="button" size="icon" variant="ghost" aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)}
         className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-4" /></Button>
     </PageHeader>}
@@ -130,54 +305,55 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
       {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
         className="inline-flex min-h-8 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
     </div>}
-    <div className={cn("grid min-h-0 flex-1 grid-cols-1 grid-rows-1", !showWelcome && "lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]")}>
-      {embedded ? <div
-        aria-hidden={compact && hasSelection || undefined}
-        inert={compact && hasSelection}
-        className={cn(
-          destination.notificationId ? "invisible lg:visible" : "visible",
-          "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col",
-          !showWelcome && "lg:border-r lg:border-border",
-        )}
-      >
-        {headerSlot}
-        <div className="shrink-0 space-y-1.5 border-b px-3 pb-2">
-          <nav aria-label={t(($) => $.notifications.views)} className="flex min-w-0 flex-wrap items-center gap-1">
-            {COLLABORATION_NOTIFICATION_VIEWS.map((view) => <AppLink key={view} href={inboxPath({ source: "collaboration", inboxFilter: view })}
-              aria-current={destination.inboxFilter === view ? "page" : undefined}
-              className="inline-flex h-7 items-center rounded-md px-2 text-caption text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
-              {t(($) => $.notifications.filters[view])}
-            </AppLink>)}
-            <Button type="button" size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              aria-label={t(($) => $.notifications.refresh)} title={t(($) => $.notifications.refresh)} disabled={needsAnchor ? anchor.isFetching : query.isFetching} onClick={() => void retryRead()}><RefreshCw aria-hidden="true" className="size-3.5" /></Button>
-          </nav>
-          {destination.windowPosition && <AppLink href={inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter })}
-            className="inline-flex min-h-7 items-center rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">{t(($) => $.notifications.returnLatest)}</AppLink>}
-        </div>
-        <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
-          root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} embedded returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />
-      </div> : <NotificationsList key={`${identity}:${destination.inboxFilter}:${destination.windowPosition ?? "latest"}`} scope={scope} query={query} anchorRead={anchorRead} items={items} destination={destination}
-        root={listRoot} showWelcome={showWelcome} hidden={compact && hasSelection} returnRestorationKey={returnRestorationKey} onActionSettled={restoreActionFocus} />}
-      {/* Overlapping compact cells retain real list geometry and its scroll offset. */}
-      {!showWelcome && <div key={`${identity}:${destination.issueId ?? "notification"}`} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
-        className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col lg:col-start-2`}>
-        {hasSelection && <div className="shrink-0 border-b px-4 lg:hidden">
-          <AppLink ref={backLink} href={backHref} className="inline-flex min-h-11 items-center gap-2 rounded-md text-body text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" className="size-4" />{t(($) => $.notifications.back)}</AppLink>
+    {!compact ? (
+      <ResizablePanelGroup orientation="horizontal" className="flex-1 min-h-0" defaultLayout={showWelcome ? undefined : defaultLayout} onLayoutChanged={showWelcome ? undefined : handleLayoutChanged}>
+        <ResizablePanel
+          id="list"
+          defaultSize={showWelcome ? undefined : 320}
+          minSize={showWelcome ? undefined : 240}
+          maxSize={showWelcome ? undefined : 480}
+          groupResizeBehavior={showWelcome ? undefined : "preserve-pixel-size"}
+        >
+          <div className={cn(embedded && "@container/inbox", "flex h-full min-h-0 min-w-0 flex-col", !showWelcome && "border-r border-border")}>
+            {embedded && resolvedHeader}
+            {embedded && embeddedControls}
+            {notificationsList}
+          </div>
+        </ResizablePanel>
+        {!showWelcome && <ResizableHandle />}
+        {!showWelcome && <ResizablePanel id="detail" minSize="40%">
+          <div key={`${identity}:${destination.issueId ?? "notification"}`} className="flex h-full min-h-0 min-w-0 flex-col">
+            {detailSection}
+          </div>
+        </ResizablePanel>}
+      </ResizablePanelGroup>
+    ) : (
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-1">
+        {embedded ? <div
+          aria-hidden={compact && hasSelection || undefined}
+          inert={compact && hasSelection}
+          className={cn(
+            destination.notificationId ? "invisible lg:visible" : "visible",
+            "@container/inbox col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col",
+          )}
+        >
+          {resolvedHeader}
+          {embeddedControls}
+          {notificationsList}
+        </div> : notificationsList}
+        {/* Overlapping compact cells retain real list geometry and its scroll offset. */}
+        {!showWelcome && <div key={`${identity}:${destination.issueId ?? "notification"}`} aria-hidden={compact && !hasSelection || undefined} inert={compact && !hasSelection}
+          className={`${hasSelection ? "visible" : "invisible lg:visible"} col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col`}>
+          {detailSection}
         </div>}
-        <section ref={detailRoot} data-tab-scroll-root="account-detail" tabIndex={-1} aria-label={t(($) => $.detail.title)}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] px-4 pb-10 pt-4 outline-none lg:px-8">
-        {hasSelection ? <>
-          {selectedOutside && <p role="status" className="mb-6 text-caption text-muted-foreground">{t(($) => $.notifications.filteredOut)}</p>}
-          {readableIssueId ? <CollaborationDetail key={`${identity}:${readableIssueId}`} scope={scope} destination={destination} returnRestorationKey={returnRestorationKey} />
-            : (needsAnchor ? anchor.isPending : query.isPending) ? <p role="status" className="py-8 text-body text-muted-foreground">{t(($) => $.notifications.loading)}</p>
-              : needsAnchor && anchor.error ? <CollaborationQueryState error={anchor.error} retry={() => void anchor.refetch()} />
-                : query.error && !query.data ? <CollaborationQueryState error={query.error} retry={() => void query.refetch()} />
-                : <p className="py-8 text-body text-muted-foreground">{selected?.kind === "removed" ? notificationLabel("removed") : t(($) => $.page.notificationUnavailable)}</p>}
-        </> : <p className="mx-auto max-w-prose py-16 text-body text-muted-foreground">{t(($) => $.notifications.select)}</p>}
-        </section>
-      </div>}
-    </div>
+      </div>
+    )}
   </section>;
+}
+
+function findNotificationRow(root: HTMLElement, id: string): HTMLElement | null {
+  return root.querySelector<HTMLElement>(`[data-notification-id="${id}"]`)
+    ?? root.querySelector<HTMLElement>(`[data-notification-ids~="${id}"]`);
 }
 
 function NotificationsList({ scope, query, anchorRead, items, destination, root, hidden, showWelcome, embedded = false, returnRestorationKey, onActionSettled }: {
@@ -192,6 +368,42 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   const positionedSelection = useRef<string | null>(null);
   const prepend = useRef<{ data: NotificationsQuery["data"]; top: number; height: number } | null>(null);
   const visibleRow = useRef<{ id: string; offset: number; data: NotificationsQuery["data"] } | null>(null);
+  const [blockedCollapsed, setBlockedCollapsed] = useState(false);
+  const [waitingCollapsed, setWaitingCollapsed] = useState(false);
+  const [otherCollapsed, setOtherCollapsed] = useState(false);
+
+  const isArchivedView = destination.inboxFilter === "archived";
+  const groups = useMemo(() => groupCollaborationNotificationsByIssue(items), [items]);
+  const { blockedGroups, waitingGroups, otherGroups } = useMemo(() => {
+    if (isArchivedView) {
+      return {
+        blockedGroups: [] as CollaborationNotificationGroup[],
+        waitingGroups: [] as CollaborationNotificationGroup[],
+        otherGroups: groups,
+      };
+    }
+    const split = splitCollaborationAttention(groups);
+    return {
+      blockedGroups: split.blocked,
+      waitingGroups: split.waiting,
+      otherGroups: split.other,
+    };
+  }, [groups, isArchivedView]);
+  const hasAttentionSections = !isArchivedView && (blockedGroups.length > 0 || waitingGroups.length > 0);
+
+  // Auto-expand a collapsed tier if the route selects a notification inside it.
+  useLayoutEffect(() => {
+    const id = destination.notificationId;
+    if (!id || isArchivedView) return;
+    if (blockedCollapsed && blockedGroups.some((g) => g.notificationIds.includes(id))) {
+      setBlockedCollapsed(false);
+    } else if (waitingCollapsed && waitingGroups.some((g) => g.notificationIds.includes(id))) {
+      setWaitingCollapsed(false);
+    } else if (otherCollapsed && otherGroups.some((g) => g.notificationIds.includes(id))) {
+      setOtherCollapsed(false);
+    }
+  }, [destination.notificationId, isArchivedView, blockedCollapsed, waitingCollapsed, otherCollapsed, blockedGroups, waitingGroups, otherGroups]);
+
   const rememberVisibleRow = useCallback(() => {
     if (!root.current) return;
     const top = root.current.getBoundingClientRect().top;
@@ -206,7 +418,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       prepend.current = null;
     } else if (!before && returnRestorationKey === undefined && visibleRow.current?.data !== query.data) {
       const saved = visibleRow.current;
-      const target = saved && root.current.querySelector<HTMLElement>(`[data-notification-id="${saved.id}"]`);
+      const target = saved && findNotificationRow(root.current, saved.id);
       if (target) root.current.scrollTop += target.getBoundingClientRect().top - root.current.getBoundingClientRect().top - saved!.offset;
     }
     rememberVisibleRow();
@@ -230,7 +442,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       const restoredState = restoredReturn.current;
       if (restoredState?.key !== returnRestorationKey || restoredState.hasMemento) return;
     }
-    const target = root.current.querySelector<HTMLElement>(`[data-notification-id="${id}"]`);
+    const target = findNotificationRow(root.current, id);
     if (!target) return;
     positionedSelection.current = positioningKey;
     const bounds = root.current.getBoundingClientRect();
@@ -238,7 +450,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
     // Move only this list's scroll root; native scrollIntoView can also move the page.
     if (row.top < bounds.top) root.current.scrollTop += row.top - bounds.top;
     else if (row.bottom > bounds.bottom) root.current.scrollTop += row.bottom - bounds.bottom;
-  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root]);
+  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root, blockedCollapsed, waitingCollapsed, otherCollapsed]);
   function loadNewer() {
     if (!root.current || query.isFetching) return;
     prepend.current = { data: query.data, top: root.current.scrollTop, height: root.current.scrollHeight };
@@ -247,12 +459,28 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   const pending = anchorRead?.pending ?? query.isPending;
   const error = anchorRead ? anchorRead.error : query.error;
   const retry = () => anchorRead ? anchorRead.retry() : query.isFetchPreviousPageError ? loadNewer() : void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
+
+  const renderRows = (list: CollaborationNotificationGroup[]) => (
+    <ul className="space-y-1">
+      {list.map((group) => (
+        <NotificationRow
+          key={group.key}
+          scope={scope}
+          group={group}
+          query={query}
+          destination={destination}
+          onActionSettled={onActionSettled}
+        />
+      ))}
+    </ul>
+  );
+
   return <section ref={root} onScroll={rememberVisibleRow} data-tab-scroll-root="account-notifications-list" tabIndex={-1} aria-label={t(($) => $.notifications.list)}
     aria-hidden={!embedded && hidden || undefined} inert={!embedded && hidden}
     className={cn(
       embedded ? "min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        : cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"),
-      !showWelcome && (embedded ? "px-2 pt-2 pb-6" : "px-2 pb-6 lg:border-r lg:border-border"),
+        : cn(destination.notificationId ? "invisible lg:visible" : "visible", "col-start-1 row-start-1 min-h-0 min-w-0 flex-1 overflow-y-auto [overflow-anchor:none] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"),
+      !showWelcome && (embedded ? "px-2 pt-2 pb-6" : "px-2 pb-6"),
     )}>
     {pending && <div role="status" aria-label={t(($) => $.notifications.loading)} className="space-y-4 px-3 py-4">
       <span className="sr-only">{t(($) => $.notifications.loading)}</span>
@@ -264,78 +492,299 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       action={<AppLink href={accountPath({ view: "current" })} className={cn(buttonVariants(), "h-auto min-h-11 gap-2 whitespace-normal px-4")}>
         <Inbox aria-hidden="true" className="size-4" />{t(($) => $.welcome.openCurrent)}
       </AppLink>} />}
-    {!showWelcome && !anchorRead && query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && items.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{destination.windowPosition ? t(($) => $.notifications.emptyWindow) : t(($) => $.notifications.empty[destination.inboxFilter])}</p>}
+    {!showWelcome && !anchorRead && query.isSuccess && !query.hasNextPage && !query.hasPreviousPage && groups.length === 0 && <p className="px-3 py-8 text-body text-muted-foreground">{destination.windowPosition ? t(($) => $.notifications.emptyWindow) : t(($) => $.notifications.empty[destination.inboxFilter])}</p>}
     {query.hasPreviousPage && <Button type="button" variant="ghost" className="my-2 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetching}
       onClick={loadNewer}>{query.isFetchingPreviousPage ? t(($) => $.notifications.loading) : t(($) => $.notifications.loadNewer)}</Button>}
-    <ul className="space-y-1">{items.map((item) => <NotificationRow key={item.id} scope={scope} item={item} query={query} destination={destination} onActionSettled={onActionSettled} />)}</ul>
+    {groups.length > 0 && (
+      <div className="space-y-1">
+        {blockedGroups.length > 0 && (
+          <div>
+            <button
+              type="button"
+              data-collaboration-group="blocked"
+              aria-expanded={!blockedCollapsed}
+              aria-label={`${t(($) => $.notifications.attention.blockedHeading)} ${blockedGroups.length}`}
+              onClick={() => setBlockedCollapsed((current) => !current)}
+              className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <span className="size-1.5 rounded-full bg-destructive" />
+              <span className="font-medium">{t(($) => $.notifications.attention.blockedHeading)}</span>
+              <span className="tabular-nums text-destructive">{blockedGroups.length}</span>
+              {blockedCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
+            </button>
+            {!blockedCollapsed && renderRows(blockedGroups)}
+          </div>
+        )}
+        {waitingGroups.length > 0 && (
+          <div>
+            <button
+              type="button"
+              data-collaboration-group="waiting"
+              aria-expanded={!waitingCollapsed}
+              aria-label={`${t(($) => $.notifications.attention.waitingHeading)} ${waitingGroups.length}`}
+              onClick={() => setWaitingCollapsed((current) => !current)}
+              className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <span className="size-1.5 rounded-full bg-brand" />
+              <span className="font-medium">{t(($) => $.notifications.attention.waitingHeading)}</span>
+              <span className="tabular-nums text-brand">{waitingGroups.length}</span>
+              {waitingCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
+            </button>
+            {!waitingCollapsed && renderRows(waitingGroups)}
+          </div>
+        )}
+        {otherGroups.length > 0 && (
+          <div>
+            {hasAttentionSections && (
+              <button
+                type="button"
+                data-collaboration-group="other"
+                aria-expanded={!otherCollapsed}
+                aria-label={`${t(($) => $.notifications.attention.otherHeading)} ${otherGroups.length}`}
+                onClick={() => setOtherCollapsed((current) => !current)}
+                className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:bg-accent/40 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <span>{t(($) => $.notifications.attention.otherHeading)}</span>
+                <span className="tabular-nums">{otherGroups.length}</span>
+                {otherCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
+              </button>
+            )}
+            {(!hasAttentionSections || !otherCollapsed) && renderRows(otherGroups)}
+          </div>
+        )}
+      </div>
+    )}
     {query.hasNextPage && <Button type="button" variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetchingNextPage}
       onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? t(($) => $.notifications.loading) : destination.windowPosition ? t(($) => $.notifications.loadOlder) : t(($) => $.page.more)}</Button>}
   </section>;
 }
 
-function NotificationRow({ scope, item, query, destination, onActionSettled }: {
-  scope: CollaborationScope; item: CollaborationNotification; query: NotificationsQuery; destination: NotificationDestination;
+function NotificationRow({ scope, group, query, destination, onActionSettled }: {
+  scope: CollaborationScope; group: CollaborationNotificationGroup; query: NotificationsQuery; destination: NotificationDestination;
   onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
   const locale = useLocale();
   const timeAgo = useTimeAgo();
   const notificationLabel = useCollaborationNotificationLabel();
+  const labels = useCollaborationLabels();
   const rowLink = useRowLink();
-  const update = useUpdateCollaborationNotification(scope);
+  const updateSingle = useUpdateCollaborationNotification(scope);
+  const updateIssue = useUpdateCollaborationIssueNotifications(scope);
   const root = useRef<HTMLLIElement>(null);
   const metadataId = useId();
-  const confirmed = update.data?.id === item.id ? update.data : undefined;
-  const unread = (confirmed ? confirmed.read_at : item.read_at) === null;
-  const archived = (confirmed ? confirmed.archived_at : item.archived_at) !== null;
-  const canOpen = item.can_open === true && item.kind !== "removed";
-  const informationHandoffId = canOpen && (item.kind === "information_requested" || item.kind === "information_returned") ? item.information_handoff_id : undefined;
-  const selected = destination.notificationId === item.id;
-  const href = inboxPath({ source: "collaboration", inboxFilter: destination.inboxFilter, windowPosition: destination.windowPosition, notificationId: item.id,
-    issueId: canOpen ? item.issue_id : null, informationHandoffId, runId: canOpen && !informationHandoffId ? item.run_id : null,
-    commentId: canOpen && !informationHandoffId && item.source_kind === "comment" ? item.source_id : null, anchor: canOpen && !informationHandoffId && item.source_kind === "body" ? "description" : undefined });
+  const attentionId = useId();
+
+  const item = group.latest;
+  const useIssueMutation = group.canOpen && group.issueId !== null;
+  const isPending = updateSingle.isPending || updateIssue.isPending;
+  const activeError = useIssueMutation ? updateIssue.error : updateSingle.error;
+  const activeAction = useIssueMutation ? updateIssue.variables?.action : updateSingle.variables?.action;
+
+  const confirmedSingle = !useIssueMutation && updateSingle.data?.id === item.id ? updateSingle.data : undefined;
+  const confirmedIssueAction = useIssueMutation && updateIssue.isSuccess && updateIssue.variables?.issueId === group.issueId
+    ? updateIssue.variables.action
+    : undefined;
+  const isArchivedView = destination.inboxFilter === "archived";
+  const unread = confirmedSingle
+    ? confirmedSingle.read_at === null
+    : confirmedIssueAction === "read"
+      ? false
+      : group.unreadCount > 0;
+  const archived = confirmedSingle
+    ? confirmedSingle.archived_at !== null
+    : confirmedIssueAction === "archive"
+      ? true
+      : group.archived;
+  const canOpen = group.canOpen;
+
+  const previewSource = canOpen
+    ? group.items.find((entry) => (entry.kind === "information_requested" || entry.kind === "information_returned") && entry.information_handoff_id)
+    : undefined;
+  const informationHandoffId = previewSource?.information_handoff_id;
+  const informationPreview = previewSource?.information_preview;
+
+  const selected = destination.notificationId !== null && group.notificationIds.includes(destination.notificationId);
+  const activeNotificationId = selected && destination.notificationId ? destination.notificationId : item.id;
+
+  const linkTarget = item;
+  const linkHandoffId = canOpen && (linkTarget.kind === "information_requested" || linkTarget.kind === "information_returned")
+    ? linkTarget.information_handoff_id
+    : undefined;
+  const href = inboxPath({
+    source: "collaboration",
+    inboxFilter: destination.inboxFilter,
+    windowPosition: destination.windowPosition,
+    notificationId: linkTarget.id,
+    issueId: canOpen ? linkTarget.issue_id : null,
+    informationHandoffId: linkHandoffId,
+    runId: canOpen && !linkHandoffId ? linkTarget.run_id : null,
+    commentId: canOpen && !linkHandoffId && linkTarget.source_kind === "comment" ? linkTarget.source_id : null,
+    anchor: canOpen && !linkHandoffId && linkTarget.source_kind === "body" ? "description" : undefined,
+  });
+
+  const attention = !isArchivedView ? group.attention : null;
+  const isBlockedAttention = attention?.priority === "blocked";
+  const isWaitingAttention = attention?.priority === "waiting";
+  const actionable = attention !== null;
   const date = new Date(item.created_at);
+
   async function change(action: "read" | "archive") {
-    if (update.isPending) return;
+    if (isPending) return;
     let rowStaysInView = true;
     try {
-      const receipt = await update.mutateAsync({ id: item.id, action });
-      rowStaysInView = destination.inboxFilter === "archived" ? receipt.archived_at !== null
-        : receipt.archived_at === null && (destination.inboxFilter === "all" || receipt.read_at === null);
+      if (useIssueMutation && group.issueId) {
+        await updateIssue.mutateAsync({ issueId: group.issueId, action });
+        rowStaysInView = action === "read"
+          ? destination.inboxFilter === "all"
+          : destination.inboxFilter === "archived";
+      } else {
+        const receipt = await updateSingle.mutateAsync({ id: item.id, action });
+        rowStaysInView = destination.inboxFilter === "archived" ? receipt.archived_at !== null
+          : receipt.archived_at === null && (destination.inboxFilter === "all" || receipt.read_at === null);
+      }
       // Prefix invalidation starts every view's refresh; join this list's read.
       await query.refetch({ cancelRefetch: false });
     } catch { /* The mutation keeps its own visible failure and explicit retry. */ }
     // A confirmed row can still be mounted while its filtered Query projection commits.
     onActionSettled(rowStaysInView ? root.current : null);
   }
-  return <li ref={root} {...rowLink(href)} data-notification-id={item.id} data-unread={unread || undefined} data-selected={selected || undefined}
-    className={`${selected ? "bg-accent" : "hover:bg-accent"} group/notification min-w-0 cursor-pointer rounded-md px-3 py-2 [overflow-wrap:anywhere]`}>
-    <div className="flex min-w-0 items-start gap-2">
-      <span aria-hidden="true" className={`${unread ? "bg-brand" : ""} mt-1.5 size-1.5 shrink-0 rounded-full`} />
-      {unread && <span className="sr-only">{t(($) => $.notifications.unread)}</span>}
-      <AppLink href={href} {...rowLinkInteractiveProps} aria-current={selected ? "true" : undefined} aria-describedby={metadataId}
-        className={`${selected ? "font-semibold text-foreground" : unread ? "font-medium text-foreground" : "text-muted-foreground"} min-w-0 flex-1 rounded-sm text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11`}>
-        {canOpen ? item.issue_title : t(($) => $.page.notificationUnavailable)}
-      </AppLink>
-    </div>
-    <div className="mt-1 flex min-w-0 items-center gap-2 pl-3.5">
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
-        <p id={metadataId}>{item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind)}</p>
-        <time dateTime={item.created_at} title={date.toLocaleString(locale)} className="whitespace-nowrap tabular-nums">{Date.now() - date.getTime() < 7 * 86400_000 ? timeAgo(item.created_at) : date.toLocaleDateString(locale)}</time>
+
+  return (
+    <li
+      ref={root}
+      {...rowLink(href)}
+      data-notification-id={activeNotificationId}
+      data-notification-ids={group.notificationIds.join(" ")}
+      data-collaboration-attention={attention?.priority ?? undefined}
+      data-unread={unread || undefined}
+      data-selected={selected || undefined}
+      className={cn(
+        "group/notification min-w-0 cursor-pointer rounded-md px-2.5 py-2.5 transition-colors [overflow-wrap:anywhere]",
+        selected ? "bg-accent" : "hover:bg-accent/50",
+        isBlockedAttention && "bg-destructive/5",
+        isBlockedAttention && selected && "bg-destructive/10",
+        isWaitingAttention && "bg-brand/5",
+        isWaitingAttention && selected && "bg-brand/10",
+      )}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-start gap-1.5">
+            <span aria-hidden="true" className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", unread && "bg-brand")} />
+            {unread && <span className="sr-only">{t(($) => $.notifications.unread)}</span>}
+            <AppLink
+              href={href}
+              {...rowLinkInteractiveProps}
+              aria-current={selected ? "true" : undefined}
+              aria-describedby={attention ? `${attentionId} ${metadataId}` : metadataId}
+              className={cn(
+                "min-w-0 flex-1 rounded-sm text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                selected ? "font-semibold text-foreground" : (unread || actionable) ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {canOpen ? item.issue_title : t(($) => $.page.notificationUnavailable)}
+            </AppLink>
+          </div>
+          {attention && (
+            <div id={attentionId} className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 pl-3 text-caption leading-4">
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center rounded px-1.5 text-micro font-medium",
+                  isBlockedAttention ? "bg-destructive/15 text-destructive" : "bg-brand/15 text-brand",
+                )}
+              >
+                {t(($) => $.notifications.attention.badges[attention.reason])}
+              </span>
+              <span className="min-w-0 truncate text-caption text-muted-foreground">
+                {t(($) => $.notifications.attention.reasons[attention.reason])}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <div
+            {...rowLinkInteractiveProps}
+            className="flex shrink-0 gap-0.5 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/notification:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/notification:opacity-100"
+          >
+            {unread && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t(($) => $.page.read)}
+                title={t(($) => $.page.read)}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={isPending}
+                onClick={() => void change("read")}
+              >
+                <Check aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
+            {!archived && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t(($) => $.page.archive)}
+                title={t(($) => $.page.archive)}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={isPending}
+                onClick={() => void change("archive")}
+              >
+                <Archive aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
+          </div>
+          {canOpen && group.issueStatus && (
+            <StatusPill
+              status={group.issueStatus}
+              label={labels.status(group.issueStatus)}
+            />
+          )}
+        </div>
       </div>
-      <div {...rowLinkInteractiveProps} className="flex shrink-0 gap-1 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/notification:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/notification:opacity-100">
-        {unread && <Button type="button" variant="ghost" size="icon-sm" aria-label={t(($) => $.page.read)} title={t(($) => $.page.read)}
-          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={update.isPending} onClick={() => void change("read")}><Check aria-hidden="true" className="size-4" /></Button>}
-        {!archived && <Button type="button" variant="ghost" size="icon-sm" aria-label={t(($) => $.page.archive)} title={t(($) => $.page.archive)}
-          className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={update.isPending} onClick={() => void change("archive")}><Archive aria-hidden="true" className="size-4" /></Button>}
+      <div className="mt-1 flex min-w-0 items-center justify-between gap-2 pl-3 text-caption text-muted-foreground">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <p id={metadataId} className="truncate">{item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind)}</p>
+          {group.count > 1 && (
+            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
+              {unread && !isArchivedView && group.unreadCount > 0
+                ? t(($) => $.notifications.group.unread, { count: group.unreadCount })
+                : t(($) => $.notifications.group.updates, { count: group.count })}
+            </span>
+          )}
+          {canOpen && group.workspaceName && (
+            <span className="truncate text-micro text-muted-foreground">· {group.workspaceName}</span>
+          )}
+        </div>
+        <time dateTime={item.created_at} title={date.toLocaleString(locale)} className="shrink-0 whitespace-nowrap tabular-nums">
+          {Date.now() - date.getTime() < 7 * 86400_000 ? timeAgo(item.created_at) : date.toLocaleDateString(locale)}
+        </time>
       </div>
-    </div>
-    {informationHandoffId && item.information_preview && <p className="mt-2 line-clamp-3 pl-3.5 text-body text-foreground [overflow-wrap:anywhere]">{item.information_preview}</p>}
-    {update.isPending && <p role="status" className="mt-2 text-caption text-muted-foreground">{update.variables.action === "read" ? t(($) => $.notifications.reading) : t(($) => $.notifications.archiving)}</p>}
-    {update.error && <div role="alert" className="mt-2 space-y-2 text-caption">
-      <p>{update.variables?.action === "archive" ? t(($) => $.notifications.archiveError) : t(($) => $.notifications.readError)}</p>
-      <Button {...rowLinkInteractiveProps} type="button" variant="outline" size="sm" className="h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11"
-        onClick={(event) => { event.stopPropagation(); void change(update.variables?.action ?? "read"); }}>{update.variables?.action === "archive" ? t(($) => $.notifications.retryArchive) : t(($) => $.notifications.retryRead)}</Button>
-    </div>}
-  </li>;
+      {informationHandoffId && informationPreview && (
+        <p className="mt-2 line-clamp-3 pl-3 text-body text-foreground [overflow-wrap:anywhere]">{informationPreview}</p>
+      )}
+      {isPending && (
+        <p role="status" className="mt-2 pl-3 text-caption text-muted-foreground">
+          {activeAction === "read" ? t(($) => $.notifications.reading) : t(($) => $.notifications.archiving)}
+        </p>
+      )}
+      {activeError && (
+        <div role="alert" className="mt-2 space-y-2 pl-3 text-caption">
+          <p>{activeAction === "archive" ? t(($) => $.notifications.archiveError) : t(($) => $.notifications.readError)}</p>
+          <Button
+            {...rowLinkInteractiveProps}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11"
+            onClick={(event) => { event.stopPropagation(); void change(activeAction ?? "read"); }}
+          >
+            {activeAction === "archive" ? t(($) => $.notifications.retryArchive) : t(($) => $.notifications.retryRead)}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
 }

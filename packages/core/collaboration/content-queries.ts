@@ -135,3 +135,40 @@ export function useUpdateCollaborationNotification(scope: CollaborationScope) {
     },
   });
 }
+
+export function useUpdateCollaborationIssueNotifications(scope: CollaborationScope) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: [...collaborationKeys.notifications(scope), "update-issue"], retry: false, networkMode: "always",
+    mutationFn: ({ issueId, action }: { issueId: string; action: "read" | "archive" }) =>
+      protectCollaborationRead(client, scope, null, () => getApi().updateCollaborationIssueNotifications(issueId, action)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });
+      void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
+    },
+  });
+}
+
+export function useMarkAllCollaborationNotificationsRead(scope: CollaborationScope) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: [...collaborationKeys.notifications(scope), "read-all"], retry: false, networkMode: "always",
+    mutationFn: () => protectCollaborationRead(client, scope, null, () => getApi().markAllCollaborationNotificationsRead()),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });
+      void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
+    },
+  });
+}
+
+export function useArchiveReadCollaborationNotifications(scope: CollaborationScope) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: [...collaborationKeys.notifications(scope), "archive-read"], retry: false, networkMode: "always",
+    mutationFn: () => protectCollaborationRead(client, scope, null, () => getApi().archiveReadCollaborationNotifications()),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });
+      void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
+    },
+  });
+}

@@ -287,7 +287,7 @@ func (s *CollaborationService) NotificationWindow(ctx context.Context, p Collabo
 	}
 	fences := make(map[pgtype.UUID]*informationState)
 	for _, row := range rows {
-		item, err := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.CanOpen, fences)
+		item, err := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, fences)
 		if err != nil {
 			return out, err
 		}

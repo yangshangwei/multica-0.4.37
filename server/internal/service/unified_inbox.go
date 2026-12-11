@@ -133,7 +133,7 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	collab := InboxEntrySource[CollaborationInboxEntryCandidate]{Status: "ready", UnreadCount: unread, ActiveCount: active}
 	oldest, err := q.GetOldestUnreadCollaborationNotification(ctx, viewer)
 	if err == nil {
-		item, projectErr := s.projectNotification(ctx, q, oldest.CollaborationNotification, oldest.IssueTitle, oldest.CanOpen, fences)
+		item, projectErr := s.projectNotification(ctx, q, oldest.CollaborationNotification, oldest.IssueTitle, oldest.IssueStatus, oldest.WorkspaceName, oldest.CanOpen, fences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -144,7 +144,7 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	}
 	newest, err := q.GetNewestActiveCollaborationNotification(ctx, viewer)
 	if err == nil {
-		item, projectErr := s.projectNotification(ctx, q, newest.CollaborationNotification, newest.IssueTitle, newest.CanOpen, fences)
+		item, projectErr := s.projectNotification(ctx, q, newest.CollaborationNotification, newest.IssueTitle, newest.IssueStatus, newest.WorkspaceName, newest.CanOpen, fences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -165,11 +165,19 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	return out, nil
 }
 
-func (s *CollaborationService) projectNotification(ctx context.Context, q *db.Queries, notification db.CollaborationNotification, title string, canOpen bool, fences map[pgtype.UUID]*informationState) (CollaborationNotificationView, error) {
+func (s *CollaborationService) projectNotification(ctx context.Context, q *db.Queries, notification db.CollaborationNotification, title, issueStatus, workspaceName string, canOpen bool, fences map[pgtype.UUID]*informationState) (CollaborationNotificationView, error) {
 	item := CollaborationNotificationView{ID: notification.ID, EventSeq: notification.EventSeq, Kind: notification.Kind, IsMention: notification.IsMention,
 		SourceKind: "issue", CreatedAt: notification.CreatedAt.Time, ReadAt: collaborationContentTime(notification.ReadAt), ArchivedAt: collaborationContentTime(notification.ArchivedAt)}
 	if canOpen && notification.Kind != "removed" {
 		item.CanOpen, item.IssueID, item.IssueTitle, item.SourceKind, item.SourceID = true, notification.IssueID, &title, notification.SourceKind, notification.SourceID
+		if issueStatus != "" {
+			statusCopy := issueStatus
+			item.IssueStatus = &statusCopy
+		}
+		if workspaceName != "" {
+			workspaceCopy := workspaceName
+			item.WorkspaceName = &workspaceCopy
+		}
 		if notification.RunID.Valid && (notification.Kind == "ai_completed" || notification.Kind == "ai_failed" || notification.Kind == "ai_stopped") {
 			item.RunID = util.UUIDToPtr(notification.RunID)
 		}

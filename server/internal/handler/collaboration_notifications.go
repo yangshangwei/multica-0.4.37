@@ -133,3 +133,51 @@ func (h *Handler) setCollaborationNotificationState(w http.ResponseWriter, r *ht
 	h.publish("collaboration:workbench_changed", "", "member", requestUserID(r), nil)
 	writeJSON(w, http.StatusOK, receipt)
 }
+
+func (h *Handler) ReadCollaborationIssueNotifications(w http.ResponseWriter, r *http.Request) {
+	h.setCollaborationIssueNotificationsState(w, r, "read")
+}
+
+func (h *Handler) ArchiveCollaborationIssueNotifications(w http.ResponseWriter, r *http.Request) {
+	h.setCollaborationIssueNotificationsState(w, r, "archive")
+}
+
+func (h *Handler) setCollaborationIssueNotificationsState(w http.ResponseWriter, r *http.Request, action string) {
+	prepareCollaborationContentRequest(w, r)
+	issueID, ok := parseUUIDOrBadRequest(w, chi.URLParam(r, "issueId"), "issue_id")
+	if !ok {
+		return
+	}
+	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
+	receipt, err := svc.SetIssueNotificationsState(r.Context(), issueID, action)
+	if err != nil {
+		writeCollaborationError(w, err)
+		return
+	}
+	h.publish("collaboration:workbench_changed", "", "member", requestUserID(r), nil)
+	writeJSON(w, http.StatusOK, receipt)
+}
+
+func (h *Handler) ReadAllCollaborationNotifications(w http.ResponseWriter, r *http.Request) {
+	prepareCollaborationContentRequest(w, r)
+	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
+	receipt, err := svc.MarkAllNotificationsRead(r.Context())
+	if err != nil {
+		writeCollaborationError(w, err)
+		return
+	}
+	h.publish("collaboration:workbench_changed", "", "member", requestUserID(r), nil)
+	writeJSON(w, http.StatusOK, receipt)
+}
+
+func (h *Handler) ArchiveReadCollaborationNotifications(w http.ResponseWriter, r *http.Request) {
+	prepareCollaborationContentRequest(w, r)
+	svc := service.NewCollaborationService(h.Queries, h.TxStarter, h.IssueService)
+	receipt, err := svc.ArchiveReadNotifications(r.Context())
+	if err != nil {
+		writeCollaborationError(w, err)
+		return
+	}
+	h.publish("collaboration:workbench_changed", "", "member", requestUserID(r), nil)
+	writeJSON(w, http.StatusOK, receipt)
+}

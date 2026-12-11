@@ -35,9 +35,9 @@ vi.mock("@multica/core/realtime", () => ({ useCollaborationRealtime: vi.fn() }))
 vi.mock("../modals/registry", () => ({ ModalRegistry: () => null }));
 vi.mock("../selection-actions/selection-action-host", () => ({ SelectionActionHost: () => <div data-testid="selection-action-host" /> }));
 vi.mock("../chat/floating-chat", () => ({ FloatingChat: () => <div data-testid="floating-chat" /> }));
-vi.mock("../collaboration/notifications-page", () => ({ CollaborationNotificationsPage: ({ headerSlot, isAnchorCommitAllowed }: { headerSlot?: ReactNode; isAnchorCommitAllowed?: () => boolean }) =>
-  <div>{headerSlot}Collaboration panel<button onClick={() => { if (isAnchorCommitAllowed?.() !== false) f.panelCommit(); }}>Commit pending anchor</button></div> }));
-vi.mock("./components/inbox-page", () => ({ InboxPage: ({ headerSlot }: { headerSlot?: ReactNode }) => <div>{headerSlot}Workspace panel</div> }));
+vi.mock("../collaboration/notifications-page", () => ({ CollaborationNotificationsPage: ({ headerSlot, renderHeader, isAnchorCommitAllowed }: { headerSlot?: ReactNode; renderHeader?: (actions: ReactNode) => ReactNode; isAnchorCommitAllowed?: () => boolean }) =>
+  <div>{renderHeader ? renderHeader(<button type="button">Collaboration actions</button>) : headerSlot}Collaboration panel<button onClick={() => { if (isAnchorCommitAllowed?.() !== false) f.panelCommit(); }}>Commit pending anchor</button></div> }));
+vi.mock("./components/inbox-page", () => ({ InboxPage: ({ headerSlot, renderHeader }: { headerSlot?: ReactNode; renderHeader?: (actions: ReactNode) => ReactNode }) => <div>{renderHeader ? renderHeader(<button type="button">Inbox actions</button>) : headerSlot}Workspace panel</div> }));
 
 const clients: QueryClient[] = [];
 beforeEach(() => {
@@ -207,7 +207,7 @@ it("cancels a pending automatic request synchronously on a manual tab selection"
   let resolve!: (value: InboxEntry) => void;
   f.entry.mockImplementation(() => new Promise<InboxEntry>((done) => { resolve = done; }));
   const view = mount();
-  await userEvent.click(screen.getByRole("tab", { name: /Collaboration messages/ }));
+  await userEvent.click(screen.getByRole("tab", { name: /Collaboration/ }));
   expect(view.push).toHaveBeenCalledWith(inboxPath({ source: "collaboration", inboxFilter: "unread" }));
   await act(async () => resolve(snapshot()));
   expect(view.replace).not.toHaveBeenCalled();
@@ -254,7 +254,7 @@ it("blocks a child anchor immediately on source navigation and re-enables it for
   const path = inboxPath({ source: "collaboration", notificationId: id(6), issueId: id(7) });
   const view = mount(path);
   await screen.findByText("Collaboration panel");
-  await userEvent.click(screen.getByRole("tab", { name: /Workspace messages/ }));
+  await userEvent.click(screen.getByRole("tab", { name: /Workspace/ }));
   expect(view.push).toHaveBeenCalledWith(inboxPath({ source: "workspace", workspaceId: ws.id, inboxFilter: "all" }));
   await userEvent.click(screen.getByRole("button", { name: "Commit pending anchor" }));
   expect(f.panelCommit).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ it("keeps manual collaboration browsing available when workspace discovery fails
   f.ready = false; f.unavailable = true;
   const view = mount();
   expect(await screen.findByText("Workspaces could not be loaded. Collaboration messages are still available.")).toBeVisible();
-  await userEvent.click(screen.getByRole("tab", { name: /Collaboration messages/ }));
+  await userEvent.click(screen.getByRole("tab", { name: /Collaboration/ }));
   expect(view.push).toHaveBeenCalledWith(inboxPath({ source: "collaboration", inboxFilter: "unread" }));
   expect(view.replace).not.toHaveBeenCalled();
 });
@@ -297,7 +297,7 @@ it("offers a valid workspace without silently replacing an unavailable explicit 
   expect(screen.queryByText("Workspace panel")).not.toBeInTheDocument();
   expect(view.push).not.toHaveBeenCalled();
   expect(view.replace).not.toHaveBeenCalled();
-  expect(screen.getByRole("tab", { name: /Workspace messages/ })).toBeEnabled();
+  expect(screen.getByRole("tab", { name: /Workspace/ })).toBeEnabled();
   await userEvent.selectOptions(picker, ws.id);
   expect(view.push).toHaveBeenCalledExactlyOnceWith(inboxPath({ source: "workspace", workspaceId: ws.id, inboxFilter: "all" }));
 });

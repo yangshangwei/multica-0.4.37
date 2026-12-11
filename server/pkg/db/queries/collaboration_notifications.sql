@@ -10,6 +10,8 @@ RETURNING *;
 
 -- name: ListCollaborationNotifications :many
 SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -18,6 +20,7 @@ SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = sqlc.arg(recipient_id)::uuid
   AND CASE sqlc.arg(view)::text
       WHEN '' THEN sqlc.arg(include_archived)::boolean OR n.archived_at IS NULL
@@ -45,6 +48,31 @@ UPDATE collaboration_notification SET archived_at = COALESCE(archived_at, now())
 WHERE id = sqlc.arg(notification_id)::uuid AND recipient_user_id = sqlc.arg(recipient_id)::uuid
 RETURNING *;
 
+-- name: MarkCollaborationIssueNotificationsRead :execrows
+UPDATE collaboration_notification SET read_at = now()
+WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND issue_id = sqlc.arg(issue_id)::uuid
+  AND archived_at IS NULL
+  AND read_at IS NULL;
+
+-- name: ArchiveCollaborationIssueNotifications :execrows
+UPDATE collaboration_notification SET archived_at = now()
+WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND issue_id = sqlc.arg(issue_id)::uuid
+  AND archived_at IS NULL;
+
+-- name: MarkAllCollaborationNotificationsRead :execrows
+UPDATE collaboration_notification SET read_at = now()
+WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND archived_at IS NULL
+  AND read_at IS NULL;
+
+-- name: ArchiveReadCollaborationNotifications :execrows
+UPDATE collaboration_notification SET archived_at = now()
+WHERE recipient_user_id = sqlc.arg(recipient_id)::uuid
+  AND archived_at IS NULL
+  AND read_at IS NOT NULL;
+
 -- name: GetOwnedCollaborationNotification :one
 SELECT * FROM collaboration_notification WHERE id=sqlc.arg(notification_id)::uuid AND recipient_user_id=sqlc.arg(recipient_id)::uuid;
 
@@ -53,6 +81,8 @@ SELECT count(*)::bigint FROM collaboration_notification WHERE recipient_user_id=
 
 -- name: ListCollaborationNotificationsAfter :many
 SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -61,6 +91,7 @@ SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = sqlc.arg(recipient_id)::uuid
   AND CASE sqlc.arg(view)::text
       WHEN '' THEN sqlc.arg(include_archived)::boolean OR n.archived_at IS NULL
@@ -75,6 +106,8 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListCollaborationNotificationsAtOrBefore :many
 SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -83,6 +116,7 @@ SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = sqlc.arg(recipient_id)::uuid
   AND CASE sqlc.arg(view)::text
       WHEN '' THEN sqlc.arg(include_archived)::boolean OR n.archived_at IS NULL
@@ -97,24 +131,32 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: GetOldestUnreadCollaborationNotification :one
 SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
                       AND m.user_id = n.recipient_user_id)
        ))::boolean AS can_open
-FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id=sqlc.arg(recipient_id)::uuid AND n.read_at IS NULL AND n.archived_at IS NULL
 ORDER BY n.created_at ASC,n.id ASC LIMIT 1;
 
 -- name: GetNewestActiveCollaborationNotification :one
 SELECT sqlc.embed(n), COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
                       AND m.user_id = n.recipient_user_id)
        ))::boolean AS can_open
-FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id=sqlc.arg(recipient_id)::uuid AND n.archived_at IS NULL
 ORDER BY n.created_at DESC,n.id DESC LIMIT 1;

@@ -1,4 +1,5 @@
 export { StatusIcon } from "./status-icon";
+export { StatusPill, statusPillClassName } from "./status-pill";
 export { StatusHeading } from "./status-heading";
 export { PriorityIcon } from "./priority-icon";
 export { StatusPicker, PriorityPicker, StagePicker, AssigneePicker, canAssignAgent, StartDatePicker, DueDatePicker, LabelPicker } from "./pickers";

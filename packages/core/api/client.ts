@@ -65,7 +65,7 @@ import {
   parseCollaborationComments, parseCollaborationComment, parseCollaborationCommentHistory, parseCollaborationMentionTargets,
   parseCollaborationCommentReceipt, parseCollaborationNotifications,
   matchesCollaborationCommentAttachments,
-  parseCollaborationNotificationReceipt, type CollaborationCommentInput,
+  parseCollaborationNotificationReceipt, parseCollaborationNotificationBatchReceipt, type CollaborationCommentInput,
 } from "../collaboration/content-schema";
 import { isCollaborationNotificationView, type CollaborationNotificationView } from "../collaboration/notification-view";
 import { RECOVERY_REQUEST_TIMEOUT_MS, withRequestDeadline, type ApiRequestOptions } from "./request-lifecycle";
@@ -1855,6 +1855,24 @@ export class ApiClient {
   async updateCollaborationNotification(id: string, action: "read" | "archive", options?: { signal?: AbortSignal }) {
     const result = parseCollaborationNotificationReceipt(await this.fetchCollaboration(`/api/me/collaboration-notifications/${encodeURIComponent(id)}/${action}`, { method: "POST", signal: options?.signal }));
     return result && sameResourceIdentity(result.id, id) ? result : null;
+  }
+
+  async updateCollaborationIssueNotifications(issueId: string, action: "read" | "archive", options?: { signal?: AbortSignal }) {
+    return parseCollaborationNotificationBatchReceipt(
+      await this.fetchCollaboration(`/api/me/collaboration-notifications/issues/${encodeURIComponent(issueId)}/${action}`, { method: "POST", signal: options?.signal }),
+    );
+  }
+
+  async markAllCollaborationNotificationsRead(options?: { signal?: AbortSignal }) {
+    return parseCollaborationNotificationBatchReceipt(
+      await this.fetchCollaboration("/api/me/collaboration-notifications/read-all", { method: "POST", signal: options?.signal }),
+    );
+  }
+
+  async archiveReadCollaborationNotifications(options?: { signal?: AbortSignal }) {
+    return parseCollaborationNotificationBatchReceipt(
+      await this.fetchCollaboration("/api/me/collaboration-notifications/archive-read", { method: "POST", signal: options?.signal }),
+    );
   }
 
   private async writeCollaborationOperation(

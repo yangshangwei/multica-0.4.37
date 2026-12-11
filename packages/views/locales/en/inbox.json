@@ -229,8 +229,8 @@
     "changed": "This pin changed on another device. Its latest state was kept. Try again."
   },
   "unified": {
-    "workspace": "Workspace messages",
-    "collaboration": "Collaboration messages",
+    "workspace": "Workspace",
+    "collaboration": "Collaboration",
     "sources": "Message sources",
     "scope": "Current account · All collaborations",
     "choose_workspace": "Choose workspace",

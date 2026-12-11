@@ -11,6 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const archiveCollaborationIssueNotifications = `-- name: ArchiveCollaborationIssueNotifications :execrows
+UPDATE collaboration_notification SET archived_at = now()
+WHERE recipient_user_id = $1::uuid
+  AND issue_id = $2::uuid
+  AND archived_at IS NULL
+`
+
+type ArchiveCollaborationIssueNotificationsParams struct {
+	RecipientID pgtype.UUID `json:"recipient_id"`
+	IssueID     pgtype.UUID `json:"issue_id"`
+}
+
+func (q *Queries) ArchiveCollaborationIssueNotifications(ctx context.Context, arg ArchiveCollaborationIssueNotificationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCollaborationIssueNotifications, arg.RecipientID, arg.IssueID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const archiveCollaborationNotification = `-- name: ArchiveCollaborationNotification :one
 UPDATE collaboration_notification SET archived_at = COALESCE(archived_at, now())
 WHERE id = $1::uuid AND recipient_user_id = $2::uuid
@@ -40,6 +60,21 @@ func (q *Queries) ArchiveCollaborationNotification(ctx context.Context, arg Arch
 		&i.RunID,
 	)
 	return i, err
+}
+
+const archiveReadCollaborationNotifications = `-- name: ArchiveReadCollaborationNotifications :execrows
+UPDATE collaboration_notification SET archived_at = now()
+WHERE recipient_user_id = $1::uuid
+  AND archived_at IS NULL
+  AND read_at IS NOT NULL
+`
+
+func (q *Queries) ArchiveReadCollaborationNotifications(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveReadCollaborationNotifications, recipientID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const countActiveCollaborationNotifications = `-- name: CountActiveCollaborationNotifications :one
@@ -116,13 +151,17 @@ func (q *Queries) CreateCollaborationContentNotification(ctx context.Context, ar
 
 const getNewestActiveCollaborationNotification = `-- name: GetNewestActiveCollaborationNotification :one
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
                       AND m.user_id = n.recipient_user_id)
        ))::boolean AS can_open
-FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id=$1::uuid AND n.archived_at IS NULL
 ORDER BY n.created_at DESC,n.id DESC LIMIT 1
 `
@@ -130,6 +169,8 @@ ORDER BY n.created_at DESC,n.id DESC LIMIT 1
 type GetNewestActiveCollaborationNotificationRow struct {
 	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
 	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -150,6 +191,8 @@ func (q *Queries) GetNewestActiveCollaborationNotification(ctx context.Context, 
 		&i.CollaborationNotification.SourceID,
 		&i.CollaborationNotification.RunID,
 		&i.IssueTitle,
+		&i.IssueStatus,
+		&i.WorkspaceName,
 		&i.CanOpen,
 	)
 	return i, err
@@ -157,13 +200,17 @@ func (q *Queries) GetNewestActiveCollaborationNotification(ctx context.Context, 
 
 const getOldestUnreadCollaborationNotification = `-- name: GetOldestUnreadCollaborationNotification :one
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
                       AND m.user_id = n.recipient_user_id)
        ))::boolean AS can_open
-FROM collaboration_notification n LEFT JOIN issue i ON i.id=n.issue_id
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id=$1::uuid AND n.read_at IS NULL AND n.archived_at IS NULL
 ORDER BY n.created_at ASC,n.id ASC LIMIT 1
 `
@@ -171,6 +218,8 @@ ORDER BY n.created_at ASC,n.id ASC LIMIT 1
 type GetOldestUnreadCollaborationNotificationRow struct {
 	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
 	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -191,6 +240,8 @@ func (q *Queries) GetOldestUnreadCollaborationNotification(ctx context.Context, 
 		&i.CollaborationNotification.SourceID,
 		&i.CollaborationNotification.RunID,
 		&i.IssueTitle,
+		&i.IssueStatus,
+		&i.WorkspaceName,
 		&i.CanOpen,
 	)
 	return i, err
@@ -227,6 +278,8 @@ func (q *Queries) GetOwnedCollaborationNotification(ctx context.Context, arg Get
 
 const listCollaborationNotifications = `-- name: ListCollaborationNotifications :many
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -235,6 +288,7 @@ SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
       WHEN '' THEN $3::boolean OR n.archived_at IS NULL
@@ -261,6 +315,8 @@ type ListCollaborationNotificationsParams struct {
 type ListCollaborationNotificationsRow struct {
 	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
 	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -294,6 +350,8 @@ func (q *Queries) ListCollaborationNotifications(ctx context.Context, arg ListCo
 			&i.CollaborationNotification.SourceID,
 			&i.CollaborationNotification.RunID,
 			&i.IssueTitle,
+			&i.IssueStatus,
+			&i.WorkspaceName,
 			&i.CanOpen,
 		); err != nil {
 			return nil, err
@@ -308,6 +366,8 @@ func (q *Queries) ListCollaborationNotifications(ctx context.Context, arg ListCo
 
 const listCollaborationNotificationsAfter = `-- name: ListCollaborationNotificationsAfter :many
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -316,6 +376,7 @@ SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
       WHEN '' THEN $3::boolean OR n.archived_at IS NULL
@@ -341,6 +402,8 @@ type ListCollaborationNotificationsAfterParams struct {
 type ListCollaborationNotificationsAfterRow struct {
 	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
 	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -374,6 +437,8 @@ func (q *Queries) ListCollaborationNotificationsAfter(ctx context.Context, arg L
 			&i.CollaborationNotification.SourceID,
 			&i.CollaborationNotification.RunID,
 			&i.IssueTitle,
+			&i.IssueStatus,
+			&i.WorkspaceName,
 			&i.CanOpen,
 		); err != nil {
 			return nil, err
@@ -388,6 +453,8 @@ func (q *Queries) ListCollaborationNotificationsAfter(ctx context.Context, arg L
 
 const listCollaborationNotificationsAtOrBefore = `-- name: ListCollaborationNotificationsAtOrBefore :many
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
        (n.kind <> 'removed' AND i.id IS NOT NULL AND (
            EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
@@ -396,6 +463,7 @@ SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention,
        ))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
       WHEN '' THEN $3::boolean OR n.archived_at IS NULL
@@ -421,6 +489,8 @@ type ListCollaborationNotificationsAtOrBeforeParams struct {
 type ListCollaborationNotificationsAtOrBeforeRow struct {
 	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
 	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -454,6 +524,8 @@ func (q *Queries) ListCollaborationNotificationsAtOrBefore(ctx context.Context, 
 			&i.CollaborationNotification.SourceID,
 			&i.CollaborationNotification.RunID,
 			&i.IssueTitle,
+			&i.IssueStatus,
+			&i.WorkspaceName,
 			&i.CanOpen,
 		); err != nil {
 			return nil, err
@@ -464,6 +536,42 @@ func (q *Queries) ListCollaborationNotificationsAtOrBefore(ctx context.Context, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const markAllCollaborationNotificationsRead = `-- name: MarkAllCollaborationNotificationsRead :execrows
+UPDATE collaboration_notification SET read_at = now()
+WHERE recipient_user_id = $1::uuid
+  AND archived_at IS NULL
+  AND read_at IS NULL
+`
+
+func (q *Queries) MarkAllCollaborationNotificationsRead(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, markAllCollaborationNotificationsRead, recipientID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markCollaborationIssueNotificationsRead = `-- name: MarkCollaborationIssueNotificationsRead :execrows
+UPDATE collaboration_notification SET read_at = now()
+WHERE recipient_user_id = $1::uuid
+  AND issue_id = $2::uuid
+  AND archived_at IS NULL
+  AND read_at IS NULL
+`
+
+type MarkCollaborationIssueNotificationsReadParams struct {
+	RecipientID pgtype.UUID `json:"recipient_id"`
+	IssueID     pgtype.UUID `json:"issue_id"`
+}
+
+func (q *Queries) MarkCollaborationIssueNotificationsRead(ctx context.Context, arg MarkCollaborationIssueNotificationsReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCollaborationIssueNotificationsRead, arg.RecipientID, arg.IssueID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markCollaborationNotificationRead = `-- name: MarkCollaborationNotificationRead :one

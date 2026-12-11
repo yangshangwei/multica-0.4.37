@@ -3,6 +3,7 @@
 import { useCallback, useId, useRef } from "react";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { StatusIcon } from "../../issues/components";
+import { statusPillClassName } from "../../issues/components/status-pill";
 import {
   IssueAgentActivityIndicator,
 } from "../../issues/components/issue-agent-activity-indicator";
@@ -269,24 +270,27 @@ export function InboxListItem({
               <ActionIcon className="h-3.5 w-3.5" />
             </button>
             <InboxRowMenu item={item} view={view} attention={attention} />
-            {item.issue_status && (
-              // Icon-only, like every other issue row — but a colour is not a
-              // name, and this row has no space for the CustomStatusChip the
-              // board card and list row carry. `title` is that name, and it is
-              // the same affordance the archive button above already uses.
-              <span
-                title={statusLabelOf(item.issue_status)}
-                className="flex shrink-0 items-center gap-1"
-              >
-                <StatusIcon
-                  status={item.issue_status}
-                  category={statusCategoryOf(item.issue_status)}
-                  color={statusColor}
-                  className="h-3.5 w-3.5 shrink-0"
-                />
-                <span className={cn("text-micro", actionable ? "font-medium text-foreground" : "text-muted-foreground")}>{statusLabelOf(item.issue_status)}</span>
-              </span>
-            )}
+            {item.issue_status && (() => {
+              const statusCategory = statusCategoryOf(item.issue_status);
+              const statusLabel = statusLabelOf(item.issue_status);
+              return (
+                <span
+                  title={statusLabel}
+                  data-status-category={statusCategory}
+                  style={statusColor ? { color: statusColor } : undefined}
+                  className={statusPillClassName(item.issue_status, statusCategory, statusColor)}
+                >
+                  <StatusIcon
+                    status={item.issue_status}
+                    category={statusCategory}
+                    color={statusColor}
+                    inheritColor={!statusColor}
+                    className="h-3 w-3 shrink-0"
+                  />
+                  <span>{statusLabel}</span>
+                </span>
+              );
+            })()}
           </div>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
