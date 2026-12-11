@@ -7,6 +7,7 @@ import {
   deduplicateSnoozedInboxItems,
   hasOtherWorkspaceUnread,
   inboxKeys,
+  sortInboxItemsByActivity,
   unreadWorkspaceIds,
 } from "./queries";
 
@@ -150,6 +151,22 @@ describe("deduplicateInboxItems", () => {
     expect(result.map((entry) => entry.id)).toEqual(["original-newest", "recent-other"]);
     expect(result[0]?.created_at).toBe("2026-06-15T07:00:00Z");
     expect(result[0]?.details?.comment_id).toBe("comment-before-delay");
+  });
+});
+
+describe("sortInboxItemsByActivity", () => {
+  it("sorts by the later reminder or event time, then descending ID", () => {
+    const rows = [
+      item({ id: "older", issue_id: "issue-older", created_at: "2026-06-15T08:00:00Z", pinned_at: "2026-06-15T11:00:00Z" }),
+      item({ id: "reminded", issue_id: "issue-reminded", created_at: "2026-06-15T07:00:00Z", reminded_at: "2026-06-15T10:00:00Z", pinned_at: "2026-06-15T07:00:00Z" }),
+      item({ id: "newest", issue_id: "issue-newest", created_at: "2026-06-15T11:00:00Z", pinned_at: "2026-06-15T09:00:00Z" }),
+      item({ id: "tie-a", issue_id: "issue-tie-a", created_at: "2026-06-15T09:00:00Z" }),
+      item({ id: "tie-z", issue_id: "issue-tie-z", created_at: "2026-06-15T09:00:00Z" }),
+    ];
+
+    expect(sortInboxItemsByActivity(rows).map(({ id }) => id)).toEqual([
+      "newest", "reminded", "tie-z", "tie-a", "older",
+    ]);
   });
 });
 

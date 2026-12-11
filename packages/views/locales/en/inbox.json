@@ -76,6 +76,29 @@
   },
   "list": {
     "empty": "No notifications",
+    "attention": {
+      "heading": "Needs your action",
+      "blocked_heading": "Blocked & failed",
+      "waiting_heading": "Review & follow-up",
+      "other": "Other notifications",
+      "action_required": "Needs action",
+      "attention": "Needs attention",
+      "open": "Open task",
+      "badges": {
+        "blocked": "Blocked",
+        "failed": "Run failed",
+        "quick_create": "Create failed",
+        "follow_up": "Mentioned",
+        "review": "In review"
+      },
+      "reasons": {
+        "blocked": "Waiting for you to unblock this task",
+        "failed": "Agent run failed; review or retry",
+        "quick_create": "Creation failed; retry or create manually",
+        "follow_up": "Waiting for your reply",
+        "review": "Ready for your review"
+      }
+    },
     "mark_done_tooltip": "Mark as done",
     "archive_tooltip": "Archive",
     "time": {

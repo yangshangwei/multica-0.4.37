@@ -21,6 +21,8 @@ import { resolveClickIntent, useIntentNavigate } from "../../navigation";
 import { formatInboxReminderTime } from "./inbox-reminder-time";
 import { inboxGroupKey, isInboxItemPinned } from "@multica/core/inbox/queries";
 import { useInboxPinAction } from "./inbox-item-actions";
+import type { InboxAttention } from "@multica/core/inbox";
+import { cn } from "@multica/ui/lib/utils";
 
 // Hook returning a localized relative-time formatter — the i18n equivalent
 // of the previous static `timeAgo` function. Returning a function (rather
@@ -49,6 +51,7 @@ export function InboxListItem({
   totalCount,
   onSelectionMount,
   onPinMount,
+  attention,
 }: {
   item: InboxItem;
   view: InboxView;
@@ -61,6 +64,7 @@ export function InboxListItem({
   totalCount?: number;
   onSelectionMount?: (id: string, button: HTMLButtonElement | null) => void;
   onPinMount?: (id: string, button: HTMLButtonElement | null) => void;
+  attention?: InboxAttention | null;
 }) {
   const { t, i18n } = useT("inbox");
   const timeAgo = useTimeAgo();
@@ -110,6 +114,15 @@ export function InboxListItem({
   const reminderTime = item.snoozed_until
     ? formatInboxReminderTime(item.snoozed_until, i18n?.language ?? "en")
     : "";
+  const actionable = attention != null && !isArchivedView;
+  const isBlockedAttention = actionable && attention.priority === "blocked";
+  const isWaitingAttention = actionable && attention.priority === "waiting";
+  const attentionReason = attention
+    ? t(($) => $.list.attention.reasons[attention.reason])
+    : "";
+  const attentionLabel = attention
+    ? t(($) => $.list.attention.badges[attention.reason])
+    : "";
 
   return (
     // The title selects this notification. Other row controls remain siblings
@@ -147,11 +160,15 @@ export function InboxListItem({
       onContextMenu={
         openContextMenu ? (e) => openContextMenu(item, e) : undefined
       }
-      className={`group flex w-full cursor-default select-none items-center gap-3 rounded-md px-2 py-2.5 text-left outline-none transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring ${
-        isSelected
-          ? "bg-accent"
-          : "hover:bg-accent/50 data-[popup-open]:bg-accent/50"
-      }`}
+      data-inbox-attention={attention?.priority ?? undefined}
+      className={cn(
+        "group flex w-full cursor-default select-none items-center gap-3 rounded-md px-2 py-2.5 text-left outline-none transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring",
+        isSelected ? "bg-accent" : "hover:bg-accent/50 data-[popup-open]:bg-accent/50",
+        isBlockedAttention && "bg-destructive/5",
+        isBlockedAttention && isSelected && "bg-destructive/10",
+        isWaitingAttention && "bg-brand/5",
+        isWaitingAttention && isSelected && "bg-brand/10",
+      )}
     >
       <ActorAvatar
         actorType={actorType}
@@ -160,7 +177,8 @@ export function InboxListItem({
         enableHoverCard
       />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
             {showUnread && (
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
@@ -172,11 +190,27 @@ export function InboxListItem({
               data-inbox-focus-key={groupKey}
               data-inbox-focus-control="selection"
               aria-current={isSelected ? "true" : undefined}
-              aria-describedby={`${detailId} ${timeId}`}
-              className={`truncate text-left text-body outline-none ${showUnread ? "font-medium" : "text-muted-foreground"}`}
+              aria-describedby={`${detailId} ${timeId}${attention ? ` ${detailId}-attention` : ""}`}
+              className={cn("truncate text-left text-body outline-none", showUnread || actionable ? "font-medium" : "text-muted-foreground", actionable && "text-foreground")}
             >
               {displayTitle}
             </button>
+          </div>
+          {attention && (
+            <div id={`${detailId}-attention`} className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5 text-caption leading-4">
+              <span className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded px-1.5 text-micro font-medium",
+                isBlockedAttention
+                  ? "bg-destructive/15 text-destructive"
+                  : isWaitingAttention
+                    ? "bg-brand/15 text-brand"
+                    : "text-muted-foreground",
+              )}>
+                {attentionLabel}
+              </span>
+              <span className="min-w-0 truncate text-caption text-muted-foreground">{attentionReason}</span>
+            </div>
+          )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {pinAction && (
@@ -234,7 +268,7 @@ export function InboxListItem({
             >
               <ActionIcon className="h-3.5 w-3.5" />
             </button>
-            <InboxRowMenu item={item} view={view} />
+            <InboxRowMenu item={item} view={view} attention={attention} />
             {item.issue_status && (
               // Icon-only, like every other issue row — but a colour is not a
               // name, and this row has no space for the CustomStatusChip the
@@ -242,7 +276,7 @@ export function InboxListItem({
               // the same affordance the archive button above already uses.
               <span
                 title={statusLabelOf(item.issue_status)}
-                className="flex shrink-0 items-center"
+                className="flex shrink-0 items-center gap-1"
               >
                 <StatusIcon
                   status={item.issue_status}
@@ -250,6 +284,7 @@ export function InboxListItem({
                   color={statusColor}
                   className="h-3.5 w-3.5 shrink-0"
                 />
+                <span className={cn("text-micro", actionable ? "font-medium text-foreground" : "text-muted-foreground")}>{statusLabelOf(item.issue_status)}</span>
               </span>
             )}
           </div>

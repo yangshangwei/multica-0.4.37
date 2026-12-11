@@ -74,6 +74,29 @@
   },
   "list": {
     "empty": "暂无通知",
+    "attention": {
+      "heading": "需要处理",
+      "blocked_heading": "阻塞与异常",
+      "waiting_heading": "待审核与跟进",
+      "other": "其他通知",
+      "action_required": "需要处理",
+      "attention": "需关注",
+      "open": "打开任务",
+      "badges": {
+        "blocked": "已阻塞",
+        "failed": "执行失败",
+        "quick_create": "创建失败",
+        "follow_up": "提及了你",
+        "review": "待审核"
+      },
+      "reasons": {
+        "blocked": "等待你解除任务阻塞",
+        "failed": "智能体执行失败，请查看或重试",
+        "quick_create": "创建失败，请重试或手动创建",
+        "follow_up": "等待你回复确认",
+        "review": "任务已进入审核，等待你验收"
+      }
+    },
     "mark_done_tooltip": "标为已完成",
     "archive_tooltip": "归档",
     "time": {

@@ -466,6 +466,24 @@ func (q *Queries) GetInboxItemInWorkspace(ctx context.Context, arg GetInboxItemI
 	return i, err
 }
 
+const getLatestIssueTaskStatus = `-- name: GetLatestIssueTaskStatus :one
+SELECT COALESCE((
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = $1
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+), '')::text AS status
+`
+
+func (q *Queries) GetLatestIssueTaskStatus(ctx context.Context, issueID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getLatestIssueTaskStatus, issueID)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const listArchivedInboxItems = `-- name: ListArchivedInboxItems :many
 WITH eligible_archived AS MATERIALIZED (
     SELECT i.id,
@@ -514,6 +532,11 @@ WITH eligible_archived AS MATERIALIZED (
 SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severity, i.issue_id, i.title, i.body, i.read, i.archived, i.created_at, i.actor_type, i.actor_id, i.details, i.archive_batch_id,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -525,6 +548,14 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
 FROM inbox_item i
 JOIN selected_ids selected ON selected.id = i.id
 LEFT JOIN issue iss ON iss.id = i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -539,32 +570,37 @@ type ListArchivedInboxItemsParams struct {
 }
 
 type ListArchivedInboxItemsRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	WorkspaceID    pgtype.UUID        `json:"workspace_id"`
-	RecipientType  string             `json:"recipient_type"`
-	RecipientID    pgtype.UUID        `json:"recipient_id"`
-	Type           string             `json:"type"`
-	Severity       string             `json:"severity"`
-	IssueID        pgtype.UUID        `json:"issue_id"`
-	Title          string             `json:"title"`
-	Body           pgtype.Text        `json:"body"`
-	Read           bool               `json:"read"`
-	Archived       bool               `json:"archived"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	ActorType      pgtype.Text        `json:"actor_type"`
-	ActorID        pgtype.UUID        `json:"actor_id"`
-	Details        []byte             `json:"details"`
-	ArchiveBatchID pgtype.UUID        `json:"-"`
-	IssueStatus    pgtype.Text        `json:"issue_status"`
-	IssuePriority  pgtype.Text        `json:"issue_priority"`
-	EffectiveRead  bool               `json:"effective_read"`
-	SnoozedUntil   pgtype.Timestamptz `json:"snoozed_until"`
-	SnoozeRevision int64              `json:"snooze_revision"`
-	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
-	ReminderReason string             `json:"reminder_reason"`
-	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
-	PinRevision    int64              `json:"pin_revision"`
-	SnoozeNote     string             `json:"snooze_note"`
+	ID                    pgtype.UUID        `json:"id"`
+	WorkspaceID           pgtype.UUID        `json:"workspace_id"`
+	RecipientType         string             `json:"recipient_type"`
+	RecipientID           pgtype.UUID        `json:"recipient_id"`
+	Type                  string             `json:"type"`
+	Severity              string             `json:"severity"`
+	IssueID               pgtype.UUID        `json:"issue_id"`
+	Title                 string             `json:"title"`
+	Body                  pgtype.Text        `json:"body"`
+	Read                  bool               `json:"read"`
+	Archived              bool               `json:"archived"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	ActorType             pgtype.Text        `json:"actor_type"`
+	ActorID               pgtype.UUID        `json:"actor_id"`
+	Details               []byte             `json:"details"`
+	ArchiveBatchID        pgtype.UUID        `json:"-"`
+	IssueStatus           pgtype.Text        `json:"issue_status"`
+	IssuePriority         pgtype.Text        `json:"issue_priority"`
+	IssueCreatorType      pgtype.Text        `json:"issue_creator_type"`
+	IssueCreatorID        pgtype.UUID        `json:"issue_creator_id"`
+	IssueAssigneeType     pgtype.Text        `json:"issue_assignee_type"`
+	IssueAssigneeID       pgtype.UUID        `json:"issue_assignee_id"`
+	IssueLatestTaskStatus string             `json:"issue_latest_task_status"`
+	EffectiveRead         bool               `json:"effective_read"`
+	SnoozedUntil          pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeRevision        int64              `json:"snooze_revision"`
+	RemindedAt            pgtype.Timestamptz `json:"reminded_at"`
+	ReminderReason        string             `json:"reminder_reason"`
+	PinnedAt              pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision           int64              `json:"pin_revision"`
+	SnoozeNote            string             `json:"snooze_note"`
 }
 
 // Archived counterpart of ListInboxItems, backing the inbox's "Archived"
@@ -616,6 +652,11 @@ func (q *Queries) ListArchivedInboxItems(ctx context.Context, arg ListArchivedIn
 			&i.ArchiveBatchID,
 			&i.IssueStatus,
 			&i.IssuePriority,
+			&i.IssueCreatorType,
+			&i.IssueCreatorID,
+			&i.IssueAssigneeType,
+			&i.IssueAssigneeID,
+			&i.IssueLatestTaskStatus,
 			&i.EffectiveRead,
 			&i.SnoozedUntil,
 			&i.SnoozeRevision,
@@ -639,6 +680,11 @@ const listInboxItems = `-- name: ListInboxItems :many
 SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severity, i.issue_id, i.title, i.body, i.read, i.archived, i.created_at, i.actor_type, i.actor_id, i.details, i.archive_batch_id,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -649,6 +695,14 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        COALESCE(CASE WHEN i.archived THEN ''::text ELSE s.note END,'')::text AS snooze_note
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id = i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -666,32 +720,37 @@ type ListInboxItemsParams struct {
 }
 
 type ListInboxItemsRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	WorkspaceID    pgtype.UUID        `json:"workspace_id"`
-	RecipientType  string             `json:"recipient_type"`
-	RecipientID    pgtype.UUID        `json:"recipient_id"`
-	Type           string             `json:"type"`
-	Severity       string             `json:"severity"`
-	IssueID        pgtype.UUID        `json:"issue_id"`
-	Title          string             `json:"title"`
-	Body           pgtype.Text        `json:"body"`
-	Read           bool               `json:"read"`
-	Archived       bool               `json:"archived"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	ActorType      pgtype.Text        `json:"actor_type"`
-	ActorID        pgtype.UUID        `json:"actor_id"`
-	Details        []byte             `json:"details"`
-	ArchiveBatchID pgtype.UUID        `json:"-"`
-	IssueStatus    pgtype.Text        `json:"issue_status"`
-	IssuePriority  pgtype.Text        `json:"issue_priority"`
-	EffectiveRead  bool               `json:"effective_read"`
-	SnoozedUntil   pgtype.Timestamptz `json:"snoozed_until"`
-	SnoozeRevision int64              `json:"snooze_revision"`
-	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
-	ReminderReason string             `json:"reminder_reason"`
-	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
-	PinRevision    int64              `json:"pin_revision"`
-	SnoozeNote     string             `json:"snooze_note"`
+	ID                    pgtype.UUID        `json:"id"`
+	WorkspaceID           pgtype.UUID        `json:"workspace_id"`
+	RecipientType         string             `json:"recipient_type"`
+	RecipientID           pgtype.UUID        `json:"recipient_id"`
+	Type                  string             `json:"type"`
+	Severity              string             `json:"severity"`
+	IssueID               pgtype.UUID        `json:"issue_id"`
+	Title                 string             `json:"title"`
+	Body                  pgtype.Text        `json:"body"`
+	Read                  bool               `json:"read"`
+	Archived              bool               `json:"archived"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	ActorType             pgtype.Text        `json:"actor_type"`
+	ActorID               pgtype.UUID        `json:"actor_id"`
+	Details               []byte             `json:"details"`
+	ArchiveBatchID        pgtype.UUID        `json:"-"`
+	IssueStatus           pgtype.Text        `json:"issue_status"`
+	IssuePriority         pgtype.Text        `json:"issue_priority"`
+	IssueCreatorType      pgtype.Text        `json:"issue_creator_type"`
+	IssueCreatorID        pgtype.UUID        `json:"issue_creator_id"`
+	IssueAssigneeType     pgtype.Text        `json:"issue_assignee_type"`
+	IssueAssigneeID       pgtype.UUID        `json:"issue_assignee_id"`
+	IssueLatestTaskStatus string             `json:"issue_latest_task_status"`
+	EffectiveRead         bool               `json:"effective_read"`
+	SnoozedUntil          pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeRevision        int64              `json:"snooze_revision"`
+	RemindedAt            pgtype.Timestamptz `json:"reminded_at"`
+	ReminderReason        string             `json:"reminder_reason"`
+	PinnedAt              pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision           int64              `json:"pin_revision"`
+	SnoozeNote            string             `json:"snooze_note"`
 }
 
 func (q *Queries) ListInboxItems(ctx context.Context, arg ListInboxItemsParams) ([]ListInboxItemsRow, error) {
@@ -722,6 +781,11 @@ func (q *Queries) ListInboxItems(ctx context.Context, arg ListInboxItemsParams) 
 			&i.ArchiveBatchID,
 			&i.IssueStatus,
 			&i.IssuePriority,
+			&i.IssueCreatorType,
+			&i.IssueCreatorID,
+			&i.IssueAssigneeType,
+			&i.IssueAssigneeID,
+			&i.IssueLatestTaskStatus,
 			&i.EffectiveRead,
 			&i.SnoozedUntil,
 			&i.SnoozeRevision,
@@ -745,6 +809,11 @@ const listSnoozedInboxItems = `-- name: ListSnoozedInboxItems :many
 SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severity, i.issue_id, i.title, i.body, i.read, i.archived, i.created_at, i.actor_type, i.actor_id, i.details, i.archive_batch_id,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -755,6 +824,14 @@ SELECT i.id, i.workspace_id, i.recipient_type, i.recipient_id, i.type, i.severit
        COALESCE(CASE WHEN i.archived THEN ''::text ELSE s.note END,'')::text AS snooze_note
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id=i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -771,32 +848,37 @@ type ListSnoozedInboxItemsParams struct {
 }
 
 type ListSnoozedInboxItemsRow struct {
-	ID             pgtype.UUID        `json:"id"`
-	WorkspaceID    pgtype.UUID        `json:"workspace_id"`
-	RecipientType  string             `json:"recipient_type"`
-	RecipientID    pgtype.UUID        `json:"recipient_id"`
-	Type           string             `json:"type"`
-	Severity       string             `json:"severity"`
-	IssueID        pgtype.UUID        `json:"issue_id"`
-	Title          string             `json:"title"`
-	Body           pgtype.Text        `json:"body"`
-	Read           bool               `json:"read"`
-	Archived       bool               `json:"archived"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	ActorType      pgtype.Text        `json:"actor_type"`
-	ActorID        pgtype.UUID        `json:"actor_id"`
-	Details        []byte             `json:"details"`
-	ArchiveBatchID pgtype.UUID        `json:"-"`
-	IssueStatus    pgtype.Text        `json:"issue_status"`
-	IssuePriority  pgtype.Text        `json:"issue_priority"`
-	EffectiveRead  bool               `json:"effective_read"`
-	SnoozedUntil   pgtype.Timestamptz `json:"snoozed_until"`
-	SnoozeRevision int64              `json:"snooze_revision"`
-	RemindedAt     pgtype.Timestamptz `json:"reminded_at"`
-	ReminderReason string             `json:"reminder_reason"`
-	PinnedAt       pgtype.Timestamptz `json:"pinned_at"`
-	PinRevision    int64              `json:"pin_revision"`
-	SnoozeNote     string             `json:"snooze_note"`
+	ID                    pgtype.UUID        `json:"id"`
+	WorkspaceID           pgtype.UUID        `json:"workspace_id"`
+	RecipientType         string             `json:"recipient_type"`
+	RecipientID           pgtype.UUID        `json:"recipient_id"`
+	Type                  string             `json:"type"`
+	Severity              string             `json:"severity"`
+	IssueID               pgtype.UUID        `json:"issue_id"`
+	Title                 string             `json:"title"`
+	Body                  pgtype.Text        `json:"body"`
+	Read                  bool               `json:"read"`
+	Archived              bool               `json:"archived"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	ActorType             pgtype.Text        `json:"actor_type"`
+	ActorID               pgtype.UUID        `json:"actor_id"`
+	Details               []byte             `json:"details"`
+	ArchiveBatchID        pgtype.UUID        `json:"-"`
+	IssueStatus           pgtype.Text        `json:"issue_status"`
+	IssuePriority         pgtype.Text        `json:"issue_priority"`
+	IssueCreatorType      pgtype.Text        `json:"issue_creator_type"`
+	IssueCreatorID        pgtype.UUID        `json:"issue_creator_id"`
+	IssueAssigneeType     pgtype.Text        `json:"issue_assignee_type"`
+	IssueAssigneeID       pgtype.UUID        `json:"issue_assignee_id"`
+	IssueLatestTaskStatus string             `json:"issue_latest_task_status"`
+	EffectiveRead         bool               `json:"effective_read"`
+	SnoozedUntil          pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeRevision        int64              `json:"snooze_revision"`
+	RemindedAt            pgtype.Timestamptz `json:"reminded_at"`
+	ReminderReason        string             `json:"reminder_reason"`
+	PinnedAt              pgtype.Timestamptz `json:"pinned_at"`
+	PinRevision           int64              `json:"pin_revision"`
+	SnoozeNote            string             `json:"snooze_note"`
 }
 
 func (q *Queries) ListSnoozedInboxItems(ctx context.Context, arg ListSnoozedInboxItemsParams) ([]ListSnoozedInboxItemsRow, error) {
@@ -827,6 +909,11 @@ func (q *Queries) ListSnoozedInboxItems(ctx context.Context, arg ListSnoozedInbo
 			&i.ArchiveBatchID,
 			&i.IssueStatus,
 			&i.IssuePriority,
+			&i.IssueCreatorType,
+			&i.IssueCreatorID,
+			&i.IssueAssigneeType,
+			&i.IssueAssigneeID,
+			&i.IssueLatestTaskStatus,
 			&i.EffectiveRead,
 			&i.SnoozedUntil,
 			&i.SnoozeRevision,

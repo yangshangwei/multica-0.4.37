@@ -1,6 +1,7 @@
 "use client";
 
 import type { InboxItem } from "@multica/core/types";
+import type { InboxAttention } from "@multica/core/inbox";
 import { RowActionsMenu } from "../../common/row-actions-menu";
 import { useT } from "../../i18n";
 import { useInboxRowActions } from "./inbox-context-menu";
@@ -18,13 +19,15 @@ import type { InboxView } from "./inbox-view";
 export function InboxRowMenu({
   item,
   view,
+  attention,
 }: {
   item: InboxItem;
   view: InboxView;
+  attention?: InboxAttention | null;
 }) {
   const { t } = useT("inbox");
   const actions = useInboxRowActions();
-  const groups = useInboxItemActions(item, view, actions);
+  const groups = useInboxItemActions(item, view, actions, attention ?? null);
   if (!actions) return null;
 
   return <RowActionsMenu label={t(($) => $.list.actions_aria)} groups={groups}

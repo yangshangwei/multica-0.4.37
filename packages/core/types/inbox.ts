@@ -55,6 +55,13 @@ export interface InboxItem {
   title: string;
   body: string | null;
   issue_status: IssueStatus | null;
+  /** Latest non-cancelled execution status for the linked issue; absent on older APIs. */
+  issue_latest_task_status?: string | null;
+  /** Creator/assignee projections for responsibility-aware attention filtering; absent on older APIs. */
+  issue_creator_type?: string | null;
+  issue_creator_id?: string | null;
+  issue_assignee_type?: string | null;
+  issue_assignee_id?: string | null;
   /**
    * Current priority of the linked issue. Optional so an installed Desktop
    * client remains compatible with an older backend that predates this Inbox

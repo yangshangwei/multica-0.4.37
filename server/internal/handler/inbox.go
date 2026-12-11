@@ -32,6 +32,11 @@ type InboxItemResponse struct {
 	CreatedAt                string                             `json:"created_at"`
 	IssueStatus              *string                            `json:"issue_status"`
 	IssuePriority            *string                            `json:"issue_priority"`
+	IssueCreatorType         *string                            `json:"issue_creator_type,omitempty"`
+	IssueCreatorID           *string                            `json:"issue_creator_id,omitempty"`
+	IssueAssigneeType        *string                            `json:"issue_assignee_type,omitempty"`
+	IssueAssigneeID          *string                            `json:"issue_assignee_id,omitempty"`
+	IssueLatestTaskStatus    *string                            `json:"issue_latest_task_status,omitempty"`
 	ActorType                *string                            `json:"actor_type"`
 	ActorID                  *string                            `json:"actor_id"`
 	Details                  json.RawMessage                    `json:"details"`
@@ -117,35 +122,47 @@ func inboxListBody(notifType string, issueID pgtype.UUID, body pgtype.Text) *str
 	return full
 }
 
+func inboxTaskStatusPtr(status string) *string {
+	if status == "" {
+		return nil
+	}
+	return &status
+}
+
 // inboxRowToResponse maps a LIST row — the main inbox and, through
 // archivedInboxRowToResponse, the archived view. Single-item responses go
 // through inboxToResponse and keep the full body.
 func inboxRowToResponse(r db.ListInboxItemsRow) InboxItemResponse {
 	return InboxItemResponse{
-		ID:             uuidToString(r.ID),
-		WorkspaceID:    uuidToString(r.WorkspaceID),
-		RecipientType:  r.RecipientType,
-		RecipientID:    uuidToString(r.RecipientID),
-		Type:           r.Type,
-		Severity:       r.Severity,
-		IssueID:        uuidToPtr(r.IssueID),
-		Title:          r.Title,
-		Body:           inboxListBody(r.Type, r.IssueID, r.Body),
-		Read:           r.EffectiveRead,
-		Archived:       r.Archived,
-		CreatedAt:      r.CreatedAt.Time.Format(time.RFC3339Nano),
-		IssueStatus:    textToPtr(r.IssueStatus),
-		IssuePriority:  textToPtr(r.IssuePriority),
-		ActorType:      textToPtr(r.ActorType),
-		ActorID:        uuidToPtr(r.ActorID),
-		Details:        json.RawMessage(r.Details),
-		SnoozedUntil:   inboxTimePtr(r.SnoozedUntil),
-		SnoozeRevision: r.SnoozeRevision,
-		RemindedAt:     inboxTimePtr(r.RemindedAt),
-		ReminderReason: inboxReasonPtr(r.ReminderReason),
-		SnoozeNote:     inboxReasonPtr(r.SnoozeNote),
-		PinnedAt:       inboxTimePtr(r.PinnedAt),
-		PinRevision:    r.PinRevision,
+		ID:                    uuidToString(r.ID),
+		WorkspaceID:           uuidToString(r.WorkspaceID),
+		RecipientType:         r.RecipientType,
+		RecipientID:           uuidToString(r.RecipientID),
+		Type:                  r.Type,
+		Severity:              r.Severity,
+		IssueID:               uuidToPtr(r.IssueID),
+		Title:                 r.Title,
+		Body:                  inboxListBody(r.Type, r.IssueID, r.Body),
+		Read:                  r.EffectiveRead,
+		Archived:              r.Archived,
+		CreatedAt:             r.CreatedAt.Time.Format(time.RFC3339Nano),
+		IssueStatus:           textToPtr(r.IssueStatus),
+		IssuePriority:         textToPtr(r.IssuePriority),
+		IssueCreatorType:      textToPtr(r.IssueCreatorType),
+		IssueCreatorID:        uuidToPtr(r.IssueCreatorID),
+		IssueAssigneeType:     textToPtr(r.IssueAssigneeType),
+		IssueAssigneeID:       uuidToPtr(r.IssueAssigneeID),
+		IssueLatestTaskStatus: inboxTaskStatusPtr(r.IssueLatestTaskStatus),
+		ActorType:             textToPtr(r.ActorType),
+		ActorID:               uuidToPtr(r.ActorID),
+		Details:               json.RawMessage(r.Details),
+		SnoozedUntil:          inboxTimePtr(r.SnoozedUntil),
+		SnoozeRevision:        r.SnoozeRevision,
+		RemindedAt:            inboxTimePtr(r.RemindedAt),
+		ReminderReason:        inboxReasonPtr(r.ReminderReason),
+		SnoozeNote:            inboxReasonPtr(r.SnoozeNote),
+		PinnedAt:              inboxTimePtr(r.PinnedAt),
+		PinRevision:           r.PinRevision,
 	}
 }
 
@@ -181,6 +198,9 @@ func (h *Handler) enrichInboxResponse(ctx context.Context, resp InboxItemRespons
 		resp.IssueStatus = &s
 		p := issue.Priority
 		resp.IssuePriority = &p
+	}
+	if status, statusErr := h.Queries.GetLatestIssueTaskStatus(ctx, issueID); statusErr == nil {
+		resp.IssueLatestTaskStatus = inboxTaskStatusPtr(status)
 	}
 	return resp
 }

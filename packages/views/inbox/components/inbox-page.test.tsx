@@ -55,7 +55,11 @@ const listData: { active: InboxItem[]; archived: InboxItem[]; snoozed: InboxItem
 };
 
 vi.mock("@tanstack/react-query", () => ({
+  queryOptions: (options: unknown) => options,
   useQuery: (options: { queryKey: readonly unknown[] }) => {
+    if (options.queryKey.includes("agent-task-snapshot")) {
+      return { data: [], isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: [], isError: false }) };
+    }
     const read = () => options.queryKey.includes("archived") ? listData.archived : options.queryKey.includes("snoozed") ? listData.snoozed : listData.active;
     return { data: read(), isLoading: false, isError: false, isFetching: false, refetch: async () => ({ data: read(), isError: false }) };
   },
@@ -103,7 +107,11 @@ const markReadMutate = vi.fn();
 const batchArchiveMutate = vi.fn();
 
 vi.mock("@multica/core/issue-statuses/hooks", () => ({
-  useIssueStatuses: () => ({ isLoaded: true, categoryOf: (key: string) => key }),
+  useIssueStatuses: () => ({
+    isLoaded: true,
+    categoryOf: (key: string) => key,
+    entryOf: (key: string) => ({ category: key }),
+  }),
 }));
 const markUnreadMutate = vi.fn();
 const archiveMutate = vi.fn();
@@ -383,6 +391,39 @@ describe("InboxPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle pinned section" }));
     act(() => rowActions!.onAction("last"));
     expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=first-issue");
+  });
+
+  it("advances archive selection in the rendered attention order", () => {
+    reset();
+    layout.width = DESKTOP;
+    const ordinary = item({ id: "ordinary", issue_id: "ordinary-issue" });
+    const blocked = item({ id: "blocked", issue_id: "blocked-issue", issue_status: "blocked" });
+    const older = item({ id: "older", issue_id: "older-issue" });
+    listData.active = [ordinary, blocked, older];
+    searchParams = new URLSearchParams("issue=blocked-issue");
+    render(<InboxPage />);
+
+    act(() => rowActions!.onAction("blocked"));
+
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=ordinary-issue");
+  });
+
+  it("advances to the next older actionable item by activity order, not pin order", () => {
+    reset();
+    layout.width = DESKTOP;
+    const older = item({ id: "older", issue_id: "older-issue", issue_status: "blocked",
+      created_at: "2026-12-10T08:00:00Z", pinned_at: "2026-12-10T11:00:00Z" });
+    const middle = item({ id: "middle", issue_id: "middle-issue", issue_status: "blocked",
+      created_at: "2026-12-10T09:00:00Z", pinned_at: "2026-12-10T10:00:00Z" });
+    const newest = item({ id: "newest", issue_id: "newest-issue", issue_status: "blocked",
+      created_at: "2026-12-10T10:00:00Z", pinned_at: "2026-12-10T09:00:00Z" });
+    listData.active = [newest, middle, older];
+    searchParams = new URLSearchParams("issue=middle-issue");
+    render(<InboxPage />);
+
+    act(() => rowActions!.onAction("middle"));
+
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=older-issue");
   });
 
   it("keeps a contextual introduction on a populated snoozed list without changing its selection", () => {

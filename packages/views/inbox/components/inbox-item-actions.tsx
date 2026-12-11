@@ -1,7 +1,8 @@
 "use client";
 
-import { Archive, ArchiveRestore, BellRing, Check, CircleDot, Clock, ExternalLink, Pin, PinOff } from "lucide-react";
+import { Archive, ArchiveRestore, BellRing, Check, CircleAlert, CircleDot, Clock, ExternalLink, Pin, PinOff } from "lucide-react";
 import { isInboxItemPinned } from "@multica/core/inbox/queries";
+import type { InboxAttention } from "@multica/core/inbox";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
 import type { InboxItem } from "@multica/core/types";
 import type { RowActionItem } from "../../common/row-actions-menu";
@@ -55,6 +56,7 @@ export function useInboxItemActions(
   item: InboxItem,
   view: InboxView,
   actions: InboxRowActions | null,
+  attention: InboxAttention | null = null,
 ): RowActionItem[][] {
   const { t } = useT("inbox");
   // Null-safe slug (not useWorkspacePaths, which throws): keeps the menus
@@ -69,6 +71,22 @@ export function useInboxItemActions(
   const isSnoozedView = view === "snoozed";
 
   const groups: RowActionItem[][] = [];
+  const currentAttention = view === "inbox" ? attention : null;
+  if (currentAttention) groups.push([{
+    key: "attention",
+    label: t(($) => $.list.attention.reasons[currentAttention.reason]),
+    icon: (
+      <CircleAlert
+        className={
+          currentAttention.priority === "blocked"
+            ? "h-4 w-4 text-destructive"
+            : "h-4 w-4 text-brand"
+        }
+      />
+    ),
+    onSelect: () => {},
+    disabled: true,
+  }]);
   if (pinAction) groups.push([pinAction]);
 
   // An explicit "Open in new tab" CTA is a foreground open — focus follows,

@@ -1311,6 +1311,12 @@ describe("InboxItemListSchema", () => {
     });
   });
 
+  it("preserves the current issue task-run status while accepting older rows without it", () => {
+    expect(InboxItemListSchema.parse([row({ issue_latest_task_status: "completed" })])[0])
+      .toMatchObject({ issue_latest_task_status: "completed" });
+    expect(InboxItemListSchema.parse([row()])[0]).not.toHaveProperty("issue_latest_task_status");
+  });
+
   it("keeps a notification type this client doesn't know yet", () => {
     // Enums stay lenient on purpose: a backend that ships a new inbox type
     // must not blank the whole archived list on older clients.

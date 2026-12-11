@@ -72,7 +72,38 @@ vi.mock("../../common/actor-avatar", () => ({
   ),
 }));
 vi.mock("./inbox-detail-label", () => ({ InboxDetailLabel: () => null }));
-vi.mock("../../i18n", () => ({ useT: () => ({ t: () => "label" }) }));
+const { translate } = vi.hoisted(() => {
+  const namespacePaths = new WeakMap<object, string>();
+  const makeNamespace = (path: string): object => {
+    const namespace = new Proxy({}, {
+      get(_target, property: string | symbol) {
+        if (typeof property !== "string") return undefined;
+        return makeNamespace(path ? `${path}.${property}` : property);
+      },
+    });
+    namespacePaths.set(namespace, path);
+    return namespace;
+  };
+  const resources = makeNamespace("");
+  const translations: Record<string, string> = {
+    "list.attention.action_required": "Needs action",
+    "list.attention.attention": "Needs attention",
+    "list.attention.badges.blocked": "Blocked",
+    "list.attention.badges.failed": "Run failed",
+    "list.attention.badges.quick_create": "Create failed",
+    "list.attention.badges.review": "In review",
+    "list.attention.badges.follow_up": "Mentioned",
+  };
+  return {
+    translate: (selector: unknown) => {
+      if (typeof selector !== "function") return "label";
+      const selected = selector(resources);
+      if (typeof selected !== "object" || selected === null) return "label";
+      return translations[namespacePaths.get(selected) ?? ""] ?? "label";
+    },
+  };
+});
+vi.mock("../../i18n", () => ({ useT: () => ({ t: translate }) }));
 
 function item(overrides: Partial<InboxItem> = {}): InboxItem {
   return {
@@ -117,6 +148,7 @@ function renderRow(props: {
   adapter?: NavigationAdapter;
   onClick?: () => void;
   isSelected?: boolean;
+  attention?: import("@multica/core/inbox").InboxAttention | null;
 }) {
   return render(
     <WorkspaceSlugProvider slug="acme">
@@ -127,6 +159,7 @@ function renderRow(props: {
           isSelected={props.isSelected ?? false}
           onClick={props.onClick ?? vi.fn()}
           onAction={vi.fn()}
+          attention={props.attention}
         />
       </NavigationProvider>
     </WorkspaceSlugProvider>,
@@ -377,6 +410,43 @@ describe("InboxListItem status glyph", () => {
     const icon = getByTestId("status-icon");
     expect(icon.getAttribute("data-category")).toBe("in_review");
     expect(icon.getAttribute("data-color")).toBe("#ff0000");
+  });
+
+  it("keeps actionable work visually prominent after it has been read", () => {
+    const attention = { priority: "blocked", reason: "blocked" } as const;
+    const unread = renderRow({
+      item: item({ read: false, issue_status: "blocked" }),
+      view: "inbox",
+      attention,
+    });
+    const read = renderRow({
+      item: item({ read: true, issue_status: "blocked" }),
+      view: "inbox",
+      attention,
+    });
+
+    const label = (container: HTMLElement) =>
+      container.querySelector('[id$="-attention"] > span')?.textContent;
+    expect(unread.container.querySelector('[data-inbox-attention="blocked"]')).not.toBeNull();
+    expect(read.container.querySelector('[data-inbox-attention="blocked"]')).not.toBeNull();
+    expect(title(read.container)?.className).toContain("font-medium");
+    expect(title(read.container)?.className).toContain("text-foreground");
+    expect(label(unread.container)).toBe("Blocked");
+    expect(label(read.container)).toBe(label(unread.container));
+    const status = read.container.querySelector('[role="listitem"] [data-testid="status-icon"]')?.parentElement;
+    expect(status?.getAttribute("title")).toBe("label");
+    expect(status?.textContent).toBe("label");
+  });
+
+  it("leaves ordinary read notifications quiet", () => {
+    const { container } = renderRow({
+      item: item({ read: true }),
+      view: "inbox",
+      attention: null,
+    });
+
+    expect(container.querySelector("[data-inbox-attention]")).toBeNull();
+    expect(title(container)?.className).toContain("text-muted-foreground");
   });
 
   it("leaves a built-in status on its semantic token colour", () => {

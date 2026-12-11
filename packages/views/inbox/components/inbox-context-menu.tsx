@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import type { InboxItem } from "@multica/core/types";
+import type { InboxAttention } from "@multica/core/inbox";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -56,11 +57,13 @@ export function InboxContextMenuProvider({
   view,
   actions,
   items,
+  attentionByKey,
   children,
 }: {
   view: InboxView;
   actions: InboxRowActions;
   items?: InboxItem[];
+  attentionByKey?: ReadonlyMap<string, InboxAttention>;
   children: ReactNode;
 }) {
   const [active, setActive] = useState<ActiveMenu | null>(null);
@@ -104,6 +107,7 @@ export function InboxContextMenuProvider({
             && (item.issue_id ?? item.id) === (active.item.issue_id ?? active.item.id)) ?? active.item}
           position={active.position}
           view={view}
+          attentionByKey={attentionByKey}
           actions={actions}
           open={open}
           onOpenChange={handleOpenChange}
@@ -134,16 +138,19 @@ function InboxContextMenuSingleton({
   item,
   position,
   view,
+  attentionByKey,
   actions,
   open,
   onOpenChange,
 }: ActiveMenu & {
   view: InboxView;
+  attentionByKey?: ReadonlyMap<string, InboxAttention>;
   actions: InboxRowActions;
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
-  const groups = useInboxItemActions(item, view, actions);
+  const attention = attentionByKey?.get(`${item.workspace_id}:${item.issue_id ? "issue" : "item"}:${item.issue_id ?? item.id}`) ?? null;
+  const groups = useInboxItemActions(item, view, actions, attention);
 
   // Point-sized virtual anchor at the right-click position, so the menu opens
   // at the cursor rather than at the row's top-left corner.

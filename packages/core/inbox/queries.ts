@@ -171,7 +171,12 @@ function groupInboxItemsByIssue(items: InboxItem[]): InboxItem[] {
 
     merged.push(newest);
   }
-  return merged.sort(
+  return sortInboxItemsByActivity(merged);
+}
+
+/** Sorts Inbox groups by latest activity, keeping reminder activity ahead of event time. */
+export function sortInboxItemsByActivity(items: readonly InboxItem[]): InboxItem[] {
+  return [...items].sort(
     (a, b) => compareInboxInstants(
       laterInboxInstant(b.reminded_at, b.created_at),
       laterInboxInstant(a.reminded_at, a.created_at),

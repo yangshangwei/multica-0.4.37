@@ -68,8 +68,9 @@ export function useWorkspaceInboxRealtime(workspaceId: string | null): void {
     const unsubscribe = [subscribeScope("workspace", workspaceId), authenticated(refresh)];
     const events: WSEventType[] = [
       "issue:updated", "issue:deleted", "issue_attachments:changed", "issue_labels:changed",
-      "issue_metadata:changed", "issue_properties:changed", "task:completed", "task:failed",
-      "task:dispatch", "member:added", "member:updated", "member:removed", "agent:status",
+      "issue_metadata:changed", "issue_properties:changed", "task:queued", "task:dispatch",
+      "task:running", "task:waiting_local_directory", "task:completed", "task:failed", "task:cancelled",
+      "member:added", "member:updated", "member:removed", "agent:status",
       "agent:created", "agent:archived", "agent:restored", "property:created", "property:updated",
     ];
     for (const event of events) unsubscribe.push(subscribe(event, refresh));

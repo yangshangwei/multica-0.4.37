@@ -36,6 +36,33 @@ func TestListInboxProjectsCurrentIssueStatusAndPriority(t *testing.T) {
 		"status":       "in_review",
 		"priority":     "high",
 	})
+	agentID := dbfx.Agent(t, "Inbox projection agent", "")
+	dbfx.Task(t, agentID, testutil.Cols{
+		"issue_id":   issueID,
+		"runtime_id": testRuntimeID,
+		"status":     "failed",
+		"created_at": testutil.Raw("now() - interval '1 minute'"),
+	})
+	dbfx.Task(t, agentID, testutil.Cols{
+		"id":         "00000000-0000-4000-8000-000000000001",
+		"issue_id":   issueID,
+		"runtime_id": testRuntimeID,
+		"status":     "failed",
+		"created_at": testutil.Raw("now()"),
+	})
+	dbfx.Task(t, agentID, testutil.Cols{
+		"id":         "00000000-0000-4000-8000-000000000002",
+		"issue_id":   issueID,
+		"runtime_id": testRuntimeID,
+		"status":     "completed",
+		"created_at": testutil.Raw("now()"),
+	})
+	dbfx.Task(t, agentID, testutil.Cols{
+		"issue_id":   issueID,
+		"runtime_id": testRuntimeID,
+		"status":     "cancelled",
+		"created_at": testutil.Raw("now() + interval '1 minute'"),
+	})
 	dbfx.Insert(t, "inbox_item", testutil.Cols{
 		"workspace_id":   workspaceID,
 		"recipient_type": "member",
@@ -46,7 +73,7 @@ func TestListInboxProjectsCurrentIssueStatusAndPriority(t *testing.T) {
 		"title":          "Projected issue",
 	})
 
-	var items []InboxItemResponse
+	var items []map[string]json.RawMessage
 	testutil.Call(t, inboxWorkspaceHandler(testHandler.ListInbox),
 		inboxRequest(http.MethodGet, "/api/inbox", workspaceID)).
 		Want(http.StatusOK).
@@ -55,12 +82,81 @@ func TestListInboxProjectsCurrentIssueStatusAndPriority(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("inbox items = %d, want 1: %+v", len(items), items)
 	}
-	if items[0].IssueStatus == nil || *items[0].IssueStatus != "in_review" {
-		t.Errorf("issue_status = %v, want in_review", items[0].IssueStatus)
+	var issueStatus string
+	if err := json.Unmarshal(items[0]["issue_status"], &issueStatus); err != nil || issueStatus != "in_review" {
+		t.Errorf("issue_status = %q (error %v), want in_review", issueStatus, err)
 	}
-	if items[0].IssuePriority == nil || *items[0].IssuePriority != "high" {
-		t.Errorf("issue_priority = %v, want high", items[0].IssuePriority)
+	var issuePriority string
+	if err := json.Unmarshal(items[0]["issue_priority"], &issuePriority); err != nil || issuePriority != "high" {
+		t.Errorf("issue_priority = %q (error %v), want high", issuePriority, err)
 	}
+	var latestTaskStatus string
+	if err := json.Unmarshal(items[0]["issue_latest_task_status"], &latestTaskStatus); err != nil || latestTaskStatus != "completed" {
+		t.Errorf("issue_latest_task_status = %q (error %v), want latest completed run", latestTaskStatus, err)
+	}
+}
+
+func TestInboxAttentionStatusProjectedAcrossReadSurfaces(t *testing.T) {
+	f := newSnoozeFixture(t, false)
+	agentID := dbfx.Agent(t, "Inbox attention projection agent", "")
+	dbfx.Task(t, agentID, testutil.Cols{
+		"issue_id":   f.issue,
+		"runtime_id": testRuntimeID,
+		"status":     "completed",
+	})
+
+	assertStatus := func(label string, item InboxItemResponse) {
+		t.Helper()
+		if item.IssueLatestTaskStatus == nil || *item.IssueLatestTaskStatus != "completed" {
+			t.Errorf("%s issue_latest_task_status = %v, want completed", label, item.IssueLatestTaskStatus)
+		}
+	}
+
+	active := f.list(t, testHandler.ListInbox)
+	if len(active) != 1 {
+		t.Fatalf("active items = %d, want 1", len(active))
+	}
+	assertStatus("active list", active[0])
+
+	var entry inboxEntryHTTPResponse
+	testutil.Call(t, testHandler.GetUnifiedInboxEntry,
+		inboxAccountRequest(testUserID, "/api/me/inbox-entry?workspace_id="+f.workspace)).
+		Want(http.StatusOK).
+		JSON(&entry)
+	if entry.Workspace.OldestUnread == nil {
+		t.Fatal("unified inbox entry omitted the unread fixture")
+	}
+	assertStatus("unified inbox entry", entry.Workspace.OldestUnread.Item)
+
+	mutate := func(action string, handler http.HandlerFunc) InboxItemResponse {
+		t.Helper()
+		var item InboxItemResponse
+		testutil.Call(t, inboxWorkspaceHandler(handler), f.request(action, nil)).
+			Want(http.StatusOK).
+			JSON(&item)
+		assertStatus(action+" response", item)
+		return item
+	}
+	mutate("read", testHandler.MarkInboxRead)
+	mutate("unread", testHandler.MarkInboxUnread)
+	mutate("archive", testHandler.ArchiveInboxItem)
+	archived := f.list(t, testHandler.ListArchivedInbox)
+	if len(archived) != 1 {
+		t.Fatalf("archived items = %d, want 1", len(archived))
+	}
+	assertStatus("archived list", archived[0])
+	mutate("unarchive", testHandler.UnarchiveInboxItem)
+
+	active = f.list(t, testHandler.ListInbox)
+	if len(active) != 1 {
+		t.Fatalf("active items after restore = %d, want 1", len(active))
+	}
+	f.snooze(t, active[0].SnoozeRevision)
+	snoozed := f.list(t, testHandler.ListSnoozedInbox)
+	if len(snoozed) != 1 {
+		t.Fatalf("snoozed items = %d, want 1", len(snoozed))
+	}
+	assertStatus("snoozed list", snoozed[0])
 }
 
 func TestUnreadInboxCountUsesNewestGroupProjection(t *testing.T) {

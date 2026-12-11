@@ -16,6 +16,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
+import { resolveInboxAttention, resolveInboxStatusCategory, splitInboxAttention, type InboxAttention } from "@multica/core/inbox";
 import { ApiError, errorCode } from "@multica/core/api";
 import { inboxPath, type AccountInboxDestination, type InboxFilter, useWorkspacePaths } from "@multica/core/paths";
 import { useModalStore } from "@multica/core/modals";
@@ -37,6 +38,7 @@ import {
   useInboxUnreadCount,
   inboxGroupKey,
   isInboxItemPinned,
+  sortInboxItemsByActivity,
   sortPinnedInboxItems,
 } from "@multica/core/inbox/queries";
 import {
@@ -149,6 +151,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   const [pendingRemovalKey, setPendingRemovalKey] = useState<string | null>(null);
   const [snoozeTarget, setSnoozeTarget] = useState<InboxSnoozeTarget | null>(null);
   const [pinsCollapsed, setPinsCollapsed] = useState(false);
+  const [blockedCollapsed, setBlockedCollapsed] = useState(false);
+  const [waitingCollapsed, setWaitingCollapsed] = useState(false);
   const [pendingPins, setPendingPins] = useState<ReadonlySet<string>>(() => new Set());
   const pendingPinsRef = useRef(new Set<string>());
   const snoozeTargetRef = useRef<InboxSnoozeTarget | null>(null);
@@ -167,6 +171,16 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
   const inboxQuery = useQuery(inboxListOptions(wsId));
   const { data: rawItems = [] } = inboxQuery;
   const items = useMemo(() => deduplicateInboxItems(rawItems), [rawItems]);
+  const statusCatalog = useIssueStatuses(wsId);
+  const attentionByKey = useMemo(() => {
+    const result = new Map<string, InboxAttention>();
+    for (const item of items) {
+      const category = resolveInboxStatusCategory(item.issue_status, item.issue_status ? statusCatalog.entryOf(item.issue_status)?.category : null);
+      const attention = resolveInboxAttention(item, category, item.issue_latest_task_status);
+      if (attention) result.set(inboxGroupKey(item), attention);
+    }
+    return result;
+  }, [items, statusCatalog]);
 
   const isArchivedView = view === "archived";
   const isSnoozedView = view === "snoozed";
@@ -226,9 +240,21 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     },
     [viewItems, effectiveFilters, isInboxView],
   );
-  const displayedItems = useMemo(() => isInboxView && pinsCollapsed
-    ? visibleItems.filter((item) => !isInboxItemPinned(item)) : visibleItems,
-  [visibleItems, isInboxView, pinsCollapsed]);
+  const displayedItems = useMemo(() => {
+    if (!isInboxView) return visibleItems;
+    // InboxList renders blocked -> waiting -> pinned -> ordinary. Keep action
+    // neighbors aligned with that sequence so archiving/snoozing the selected
+    // row moves to the same next visible item that keyboard navigation uses.
+    const split = splitInboxAttention(visibleItems.map((item) => ({
+      item,
+      attention: attentionByKey.get(inboxGroupKey(item)) ?? null,
+    })));
+    const blocked = blockedCollapsed ? [] : sortInboxItemsByActivity(split.blocked.map((row) => row.item));
+    const waiting = waitingCollapsed ? [] : sortInboxItemsByActivity(split.waiting.map((row) => row.item));
+    const other = split.other.map((row) => row.item);
+    const visibleOther = pinsCollapsed ? other.filter((item) => !isInboxItemPinned(item)) : other;
+    return [...blocked, ...waiting, ...visibleOther];
+  }, [visibleItems, isInboxView, blockedCollapsed, waitingCollapsed, pinsCollapsed, attentionByKey]);
   const hasActiveFilters = inboxFilterCount(effectiveFilters) > 0;
 
   const selected =
@@ -920,6 +946,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     <InboxContextMenuProvider
       view={view}
       items={viewItems}
+      attentionByKey={attentionByKey}
       actions={{
         onMarkRead: handleMarkRead,
         onMarkUnread: handleMarkUnread,
@@ -932,9 +959,14 @@ export function InboxPage({ destination, workspaceScope, headerSlot, bypassFilte
     >
       <InboxList
         items={visibleItems}
+        attentionByKey={attentionByKey}
         view={view}
         pinsCollapsed={pinsCollapsed}
         onPinsCollapsedChange={setPinsCollapsed}
+        blockedCollapsed={blockedCollapsed}
+        onBlockedCollapsedChange={setBlockedCollapsed}
+        waitingCollapsed={waitingCollapsed}
+        onWaitingCollapsedChange={setWaitingCollapsed}
         selectedKey={selectedKey}
         revealSelection={embedded}
         archivedCount={archivedQuery.data !== undefined ? archivedItems.length : undefined}

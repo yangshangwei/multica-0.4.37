@@ -2,6 +2,11 @@
 SELECT i.*,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -12,6 +17,14 @@ SELECT i.*,
        COALESCE(CASE WHEN i.archived THEN ''::text ELSE s.note END,'')::text AS snooze_note
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id = i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -90,6 +103,11 @@ WITH eligible_archived AS MATERIALIZED (
 SELECT i.*,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -101,6 +119,14 @@ SELECT i.*,
 FROM inbox_item i
 JOIN selected_ids selected ON selected.id = i.id
 LEFT JOIN issue iss ON iss.id = i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -111,6 +137,11 @@ ORDER BY i.created_at DESC, i.id DESC;
 SELECT i.*,
        iss.status AS issue_status,
        iss.priority AS issue_priority,
+       iss.creator_type AS issue_creator_type,
+       iss.creator_id AS issue_creator_id,
+       iss.assignee_type AS issue_assignee_type,
+       iss.assignee_id AS issue_assignee_id,
+       COALESCE(latest_task.status, '')::text AS issue_latest_task_status,
        CASE WHEN NOT i.archived AND s.snoozed_until<=now() THEN false ELSE i.read END::boolean AS effective_read,
        CASE WHEN i.archived THEN NULL::timestamptz ELSE s.snoozed_until END::timestamptz AS snoozed_until,
        COALESCE(s.revision,0)::bigint AS snooze_revision,
@@ -121,6 +152,14 @@ SELECT i.*,
        COALESCE(CASE WHEN i.archived THEN ''::text ELSE s.note END,'')::text AS snooze_note
 FROM inbox_item i
 LEFT JOIN issue iss ON iss.id=i.issue_id
+LEFT JOIN LATERAL (
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = i.issue_id
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+) latest_task ON TRUE
 LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
   AND s.recipient_type=i.recipient_type AND s.recipient_id=i.recipient_id
   AND s.group_kind=CASE WHEN i.issue_id IS NULL THEN 'item' ELSE 'issue' END
@@ -128,6 +167,16 @@ LEFT JOIN inbox_snooze s ON s.workspace_id=i.workspace_id
 WHERE i.workspace_id=$1 AND i.recipient_type=$2 AND i.recipient_id=$3 AND i.archived=false
   AND s.snoozed_until>now() AND (i.issue_id IS NULL OR iss.id IS NOT NULL)
 ORDER BY s.snoozed_until, i.created_at DESC, i.id DESC;
+
+-- name: GetLatestIssueTaskStatus :one
+SELECT COALESCE((
+    SELECT atq.status
+    FROM agent_task_queue atq
+    WHERE atq.issue_id = $1
+      AND atq.status NOT IN ('cancelled', 'deferred')
+    ORDER BY atq.created_at DESC, atq.id DESC
+    LIMIT 1
+), '')::text AS status;
 
 -- name: GetInboxItem :one
 SELECT * FROM inbox_item

@@ -84,13 +84,13 @@ const adapter: NavigationAdapter = {
   searchParams: new URLSearchParams(), getShareableUrl: (path) => path,
 };
 
-function renderList(selectedKey: string, onSelect = vi.fn(), data = items) {
+function renderList(selectedKey: string, onSelect = vi.fn(), data = items, attentionByKey?: Map<string, import("@multica/core/inbox").InboxAttention>) {
   const onAction = vi.fn();
   function Harness() {
     const [selected, setSelected] = useState(selectedKey);
     return <NavigationProvider value={adapter}>
       <button type="button" onClick={() => setSelected("")}>Dismiss detail</button>
-      <InboxList items={data} view="inbox" selectedKey={selected} archivedCount={0}
+      <InboxList items={data} view="inbox" selectedKey={selected} archivedCount={0} attentionByKey={attentionByKey}
         onSelect={(next) => { onSelect(next); setSelected(next.issue_id ?? next.id); }}
         onAction={onAction} onOpenArchived={vi.fn()} />
     </NavigationProvider>;
@@ -112,6 +112,71 @@ beforeEach(() => {
   virtual.deferData = false;
   virtual.applyPendingData = null;
   virtual.scrollWindow = null;
+});
+
+describe("InboxList attention hierarchy", () => {
+  it("renders blocked, waiting, and other groups in three tiers and supports collapsing", () => {
+    const blocked = item("blocked", { issue_status: "blocked", read: false });
+    const waiting = item("review", { issue_status: "in_review", read: false });
+    renderList("", vi.fn(), [items[0]!, items[1]!, waiting, blocked], new Map([
+      ["workspace-1:issue:issue-blocked", { priority: "blocked", reason: "blocked" }],
+      ["workspace-1:issue:issue-review", { priority: "waiting", reason: "review" }],
+    ]));
+    const scroll = screen.getByRole("list", { name: "Inbox" });
+    const blockedGroup = scroll.querySelector('[data-inbox-group="blocked"]');
+    const waitingGroup = scroll.querySelector('[data-inbox-group="waiting"]');
+    const blockedRow = screen.getByRole("button", { name: "Issue blocked" }).closest('[role="listitem"]');
+    const waitingRow = screen.getByRole("button", { name: "Issue review" }).closest('[role="listitem"]');
+    const other = screen.getAllByText("Other notifications")[0];
+    expect(blockedGroup).not.toBeNull();
+    expect(waitingGroup).not.toBeNull();
+    expect(blockedRow).not.toBeNull();
+    expect(waitingRow).not.toBeNull();
+    expect(other).toBeDefined();
+    if (!blockedGroup || !waitingGroup || !blockedRow || !waitingRow || !other) {
+      throw new Error("Expected tiered attention rows and group headings to render");
+    }
+    expect(blockedGroup.compareDocumentPosition(blockedRow) & 4).toBe(4);
+    expect(blockedRow.compareDocumentPosition(waitingGroup) & 4).toBe(4);
+    expect(waitingGroup.compareDocumentPosition(waitingRow) & 4).toBe(4);
+    expect(waitingRow.compareDocumentPosition(other) & 4).toBe(4);
+
+    fireEvent.click(waitingGroup);
+    expect(screen.queryByRole("button", { name: "Issue review" })).toBeNull();
+    fireEvent.click(waitingGroup);
+    expect(screen.getByRole("button", { name: "Issue review" })).toBeTruthy();
+  });
+
+  it("keeps actionable rows newest first when pin time differs from activity time", () => {
+    const older = item("older", {
+      issue_status: "blocked",
+      created_at: "2026-12-10T08:00:00Z",
+      pinned_at: "2026-12-10T11:00:00Z",
+    });
+    const middle = item("middle", {
+      issue_status: "blocked",
+      created_at: "2026-12-10T09:00:00Z",
+      pinned_at: "2026-12-10T10:00:00Z",
+    });
+    const newest = item("newest", {
+      issue_status: "blocked",
+      created_at: "2026-12-10T10:00:00Z",
+      pinned_at: "2026-12-10T09:00:00Z",
+    });
+    renderList("", vi.fn(), [older, middle, newest], new Map([
+      ["workspace-1:issue:issue-older", { priority: "blocked", reason: "blocked" }],
+      ["workspace-1:issue:issue-middle", { priority: "blocked", reason: "blocked" }],
+      ["workspace-1:issue:issue-newest", { priority: "blocked", reason: "blocked" }],
+    ]));
+
+    const scroll = screen.getByRole("list", { name: "Inbox" });
+    const rows = ["newest", "middle", "older"].map((id) =>
+      screen.getByRole("button", { name: `Issue ${id}` }).closest('[role="listitem"]'),
+    );
+    expect(rows.every(Boolean)).toBe(true);
+    expect(rows.map((row) => Array.from(scroll.querySelectorAll('[role="listitem"]')).indexOf(row as HTMLElement)))
+      .toEqual([0, 1, 2]);
+  });
 });
 
 describe("InboxList keyboard navigation", () => {
@@ -306,7 +371,7 @@ describe("InboxList keyboard navigation", () => {
 
     const snoozed = screen.getByRole("button", { name: "Snoozed 0" });
     const archived = screen.getByRole("button", { name: "Archived 2" });
-    expect(snoozed.compareDocumentPosition(archived) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(snoozed.compareDocumentPosition(archived) & 4).toBe(4);
     fireEvent.click(snoozed);
     expect(onOpenSnoozed).toHaveBeenCalledOnce();
   });

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
 import type { InboxItem } from "@multica/core/types";
+import type { InboxAttention } from "@multica/core/inbox";
 import { NavigationProvider } from "../../navigation";
 import { I18nProvider } from "@multica/core/i18n/react";
 import enInbox from "../../locales/en/inbox.json";
@@ -114,6 +115,36 @@ function renderRow({
 }
 
 describe("inbox row context menu", () => {
+  it("shows the latest grouped row's attention reason while the menu is open", async () => {
+    const actions: InboxRowActions = {
+      onMarkRead: vi.fn(),
+      onMarkUnread: vi.fn(),
+      onAction: vi.fn(),
+    };
+    const groupKey = "workspace-1:issue:issue-1";
+    const contents = (entry: InboxItem, reason: InboxAttention["reason"]) => wrap(
+      <InboxContextMenuProvider
+        view="inbox"
+        actions={actions}
+        items={[entry]}
+        attentionByKey={new Map<string, InboxAttention>([[groupKey, { priority: "blocked", reason }]])}
+      >
+        <InboxListItem item={entry} view="inbox" isSelected={false} onClick={vi.fn()} onAction={() => actions.onAction(entry.id)} />
+      </InboxContextMenuProvider>,
+    );
+    const first = item({ id: "inbox-old", created_at: "2026-06-15T08:00:00Z" });
+    const view = render(contents(first, "blocked"));
+
+    fireEvent.contextMenu(screen.getByRole("listitem"));
+    expect(await screen.findByRole("menuitem", { name: "Waiting for you to unblock this task" })).toBeInTheDocument();
+
+    const latest = item({ id: "inbox-new", created_at: "2026-06-15T09:00:00Z" });
+    view.rerender(contents(latest, "failed"));
+
+    expect(await screen.findByRole("menuitem", { name: "Agent run failed; review or retry" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Waiting for you to unblock this task" })).toBeNull();
+  });
+
   it("shares pin and unpin between hover, context and touch without selecting", async () => {
     const onTogglePin = vi.fn();
     const onSelect = vi.fn();
