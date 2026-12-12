@@ -27,6 +27,8 @@
 3. 正确性、安全性、成本、延迟、稳定性与漂移结论，区分 confirmed/suspected/unknown。
 4. 通过、阻塞、回归、补充用例和人工审批建议；不直接执行门禁动作。
 
+本轮输入含 `Delivery verification target` 时，核对受测仓库、候选提交与文件树后，按 `multica-working-on-issues` 同名小节在评测评论末尾追加一次 `multica-delivery` 结果块；进度评论不附结果块，缺少格式或版本不一致时报告缺口，不猜测。
+
 ## 完成标准
 
 - 评测可由同一版本和同一 case manifest 重跑，轨迹已脱敏。

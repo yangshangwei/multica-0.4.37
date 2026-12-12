@@ -1,5 +1,11 @@
 # Creating agents — source map
 
+Supporting references split out of `SKILL.md` to stay within the L2 line budget:
+- `references/role-templates.md` — per-role API capability ceilings (`server/internal/service/builtin_agent_templates_roster.go`, `builtin_role_skills.go`) and controlled artifact packaging (`POST /api/agent-approvals/artifact-package`).
+- `references/field-contracts.md` — `thinking_level`, `service_tier`, and `mcp_config` contracts.
+- `references/workspace-mcp.md` — workspace MCP server catalog and assignment.
+
+
 Evidence layer for `SKILL.md`. Every contract maps to `file:line` on the
 current tree, the runtime effect, and a safe read-only check. Line numbers were
 re-derived against this tree — re-derive again if the files move, the

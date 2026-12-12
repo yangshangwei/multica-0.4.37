@@ -50,8 +50,8 @@
     },
     "multica-reliability-engineering": {
       "name": "可靠性工程",
-      "description": "把运行信号整理成 SLI/SLO、错误预算、容量、降级、恢复和灾备证据；生产操作仍需人工审批。",
-      "summary": "评估运行信号、可靠性目标和恢复能力。"
+      "description": "把运行信号整理成 SLI/SLO、错误预算、容量、降级、恢复、灾备及发布后同产物 Canary 验证证据；生产操作仍需人工审批。",
+      "summary": "评估运行信号、可靠性目标、恢复能力及发布后验证。"
     },
     "multica-agent-evaluation": {
       "name": "智能体评测",
@@ -73,10 +73,10 @@
       "description": "审查 schema、API 和客户端迁移的兼容窗口、校验、幂等、重试与回滚证据；缺失材料时阻塞或标记 unknown。",
       "summary": "检查迁移兼容性、重试和回滚准备。"
     },
-    "multica-rollout-and-canary-verification": {
-      "name": "发布后与 Canary 验证",
-      "description": "针对同一已批准发布产物核对基线、观察窗口、健康信号、阈值、结论和回滚结果；不把重建产物混入验证。",
-      "summary": "对照基线观察上线结果，记录指标和回滚结论。"
+    "multica-implementation": {
+      "name": "工程实现",
+      "description": "在隔离分支上实现功能或修复缺陷时使用。消费上游验收标准与设计方案，保持最小改动并补齐测试，按必改项编号返修并交付候选提交与自测证据。",
+      "summary": "在隔离分支上完成最小改动与测试，交付可核对的候选提交。"
     }
   },
   "welcome": {

@@ -202,7 +202,7 @@ func TestAgentRoleTemplates_DefaultRoleSkills(t *testing.T) {
 	want := map[string][]string{
 		"product-analyst":                {"multica-requirement-clarification"},
 		"architect":                      {"multica-architecture-decision-record"},
-		"implementer":                    {"multica-test-report"},
+		"implementer":                    {"multica-implementation"},
 		"qa-engineer":                    {"multica-test-report"},
 		"diagnostician":                  {"multica-debugging"},
 		"code-reviewer":                  {"multica-code-review"},
@@ -221,7 +221,7 @@ func TestAgentRoleTemplates_DefaultRoleSkills(t *testing.T) {
 		"docs-lead":                      nil,
 		"maintenance-lead":               nil,
 		"security-remediation-lead":      nil,
-		"release-lead":                   {"multica-rollout-and-canary-verification"},
+		"release-lead":                   nil,
 		"incident-lead":                  {"multica-incident-learning"},
 	}
 	templates := AllAgentRoleTemplates()
@@ -241,27 +241,45 @@ func TestAgentRoleTemplates_DefaultRoleSkills(t *testing.T) {
 }
 
 func TestLifecycleLeaderSkillsCarryPostActionBoundaries(t *testing.T) {
-	cases := map[string][]string{
-		"release-lead":  {"同一", "观察", "回滚"},
-		"incident-lead": {"预防", "unknown", "止血"},
+	// release-lead delegates post-release canary verification to reliability-engineer
+	// (which owns multica-reliability-engineering); incident-lead retains multica-incident-learning.
+	releaseLead, ok := AgentRoleTemplateByKey("release-lead")
+	if !ok {
+		t.Fatal("role release-lead is missing")
 	}
-	for roleKey, required := range cases {
-		role, ok := AgentRoleTemplateByKey(roleKey)
-		if !ok {
-			t.Fatalf("role %q is missing", roleKey)
+	if len(releaseLead.RoleSkills) != 0 {
+		t.Fatalf("release-lead skills = %v, want nil (delegates rollout verification to reliability-engineer)", releaseLead.RoleSkills)
+	}
+	for _, text := range []string{"同一产物", "观察窗口", "回滚", "可靠性工程师"} {
+		if !strings.Contains(releaseLead.Instructions(), text) {
+			t.Errorf("release-lead instructions missing %q", text)
 		}
-		if len(role.RoleSkills) != 1 {
-			t.Fatalf("%s skills = %v, want exactly one lifecycle skill", roleKey, role.RoleSkills)
+	}
+	reliability, ok := RoleSkillTemplateByName("multica-reliability-engineering")
+	if !ok {
+		t.Fatal("multica-reliability-engineering is missing")
+	}
+	for _, text := range []string{"approved_digest", "artifact_digest", "observation_window", "rollback_approved", "lifecycle-handoff"} {
+		if !strings.Contains(reliability.Content, text) {
+			t.Errorf("multica-reliability-engineering missing rollout contract %q", text)
 		}
-		skill, ok := RoleSkillTemplateByName(role.RoleSkills[0])
-		if !ok {
-			t.Fatalf("%s skill %q is missing", roleKey, role.RoleSkills[0])
-		}
-		body := role.Instructions() + "\n" + skill.Content
-		for _, text := range required {
-			if !strings.Contains(body, text) {
-				t.Errorf("%s lifecycle contract missing %q", roleKey, text)
-			}
+	}
+
+	incidentLead, ok := AgentRoleTemplateByKey("incident-lead")
+	if !ok {
+		t.Fatal("role incident-lead is missing")
+	}
+	if len(incidentLead.RoleSkills) != 1 {
+		t.Fatalf("incident-lead skills = %v, want exactly one lifecycle skill", incidentLead.RoleSkills)
+	}
+	incidentSkill, ok := RoleSkillTemplateByName(incidentLead.RoleSkills[0])
+	if !ok {
+		t.Fatalf("incident-lead skill %q is missing", incidentLead.RoleSkills[0])
+	}
+	body := incidentLead.Instructions() + "\n" + incidentSkill.Content
+	for _, text := range []string{"预防", "unknown", "止血"} {
+		if !strings.Contains(body, text) {
+			t.Errorf("incident-lead lifecycle contract missing %q", text)
 		}
 	}
 }
@@ -283,10 +301,10 @@ func TestRoleSkillTemplates_RosterIsFifteen(t *testing.T) {
 	want := []string{
 		"multica-agent-evaluation", "multica-architecture-decision-record", "multica-code-review",
 		"multica-debugging", "multica-documentation-change", "multica-experience-validation",
-		"multica-incident-learning", "multica-migration-review",
+		"multica-implementation", "multica-incident-learning", "multica-migration-review",
 		"multica-progress-report",
 		"multica-release-check", "multica-reliability-engineering",
-		"multica-requirement-clarification", "multica-rollout-and-canary-verification",
+		"multica-requirement-clarification",
 		"multica-security-review", "multica-test-report",
 	}
 	templates := RoleSkillTemplates()
@@ -343,8 +361,8 @@ func TestReadOnlyRoleTemplates_CapabilityDeliveryContract(t *testing.T) {
 	}{
 		{"progress-reporter", 2, 5, []string{"当前报告任务所属项目", "未关联项目", "仅当前报告任务"}},
 		{"code-reviewer", 3, 3, []string{"仅当前任务", "评论和活动"}},
-		{"security-reviewer", 2, 4, []string{"仅当前任务", "评论和活动"}},
-		{"migration-reviewer", 3, 2, []string{"仅当前任务", "评论和活动"}},
+		{"security-reviewer", 3, 5, []string{"仅当前任务", "评论和活动"}},
+		{"migration-reviewer", 4, 3, []string{"仅当前任务", "评论和活动"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.key, func(t *testing.T) {
@@ -411,10 +429,10 @@ func TestGovernanceSkills_FailureExampleContracts(t *testing.T) {
 		keywords []string
 	}{
 		"multica-architecture-decision-record": {6, []string{"失败样例", "旧客户端", "兼容窗口", "hold"}},
-		"multica-release-check":                {4, []string{"失败样例", "备份", "恢复演练", "RPO", "hold"}},
-		"multica-security-review":              {4, []string{"失败样例", "信任边界", "供应链", "hold"}},
+		"multica-release-check":                {5, []string{"失败样例", "备份", "恢复演练", "RPO", "hold"}},
+		"multica-security-review":              {5, []string{"失败样例", "信任边界", "供应链", "hold"}},
 		"multica-progress-report":              {5, []string{"失败样例", "baseline", "观察窗口", "unknown", "补证建议", "报告员不自行创建业务任务"}},
-		"multica-reliability-engineering":      {2, []string{"失败样例", "恢复演练", "unknown"}},
+		"multica-reliability-engineering":      {3, []string{"失败样例", "恢复演练", "unknown"}},
 	}
 	for skillName, want := range cases {
 		t.Run(skillName, func(t *testing.T) {
@@ -456,8 +474,8 @@ func TestDiagnostician_EvidenceContract(t *testing.T) {
 	if !ok {
 		t.Fatal("multica-debugging skill missing from the registry")
 	}
-	if skill.Version != 2 {
-		t.Errorf("debugging skill version = %d, want 2", skill.Version)
+	if skill.Version != 3 {
+		t.Errorf("debugging skill version = %d, want 3", skill.Version)
 	}
 	// Method and evidence grading travel with both the role and the skill:
 	// reproduce, minimize, hypothesize, verify, and grade every conclusion as
@@ -723,9 +741,9 @@ func TestRoleSkillTemplates_PresentationDefaults(t *testing.T) {
 		"multica-reliability-engineering":         {"operations", "server"},
 		"multica-agent-evaluation":                {"quality", "bot"},
 		"multica-experience-validation":           {"quality", "globe"},
-		"multica-incident-learning":               {"quality", "repeat"},
-		"multica-migration-review":                {"operations", "database"},
-		"multica-rollout-and-canary-verification": {"operations", "chart-line"},
+		"multica-implementation":               {"engineering", "code"},
+		"multica-incident-learning":            {"quality", "repeat"},
+		"multica-migration-review":             {"operations", "database"},
 	}
 	templates := RoleSkillTemplates()
 	if len(templates) != len(want) {
@@ -750,13 +768,13 @@ func TestRoleSkillTemplates_PresentationDefaults(t *testing.T) {
 // attached method; retaining a blanket stop in either would strand the squad.
 func TestSecurityRepair_LocalRoleAndSkillBoundary(t *testing.T) {
 	for _, pair := range []struct {
-		role, skill string
-		version     int32
-	}{{"qa-engineer", "multica-test-report", 3}, {"diagnostician", "multica-debugging", 2}} {
+		role, skill             string
+		roleVersion, skillVer int32
+	}{{"qa-engineer", "multica-test-report", 3, 3}, {"diagnostician", "multica-debugging", 2, 3}} {
 		role, _ := AgentRoleTemplateByKey(pair.role)
 		skill, _ := RoleSkillTemplateByName(pair.skill)
-		if role.Version != pair.version || skill.Version != pair.version {
-			t.Errorf("%s/%s versions = %d/%d, want %d for both", pair.role, pair.skill, role.Version, skill.Version, pair.version)
+		if role.Version != pair.roleVersion || skill.Version != pair.skillVer {
+			t.Errorf("%s/%s versions = %d/%d, want %d/%d", pair.role, pair.skill, role.Version, skill.Version, pair.roleVersion, pair.skillVer)
 		}
 		for name, body := range map[string]string{pair.role: role.Instructions(), pair.skill: skill.Content} {
 			t.Run(name, func(t *testing.T) {
@@ -784,7 +802,7 @@ func TestFeatureDeliveryTemplates_CandidateHandoffs(t *testing.T) {
 		markers []string
 	}{
 		{"feature-delivery-lead", 2, []string{"小队规则", "不能自己代做", "不代替", "in_review", "done"}},
-		{"implementer", 2, []string{"候选提交", "基线", "待确认", "必改项", "不自行关闭"}},
+		{"implementer", 3, []string{"候选提交", "基线", "待确认", "必改项", "不自行关闭"}},
 		{"qa-engineer", 3, []string{"候选提交", "文件树", "停止", "独立", "退出码", "验收标准", "Delivery verification target", "multica-working-on-issues"}},
 		{"code-reviewer", 3, []string{"候选提交", "审查基线", "完整差异", "必改项编号", "复审", "无法确认", "Delivery verification target", "multica-working-on-issues"}},
 	} {
@@ -827,5 +845,50 @@ func TestFeatureDeliveryTemplates_CandidateHandoffs(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMigrationReview_NoRepoSpecificRules(t *testing.T) {
+	role, ok := AgentRoleTemplateByKey("migration-reviewer")
+	if !ok {
+		t.Fatal("migration-reviewer missing")
+	}
+	skill, ok := RoleSkillTemplateByName("multica-migration-review")
+	if !ok {
+		t.Fatal("multica-migration-review missing")
+	}
+	for name, body := range map[string]string{"role": role.Instructions(), "skill": skill.Content} {
+		for _, leaked := range []string{"CREATE INDEX CONCURRENTLY", "无外键/级联", "不新增外键或级联动作"} {
+			if strings.Contains(body, leaked) {
+				t.Errorf("%s still contains repo-specific rule %q", name, leaked)
+			}
+		}
+	}
+}
+
+func TestSpecialistGateRoles_DeliveryVerificationContract(t *testing.T) {
+	for _, tc := range []struct {
+		roleKey, skillName string
+	}{
+		{"security-reviewer", "multica-security-review"},
+		{"migration-reviewer", "multica-migration-review"},
+		{"experience-validation-engineer", "multica-experience-validation"},
+		{"agent-evaluator", "multica-agent-evaluation"},
+	} {
+		role, ok := AgentRoleTemplateByKey(tc.roleKey)
+		if !ok {
+			t.Fatalf("role %q missing", tc.roleKey)
+		}
+		skill, ok := RoleSkillTemplateByName(tc.skillName)
+		if !ok {
+			t.Fatalf("skill %q missing", tc.skillName)
+		}
+		for kind, body := range map[string]string{"role": role.Instructions(), "skill": skill.Content} {
+			for _, marker := range []string{"Delivery verification target", "multica-delivery", "multica-working-on-issues"} {
+				if !strings.Contains(body, marker) {
+					t.Errorf("%s (%s) missing %q", tc.roleKey, kind, marker)
+				}
+			}
+		}
 	}
 }

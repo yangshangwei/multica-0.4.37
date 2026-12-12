@@ -683,13 +683,24 @@ func TestWorkingOnIssuesSkillDeliveryExamples(t *testing.T) {
 		t.Fatalf("want one QA and one reviewer example, got %d", len(blocks)-1)
 	}
 	commit := strings.Repeat("a", 40)
-	for i, role := range []string{"qa-engineer", "code-reviewer"} {
-		payload, _, closed := strings.Cut(blocks[i+1], "\n```")
-		if !closed || strings.Contains(payload, "\n") {
-			t.Fatalf("%s example must be one line", role)
-		}
-		content := "Evidence\n\n```multica-delivery\n" + strings.ReplaceAll(payload, "<commit>", commit) + "\n```"
-		if verdict := parseFeatureReport(content, role, commit); verdict == nil || verdict.Verdict != "pass" {
+	qaPayload, _, qaClosed := strings.Cut(blocks[1], "\n```")
+	if !qaClosed || strings.Contains(qaPayload, "\n") {
+		t.Fatalf("qa-engineer example must be one line")
+	}
+	qaContent := "Evidence\n\n```multica-delivery\n" + strings.ReplaceAll(qaPayload, "<commit>", commit) + "\n```"
+	if verdict := parseFeatureReport(qaContent, "qa-engineer", commit); verdict == nil || verdict.Verdict != "pass" {
+		t.Errorf("qa-engineer example does not satisfy the delivery report parser")
+	}
+	reviewPayload, _, reviewClosed := strings.Cut(blocks[2], "\n```")
+	if !reviewClosed || strings.Contains(reviewPayload, "\n") {
+		t.Fatalf("review example must be one line")
+	}
+	reviewContent := "Evidence\n\n```multica-delivery\n" + strings.ReplaceAll(reviewPayload, "<commit>", commit) + "\n```"
+	for _, role := range []string{
+		"code-reviewer", "security-reviewer", "migration-reviewer",
+		"experience-validation-engineer", "agent-evaluator",
+	} {
+		if verdict := parseFeatureReport(reviewContent, role, commit); verdict == nil || verdict.Verdict != "pass" {
 			t.Errorf("%s example does not satisfy the delivery report parser", role)
 		}
 	}

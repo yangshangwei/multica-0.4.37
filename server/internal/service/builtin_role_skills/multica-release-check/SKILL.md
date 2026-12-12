@@ -97,7 +97,7 @@ multica approval executed <approval-id> --note "deployed; health checks green"
 ## 输出
 
 遵循角色指令中的输出格式，包含范围、适用检查项及所有 `N/A` 原因、按顺序排列并逐步
-说明可逆性的计划、恢复限制和所需审批。执行后，列出已执行和未执行的内容，并说明原因。
+说明可逆性的计划、恢复限制和所需审批。执行后，列出已执行和未执行的内容，并说明原因。涉及供应链或灾备结构化门禁时，按 `multica-working-on-issues/references/lifecycle-handoffs.md` 通过 `multica issue lifecycle-handoff <issue-id> --file <json> --output json` 提交 `kind: governance`（`supply-chain` / `disaster-recovery`）证据。
 
 ## 以下情况停止并询问人工
 

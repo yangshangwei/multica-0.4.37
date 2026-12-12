@@ -1,0 +1,15 @@
+# Triage admission and human decisions
+
+An issue's `admission_status` is separate from its workflow `status`. Only `not_required` and `accepted` permit formal work. `pending`, `rejected` and `duplicate` do not; treat unknown admission values as blocked too. Ordinary issue creation keeps its existing behavior. Explicit manual/CSV triage intake creates a pending issue, with project/assignee stored only as candidates.
+
+Triage is enabled by default when a workspace has no saved settings. Existing saved choices, including disabled, are preserved; a human owner/admin can turn it off in workspace settings. Ordinary issues do not enter triage automatically.
+
+Agents with existing Contributor creation authority may explicitly submit to `POST /api/triage/items` in an enabled workspace. This does not grant review authority: accepting, rejecting, marking duplicate, snoozing, reopening, batch review and CSV import require a human workspace member. Settings require a human owner/admin. Agent autonomy, task-token owner identity and a human PAT carrying an agent actor cannot substitute for that human decision.
+
+There is no `multica triage` CLI command. Do not use `issue status`, assignment, metadata, `--no-start`, lifecycle handoff or execution retries to make pending work formal. Protected writes return HTTP 409 with `triage_review_required`, an explanation and issue reference. Report that the issue requires human review in the workspace's triage view. Safe content/comment access remains subject to the caller's existing permissions, and a mention made while pending is not dispatchable later merely because the issue was accepted.
+
+Plain **accept** never starts an agent, even when it saves an agent/squad assignee and a `todo` status. **Accept and execute** is a distinct human action, checked against the real assignee and invocation permissions. If admission commits but execution fails, the issue remains accepted. Only the original human authorizer may retry that execution action with current permission and unchanged execution context; the retry returns the same stored task when one already exists. A changed assignee, squad leader, runtime, project resources or execution content requires a fresh explicit run decision, not a retry under the old authorization.
+
+Reading or archiving a triage notification does not review the issue. Closing triage does not erase review history or request identities. Deleted intake/action results cannot be recreated by replaying their request IDs; a consumed CSV row likewise retains its original result identity.
+
+Personal Inbox snooze postpones the member's reminder group while updates remain recorded; eligible direct mentions, assignments or execution failures can remind them sooner. It does not admit an issue, change status or pause execution. Personal Inbox pins belong to that member's issue notification group (or individual notification without an issue), survive new notifications, archive/restore and snooze/reminder transitions, and change only Inbox placement — never read state, issue status or another member's Inbox.

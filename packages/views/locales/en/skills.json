@@ -50,8 +50,8 @@
     },
     "multica-reliability-engineering": {
       "name": "multica-reliability-engineering",
-      "description": "Use to turn runtime signals into SLI/SLO, error-budget, capacity, degradation and recovery evidence; mark missing signals unknown and leave production actions to approved operators.",
-      "summary": "Assess runtime signals, reliability targets, and recovery readiness."
+      "description": "Use to turn runtime signals into SLI/SLO, error-budget, capacity, degradation, recovery, and post-release same-artifact canary verification evidence; mark missing signals unknown and leave production actions to approved operators.",
+      "summary": "Assess runtime signals, reliability targets, recovery, and rollout readiness."
     },
     "multica-agent-evaluation": {
       "name": "multica-agent-evaluation",
@@ -73,10 +73,10 @@
       "description": "Use to review schema, API and client migrations for compatibility windows, validation, idempotency, retry and rollback evidence; hold when evidence is missing.",
       "summary": "Review migration compatibility, retries, and rollback readiness."
     },
-    "multica-rollout-and-canary-verification": {
-      "name": "multica-rollout-and-canary-verification",
-      "description": "Use after an approved rollout to verify one immutable artifact against its baseline over a fixed observation window, recording signals, thresholds and rollback outcome.",
-      "summary": "Compare a rollout with its baseline and record recovery outcomes."
+    "multica-implementation": {
+      "name": "multica-implementation",
+      "description": "Use when implementing features or bug fixes on an isolated branch: follow upstream acceptance criteria and design decisions, keep changes minimal with tests, address must-fix IDs, and hand off verifiable candidate commits.",
+      "summary": "Implement minimal changes with tests and hand off verifiable commits."
     }
   },
   "welcome": {

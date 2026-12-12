@@ -59,7 +59,7 @@ func parseFeatureReport(content, role, commit string) *featureReport {
 		if r.Verdict == "pass" && (*r.Passed == 0 || *r.Failed != 0 || *r.Skipped != 0) {
 			return nil
 		}
-	case "code-reviewer":
+	case "code-reviewer", "security-reviewer", "migration-reviewer", "experience-validation-engineer", "agent-evaluator":
 		if len(fields) != 4 || r.MustFix == nil || r.Resolved == nil || (r.Verdict == "pass") != (len(r.MustFix) == 0) {
 			return nil
 		}

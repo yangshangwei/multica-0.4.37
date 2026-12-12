@@ -50,13 +50,13 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "implementer",
-		Version:            2,
+		Version:            3,
 		Listed:             true,
 		DefaultName:        "Implementer",
 		AvatarEmoji:        "🛠️",
 		Autonomy:           AutonomyContributor,
 		MaxConcurrentTasks: agentconfig.DefaultMaxConcurrentTasks,
-		RoleSkills:         []string{"multica-test-report"},
+		RoleSkills:         []string{"multica-implementation"},
 		Titles: map[string]string{
 			"en": "Implementer",
 			"zh": "实现工程师",
@@ -122,7 +122,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "security-reviewer",
-		Version:            2,
+		Version:            3,
 		Listed:             true,
 		DefaultName:        "Security Reviewer",
 		AvatarEmoji:        "🛡️",
@@ -212,7 +212,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "agent-evaluator",
-		Version:            1,
+		Version:            2,
 		Listed:             true,
 		DefaultName:        "Agent Evaluator",
 		AvatarEmoji:        "🤖",
@@ -230,7 +230,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "experience-validation-engineer",
-		Version:            1,
+		Version:            2,
 		Listed:             true,
 		DefaultName:        "Experience Validation Engineer",
 		AvatarEmoji:        "🖥️",
@@ -248,7 +248,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "migration-reviewer",
-		Version:            3,
+		Version:            4,
 		Listed:             true,
 		DefaultName:        "Migration Reviewer",
 		AvatarEmoji:        "🗃️",
@@ -388,12 +388,11 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "release-lead",
-		Version:            3,
+		Version:            4,
 		DefaultName:        "Release Lead",
 		AvatarEmoji:        "📦",
 		Autonomy:           AutonomyCoordinator,
 		MaxConcurrentTasks: agentconfig.DefaultMaxConcurrentTasks,
-		RoleSkills:         []string{"multica-rollout-and-canary-verification"},
 		Titles: map[string]string{
 			"en": "Release Lead",
 			"zh": "发布负责人",

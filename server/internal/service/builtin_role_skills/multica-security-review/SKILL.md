@@ -63,6 +63,8 @@ metadata:
   就能触发的问题，严重程度不同。
 - 区分实际存在的漏洞与纵深防御建议，并明确标注后者。
 - 列出已审查且未发现问题的范围，让下一位评审人知道哪些部分已经覆盖。
+- 仅当本轮输入含 `Delivery verification target` 时，核对受测仓库、候选 commit 与 tree，给每项必须修复的安全漏洞分配稳定编号（如 `S1`），按 `multica-working-on-issues` 同名小节在审查评论末尾追加一次 `multica-delivery` 结果块；进度评论不附结果块。
+- 安全审查员为 `Observer`（受限只读权限），不直接调用 `multica issue lifecycle-handoff`。涉及威胁建模或供应链门禁时，在评论中提供对齐 `multica-working-on-issues/references/lifecycle-handoffs.md` 中 `governance`（`threat-modeling` / `supply-chain`）的结构化信号，由有权限的小队负责人或人工提交。
 
 ## 禁止事项
 

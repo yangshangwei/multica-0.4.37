@@ -36,6 +36,36 @@ func TestDeliveryReportRequiresOneExplicitResult(t *testing.T) {
 	}
 }
 
+func TestDeliveryReportSupportsSpecialistGateRoles(t *testing.T) {
+	commit := strings.Repeat("a", 40)
+	passBlock := "Evidence\n\n```multica-delivery\n{\"commit\":\"" + commit + "\",\"verdict\":\"pass\",\"must_fix\":[],\"resolved\":[\"F1\"]}\n```"
+	failBlock := "Evidence\n\n```multica-delivery\n{\"commit\":\"" + commit + "\",\"verdict\":\"fail\",\"must_fix\":[\"F2\"],\"resolved\":[]}\n```"
+	badPass := "Evidence\n\n```multica-delivery\n{\"commit\":\"" + commit + "\",\"verdict\":\"pass\",\"must_fix\":[\"F2\"],\"resolved\":[]}\n```"
+
+	for _, role := range []string{
+		"code-reviewer",
+		"security-reviewer",
+		"migration-reviewer",
+		"experience-validation-engineer",
+		"agent-evaluator",
+	} {
+		t.Run(role, func(t *testing.T) {
+			if r := parseFeatureReport(passBlock, role, commit); r == nil || r.Verdict != "pass" || len(r.Resolved) != 1 || r.Resolved[0] != "F1" {
+				t.Fatalf("pass report rejected: %+v", r)
+			}
+			if r := parseFeatureReport(failBlock, role, commit); r == nil || r.Verdict != "fail" || len(r.MustFix) != 1 || r.MustFix[0] != "F2" {
+				t.Fatalf("fail report rejected: %+v", r)
+			}
+			if r := parseFeatureReport(badPass, role, commit); r != nil {
+				t.Fatalf("inconsistent pass with open must_fix accepted: %+v", r)
+			}
+		})
+	}
+	if r := parseFeatureReport(passBlock, "implementer", commit); r != nil {
+		t.Fatalf("non-verifier role accepted: %+v", r)
+	}
+}
+
 func TestFeatureDeliveryRequiredChecks(t *testing.T) {
 	t.Setenv("MULTICA_FEATURE_DELIVERY_GITHUB_REPOSITORY", "acme/retry")
 	t.Setenv("MULTICA_FEATURE_DELIVERY_REQUIRED_CHECKS", "unit,compat")

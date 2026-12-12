@@ -1,0 +1,18 @@
+# Built-in role template specifics and controlled artifact packaging
+
+## Per-role capability and default summaries
+
+- **`progress-reporter` (v2, `multica-progress-report` v5):** Contributor autonomy, default concurrency 6. Task capability limits Multica reads to the current report issue's project (or only that report issue when unassociated). May add comments only to that report issue, never change status (including `in_review` or `done`) or delegate through a comment. A published report does not auto-wake a squad leader or complete the autopilot's business lifecycle.
+- **`code-reviewer`, `security-reviewer`, `migration-reviewer` (restricted read-only reviewers):** Can read only their current issue, comments, and activity and add review comments. Changes to names, instructions, and autonomy cannot widen Multica API scope. Host and ambient access are separate; the claim-time capability briefing takes priority. Human owners/admins can run `multica template check --diff` and confirm changes to saved copies; creation version and API capability stay fixed. For bound QA and review runs, follow the `Delivery verification target` section of `multica-working-on-issues` even with an older saved role skill.
+- **`implementer` (`multica-implementation`):** Contributor autonomy; writes code and tests on an isolated branch, addresses must-fix IDs without self-closing findings, and delivers verifiable candidate commits.
+- **`diagnostician` (`multica-debugging`):** Contributor autonomy; reproduces observed failures and tests hypotheses on an isolated branch in dev/test environments, grades causes as confirmed/suspected/unresolved, removes temporary instrumentation before handoff, and does not submit the fix or change issue status.
+- **`reliability-engineer` (`multica-reliability-engineering`):** Contributor autonomy; turns SLI/SLO, error-budget, capacity, degradation, recovery, and post-release same-artifact canary signals into evidence and follow-up tasks without performing production operations.
+- **`agent-evaluator` (`multica-agent-evaluation`):** Observer autonomy; evaluates versioned Agent/Skill/MCP cases for correctness, safety, cost, latency, and drift without changing production configuration.
+- **`experience-validation-engineer` (`multica-experience-validation`):** Contributor autonomy; validates critical user journeys, cross-client behavior, and accessibility on the target artifact.
+- **`architect` (`multica-architecture-decision-record`) & `migration-reviewer` (`multica-migration-review`):** Remain Observers. When evidence or old-client compatibility is missing, they report evidence gaps, proposed follow-up issue, owner, and acceptance criteria in the current issue comment; a squad lead with issue-creation authority or a person creates that follow-up.
+
+Updated defaults apply to new template-created agents and missing role skills only; existing workspace copies (including customized files and bindings) remain unchanged and require an explicit workspace maintenance action to update.
+
+## Controlled artifact packaging
+
+Controlled artifact packaging is a separate, default-disabled backend API at `POST /api/agent-approvals/artifact-package`. It supports only operator-staged `local-synthetic` tar packaging. A human decision binds the returned `spec_digest`; execution uses the dedicated artifact-package endpoint and a one-time durable claim. Ordinary `multica approval executed` cannot self-report success for a controlled request. Unknown results must never be automatically rerun. This path does not authorize deployment, shell commands, publication, or production access; the existing CLI and approval UI do not implement its typed specification flow.

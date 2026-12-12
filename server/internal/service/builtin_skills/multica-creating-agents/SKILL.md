@@ -154,56 +154,7 @@ What the template create does that the ordinary one does not:
   agents under the same rule;
 - sets `autonomy_level` from the template.
 
-The listed `progress-reporter` role supports both daily and weekly progress
-reporting. Template v2 supplies `multica-progress-report` v5 and keeps the normal
-concurrency default of six and Contributor autonomy. Its task capability limits
-Multica reads to the current report issue's project; without a project, only
-that report issue is readable. It may add comments only to that report issue,
-never change status (including `in_review` or `done`) or delegate through a
-comment. A published report does not automatically wake a squad leader or
-complete the autopilot's business lifecycle; a human or another already
-authorized actor handles the next step.
-
-Code Reviewer v2+, Security Reviewer v2+ and Migration Reviewer v3+ can read
-their current issue, comments and activity and add review comments only. Changes
-to names, instructions and autonomy cannot widen Multica API scope. Host and
-ambient access are separate. The claim-time capability briefing takes priority.
-Human owners and admins can run `multica template check --diff` and confirm
-changes to saved copies. Creation version and API capability stay fixed.
-See the source map for binding review, merge and rollback.
-For bound QA and code reviews, use the Delivery verification target section
-of `multica-working-on-issues` even with an older saved role skill.
-
-The listed `diagnostician` role supplies only `multica-debugging`, uses
-concurrency one, and has Contributor authority. It reproduces an observed
-failure and tests hypotheses on an isolated branch in development/test
-environments. Its report grades the cause as confirmed, suspected, or unresolved.
-A confirmed cause includes evidence, a minimal reproduction for regression tests,
-and a suggested fix direction for the Implementer. Incomplete investigations
-state the evidence gaps and next checks. It removes temporary instrumentation
-before handoff and does not submit the fix or change issue status. Those limits
-are role/skill instructions, not an additional API sandbox. Updated defaults
-apply to new template-created agents and missing role skills; existing workspace
-copies remain unchanged.
-
-The listed `reliability-engineer` role supplies only
-`multica-reliability-engineering`, uses Contributor authority and concurrency
-one. It turns SLI/SLO, error-budget, capacity, degradation and recovery signals
-into evidence and follow-up tasks; it does not perform production operations.
-The listed `agent-evaluator` role supplies only `multica-agent-evaluation`, uses
-Observer authority and concurrency two. It evaluates versioned Agent/Skill/MCP
-cases for correctness, safety, cost, latency and drift, and does not change
-production configuration. Both roles mark missing baselines or signals as
-unknown and retain the existing human approval boundary.
-
-The listed `migration-reviewer` role (template version 2) and `architect` role
-remain Observers. When migration evidence or old-client compatibility is missing,
-they report the evidence gaps, proposed follow-up issue, owner and acceptance
-criteria in the current issue comment. A squad lead with issue-creation authority
-or a person creates that follow-up; the Observer does not. The ADR role skill is
-version 6. These revisions apply to new agents and missing role skills only;
-existing instructions and skill copies, including customized files and bindings,
-remain unchanged and need an explicit workspace maintenance action to update.
+For per-role API capability ceilings (`progress-reporter`, restricted reviewers, Observers), default role-skill bindings, `multica template check --diff`, and the separate default-disabled controlled artifact packaging API, read [references/role-templates.md](references/role-templates.md). For bound QA and review runs, follow the `Delivery verification target` section of `multica-working-on-issues` even with an older saved role skill.
 
 `autonomy_level` (`observer` / `contributor` / `coordinator` / `operator`, or
 empty for no declared policy) is enforced on the agent's OWN API requests, not
@@ -232,16 +183,6 @@ every `/api/tokens` route — create, list, renew and revoke — so an agent can
 mint a JWT or personal access token in its owner's name and re-enter as a human
 caller. A recorded approval does not sandbox the daemon host.
 
-Controlled artifact packaging is a separate, default-disabled backend API at
-`POST /api/agent-approvals/artifact-package`. It supports only operator-staged
-`local-synthetic` tar packaging. A human decision binds the returned
-`spec_digest`; execution uses the dedicated artifact-package endpoint and a
-one-time durable claim. Ordinary `multica approval executed` cannot self-report
-success for a controlled request. Unknown results must never be automatically
-rerun. This path does not authorize deployment, shell commands, publication or
-production access; the existing CLI and approval UI do not implement its typed
-specification flow.
-
 ## Field contracts
 
 For an HTTP instruction update that must preserve concurrent edits, first read
@@ -263,7 +204,7 @@ unknown fields. Omitting both preserves ordinary update behavior.
 | `avatar_url` | `agent.avatar_url` | allowlisted `icon:<lucide-name>` values and legacy emoji markers are accepted; uploaded URLs retain publication checks; omitted/empty creates a random Lucide icon avatar | catalog/listing UI only — NOT the runtime prompt |
 | `runtime_id` | `agent.runtime_id` (nullable) | required at create (400) + must resolve to a runtime in this workspace | selects runtime/provider; `NULL` means unbound — see below |
 | `model` | `agent.model` (nullable) | none beyond runtime support | daemon reads; empty = runtime default |
-| `thinking_level` | `agent.thinking_level` (nullable) | provider-level enum/safe-token gate; unknown literal → 400. Pi accepts only `off|minimal|low|medium|high|xhigh|max`, then the daemon checks the selected model's RPC-discovered subset. ACP runtimes that advertise an effort selector in `session/new` (currently `reasonix` and `hermes`) take the safe-token path and are checked against the discovered catalog by the daemon; that catalog covers only the model the discovery session was on, so other models show no picker until per-model probing exists. `hermes` covers two binaries — jcode advertises and applies an effort, Hermes Agent advertises none and gets no picker — so the answer there comes from the runtime's discovered catalog, not the provider name. Because that catalog is only written once a client requests a model list, a `hermes` runtime that has never been discovered is refused with a distinct "has not reported a model catalog yet" 400 rather than being assumed capable; `reasonix`, whose provider name does determine the binary, is allowed in that state. A runtime with no reasoning control at all (e.g. `copilot`, which executes outside ACP) rejects EVERY non-empty value and says so — that 400 is a capability answer, not a bad token | daemon; empty = runtime default |
+| `thinking_level` | `agent.thinking_level` (nullable) | provider-level enum/safe-token gate (400 on unknown literal or incapable runtime); exact model subset checked by daemon; see `references/field-contracts.md` | daemon; empty = runtime default |
 | `service_tier` | `agent.service_tier` (nullable) | Codex-only safe token; other providers reject; exact model/tier pair checked by daemon | daemon → Codex app-server; empty = local Codex config |
 | `custom_args` | `agent.custom_args` (JSON array) | JSON shape checked CLI-side; server stores as-is | daemon (extra CLI switches); defaults to `[]` |
 | `runtime_config` | `agent.runtime_config` (JSON) | JSON shape checked CLI-side; server stores as-is | runtime-specific config; defaults to `{}` |
@@ -285,34 +226,7 @@ create, an omitted field defaults to 6 while an explicitly supplied 0 is
 rejected; on update, omission preserves the current value. The CLI performs the
 same range check before sending create or update requests.
 
-`thinking_level` is validated only at the provider level: fixed-vocabulary
-providers reject an unrecognized literal, while dynamic-vocabulary providers
-such as Codex/OpenCode accept a syntactically safe token. Pi's provider-level
-vocabulary is fixed (`off|minimal|low|medium|high|xhigh|max`), but its exact
-supported subset is model-specific and discovered from the local Pi RPC model
-catalog. A value unsupported for the chosen model is NOT rejected here — the
-daemon checks its local model catalog at execution time, logs a warning, and
-omits the incompatible override.
-
-Set it from the CLI with `--thinking-level` on `agent create` and `agent
-update`, mirroring `--model`: the flag is a thin pass-through to the top-level
-`thinking_level` field, and on update an empty string (`--thinking-level ""`)
-clears it back to the runtime default. The CLI deliberately does not enumerate
-the valid levels — they are runtime/model-specific (Claude currently uses
-`low|medium|high|xhigh|max`; Pi uses
-`off|minimal|low|medium|high|xhigh|max`; Codex values are discovered from the
-runtime's model catalog). It forwards the token, the server applies the
-provider's fixed-enum or safe-token gate, and the daemon performs the exact
-model/level check. A runtime whose provider has no thinking concept rejects any
-non-empty value with a 400.
-
-`service_tier` is the matching first-class Codex speed control. Set it with
-`--service-tier <catalog-id>` on create/update; use `--service-tier ""` on
-update to clear it. The runtime model catalog owns both availability and
-display copy (currently `priority`, shown as Fast). The server accepts safe
-future Codex catalog IDs, while the daemon verifies the exact model/tier pair
-before execution and omits a stale incompatible override. Agents without an
-explicit model fail closed because the effective config.toml model is unknown.
+For `--thinking-level`, `--service-tier`, and `mcp_config` provider-specific gates, tri-state update semantics, and redaction rules, read [references/field-contracts.md](references/field-contracts.md).
 
 ### conversation_starters
 
@@ -386,34 +300,7 @@ Read-side facts (these are the wrong assumptions to avoid):
 
 ### mcp_config
 
-`mcp_config` is the agent's MCP server configuration (a JSON object such as
-`{"mcpServers": {…}}`). It is also secret material — MCP entries routinely embed
-API tokens — and offers the same three input channels as `custom_env`, on BOTH
-`agent create` and `agent update`:
-
-```bash
-multica agent create --name <name> --runtime-id <runtime-id> --mcp-config-file <0600-json> --output json
-multica agent update <agent-id> --mcp-config-stdin --output json
-multica agent update <agent-id> --mcp-config 'null'   # clears the config
-```
-
-`--mcp-config-stdin` / `--mcp-config-file` keep the value out of shell history
-and `ps`; the inline `--mcp-config <json>` does not. The CLI requires a JSON
-**object** or the literal `null`; a top-level array or primitive is rejected
-client-side, and empty stdin/file input errors rather than silently clearing.
-
-Two ways `mcp_config` differs from `custom_env`:
-
-- **It IS settable through `agent update`.** Unlike `custom_env`, `mcp_config`
-  has no dedicated audited endpoint — the generic `PUT /api/agents/{id}` accepts
-  it. Tri-state per the raw request body: field omitted → no change; `null` →
-  clear; object → replace.
-- **It is serialized on read, but redacted.** `agent get`/`list` return
-  `mcp_config` only to callers allowed to view agent secrets; otherwise the
-  field is `null` and `mcp_config_redacted` is `true`. Agent actors never see
-  it, and a workspace may force redaction for everyone.
-
-Provider support is not uniform: Qwen Code accepts a managed `mcp_config` through a daemon-owned 0600 temporary JSON file passed with `--mcp-config`; it is removed when the run exits. Leave the field unset (`null`) to inherit Qwen Code native settings.
+`mcp_config` is secret material accepting `--mcp-config-file`, `--mcp-config-stdin`, or `--mcp-config <json|null>` on both `agent create` and `agent update`. Unlike `custom_env`, it IS settable via `PUT /api/agents/{id}` (tri-state: omitted/null/object) and is redacted on read for agent actors. See [references/field-contracts.md](references/field-contracts.md) for CLI examples and provider handling.
 
 #### Workspace MCP servers
 
@@ -491,13 +378,7 @@ State-changing (require an explicit instruction — do not run speculatively):
 
 ## References
 
-`references/creating-agents-source-map.md` lists sources, runtime effects and
-read-only checks.
-
-Human-only delivery observation, policy, durable evaluation and completion-hint
-APIs never grant completion/execution authority. Missing or unknown evidence
-cannot pass; see the source map for recovery and explicit hint boundaries.
-Web/Desktop and CLI status-only consumers may request a completion hint before
-an ordinary done-category PUT, but they always send `evaluation_key: null`,
-never expose private evaluation data, and never treat the read as authorization.
-The source map documents the separate human-only ordinary completion CLI and original-key recovery; hints never authorize, and agents cannot reuse another person's private evaluation key.
+- `references/creating-agents-source-map.md` lists sources, runtime effects, read-only checks, and human-only delivery/completion-hint boundaries.
+- `references/role-templates.md` — per-role API capability ceilings, default role skills, and controlled artifact packaging.
+- `references/field-contracts.md` — `thinking_level`, `service_tier`, and `mcp_config` details.
+- `references/workspace-mcp.md` — workspace MCP server recipes and assignment.

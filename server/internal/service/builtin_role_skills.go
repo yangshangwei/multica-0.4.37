@@ -57,21 +57,21 @@ type RoleSkillTemplate struct {
 // about a release, not about the prose: an editorial fix that changes no
 // behaviour should not invalidate every workspace's copy.
 var builtinRoleSkillVersions = map[string]int32{
-	"multica-requirement-clarification":       3,
-	"multica-architecture-decision-record":    6,
-	"multica-test-report":                     3,
-	"multica-code-review":                     3,
-	"multica-debugging":                       2,
-	"multica-security-review":                 4,
-	"multica-release-check":                   4,
-	"multica-documentation-change":            2,
-	"multica-progress-report":                 5,
-	"multica-reliability-engineering":         2,
-	"multica-agent-evaluation":                2,
-	"multica-experience-validation":           1,
-	"multica-incident-learning":               1,
-	"multica-migration-review":                2,
-	"multica-rollout-and-canary-verification": 1,
+	"multica-requirement-clarification":    3,
+	"multica-architecture-decision-record": 6,
+	"multica-implementation":               1,
+	"multica-test-report":                  3,
+	"multica-code-review":                  3,
+	"multica-debugging":                    3,
+	"multica-security-review":              5,
+	"multica-release-check":                5,
+	"multica-documentation-change":         2,
+	"multica-progress-report":              5,
+	"multica-reliability-engineering":      3,
+	"multica-agent-evaluation":             3,
+	"multica-experience-validation":        2,
+	"multica-incident-learning":            2,
+	"multica-migration-review":             3,
 }
 
 // RoleSkillTemplateByName loads one role skill from the binary.

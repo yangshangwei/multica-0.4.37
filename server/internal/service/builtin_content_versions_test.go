@@ -54,10 +54,11 @@ func TestBuiltinContentVersionHistoricalVariants(t *testing.T) {
 			t.Errorf("%s accepted mismatched origin", tc.key)
 		}
 	}
-	// The same instructions were shipped with two distinct creation versions.
+	// The same instructions were shipped with two distinct creation versions (v2 and v3).
 	lead, _ := AgentRoleTemplateByKey("release-lead")
-	if !BuiltinContentMatchesOrigin("agent", lead.Key, lead.Instructions(), "", nil, 2) ||
-		BuiltinContentVersion("agent", lead.Key, lead.Instructions(), "", nil, 2) != 3 {
+	leadV2V3 := strings.Replace(lead.Instructions(), "\n| 发布后同一产物的基线、观察窗口与恢复/回滚信号验证 | 可靠性工程师 |", "", 1)
+	if !BuiltinContentMatchesOrigin("agent", lead.Key, leadV2V3, "", nil, 2) ||
+		BuiltinContentVersion("agent", lead.Key, leadV2V3, "", nil, 2) != 3 {
 		t.Fatal("v2 release lead should match its origin and also v3")
 	}
 	reviewer, _ := AgentRoleTemplateByKey("code-reviewer")

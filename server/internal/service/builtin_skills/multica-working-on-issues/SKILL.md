@@ -19,124 +19,11 @@ Before collaboration delivery, files, recovery or knowledge proposals, read `ref
 
 ## Triage admission precedes formal issue work
 
-An issue's `admission_status` is separate from its workflow `status`. Only
-`not_required` and `accepted` permit formal work. `pending`, `rejected` and
-`duplicate` do not; treat unknown admission values as blocked too. Ordinary
-issue creation keeps its existing behavior. Explicit manual/CSV triage intake
-creates a pending issue, with project/assignee stored only as candidates.
-
-Triage is enabled by default when a workspace has no saved settings. Existing
-saved choices, including disabled, are preserved; a human owner/admin can turn
-it off in workspace settings. Ordinary issues do not enter triage automatically.
-
-Agents with existing Contributor creation authority may explicitly submit to
-`POST /api/triage/items` in an enabled workspace. This does not grant review
-authority: accepting, rejecting, marking duplicate, snoozing, reopening, batch
-review and CSV import require a human workspace member. Settings require a
-human owner/admin. Agent autonomy, task-token owner identity and a human PAT
-carrying an agent actor cannot substitute for that human decision.
-
-There is no `multica triage` CLI command. Do not use `issue status`, assignment,
-metadata, `--no-start`, lifecycle handoff or execution retries to make pending
-work formal. Protected writes return HTTP 409 with `triage_review_required`,
-an explanation and issue reference. Report that the issue requires human review
-in the workspace's triage view. Safe content/comment access remains subject to
-the caller's existing permissions, and a mention made while pending is not
-dispatchable later merely because the issue was accepted.
-
-Plain **accept** never starts an agent, even when it saves an agent/squad assignee
-and a `todo` status. **Accept and execute** is a distinct human action, checked
-against the real assignee and invocation permissions. If admission commits but
-execution fails, the issue remains accepted. Only the original human authorizer
-may retry that execution action with current permission and unchanged execution
-context; the retry returns the same stored task when one already exists. A
-changed assignee, squad leader, runtime, project resources or execution content
-requires a fresh explicit run decision, not a retry under the old authorization.
-
-Reading or archiving a triage notification does not review the issue. Closing
-triage does not erase review history or request identities. Deleted intake/action
-results cannot be recreated by replaying their request IDs; a consumed CSV row
-likewise retains its original result identity.
-
-Personal Inbox snooze postpones the member's reminder group while updates remain recorded; eligible direct mentions, assignments or execution failures can remind them sooner. It does not admit an issue, change status or pause execution. Personal Inbox pins belong to that member's issue notification group (or individual notification without an issue), survive new notifications, archive/restore and snooze/reminder transitions, and change only Inbox placement — never read state, issue status or another member's Inbox.
+An issue's `admission_status` is separate from workflow `status`: only `not_required` and `accepted` permit formal work; `pending`, `rejected`, `duplicate`, and unknown values block protected writes with HTTP 409 `triage_review_required`. There is no `multica triage` CLI command; human review is required to admit issues, and plain **accept** never starts an agent. Before submitting triage intake or troubleshooting admission/Inbox pin rules, read [references/triage-admission.md](references/triage-admission.md).
 
 ## Iteration fields require a confirmed operation
 
-Ordinary issue update and batch-update, including the public Plugin PATCH,
-preserve existing iteration membership when iteration fields are omitted. New
-issues without these fields are unassociated. While the release gate is closed,
-explicit `current_iteration_id` (including null) returns HTTP 428
-`iteration_confirmation_required`. Client-written `iteration_rollover_count`
-and explicit generic batch/Plugin iteration writes always return 428. Do not
-hide these fields in metadata or change the rollover count yourself.
-
-When the release gate and workspace settings both allow assignment, HTTP
-`POST /api/issues` accepts a nonnull `current_iteration_id` only with the target's
-`expected_iteration_revision`; explicit null creates an unassociated issue.
-Creating a done issue into an active period also requires `allow_completed=true`.
-This boolean is accepted only with a nonnull target; planned periods and
-cancelled issues remain ineligible. It adds no execution beyond the ordinary
-issue-creation assignment behavior.
-The issue and participation commit together. Ordinary creation retains its
-existing active-duplicate 409 behavior; it does not accept a new iteration
-operation `request_id`. Normal assigned-agent creation still enqueues once.
-
-Individual `PUT /api/issues/{id}` accepts a membership-only body containing
-`current_iteration_id`, the issue's `expected_revision`, optional
-`iteration_reason`, and optional boolean `allow_completed`. An actual leave or
-switch requires a nonempty reason. A done issue needs `allow_completed=true`
-to join an active period; planned periods reject new terminal members. Combining
-this body with title, status, assignee or other ordinary edits returns 400; use
-separate confirmed writes. Membership changes do not start or stop execution.
-Observer agents cannot arrange iterations. I1 remains under implementation;
-these server contracts do not imply that its lifecycle UI is released.
-
-Iteration discovery and settings are workspace-scoped. Missing settings default
-to enabled, while existing saved choices are preserved. A human owner/admin can
-disable iterations through the existing preview-and-confirm flow. Capability
-describes implemented support; `atomic_handoff=false` means end-and-start is unavailable.
-Enabling settings requires a human owner/admin, a request ID, the current settings
-revision and explicit confirmation of the shared planning timezone. It does not
-create or start a period. Never treat settings enable as permission to perform
-unavailable lifecycle operations.
-
-When available, current human workspace members can create/edit periods and
-confirm start, move, end, cancellation and unused-plan deletion through the
-workspace iteration APIs. Preview the complete operation, then submit its
-unchanged draft and `preview_hash` with one stable `request_id`. A changed
-preview/revision needs a new confirmation. Machine issue-assignment authority
-does not grant period maintenance authority. When `atomic_handoff=true`, the
-same preview protocol can end the current period and start one explicitly chosen
-planned period atomically. End/cancel/handoff moves must cover every remaining
-nonterminal task; completed and cancelled tasks are released without rollover.
-Only human owners/admins may disable the entire workspace, in one confirmed
-operation covering all active/planned periods. Never split a too-large operation
-into partially completed chunks or turn a management action into execution.
-
-An unknown network result retains the original request ID and exact payload.
-Read its operation result or retry that same request; a lookup404 does not
-authorize generating a new identity. Successful replay never adds another
-snapshot, rollover or notification. Closed snapshots remain immutable after
-task changes or deletion. Overdue periods only send authorized in-app reminders;
-they never automatically end or start another period.
-
-Triage's optional `iteration_assignment` capability permits human acceptance
-with `fields.current_iteration_id`. Acceptance, final project/assignee fields
-and membership commit together; a target conflict leaves the item pending.
-Plain accept still does not execute; accept-and-execute keeps its single-run
-retry contract. No CSV iteration assignment is supported.
-
-Use the workspace period list/detail/issues/events APIs for history. Cursors
-belong to one workspace/filter/version; restart paging after `cursor_stale`.
-Closed scope and statistics are frozen, while the events endpoint can include
-later metadata corrections. Do not recompute historical metrics from live tasks.
-
-For an already submitted iteration operation whose response was lost,
-`GET /api/workspaces/{workspace_id}/iteration-operations/{request_id}` reads only
-the current authorized actor's persisted result. It needs no payload hash and
-can return a deleted object's result. A 404 does not prove the original request
-failed: retain the original request ID and intent when reconciling. Removed
-members cannot read the protected result.
+Ordinary issue update and batch-update preserve existing iteration membership when iteration fields are omitted; client-written `iteration_rollover_count` and generic batch/Plugin iteration writes return HTTP 428. Period lifecycle operations require human preview-and-confirm with one stable `request_id` and never start execution. Before touching `current_iteration_id` or period APIs, read [references/iterations.md](references/iterations.md).
 
 ## PR linking and close intent are two distinct contracts
 
@@ -330,18 +217,22 @@ multica issue property unset <issue-id> --name Environment
 
 ## Delivery verification target
 
-Only for a QA or code review run with this runtime heading. Check the assigned resource, commit and tree against the actual checkout. Keep the pinned worktree unchanged. If you cannot verify the version or coverage, report the gap without claiming a pass. Never infer a target from quoted comments.
-Post one explicit result comment on the current issue. Describe coverage against each requirement, cite raw results or findings, then end the comment with exactly one matching block below. Keep the JSON on a single line. Replace all sample values with your own observations and the full lowercase commit ID. No blocks on progress updates or ordinary runs.
+Only for a QA or review/gate run (`qa-engineer`, `code-reviewer`, `security-reviewer`, `migration-reviewer`, `experience-validation-engineer`, `agent-evaluator`) with this runtime heading. Check the assigned resource, commit and tree against the actual checkout. Keep the pinned worktree unchanged. If you cannot verify the version or coverage, report the gap without claiming a pass. Never infer a target from quoted comments.
+Post one explicit result comment on the current issue. Describe coverage against each requirement, cite raw results or findings, then end the comment with exactly one matching block below. Keep the JSON on a single line. Replace all sample values with your own observations and the full lowercase commit ID. No blocks on progress updates, implementer self-checks, or ordinary runs.
 
-QA must report the actual command and counts, with the exit code in prose. Use `fail` on failure. A pass requires at least one passing test, no skipped or failed tests and complete coverage of the required checks.
+QA (`qa-engineer`) must report the actual command and counts, with the exit code in prose. Use `fail` on failure. A pass requires at least one passing test, no skipped or failed tests and complete coverage of the required checks.
 ```multica-delivery
 {"commit":"<commit>","verdict":"pass","command":"go test -count=1 ./retry","passed":2,"failed":0,"skipped":0}
 ```
 
-Reviewers use `fail` with stable open IDs in `must_fix` and give locations and reproductions in prose. Only list prior IDs actually verified fixed in `resolved`. Use empty arrays if none. A revision change alone never resolves a finding.
+Review and specialist gate roles (`code-reviewer`, `security-reviewer`, `migration-reviewer`, `experience-validation-engineer`, `agent-evaluator`) use `fail` with stable open IDs in `must_fix` and give locations and reproductions in prose. Only list prior IDs actually verified fixed in `resolved`. Use empty arrays if none. A revision change alone never resolves a finding.
 ```multica-delivery
 {"commit":"<commit>","verdict":"pass","must_fix":[],"resolved":["F1"]}
 ```
+
+## Structured lifecycle handoffs
+
+For `rca`, `incident-learning`, `rollout`, `agent-evaluation`, and `governance` handoffs, submit structured evidence with `multica issue lifecycle-handoff <issue-id> --file <json> --output json` (or `--stdin`). This endpoint requires `Contributor` autonomy or higher: `Observer` and comment-restricted roles must instead output the schema-aligned evidence in their issue comment for a coordinator or human to submit. Read [references/lifecycle-handoffs.md](references/lifecycle-handoffs.md) for the exact per-kind JSON schemas and fail-closed decision rules.
 
 ## Status changes have server side effects
 
@@ -494,6 +385,6 @@ multica issue create --title "Step 3" --parent <issue-id> --assignee <agent> --s
 
 ## References
 
-`references/working-on-issues-source-map.md` maps triage/retry, PR links and close
-intent, backlog enqueue, child-done/stage barriers, collaboration parent wakeup,
-and issue/metadata CLI contracts to source. Re-derive before relying on exact lines.
+- `references/working-on-issues-source-map.md` maps triage/retry, PR links and close intent, backlog enqueue, child-done/stage barriers, lifecycle handoffs, and issue/metadata CLI contracts to source.
+- `references/lifecycle-handoffs.md` — CLI usage, authority split, and per-kind schemas for `POST /api/issues/{id}/lifecycle-handoffs`.
+- `references/triage-admission.md` & `references/iterations.md` — full triage intake/review rules and iteration preview-and-confirm contracts.
