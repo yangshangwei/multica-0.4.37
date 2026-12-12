@@ -220,6 +220,7 @@ func daemonClientCapabilities() string {
 		protocol.DaemonCapabilityAgentSkillV1,
 		protocol.DaemonCapabilityRemoteMCPV1,
 		protocol.DaemonCapabilityLocalWorktreeV1,
+		protocol.DaemonCapabilityDeliveryVerificationV1,
 		protocol.DaemonCapabilitySourceContextQuickCreateV1,
 		protocol.DaemonCapabilityRPCV1,
 	}, ",")
@@ -533,34 +534,46 @@ func (c *Client) ReportTaskMessages(ctx context.Context, taskID string, messages
 }
 
 func (c *Client) CompleteTask(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, fence ...*protocol.TaskKnowledgeFence) error {
-	return c.completeTaskWithCandidate(ctx, taskID, output, branchName, sessionID, workDir, sessionRolloutMissing, retiredSessionID, durableWorkDir, nil, fence...)
+	report := terminalTaskReport{taskID: taskID, output: output, branchName: branchName, sessionID: sessionID, workDir: workDir,
+		sessionRolloutMissing: sessionRolloutMissing, retiredSessionID: retiredSessionID, durableWorkDir: durableWorkDir}
+	if len(fence) > 0 {
+		report.knowledgeFence = fence[0]
+	}
+	return c.completeTaskReport(ctx, report)
 }
 
-func (c *Client) completeTaskWithCandidate(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, candidate *protocol.LocalWorktreeCandidate, fence ...*protocol.TaskKnowledgeFence) error {
-	body := map[string]any{"output": output}
-	addKnowledgeFence(body, fence)
-	if branchName != "" {
-		body["branch_name"] = branchName
-		if candidate != nil {
-			body["local_worktree_candidate"] = candidate
+func (c *Client) completeTaskReport(ctx context.Context, report terminalTaskReport) error {
+	body := map[string]any{"output": report.output}
+	if report.knowledgeFence != nil {
+		body["knowledge_fence"] = report.knowledgeFence
+	}
+	if report.branchName != "" {
+		body["branch_name"] = report.branchName
+		if report.candidate != nil {
+			body["local_worktree_candidate"] = report.candidate
+			if report.candidateResourceID != "" {
+				body["local_worktree_resource_id"] = report.candidateResourceID
+			}
 		}
+	} else if report.verified.Valid() {
+		body["local_worktree_verified"] = report.verified
 	}
-	if sessionID != "" {
-		body["session_id"] = sessionID
+	if report.sessionID != "" {
+		body["session_id"] = report.sessionID
 	}
-	if workDir != "" {
-		body["work_dir"] = workDir
+	if report.workDir != "" {
+		body["work_dir"] = report.workDir
 	}
-	if durableWorkDir != "" {
-		body["durable_work_dir"] = durableWorkDir
+	if report.durableWorkDir != "" {
+		body["durable_work_dir"] = report.durableWorkDir
 	}
-	if sessionRolloutMissing {
+	if report.sessionRolloutMissing {
 		body["session_rollout_missing"] = true
 	}
-	if retiredSessionID != "" {
-		body["retired_session_id"] = retiredSessionID
+	if report.retiredSessionID != "" {
+		body["retired_session_id"] = report.retiredSessionID
 	}
-	return c.postJSONWithRetry(ctx, fmt.Sprintf("/api/daemon/tasks/%s/complete", taskID), body, nil, defaultTerminalRetrySchedule)
+	return c.postJSONWithRetry(ctx, fmt.Sprintf("/api/daemon/tasks/%s/complete", report.taskID), body, nil, defaultTerminalRetrySchedule)
 }
 
 func (c *Client) ReportTaskUsage(ctx context.Context, taskID string, usage []TaskUsageEntry) error {

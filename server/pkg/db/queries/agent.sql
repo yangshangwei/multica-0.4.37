@@ -368,11 +368,15 @@ SELECT
     COALESCE(sqlc.narg('is_leader_task')::boolean, FALSE),
     sqlc.narg(handoff_note),
     sqlc.narg(squad_id),
-    CASE
-        WHEN COALESCE(sqlc.narg('head_sha')::text, '') <> ''
-        THEN jsonb_build_object('head_sha', sqlc.narg('head_sha')::text)
-        ELSE NULL
-    END,
+    NULLIF(
+        CASE WHEN COALESCE(sqlc.narg('head_sha')::text, '') <> ''
+             THEN jsonb_build_object('head_sha', sqlc.narg('head_sha')::text)
+             ELSE '{}'::jsonb END
+        || CASE WHEN sqlc.narg('feature_delivery')::jsonb IS NOT NULL
+                THEN jsonb_build_object('feature_delivery', sqlc.narg('feature_delivery')::jsonb)
+                ELSE '{}'::jsonb END,
+        '{}'::jsonb
+    ),
     sqlc.narg(originator_user_id),
     sqlc.narg(accountable_user_id),
     sqlc.narg(runtime_mcp_overlay),

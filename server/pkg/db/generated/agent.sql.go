@@ -2626,12 +2626,15 @@ SELECT
     COALESCE($9::boolean, FALSE),
     $10,
     $11,
-    CASE
-        WHEN COALESCE($12::text, '') <> ''
-        THEN jsonb_build_object('head_sha', $12::text)
-        ELSE NULL
-    END,
-    $13,
+    NULLIF(
+        CASE WHEN COALESCE($12::text, '') <> ''
+             THEN jsonb_build_object('head_sha', $12::text)
+             ELSE '{}'::jsonb END
+        || CASE WHEN $13::jsonb IS NOT NULL
+                THEN jsonb_build_object('feature_delivery', $13::jsonb)
+                ELSE '{}'::jsonb END,
+        '{}'::jsonb
+    ),
     $14,
     $15,
     $16,
@@ -2641,8 +2644,9 @@ SELECT
     $20,
     $21,
     $22,
-    COALESCE($23::uuid, gen_random_uuid()),
-    $24::uuid
+    $23,
+    COALESCE($24::uuid, gen_random_uuid()),
+    $25::uuid
 WHERE lock_task_owner_rows($1, $3, $2)
   AND lock_issue_execution($3, $5, $6::uuid[])
 RETURNING id, agent_id, issue_id, status, priority, dispatched_at, started_at, completed_at, result, error, created_at, context, runtime_id, session_id, work_dir, trigger_comment_id, chat_session_id, autopilot_run_id, attempt, max_attempts, parent_task_id, failure_reason, trigger_summary, force_fresh_session, is_leader_task, wait_reason, initiator_user_id, handoff_note, prepare_lease_expires_at, squad_id, runtime_mcp_overlay, escalation_for_task_id, fire_at, originator_user_id, runtime_connected_apps, coalesced_comment_ids, delivered_comment_ids, chat_input_task_id, chat_finalize_deferred_at, originator_source, delegated_from_task_id, retry_of_task_id, rerun_of_task_id, rule_version_id, trigger_evidence_kind, trigger_evidence_ref_id, accountable_user_id, session_rollout_missing, retired_session_id, quick_actions_disabled, regenerate_quick_actions_for, branch_name, durable_work_dir, channel_context_revision, submitted_installation_id, execution_installation_id, execution_binding_id, execution_binding_epoch, state_version, execution_admission_version, claim_generation, queued_at, queued_at_source, knowledge_context_version, knowledge_delivery, failure_diagnostic
@@ -2661,6 +2665,7 @@ type CreateAgentTaskParams struct {
 	HandoffNote             pgtype.Text   `json:"handoff_note"`
 	SquadID                 pgtype.UUID   `json:"squad_id"`
 	HeadSha                 pgtype.Text   `json:"head_sha"`
+	FeatureDelivery         []byte        `json:"feature_delivery"`
 	OriginatorUserID        pgtype.UUID   `json:"originator_user_id"`
 	AccountableUserID       pgtype.UUID   `json:"accountable_user_id"`
 	RuntimeMcpOverlay       []byte        `json:"runtime_mcp_overlay"`
@@ -2707,6 +2712,7 @@ func (q *Queries) CreateAgentTask(ctx context.Context, arg CreateAgentTaskParams
 		arg.HandoffNote,
 		arg.SquadID,
 		arg.HeadSha,
+		arg.FeatureDelivery,
 		arg.OriginatorUserID,
 		arg.AccountableUserID,
 		arg.RuntimeMcpOverlay,

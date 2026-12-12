@@ -78,6 +78,9 @@ const (
 // LocalWorktreeParams describes the worktree Prepare should build for a
 // local_directory task running in worktree mode.
 type LocalWorktreeParams struct {
+	// Verification bypasses both user snapshots and the agent's conversation branch.
+	Verification *protocol.LocalWorktreeCandidate `json:"verification,omitempty"`
+
 	// LocalPath is the user's configured directory. It may be the repo root
 	// or any subdirectory of it; the worktree always covers the whole repo,
 	// and the agent's cwd is the matching subdirectory inside it.
@@ -143,6 +146,9 @@ func localWorktreeConversation(params PrepareParams) (key, id string) {
 // LocalWorktree is a prepared worktree plus everything the daemon needs to
 // finalize it after the agent exits.
 type LocalWorktree struct {
+	// Verification survives the preparation helper's JSON round trip.
+	Verification *protocol.LocalWorktreeCandidate `json:"verification,omitempty"`
+
 	// GitRoot is the user's repository root — the repo that owns the branch.
 	GitRoot string
 	// Path is the worktree root inside the env root.
@@ -339,6 +345,10 @@ func PrepareLocalWorktree(params LocalWorktreeParams, logger *slog.Logger) (*Loc
 	}
 	defer unlock()
 
+	if params.Verification != nil {
+		return prepareVerificationWorktree(gitRoot, worktreePath, rel, *params.Verification)
+	}
+
 	if _, statErr := os.Stat(worktreePath); statErr == nil {
 		// Prepare wipes and recreates envRoot, so an existing worktree path
 		// means a stale registration in the user's repo pointing here. Remove
@@ -529,6 +539,9 @@ func PrepareLocalWorktree(params LocalWorktreeParams, logger *slog.Logger) (*Loc
 func (w *LocalWorktree) Finalize(logger *slog.Logger) (finalOutcome LocalWorktreeOutcome, finalErr error) {
 	if w == nil {
 		return LocalWorktreeOutcome{}, nil
+	}
+	if w.Verification != nil {
+		return w.finalizeVerification(logger)
 	}
 	outcome := LocalWorktreeOutcome{Branch: w.Branch}
 

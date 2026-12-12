@@ -213,18 +213,20 @@ const (
 // reportTerminalTask gives the durable outbox one insertion point without
 // revisiting every task exit when it is added.
 type terminalTaskReport struct {
-	candidate         *protocol.LocalWorktreeCandidate
-	failureDiagnostic *protocol.FailureDiagnostic
-	knowledgeFence    *protocol.TaskKnowledgeFence
-	kind              terminalTaskReportKind
-	taskID            string
-	output            string
-	branchName        string
-	errorMessage      string
-	sessionID         string
-	workDir           string
-	durableWorkDir    string
-	failureReason     string
+	candidate           *protocol.LocalWorktreeCandidate
+	candidateResourceID string
+	verified            *protocol.DeliveryVerificationTarget
+	failureDiagnostic   *protocol.FailureDiagnostic
+	knowledgeFence      *protocol.TaskKnowledgeFence
+	kind                terminalTaskReportKind
+	taskID              string
+	output              string
+	branchName          string
+	errorMessage        string
+	sessionID           string
+	workDir             string
+	durableWorkDir      string
+	failureReason       string
 	// sessionRolloutMissing is true when the daemon withheld this task's Codex
 	// session because its rollout was not in the store (MUL-5305). The server
 	// clears the resume pointer and flags the continuity gap for the next claim.
@@ -5658,6 +5660,8 @@ func (d *Daemon) reportTaskResult(ctx context.Context, taskID string, result Tas
 		err := d.reportTerminalTask(ctx, terminalTaskReport{
 			kind:                  terminalTaskReportComplete,
 			candidate:             result.LocalWorktreeCandidate,
+			candidateResourceID:   result.LocalWorktreeResourceID,
+			verified:              result.LocalWorktreeVerified,
 			taskID:                taskID,
 			output:                result.Comment,
 			branchName:            result.BranchName,
@@ -5771,7 +5775,7 @@ func (d *Daemon) reportTerminalTask(parentCtx context.Context, report terminalTa
 
 	switch report.kind {
 	case terminalTaskReportComplete:
-		return d.client.completeTaskWithCandidate(ctx, report.taskID, report.output, report.branchName, report.sessionID, report.workDir, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.candidate, report.knowledgeFence)
+		return d.client.completeTaskReport(ctx, report)
 	case terminalTaskReportFail:
 		return d.client.FailTaskWithDiagnostic(ctx, report.taskID, report.errorMessage, report.sessionID, report.workDir, report.branchName, report.failureReason, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.failureDiagnostic, report.knowledgeFence)
 	default:
@@ -6913,6 +6917,11 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	if task.WorkspaceID == "" {
 		return TaskResult{}, fmt.Errorf("refusing to spawn agent: task has no workspace_id (task_id=%s)", task.ID)
 	}
+	if task.DeliveryVerificationTarget != nil {
+		// Session files can be reachable across working directories. Never let
+		// an earlier candidate's resumed session choose the verification tree.
+		task.PriorSessionID, task.PriorWorkDir = "", ""
+	}
 
 	prepareTimeout := d.effectiveTaskPrepareTimeout()
 	prepareCtx, cancelPrepare := context.WithTimeoutCause(ctx, prepareTimeout, errTaskPrepareTimeout)
@@ -7101,7 +7110,15 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// Resolve any local_directory assignment again here so runTask can plumb
 	// LocalWorkDir into execenv. handleTask already validated + locked the
 	// path for worker tasks; leader tasks intentionally skip the assignment.
-	localAssignment, _ := localDirectoryAssignmentForTask(task, d.cfg.DaemonID)
+	localAssignment, assignmentErr := localDirectoryAssignmentForTask(task, d.cfg.DaemonID)
+	if assignmentErr != nil {
+		return TaskResult{}, assignmentErr
+	}
+	if target := task.DeliveryVerificationTarget; target != nil {
+		if !target.Valid() || task.IssueID == "" || !localAssignment.UsesWorktree() || localAssignment.ResourceID != target.ResourceID {
+			return TaskResult{}, errors.New("delivery verification requires the specified local worktree resource and a valid candidate")
+		}
+	}
 	// Reuse intentionally skipped for local_directory tasks: the prior
 	// WorkDir is the user's own path (always present) but the reuse path
 	// loses the envRoot association the GC loop needs, and re-running
@@ -7394,6 +7411,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		}
 		if localAssignment.UsesWorktree() {
 			prepParams.LocalWorktree = &execenv.LocalWorktreeParams{LocalPath: localAssignment.AbsPath}
+			if target := task.DeliveryVerificationTarget; target != nil {
+				prepParams.LocalWorktree.Verification = &target.Candidate
+			}
 			// Take the per-path mutex for the snapshot alone, then hand it
 			// straight back — long enough to read a consistent tree, short
 			// enough that worktree tasks still overlap for the run itself.
@@ -7469,6 +7489,14 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			}
 		}
 	}
+	if target := task.DeliveryVerificationTarget; target != nil {
+		if env.LocalWorktree == nil || env.LocalWorktree.Verification == nil || *env.LocalWorktree.Verification != target.Candidate {
+			// An incompatible preparation helper may have ignored the target.
+			// No provider has run, so discard only the newly prepared checkout.
+			env.LocalWorktree.Discard(taskLog)
+			return TaskResult{}, errors.New("preparation did not confirm the requested delivery verification checkout")
+		}
+	}
 	// Belt-and-suspenders: also mark whatever root we ended up with, in case
 	// future changes diverge from ResolveRootDir.
 	if env.RootDir != resolvedRoot && env.RootDir != "" {
@@ -7500,6 +7528,12 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			if finalizeErr == nil {
 				if returnErr == nil && taskResult.Status == "completed" {
 					taskResult.LocalWorktreeCandidate = outcome.Candidate
+					if outcome.Candidate != nil && localAssignment != nil {
+						taskResult.LocalWorktreeResourceID = localAssignment.ResourceID
+					}
+					if task.DeliveryVerificationTarget != nil {
+						taskResult.LocalWorktreeVerified = task.DeliveryVerificationTarget
+					}
 				}
 				// The configured local_directory becomes authoritative only after
 				// Finalize confirms the disposable task worktree is actually gone.

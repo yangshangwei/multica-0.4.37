@@ -142,7 +142,11 @@ func LockDeliveryProjectPolicy(ctx context.Context, tx pgx.Tx, workspace, projec
 	}
 	return row, policy, nil
 }
-func CheckDeliveryCreateInTx(ctx context.Context, tx pgx.Tx, workspace, project pgtype.UUID, target string) (err error) {
+func CheckDeliveryCreateInTx(ctx context.Context, tx pgx.Tx, workspace, project pgtype.UUID, target string) error {
+	return checkDeliveryCreateInTx(ctx, tx, workspace, project, target, false)
+}
+
+func checkDeliveryCreateInTx(ctx context.Context, tx pgx.Tx, workspace, project pgtype.UUID, target string, collaborationRoot bool) (err error) {
 	defer func() { err = deliveryCompletionError(err) }()
 	if tx == nil {
 		return DeliveryCompletionError{503, "delivery_completion_unavailable"}
@@ -159,6 +163,9 @@ func CheckDeliveryCreateInTx(ctx context.Context, tx pgx.Tx, workspace, project 
 	if err != nil {
 		return err
 	}
+	if !collaborationRoot && FeatureDeliveryGated(project) && (status.Category == issuestatus.InReview || status.Category == issuestatus.Done) {
+		return DeliveryCompletionError{409, "feature_delivery_create_forbidden"}
+	}
 	if policy.Mode == "enforce" && status.Category == "done" {
 		return DeliveryCompletionError{409, "delivery_create_done_forbidden"}
 	}
@@ -172,7 +179,7 @@ func CheckDeliveryProjectDeleteInTx(ctx context.Context, tx pgx.Tx, project db.P
 	if err != nil {
 		return err
 	}
-	if policy.Mode == "enforce" {
+	if policy.Mode == "enforce" || FeatureDeliveryGated(project.ID) {
 		return DeliveryCompletionError{409, "delivery_project_policy_disable_required"}
 	}
 	return nil
@@ -277,6 +284,9 @@ func PrepareDeliveryMutationInTx(ctx context.Context, tx pgx.Tx, in DeliveryMuta
 		if e = completionRevalidateEvidence(ctx, tx, row, request, current, in.Metrics); e != nil {
 			return out, e
 		}
+		if e = checkFeatureDeliveryAdmission(ctx, tx, in, oldCategory, status.Category, &row); e != nil {
+			return out, e
+		}
 		prepared := &DeliveryPreparedMutation{tx: tx, authorization: row, request: request, credential: in.Credential, webhook: in.Webhook, before: current, candidate: in.Candidate, mutationDigest: digest, metrics: in.Metrics}
 		return DeliveryPrepareResult{State: DeliveryPrepared, Prepared: prepared}, nil
 	}
@@ -293,6 +303,9 @@ func PrepareDeliveryMutationInTx(ctx context.Context, tx pgx.Tx, in DeliveryMuta
 			return out, e
 		}
 		targetCategory = status.Category
+	}
+	if err = checkFeatureDeliveryAdmission(ctx, tx, in, oldCategory, targetCategory, nil); err != nil {
+		return out, err
 	}
 	if oldCategory == "done" || targetCategory != "done" {
 		return DeliveryPrepareResult{State: DeliveryNotApplicable}, nil

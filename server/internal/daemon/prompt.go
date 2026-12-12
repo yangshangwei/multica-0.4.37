@@ -234,6 +234,11 @@ func BuildPrompt(task Task, provider string, options ...PromptOption) string {
 	if opts.knowledgeContext != "" {
 		body += "\n\n" + opts.knowledgeContext
 	}
+	if target := task.DeliveryVerificationTarget; target.Valid() {
+		body += fmt.Sprintf("\n\n## Delivery verification target\nsource_task_id=%s\nresource_id=%s\nbase_commit=%s\ncommit=%s\ntree=%s\n"+
+			"Use the pinned worktree without changing it. Post one multica-delivery block in a comment on this issue following the Delivery verification target section of multica-working-on-issues.\n",
+			target.SourceTaskID, target.ResourceID, target.Candidate.BaseCommit, target.Candidate.Commit, target.Candidate.Tree)
+	}
 	return body
 }
 

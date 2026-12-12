@@ -665,3 +665,32 @@ func splitFrontmatter(content string) (map[string]string, string, bool) {
 	}
 	return fm, body, true
 }
+
+// The server-delivered skill owns the wire examples even when the workspace
+// reuses an older role skill. Only one example belongs in an actual comment.
+func TestWorkingOnIssuesSkillDeliveryExamples(t *testing.T) {
+	skill, ok := findSkill(t, "multica-working-on-issues")
+	if !ok {
+		return
+	}
+	_, body, ok := strings.Cut(skill.Content, "## Delivery verification target\n")
+	if !ok {
+		t.Fatal("missing runtime target section")
+	}
+	section, _, _ := strings.Cut(body, "\n## ")
+	blocks := strings.Split(section, "```multica-delivery\n")
+	if len(blocks) != 3 {
+		t.Fatalf("want one QA and one reviewer example, got %d", len(blocks)-1)
+	}
+	commit := strings.Repeat("a", 40)
+	for i, role := range []string{"qa-engineer", "code-reviewer"} {
+		payload, _, closed := strings.Cut(blocks[i+1], "\n```")
+		if !closed || strings.Contains(payload, "\n") {
+			t.Fatalf("%s example must be one line", role)
+		}
+		content := "Evidence\n\n```multica-delivery\n" + strings.ReplaceAll(payload, "<commit>", commit) + "\n```"
+		if verdict := parseFeatureReport(content, role, commit); verdict == nil || verdict.Verdict != "pass" {
+			t.Errorf("%s example does not satisfy the delivery report parser", role)
+		}
+	}
+}

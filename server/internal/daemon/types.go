@@ -99,6 +99,9 @@ type TaskStatus struct {
 }
 
 type Task struct {
+	// An explicit target requires a verified detached checkout before launch.
+	DeliveryVerificationTarget *protocol.DeliveryVerificationTarget `json:"delivery_verification_target,omitempty"`
+
 	KnowledgeContext     *protocol.TaskKnowledgeClaimDescriptor `json:"knowledge_context,omitempty"`
 	ExecutionFence       *ExecutionFence                        `json:"execution_fence,omitempty"`
 	ID                   string                                 `json:"id"`
@@ -227,20 +230,27 @@ type Task struct {
 	recoveredKnowledgeFence *protocol.TaskKnowledgeFence
 }
 
-// UnmarshalJSON decodes knowledge_context apart from the rest of the task, so
-// one descriptor this daemon cannot decode strictly refuses only its own task
-// instead of failing a claim response the server has already committed. The
-// descriptor and its session stay strictly decoded; errors in any other task
-// field still fail the whole decode.
+// UnmarshalJSON isolates knowledge and verification descriptors. A malformed
+// descriptor must refuse its own launch without losing other claimed tasks.
 func (t *Task) UnmarshalJSON(raw []byte) error {
 	type taskWire Task
 	var wire struct {
 		*taskWire
 		KnowledgeContext json.RawMessage `json:"knowledge_context,omitempty"`
+		Verification     json.RawMessage `json:"delivery_verification_target,omitempty"`
 	}
 	wire.taskWire = (*taskWire)(t)
 	if err := json.Unmarshal(raw, &wire); err != nil {
 		return err
+	}
+	t.DeliveryVerificationTarget = nil
+	if len(wire.Verification) != 0 {
+		// Keep even null or malformed targets distinguishable from omission.
+		var target protocol.DeliveryVerificationTarget
+		if err := json.Unmarshal(wire.Verification, &target); err != nil {
+			target = protocol.DeliveryVerificationTarget{}
+		}
+		t.DeliveryVerificationTarget = &target
 	}
 	t.KnowledgeContext, t.knowledgeRejected, t.recoveredKnowledgeFence = nil, false, nil
 	if len(wire.KnowledgeContext) == 0 || string(wire.KnowledgeContext) == "null" {
@@ -393,7 +403,9 @@ type TaskResult struct {
 	SessionID         string                       `json:"session_id,omitempty"` // Claude session ID for future resumption
 	WorkDir           string                       `json:"work_dir,omitempty"`   // working directory used during execution
 	// Only successful worktree deliveries with changed file content carry this identity.
-	LocalWorktreeCandidate *protocol.LocalWorktreeCandidate `json:"local_worktree_candidate,omitempty"`
+	LocalWorktreeCandidate  *protocol.LocalWorktreeCandidate     `json:"local_worktree_candidate,omitempty"`
+	LocalWorktreeResourceID string                               `json:"local_worktree_resource_id,omitempty"`
+	LocalWorktreeVerified   *protocol.DeliveryVerificationTarget `json:"local_worktree_verified,omitempty"`
 	// DurableWorkDir replaces WorkDir only after a disposable local worktree
 	// was finalized and its removal was confirmed. Empty keeps WorkDir authoritative.
 	DurableWorkDir string `json:"durable_work_dir,omitempty"`

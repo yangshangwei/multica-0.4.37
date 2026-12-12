@@ -383,3 +383,44 @@ func TestCreateSquadFromTemplate_DefaultsToPrivateAccess(t *testing.T) {
 		}
 	}
 }
+
+// Staffing a v2 squad can reuse a workspace-owned v1 leader. Applying the
+// reviewed defaults is an explicit conditional edit, not a provenance change.
+func TestFeatureDeliveryTemplateUpgradePreservesWorkspaceCopies(t *testing.T) {
+	first := staffSquad(t, "feature-delivery", nil)
+	const teamRule = "Keep the team's compatibility checklist."
+	dbfx.Exec(t, "UPDATE squad SET template_version=1, instructions=$2 WHERE id=$1", first.Squad.ID, teamRule)
+	dbfx.Exec(t, "UPDATE agent SET template_version=1, instructions=$2 WHERE id=$1", first.Squad.LeaderID, teamRule)
+
+	fresh := staffSquad(t, "feature-delivery", map[string]any{"name": "New feature policy"})
+	template, _ := service.SquadTemplateByKey("feature-delivery")
+	leader, _ := service.AgentRoleTemplateByKey(template.LeaderTemplateKey)
+	if fresh.Squad.TemplateVersion != 2 || fresh.Squad.Instructions != template.Instructions() ||
+		fresh.Squad.LeaderID != first.Squad.LeaderID || len(fresh.CreatedAgents) != 0 {
+		t.Fatal("expected a v2 policy using the existing roster")
+	}
+
+	for _, tc := range []struct{ kind, id, defaults string }{
+		{"squad", first.Squad.ID, template.Instructions()},
+		{"agent", first.Squad.LeaderID, leader.Instructions()},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			f := instructionUpdateFixture{handler: testHandler, kind: tc.kind, id: tc.id}
+			before := f.read(t)
+			if before.Instructions != teamRule {
+				t.Fatal("restaffing replaced the team's saved instructions")
+			}
+			merged := tc.defaults + "\n\n" + teamRule
+			body := map[string]any{"instructions": merged, "expected_instructions": before.Instructions, "expected_updated_at": before.UpdatedAt}
+			testutil.Call(t, f.update, f.request(http.MethodPut, body)).Want(http.StatusOK)
+			body["instructions"] = tc.defaults
+			testutil.Call(t, f.update, f.request(http.MethodPut, body)).Want(http.StatusConflict)
+			if got := f.read(t); got.Instructions != merged || got.Name != before.Name {
+				t.Fatal("a stale template update overwrote the reviewed copy")
+			}
+		})
+	}
+	if n := dbfx.Count(t, "SELECT count(*) FROM squad s JOIN agent a ON a.id=s.leader_id WHERE s.id=$1 AND s.template_version=1 AND a.template_version=1", first.Squad.ID); n != 1 {
+		t.Fatal("editing saved instructions changed creation-time provenance")
+	}
+}

@@ -487,7 +487,7 @@ func (s *IssueService) CreateInTx(ctx context.Context, tx pgx.Tx, p IssueCreateP
 		return IssueCreateResult{}, err
 	}
 
-	if err := CheckDeliveryCreateInTx(ctx, tx, p.WorkspaceID, projectID, p.Status); err != nil {
+	if err := checkDeliveryCreateInTx(ctx, tx, p.WorkspaceID, projectID, p.Status, p.collaborationRoot); err != nil {
 		return IssueCreateResult{}, err
 	}
 

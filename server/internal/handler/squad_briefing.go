@@ -161,16 +161,13 @@ const squadOperatingProtocolHardRules = `Hard rules:
 - Do NOT restate the issue body or prior comments in your delegation —
   the assignee already has them. Repeating context is noise that
   buries the actual instruction.
-- Do NOT do the implementation work yourself unless the squad has no
-  other suitable members. The squad exists so work is split — bypassing
-  it defeats the point.
+- Do NOT do the implementation work yourself. If no suitable member is
+  available, explain the gap and request human help from the reporter
+  when possible. Never substitute yourself for a missing member.
 - Do NOT @mention members who don't appear in the Squad Roster below;
   they are not part of this squad.
 - One delegation comment per turn is enough. Avoid spamming multiple
   near-identical comments.
-- If the squad has no member capable of the task, post a comment
-  explaining the gap (and @mention the issue's reporter if possible)
-  rather than silently doing the work.
 - ALWAYS call ` + "`" + `multica squad activity` + "`" + ` before ending your turn —
   even when the outcome is no_action. If it errors on a turn where you
   posted no comment, leave one short comment instead; never let an

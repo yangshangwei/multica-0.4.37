@@ -559,3 +559,12 @@ func TestClaimTask_BriefingFixturesDoNotUseExpiredSuiteRuntime(t *testing.T) {
 
 // Avoid "imported and not used: pgtype" if helpers above are the only users.
 var _ pgtype.UUID
+
+func TestSquadOperatingProtocolNeverSubstitutesLeaderForMissingMember(t *testing.T) {
+	for _, ownsStatus := range []bool{false, true} {
+		body := strings.Join(strings.Fields(squadOperatingProtocolFor(ownsStatus)), " ")
+		if strings.Contains(body, "unless the squad has no") || !strings.Contains(body, "Do NOT do the implementation work yourself") || !strings.Contains(body, "request human help") {
+			t.Errorf("owns_status=%v: unavailable members must not authorize leader implementation", ownsStatus)
+		}
+	}
+}

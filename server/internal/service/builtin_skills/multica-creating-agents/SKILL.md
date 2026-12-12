@@ -164,13 +164,13 @@ comment. A published report does not automatically wake a squad leader or
 complete the autopilot's business lifecycle; a human or another already
 authorized actor handles the next step.
 
-Code Reviewer v2, Security Reviewer v2 and Migration Reviewer v3 similarly read
-only their current issue, comments and activity and deliver a new review comment
-on that issue. Changing a display name, instructions or autonomy does not widen
-this capability. Existing agents and saved skills are not upgraded automatically;
-the claim-time capability briefing takes precedence over reused skills. These
-are Multica API restrictions, not a sandbox for the daemon host or ambient
-credentials.
+Code Reviewer v2+, Security Reviewer v2+ and Migration Reviewer v3+ can read
+their current issue, comments and activity and add review comments only. Changes
+to names, instructions and autonomy cannot widen Multica API scope. Host and
+ambient access are separate. The claim-time capability briefing takes priority.
+Reused agents and skills retain their saved content and creation version.
+For bound QA and code reviews, use the Delivery verification target section
+of `multica-working-on-issues` even with an older saved role skill.
 
 The listed `diagnostician` role supplies only `multica-debugging`, uses
 concurrency one, and has Contributor authority. It reproduces an observed

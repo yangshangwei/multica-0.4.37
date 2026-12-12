@@ -342,7 +342,7 @@ func TestReadOnlyRoleTemplates_CapabilityDeliveryContract(t *testing.T) {
 		scope        []string
 	}{
 		{"progress-reporter", 2, 5, []string{"当前报告任务所属项目", "未关联项目", "仅当前报告任务"}},
-		{"code-reviewer", 2, 2, []string{"仅当前任务", "评论和活动"}},
+		{"code-reviewer", 3, 3, []string{"仅当前任务", "评论和活动"}},
 		{"security-reviewer", 2, 4, []string{"仅当前任务", "评论和活动"}},
 		{"migration-reviewer", 3, 2, []string{"仅当前任务", "评论和活动"}},
 	}
@@ -749,11 +749,14 @@ func TestRoleSkillTemplates_PresentationDefaults(t *testing.T) {
 // Local security repair is an explicit bounded exception in both role and
 // attached method; retaining a blanket stop in either would strand the squad.
 func TestSecurityRepair_LocalRoleAndSkillBoundary(t *testing.T) {
-	for _, pair := range []struct{ role, skill string }{{"qa-engineer", "multica-test-report"}, {"diagnostician", "multica-debugging"}} {
+	for _, pair := range []struct {
+		role, skill string
+		version     int32
+	}{{"qa-engineer", "multica-test-report", 3}, {"diagnostician", "multica-debugging", 2}} {
 		role, _ := AgentRoleTemplateByKey(pair.role)
 		skill, _ := RoleSkillTemplateByName(pair.skill)
-		if role.Version != 2 || skill.Version != 2 {
-			t.Errorf("%s/%s versions = %d/%d, want 2/2", pair.role, pair.skill, role.Version, skill.Version)
+		if role.Version != pair.version || skill.Version != pair.version {
+			t.Errorf("%s/%s versions = %d/%d, want %d for both", pair.role, pair.skill, role.Version, skill.Version, pair.version)
 		}
 		for name, body := range map[string]string{pair.role: role.Instructions(), pair.skill: skill.Content} {
 			t.Run(name, func(t *testing.T) {
@@ -769,5 +772,60 @@ func TestSecurityRepair_LocalRoleAndSkillBoundary(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Members receive their own role and skills, not the squad leader's policy.
+// Each role must therefore explain its own handoff, even with a reused skill.
+func TestFeatureDeliveryTemplates_CandidateHandoffs(t *testing.T) {
+	for _, tc := range []struct {
+		key     string
+		version int32
+		markers []string
+	}{
+		{"feature-delivery-lead", 2, []string{"小队规则", "不能自己代做", "不代替", "in_review", "done"}},
+		{"implementer", 2, []string{"候选提交", "基线", "待确认", "必改项", "不自行关闭"}},
+		{"qa-engineer", 3, []string{"候选提交", "文件树", "停止", "独立", "退出码", "验收标准", "Delivery verification target", "multica-working-on-issues"}},
+		{"code-reviewer", 3, []string{"候选提交", "审查基线", "完整差异", "必改项编号", "复审", "无法确认", "Delivery verification target", "multica-working-on-issues"}},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			role, ok := AgentRoleTemplateByKey(tc.key)
+			if !ok || role.Version != tc.version {
+				t.Errorf("expected %s v%d, got v%d", tc.key, tc.version, role.Version)
+			}
+			for _, marker := range tc.markers {
+				if !strings.Contains(role.Instructions(), marker) {
+					t.Errorf("missing %q", marker)
+				}
+			}
+			if tc.key == "feature-delivery-lead" && strings.Contains(role.Instructions(), "除非两项工作确实相互独立") {
+				t.Error("lead still permits concurrent work contrary to the squad policy")
+			}
+		})
+	}
+	squad, ok := SquadTemplateByKey("feature-delivery")
+	if !ok || squad.Version != 2 {
+		t.Errorf("expected feature-delivery v2, got v%d", squad.Version)
+	}
+	for _, marker := range []string{"每轮只交给一位成员", "同一候选提交", "旧结论作废", "审查员明确关闭", "复审", "独立审查均通过", "两次", "证据不足", "in_progress", "in_review", "done"} {
+		if !strings.Contains(squad.Instructions(), marker) {
+			t.Errorf("missing squad policy %q", marker)
+		}
+	}
+	for name, markers := range map[string][]string{
+		"multica-test-report": {"候选提交", "实际提交", "文件树", "退出码", "跳过", "原始输出"},
+		"multica-code-review": {"审查基线", "候选提交", "必改项编号", "复审", "未关闭"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			skill, ok := RoleSkillTemplateByName(name)
+			if !ok || skill.Version != 3 {
+				t.Errorf("expected %s v3, got v%d", name, skill.Version)
+			}
+			for _, marker := range markers {
+				if !strings.Contains(skill.Content, marker) {
+					t.Errorf("missing %q", marker)
+				}
+			}
+		})
 	}
 }

@@ -50,7 +50,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "implementer",
-		Version:            1,
+		Version:            2,
 		Listed:             true,
 		DefaultName:        "Implementer",
 		AvatarEmoji:        "🛠️",
@@ -68,7 +68,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "qa-engineer",
-		Version:            2,
+		Version:            3,
 		Listed:             true,
 		DefaultName:        "QA Engineer",
 		AvatarEmoji:        "🧪",
@@ -104,7 +104,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	},
 	{
 		Key:                "code-reviewer",
-		Version:            2,
+		Version:            3,
 		Listed:             true,
 		DefaultName:        "Code Reviewer",
 		AvatarEmoji:        "🔬",
@@ -274,7 +274,7 @@ var builtinAgentRoleTemplates = []AgentRoleTemplate{
 	// instructions supply the judgement about who gets what.
 	{
 		Key:                "feature-delivery-lead",
-		Version:            1,
+		Version:            2,
 		DefaultName:        "Feature Delivery Lead",
 		AvatarEmoji:        "🧭",
 		Autonomy:           AutonomyCoordinator,

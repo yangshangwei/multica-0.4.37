@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -22,15 +23,19 @@ func (s *TaskService) stageFeatureReviewReturn(ctx context.Context, q *db.Querie
 		return nil, nil
 	}
 	project := featureflags.FeatureDeliveryReviewProjectID(ctx, s.FeatureFlags)
-	if project == "" {
+	binding := readFeatureBinding(task)
+	if project == "" && binding == nil {
 		return nil, nil
 	}
 	issue, err := q.GetIssue(ctx, task.IssueID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	if err != nil || !issue.ProjectID.Valid || util.UUIDToString(issue.ProjectID) != project {
+	if err != nil || !issue.ProjectID.Valid {
 		return nil, err
+	}
+	if util.UUIDToString(issue.ProjectID) != project && !(binding != nil && FeatureDeliveryGated(issue.ProjectID)) {
+		return nil, nil
 	}
 	target, err := s.loadDelegatedFailureRecoveryTarget(ctx, q, task)
 	if err != nil || target == nil || !target.isFeatureReview() {
@@ -44,6 +49,16 @@ func (s *TaskService) stageFeatureReviewReturn(ctx context.Context, q *db.Querie
 
 func (target *delegatedFailureRecoveryTarget) isFeatureReview() bool {
 	return target.securityReturn && target.agent.TemplateKey == "feature-delivery-lead"
+}
+
+// Bound implementers and QA may post ordinary comments before worktree
+// finalization. Their later system signal uses the same identity checks as a
+// restricted reviewer, even when the gate was disabled after dispatch.
+func scopedWorkerReturn(ctx context.Context, q *db.Queries, worker db.AgentTaskQueue) (bool, error) {
+	if readFeatureBinding(worker) != nil {
+		return true, nil
+	}
+	return RestrictedAgentResult(ctx, q, util.UUIDToString(worker.AgentID))
 }
 
 // Restricted reviewer completion is a platform lifecycle return, never permission
@@ -64,14 +79,29 @@ func (s *TaskService) securityReviewerReturnAllowed(ctx context.Context, q *db.Q
 	if squad.ArchivedAt.Valid || squad.LeaderID != source.AgentID {
 		return false, nil
 	}
+	binding := readFeatureBinding(worker)
 	switch squad.TemplateKey {
 	case "security-remediation":
-		if leader.TemplateKey != "security-remediation-lead" {
+		if binding != nil || leader.TemplateKey != "security-remediation-lead" {
 			return false, nil
 		}
 	case "feature-delivery":
-		if leader.TemplateKey != "feature-delivery-lead" || !issue.ProjectID.Valid ||
-			featureflags.FeatureDeliveryReviewProjectID(ctx, s.FeatureFlags) != util.UUIDToString(issue.ProjectID) {
+		if leader.TemplateKey != "feature-delivery-lead" || !issue.ProjectID.Valid {
+			return false, nil
+		}
+		if binding != nil {
+			if !FeatureDeliveryGated(issue.ProjectID) || !deliveryWorker(binding.Role) {
+				return false, nil
+			}
+			scope, err := deliveryScope(ctx, q, issue)
+			var hold DeliveryCompletionError
+			if errors.As(err, &hold) {
+				return false, nil
+			}
+			if err != nil || scope.Scope != binding.Scope || scope.ResourceID != binding.ResourceID {
+				return false, err
+			}
+		} else if featureflags.FeatureDeliveryReviewProjectID(ctx, s.FeatureFlags) != util.UUIDToString(issue.ProjectID) {
 			return false, nil
 		}
 	default:
@@ -93,10 +123,17 @@ func (s *TaskService) securityReviewerReturnAllowed(ctx context.Context, q *db.Q
 	if err != nil {
 		return false, err
 	}
-	if (squad.TemplateKey == "feature-delivery" && reviewer.TemplateKey != "code-reviewer") ||
-		auth.TaskCapabilityProfile(reviewer.TemplateKey, reviewer.TemplateVersion) != auth.TaskCapabilityReviewer ||
-		reviewer.WorkspaceID != issue.WorkspaceID || reviewer.ArchivedAt.Valid || !worker.RuntimeID.Valid || reviewer.RuntimeID != worker.RuntimeID {
+	if reviewer.WorkspaceID != issue.WorkspaceID || reviewer.ArchivedAt.Valid || !worker.RuntimeID.Valid || reviewer.RuntimeID != worker.RuntimeID {
 		return false, nil
+	}
+	if binding != nil && binding.Role != reviewer.TemplateKey {
+		return false, nil
+	}
+	if binding == nil || binding.Role == "code-reviewer" {
+		if (squad.TemplateKey == "feature-delivery" && reviewer.TemplateKey != "code-reviewer") ||
+			auth.TaskCapabilityProfile(reviewer.TemplateKey, reviewer.TemplateVersion) != auth.TaskCapabilityReviewer {
+			return false, nil
+		}
 	}
 	for _, agent := range []db.Agent{leader, reviewer} {
 		runtime, err := s.runtimeLookup(q).Get(ctx, agent.RuntimeID)
@@ -165,7 +202,7 @@ func (s *TaskService) validateSecurityReviewReturnTask(ctx context.Context, q *d
 		if err != nil {
 			return err
 		}
-		restricted, err := RestrictedAgentResult(ctx, q, util.UUIDToString(worker.AgentID))
+		restricted, err := scopedWorkerReturn(ctx, q, worker)
 		if err != nil {
 			return err
 		}
@@ -206,6 +243,20 @@ func (s *TaskService) validateSecurityReviewReturnTask(ctx context.Context, q *d
 
 func reviewerReturnContent(ctx context.Context, q *db.Queries, target *delegatedFailureRecoveryTarget) (string, error) {
 	worker, source := target.failed, target.source
+	if binding := readFeatureBinding(worker); binding != nil {
+		// The daemon receipt and explicit report are only available after the
+		// terminal update. A progress-triggered leader may already have exited.
+		status := "Required delivery evidence is missing. Ask for evidence or report the blocker."
+		var facts deliveryFacts
+		if worker.Status == "completed" && json.Unmarshal(worker.Result, &facts) == nil && facts.Attested {
+			if binding.Role == "implementer" && facts.Candidate.Valid() && facts.ResourceID == binding.ResourceID {
+				status = fmt.Sprintf("Check the current candidate before assigning verification. Reported commit: %s, tree: %s.", facts.Candidate.Commit, facts.Candidate.Tree)
+			} else if binding.Target.Valid() && facts.Verified != nil && *facts.Verified == *binding.Target && facts.Report != nil {
+				status = fmt.Sprintf("Read the recorded %s result for commit %s and recheck the current delivery evidence.", binding.Role, binding.Target.Candidate.Commit)
+			}
+		}
+		return fmt.Sprintf("Delegated %s task `%s` %s. %s This is a request for reassessment, not approval or acceptance.", binding.Role, util.UUIDToString(worker.ID), worker.Status, status), nil
+	}
 	if worker.Status == "failed" {
 		return fmt.Sprintf("Delegated reviewer task `%s` failed without an automatic retry pending. Required review evidence is missing: use the workflow's bounded redispatch or report the blocker for human handling. Never skip a required review or accept the issue from this failure. Source coordinator task: `%s`.", util.UUIDToString(worker.ID), util.UUIDToString(source.ID)), nil
 	}
@@ -235,17 +286,49 @@ func (s *TaskService) returnSecurityReviewerCompletion(ctx context.Context, task
 	if err != nil {
 		return err
 	}
-	if auth.TaskCapabilityProfile(agent.TemplateKey, agent.TemplateVersion) != auth.TaskCapabilityReviewer {
+	if readFeatureBinding(task) == nil && auth.TaskCapabilityProfile(agent.TemplateKey, agent.TemplateVersion) != auth.TaskCapabilityReviewer {
 		return nil
 	}
 	_, err = s.recoverDelegatedTaskFailure(ctx, task)
 	return err
 }
 
+// A progress comment can already occupy the leader's pending slot when the
+// PR head advances. Never merge the terminal signal across those heads. The
+// committed outbox entry remains pending for the next sweep after the slot
+// clears. All other identity conflicts retain their ordinary error behavior.
+func (s *TaskService) deliveryReturnWaitingForHead(ctx context.Context, target *delegatedFailureRecoveryTarget) (bool, error) {
+	head, err := s.Queries.GetIssueReviewHeadSha(ctx, target.issue.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	active, err := s.Queries.ListActiveTasksByIssue(ctx, target.issue.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, pending := range active {
+		if (pending.Status != "queued" && pending.Status != "dispatched") ||
+			!pending.IsLeaderTask || pending.AgentID != target.agent.ID || pending.SquadID != target.source.SquadID ||
+			pending.RuntimeID != target.agent.RuntimeID || pending.OriginatorUserID != target.failed.OriginatorUserID {
+			continue
+		}
+		var prior struct {
+			Head string `json:"head_sha"`
+		}
+		if len(pending.Context) > 0 {
+			if err := json.Unmarshal(pending.Context, &prior); err != nil {
+				return false, err
+			}
+		}
+		return prior.Head != head, nil
+	}
+	return false, nil
+}
+
 // A refused lifecycle return is permanently inert. A later human action must
 // create a new authorized delegation, rather than reviving the old obligation.
 func (s *TaskService) withdrawSecurityReviewReturn(ctx context.Context, comment db.Comment, worker db.AgentTaskQueue) error {
-	restricted, err := RestrictedAgentResult(ctx, s.Queries, util.UUIDToString(worker.AgentID))
+	restricted, err := scopedWorkerReturn(ctx, s.Queries, worker)
 	if err != nil || !restricted {
 		return err
 	}

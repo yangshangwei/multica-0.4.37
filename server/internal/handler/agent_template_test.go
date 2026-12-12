@@ -134,6 +134,7 @@ func TestCreateAgentFromTemplate_ObserverRevisionsPreserveWorkspaceCopies(t *tes
 		skillVersion int32
 	}{
 		{"migration-reviewer", "multica-migration-review", 3, 2},
+		{"code-reviewer", "multica-code-review", 3, 3},
 		{"architect", "multica-architecture-decision-record", 2, 6},
 	} {
 		t.Run(tc.roleKey, func(t *testing.T) {

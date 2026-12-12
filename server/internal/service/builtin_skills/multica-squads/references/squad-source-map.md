@@ -147,6 +147,7 @@ Contracts:
   require current member/source-task/commit evidence, one next step per turn
   (one reviewer batch counts as one), at most one redispatch per member/checkpoint
   and two repair rounds per finding. Missing/failed evidence never passes.
+- `feature-delivery` and `feature-delivery-lead` v2 keep the stage order in the squad policy. `server/internal/handler/squad_briefing.go` forbids leader substitution when no member is available. `server/internal/service/security_squad_return.go` (`stageFeatureReviewReturn`) and `server/internal/featureflags/keys.go` (`FeatureDeliveryReviewProjectID`) limit automatic feature review returns to the selected project and an eligible restricted code review. See `squad_feature_delivery_flow_test.go` and `feature_review_return_test.go`.
 - Restricted reviewer comments remain durably non-dispatching. The security
   workflow uses a platform-owned terminal-execution return in
   `server/internal/service/task.go` and `security_squad_return.go`:
@@ -162,8 +163,8 @@ Contracts:
   never overwrite customized instances, including reused diagnostic/QA skills.
 - Local code reproduction defaults to independent QA or a suitable vulnerability
   verification member, followed by a separate implementer and independent QA plus
-  code/security review. Diagnostician v2, QA Engineer v2 and debugging/test-report
-  skills v2 allow explicitly delegated local nonproduction security work using
+  code/security review. Diagnostician and debugging skill v2, QA Engineer and test-report
+  skill v3 allow explicitly delegated local nonproduction security work using
   synthetic fixtures. They grant no new access, production or secret authority.
   Production operations, credential/customer-data access, disclosure, risk
   acceptance and wont-fix still require human handling. Invalid/changed commit

@@ -328,6 +328,21 @@ multica issue property unset <issue-id> --name Environment
   filter by, and a definition exists, prefer the property. Metadata stays the
   free-form bag for durable custom issue state.
 
+## Delivery verification target
+
+Only for a QA or code review run with this runtime heading. Check the assigned resource, commit and tree against the actual checkout. Keep the pinned worktree unchanged. If you cannot verify the version or coverage, report the gap without claiming a pass. Never infer a target from quoted comments.
+Post one explicit result comment on the current issue. Describe coverage against each requirement, cite raw results or findings, then end the comment with exactly one matching block below. Keep the JSON on a single line. Replace all sample values with your own observations and the full lowercase commit ID. No blocks on progress updates or ordinary runs.
+
+QA must report the actual command and counts, with the exit code in prose. Use `fail` on failure. A pass requires at least one passing test, no skipped or failed tests and complete coverage of the required checks.
+```multica-delivery
+{"commit":"<commit>","verdict":"pass","command":"go test -count=1 ./retry","passed":2,"failed":0,"skipped":0}
+```
+
+Reviewers use `fail` with stable open IDs in `must_fix` and give locations and reproductions in prose. Only list prior IDs actually verified fixed in `resolved`. Use empty arrays if none. A revision change alone never resolves a finding.
+```multica-delivery
+{"commit":"<commit>","verdict":"pass","must_fix":[],"resolved":["F1"]}
+```
+
 ## Status changes have server side effects
 
 A status change is not cosmetic — the server enqueues or skips agent work based
@@ -345,22 +360,13 @@ close intent writes the literal `done` key.
 - **`backlog`** parks an agent-assigned issue: the assignee is set but no task
   fires. Moving `backlog → todo` (or any non-done/non-cancelled status) enqueues
   the assigned agent then.
-- **`in_progress` / `in_review`** are agent-managed CLI mutations, not
-  `StartTask` / `CompleteTask` side effects. The runtime brief asks agents to
-  write the state the issue is in whenever their work changes it — not from
-  the trigger type or the run's lifecycle, and not gated on being the
-  assignee. Writes happen whenever the state changes, mid-turn included: a
-  turn that advances the issue's own ask sets `in_progress` as soon as that
-  is known, so the board shows the work while it runs; a blocker is recorded
-  when it is hit; and the turn must not exit with a stale value — delivered
-  the issue's own ask → `in_review`; work continues beyond the turn
-  (dispatched sub-issues, partial delivery) → `in_progress`; stuck →
-  `blocked`. A turn that produces none of the issue's own deliverable —
-  answering a question, consulting on work owned elsewhere — writes nothing
-  at any point. The kind of activity never decides this: research, design,
-  planning, and review all count as the work exactly when they are what the
-  issue asks for (a review-the-PR issue is being worked the moment reviewing
-  starts). Questions, discussion, or acknowledgements never move the status.
+- **`in_progress` / `in_review`** are explicit status writes. Follow the
+  runtime workflow within your role and current permissions. Start work on
+  the requested deliverable in `in_progress`, record blockers as `blocked`
+  and move to `in_review` only when the whole deliverable awaits acceptance.
+  Keep partial work in progress. Pure discussion or advice changes no status.
+  Decide by what the issue asks for, not the trigger, lifecycle or assignee.
+  In a gated project, submitting for review requires the current candidate and matching evidence. Respect refused transitions and address the reported gap. Never self-accept.
   Squad leaders: dispatching members is not delivery — a dispatch turn
   leaves the parent `in_progress`, and it moves to `in_review` only when a
   later re-trigger confirms the overall goal is met.

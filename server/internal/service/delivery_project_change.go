@@ -51,10 +51,21 @@ func CheckDeliveryProjectChangeInTx(ctx context.Context, tx pgx.Tx, before, cand
 		projects[id] = project
 	}
 	oldPolicy, newPolicy := policies[before.ProjectID], policies[candidate.ProjectID]
-	if oldPolicy.Mode != "enforce" && newPolicy.Mode != "enforce" {
+	q := db.New(tx)
+	pilotExit, pilotEntry := FeatureDeliveryGated(before.ProjectID), FeatureDeliveryGated(candidate.ProjectID)
+	if pilotExit || pilotEntry {
+		shared, err := q.IsCollaborationIssue(ctx, before.ID)
+		if err != nil {
+			return err
+		}
+		if shared {
+			pilotExit, pilotEntry = false, false
+		}
+	}
+	controlledExit := oldPolicy.Mode == "enforce" || pilotExit
+	if !controlledExit && newPolicy.Mode != "enforce" && !pilotEntry {
 		return nil
 	}
-	q := db.New(tx)
 	beforeCategory, e := IssueStatusCategory(ctx, q, before)
 	if e != nil {
 		return e
@@ -67,14 +78,14 @@ func CheckDeliveryProjectChangeInTx(ctx context.Context, tx pgx.Tx, before, cand
 		}
 		afterCategory = status.Category
 	}
-	if beforeCategory == "done" || afterCategory == "done" {
+	if beforeCategory == "done" || afterCategory == "done" || ((pilotExit || pilotEntry) && (beforeCategory == issuestatus.InReview || afterCategory == issuestatus.InReview)) {
 		return DeliveryCompletionError{409, "delivery_project_change_conflict"}
 	}
 	kind, actor, e := credential.Actor()
 	if e != nil {
 		return DeliveryCompletionError{403, "delivery_project_change_denied"}
 	}
-	if oldPolicy.Mode == "enforce" && kind != "human" {
+	if controlledExit && kind != "human" {
 		return DeliveryCompletionError{403, "delivery_project_change_denied"}
 	}
 	members, e := LockArtifactUsers(ctx, q, before.WorkspaceID, credential.Principal.UserID)
@@ -84,7 +95,7 @@ func CheckDeliveryProjectChangeInTx(ctx context.Context, tx pgx.Tx, before, cand
 	if e = CheckArtifactCredentialInTx(ctx, tx, credential); e != nil {
 		return deliveryProjectChangeAuthorityError(e)
 	}
-	if oldPolicy.Mode == "enforce" {
+	if controlledExit {
 		member := members[credential.Principal.UserID]
 		if member.Role != "owner" && member.Role != "admin" {
 			return DeliveryCompletionError{403, "delivery_project_change_denied"}

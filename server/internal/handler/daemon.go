@@ -3425,6 +3425,38 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 		}
 	}
 
+	target, targetErr := service.FeatureDeliveryTarget(r.Context(), h.Queries, *task)
+	if targetErr != nil {
+		var hold service.DeliveryCompletionError
+		if !errors.As(targetErr, &hold) {
+			return resp, deliveredCommentIDs, agentSkillCount, builtinSkillCount, &claimBuildFailure{outcome: "error_delivery_lookup", status: http.StatusServiceUnavailable, message: "cannot verify the delivery target"}
+		}
+		return resp, deliveredCommentIDs, agentSkillCount, builtinSkillCount, h.failClaimedTaskBeforeLaunch(r.Context(), task,
+			"Delivery target unavailable or stale. Ask the coordinator to reassign the check.", taskfailure.ReasonInvalidTaskIdentity, "error_delivery_target", http.StatusConflict, hold.Code)
+	}
+	if resourceID := service.FeatureDeliveryResourceID(*task); resourceID != "" {
+		var matched bool
+		for _, res := range resp.ProjectResources {
+			if res.ID != resourceID || res.ResourceType != "local_directory" {
+				continue
+			}
+			var ref localDirectoryRef
+			matched = json.Unmarshal(res.ResourceRef, &ref) == nil && ref.ExecutionMode == localDirectoryModeWorktree && runtime.DaemonID.Valid && ref.DaemonID == runtime.DaemonID.String
+		}
+		if !matched {
+			return resp, deliveredCommentIDs, agentSkillCount, builtinSkillCount, h.failClaimedTaskBeforeLaunch(r.Context(), task,
+				"The selected worktree is unavailable on this machine. Request an assignment on the project runtime.", taskfailure.ReasonInvalidTaskIdentity, "error_delivery_resource", http.StatusConflict, "delivery resource unavailable")
+		}
+		if !requestHasClientCapability(r, protocol.DaemonCapabilityDeliveryVerificationV1) {
+			return resp, deliveredCommentIDs, agentSkillCount, builtinSkillCount, h.failClaimedTaskBeforeLaunch(r.Context(), task,
+				"Update the daemon to verify the assigned Git revision.", taskfailure.ReasonInvalidTaskIdentity, "error_delivery_version", http.StatusUnprocessableEntity, "delivery verification requires a newer daemon")
+		}
+		if target != nil {
+			resp.DeliveryVerificationTarget = target
+			resp.PriorSessionID, resp.PriorWorkDir = "", ""
+		}
+	}
+
 	// Last gate before dispatch: refuse to hand a worktree-mode local_directory
 	// task to a daemon that cannot implement the mode.
 	//
@@ -4047,11 +4079,13 @@ func (h *Handler) ReportTaskProgress(w http.ResponseWriter, r *http.Request) {
 
 // CompleteTask marks a running task as completed.
 type TaskCompleteRequest struct {
-	KnowledgeFence *protocol.TaskKnowledgeFence `json:"knowledge_fence,omitempty"`
-	PRURL          string                       `json:"pr_url"`
-	Output         string                       `json:"output"`
-	SessionID      string                       `json:"session_id"` // Claude session ID for future resumption
-	WorkDir        string                       `json:"work_dir"`   // working directory used during execution
+	LocalWorktreeResourceID string                               `json:"local_worktree_resource_id,omitempty"`
+	LocalWorktreeVerified   *protocol.DeliveryVerificationTarget `json:"local_worktree_verified,omitempty"`
+	KnowledgeFence          *protocol.TaskKnowledgeFence         `json:"knowledge_fence,omitempty"`
+	PRURL                   string                               `json:"pr_url"`
+	Output                  string                               `json:"output"`
+	SessionID               string                               `json:"session_id"` // Claude session ID for future resumption
+	WorkDir                 string                               `json:"work_dir"`   // working directory used during execution
 	// DurableWorkDir is the configured project directory that replaces a
 	// disposable task worktree after the daemon confirms the worktree is gone.
 	DurableWorkDir string `json:"durable_work_dir,omitempty"`
@@ -4070,12 +4104,23 @@ type TaskCompleteRequest struct {
 	RetiredSessionID string `json:"retired_session_id,omitempty"`
 }
 
+func isCanonicalWorktreeResource(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed != uuid.Nil && parsed.String() == id
+}
+
 // Check new callback fields here too. PostgreSQL TEXT and JSONB cannot store
 // NULs (GH #7098). Never strip bytes from a candidate to make it look valid.
 func sanitizeTaskCompleteRequest(req *TaskCompleteRequest) {
 	if req.LocalWorktreeCandidate != nil && (strings.TrimSpace(req.BranchName) == "" ||
 		strings.ContainsRune(req.BranchName, '\x00') || !req.LocalWorktreeCandidate.Valid()) {
 		req.LocalWorktreeCandidate = nil
+	}
+	if req.LocalWorktreeCandidate == nil || !isCanonicalWorktreeResource(req.LocalWorktreeResourceID) {
+		req.LocalWorktreeResourceID = ""
+	}
+	if !req.LocalWorktreeVerified.Valid() || req.LocalWorktreeCandidate != nil {
+		req.LocalWorktreeVerified = nil
 	}
 	req.PRURL = util.SanitizeTextForPostgres(req.PRURL)
 	req.Output = util.SanitizeTextForPostgres(req.Output)

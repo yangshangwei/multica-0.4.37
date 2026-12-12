@@ -78,6 +78,8 @@ Check in this order:
 
 ## Repos
 
+When the runtime supplies a `Delivery verification target`, use its prepared worktree. Do not replace it with a branch checkout or a different resource. If the expected commit or tree is missing or mismatched, stop and report the discrepancy. See `multica-working-on-issues` for the result format.
+
 The runtime brief lists repos available to this task. Treat that list as the authority for agent checkout unless the user explicitly asks to bind a new project resource.
 
 Workspace repos and project resources are not the same thing:

@@ -4439,7 +4439,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"done"}'
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != "completed" || result.BranchName == "" || result.LocalWorktreeCandidate == nil {
+	if result.Status != "completed" || result.BranchName == "" || result.LocalWorktreeCandidate == nil || result.LocalWorktreeResourceID != "r1" {
 		t.Fatalf("missing worktree delivery: status=%s branch=%q candidate=%+v", result.Status, result.BranchName, result.LocalWorktreeCandidate)
 	}
 	candidate := result.LocalWorktreeCandidate
@@ -4614,9 +4614,10 @@ func TestReportTaskResult_RetriesTransientCompleteThenSucceeds(t *testing.T) {
 			n := completeCalls.Add(1)
 			var body struct {
 				Candidate map[string]string `json:"local_worktree_candidate"`
+				Resource  string            `json:"local_worktree_resource_id"`
 			}
 			want := map[string]string{"base_commit": candidate.BaseCommit, "commit": candidate.Commit, "tree": candidate.Tree}
-			if err := json.NewDecoder(req.Body).Decode(&body); err != nil || !maps.Equal(body.Candidate, want) {
+			if err := json.NewDecoder(req.Body).Decode(&body); err != nil || !maps.Equal(body.Candidate, want) || body.Resource != "r1" {
 				t.Errorf("attempt %d: candidate = %v, decode err=%v", n, body.Candidate, err)
 			}
 			if n == 1 {
@@ -4635,10 +4636,11 @@ func TestReportTaskResult_RetriesTransientCompleteThenSucceeds(t *testing.T) {
 
 	d := &Daemon{client: NewClient(srv.URL), logger: slog.Default()}
 	d.reportTaskResult(context.Background(), "task-retry", TaskResult{
-		Status:                 "completed",
-		Comment:                "ok",
-		BranchName:             "agent/feature",
-		LocalWorktreeCandidate: &candidate,
+		Status:                  "completed",
+		Comment:                 "ok",
+		BranchName:              "agent/feature",
+		LocalWorktreeCandidate:  &candidate,
+		LocalWorktreeResourceID: "r1",
 	}, slog.Default())
 
 	if got := completeCalls.Load(); got != 2 {

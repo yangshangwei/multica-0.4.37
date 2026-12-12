@@ -6,6 +6,12 @@ source file and symbol here. Historical PR/status rows retain their original
 before using it. Triage references use symbols so integration edits do not turn
 line movement into a misleading contract.
 
+## Delivery verification target
+
+- `server/internal/daemon/prompt.go` (`BuildPrompt`) renders the bound target. `server/internal/daemon/execenv/verification_worktree.go` prepares and verifies the pinned checkout. The candidate on a completed implementation comes from `local_worktree.go` (`verifyDeliveryPoint`) and `server/pkg/protocol/local_worktree_candidate.go`.
+- `server/internal/service/builtin_skills_test.go` (`TestWorkingOnIssuesSkillDeliveryExamples`) checks the two result examples. `server/internal/service/feature_delivery_report.go` (`parseFeatureReport`) validates the final block and `feature_delivery_evidence.go` (`CheckFeatureDeliveryEvidence`) verifies supporting facts. The QA and reviewer templates describe their own evidence boundaries. A comment or lifecycle signal alone cannot prove authorization or acceptance.
+- `server/internal/service/delivery_completion.go` (`PrepareDeliveryMutationInTx`) and `delivery_completion_authorization.go` own completion and human authorization. `server/internal/service/feature_delivery_admission.go` (`checkFeatureDeliveryAdmission`) adds project-scoped verification for ordinary issues. Its gate is independent of the optional reviewer return.
+
 ## Triage admission and human decisions
 
 Personal Inbox pinning: `server/internal/handler/inbox_pin.go` (`SetInboxPin`)

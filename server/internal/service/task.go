@@ -1429,7 +1429,12 @@ func (s *TaskService) enqueueMentionTaskWithCommentPlan(ctx context.Context, iss
 	runtimeMCPOverlay := s.buildRuntimeMCPOverlay(ctx, originatorUserID, agent)
 	attrSource, attrDelegatedFrom, attrEvidenceKind, attrEvidenceRef := attributionCreateParams(attr)
 	submittedInstallation := auth.SubmissionInstallationFromContext(ctx)
+	delivery, err := bindFeatureDelivery(ctx, s.Queries, issue, agent, attrDelegatedFrom)
+	if err != nil {
+		return db.AgentTaskQueue{}, err
+	}
 	task, err := s.Queries.CreateAgentTask(ctx, db.CreateAgentTaskParams{
+		FeatureDelivery:         delivery,
 		SubmittedInstallationID: submittedInstallation,
 		ID:                      dbid.NewV7(),
 		AgentID:                 agentID,
@@ -3836,6 +3841,9 @@ func (s *TaskService) FinalizeTaskClaim(
 		if err := ValidateManagedTaskBinding(ctx, task); err != nil {
 			return err
 		}
+		if _, err := FeatureDeliveryTarget(ctx, qtx, currentTask); err != nil {
+			return err
+		}
 		if err := s.validateSecurityReviewReturnTask(ctx, qtx, currentTask); err != nil {
 			return err
 		}
@@ -4467,9 +4475,13 @@ func (s *TaskService) CompleteTask(ctx context.Context, taskID pgtype.UUID, resu
 		if err := ValidateTaskKnowledgeSessionPointer(ctx, qtx, taskID, sessionID); err != nil {
 			return err
 		}
+		sealed, err := sealFeatureDelivery(ctx, qtx, taskID, result)
+		if err != nil {
+			return err
+		}
 		t, err := qtx.CompleteAgentTask(ctx, db.CompleteAgentTaskParams{
 			ID:                    taskID,
-			Result:                result,
+			Result:                sealed,
 			SessionID:             pgtype.Text{String: sessionID, Valid: sessionID != ""},
 			WorkDir:               pgtype.Text{String: workDir, Valid: workDir != ""},
 			DurableWorkDir:        pgtype.Text{String: durableWorkDir, Valid: durableWorkDir != ""},
@@ -6073,6 +6085,7 @@ const (
 	delegatedFailureRecoveryCovered delegatedFailureRecoveryDispatchOutcome = iota
 	delegatedFailureRecoveryReplayed
 	delegatedFailureRecoveryExhausted
+	delegatedFailureRecoveryDeferred
 )
 
 // DelegatedFailureRecoverySweepResult separates successful coordinator
@@ -6134,7 +6147,7 @@ func (s *TaskService) loadDelegatedFailureRecoveryTarget(ctx context.Context, q 
 		(failed.TriggerEvidenceKind.Valid && (failed.TriggerEvidenceKind.String == string(attribution.EvidenceDelegatedFailure) || failed.TriggerEvidenceKind.String == string(attribution.EvidenceDelegatedResult))) {
 		return nil, nil
 	}
-	restricted, policyErr := RestrictedAgentResult(ctx, q, util.UUIDToString(failed.AgentID))
+	restricted, policyErr := scopedWorkerReturn(ctx, q, failed)
 	if policyErr != nil {
 		return nil, policyErr
 	}
@@ -6614,6 +6627,15 @@ func (s *TaskService) dispatchDelegatedFailureRecovery(ctx context.Context, targ
 			return delegatedFailureRecoveryReplayed, nil
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return delegatedFailureRecoveryCovered, fmt.Errorf("register recovery on dispatched task: %w", err)
+		}
+	}
+	if target.isFeatureReview() && readFeatureBinding(target.failed) != nil {
+		waiting, err := s.deliveryReturnWaitingForHead(ctx, target)
+		if err != nil {
+			return delegatedFailureRecoveryCovered, err
+		}
+		if waiting {
+			return delegatedFailureRecoveryDeferred, nil
 		}
 	}
 	return delegatedFailureRecoveryCovered, fmt.Errorf("delegate failure recovery could not acquire coordinator task slot")

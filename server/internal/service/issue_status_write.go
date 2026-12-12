@@ -79,10 +79,13 @@ func WriteIssueStatus(ctx context.Context, starter TxStarter, queries *db.Querie
 		return before, before, false, nil
 	}
 	prepared := DeliveryPrepareResult{State: DeliveryNotApplicable}
-	if target == "done" {
-		binding, e := MatchDeliveryWebhookAuthorizationInTx(ctx, tx, before, target, webhook)
-		if e != nil {
-			return before, after, false, e
+	if target == issuestatus.Done || (target == issuestatus.InReview && FeatureDeliveryGated(before.ProjectID)) {
+		var binding *DeliveryCompletionBinding
+		if target == issuestatus.Done {
+			binding, err = MatchDeliveryWebhookAuthorizationInTx(ctx, tx, before, target, webhook)
+			if err != nil {
+				return before, after, false, err
+			}
 		}
 		candidate := before
 		candidate.Status = target
