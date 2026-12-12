@@ -417,3 +417,18 @@ describe("issue draft store — logout cleanup", () => {
     expect(localStorage.getItem("multica_issue_draft:acme")).toBeNull();
   });
 });
+
+describe("reviewed issue acceptance", () => {
+  it.each(["manual", "agent"] as const)("consumes only the %s source when the other draft has content", (origin) => {
+    const store = useIssueDraftStore.getState();
+    store.setManual({ title: "My own title", description: "My own edit" });
+    store.setAgent({ prompt: "Agent source" });
+    store.setShared({ priority: "high" });
+    store.clearDraft(origin);
+    const { agent, manual, shared } = useIssueDraftStore.getState().draft;
+    expect(agent.prompt).toBe(origin === "agent" ? "" : "Agent source");
+    expect(manual.title).toBe(origin === "manual" ? "" : "My own title");
+    expect(shared.priority).toBe("high");
+    store.clearDraft();
+  });
+});

@@ -753,8 +753,136 @@ describe("CreateIssueModal", () => {
     });
   });
 
+  describe("structured draft review", () => {
+    function renderManualReview(overrides = {}) {
+      const review = {
+        active: true,
+        ready: true,
+        title: "Reviewed title",
+        description: "Edited description\n\n- [ ] Retain the accepted condition",
+        prompt: "Agent instructions are not the manual body",
+        start: vi.fn(),
+        action: (onClick: () => void) => <button type="button" onClick={onClick}>Prepare draft</button>,
+        body: ({ disabled }: { disabled: boolean }) => <input aria-label="Draft title" required disabled={disabled} />,
+        back: vi.fn(),
+        accepted: vi.fn(),
+        valid: vi.fn(() => true),
+        ...overrides,
+      };
+      const close = vi.fn();
+      renderModal(<ManualCreatePanel
+        onClose={close} isExpanded={false} setIsExpanded={vi.fn()}
+        onSwitchMode={vi.fn()} review={review}
+      />);
+      return { close, review };
+    }
+
+    it("prepares the latest unsent input without creating or changing the agent draft", async () => {
+      mockDraftStore.draft.manual.description = "Initial description";
+      mockDraftStore.draft.agent.prompt = "Other draft";
+      const { review } = renderManualReview({ active: false });
+      fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "New title" } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Description (optional)" }), { target: { value: "New request" } });
+      mockDraftStore.draft.manual.description = "Debounced request";
+      await userEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+      expect(review.start).toHaveBeenCalledWith({ title: "New title", text: "New request" });
+      expect(mockDraftStore.draft.manual.description).toBe("New request");
+      expect(mockDraftStore.draft.agent.prompt).toBe("Other draft");
+      expect(mockCreateIssue).not.toHaveBeenCalled();
+    });
+
+    it("checks the live upload pool when opening review, before a rendered action can catch up", () => {
+      mockDraftStore.draft.manual.description = "Original request";
+      const { review } = renderManualReview({ active: false });
+      const prepare = screen.getByRole("button", { name: "Prepare draft" });
+      mockDraftStore.draft.shared.attachments = [{
+        clientUploadId: "pending", status: "uploading", filename: "incoming.md", size: 10,
+      }];
+      fireEvent.click(prepare);
+      expect(review.start).not.toHaveBeenCalled();
+    });
+
+    it("does not consume another draft when an earlier review succeeds late", async () => {
+      let resolve!: (value: { id: string }) => void;
+      mockCreateIssue.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+      const { review, close } = renderManualReview();
+      const submit = screen.getByTestId("review-submit");
+      fireEvent.click(submit);
+      expect(screen.getByRole("button", { name: "Back to writing" })).toBeDisabled();
+      expect(screen.getByRole("textbox", { name: "Draft title" })).toBeDisabled();
+      fireEvent.click(submit);
+      expect(mockCreateIssue).toHaveBeenCalledOnce();
+      mockDraftStore.draft = emptyIssueDraft();
+      mockDraftStore.draft.manual.title = "New request";
+      await act(async () => resolve({ id: "issue-2" }));
+      expect(review.accepted).not.toHaveBeenCalled();
+      expect(mockClearDraft).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(mockDraftStore.draft.manual.title).toBe("New request");
+    });
+
+    it("submits the reviewed content with its referenced files and leaves cleanup to the review owner", async () => {
+      const attachment: DraftAttachment = await mockApiUploadFile();
+      mockDraftStore.draft.shared.attachments = [{
+        clientUploadId: "shot", status: "uploaded", filename: attachment.filename,
+        size: attachment.size_bytes, attachment,
+      }];
+      mockDraftStore.draft.agent.prompt = "![shot](" + attachment.markdown_url + ")";
+      mockDraftStore.draft.manual.description = "Unrelated existing draft";
+      mockDraftStore.draft.manual.assigneeType = "member";
+      mockDraftStore.draft.manual.assigneeId = "member-1";
+      mockDraftStore.draft.shared.priority = "high";
+      const { review, close } = renderManualReview({ description: "Edited draft\n\n" + mockDraftStore.draft.agent.prompt });
+      expect(screen.queryByRole("button", { name: "Upload file" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Creation method" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Description (optional)" })).not.toBeInTheDocument();
+      expect(screen.getByTestId("assignee-picker")).toBeInTheDocument();
+      expect(mockSetActiveMode).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId("review-submit"));
+      await waitFor(() => expect(review.accepted).toHaveBeenCalledOnce());
+      expect(mockCreateIssue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        title: review.title, description: review.description, attachment_ids: [attachment.id],
+        assignee_id: "member-1", assignee_type: "member", priority: "high",
+      }));
+      expect(mockClearDraft).not.toHaveBeenCalled();
+      expect(mockDraftStore.draft.manual.description).toBe("Unrelated existing draft");
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      { ready: false },
+      { valid: () => false },
+      { title: "  " },
+    ])("rejects an invalid review even with a valid original title (%o)", async (state) => {
+      mockDraftStore.draft.manual.title = "Original title";
+      const { review } = renderManualReview(state);
+      const submit = screen.getByTestId("review-submit");
+      if (!review.ready) expect(submit).toBeDisabled();
+      fireEvent.click(submit);
+      expect(mockCreateIssue).not.toHaveBeenCalled();
+      expect(review.accepted).not.toHaveBeenCalled();
+    });
+
+    it("retains the review after a failure and lets continuous creation reset only through the owner", async () => {
+      mockQuickCreateStore.keepOpen = true;
+      mockCreateIssue.mockRejectedValueOnce(new Error("Try again"));
+      const { close, review } = renderManualReview();
+      const submit = screen.getByTestId("review-submit");
+      await userEvent.click(submit);
+      await waitFor(() => expect(mockToastError).toHaveBeenCalled());
+      expect(review.accepted).not.toHaveBeenCalled();
+      await userEvent.click(submit);
+      await waitFor(() => expect(review.accepted).toHaveBeenCalledOnce());
+      expect(close).not.toHaveBeenCalled();
+      expect(mockSetManual).not.toHaveBeenCalled();
+      expect(mockSetShared).not.toHaveBeenCalled();
+      expect(mockClearDraft).not.toHaveBeenCalled();
+    });
+  });
+
   it("labels the required title, optional description and window controls", () => {
     renderModal(<CreateIssueModal onClose={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: "Creation method" })).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-required", "true");
     expect(screen.getByRole("textbox", { name: "Description (optional)" })).not.toHaveAttribute("aria-required", "true");
     expect(screen.getByRole("button", { name: "Maximize" })).toBeInTheDocument();
@@ -874,7 +1002,7 @@ describe("CreateIssueModal", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create Issue" }));
     await waitFor(() => expect(screen.queryByText("Clarified request")).not.toBeInTheDocument());
     expect(screen.getByPlaceholderText("Add context, goals, and acceptance criteria...")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Refine description" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Refine description" })).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -1798,6 +1926,7 @@ describe("CreateIssueModal", () => {
 
     it("typing draft B while draft A's submit is pending survives the success (mounted)", async () => {
       const { onClose, finish } = await startPendingCreate();
+      expect(screen.getByRole("button", { name: "Switch to Agent" })).toBeDisabled();
 
       // The editor stays interactive during the request; a store write during
       // the flight replaces the singleton draft's object identity.
@@ -2102,18 +2231,18 @@ describe("CreateIssueModal", () => {
       }
     });
 
-    it("keeps every footer control a direct child of the grid container", () => {
-      renderModal(<CreateIssueModal onClose={vi.fn()} />);
-
-      const switchToAgent = screen.getByRole("button", { name: /Switch to Agent/i });
+    it("shows the current mode and its alternative together above the form, outside the footer", () => {
+      renderModal(<ManualCreatePanel onClose={vi.fn()} onSwitchMode={vi.fn()} isExpanded={false} setIsExpanded={vi.fn()} />);
+      const modes = screen.getByRole("group", { name: "Creation method" });
+      const switchToAgent = screen.getByRole("button", { name: "Switch to Agent" });
+      expect(modes).toContainElement(switchToAgent);
+      expect(switchToAgent).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true");
+      const title = screen.getByRole("textbox", { name: "Title" });
+      expect(modes.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const create = screen.getByRole("button", { name: "Create Issue" });
-
-      // Grid placement only sees direct children — re-wrapping either control
-      // collapses the 2x2 phone footer back to one jammed row.
-      const footer = switchToAgent.parentElement;
-      expect(footer?.className).toContain("grid-cols-[auto_1fr]");
-      expect(footer?.className).toContain("sm:flex");
-      expect(create.parentElement).toBe(footer);
+      expect(create.parentElement).not.toContainElement(switchToAgent);
+      expect(create.parentElement?.className).toContain("flex-wrap");
       expect(create.className).toContain("justify-self-end");
     });
   });

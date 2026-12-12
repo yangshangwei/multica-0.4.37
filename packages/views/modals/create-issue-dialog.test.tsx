@@ -2,6 +2,13 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+const preview = vi.hoisted(() => ({ active: false, manual: false }));
+vi.mock("./use-issue-draft-workspace", () => ({
+  useIssueDraftWorkspace: (_ws: string, mode: string, _context: string, close: () => void) => ({
+    accepted: vi.fn(), active: preview.active, mode: preview.manual ? "manual" : mode, generation: 0, close,
+  }),
+}));
+
 const mockSetLastMode = vi.hoisted(() => vi.fn());
 const mockBeginIsolatedDraft = vi.hoisted(() => vi.fn());
 const mockEndIsolatedDraft = vi.hoisted(() => vi.fn());
@@ -98,17 +105,20 @@ vi.mock("./quick-create-issue", () => ({
 
 vi.mock("./create-issue", () => ({
   ManualCreatePanel: ({
+    review,
     data,
     onSwitchMode,
     onNeedsSpace,
     setIsExpanded,
   }: {
+    review?: { accepted: () => void };
     data?: Record<string, unknown> | null;
     onNeedsSpace?: () => void;
     setIsExpanded?: (value: boolean) => void;
     onSwitchMode?: (carry?: Record<string, unknown> | null) => void;
   }) => (
     <div>
+      <button onClick={review?.accepted}>accept review</button>
       <button onClick={onNeedsSpace}>request assist space</button>
       <button onClick={() => setIsExpanded?.(true)}>expand dialog</button>
       manual panel · {String(data?.anchor_comment_id ?? "ordinary")} · {data?.source_context_expanded ? "expanded" : "collapsed"}
@@ -139,6 +149,8 @@ function contentClass() {
 describe("CreateIssueDialog sizing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    preview.active = false;
+    preview.manual = false;
   });
   // Concrete dimensions are covered by create-issue.test and browser QA.
   // This suite owns shell-to-panel layout state wiring.
@@ -151,6 +163,25 @@ describe("CreateIssueDialog sizing", () => {
     fireEvent.click(screen.getByRole("button", { name: "request assist space" }));
     expect(contentClass()).toContain("size-expanded");
     expect(screen.getByTestId("dialog-content")).toHaveAttribute("data-maximized", "true");
+  });
+
+  it("expands review without changing the saved creation mode or losing the original panel", () => {
+    const content = <CreateIssueDialog onClose={vi.fn()} initialMode="agent" />;
+    const view = render(content);
+    const dialog = screen.getByTestId("dialog-content");
+    preview.active = true;
+    preview.manual = true;
+    view.rerender(<CreateIssueDialog onClose={vi.fn()} initialMode="agent" />);
+    expect(screen.getByText(/manual panel/)).toBeInTheDocument();
+    expect(contentClass()).toContain("56rem");
+    expect(mockSetLastMode).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "expand dialog" }));
+    expect(contentClass()).not.toContain("56rem");
+    preview.active = false;
+    preview.manual = false;
+    view.rerender(<CreateIssueDialog onClose={vi.fn()} initialMode="agent" />);
+    expect(screen.getByText(/agent panel/)).toBeInTheDocument();
+    expect(screen.getByTestId("dialog-content")).toBe(dialog);
   });
 
   it("leaves ordinary create outside the isolated source-context path", () => {
@@ -176,6 +207,15 @@ describe("CreateIssueDialog sizing", () => {
     fireEvent.click(screen.getByRole("button", { name: "switch agent" }));
     expect(screen.queryByText(/agent panel · ordinary/)).not.toBeInTheDocument();
     expect(mockSetLastMode).not.toHaveBeenCalled();
+  });
+
+  it("retains the scoped iteration and reviewed revision on continuous review acceptance", () => {
+    preview.active = true;
+    render(<CreateIssueDialog onClose={vi.fn()} initialMode="manual" data={{
+      workspace_id: "ws-test", current_iteration_id: "iteration-one", expected_iteration_revision: 7,
+    }} />);
+    fireEvent.click(screen.getByRole("button", { name: "accept review" }));
+    expect(screen.getByLabelText("iteration context")).toHaveTextContent("iteration-one:7");
   });
 
   it("keeps the reviewed revision for the same period and resets context for a different period", () => {

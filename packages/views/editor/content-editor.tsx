@@ -137,6 +137,7 @@ interface ContentEditorBaseProps {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-required"?: boolean;
   "aria-invalid"?: boolean;
   className?: string;
   debounceMs?: number;
@@ -384,6 +385,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
       "aria-describedby": ariaDescribedBy,
+      "aria-required": ariaRequired,
       "aria-invalid": ariaInvalid,
       className,
       debounceMs = 300,
@@ -719,6 +721,7 @@ const ContentEditor = forwardRef<ContentEditorRef, ContentEditorProps>(
           ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
           ...(ariaLabelledBy ? { "aria-labelledby": ariaLabelledBy } : {}),
           ...(ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {}),
+          ...(ariaRequired !== undefined ? { "aria-required": String(ariaRequired) } : {}),
           ...(ariaInvalid !== undefined ? { "aria-invalid": String(ariaInvalid) } : {}),
         },
       },

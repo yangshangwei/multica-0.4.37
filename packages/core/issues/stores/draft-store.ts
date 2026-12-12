@@ -122,7 +122,7 @@ export interface IssueDraftStore {
   setManual: (patch: Partial<IssueCreateManual>) => void;
   setAgent: (patch: Partial<IssueCreateAgent>) => void;
   setActiveMode: (mode: CreateMode) => void;
-  clearDraft: () => void;
+  clearDraft: (reviewedSource?: CreateMode) => void;
   setSelectionIntent: (intent: "create_only" | "create_and_start") => void;
   setSelectionRequestProcessing: (value: boolean) => void;
   setSelectionSubmission: (value: SelectionIssueSubmission | undefined) => void;
@@ -214,19 +214,28 @@ export function createIssueDraftStore(name: string, storage: StateStorage) {
         set((s) => ({ draft: { ...s.draft, agent: { ...s.draft.agent, ...patch } } })),
       setActiveMode: (mode) =>
         set((s) => ({ draft: { ...s.draft, activeMode: mode } })),
-      clearDraft: () =>
-        set((s) => ({
-          draft: {
-            shared: emptyShared(),
-            manual: {
-              ...emptyManual(),
-              assigneeType: s.lastAssigneeType,
-              assigneeId: s.lastAssigneeId,
+      clearDraft: (reviewedSource) =>
+        set((s) => {
+          // A review uses an independent copy. Accepting it must not consume
+          // a pre-existing document in the other slot, even after a takeover.
+          const { manual, agent } = s.draft;
+          const keepManual = reviewedSource === "agent" && !!(
+            manual.title || manual.description || manual.labelIds.length || Object.keys(manual.propertyValues).length
+          );
+          const keepAgent = reviewedSource === "manual" && !!agent.prompt;
+          return {
+            draft: {
+              shared: keepManual || keepAgent ? s.draft.shared : emptyShared(),
+              manual: keepManual ? manual : {
+                ...emptyManual(),
+                assigneeType: s.lastAssigneeType,
+                assigneeId: s.lastAssigneeId,
+              },
+              agent: keepAgent ? agent : emptyAgent(),
+              activeMode: s.draft.activeMode,
             },
-            agent: emptyAgent(),
-            activeMode: s.draft.activeMode,
-          },
-        })),
+          };
+        }),
       beginIsolatedDraft: () =>
         set((s) => {
           if (s.isolatedDraftBackup) return s;

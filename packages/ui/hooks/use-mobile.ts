@@ -6,7 +6,7 @@ const MOBILE_BREAKPOINT = 768
 // surfaces fold to the single column phones already get.
 const COMPACT_BREAKPOINT = 1024
 
-function useIsBelow(breakpoint: number) {
+export function useIsBelow(breakpoint: number) {
   const [isBelow, setIsBelow] = React.useState<boolean | undefined>(undefined)
 
   React.useEffect(() => {

@@ -34,6 +34,7 @@ const mockShowIssueLimitUpgradePrompt = vi.hoisted(() => vi.fn());
 // `api.uploadFile(file, ctx, signal)` (MUL-5181 L2).
 const mockApiUploadFile = vi.hoisted(() => vi.fn());
 const mockOptimizeDescription = vi.hoisted(() => vi.fn());
+const mockPrepareDraft = vi.hoisted(() => vi.fn());
 const mockNavigationPush = vi.hoisted(() => vi.fn());
 const mockSetShared = vi.hoisted(() => vi.fn());
 const mockSetManual = vi.hoisted(() => vi.fn());
@@ -214,6 +215,7 @@ const { ApiError } = vi.hoisted(() => {
 
 vi.mock("@multica/core/api", () => ({
   api: {
+    getSessionScope: () => "test-endpoint",
     createCommentSubIssue: mockCreateCommentSubIssue,
     quickCreateIssue: mockQuickCreateIssue,
     uploadFile: mockApiUploadFile,
@@ -383,6 +385,7 @@ vi.mock("@multica/ui/lib/utils", () => ({
 
 vi.mock("@multica/core/issues/mutations", () => ({
   useOptimizeIssueDescription: () => ({ mutateAsync: mockOptimizeDescription }),
+  usePrepareIssueDraft: () => ({ mutateAsync: mockPrepareDraft, reset: vi.fn() }),
 }));
 
 vi.mock("../editor/readonly-content", () => ({
@@ -691,6 +694,172 @@ describe("AgentCreatePanel", () => {
     });
   });
 
+  describe("reviewed agent request", () => {
+    function preview() {
+      return {
+        active: true,
+        ready: true,
+        title: "Reviewed title",
+        description: "Reviewed description\n\n- [ ] Verified condition",
+        prompt: "Reviewed title\n\nReviewed description\n\n- [ ] Verified condition",
+        start: vi.fn(),
+        back: vi.fn(),
+        accepted: vi.fn(),
+        valid: vi.fn(() => true),
+        action: (onClick: () => void) => <button type="button" onClick={onClick}>Prepare draft</button>,
+        body: ({ actor, children }: { actor?: ReactNode; children?: ReactNode }) => <div>{actor}{children}</div>,
+      };
+    }
+
+    it("captures an unpersisted prompt and caller-supplied fields before opening review", () => {
+      mockIssueDraftStore.draft.agent.prompt = "";
+      mockProjectsQuery.data = [{ id: "proj-1", title: "Invitations", icon: null }];
+      const review = { ...preview(), active: false };
+      renderPanel({
+        onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), review,
+        data: { prompt: "Caller seed", project_id: "proj-1", priority: "high", due_date: "2026-12-18" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+      expect(review.start).toHaveBeenCalledWith({ text: "Caller seed", actor: { type: "agent", id: "agent-1" } });
+      expect(mockIssueDraftStore.draft.agent.prompt).toBe("Caller seed");
+      expect(mockIssueDraftStore.draft.shared).toMatchObject({ projectId: "proj-1", priority: "high", dueDate: "2026-12-18" });
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+    });
+
+    it("uses live editor text and does not prepare a just-cleared prompt before debounce", () => {
+      const review = { ...preview(), active: false };
+      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), review });
+      mockEditorUpdates.deferred = true;
+      const editor = screen.getByRole("textbox", { name: "Issue prompt" });
+      fireEvent.change(editor, { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+      expect(review.start).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Prepare draft" })).not.toBeInTheDocument();
+      mockEditorUpdates.deferred = false;
+      fireEvent.change(editor, { target: { value: "First edit" } });
+      mockEditorUpdates.deferred = true;
+      fireEvent.change(editor, { target: { value: "Last edit" } });
+      fireEvent.click(screen.getByRole("button", { name: "Prepare draft" }));
+      expect(review.start).toHaveBeenCalledWith(expect.objectContaining({ text: "Last edit" }));
+      expect(mockIssueDraftStore.draft.agent.prompt).toBe("Last edit");
+    });
+
+    it.each([false, true])("sends only the reviewed prompt once and leaves cleanup to the workspace (keep open %s)", async (keepOpen) => {
+      mockQuickCreateStore.keepOpen = keepOpen;
+      const review = preview();
+      const onClose = vi.fn();
+      mockAgentsData.list.push({ id: "agent-2", name: "Ada", archived_at: null, runtime_id: "runtime-1" });
+      renderPanel({ onClose, onSwitchMode: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), review });
+      expect(screen.queryByRole("textbox", { name: "Issue prompt" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Upload file" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Creation method" })).not.toBeInTheDocument();
+      expect(screen.getByText(enModals.create_issue.creator_notice)).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Ada" }));
+      const send = screen.getByTestId("review-submit");
+      expect(send).toHaveAccessibleName("Send to agent");
+      await act(async () => { send.click(); send.click(); });
+      expect(mockQuickCreateIssue).toHaveBeenCalledTimes(1);
+      expect(mockQuickCreateIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: review.prompt, agent_id: "agent-2" }), { workspaceId: "ws-test" },
+      );
+      expect(review.accepted).toHaveBeenCalledOnce();
+      expect(mockClearDraft).not.toHaveBeenCalled();
+      expect(mockIssueDraftStore.draft.agent.prompt).toBe("Persisted draft prompt");
+      expect(onClose).toHaveBeenCalledTimes(keepOpen ? 0 : 1);
+    });
+
+    it("does not dispatch a pending or synchronously invalidated review", () => {
+      const review = preview();
+      review.ready = false;
+      const props = { onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), review };
+      const view = renderPanel(props);
+      fireEvent.click(screen.getByTestId("review-submit"));
+      review.ready = true;
+      review.valid.mockReturnValue(false);
+      view.rerender(<I18nProvider locale="en" resources={TEST_RESOURCES}><AgentCreatePanel {...props} /></I18nProvider>);
+      fireEvent.click(screen.getByTestId("review-submit"));
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+      expect(review.accepted).not.toHaveBeenCalled();
+    });
+
+    it("uses reviewed Markdown when selecting attachment IDs and preserves the parent issue", async () => {
+      const review = { ...preview(), active: false };
+      const props = { onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), data: { parent_issue_id: "parent" } };
+      const view = renderPanel({ ...props, review });
+      await userEvent.click(screen.getByRole("button", { name: "Mock editor upload" }));
+      await waitFor(() => expect(mockApiUploadFile).toHaveBeenCalled());
+      const id = "019ec09d-6222-722b-bdfa-427b105d80be";
+      review.active = true;
+      review.prompt += `\n\n![image](/api/attachments/${id}/download)`;
+      view.rerender(<I18nProvider locale="en" resources={TEST_RESOURCES}>
+        <AgentCreatePanel {...props} review={review} />
+      </I18nProvider>);
+      await userEvent.click(screen.getByTestId("review-submit"));
+      expect(mockQuickCreateIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: review.prompt, parent_issue_id: "parent", attachment_ids: [id] }),
+        { workspaceId: "ws-test" },
+      );
+    });
+
+    it("leaves a new draft untouched if the reviewed request is accepted after replacement", async () => {
+      const review = preview();
+      const onClose = vi.fn();
+      let finish!: () => void;
+      mockQuickCreateIssue.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+      renderPanel({ onClose, isExpanded: false, setIsExpanded: vi.fn(), review });
+      fireEvent.click(screen.getByTestId("review-submit"));
+      expect(screen.getByTestId("review-submit")).toBeDisabled();
+      mockIssueDraftStore.draft = emptyIssueDraft();
+      mockIssueDraftStore.draft.agent.prompt = "New request";
+      await act(async () => { finish(); });
+      expect(review.accepted).not.toHaveBeenCalled();
+      expect(mockClearDraft).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(mockIssueDraftStore.draft.agent.prompt).toBe("New request");
+    });
+
+    it("keeps the preview after a rejected send and lets the user retry", async () => {
+      const review = preview();
+      const onClose = vi.fn();
+      mockQuickCreateIssue.mockRejectedValueOnce(new Error("Unable to send"));
+      renderPanel({ onClose, isExpanded: false, setIsExpanded: vi.fn(), review });
+      fireEvent.click(screen.getByTestId("review-submit"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Unable to send");
+      expect(review.accepted).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId("review-submit"));
+      expect(mockQuickCreateIssue).toHaveBeenCalledTimes(2);
+      expect(mockQuickCreateIssue.mock.calls[1]?.[0]?.prompt).toBe(review.prompt);
+      expect(review.accepted).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the review send chord to the owning dialog", () => {
+      configureShortcutPlatform("macos");
+      try {
+        render(<I18nProvider locale="en" resources={TEST_RESOURCES}>
+          <div role="dialog">
+            <AgentCreatePanel onClose={vi.fn()} isExpanded={false} setIsExpanded={vi.fn()} review={preview()} />
+          </div>
+        </I18nProvider>);
+        fireEvent.keyDown(screen.getByRole("button", { name: "Send to trigger" }), { key: "Enter", metaKey: true });
+        expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+      } finally {
+        configureShortcutPlatform(null);
+      }
+    });
+
+    it("preserves an ordinary draft when no recipient is available during review", () => {
+      mockAgentsData.list = [];
+      const review = preview();
+      renderPanel({ onClose: vi.fn(), onSwitchMode: vi.fn(), isExpanded: false, setIsExpanded: vi.fn(), review });
+      expect(screen.queryByRole("button", { name: "Switch to Manual" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "Set up an agent" }), { metaKey: true });
+      expect(mockIssueDraftStore.draft.agent.prompt).toBe("Persisted draft prompt");
+      expect(mockSetManual).not.toHaveBeenCalled();
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+    });
+  });
+
   describe("draft lifecycle", () => {
     const storageKey = "multica_issue_draft:ws-test";
     const prompt = () => screen.getByRole("textbox", { name: "Issue prompt" });
@@ -739,6 +908,28 @@ describe("AgentCreatePanel", () => {
       await Promise.resolve();
       localStorage.clear();
       mockDraftLifecycle.enabled = false;
+    });
+
+    it("reviews the last live edit without replacing another draft, then opens an empty next request", async () => {
+      mockQuickCreateStore.keepOpen = true;
+      realDraftStore.getState().setManual({ title: "Independent manual draft", description: "Keep this text" });
+      mockPrepareDraft.mockResolvedValueOnce({
+        title: "Issue title", description: "Ready for review", criteria: [{ text: "Ensure delivery", source: "delivery" }],
+      });
+      renderDraft({ prompt: "Caller seed" });
+      typePrompt("Check delivery");
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Prepare draft" })); });
+      expect(mockPrepareDraft).toHaveBeenCalledWith({ text: "Check delivery", mode: "agent", signal: expect.any(AbortSignal) });
+      expect(mockQuickCreateIssue).not.toHaveBeenCalled();
+      expect(realDraftStore.getState().draft.agent.prompt).toBe("Check delivery");
+      expect(screen.getByTestId("draft-source-text")).toHaveTextContent("Check delivery");
+      await act(async () => { fireEvent.click(screen.getByTestId("review-submit")); });
+      expect(mockQuickCreateIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ prompt: "Issue title\n\nReady for review\n\n- [ ] Ensure delivery" }),
+        { workspaceId: "ws-test" },
+      );
+      expect(realDraftStore.getState().draft.manual.title).toBe("Independent manual draft");
+      expect(prompt()).toHaveValue("");
     });
 
     it("retains a prompt closed before debounce through persistence, rehydration and reopening", async () => {
@@ -942,7 +1133,8 @@ describe("AgentCreatePanel", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Send to agent$/ }));
     await waitFor(() => expect(screen.queryByText("Clarified request")).not.toBeInTheDocument());
     expect(screen.getByRole("textbox", { name: "Issue prompt" })).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Help me refine" })).toBeDisabled();
+    expect(screen.queryByRole("group", { name: "Creation method" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Help me refine" })).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -1213,12 +1405,13 @@ describe("AgentCreatePanel", () => {
       () => new Promise((resolve) => { resolveCreate = resolve; }),
     );
     const onClose = vi.fn();
-    renderPanel({ onClose, isExpanded: false, setIsExpanded: vi.fn() });
+    renderPanel({ onClose, onSwitchMode: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
     const editor = screen.getByRole("textbox", { name: "Issue prompt" });
     fireEvent.change(editor, { target: { value: "Draft A prompt" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send to agent$/i }));
     await waitFor(() => expect(mockQuickCreateIssue).toHaveBeenCalled());
 
+    expect(screen.getByRole("button", { name: "Switch to Manual" })).toBeDisabled();
     // Mid-flight edit replaces the singleton draft's object identity.
     mockIssueDraftStore.draft = {
       ...emptyIssueDraft(),
@@ -2023,7 +2216,6 @@ describe("AgentCreatePanel", () => {
         expect(notice).toHaveAttribute("role", "status");
         const exit = Array.from(notice.querySelectorAll("button")).find((b) => b.textContent === "Switch to Manual");
         expect(exit).toBeDefined();
-        // The footer switch keeps its owner-approved effect; this one has none.
         expect(exit!.className).not.toContain("pen-sheen");
         await user.click(exit!);
         expect(mockSetManual).toHaveBeenCalledWith({ description: "Persisted draft prompt" });
@@ -2032,31 +2224,26 @@ describe("AgentCreatePanel", () => {
     });
   });
 
-  // MUL-6236 — the footer reflows to a 2x2 grid on phones. jsdom has no
-  // layout, so these pin the two structural preconditions the grid depends
-  // on rather than the rendered geometry.
-  describe("phone footer layout", () => {
+  describe("creation method and phone footer layout", () => {
     beforeEach(() => {
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
+      renderPanel({ onClose: vi.fn(), onSwitchMode: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
     });
 
-    it("keeps every footer control a direct child of the grid container", () => {
-      const switchToManual = screen.getByRole("button", { name: /Switch to Manual/i });
-      const create = screen.getByRole("button", { name: /^Send to agent$/i });
-      const keepOpen = screen.getByRole("checkbox");
+    it("identifies the active agent path and inbox outcome above the prompt, leaving the footer for submission", () => {
+      const modes = screen.getByRole("group", { name: "Creation method" });
+      const switchToManual = screen.getByRole("button", { name: "Switch to Manual" });
+      expect(modes).toContainElement(switchToManual);
+      expect(switchToManual).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("button", { name: "Agent" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText(/inbox when the issue is created/i)).toBeInTheDocument();
+      const prompt = screen.getByRole("textbox", { name: "Issue prompt" });
+      expect(modes.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const footer = screen.getByRole("button", { name: /^Send to agent$/i }).parentElement;
       const attach = screen.getByRole("button", { name: "Upload file" });
-
-      const footer = switchToManual.parentElement;
-      expect(footer?.className).toContain("grid-cols-[auto_1fr]");
-      // From `sm` up the same children lay out as the original single row.
-      expect(footer?.className).toContain("sm:flex");
-
-      // Grid placement only sees direct children: re-wrapping any of these in
-      // a <div> collapses the 2x2 back to the jammed single row the bug
-      // report showed. The attach button keeps its own wrapper because it can
-      // gain a "N sent" badge — that wrapper is itself the first grid cell.
-      expect(create.parentElement).toBe(footer);
-      expect(keepOpen.parentElement?.parentElement).toBe(footer);
+      expect(footer).not.toContainElement(switchToManual);
+      expect(footer?.className).toContain("flex-wrap");
+      expect(screen.getByRole("checkbox").parentElement?.parentElement).toBe(footer);
       expect(attach.parentElement?.parentElement).toBe(footer);
       expect(attach).toHaveAttribute("data-size", "sm");
     });

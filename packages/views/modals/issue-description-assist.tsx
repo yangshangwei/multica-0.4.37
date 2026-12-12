@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronDown, LoaderCircle, Sparkles } from "lucide-react";
 import { ApiError } from "@multica/core/api";
 import { useOptimizeIssueDescription } from "@multica/core/issues/mutations";
@@ -27,6 +27,8 @@ function readText(editor: IssueDescriptionAssistEditor, format: "markdown" | "pl
 }
 
 interface IssueDescriptionAssistProps {
+  compact?: boolean;
+  draftAction?: ReactNode;
   className?: string;
   wsId: string;
   mode: "manual" | "agent";
@@ -61,7 +63,7 @@ interface UndoDraft {
 /** Streamed text stays provisional; validated completion updates the active draft. */
 export function IssueDescriptionAssist({
   wsId, mode, editorRef, value, title, attachments, onChange, uploading, isBlocked, submitting, onNeedsSpace, onRevealEditor,
-  textFormat = "markdown", actionLabel, disabledReason, isCurrent, className,
+  textFormat = "markdown", actionLabel, disabledReason, isCurrent, className, compact, draftAction,
 }: IssueDescriptionAssistProps) {
   const { t } = useT("modals");
   const headingId = useId();
@@ -231,6 +233,7 @@ export function IssueDescriptionAssist({
   const blocked = uploading || submitting || isBlocked();
   const generationBlocked = blocked || Boolean(disabledReason);
   const empty = !value.trim();
+  const hasAnswers = answers.some((answer) => answer.trim());
   const label = actionLabel ?? (mode === "manual"
     ? t(($) => $.create_issue.ai_optimize.description)
     : t(($) => $.create_issue.ai_optimize.instructions));
@@ -246,10 +249,15 @@ export function IssueDescriptionAssist({
     : null;
 
   if (!ownerCurrent) return null;
+  if (compact && empty && !pending && !suggestion && !error && !questions.length && !undo && !disabledReason) return null;
 
   return (
     <div ref={assistRef} className={cn("min-w-0 shrink-0 space-y-2 py-2", className)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* Opening the separate preview unmounts these local clarification fields. */}
+        {!empty && !pending && !generationBlocked && draftAction && (hasAnswers
+          ? <span className="text-caption text-muted-foreground">{t(($) => $.create_issue.draft_review.unmerged_answers)}</span>
+          : draftAction)}
         {!suggestion && !error && (
           <Button
             type="button" variant="ghost" size="sm"
@@ -272,7 +280,7 @@ export function IssueDescriptionAssist({
         )}
         {disabledReason && <span id={disabledHintId} className="text-caption text-muted-foreground">{disabledReason}</span>}
         {empty && !disabledReason && <span id={hintId} className="text-caption text-muted-foreground">{t(($) => $.create_issue.ai_optimize.empty_hint)}</span>}
-        <span id={replacementHintId} className={!empty && !disabledReason && !status && !error && !suggestion && !pending ? "text-caption text-muted-foreground" : "sr-only"}>
+        <span id={replacementHintId} className={!compact && !empty && !disabledReason && !status && !error && !suggestion && !pending ? "text-caption text-muted-foreground" : "sr-only"}>
           {t(($) => $.create_issue.ai_optimize.replacement_hint)}
         </span>
         <div className="ml-auto flex min-w-0 items-center gap-1">
@@ -314,7 +322,7 @@ export function IssueDescriptionAssist({
                   onChange={(event) => setAnswers((current) => current.map((answer, i) => i === index ? event.target.value : answer))} />
               </div>
             ))}
-            <Button type="button" variant="secondary" size="sm" className="min-h-11 sm:min-h-7" disabled={blocked || pending || !answers.some((answer) => answer.trim())} onClick={mergeAnswers}>
+            <Button type="button" variant="secondary" size="sm" className="min-h-11 sm:min-h-7" disabled={blocked || pending || !hasAnswers} onClick={mergeAnswers}>
               {t(($) => $.create_issue.ai_optimize.merge_answers)}
             </Button>
           </div>

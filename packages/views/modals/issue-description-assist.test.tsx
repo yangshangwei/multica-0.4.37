@@ -51,6 +51,42 @@ beforeEach(() => {
 });
 
 describe("IssueDescriptionAssist", () => {
+  it("reveals draft and refine actions only when useful on the compact create form", async () => {
+    const pending = deferred();
+    optimize.mockReturnValueOnce(pending.promise);
+    const view = setup({ compact: true, draftAction: <button>Prepare draft</button> });
+    const draft = () => screen.queryByRole("button", { name: "Prepare draft" });
+    view.rerender(view.element({ ...view.props, value: " " }));
+    expect(screen.queryByRole("button", { name: "Refine description" })).not.toBeInTheDocument();
+    expect(draft()).not.toBeInTheDocument();
+    view.rerender(view.element({ ...view.props, uploading: true }));
+    expect(draft()).not.toBeInTheDocument();
+    view.rerender(view.element());
+    const refine = screen.getByRole("button", { name: "Refine description" });
+    expect(draft()!.compareDocumentPosition(refine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(refine);
+    expect(draft()).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(draft()).toBeEnabled();
+  });
+
+  it("keeps an unmerged answer available before opening the separate review editor", async () => {
+    setup({ compact: true, draftAction: <button>Prepare draft</button> });
+    await userEvent.click(screen.getByRole("button", { name: "Refine description" }));
+    await userEvent.type(await screen.findByLabelText("Which version?"), "v2");
+    expect(screen.queryByRole("button", { name: "Prepare draft" })).not.toBeInTheDocument();
+    const hint = "Add your answers to the draft or clear them before preparing a preview.";
+    expect(screen.getByText(hint)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Add answers to draft" }));
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prepare draft" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByLabelText("Which version?")).toHaveValue("v2");
+    expect(screen.getByText(hint)).toBeVisible();
+    await userEvent.clear(screen.getByLabelText("Which version?"));
+    expect(screen.getByRole("button", { name: "Prepare draft" })).toBeEnabled();
+  });
+
   it("preserves plain-text whitespace through adoption, clarification merging and undo", async () => {
     const original = "  Original request\n\n";
     const improved = " Improved request\n";

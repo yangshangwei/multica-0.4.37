@@ -17,6 +17,7 @@ type Request = { controller: AbortController; context: Context; scope: QuickCrea
 type Result = { context: Context; scope: QuickCreateScope; descriptions: Map<string, string>; items: IssueCreatorRecommendation[] };
 interface Props {
   children?: ReactNode;
+  compact?: boolean;
   wsId: string;
   value: string;
   projectId: string | null;
@@ -94,17 +95,18 @@ export function CreatorRecommendations(props: Props) {
   const tooLong = Array.from(props.value.trim()).length > 20000;
   const empty = !props.value.trim();
   const noCandidates = props.actors.length === 0;
+  const showAction = !props.compact || !empty || pending;
   return <div data-testid="creator-recommendations">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {props.children && <div className="min-w-0 max-w-full">{props.children}</div>}
       {/* Same contract as the description helper: while pending this button is the cancel control. */}
-      <Button ref={button} type="button" variant="ghost" size="sm" className={`max-sm:min-h-11 pointer-coarse:min-h-11 ${AI_ASSIST_BUTTON_TONE}`} disabled={!pending && (empty || tooLong || noCandidates)}
+      {showAction && <Button ref={button} type="button" variant="ghost" size="sm" className={`max-sm:min-h-11 pointer-coarse:min-h-11 ${AI_ASSIST_BUTTON_TONE}`} disabled={!pending && (empty || tooLong || noCandidates)}
         aria-describedby={pending ? undefined : noCandidates ? noCandidatesId : empty || tooLong ? hintId : undefined}
         onClick={() => { if (pending) clear(); else void start(); }}>
         {pending ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Sparkles aria-hidden className="size-3.5" />}
-        {pending ? t(($) => $.create_issue.creator_recommendations.cancel) : t(($) => $.create_issue.creator_recommendations.choose)}</Button>
-      {noCandidates && <span id={noCandidatesId} className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.no_candidates)}</span>}
-      {empty && !noCandidates && <span id={hintId} className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.empty_hint)}</span>}
+        {pending ? t(($) => $.create_issue.creator_recommendations.cancel) : t(($) => $.create_issue.creator_recommendations.choose)}</Button>}
+      {showAction && noCandidates && <span id={noCandidatesId} className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.no_candidates)}</span>}
+      {showAction && empty && !noCandidates && <span id={hintId} className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.empty_hint)}</span>}
       {pending && <span role="status" className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.loading)}</span>}
       {stale && !pending && <span role="status" className="text-caption text-muted-foreground">{t(($) => $.create_issue.creator_recommendations.stale)}</span>}
       {result && <button type="button" aria-label={t(($) => $.create_issue.creator_recommendations.dismiss)} className="flex size-7 items-center justify-center rounded focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11" onClick={() => { button.current?.focus(); clear(); }}><X aria-hidden className="size-3.5" /></button>}

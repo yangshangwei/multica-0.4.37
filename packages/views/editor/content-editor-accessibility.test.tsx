@@ -22,7 +22,7 @@ it("names the editable textbox and updates its description without replacing the
             <ContentEditor ref={ref} defaultValue="Original draft" showBubbleMenu={false}
               aria-label="Fallback name" aria-labelledby="prompt-label"
               aria-describedby={described ? "prompt-help" : undefined}
-              aria-invalid={invalid} />
+              aria-required={described || undefined} aria-invalid={invalid} />
           </NavigationProvider>
         </WorkspaceSlugProvider>
       </I18nProvider>
@@ -32,11 +32,13 @@ it("names the editable textbox and updates its description without replacing the
   const editor = await screen.findByRole("textbox", { name: "Task description" });
   expect(editor).toHaveAttribute("contenteditable", "true");
   expect(editor).toHaveAttribute("aria-multiline", "true");
+  expect(editor).toHaveAttribute("aria-required", "true");
   expect(editor).toHaveAttribute("aria-invalid", "false");
   expect(editor).toHaveAccessibleDescription("Describe the expected result.");
   await act(async () => { ref.current?.adoptContent("Unfinished user draft"); });
   view.rerender(host(false, true));
   await waitFor(() => expect(editor).not.toHaveAttribute("aria-describedby"));
+  expect(editor).not.toHaveAttribute("aria-required");
   expect(editor).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByRole("textbox", { name: "Task description" })).toBe(editor);
   expect(ref.current?.getMarkdown()).toBe("Unfinished user draft");

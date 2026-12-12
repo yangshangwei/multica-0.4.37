@@ -21,6 +21,17 @@ function ui(value=text,available=actors,overrides: Partial<ComponentProps<typeof
 }
 beforeEach(()=>{text="Investigate a failure";pick.mockReset();call.mockReset().mockResolvedValue({recommendations:[{actor_type:"agent",actor_id:"a",reason:"Investigate failures"}]});});
 describe("creator suggestions",()=>{
+ it("keeps the picker available while hiding empty compact recommendations",()=>{
+  const props = { compact: true, children: <button>Pick a creator</button> };
+  const view = render(ui("", actors, props));
+  expect(screen.getByRole("button", {name:"Pick a creator"})).toBeEnabled();
+  expect(screen.queryByRole("button", {name:"Suggest an agent"})).not.toBeInTheDocument();
+  expect(screen.queryByText("Describe the task first to get suggestions.")).not.toBeInTheDocument();
+  view.rerender(ui(text, actors, props));
+  expect(screen.getByRole("button", {name:"Suggest an agent"})).toBeEnabled();
+  expect(call).not.toHaveBeenCalled();
+ });
+
  it("explains the empty-description prerequisite and enables suggestions after typing",()=>{
   text="";
   const view=render(ui());

@@ -9,16 +9,12 @@ import { AppLink, resolveClickIntent, useNavigation } from "../navigation";
 import {
   AlertTriangle,
   ArrowDown,
-  ArrowLeftRight,
   ArrowUp,
   CalendarClock,
   CalendarDays,
   Check,
-  ChevronRight,
   CircleUser,
   FolderKanban,
-  Maximize2,
-  Minimize2,
   MoreHorizontal,
   Settings2,
   Shapes,
@@ -37,10 +33,9 @@ import type {
   SourceContextPreview,
 } from "@multica/core/types";
 import { contentReferencesAttachment } from "@multica/core/types";
-import {
-  DialogContent,
-  DialogTitle,
-} from "@multica/ui/components/ui/dialog";
+import { DialogContent } from "@multica/ui/components/ui/dialog";
+import { IssueCreateHeader } from "./issue-create-header";
+import type { IssueDraftWorkspace } from "./use-issue-draft-workspace";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -210,6 +205,7 @@ export function ManualCreatePanel({
   isExpanded,
   setIsExpanded,
   onNeedsSpace,
+  review,
   draftStore = useIssueDraftStore,
   uploadRegistryKey,
   submission,
@@ -224,6 +220,7 @@ export function ManualCreatePanel({
   isExpanded: boolean;
   setIsExpanded: (v: boolean) => void;
   onNeedsSpace?: () => void;
+  review?: IssueDraftWorkspace;
   draftStore?: IssueDraftStoreHook;
   uploadRegistryKey?: string;
   /** The selection owner supplies intent, scope and confirmation; the form owns input. */
@@ -261,7 +258,10 @@ export function ManualCreatePanel({
 
   const useDraft = draftStore;
   const draft = useDraft((s) => s.draft);
-  const setManual = useDraft((s) => s.setManual);
+  const setOrdinaryManual = useDraft((s) => s.setManual);
+  const takeover = review?.active && !submission ? review.takeover : undefined;
+  const setManual = takeover?.update ?? setOrdinaryManual;
+  const fields = takeover?.fields ?? draft.manual;
   const setShared = useDraft((s) => s.setShared);
   const setAgent = useDraft((s) => s.setAgent);
   const setActiveMode = useDraft((s) => s.setActiveMode);
@@ -274,7 +274,10 @@ export function ManualCreatePanel({
   const manualFields = useIssueCreateSettingsStore((s) => s.manualCreateFields);
 
   const sendShortcut = useShortcut("send");
-  const [title, setTitle] = useState(draft.manual.title);
+  const [title, setTitle] = useState(fields.title);
+  const activeReview = !submission && review?.active ? review : undefined;
+  const reviewing = !!activeReview;
+  const submittedTitle = (activeReview?.title ?? title).trim();
   const [formResetKey, setFormResetKey] = useState(0);
   const titleEditorRef = useRef<TitleEditorRef>(null);
   const descEditorRef = useRef<ContentEditorRef>(null);
@@ -283,7 +286,7 @@ export function ManualCreatePanel({
   const { isDragOver: descDragOver, dropZoneProps: descDropZoneProps } = useFileDropZone({
     onDrop: (files) => files.forEach((f) => descEditorRef.current?.uploadFile(f)),
   });
-  const [editableStatus, setStatus] = useState<IssueStatus>((data?.status as IssueStatus) || draft.manual.status);
+  const [editableStatus, setStatus] = useState<IssueStatus>((data?.status as IssueStatus) || fields.status);
   const status = submission?.status ?? editableStatus;
   const [priority, setPriority] = useState<IssuePriority>(
     (data?.priority as IssuePriority | undefined) ?? draft.shared.priority,
@@ -292,20 +295,20 @@ export function ManualCreatePanel({
     if (data && "assignee_type" in data) {
       return (data.assignee_type as IssueAssigneeType | null) ?? undefined;
     }
-    return draft.manual.assigneeType;
+    return fields.assigneeType;
   });
   const [assigneeId, setAssigneeId] = useState<string | undefined>(() => {
     if (data && "assignee_id" in data) {
       return (data.assignee_id as string | null) ?? undefined;
     }
-    return draft.manual.assigneeId;
+    return fields.assigneeId;
   });
-  const [startDate, setStartDate] = useState<string | null>(draft.manual.startDate);
+  const [startDate, setStartDate] = useState<string | null>(fields.startDate);
   const [dueDate, setDueDate] = useState<string | null>(
     (data?.due_date as string | undefined) ?? draft.shared.dueDate,
   );
-  const [labelIds, setLabelIds] = useState<string[]>(draft.manual.labelIds);
-  const [propertyValues, setPropertyValues] = useState(draft.manual.propertyValues ?? {});
+  const [labelIds, setLabelIds] = useState<string[]>(fields.labelIds);
+  const [propertyValues, setPropertyValues] = useState(fields.propertyValues ?? {});
   const [customPropertyPickerId, setCustomPropertyPickerId] = useState<string | null>(null);
   const [allowCompletedIteration, setAllowCompletedIteration] = useState(false);
   const scopedIteration = data?.current_iteration_id != null;
@@ -391,11 +394,12 @@ export function ManualCreatePanel({
   // Set the persisted draft's active mode so a later reopen (and any reader of
   // the unified draft) knows which form the user is editing in.
   useEffect(() => {
-    setActiveMode("manual");
-  }, [setActiveMode]);
+    // A takeover only edits the review copy and must not change the original mode.
+    if (!reviewing) setActiveMode("manual");
+  }, [setActiveMode, reviewing]);
 
   // Prune completed uploads whose markdown reference was deleted in an
-  // earlier editing session. Runs once on mount: at that point the persisted
+  // earlier editing session. On returning to the compact form, the persisted
   // manual description / agent prompt ARE the draft bodies (no editor edits
   // have happened yet), so dropping `uploaded` records referenced by neither
   // is safe. Placeholders (uploading / failed / interrupted) are always kept —
@@ -404,6 +408,7 @@ export function ManualCreatePanel({
   // just-finished upload whose markdown link hasn't been inserted yet, and
   // pruning there would drop a live attachment.
   useEffect(() => {
+    if (reviewing) return;
     const { draft: current } = draftStore.getState();
     const uploads = current.shared.attachments ?? [];
     const kept = uploads.filter(
@@ -414,7 +419,7 @@ export function ManualCreatePanel({
     );
     if (kept.length !== uploads.length) setShared({ attachments: kept });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reviewing]);
 
   // Gate every action that fixes this draft: Create and the switch to agent
   // mode (which assist-inits the agent prompt from the description and would
@@ -526,9 +531,9 @@ export function ManualCreatePanel({
   const composer = useComposerSubmit({
     editorRef: descEditorRef,
     uploadGate: gate,
-    normalize: () => title.trim(),
+    normalize: () => submittedTitle,
     onSubmit: async (): Promise<boolean> => {
-      if (iterationUnavailable || submission?.blocked) return false;
+      if (iterationUnavailable || submission?.blocked || (activeReview && !activeReview.valid())) return false;
       // Flush the description editor's pending debounce into the store BEFORE
       // snapshotting, so a late flush of pre-submit typing cannot masquerade
       // as an edit made during the request.
@@ -537,12 +542,12 @@ export function ManualCreatePanel({
       submittedDraftRef.current = draftStore.getState().draft;
       const submittedScope = captureQuickCreateScope(wsId);
       try {
-      const description = descEditorRef.current?.getMarkdown()?.trim() || undefined;
+      const description = (activeReview ? activeReview.description : descEditorRef.current?.getMarkdown())?.trim() || undefined;
       const activeAttachmentIds = draftAttachments
         .filter((a) => contentReferencesAttachment(description ?? "", a))
         .map((a) => a.id);
       if (submission) return await submission.onSubmit({
-        title: title.trim(), description, status, priority,
+        title: submittedTitle, description, status, priority,
         assignee_type: assigneeType, assignee_id: assigneeId,
         start_date: startDate || undefined, due_date: dueDate || undefined,
         attachment_ids: activeAttachmentIds.length > 0 ? activeAttachmentIds : undefined,
@@ -557,7 +562,7 @@ export function ManualCreatePanel({
             mode: "manual",
             capture_token: sourcePreview.capture_token,
             issue: {
-              title: title.trim(),
+              title: submittedTitle,
               description,
               status,
               priority,
@@ -575,7 +580,7 @@ export function ManualCreatePanel({
         });
       } else {
         issue = await createIssueMutation.mutateAsync({
-          title: title.trim(),
+          title: submittedTitle,
           description,
           status,
           priority,
@@ -823,8 +828,15 @@ export function ManualCreatePanel({
       if (lateDesc != null) setManual({ description: lateDesc });
       const untouched =
         draftStore.getState().draft === submittedDraftRef.current;
-      if (untouched) clearDraft();
-      if (!mountedRef.current || !untouched) return;
+      if (!untouched) return;
+      if (activeReview) {
+        // The workspace consumes only the source slot and remounts on continuous creation.
+        activeReview.accepted();
+        if (mountedRef.current && !keepOpen) onClose();
+        return;
+      }
+      clearDraft();
+      if (!mountedRef.current) return;
       if (keepOpen) {
         resetForNextIssue();
       } else {
@@ -840,11 +852,13 @@ export function ManualCreatePanel({
   const handleSubmit = () => {
     if (iterationUnavailable || submission?.blocked) return;
     if (anchorCommentId && !sourcePreview) return;
-    if (!title.trim()) {
+    if (activeReview && !activeReview.ready) return;
+    if (!submittedTitle) {
       titleEditorRef.current?.focus();
       return;
     }
-    void composer.submit();
+    if (review?.beforeSubmit) review.beforeSubmit(composer.submit);
+    else void composer.submit();
   };
   const submitting = composer.submitting;
 
@@ -909,7 +923,7 @@ export function ManualCreatePanel({
           ? "source_unavailable"
           : iterationUnavailable
             ? "iteration_unavailable"
-          : !title.trim()
+          : !submittedTitle
             ? "missing_title"
             : "ready";
   const submitBusy = submitState === "submitting" || submitState === "uploading";
@@ -919,19 +933,20 @@ export function ManualCreatePanel({
   const createButton = (
     <Button
       size="sm"
+      data-testid={reviewing ? "review-submit" : undefined}
       onClick={handleSubmit}
       // Native `disabled` for the transient busy states, but `aria-disabled`
       // for a missing title — a native-disabled button is not focusable, so
       // keyboard and screen-reader users could never reach the tooltip that
       // explains why nothing happens. `handleSubmit` is the real gate either way.
-      disabled={submitBusy || submission?.blocked}
+      disabled={submitBusy || submission?.blocked || (activeReview && !activeReview.ready)}
       aria-disabled={submitState === "missing_title" || submitState === "source_unavailable" || submitState === "iteration_unavailable" || undefined}
       aria-busy={submitBusy || undefined}
       // The Button base only dims/blocks on native `disabled`, so aria-disabled
       // would otherwise stay a fully lit, pressable-looking primary button.
       // Deliberately no `pointer-events-none`: this control still has to hover
       // its tooltip and take the click that focuses the title.
-      className="justify-self-end aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:active:translate-y-0 max-sm:min-h-11 pointer-coarse:min-h-11"
+      className="justify-self-end sm:min-h-9 sm:px-3 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:active:translate-y-0 max-sm:min-h-11 pointer-coarse:min-h-11"
     >
       {submitState === "submitting" ? (
         t(($) => $.create_issue.submitting)
@@ -959,37 +974,17 @@ export function ManualCreatePanel({
 
   return (
     <>
-            <DialogTitle className="sr-only">{t(($) => $.create_issue.sr_manual)}</DialogTitle>
-
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 pt-3 pb-2 shrink-0">
-              <div className="flex min-w-0 items-center gap-1.5 text-caption">
-                <span className="truncate text-muted-foreground" title={workspaceName}>{workspaceName}</span>
-                <ChevronRight aria-hidden className="size-3 shrink-0 text-faint-foreground" />
-                <span className="shrink-0 font-medium">{t(($) => $.create_issue.manual_breadcrumb)}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  aria-pressed={isExpanded}
-                  aria-label={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
-                  title={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
-                  className="flex size-8 items-center justify-center rounded-sm opacity-70 hover:opacity-100 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11"
-                >
-                  {isExpanded ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={t(($) => $.common.close)}
-                  title={t(($) => $.common.close)}
-                  className="flex size-8 items-center justify-center rounded-sm opacity-70 hover:opacity-100 hover:bg-accent/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11"
-                >
-                  <XIcon aria-hidden className="size-4" />
-                </button>
-              </div>
-            </div>
+            <IssueCreateHeader
+              mode="manual"
+              workspaceName={workspaceName}
+              onBack={activeReview?.back}
+              onSwitch={reviewing || submission || scopedIteration || !onSwitchMode ? undefined : switchToAgent}
+              uploading={gate.uploading}
+              submitting={submitting}
+              isExpanded={isExpanded}
+              setIsExpanded={setIsExpanded}
+              onClose={onClose}
+            />
 
             {scopedIteration && <div className="px-5 pb-2 text-caption">
               {iterationSelection.id && <p className="break-words text-muted-foreground">
@@ -1005,10 +1000,11 @@ export function ManualCreatePanel({
               }}>{tProjects(($) => $.iterations.retry)}</Button>}
             </div>}
 
+            {activeReview ? activeReview.body({ disabled: submitBusy }) : <>
             {/* Title */}
             <div className="px-5 pb-2 shrink-0">
               {/* The asterisk is visual only; aria-required on the editor carries the meaning. */}
-              <p className="mb-1 flex items-baseline gap-0.5 text-caption text-muted-foreground">
+              <p className="mb-1 flex items-baseline gap-0.5 text-label font-medium text-muted-foreground">
                 <span id={titleLabelId}>{t(($) => $.create_issue.title_label)}</span>
                 <span aria-hidden className="text-destructive">*</span>
               </p>
@@ -1030,8 +1026,8 @@ export function ManualCreatePanel({
             {/* Description — takes remaining space */}
             <div ref={descriptionScrollRef} {...descDropZoneProps} className="relative flex flex-col flex-1 min-h-0 overflow-y-auto px-5">
               {submission?.context}
-              <p id={descriptionLabelId} className="mb-1 text-caption text-muted-foreground">{t(($) => $.create_issue.description_label)}</p>
-              <div ref={descriptionContentRef} className="flex min-h-[140px] flex-auto shrink-0 flex-col [&>div]:min-h-0">
+              <p id={descriptionLabelId} className="mb-1 text-label font-medium text-muted-foreground">{t(($) => $.create_issue.description_label)}</p>
+              <div ref={descriptionContentRef} className="flex min-h-24 flex-auto shrink-0 flex-col [&>div]:min-h-0">
                 <ContentEditor
                   ref={descEditorRef}
                   aria-labelledby={descriptionLabelId}
@@ -1050,6 +1046,18 @@ export function ManualCreatePanel({
                 key={`${wsId}:${formResetKey}`}
                 wsId={wsId}
                 mode="manual"
+                compact={!submission}
+                draftAction={!submission && review?.action(() => {
+                  const editor = descEditorRef.current;
+                  if (!editor || submitBusy || gate.isBlocked()) return;
+                  const text = (editor.flushPendingUpdate() ?? editor.getMarkdown()).trim();
+                  const currentTitle = (titleEditorRef.current?.getText() ?? title).trim();
+                  const original = draftStore.getState().draft.manual;
+                  if (original.title !== currentTitle || original.description !== text) {
+                    setManual({ title: currentTitle, description: text });
+                  }
+                  if (text) review.start({ title: currentTitle, text });
+                })}
                 editorRef={descEditorRef}
                 onNeedsSpace={onNeedsSpace}
                 onRevealEditor={(position) => {
@@ -1073,6 +1081,7 @@ export function ManualCreatePanel({
               />
               {descDragOver && <FileDropOverlay />}
             </div>
+            </>}
 
             {anchorCommentId && (
               <SourceContextPreviewCard
@@ -1093,7 +1102,7 @@ export function ManualCreatePanel({
 
             {/* Property toolbar — each field renders per the Settings → Preferences
                 selection (see showField above). */}
-            <div role="group" aria-label={t(($) => $.create_issue.properties_label)} className="flex items-center gap-1.5 px-4 py-2 shrink-0 flex-wrap [&_button]:max-sm:min-h-11 [&_button]:max-sm:min-w-11 [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11 [&_button]:focus-visible:outline-none [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:ring-inset">
+            <div role="group" aria-label={t(($) => $.create_issue.properties_label)} className={cn("flex items-center gap-1.5 px-4 py-2 shrink-0 flex-wrap [&_button]:max-sm:min-h-11 [&_button]:max-sm:min-w-11 [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11 [&_button]:focus-visible:outline-none [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:ring-inset", reviewing && "relative sm:max-md:flex-nowrap sm:max-md:overflow-x-auto sm:max-md:[&>*]:shrink-0")}>
               {/* Status */}
               {showField.status && !submission && (
                 <StatusPicker
@@ -1482,32 +1491,15 @@ export function ManualCreatePanel({
               }}
             />
 
-            {/* Footer — same 2x2-grid-on-phones / single-row-from-`sm` shape
-                as the agent panel; see the note on AgentCreatePanel's footer
-                for why (MUL-6236). TooltipProvider/Tooltip render no DOM and
-                TooltipContent is portaled, so the Create button stays a direct
-                grid child in both branches below. */}
-            <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2.5 border-t px-4 py-3 shrink-0 sm:flex sm:flex-wrap">
-              <div className="flex min-h-7 items-center gap-2 sm:mr-auto">
-                <FileUploadButton
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 py-2 sm:px-5 sm:py-3">
+              <div className="flex min-h-7 items-center gap-2 mr-auto">
+                {!reviewing && <FileUploadButton
                   size="sm"
                   className="max-sm:size-11 pointer-coarse:size-11"
                   multiple
                   onSelect={(file) => descEditorRef.current?.uploadFile(file)}
-                />
+                />}
               </div>
-              {!submission && !scopedIteration && <button
-                type="button"
-                onClick={switchToAgent}
-                disabled={gate.uploading}
-                aria-disabled={gate.uploading || undefined}
-                aria-busy={gate.uploading || undefined}
-                title={t(($) => $.create_issue.switch_to_agent_tooltip)}
-                className="border-beam group flex min-h-7 shrink-0 items-center gap-1.5 justify-self-end text-caption px-2 py-1 rounded-sm text-muted-foreground bg-brand/5 hover:bg-brand/10 hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11 pointer-coarse:min-h-11"
-              >
-                <ArrowLeftRight aria-hidden className="size-3.5 text-brand transition-transform duration-300 group-hover:rotate-180 motion-reduce:transition-none" />
-                {t(($) => $.create_issue.switch_to_agent)}
-              </button>}
               {!submission && <label className="flex min-h-7 shrink-0 items-center gap-1.5 text-caption text-muted-foreground cursor-pointer select-none max-sm:min-h-11 pointer-coarse:min-h-11">
                 <Switch
                   size="sm"

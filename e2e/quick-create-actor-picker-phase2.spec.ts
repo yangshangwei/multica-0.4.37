@@ -144,7 +144,7 @@ test('Chinese narrow-screen controls expose defaults and grounded suggestions',a
   const editor=dialog.locator('.ProseMirror.rich-text-editor[contenteditable="true"]');await editor.fill('请排查退款失败，并验证修复。');await page.waitForTimeout(200);
   await dialog.getByRole('button',{name:'帮我选智能体',exact:true}).click();
   await expect(dialog.getByRole('button',{name:`使用 ${f.diagnostic.name}`,exact:true})).toBeInViewport();
-  await expect(dialog.getByRole('button',{name:'交给智能体',exact:true})).toBeInViewport({ratio:1});
+  await expect(dialog.getByRole('button',{name:'发送代建请求',exact:true})).toBeInViewport({ratio:1});
   await expect(editor).toBeInViewport({ratio:0.5});
   await page.screenshot({path:info.outputPath('recommendations-zh-375.png'),animations:'disabled'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -152,7 +152,7 @@ test('Chinese narrow-screen controls expose defaults and grounded suggestions',a
   const lastSuggestion=await tabThroughRecommendations(page,dialog);
   const adoptedName=(await lastSuggestion.getAttribute('aria-label'))!.slice('使用 '.length);
   await expect(editor).toBeInViewport({ratio:0.5});
-  await expect(dialog.getByRole('button',{name:'交给智能体',exact:true})).toBeInViewport({ratio:1});
+  await expect(dialog.getByRole('button',{name:'发送代建请求',exact:true})).toBeInViewport({ratio:1});
   await page.screenshot({path:info.outputPath('recommendations-zh-375-scrolled.png'),animations:'disabled'});
   await lastSuggestion.click();await expect(creator).toContainText(adoptedName);
   await expect(editor).toHaveText('请排查退款失败，并验证修复。');

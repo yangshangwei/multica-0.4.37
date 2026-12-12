@@ -49,7 +49,7 @@ function controls(page: Page, language: "en" | "zh-Hans" = "en") {
     dialog,
     editor: dialog.getByRole("textbox", { name: zh ? "任务描述" : "Task description", exact: true }),
     trigger: dialog.getByRole("button", { name: zh ? /^交给(?!智能体$)/ : /^Send to (?!agent$)/ }),
-    submit: dialog.getByRole("button", { name: zh ? "交给智能体" : "Send to agent", exact: true }),
+    submit: dialog.getByRole("button", { name: zh ? "发送代建请求" : "Send to agent", exact: true }),
     suggest: dialog.getByRole("button", { name: zh ? "帮我选智能体" : "Suggest an agent", exact: true }),
     refine: dialog.getByRole("button", { name: zh ? "帮我完善" : "Help me refine", exact: true }),
   };
@@ -153,9 +153,10 @@ test("zero candidates has two working exits, keeps the draft and makes no recomm
   await expect(notice).toBeVisible();
   await expect(ui.submit).toHaveAccessibleDescription("No agent or squad can take this");
   await nativeEnabled(ui.submit);
+  await expect(ui.suggest).toHaveCount(0);
+  await ui.editor.fill("Keep this exact draft when configuring an agent.");
   await expect(ui.suggest).toHaveJSProperty("disabled", true);
   await expect(ui.suggest).toHaveAccessibleDescription("No agent or squad to suggest.");
-  await ui.editor.fill("Keep this exact draft when configuring an agent.");
   await pointerActivate(page, ui.suggest);
   await pointerActivate(page, ui.submit);
   const setup = notice.getByRole("link", { name: "Set up an agent", exact: true });
@@ -385,15 +386,23 @@ for (const language of ["en", "zh-Hans"] as const) {
             await page.keyboard.press("Backspace");
             await expect(ui.editor).toHaveText("");
           } else await ui.editor.fill(language === "en" ? "Diagnose refund failures and verify fixes." : "请排查退款失败，并验证修复。");
-          if (state === "empty") await expect(ui.suggest).toHaveJSProperty("disabled", true);
-          else await expect(ui.suggest).toBeEnabled();
+          await expect(ui.editor).toHaveAttribute("aria-required", "true");
+          if (state === "empty") {
+            await expect(ui.suggest).toHaveCount(0);
+            await expect(ui.refine).toHaveCount(0);
+          } else {
+            await expect(ui.suggest).toBeEnabled();
+            await expect(ui.refine).toBeEnabled();
+          }
           await page.mouse.move(0, 0);
           await ui.dialog.evaluate(async dialog => { await Promise.all(dialog.getAnimations({ subtree: true }).filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished)); });
           await expect(ui.submit).toBeInViewport({ ratio: 1 });
-          const helpers = await Promise.all([colorMetrics(ui.suggest), colorMetrics(ui.refine)]);
-          expect.soft(helpers[0].color).toBe(helpers[1].color);
-          expect.soft(helpers[0].opacity).toBe(helpers[1].opacity);
-          for (const helper of helpers) expect.soft(helper.ratio).toBeGreaterThanOrEqual(3);
+          const helpers = state === "empty" ? [] : await Promise.all([colorMetrics(ui.suggest), colorMetrics(ui.refine)]);
+          if (state === "ready") {
+            expect.soft(helpers[0]!.color).toBe(helpers[1]!.color);
+            expect.soft(helpers[0]!.opacity).toBe(helpers[1]!.opacity);
+            for (const helper of helpers) expect.soft(helper.ratio).toBeGreaterThanOrEqual(3);
+          }
           const geometry = await ui.dialog.evaluate(dialog => {
             const recommendations = dialog.querySelector('[data-testid="creator-recommendations"]')!;
             const trigger = recommendations.querySelector('button[data-slot="popover-trigger"]')!;

@@ -4,18 +4,19 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   CalendarDays,
   Check,
-  ChevronRight,
+  ChevronDown,
   FolderKanban,
-  Maximize2,
-  Minimize2,
+  Inbox,
   MoreHorizontal,
   PencilLine,
   Settings2,
-  X as XIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { DialogTitle } from "@multica/ui/components/ui/dialog";
+import { IssueCreateHeader } from "./issue-create-header";
+import type { IssueDraftWorkspace } from "./use-issue-draft-workspace";
+import { DraftSignalWave } from "./draft-signal-wave";
+import { ActorAvatar } from "../common/actor-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -113,6 +114,7 @@ export function AgentCreatePanel({
   isExpanded,
   setIsExpanded,
   onNeedsSpace,
+  review,
 }: {
   onClose: () => void;
   onSwitchMode?: (carry?: Record<string, unknown> | null) => void;
@@ -123,7 +125,10 @@ export function AgentCreatePanel({
   isExpanded: boolean;
   setIsExpanded: (v: boolean) => void;
   onNeedsSpace?: () => void;
+  review?: IssueDraftWorkspace;
 }) {
+  const activeReview = review?.active ? review : undefined;
+  const reviewing = !!activeReview;
   const { t } = useT("modals");
   const { t: tIssues } = useT("issues");
   const { t: tProjects } = useT("projects");
@@ -434,6 +439,7 @@ export function AgentCreatePanel({
     (baseVersionCheck.state !== "ok" ||
       (usesExplicitFields && fieldVersionCheck.state !== "ok"));
 
+  const creatorName = actor?.type === "squad" ? selectedSquad?.name : selectedAgent?.name;
   const initialPrompt = draft.agent.prompt || (data?.prompt as string) || "";
   // The editor is uncontrolled — we read the latest markdown via the ref at
   // submit/switch time. `hasContent` mirrors emptiness so the Create button
@@ -467,12 +473,13 @@ export function AgentCreatePanel({
   });
 
   useEffect(() => {
+    if (reviewing) return;
     // Defer focus so it lands after the dialog's focus trap has settled —
     // otherwise the trap can bounce focus back to the first focusable header
     // button on the next tick.
     const id = requestAnimationFrame(() => editorRef.current?.focus());
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [reviewing]);
 
   // Agent create runs through the shared await-then-render composer contract
   // (single-flight ref, submit-time upload re-check, lock+spin, await→boolean,
@@ -497,7 +504,11 @@ export function AgentCreatePanel({
   const composer = useComposerSubmit({
     editorRef,
     uploadGate: gate,
+    // The editor is unmounted in review. Both the empty guard and dispatch
+    // must read the same reviewed Markdown, never the original prompt.
+    normalize: activeReview ? () => activeReview.prompt.trim() : undefined,
     onSubmit: async (md): Promise<boolean> => {
+      if (activeReview && (!activeReview.ready || !activeReview.valid())) return false;
       // `submit` routes blocked attempts before they get here, but its state
       // can trail by a frame — re-guard and keep the draft in place.
       if (!actor || versionBlocked || autonomyBlocked || (anchorCommentId && !sourcePreview)) return false;
@@ -638,8 +649,6 @@ export function AgentCreatePanel({
     afterAccepted: () => (refocusAfterAcceptRef.current ? "refocus" : "none"),
     onAccepted: () => {
       refocusAfterAcceptRef.current = false;
-      // A successful create ends this whole draft (shared + manual + agent);
-      // last-successful actor/project preferences were saved in onSubmit.
       // Success may only consume the draft it submitted: flush the editor's
       // pending debounce first, then clear only an untouched draft — edits
       // made mid-flight or by a reopened dialog survive.
@@ -647,9 +656,16 @@ export function AgentCreatePanel({
       if (latePrompt != null) setAgent({ prompt: latePrompt });
       const untouched =
         useIssueDraftStore.getState().draft === submittedDraftRef.current;
-      if (untouched) clearDraft();
-      // An edit made during the request survives; the panel stays open on it.
-      if (!mountedRef.current || !untouched) return;
+      if (!untouched) return;
+      if (activeReview) {
+        // The shell consumes only the reviewed source slot. In continuous
+        // creation it remounts the compact panel with the next draft.
+        activeReview.accepted();
+        if (mountedRef.current && !keepOpen) onClose();
+        return;
+      }
+      clearDraft();
+      if (!mountedRef.current) return;
       if (keepOpen) {
         // Stay open for continuous creation — clear the editor so the user can
         // immediately type the next prompt.
@@ -686,7 +702,7 @@ export function AgentCreatePanel({
       || (squadsQuery.isError === true && squadsQuery.data === undefined),
     usableRecipientCount: recommendationActors.length,
   });
-  const submitState = submitStateFor(hasContent);
+  const submitState = submitStateFor(activeReview ? !!activeReview.prompt.trim() : hasContent);
   const submitBusy = submitState === "submitting" || submitState === "uploading";
   const submitBlockedReason = (() => {
     switch (submitState) {
@@ -707,10 +723,12 @@ export function AgentCreatePanel({
   const submit = () => {
     // `hasContent` trails the editor by its debounce. Match the composer's live
     // read for both newly typed content and a description that was just cleared.
-    const state = submitStateFor((editorRef.current?.getMarkdown() ?? "").trim().length > 0);
+    if (activeReview && !activeReview.ready) return;
+    const state = submitStateFor(!!(activeReview?.prompt ?? editorRef.current?.getMarkdown())?.trim());
     switch (state) {
       case "ready":
-        void composer.submit();
+        if (review?.beforeSubmit) review.beforeSubmit(composer.submit);
+        else void composer.submit();
         return;
       case "missing_description":
         editorRef.current?.focus();
@@ -719,10 +737,9 @@ export function AgentCreatePanel({
       case "recipients_failed":
       case "loading_recipients":
       case "version_blocked":
-        creatorRef.current?.querySelector<HTMLButtonElement>("button[data-slot=popover-trigger]")?.focus();
-        return;
       case "autonomy_blocked":
-        autonomyActionRef.current?.focus();
+        if (state === "autonomy_blocked" && !reviewing) autonomyActionRef.current?.focus();
+        else creatorRef.current?.querySelector<HTMLButtonElement>("button[data-slot=popover-trigger]")?.focus();
         return;
       case "no_recipients":
         noRecipientsActionRef.current?.focus();
@@ -743,6 +760,7 @@ export function AgentCreatePanel({
     submitRef.current = submit;
   });
   useEffect(() => {
+    if (reviewing) return; // The shell owns the single review shortcut.
     const dialog = creatorRef.current?.closest<HTMLElement>('[role="dialog"]');
     if (!dialog) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -759,7 +777,7 @@ export function AgentCreatePanel({
     };
     dialog.addEventListener("keydown", onKeyDown);
     return () => dialog.removeEventListener("keydown", onKeyDown);
-  }, [sendShortcut]);
+  }, [sendShortcut, reviewing]);
 
   // Switch to the manual form WITHOUT destroying the agent draft. The agent
   // slot (prompt + actor) is left untouched so a later manual→agent flip
@@ -803,48 +821,76 @@ export function AgentCreatePanel({
     // Persist the draft either way, but only an in-place navigation closes
     // the dialog — a modifier click opens Settings in another tab and the
     // modal stays put.
-    setAgent({ prompt: editorRef.current?.getMarkdown() ?? "" });
+    if (!reviewing) setAgent({ prompt: editorRef.current?.getMarkdown() ?? "" });
     if (resolveClickIntent(e) !== "push") return;
     onClose();
   };
 
+  const actorPicker = (
+    <QuickCreateActorPicker
+      triggerRender={<button type="button" disabled={reviewing && submitBusy} className="flex min-h-8 w-fit max-w-full items-center gap-2 rounded-lg border border-brand/15 bg-background/90 px-2 py-1 transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11" />}
+      trigger={<>
+        <span className="shrink-0 text-caption text-muted-foreground">{t(($) => $.create_issue.agent.created_by)}</span>
+        {actor && creatorName ? <>
+          <ActorAvatar actorType={actor.type} actorId={actor.id} size="md" profileLink={false} />
+          <span className="truncate text-body font-semibold" title={creatorName}>{creatorName}</span>
+        </> : <span className="truncate text-label">{t(($) => $.create_issue.agent.pick_an_agent)}</span>}
+        <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      </>}
+      actor={actor}
+      visibleAgents={visibleAgents}
+      visibleSquads={visibleSquads}
+      selectedAgent={selectedAgent}
+      selectedSquad={selectedSquad}
+      favoriteActors={favoriteActors}
+      recentActors={recentActors}
+      preferencesReady={preferencesReady}
+      defaultActor={defaultActor}
+      onSetDefault={(ref) => {
+        const scope = captureQuickCreateScope(wsId, userId);
+        if (scope) setDefaultActor(ref, scope);
+      }}
+      projectActors={projectActors}
+      projectState={projectId ? {
+        pending: projectsQuery.isPending === true,
+        error: projectsQuery.isError === true,
+        hasData: projectsQuery.data !== undefined,
+        onRetry: () => { void projectsQuery.refetch(); },
+      } : undefined}
+      onToggleFavorite={(ref) => {
+        const scope = captureQuickCreateScope(wsId, userId);
+        if (scope) toggleFavoriteActor(ref, scope);
+      }}
+      agentState={{
+        pending: agentsQuery.isPending === true || membersQuery.isPending === true,
+        error: agentsQuery.isError === true || membersQuery.isError === true,
+        hasData: agentsQuery.data !== undefined && membersQuery.data !== undefined,
+        onRetry: () => { void agentsQuery.refetch(); void membersQuery.refetch(); },
+      }}
+      squadState={{
+        pending: squadsQuery.isPending === true,
+        error: squadsQuery.isError === true,
+        hasData: squadsQuery.data !== undefined,
+        onRetry: () => { void squadsQuery.refetch(); },
+      }}
+      onPick={pickActor}
+      disabledReasons={creatorDisabledReasons}
+    />
+  );
+
   return (
     <>
-        <DialogTitle className="sr-only">{t(($) => $.create_issue.sr_agent)}</DialogTitle>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-3 pb-2 shrink-0">
-          <div className="flex min-w-0 items-center gap-1.5 text-caption">
-            <span className="truncate text-muted-foreground" title={workspaceName}>{workspaceName}</span>
-            <ChevronRight aria-hidden className="size-3 shrink-0 text-faint-foreground" />
-            <span className="shrink-0 font-medium">{t(($) => $.create_issue.agent_breadcrumb)}</span>
-          </div>
-          {/* Native `title` instead of Base UI Tooltip — Tooltip opens on
-              keyboard focus, and the dialog's focus trap briefly lands focus
-              on the first focusable element on mount, causing the tooltip to
-              auto-pop every open. Same workaround applies to expand. */}
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setIsExpanded(!isExpanded)}
-                  aria-pressed={isExpanded}
-              title={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
-              aria-label={isExpanded ? t(($) => $.common.collapse_tooltip) : t(($) => $.common.expand_tooltip)}
-              className="flex size-8 items-center justify-center rounded-sm opacity-70 max-sm:size-11 pointer-coarse:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-100 hover:bg-accent/60 transition-all cursor-pointer"
-            >
-              {isExpanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              title={t(($) => $.common.close)}
-              aria-label={t(($) => $.common.close)}
-              className="flex size-8 items-center justify-center rounded-sm opacity-70 max-sm:size-11 pointer-coarse:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-100 hover:bg-accent/60 transition-all cursor-pointer"
-            >
-              <XIcon className="size-4" />
-            </button>
-          </div>
-        </div>
+        <IssueCreateHeader
+          mode="agent"
+          workspaceName={workspaceName}
+          onBack={activeReview?.back}
+          onSwitch={!reviewing && onSwitchMode ? () => switchToManual() : undefined}
+          uploading={gate.uploading}
+          submitting={submitting}
+          isExpanded={isExpanded}
+          setIsExpanded={setIsExpanded}
+          onClose={onClose}
+        />
 
         {/* Recipient controls and blocking notices can exceed a short viewport
             on their own. Keep all variable-height content in one scroller so
@@ -854,58 +900,22 @@ export function AgentCreatePanel({
             route to their leader agent on the backend; the leader runs the
             quick-create flow with the squad's Operating Protocol layered
             on top, so a squad pick is "ask this squad to file the issue". */}
-        <div ref={creatorRef} className="px-5 pt-1 pb-3 shrink-0">
-          <CreatorRecommendations key={wsId} wsId={wsId} value={recommendationText} projectId={projectId} actor={actor}
+        {!reviewing && <div ref={creatorRef} className="relative isolate mx-5 mb-4 shrink-0 overflow-hidden rounded-xl bg-brand/7 px-3 py-2.5 sm:px-4">
+          <DraftSignalWave className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-20 w-1/3 text-brand opacity-80 [mask-image:linear-gradient(to_right,transparent,black_55%)] sm:block motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500" />
+          <CreatorRecommendations compact key={wsId} wsId={wsId} value={recommendationText} projectId={projectId} actor={actor}
             identityKey={`${wsId}:${userId}:${authStatus}:${resetGeneration}`} editorRef={editorRef} actors={recommendationActors} onNeedsSpace={onNeedsSpace}
             onPick={(next) => {
               creatorRef.current?.querySelector<HTMLButtonElement>("button[data-slot=popover-trigger]")?.focus();
               pickActor(next);
             }}>
-            <QuickCreateActorPicker
-              actor={actor}
-              visibleAgents={visibleAgents}
-              visibleSquads={visibleSquads}
-              selectedAgent={selectedAgent}
-              selectedSquad={selectedSquad}
-              favoriteActors={favoriteActors}
-              recentActors={recentActors}
-              preferencesReady={preferencesReady}
-              defaultActor={defaultActor}
-              onSetDefault={(ref) => {
-                const scope = captureQuickCreateScope(wsId, userId);
-                if (scope) setDefaultActor(ref, scope);
-              }}
-              projectActors={projectActors}
-              projectState={projectId ? {
-                pending: projectsQuery.isPending === true,
-                error: projectsQuery.isError === true,
-                hasData: projectsQuery.data !== undefined,
-                onRetry: () => { void projectsQuery.refetch(); },
-              } : undefined}
-              onToggleFavorite={(ref) => {
-                const scope = captureQuickCreateScope(wsId, userId);
-                if (scope) toggleFavoriteActor(ref, scope);
-              }}
-              agentState={{
-                pending: agentsQuery.isPending === true || membersQuery.isPending === true,
-                error: agentsQuery.isError === true || membersQuery.isError === true,
-                hasData: agentsQuery.data !== undefined && membersQuery.data !== undefined,
-                onRetry: () => { void agentsQuery.refetch(); void membersQuery.refetch(); },
-              }}
-              squadState={{
-                pending: squadsQuery.isPending === true,
-                error: squadsQuery.isError === true,
-                hasData: squadsQuery.data !== undefined,
-                onRetry: () => { void squadsQuery.refetch(); },
-              }}
-              onPick={pickActor}
-              disabledReasons={creatorDisabledReasons}
-            />
-            <p className="mt-1 text-caption text-muted-foreground">
-              {t(($) => $.create_issue.actor_picker.creator_hint)}
-            </p>
+            {actorPicker}
+            {actor && creatorName && (
+              <p className="mt-1.5 max-w-sm text-caption text-muted-foreground">
+                {t(($) => $.create_issue.creator_notice)}
+              </p>
+            )}
           </CreatorRecommendations>
-        </div>
+        </div>}
 
         {submitState === "no_recipients" && (
           <div role="status" className="mx-5 mb-2 shrink-0 space-y-1.5 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-caption text-warning-foreground">
@@ -921,12 +931,11 @@ export function AgentCreatePanel({
               >
                 <span className="truncate">{t(($) => $.create_issue.agent.no_recipients_action)}</span>
               </AppLink>
-              {/* A plain button: only the footer switch carries the animated treatment. */}
-              <Button type="button" size="sm" variant="outline" className="max-w-full max-sm:min-h-11 pointer-coarse:min-h-11"
-                disabled={gate.uploading} onClick={() => switchToManual()}>
+              {!reviewing && <Button type="button" size="sm" variant="outline" className="max-w-full max-sm:min-h-11 pointer-coarse:min-h-11"
+                disabled={submitBusy} onClick={() => switchToManual()}>
                 <PencilLine aria-hidden className="size-3.5" />
                 <span className="truncate">{t(($) => $.create_issue.switch_to_manual)}</span>
-              </Button>
+              </Button>}
             </div>
           </div>
         )}
@@ -941,11 +950,11 @@ export function AgentCreatePanel({
                 ? t(($) => $.create_issue.agent.autonomy_blocked_reason_squad, values)
                 : t(($) => $.create_issue.agent.autonomy_blocked_reason_agent, values)}</p>
               <p className="wrap-anywhere">{t(($) => $.create_issue.agent.autonomy_blocked_next, values)}</p>
-              <Button ref={autonomyActionRef} type="button" size="sm" variant="outline" className="max-w-full max-sm:min-h-11 pointer-coarse:min-h-11"
-                disabled={gate.uploading} onClick={() => switchToManual(actor)}>
+              {!reviewing && <Button ref={autonomyActionRef} type="button" size="sm" variant="outline" className="max-w-full max-sm:min-h-11 pointer-coarse:min-h-11"
+                disabled={submitBusy} onClick={() => switchToManual(actor)}>
                 <PencilLine aria-hidden className="size-3.5" />
                 <span className="truncate">{t(($) => $.create_issue.agent.autonomy_blocked_action, values)}</span>
-              </Button>
+              </Button>}
             </div>
           );
         })()}
@@ -961,67 +970,101 @@ export function AgentCreatePanel({
           </div>
         )}
 
-        {/* Prompt — same rich editor Advanced uses, so paste/drop images,
-            mentions, and formatting all work. The dropZone wrapper enables
-            drag-and-drop file uploads alongside paste. */}
-        <div
-          {...dropZoneProps}
-          className="relative px-5 pb-3 flex flex-auto shrink-0 flex-col"
-        >
-          <p id={promptLabelId} className="mb-2 text-label font-medium">{t(($) => $.create_issue.agent.prompt_label)}</p>
-          <div ref={descriptionContentRef} className="flex min-h-28 flex-auto shrink-0 flex-col [&>div]:min-h-0">
-            {/* Source-context teardown restores the ordinary draft before editor cleanup. */}
-            <ContentEditor
-              ref={editorRef}
-              aria-labelledby={promptLabelId}
-              defaultValue={initialPrompt}
-              placeholder={anchorCommentId
-                ? t(($) => $.create_issue.agent.source_context_prompt_placeholder)
-                : getQuickCreateScenario(t, selectedAgent, selectedSquad)}
-              onUpdate={(md) => {
-                setHasContent(md.trim().length > 0);
-                setRecommendationText(md);
-                setAgent({ prompt: md });
-              }}
-              onUploadFile={handleUploadFile}
-              onUploadingChange={uploadGate.onUploadingChange}
-              attachments={pendingAttachments}
-              onSubmit={submit}
-              debounceMs={150}
-              flushPendingOnUnmount={!anchorCommentId}
-            />
+        {activeReview ? (
+          // Long blocker notices can consume the full scroller on short
+          // screens. Give review its own reachable reading area below them.
+          <div className={cn("flex min-h-0 flex-1 flex-col", (submitState === "no_recipients" || autonomyBlocked || versionBlocked) && "min-h-48")}>
+            {activeReview.body({
+              disabled: submitBusy,
+              actor: <div ref={creatorRef} className="min-w-0 max-w-full">{actorPicker}</div>,
+            })}
           </div>
-          <IssueDescriptionAssist
-            key={`${wsId}:${sentCount}`}
-            wsId={wsId}
-            mode="agent"
-            editorRef={editorRef}
-            onNeedsSpace={onNeedsSpace}
-            onRevealEditor={(position) => {
-              requestAnimationFrame(() => {
-                const scroll = descriptionScrollRef.current;
-                const content = descriptionContentRef.current;
-                if (scroll && content?.contains(content.ownerDocument.activeElement)) {
-                  const contentTop = content.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
-                  scroll.scrollTop = position === "start"
-                    ? contentTop
-                    : Math.max(0, contentTop + content.offsetHeight - scroll.clientHeight);
+        ) : (
+          // The ordinary rich editor keeps paste, drop and upload handling.
+          <div
+            {...dropZoneProps}
+            className="relative px-5 pb-3 flex flex-auto shrink-0 flex-col"
+          >
+            <p id={promptLabelId} className="mb-2 flex items-baseline gap-0.5 text-label font-medium text-muted-foreground">
+              {t(($) => $.create_issue.agent.prompt_label)}
+              <span aria-hidden className="text-destructive">*</span>
+            </p>
+            <div ref={descriptionContentRef} className="flex min-h-28 flex-auto shrink-0 flex-col [&>div]:min-h-0">
+              {/* Source-context teardown restores the ordinary draft before editor cleanup. */}
+              <ContentEditor
+                ref={editorRef}
+                aria-labelledby={promptLabelId}
+                aria-required
+                defaultValue={initialPrompt}
+                placeholder={anchorCommentId
+                  ? t(($) => $.create_issue.agent.source_context_prompt_placeholder)
+                  : getQuickCreateScenario(t, selectedAgent, selectedSquad)}
+                onUpdate={(md) => {
+                  setHasContent(md.trim().length > 0);
+                  setRecommendationText(md);
+                  setAgent({ prompt: md });
+                }}
+                onUploadFile={handleUploadFile}
+                onUploadingChange={uploadGate.onUploadingChange}
+                attachments={pendingAttachments}
+                onSubmit={submit}
+                debounceMs={150}
+                flushPendingOnUnmount={!anchorCommentId}
+              />
+            </div>
+            <IssueDescriptionAssist
+              key={`${wsId}:${sentCount}`}
+              wsId={wsId}
+              mode="agent"
+              compact
+              draftAction={review?.action(() => {
+                const editor = editorRef.current;
+                if (!editor || submitBusy || gate.isBlocked()) return;
+                const text = (editor.flushPendingUpdate() ?? editor.getMarkdown()).trim();
+                const current = useIssueDraftStore.getState().draft;
+                if (current.agent.prompt !== text) setAgent({ prompt: text });
+                setHasContent(!!text);
+                setRecommendationText(text);
+                if (!text) return;
+                if (actor && (current.agent.actorType !== actor.type || current.agent.actorId !== actor.id)) {
+                  setAgent({ actorType: actor.type, actorId: actor.id });
                 }
-              });
-            }}
-            value={initialPrompt}
-            attachments={pendingAttachments}
-            onChange={(prompt) => {
-              setHasContent(prompt.trim().length > 0);
-              setRecommendationText(prompt);
-              setAgent({ prompt });
-            }}
-            uploading={gate.uploading}
-            isBlocked={gate.isBlocked}
-            submitting={submitting}
-          />
-          {isDragOver && <FileDropOverlay />}
-        </div>
+                // Entry points may seed fields without a picker change. Keep
+                // those values available when review switches to the manual panel.
+                if (current.shared.projectId !== (projectId ?? undefined) ||
+                    current.shared.priority !== priority || current.shared.dueDate !== dueDate) {
+                  setShared({ projectId: projectId ?? undefined, priority, dueDate });
+                }
+                review.start({ text, actor });
+              })}
+              editorRef={editorRef}
+              onNeedsSpace={onNeedsSpace}
+              onRevealEditor={(position) => {
+                requestAnimationFrame(() => {
+                  const scroll = descriptionScrollRef.current;
+                  const content = descriptionContentRef.current;
+                  if (scroll && content?.contains(content.ownerDocument.activeElement)) {
+                    const contentTop = content.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+                    scroll.scrollTop = position === "start"
+                      ? contentTop
+                      : Math.max(0, contentTop + content.offsetHeight - scroll.clientHeight);
+                  }
+                });
+              }}
+              value={recommendationText}
+              attachments={pendingAttachments}
+              onChange={(prompt) => {
+                setHasContent(prompt.trim().length > 0);
+                setRecommendationText(prompt);
+                setAgent({ prompt });
+              }}
+              uploading={gate.uploading}
+              isBlocked={gate.isBlocked}
+              submitting={submitting}
+            />
+            {isDragOver && <FileDropOverlay />}
+          </div>
+        )}
         </div>
 
         {anchorCommentId && (
@@ -1051,7 +1094,7 @@ export function AgentCreatePanel({
             avoids "where did this end up?" surprise. We deliberately keep
             it non-editable: changing the parent is a `Set parent` action on
             the parent itself, not a knob in the quick-create flow. */}
-        <div className="flex items-center gap-1.5 px-4 pb-2 shrink-0 flex-wrap">
+        <div className={cn("flex items-center gap-1.5 px-4 pb-2 shrink-0 flex-wrap", reviewing && "relative sm:max-md:flex-nowrap sm:max-md:overflow-x-auto sm:max-md:[&>*]:shrink-0")}>
           {(visibleFields.includes("project") ||
             projectId !== null ||
             fieldPickerOpen === "project") && (
@@ -1163,27 +1206,21 @@ export function AgentCreatePanel({
           )}
         </div>
 
-        {/* Footer. Two layouts, one flat child list:
-            - Phones get a 2x2 grid — attach / switch on the top row, keep-open
-              toggle / Create on the bottom one. Laid out as a single row the
-              four controls need ~383px of the 398px a 430px phone has left
-              after padding, which reads as jammed and wraps outright below
-              ~410px (MUL-6236).
-            - From `sm` up it is the original single flex row: `mr-auto` on the
-              attach group reproduces what `justify-between` did when the
-              children were two wrapper divs, and `justify-self-end` goes
-              inert on flex items. */}
-        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2.5 border-t px-4 py-3 shrink-0 sm:flex sm:flex-wrap">
-          <div className="flex min-h-7 items-center gap-2 sm:mr-auto">
-            {/* Deliberately NOT disabled while uploading: each file is its
-                own queue entry, so queueing a second one is safe and waiting
-                for the first to land just to attach the next is busywork. */}
-            <FileUploadButton
-              size="sm"
-              className="max-sm:size-11 pointer-coarse:size-11"
-              multiple
-              onSelect={(file) => editorRef.current?.uploadFile(file)}
-            />
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 py-2 sm:px-5 sm:py-3">
+          <div className={cn("mr-auto flex min-h-7 min-w-0 items-center gap-2", reviewing && "max-sm:basis-full sm:flex-1")}>
+            {reviewing ? (
+              <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                <Inbox aria-hidden className="size-4 shrink-0" />
+                {t(($) => $.create_issue.creator_notice)}
+              </span>
+            ) : (
+              <FileUploadButton
+                size="sm"
+                className="max-sm:size-11 pointer-coarse:size-11"
+                multiple
+                onSelect={(file) => editorRef.current?.uploadFile(file)}
+              />
+            )}
             {keepOpen && sentCount > 0 && (
               <span role="status" className="text-caption text-success-foreground">
                 {t(($) => $.create_issue.agent.sent_count, { count: sentCount })}
@@ -1194,18 +1231,6 @@ export function AgentCreatePanel({
                 depend on the tooltip being open. */}
             {submitBlockedReason && <span id={submitReasonId} className="sr-only">{submitBlockedReason}</span>}
           </div>
-          <button
-            type="button"
-            onClick={() => switchToManual()}
-            disabled={gate.uploading}
-            aria-disabled={gate.uploading || undefined}
-            aria-busy={gate.uploading || undefined}
-            title={t(($) => $.create_issue.switch_to_manual_tooltip)}
-            className="pen-sheen flex shrink-0 items-center gap-1.5 justify-self-end min-h-7 text-caption px-2 py-1 rounded-sm text-muted-foreground bg-muted/80 max-sm:min-h-11 pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <PencilLine aria-hidden className="pen-sheen-icon size-3.5" />
-            <span className="pen-sheen-stroke">{t(($) => $.create_issue.switch_to_manual)}</span>
-          </button>
           <label className="flex min-h-7 shrink-0 items-center gap-1.5 text-caption text-muted-foreground cursor-pointer select-none max-sm:min-h-11 pointer-coarse:min-h-11">
             <Switch
               size="sm"
@@ -1215,7 +1240,7 @@ export function AgentCreatePanel({
             {t(($) => $.create_issue.create_another)}
           </label>
           {/* TooltipProvider/Tooltip render no DOM and TooltipContent is
-              portaled, so the button stays a direct child of the footer grid.
+              portaled, so the button stays a direct child of the footer.
               Always wrapped, so the button is not remounted as blockers come
               and go. */}
           <TooltipProvider delay={200}>
@@ -1224,13 +1249,14 @@ export function AgentCreatePanel({
                 render={
                   <Button
                     size="sm"
+                    data-testid={reviewing ? "review-submit" : undefined}
                     onClick={submit}
                     // Native `disabled` only for the transient busy states. Any
                     // other blocker uses `aria-disabled`: a native-disabled
                     // button is not focusable, so keyboard and screen-reader
                     // users could never reach the reason. `submit` is the real
                     // gate either way.
-                    disabled={submitBusy}
+                    disabled={submitBusy || (activeReview && !activeReview.ready)}
                     aria-disabled={submitState === "uploading" || submitBlockedReason !== null || undefined}
                     aria-describedby={submitBlockedReason ? submitReasonId : undefined}
                     // Sending is a busy state too, not just uploading.
@@ -1239,7 +1265,7 @@ export function AgentCreatePanel({
                     // has to hover its tooltip and take the click that moves
                     // focus to the blocker.
                     className={cn(
-                      "justify-self-end min-w-28 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:active:translate-y-0 max-sm:min-h-11 pointer-coarse:min-h-11",
+                      "justify-self-end min-w-28 sm:min-h-9 sm:px-3 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:active:translate-y-0 max-sm:min-h-11 pointer-coarse:min-h-11",
                       justSent && "bg-success/10 text-success-foreground",
                     )}
                   >

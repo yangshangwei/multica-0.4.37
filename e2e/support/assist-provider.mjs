@@ -7,6 +7,26 @@ const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mill
 const firstQuestion = "Who writes and reads the weekly report?";
 const secondQuestion = "Should reports be written manually or generated from task progress?";
 
+function prepareDraft(text) {
+  if (text.includes("邀请") && text.includes("7 天后失效")) {
+    const channels = ["发送邮件和复制链接", "邮件邀请和复制链接", "邮件和链接"].find(phrase => text.includes(phrase));
+    return {
+      title: channels ? "支持通过邮件和链接邀请项目成员" : "设置成员邀请链接的有效期",
+      description: channels ? "在项目成员页新增邀请入口，支持两种邀请方式。" : "为成员邀请链接设置有效期。",
+      criteria: [
+        ...(channels ? [{ text: "可通过邮件邀请，也可复制邀请链接", source: channels }] : []),
+        { text: "邀请链接 7 天后失效", source: "7 天后失效" },
+      ],
+    };
+  }
+  const quote = "show completed tasks";
+  return {
+    title: "Build weekly team reports",
+    description: "Create a weekly report for the team.",
+    criteria: text.includes(quote) ? [{ text: "Include completed tasks in the report", source: quote }] : [],
+  };
+}
+
 const server = http.createServer(async (request, response) => {
   if (request.url === "/health") {
     response.end("ok");
@@ -37,13 +57,21 @@ const server = http.createServer(async (request, response) => {
   }
   // Tiptap escapes underscores when serializing the scenario markers.
   const source = (input.text ?? "").replaceAll("\\_", "_");
+  const isDraft = body.messages?.some((entry) =>
+    entry.role === "system" && entry.content?.startsWith("Prepare a task draft for the user to review."));
   records.push({ mode: input.mode, text: source, stream: body.stream });
   const questions = source.includes("E2E_ASSIST_ZERO")
     ? []
     : source.includes("E2E_ASSIST_ONE") ? [firstQuestion] : [firstQuestion, secondQuestion];
-  const output = source.includes("E2E_ASSIST_FAIL")
+  // The same disposable API can also exercise recommendation-to-submit.
+  const recommendation = Array.isArray(input.candidates) && input.candidates.find(
+    candidate => candidate.description_excerpt?.includes("Diagnose refund failures and verify fixes."),
+  );
+  const output = recommendation
+    ? JSON.stringify({ recommendations: [{ ref: recommendation.ref, evidence: "Diagnose refund failures and verify fixes." }] })
+    : source.includes("E2E_ASSIST_FAIL")
     ? "{invalid-json"
-    : JSON.stringify({ text: "Build a team weekly report feature.", questions });
+    : JSON.stringify(isDraft ? prepareDraft(input.text) : { text: "Build a team weekly report feature.", questions });
   if (source.includes("E2E_ASSIST_DELAY")) await wait(3000);
 
   if (body.stream) {

@@ -12,6 +12,9 @@ import { AgentCreatePanel } from "./quick-create-issue";
 import { ManualCreatePanel, manualDialogContentClass } from "./create-issue";
 import { sourceContextPreviewOptions } from "@multica/core/issues/queries";
 import { useIssueDraftStore } from "@multica/core/issues/stores/draft-store";
+import { getShortcut, isPlainShortcut, shortcutMatchesEvent } from "@multica/core/shortcuts";
+import { isImeComposing } from "@multica/core/utils";
+import { useIssueDraftWorkspace } from "./use-issue-draft-workspace";
 import { useWorkspaceId } from "@multica/core/hooks";
 
 /**
@@ -127,6 +130,34 @@ function CreateIssueDialogBody({
   const [panelData, setPanelData] = useState(data ?? null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [needsAssistSpace, setNeedsAssistSpace] = useState(false);
+  const wsId = useWorkspaceId();
+  const review = useIssueDraftWorkspace(wsId, mode, JSON.stringify([
+    data?.anchor_comment_id, data?.parent_issue_id, data?.current_iteration_id,
+    sourceContextData?.source_context_preview && (sourceContextData.source_context_preview as { capture_token?: string }).capture_token,
+  ]), onClose);
+  // Opener defaults have already been copied into the live slots by
+  // prepare. A remount must not reselect a previous actor, date or project.
+  const reviewProps = {
+    ...review,
+    start: (source: Parameters<typeof review.start>[0]) => {
+      if (mode === "agent") {
+        setPanelData((previous) => previous ? {
+          parent_issue_id: previous.parent_issue_id,
+          parent_issue_identifier: previous.parent_issue_identifier,
+        } : null);
+      }
+      review.start(source);
+    },
+    accepted: () => {
+      setPanelData(scopedIteration ? {
+        current_iteration_id: data?.current_iteration_id,
+        expected_iteration_revision: panelData?.expected_iteration_revision,
+        workspace_id: data?.workspace_id,
+        project_id: panelData?.project_id,
+      } : null);
+      review.accepted();
+    },
+  };
   const effectiveData = sourceContextData
     ? { ...(panelData ?? {}), ...sourceContextData }
     : panelData;
@@ -141,10 +172,11 @@ function CreateIssueDialogBody({
   const className = cn(
     manualDialogContentClass(isExpanded, needsAssistSpace),
     sourceContextExpanded && "!h-5/6",
+    review.active && !isExpanded && "sm:!max-w-[min(56rem,calc(100vw-1.5rem))] !h-[min(36rem,85dvh)] max-sm:!h-[85dvh]",
   );
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Dialog open onOpenChange={(v) => { if (!v) review.close(); }}>
       <DialogContent
         finalFocus={false}
         showCloseButton={false}
@@ -152,10 +184,20 @@ function CreateIssueDialogBody({
         maximized={isExpanded}
         onMaximizedChange={setIsExpanded}
         className={className}
+        onKeyDown={(event) => {
+          if (!review.active || event.defaultPrevented || event.repeat || isImeComposing(event.nativeEvent)
+            || !event.currentTarget.contains(event.target as Node)) return;
+          const shortcut = getShortcut("send");
+          if (isPlainShortcut(shortcut, "Enter") || !shortcutMatchesEvent(shortcut, event.nativeEvent)) return;
+          event.preventDefault();
+          event.currentTarget.querySelector<HTMLButtonElement>('[data-testid="review-submit"]')?.click();
+        }}
       >
-        {mode === "agent" && !scopedIteration ? (
+        {review.mode === "agent" && !scopedIteration ? (
           <AgentCreatePanel
-            onClose={onClose}
+            key={review.generation}
+            review={reviewProps}
+            onClose={review.close}
             onSwitchMode={switchTo("manual")}
             data={effectiveData}
             isExpanded={isExpanded}
@@ -164,7 +206,9 @@ function CreateIssueDialogBody({
           />
         ) : (
           <ManualCreatePanel
-            onClose={onClose}
+            key={review.generation}
+            review={reviewProps}
+            onClose={review.close}
             onSwitchMode={scopedIteration ? undefined : switchTo("agent")}
             data={effectiveData}
             isExpanded={isExpanded}
@@ -172,6 +216,7 @@ function CreateIssueDialogBody({
             onNeedsSpace={() => setNeedsAssistSpace(true)}
           />
         )}
+        {review.confirmation}
       </DialogContent>
     </Dialog>
   );
