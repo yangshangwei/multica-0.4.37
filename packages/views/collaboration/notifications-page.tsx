@@ -737,7 +737,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
   const snoozeLabel = isSnoozedView ? inboxT(($) => $.snooze.change_time_menu) : inboxT(($) => $.snooze.menu);
   const rowActions: RowActionItem[][] = canOpen ? [[{
     key: "pin-toggle",
-    icon: group.pinnedAt ? <PinOff className="size-4" /> : <Pin className="size-4" />,
+    icon: group.pinnedAt ? <PinOff className="size-4" /> : <Pin className="size-4 -rotate-45" />,
     label: pinLabel,
     onSelect: onTogglePin,
     disabled: preferencePending,
@@ -801,6 +801,12 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
           <div className="flex min-w-0 items-start gap-1.5">
             <span aria-hidden="true" className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", unread && "bg-brand")} />
             {unread && <span className="sr-only">{t(($) => $.notifications.unread)}</span>}
+            {group.pinnedAt !== null && !isArchivedView && (
+              <Pin
+                aria-hidden="true"
+                className="mt-1 size-3 shrink-0 -rotate-45 fill-current text-muted-foreground"
+              />
+            )}
             <AppLink
               href={href}
               {...rowLinkInteractiveProps}
@@ -862,7 +868,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
                 disabled={preferencePending}
                 onClick={onTogglePin}
               >
-                {group.pinnedAt ? <PinOff aria-hidden="true" className="size-3.5" /> : <Pin aria-hidden="true" className="size-3.5" />}
+                {group.pinnedAt ? <PinOff aria-hidden="true" className="size-3.5" /> : <Pin aria-hidden="true" className="size-3.5 -rotate-45" />}
               </Button>
             )}
             {canOpen && !isArchivedView && (

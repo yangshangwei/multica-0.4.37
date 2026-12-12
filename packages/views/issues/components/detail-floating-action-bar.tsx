@@ -329,7 +329,7 @@ export function DetailFloatingActionBar({
                     {inboxControls.isPinned ? (
                       <PinOff className="size-4" />
                     ) : (
-                      <Pin className="size-4" />
+                      <Pin className="size-4 -rotate-45" />
                     )}
                     {inboxControls.isPinned
                       ? tInbox(($) => $.pin.unpin)

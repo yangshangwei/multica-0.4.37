@@ -32,7 +32,7 @@ export function InboxSectionHeading({ ref, source, section, label, count, collap
         actionable ? "h-9 gap-2 text-foreground" : "h-8 gap-1.5 text-muted-foreground hover:text-foreground",
       )}
     >
-      {section === "pinned" && <Pin aria-hidden="true" className="size-3" />}
+      {section === "pinned" && <Pin aria-hidden="true" className="size-3 shrink-0 -rotate-45 fill-current" />}
       {actionable && <span className={cn("size-1.5 rounded-full", section === "blocked" ? "bg-destructive" : "bg-brand")} />}
       <span className={cn("truncate", actionable && "font-medium")}>{label}</span>
       <span className={cn("tabular-nums", section === "blocked" && "text-destructive", section === "waiting" && "text-brand")}>{count}</span>

@@ -36,7 +36,7 @@ export function useInboxPinAction(item: InboxItem, actions: InboxRowActions | nu
   return {
     key: "pin-toggle",
     label: pinned ? t(($) => $.pin.unpin) : t(($) => $.pin.pin),
-    icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />,
+    icon: pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5 -rotate-45" />,
     disabled: actions.isPinPending?.(item) === true,
     onSelect: () => actions.onTogglePin?.(item),
   };

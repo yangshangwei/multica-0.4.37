@@ -8,7 +8,7 @@ import {
   IssueAgentActivityIndicator,
 } from "../../issues/components/issue-agent-activity-indicator";
 import { ActorAvatar } from "../../common/actor-avatar";
-import { Archive, ArchiveRestore, Clock } from "lucide-react";
+import { Archive, ArchiveRestore, Clock, Pin } from "lucide-react";
 import type { InboxItem } from "@multica/core/types";
 import type { InboxView } from "./inbox-view";
 import { InboxDetailLabel } from "./inbox-detail-label";
@@ -97,6 +97,7 @@ export function InboxListItem({
     onPinMount?.(groupKey, button);
   }, [groupKey, onPinMount]);
   const isArchivedView = view === "archived";
+  const isPinned = isInboxItemPinned(item);
   // Archiving deliberately leaves `read` untouched so unarchiving restores the
   // real unread state, so archived rows would otherwise keep an unread marker
   // the user cannot clear from this view. Suppress the affordance here only.
@@ -194,6 +195,12 @@ export function InboxListItem({
             {showUnread && (
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
             )}
+            {isPinned && !isArchivedView && (
+              <Pin
+                aria-hidden="true"
+                className="size-3 shrink-0 -rotate-45 fill-current text-muted-foreground"
+              />
+            )}
             <button
               ref={attachSelection}
               type="button"
@@ -231,7 +238,7 @@ export function InboxListItem({
                 type="button"
                 title={pinAction.label}
                 aria-label={pinAction.label}
-                aria-pressed={isInboxItemPinned(item)}
+                aria-pressed={isPinned}
                 // Native disabled blurs a keyboard-activated button before the
                 // confirmed pin can move it. Keep focus while blocking repeats.
                 aria-disabled={pinAction.disabled === true}
