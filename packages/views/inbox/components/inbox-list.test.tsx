@@ -127,24 +127,46 @@ describe("InboxList attention hierarchy", () => {
     const waitingGroup = scroll.querySelector('[data-inbox-group="waiting"]');
     const blockedRow = screen.getByRole("button", { name: "Issue blocked" }).closest('[role="listitem"]');
     const waitingRow = screen.getByRole("button", { name: "Issue review" }).closest('[role="listitem"]');
-    const other = screen.getAllByText("Other notifications")[0];
+    const other = screen.getByRole("button", { name: "Other notifications 2" });
     expect(blockedGroup).not.toBeNull();
     expect(waitingGroup).not.toBeNull();
     expect(blockedRow).not.toBeNull();
     expect(waitingRow).not.toBeNull();
-    expect(other).toBeDefined();
-    if (!blockedGroup || !waitingGroup || !blockedRow || !waitingRow || !other) {
+    if (!blockedGroup || !waitingGroup || !blockedRow || !waitingRow) {
       throw new Error("Expected tiered attention rows and group headings to render");
     }
     expect(blockedGroup.compareDocumentPosition(blockedRow) & 4).toBe(4);
     expect(blockedRow.compareDocumentPosition(waitingGroup) & 4).toBe(4);
     expect(waitingGroup.compareDocumentPosition(waitingRow) & 4).toBe(4);
     expect(waitingRow.compareDocumentPosition(other) & 4).toBe(4);
+    expect(other).toHaveAttribute("aria-expanded", "true");
 
+    fireEvent.click(blockedGroup);
+    expect(screen.queryByRole("button", { name: "Issue blocked" })).toBeNull();
+    fireEvent.click(blockedGroup);
+    expect(primary("blocked")).toBeVisible();
     fireEvent.click(waitingGroup);
     expect(screen.queryByRole("button", { name: "Issue review" })).toBeNull();
     fireEvent.click(waitingGroup);
     expect(screen.getByRole("button", { name: "Issue review" })).toBeTruthy();
+    fireEvent.click(other);
+    expect(other).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Issue a" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Issue b" })).toBeNull();
+    fireEvent.click(other);
+    expect(screen.getByRole("button", { name: "Issue a" })).toBeTruthy();
+  });
+
+  it("keeps the only ordinary section collapsible and skips its hidden messages", () => {
+    const { scroller, onSelect } = renderList("issue-a");
+    const heading = screen.getByRole("button", { name: "Other notifications 4" });
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    press(scroller, "ArrowDown");
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(heading);
+    expect(primary("a")).toHaveAttribute("aria-current", "true");
   });
 
   it("shows pinned actionable rows separately and restores their attention group when unpinned", () => {
@@ -250,7 +272,7 @@ describe("InboxList keyboard navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pinned 1" }));
     expect(screen.getByRole("button", { name: "Pinned 1" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("No notifications")).not.toBeInTheDocument();
-    expect(screen.queryByText("Other messages")).not.toBeInTheDocument();
+    expect(screen.queryByText("Other notifications")).not.toBeInTheDocument();
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -269,7 +291,7 @@ describe("InboxList keyboard navigation", () => {
   });
 
   it("restores the pin control after it moves across a virtual mount boundary", () => {
-    virtual.windowSize = 2;
+    virtual.windowSize = 3;
     const onSelect = vi.fn();
     const actions = { onTogglePin: vi.fn(), onMarkRead: vi.fn(), onMarkUnread: vi.fn(), onAction: vi.fn() };
     const contents = (data: InboxItem[]) => <NavigationProvider value={adapter}>
@@ -304,7 +326,7 @@ describe("InboxList keyboard navigation", () => {
     </NavigationProvider>;
     const withPin = [...items.slice(0, 3), { ...items[3]!, pinned_at: "2026-12-08T00:00:00Z" }];
     const view = renderWithI18n(contents(wasPinned ? withPin : items));
-    if (!wasPinned) act(() => virtual.scrollWindow?.(2));
+    if (!wasPinned) act(() => virtual.scrollWindow?.(3));
     const pin = within(primary("d").closest('[role="listitem"]') as HTMLElement)
       .getByRole("button", { name: wasPinned ? "Unpin" : "Pin" });
     pin.focus();
@@ -320,7 +342,7 @@ describe("InboxList keyboard navigation", () => {
     expect(pin).not.toBeInTheDocument();
     expect(within(primary("d").closest('[role="listitem"]') as HTMLElement)
       .getByRole("button", { name: wasPinned ? "Pin" : "Unpin" })).toHaveFocus();
-    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: wasPinned ? 3 : 1 });
+    expect(virtual.scrollIntoView).toHaveBeenLastCalledWith({ index: wasPinned ? 4 : 1 });
     expect(primary("d")).not.toHaveAttribute("aria-current");
     expect(onSelect).not.toHaveBeenCalled();
     expect(actions.onMarkRead).not.toHaveBeenCalled();
@@ -359,7 +381,7 @@ describe("InboxList keyboard navigation", () => {
       </InboxContextMenuProvider>
     </NavigationProvider>;
     const view = renderWithI18n(contents(items));
-    act(() => virtual.scrollWindow?.(2));
+    act(() => virtual.scrollWindow?.(3));
     within(primary("d").closest('[role="listitem"]') as HTMLElement).getByRole("button", { name: "Pin" }).focus();
 
     view.rerender(contents([...items.slice(0, 3), { ...items[3]!, pinned_at: "2026-12-08T00:00:00Z" }]));
@@ -569,7 +591,7 @@ describe("InboxList keyboard navigation", () => {
   });
 
   it("mounts and focuses the next and previous rows across virtual boundaries", () => {
-    virtual.windowSize = 2;
+    virtual.windowSize = 3;
     renderList("issue-b");
     primary("b").focus();
     press(primary("b"), "ArrowDown");
@@ -583,7 +605,7 @@ describe("InboxList keyboard navigation", () => {
   });
 
   it("does not reclaim focus when a pending virtual row mounts after detail dismissal", async () => {
-    virtual.windowSize = 2;
+    virtual.windowSize = 3;
     virtual.deferMount = true;
     renderList("issue-b");
     primary("b").focus();
@@ -605,7 +627,7 @@ describe("account target visibility", () => {
     const view = renderWithI18n(<NavigationProvider value={adapter}>
       <InboxList items={items} view="inbox" selectedKey="issue-d" archivedCount={0} revealSelection {...callbacks} />
     </NavigationProvider>);
-    expect(virtual.scrollIntoView).toHaveBeenCalledWith({ index: 3 });
+    expect(virtual.scrollIntoView).toHaveBeenCalledWith({ index: 4 });
     expect(primary("d")).toBeVisible();
     virtual.scrollIntoView.mockClear();
     view.rerender(<NavigationProvider value={adapter}>
@@ -615,16 +637,23 @@ describe("account target visibility", () => {
     expect(callbacks.onSelect).not.toHaveBeenCalled();
   });
 
-  it("expands a collapsed pinned target before revealing its virtual row", () => {
+  it("expands only the pinned section for a pinned waiting target", () => {
     const pinned = item("pin", { pinned_at: "2026-12-09T00:00:00Z" });
+    const attentionByKey = new Map([
+      ["workspace-1:issue:issue-pin", { priority: "waiting" as const, reason: "review" as const }],
+      ["workspace-1:issue:issue-a", { priority: "waiting" as const, reason: "review" as const }],
+    ]);
     function Harness() {
       const [collapsed, setCollapsed] = useState(true);
+      const [waitingCollapsed, setWaitingCollapsed] = useState(true);
       return <NavigationProvider value={adapter}><InboxList items={[...items, pinned]} view="inbox" selectedKey="issue-pin"
+        attentionByKey={attentionByKey} waitingCollapsed={waitingCollapsed} onWaitingCollapsedChange={setWaitingCollapsed}
         archivedCount={0} revealSelection pinsCollapsed={collapsed} onPinsCollapsedChange={setCollapsed}
         onSelect={vi.fn()} onAction={vi.fn()} onOpenArchived={vi.fn()} /></NavigationProvider>;
     }
     renderWithI18n(<Harness />);
     expect(primary("pin")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Review & follow-up 1" })).toHaveAttribute("aria-expanded", "false");
     expect(virtual.scrollIntoView).toHaveBeenCalledWith({ index: 1 });
   });
 });

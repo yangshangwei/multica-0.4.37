@@ -3,7 +3,7 @@
 import { PageGuideEntry } from "../help/page-guide-entry";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellRing, Check, CheckCheck, ChevronDown, ChevronRight, Clock, Inbox, MoreHorizontal, Pin, PinOff, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellRing, Check, CheckCheck, Clock, Inbox, MoreHorizontal, Pin, PinOff, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, type ApiClient } from "@multica/core/api";
@@ -55,6 +55,7 @@ import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { CollaborationDetail } from "./collaboration-detail";
 import { CollaborationSelectionHost } from "./collaboration-selection-host";
 import { recoverFocus } from "./focus";
+import { INBOX_SECTION_ORDER, InboxSectionHeading, type InboxSection } from "../inbox/components/inbox-section-heading";
 import { InboxSnoozePicker, type SnoozePickerTarget } from "../inbox/components/inbox-snooze-picker";
 import { formatInboxReminderTime } from "../inbox/components/inbox-reminder-time";
 import { InboxMessagePreview } from "../inbox/components/inbox-message-preview";
@@ -380,10 +381,9 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   const positionedSelection = useRef<string | null>(null);
   const prepend = useRef<{ data: NotificationsQuery["data"]; top: number; height: number } | null>(null);
   const visibleRow = useRef<{ id: string; offset: number; data: NotificationsQuery["data"] } | null>(null);
-  const [blockedCollapsed, setBlockedCollapsed] = useState(false);
-  const [waitingCollapsed, setWaitingCollapsed] = useState(false);
-  const [otherCollapsed, setOtherCollapsed] = useState(false);
-  const [pinsCollapsed, setPinsCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<InboxSection, boolean>>({
+    pinned: false, blocked: false, waiting: false, other: false,
+  });
   const [snoozeTarget, setSnoozeTarget] = useState<CollaborationSnoozeTarget | null>(null);
   const snoozeTargetRef = useRef(snoozeTarget);
   const preference = useCollaborationNotificationPreference(scope);
@@ -393,36 +393,25 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
     snoozeTargetRef.current = snoozeTarget;
   }, [snoozeTarget]);
 
-  const isArchivedView = destination.inboxFilter === "archived";
-  const isSnoozedView = destination.inboxFilter === "snoozed";
+  const isActiveView = destination.inboxFilter !== "archived" && destination.inboxFilter !== "snoozed";
   const groups = useMemo(() => groupCollaborationNotificationsByIssue(items), [items]);
-  const { blockedGroups, waitingGroups, otherGroups } = useMemo(() => {
-    if (isArchivedView || isSnoozedView) {
-      return {
-        blockedGroups: [] as CollaborationNotificationGroup[],
-        waitingGroups: [] as CollaborationNotificationGroup[],
-        otherGroups: groups,
-      };
-    }
-    const split = splitCollaborationAttention(groups);
-    return {
-      blockedGroups: split.blocked,
-      waitingGroups: split.waiting,
-      otherGroups: split.other,
-    };
-  }, [groups, isArchivedView, isSnoozedView]);
-  const isActiveView = !isArchivedView && !isSnoozedView;
-  const pinnedGroups = useMemo(() => isActiveView
-    ? otherGroups.filter((group) => group.pinnedAt !== null).sort((left, right) =>
-      compareInboxInstants(right.pinnedAt, left.pinnedAt) || (left.issueId ?? "").localeCompare(right.issueId ?? ""))
-    : [], [isActiveView, otherGroups]);
-  const unpinnedOtherGroups = useMemo(() => isActiveView
-    ? otherGroups.filter((group) => group.pinnedAt === null)
-    : otherGroups, [isActiveView, otherGroups]);
-  const hasAttentionSections = isActiveView && (blockedGroups.length > 0 || waitingGroups.length > 0);
-  // Same heading copy as the workspace inbox once pins split the list.
-  const otherHeading = hasAttentionSections ? t(($) => $.notifications.attention.otherHeading) : inboxT(($) => $.pin.other);
+  const sections = useMemo(() => {
+    if (!isActiveView) return { pinned: [], blocked: [], waiting: [], other: groups };
+    const pinned = groups.filter((group) => group.pinnedAt !== null).sort((left, right) =>
+      compareInboxInstants(right.pinnedAt, left.pinnedAt) || (left.issueId ?? "").localeCompare(right.issueId ?? ""));
+    const { blocked, waiting, other } = splitCollaborationAttention(groups.filter((group) => group.pinnedAt === null));
+    return { pinned, blocked, waiting, other };
+  }, [groups, isActiveView]);
+  const labels = {
+    pinned: inboxT(($) => $.pin.pinned),
+    blocked: t(($) => $.notifications.attention.blockedHeading),
+    waiting: t(($) => $.notifications.attention.waitingHeading),
+    other: t(($) => $.notifications.attention.otherHeading),
+  };
 
+  function setSectionCollapsed(section: InboxSection, value: boolean) {
+    setCollapsed((current) => current[section] === value ? current : { ...current, [section]: value });
+  }
   function openSnooze(group: CollaborationNotificationGroup, anchor: HTMLElement | null) {
     if (!group.issueId || preferencePendingFor(group.issueId)) return;
     setSnoozeTarget({
@@ -502,7 +491,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
         pinned: group.pinnedAt === null,
         expectedRevision: group.pinRevision,
       });
-      if (group.pinnedAt === null) setPinsCollapsed(false);
+      if (group.pinnedAt === null) setSectionCollapsed("pinned", false);
       await query.refetch({ cancelRefetch: false });
     } catch (error) {
       toast.error(error instanceof ApiError && error.status === 409
@@ -524,21 +513,19 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
     }
   }
 
-  // Auto-expand a collapsed tier if the route selects a notification inside it.
+  const revealedSelection = useRef<string | null>(null);
   useLayoutEffect(() => {
     const id = destination.notificationId;
-    if (!id || isArchivedView) return;
-    if (blockedCollapsed && blockedGroups.some((g) => g.notificationIds.includes(id))) {
-      setBlockedCollapsed(false);
-    } else if (waitingCollapsed && waitingGroups.some((g) => g.notificationIds.includes(id))) {
-      setWaitingCollapsed(false);
-    } else if (pinsCollapsed && pinnedGroups.some((g) => g.notificationIds.includes(id))) {
-      setPinsCollapsed(false);
-    } else if (otherCollapsed && unpinnedOtherGroups.some((g) => g.notificationIds.includes(id))) {
-      setOtherCollapsed(false);
+    if (!id) {
+      revealedSelection.current = null;
+      return;
     }
-  }, [destination.notificationId, isArchivedView, blockedCollapsed, waitingCollapsed, pinsCollapsed, otherCollapsed, blockedGroups, waitingGroups, pinnedGroups, unpinnedOtherGroups]);
-
+    if (!isActiveView || revealedSelection.current === id) return;
+    const section = INBOX_SECTION_ORDER.find((key) => sections[key].some((group) => group.notificationIds.includes(id)));
+    if (!section) return;
+    revealedSelection.current = id;
+    setSectionCollapsed(section, false);
+  }, [destination.notificationId, isActiveView, sections]);
   const rememberVisibleRow = useCallback(() => {
     if (!root.current) return;
     const top = root.current.getBoundingClientRect().top;
@@ -585,7 +572,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
     // Move only this list's scroll root; native scrollIntoView can also move the page.
     if (row.top < bounds.top) root.current.scrollTop += row.top - bounds.top;
     else if (row.bottom > bounds.bottom) root.current.scrollTop += row.bottom - bounds.bottom;
-  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root, blockedCollapsed, waitingCollapsed, pinsCollapsed, otherCollapsed]);
+  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root, collapsed]);
   function loadNewer() {
     if (!root.current || query.isFetching) return;
     prepend.current = { data: query.data, top: root.current.scrollTop, height: root.current.scrollHeight };
@@ -637,79 +624,25 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       onClick={loadNewer}>{query.isFetchingPreviousPage ? t(($) => $.notifications.loading) : t(($) => $.notifications.loadNewer)}</Button>}
     {groups.length > 0 && (
       <div className="space-y-1">
-        {blockedGroups.length > 0 && (
-          <div>
-            <button
-              type="button"
-              data-collaboration-group="blocked"
-              aria-expanded={!blockedCollapsed}
-              aria-label={`${t(($) => $.notifications.attention.blockedHeading)} ${blockedGroups.length}`}
-              onClick={() => setBlockedCollapsed((current) => !current)}
-              className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <span className="size-1.5 rounded-full bg-destructive" />
-              <span className="font-medium">{t(($) => $.notifications.attention.blockedHeading)}</span>
-              <span className="tabular-nums text-destructive">{blockedGroups.length}</span>
-              {blockedCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
-            </button>
-            {!blockedCollapsed && renderRows(blockedGroups)}
-          </div>
-        )}
-        {waitingGroups.length > 0 && (
-          <div>
-            <button
-              type="button"
-              data-collaboration-group="waiting"
-              aria-expanded={!waitingCollapsed}
-              aria-label={`${t(($) => $.notifications.attention.waitingHeading)} ${waitingGroups.length}`}
-              onClick={() => setWaitingCollapsed((current) => !current)}
-              className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <span className="size-1.5 rounded-full bg-brand" />
-              <span className="font-medium">{t(($) => $.notifications.attention.waitingHeading)}</span>
-              <span className="tabular-nums text-brand">{waitingGroups.length}</span>
-              {waitingCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
-            </button>
-            {!waitingCollapsed && renderRows(waitingGroups)}
-          </div>
-        )}
-        {pinnedGroups.length > 0 && (
-          <div>
-            <button
-              type="button"
-              data-collaboration-group="pinned"
-              aria-expanded={!pinsCollapsed}
-              aria-label={`${inboxT(($) => $.pin.pinned)} ${pinnedGroups.length}`}
-              onClick={() => setPinsCollapsed((current) => !current)}
-              className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <Pin aria-hidden="true" className="size-3" />
-              <span>{inboxT(($) => $.pin.pinned)}</span>
-              <span className="tabular-nums">{pinnedGroups.length}</span>
-              {pinsCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
-            </button>
-            {!pinsCollapsed && renderRows(pinnedGroups)}
-          </div>
-        )}
-        {unpinnedOtherGroups.length > 0 && (
-          <div>
-            {(hasAttentionSections || pinnedGroups.length > 0) && (
-              <button
-                type="button"
-                data-collaboration-group="other"
-                aria-expanded={!otherCollapsed}
-                aria-label={`${otherHeading} ${unpinnedOtherGroups.length}`}
-                onClick={() => setOtherCollapsed((current) => !current)}
-                className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:bg-accent/40 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <span>{otherHeading}</span>
-                <span className="tabular-nums">{unpinnedOtherGroups.length}</span>
-                {otherCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
-              </button>
-            )}
-            {(!(hasAttentionSections || pinnedGroups.length > 0) || !otherCollapsed) && renderRows(unpinnedOtherGroups)}
-          </div>
-        )}
+        {INBOX_SECTION_ORDER.map((section) => {
+          const messages = sections[section];
+          if (!messages.length) return null;
+          return (
+            <div key={section}>
+              {isActiveView && (
+                <InboxSectionHeading
+                  source="collaboration"
+                  section={section}
+                  label={labels[section]}
+                  count={messages.length}
+                  collapsed={collapsed[section]}
+                  onCollapsedChange={(value) => setSectionCollapsed(section, value)}
+                />
+              )}
+              {(!isActiveView || !collapsed[section]) && renderRows(messages)}
+            </div>
+          );
+        })}
       </div>
     )}
     {query.hasNextPage && <Button type="button" variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetchingNextPage}

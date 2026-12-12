@@ -154,6 +154,7 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
   const [pinsCollapsed, setPinsCollapsed] = useState(false);
   const [blockedCollapsed, setBlockedCollapsed] = useState(false);
   const [waitingCollapsed, setWaitingCollapsed] = useState(false);
+  const [otherCollapsed, setOtherCollapsed] = useState(false);
   const [pendingPins, setPendingPins] = useState<ReadonlySet<string>>(() => new Set());
   const pendingPinsRef = useRef(new Set<string>());
   const snoozeTargetRef = useRef<InboxSnoozeTarget | null>(null);
@@ -254,9 +255,9 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
     })));
     const blocked = blockedCollapsed ? [] : sortInboxItemsByActivity(split.blocked.map((row) => row.item));
     const waiting = waitingCollapsed ? [] : sortInboxItemsByActivity(split.waiting.map((row) => row.item));
-    const other = split.other.map((row) => row.item);
+    const other = otherCollapsed ? [] : split.other.map((row) => row.item);
     return [...(pinsCollapsed ? [] : pinned), ...blocked, ...waiting, ...other];
-  }, [visibleItems, isInboxView, blockedCollapsed, waitingCollapsed, pinsCollapsed, attentionByKey]);
+  }, [visibleItems, isInboxView, blockedCollapsed, waitingCollapsed, otherCollapsed, pinsCollapsed, attentionByKey]);
   const hasActiveFilters = inboxFilterCount(effectiveFilters) > 0;
 
   const selected =
@@ -971,6 +972,8 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
         onBlockedCollapsedChange={setBlockedCollapsed}
         waitingCollapsed={waitingCollapsed}
         onWaitingCollapsedChange={setWaitingCollapsed}
+        otherCollapsed={otherCollapsed}
+        onOtherCollapsedChange={setOtherCollapsed}
         selectedKey={selectedKey}
         revealSelection={embedded}
         archivedCount={archivedQuery.data !== undefined ? archivedItems.length : undefined}

@@ -10,13 +10,14 @@ import {
   type ReactNode,
 } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { Archive, ChevronDown, ChevronRight, Clock, Inbox, Pin } from "lucide-react";
+import { Archive, ChevronRight, Clock, Inbox } from "lucide-react";
 import { inboxGroupKey, isInboxItemPinned, sortInboxItemsByActivity, sortPinnedInboxItems } from "@multica/core/inbox/queries";
 import { isEditableShortcutTarget } from "@multica/core/shortcuts";
 import { isImeComposing } from "@multica/core/utils";
 import type { InboxItem } from "@multica/core/types";
 import type { InboxView } from "./inbox-view";
 import { InboxListItem } from "./inbox-list-item";
+import { INBOX_SECTION_ORDER, InboxSectionHeading, type InboxSection } from "./inbox-section-heading";
 import { VirtuosoSeed, VIRTUOSO_SEED_COUNT } from "../../common/virtuoso-seed";
 import { useRestoredScrollOffset, useRestoredScrollRef } from "../../platform";
 import { useT } from "../../i18n";
@@ -28,7 +29,7 @@ import { splitInboxAttention, type InboxAttention } from "@multica/core/inbox";
 // rows add a label/reason line above the existing detail caption.
 const INBOX_ROW_ESTIMATED_HEIGHT = 80;
 type InboxListRow =
-  | { kind: "heading"; key: "blocked" | "waiting" | "pinned" | "other"; count: number }
+  | { kind: "heading"; key: InboxSection; count: number }
   | { kind: "message"; key: string; item: InboxItem; position: number; attention: InboxAttention | null };
 type FocusTarget = { key: string; control: "selection" | "pin"; restore: boolean; sourcePosition?: number };
 
@@ -71,6 +72,8 @@ export function InboxList({
   onBlockedCollapsedChange,
   waitingCollapsed: controlledWaitingCollapsed,
   onWaitingCollapsedChange,
+  otherCollapsed: controlledOtherCollapsed,
+  onOtherCollapsedChange,
   revealSelection = false,
   attentionByKey,
 }: {
@@ -93,6 +96,8 @@ export function InboxList({
   onBlockedCollapsedChange?: (collapsed: boolean) => void;
   waitingCollapsed?: boolean;
   onWaitingCollapsedChange?: (collapsed: boolean) => void;
+  otherCollapsed?: boolean;
+  onOtherCollapsedChange?: (collapsed: boolean) => void;
   /** Account entry/deep links reveal a target once, without following data changes. */
   revealSelection?: boolean;
   attentionByKey?: ReadonlyMap<string, InboxAttention>;
@@ -111,12 +116,15 @@ export function InboxList({
   const [localPinsCollapsed, setLocalPinsCollapsed] = useState(false);
   const [localBlockedCollapsed, setLocalBlockedCollapsed] = useState(false);
   const [localWaitingCollapsed, setLocalWaitingCollapsed] = useState(false);
+  const [localOtherCollapsed, setLocalOtherCollapsed] = useState(false);
   const pinsCollapsed = controlledPinsCollapsed ?? localPinsCollapsed;
   const setPinsCollapsed = onPinsCollapsedChange ?? setLocalPinsCollapsed;
   const blockedCollapsed = controlledBlockedCollapsed ?? localBlockedCollapsed;
   const setBlockedCollapsed = onBlockedCollapsedChange ?? setLocalBlockedCollapsed;
   const waitingCollapsed = controlledWaitingCollapsed ?? localWaitingCollapsed;
   const setWaitingCollapsed = onWaitingCollapsedChange ?? setLocalWaitingCollapsed;
+  const otherCollapsed = controlledOtherCollapsed ?? localOtherCollapsed;
+  const setOtherCollapsed = onOtherCollapsedChange ?? setLocalOtherCollapsed;
   // Pull-based scroll restoration (MUL-4741): assign the saved offset at
   // ref-attach (the seed's estimate spacer gives the container a truthful
   // height on the first commit, so the assignment sticks pre-paint) and feed
@@ -137,93 +145,66 @@ export function InboxList({
   const isInboxView = view === "inbox";
   const attention = useCallback((item: InboxItem) =>
     attentionByKey?.get(inboxGroupKey(item)) ?? null, [attentionByKey]);
-  const { blockedItems, waitingItems, pinnedItems, ordinaryItems, orderedItems } = useMemo(() => {
-    if (!isInboxView) {
-      return {
-        blockedItems: [] as InboxItem[],
-        waitingItems: [] as InboxItem[],
-        pinnedItems: [] as InboxItem[],
-        ordinaryItems: items,
-        orderedItems: items,
-      };
-    }
+  const sections = useMemo(() => {
+    if (!isInboxView) return { pinned: [], blocked: [], waiting: [], other: items };
     const pinned = sortPinnedInboxItems(items.filter(isInboxItemPinned));
-    const unpinnedItems = items.filter((item) => !isInboxItemPinned(item));
-    const split = splitInboxAttention(unpinnedItems.map((item) => ({ item, attention: attention(item) })));
-    const blocked = sortInboxItemsByActivity(split.blocked.map((row) => row.item));
-    const waiting = sortInboxItemsByActivity(split.waiting.map((row) => row.item));
-    const ordinary = split.other.map((row) => row.item);
+    const unpinned = items.filter((item) => !isInboxItemPinned(item));
+    const split = splitInboxAttention(unpinned.map((item) => ({ item, attention: attention(item) })));
     return {
-      blockedItems: blocked,
-      waitingItems: waiting,
-      pinnedItems: pinned,
-      ordinaryItems: ordinary,
-      orderedItems: [...pinned, ...blocked, ...waiting, ...ordinary],
+      pinned,
+      blocked: sortInboxItemsByActivity(split.blocked.map((row) => row.item)),
+      waiting: sortInboxItemsByActivity(split.waiting.map((row) => row.item)),
+      other: split.other.map((row) => row.item),
     };
   }, [items, isInboxView, attention]);
-  const blockedCount = blockedItems.length;
-  const waitingCount = waitingItems.length;
-  const attentionCount = blockedCount + waitingCount;
-  const pinnedCount = pinnedItems.length;
-  const visibleItems = useMemo(() => [
-    ...(pinsCollapsed && isInboxView ? [] : pinnedItems),
-    ...(blockedCollapsed && isInboxView ? [] : blockedItems),
-    ...(waitingCollapsed && isInboxView ? [] : waitingItems),
-    ...ordinaryItems,
-  ], [blockedCollapsed, waitingCollapsed, pinsCollapsed, isInboxView, blockedItems, waitingItems, pinnedItems, ordinaryItems]);
-  const rows = useMemo(() => {
-    const result: InboxListRow[] = [];
-    let position = 0;
-    const appendMessages = (section: InboxItem[]) => section.forEach((item) => {
-      position += 1;
-      result.push({ kind: "message", key: inboxGroupKey(item), item, position, attention: attention(item) });
-    });
-    if (pinnedCount > 0) {
-      result.push({ kind: "heading", key: "pinned", count: pinnedCount });
-      if (!pinsCollapsed) appendMessages(pinnedItems);
-    }
-    if (blockedCount > 0) {
-      result.push({ kind: "heading", key: "blocked", count: blockedCount });
-      if (!blockedCollapsed) appendMessages(blockedItems);
-    }
-    if (waitingCount > 0) {
-      result.push({ kind: "heading", key: "waiting", count: waitingCount });
-      if (!waitingCollapsed) appendMessages(waitingItems);
-    }
-    if (ordinaryItems.length > 0) {
-      if (attentionCount > 0 || pinnedCount > 0) {
-        result.push({ kind: "heading", key: "other", count: ordinaryItems.length });
+  const collapsed = useMemo(() => ({
+    pinned: pinsCollapsed, blocked: blockedCollapsed, waiting: waitingCollapsed, other: otherCollapsed,
+  }), [pinsCollapsed, blockedCollapsed, waitingCollapsed, otherCollapsed]);
+  const setCollapsed = useMemo(() => ({
+    pinned: setPinsCollapsed, blocked: setBlockedCollapsed, waiting: setWaitingCollapsed, other: setOtherCollapsed,
+  }), [setPinsCollapsed, setBlockedCollapsed, setWaitingCollapsed, setOtherCollapsed]);
+  const labels = {
+    pinned: t(($) => $.pin.pinned),
+    blocked: t(($) => $.list.attention.blocked_heading),
+    waiting: t(($) => $.list.attention.waiting_heading),
+    other: t(($) => $.list.attention.other),
+  };
+  const { rows, visibleItems, virtualIndices } = useMemo(() => {
+    const rows: InboxListRow[] = [];
+    const visibleItems: InboxItem[] = [];
+    const virtualIndices = new Map<string, number>();
+    for (const section of INBOX_SECTION_ORDER) {
+      const messages = sections[section];
+      if (!messages.length) continue;
+      if (isInboxView) {
+        rows.push({ kind: "heading", key: section, count: messages.length });
+        if (collapsed[section]) continue;
       }
-      appendMessages(ordinaryItems);
+      for (const item of messages) {
+        const key = inboxGroupKey(item);
+        virtualIndices.set(key, rows.length);
+        visibleItems.push(item);
+        rows.push({ kind: "message", key, item, position: visibleItems.length, attention: attention(item) });
+      }
     }
-    return result;
-  }, [blockedCount, blockedCollapsed, blockedItems, waitingCount, waitingCollapsed, waitingItems, attentionCount, attention, pinnedCount, pinsCollapsed, pinnedItems, ordinaryItems]);
-  const virtualIndices = useMemo(() => new Map(rows.flatMap((row, index) =>
-    row.kind === "message" ? [[row.key, index] as const] : [])), [rows]);
+    return { rows, visibleItems, virtualIndices };
+  }, [sections, isInboxView, collapsed, attention]);
   const revealedSelection = useRef<string | null>((restoredScrollTop ?? 0) > 0 ? selectedKey : null);
   useLayoutEffect(() => {
     if (!revealSelection || !scrollEl || revealedSelection.current === selectedKey) return;
     if (!selectedKey) { revealedSelection.current = ""; return; }
-    const target = orderedItems.find((item) => (item.issue_id ?? item.id) === selectedKey);
+    const target = items.find((item) => (item.issue_id ?? item.id) === selectedKey);
     if (!target) return;
-    const targetAttention = attention(target);
-    if (blockedCollapsed && isInboxView && targetAttention?.priority === "blocked") {
-      setBlockedCollapsed(false);
-      return;
-    }
-    if (waitingCollapsed && isInboxView && targetAttention?.priority === "waiting") {
-      setWaitingCollapsed(false);
-      return;
-    }
-    if (pinsCollapsed && isInboxView && isInboxItemPinned(target) && !targetAttention) {
-      setPinsCollapsed(false);
+    const section = isInboxItemPinned(target) ? "pinned" : attention(target)?.priority ?? "other";
+    if (isInboxView && collapsed[section]) {
+      setCollapsed[section](false);
       return;
     }
     const index = virtualIndices.get(inboxGroupKey(target));
     if (index === undefined || !virtuosoRef.current) return;
     virtuosoRef.current.scrollIntoView({ index });
     revealedSelection.current = selectedKey;
-  }, [revealSelection, scrollEl, selectedKey, orderedItems, blockedCollapsed, waitingCollapsed, pinsCollapsed, isInboxView, setBlockedCollapsed, setWaitingCollapsed, setPinsCollapsed, virtualIndices, attention]);
+  }, [revealSelection, scrollEl, selectedKey, items, collapsed, isInboxView, setCollapsed, virtualIndices, attention]);
   const viewTitle = isArchivedView
     ? t(($) => $.list.archived_title)
     : isSnoozedView
@@ -285,7 +266,7 @@ export function InboxList({
       // group. Keep the handoff through that intermediate render. A deliberate
       // focus move still cancels it, and removed groups fall through below.
       if (target.control === "pin" && pinsCollapsed
-        && orderedItems.some((item) => inboxGroupKey(item) === target.key && isInboxItemPinned(item))) {
+        && sections.pinned.some((item) => inboxGroupKey(item) === target.key)) {
         target.restore = true;
         return;
       }
@@ -423,54 +404,15 @@ export function InboxList({
 
   const computeItemKey = (_index: number, row: InboxListRow) => row.key;
   const itemContent = (_index: number, row: InboxListRow) => row.kind === "heading" ? (
-    row.key === "pinned" ? (
-      <button
-        ref={pinnedHeading}
-        type="button"
-        data-inbox-group="pinned"
-        aria-expanded={!pinsCollapsed}
-        aria-label={`${t(($) => $.pin.pinned)} ${row.count}`}
-        onClick={() => setPinsCollapsed(!pinsCollapsed)}
-        className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <Pin className="size-3" />
-        <span>{t(($) => $.pin.pinned)}</span>
-        <span className="tabular-nums">{row.count}</span>
-        {pinsCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
-      </button>
-    ) : row.key === "blocked" ? (
-      <button
-        type="button"
-        data-inbox-group="blocked"
-        aria-expanded={!blockedCollapsed}
-        aria-label={`${t(($) => $.list.attention.blocked_heading)} ${row.count}`}
-        onClick={() => setBlockedCollapsed(!blockedCollapsed)}
-        className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <span className="size-1.5 rounded-full bg-destructive" />
-        <span className="font-medium">{t(($) => $.list.attention.blocked_heading)}</span>
-        <span className="tabular-nums text-destructive">{row.count}</span>
-        {blockedCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
-      </button>
-    ) : row.key === "waiting" ? (
-      <button
-        type="button"
-        data-inbox-group="waiting"
-        aria-expanded={!waitingCollapsed}
-        aria-label={`${t(($) => $.list.attention.waiting_heading)} ${row.count}`}
-        onClick={() => setWaitingCollapsed(!waitingCollapsed)}
-        className="flex h-9 w-full items-center gap-2 rounded px-2 text-left text-caption text-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <span className="size-1.5 rounded-full bg-brand" />
-        <span className="font-medium">{t(($) => $.list.attention.waiting_heading)}</span>
-        <span className="tabular-nums text-brand">{row.count}</span>
-        {waitingCollapsed ? <ChevronRight className="ml-auto size-3.5 text-muted-foreground" /> : <ChevronDown className="ml-auto size-3.5 text-muted-foreground" />}
-      </button>
-    ) : (
-      <div className="flex h-8 items-center gap-1.5 px-2 text-caption text-muted-foreground">
-        <span>{attentionCount > 0 ? t(($) => $.list.attention.other) : t(($) => $.pin.other)}</span><span className="tabular-nums">{row.count}</span>
-      </div>
-    )
+    <InboxSectionHeading
+      ref={row.key === "pinned" ? pinnedHeading : undefined}
+      source="workspace"
+      section={row.key}
+      label={labels[row.key]}
+      count={row.count}
+      collapsed={collapsed[row.key]}
+      onCollapsedChange={setCollapsed[row.key]}
+    />
   ) : (
     <InboxListItem
       item={row.item}

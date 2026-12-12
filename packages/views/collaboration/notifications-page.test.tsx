@@ -928,6 +928,38 @@ it("groups notifications into 3 collapsible attention tiers, auto-downgrades ter
   expect(screen.queryByRole("link", { name: "Blocked AI task" })).not.toBeInTheDocument();
   await userEvent.click(blockedHeading);
   expect(await screen.findByRole("link", { name: "Blocked AI task" })).toBeInTheDocument();
+
+  await userEvent.click(waitingHeading);
+  expect(waitingHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: "Waiting for info" })).not.toBeInTheDocument();
+  await userEvent.click(waitingHeading);
+  expect(await screen.findByRole("link", { name: "Waiting for info" })).toBeInTheDocument();
+
+  await userEvent.click(otherHeading);
+  expect(otherHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: "Done task downgraded" })).not.toBeInTheDocument();
+  await userEvent.click(otherHeading);
+  expect(await screen.findByRole("link", { name: "Done task downgraded" })).toBeInTheDocument();
+});
+
+it("reveals a newly selected ordinary update once and still allows its section to collapse", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page([
+    notification({ kind: "comment_created", issue_title: "Ordinary update" }),
+  ], "all"))));
+  const view = mount(destination({ notificationView: "all" }));
+
+  const otherHeading = await screen.findByRole("button", { name: "Other updates 1" });
+  expect(otherHeading).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(otherHeading);
+  expect(otherHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: "Ordinary update" })).not.toBeInTheDocument();
+  view.navigate(destination({ notificationView: "all", notificationId: firstId, issueId }));
+  expect(await screen.findByRole("link", { name: "Ordinary update" })).toHaveAttribute("aria-current", "true");
+  await userEvent.click(otherHeading);
+  expect(otherHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByTestId("collaboration-preview")).toBeInTheDocument();
+  await userEvent.click(otherHeading);
+  expect(await screen.findByRole("link", { name: "Ordinary update" })).toBeInTheDocument();
 });
 
 it("merges same-issue notifications with highest attention badge, merged count, and issue-level batch actions", async () => {
@@ -1093,7 +1125,6 @@ it("places batch actions in renderHeader and keeps the embedded filter bar free 
 // this covers the list sections, the picker's revision and the snoozed view.
 it("lists pinned tasks first, including a pin older than the loaded page, and toggles the pin by issue", async () => {
   let pinned = true;
-  // Pins reorder the ordinary tier only; attention tiers keep their own order.
   const newer = notification({ id: firstId, issue_id: issueId, kind: "comment_created", issue_title: "Fresh task", created_at: "2026-11-21T10:05:00Z" });
   const older = notification({ id: secondId, issue_id: secondIssueId, kind: "comment_created", issue_title: "Pinned task", created_at: "2026-11-01T10:00:00Z" });
   const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
@@ -1118,6 +1149,93 @@ it("lists pinned tasks first, including a pin older than the loaded page, and to
   expect(new URL(put[0]).pathname).toBe(`/api/me/collaboration-notifications/issues/${secondIssueId}/pin`);
   expect(JSON.parse(String(put[1]!.body))).toEqual({ pinned: false, expected_revision: 1 });
   expect(document.querySelector('[data-collaboration-group="pinned"]')).toBeNull();
+});
+
+it("orders pinned failures and confirmations by pin time while keeping their attention badges", async () => {
+  const items = [
+    notification({ kind: "ai_failed", issue_title: "Failed run", pinned_at: "2026-11-21T11:00:00Z", pin_revision: 1 }),
+    notification({ id: secondId, issue_id: secondIssueId, kind: "acceptance_submitted", issue_title: "Review submission",
+      created_at: "2026-11-21T09:00:00Z", pinned_at: "2026-11-21T12:00:00Z", pin_revision: 1 }),
+  ];
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => page(items, "unread", null, 2))));
+  mount(inboxDestination(), "en", undefined, true);
+
+  expect(await screen.findByRole("button", { name: "Pinned 2" })).toBeVisible();
+  expect([...document.querySelectorAll<HTMLElement>("[data-notification-id]")].map((element) => element.dataset.notificationId))
+    .toEqual([secondId, firstId]);
+  expect(row(firstId).getByText("AI failed")).toBeVisible();
+  expect(row(secondId).getByText("Needs acceptance")).toBeVisible();
+  expect(document.querySelectorAll("[data-collaboration-group]")).toHaveLength(1);
+});
+
+it("moves pinned waiting collaboration groups above attention tiers and restores them when unpinned", async () => {
+  let pinnedAt: string | null = null;
+  let pinRevision = 0;
+  const responseTask = notification({
+    id: firstId,
+    issue_id: issueId,
+    issue_title: "Response task",
+    kind: "assigned",
+  });
+  const confirmationTask = notification({
+    id: secondId,
+    issue_id: secondIssueId,
+    issue_title: "Confirmation task",
+    kind: "acceptance_submitted",
+    created_at: "2026-11-21T09:00:00Z",
+  });
+  const ordinaryTask = notification({
+    id: runId,
+    issue_id: thirdIssueId,
+    issue_title: "Ordinary task",
+    kind: "comment_created",
+    created_at: "2026-11-21T08:00:00Z",
+  });
+  const blockedTask = notification({ id: bodyId, issue_id: fourthIssueId, kind: "ai_failed", issue_title: "Blocked task" });
+  const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
+    if (options?.method === "PUT") {
+      const body = JSON.parse(String(options.body)) as { pinned: boolean };
+      pinnedAt = body.pinned ? timestamp : null;
+      pinRevision += 1;
+      return new Response(JSON.stringify({
+        workspace_id: viewerId,
+        group_kind: "issue",
+        group_id: issueId,
+        pinned_at: pinnedAt,
+        pin_revision: pinRevision,
+      }));
+    }
+    const pinnedResponseTask = { ...responseTask, pinned_at: pinnedAt, pin_revision: pinRevision };
+    return new Response(JSON.stringify({
+      items: [pinnedResponseTask, confirmationTask, ordinaryTask, blockedTask],
+      ...(pinnedAt ? { pinned_items: [pinnedResponseTask] } : {}),
+      view: "all",
+      unread_count: 4,
+      next_cursor: null,
+    }));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(destination({ notificationView: "all" }));
+
+  await screen.findByRole("link", { name: "Response task" });
+  const groupOrder = () => [...document.querySelectorAll<HTMLElement>("[data-collaboration-group], [data-notification-id]")]
+    .map((element) => element.dataset.collaborationGroup ?? element.dataset.notificationId);
+  const originalOrder = ["blocked", bodyId, "waiting", firstId, secondId, "other", runId];
+  expect(groupOrder()).toEqual(originalOrder);
+
+  await userEvent.click(row(firstId).getByRole("button", { name: "Pin" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Unpin" })).toBeInTheDocument());
+  expect(groupOrder()).toEqual(["pinned", firstId, "blocked", bodyId, "waiting", secondId, "other", runId]);
+
+  const pinnedHeading = screen.getByRole("button", { name: "Pinned 1" });
+  await userEvent.click(pinnedHeading);
+  expect(pinnedHeading).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("link", { name: "Response task" })).not.toBeInTheDocument();
+  await userEvent.click(pinnedHeading);
+
+  await userEvent.click(row(firstId).getByRole("button", { name: "Unpin" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Pinned 1" })).not.toBeInTheDocument());
+  expect(groupOrder()).toEqual(originalOrder);
 });
 
 it("snoozes a task with the revision the picker rendered and removes it from the active list", async () => {

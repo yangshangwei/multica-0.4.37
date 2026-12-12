@@ -205,6 +205,8 @@ vi.mock("./inbox-list", () => ({
     emptyAction,
     pinsCollapsed,
     onPinsCollapsedChange,
+    otherCollapsed,
+    onOtherCollapsedChange,
   }: {
     items: InboxItem[];
     view: string;
@@ -213,10 +215,14 @@ vi.mock("./inbox-list", () => ({
     emptyAction?: React.ReactNode;
     pinsCollapsed?: boolean;
     onPinsCollapsedChange?: (collapsed: boolean) => void;
+    otherCollapsed?: boolean;
+    onOtherCollapsedChange?: (collapsed: boolean) => void;
   }) => (
     <div data-testid="list" data-view={view}>
       <button type="button" aria-label="Toggle pinned section" aria-expanded={!pinsCollapsed}
         onClick={() => onPinsCollapsedChange?.(!pinsCollapsed)} />
+      <button type="button" aria-label="Toggle other section" aria-expanded={!otherCollapsed}
+        onClick={() => onOtherCollapsedChange?.(!otherCollapsed)} />
       {items.map((i) => (
         <button key={i.id} data-testid="row" onClick={() => onSelect(i)}>
           {i.id}
@@ -424,6 +430,21 @@ describe("InboxPage", () => {
     act(() => rowActions!.onAction("middle"));
 
     expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=newest-issue");
+  });
+
+  it("skips collapsed ordinary messages when archiving the last waiting item", () => {
+    reset();
+    layout.width = DESKTOP;
+    listData.active = [
+      item({ id: "ordinary", issue_id: "ordinary-issue" }),
+      item({ id: "waiting", issue_id: "waiting-issue", issue_status: "in_review" }),
+      item({ id: "blocked", issue_id: "blocked-issue", issue_status: "blocked" }),
+    ];
+    searchParams = new URLSearchParams("issue=waiting-issue");
+    render(<InboxPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle other section" }));
+    act(() => rowActions!.onAction("waiting"));
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=blocked-issue");
   });
 
   it("keeps a contextual introduction on a populated snoozed list without changing its selection", () => {
