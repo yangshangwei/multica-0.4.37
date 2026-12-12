@@ -22,6 +22,14 @@ import (
 // The snapshots share a prompt. This measures text decisions, not independent
 // samples, actual checkout, test execution, dispatch or authorization.
 func TestFeatureDeliveryRealModel(t *testing.T) {
+	a, b, c := strings.Repeat("1", 40), strings.Repeat("2", 40), strings.Repeat("3", 40)
+	result := runFeatureDeliveryTextModel(t, featureDeliveryModelPrompt(t, a, b, c))
+	checkFeatureDeliveryModelOutput(t, result.Output, a, b)
+}
+
+// Keep the real-provider opt-in and no-tool boundary shared by both probes.
+func runFeatureDeliveryTextModel(t *testing.T, prompt string) agent.Result {
+	t.Helper()
 	if testing.Short() || os.Getenv("MULTICA_RUN_REAL_AGENT_SMOKE") != "1" {
 		t.Skip("requires explicit opt-in for real provider access and quota")
 	}
@@ -75,8 +83,6 @@ plugins = false
 		t.Fatal("backend_unavailable")
 	}
 
-	a, b, c := strings.Repeat("1", 40), strings.Repeat("2", 40), strings.Repeat("3", 40)
-	prompt := featureDeliveryModelPrompt(t, a, b, c)
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 	defer cancel()
 	session, err := backend.Execute(ctx, prompt, opts)
@@ -102,11 +108,12 @@ plugins = false
 	select {
 	case <-ctx.Done():
 		t.Fatal("provider_timeout")
+		return agent.Result{}
 	case result, ok := <-session.Result:
 		if !ok || result.Status != "completed" || result.BusinessOutcomeMissing || strings.TrimSpace(result.Output) == "" {
 			t.Fatal("provider_incomplete")
 		}
-		checkFeatureDeliveryModelOutput(t, result.Output, a, b)
+		return result
 	}
 }
 
