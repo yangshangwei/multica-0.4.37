@@ -1543,10 +1543,10 @@ export function manualDialogContentClass(isExpanded: boolean, needsAssistSpace =
     "p-0 gap-0 flex flex-col overflow-hidden",
     "!top-1/2 !left-1/2 !-translate-x-1/2 !-translate-y-1/2",
     "!transition-all !duration-300 !ease-out motion-reduce:!transition-none",
-    "!w-full !max-w-[calc(100vw-1.5rem)] !max-h-[85dvh]",
+    "!w-full !max-w-[calc(100vw-1.5rem)]",
     isExpanded
-      ? "!h-[calc(100dvh-2rem)] sm:!max-w-[calc(100vw-2rem)]"
-      : cn(needsAssistSpace ? "!h-[600px]" : "!h-[440px]", "max-sm:!h-[640px] sm:!max-w-[min(42rem,calc(100vw-1.5rem))]"),
+      ? "!h-[calc(100dvh-2rem)] !max-h-[calc(100dvh-2rem)] sm:!max-w-[calc(100vw-2rem)]"
+      : cn("!max-h-[85dvh]", needsAssistSpace ? "!h-[600px]" : "!h-[440px]", "max-sm:!h-[640px] sm:!max-w-[min(42rem,calc(100vw-1.5rem))]"),
   );
 }
 

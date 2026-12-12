@@ -107,6 +107,28 @@ function createEditor(initialized = false): Editor {
 describe("EditorBubbleMenu accessibility", () => {
   beforeEach(() => { vi.clearAllMocks(); format.codeBlock = false; });
 
+  it("removes an inactive menu from layout and restores it for a selection", () => {
+    const editor = createEditor(true);
+    Object.assign(editor.state.selection, { empty: true });
+    const { container } = render(<EditorBubbleMenu editor={editor} />);
+    const menu = container.firstElementChild;
+    expect(menu).toHaveAttribute("hidden");
+
+    const transaction = vi.mocked(editor.on).mock.calls.find(([event]) => event === "transaction")?.[1];
+    expect(transaction).toBeDefined();
+    act(() => {
+      Object.assign(editor.state.selection, { empty: false });
+      transaction?.({} as never);
+    });
+    expect(menu).not.toHaveAttribute("hidden");
+
+    act(() => {
+      Object.assign(editor.state.selection, { empty: true });
+      transaction?.({} as never);
+    });
+    expect(menu).toHaveAttribute("hidden");
+  });
+
   it("gives every icon-only formatting control an accessible name", () => {
     render(
       <EditorBubbleMenu editor={createEditor()} currentIssueId="issue-parent" />,

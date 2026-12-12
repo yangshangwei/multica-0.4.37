@@ -2098,6 +2098,7 @@ describe("CreateIssueModal", () => {
         // edge to edge on a phone.
         expect(className).toContain("!max-w-[calc(100vw-1.5rem)]");
         expect(className).toContain(isExpanded ? "sm:!max-w-[calc(100vw-2rem)]" : "sm:!max-w-[min(42rem,calc(100vw-1.5rem))]");
+        expect(className).toContain(isExpanded ? "!max-h-[calc(100dvh-2rem)]" : "!max-h-[85dvh]");
       }
     });
 

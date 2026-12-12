@@ -13,8 +13,8 @@
  * - contextElement on the virtual reference tells Floating UI where to
  *   find scroll ancestors, enabling the hide middleware to detect
  *   nested scroll container clipping.
- * - visibility:hidden (not display:none) keeps the element measurable
- *   so computePosition can size it correctly on first show.
+ * - Hidden menus leave layout until a selection makes them measurable,
+ *   so inactive controls cannot enlarge a containing dialog's scroll area.
  * - onMouseDown preventDefault on the portal root prevents all clicks
  *   inside the menu from stealing focus from the editor.
  */
@@ -627,6 +627,7 @@ function EditorBubbleMenu({
   return (
     <div
       ref={floatingRef}
+      hidden={!visible}
       style={{
         position: "fixed",
         zIndex: 50,

@@ -251,7 +251,7 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent
-      className="max-h-[85dvh] overflow-y-auto sm:max-w-xl"
+      className="max-h-[85dvh] overflow-y-auto group-data-[maximized=true]/popup:overflow-hidden sm:max-w-xl"
       closeLabel={t($ => $.task.close)}
     >
       <DialogTitle>{t($ => $.menu.append_issue)}</DialogTitle>
@@ -351,33 +351,38 @@ function SelectionAppendIssue({ operation, onClose, onDiscard, sourceBlocked = f
         ) : undefined}
         alert={receipt.isError ? t($ => $.task.result_unknown) : undefined}
       /> : <div className="contents" inert={operation.status === "submitting"}>
-        <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
-        <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
-        <ContentEditor ref={editor} defaultValue={draft.manual.description} aria-label={t($ => $.task.instructions)}
-          placeholder={t($ => $.task.instructions)} onUpdate={value => draftStore.getState().setManual({ description: value })}
-          onSubmit={() => void submit()} onUploadFile={uploads.handleUpload} onUploadingChange={uploadGate.onUploadingChange}
-          attachments={uploads.attachments} flushPendingOnUnmount debounceMs={100} />
-        <div className="flex items-center gap-2">
-          <FileUploadButton multiple onSelect={file => editor.current?.uploadFile(file)} />
-          <label className="flex items-center gap-2 text-body">
-            <Checkbox checked={processing} disabled={!editable} onCheckedChange={checked => { draftStore.getState().setSelectionRequestProcessing(checked === true); setSuppressed(new Set()); }} />
-            {t($ => $.task.request_processing)}
-          </label>
+        <div
+          data-selection-append-body
+          className="flex flex-col gap-4 group-data-[maximized=true]/popup:min-h-0 group-data-[maximized=true]/popup:flex-1 group-data-[maximized=true]/popup:overflow-y-auto group-data-[maximized=true]/popup:overscroll-contain"
+        >
+          <SelectionExcerptPreview excerpt={operation.excerpt} sharingWithTask />
+          <p className="text-caption text-muted-foreground">{t($ => $.task.workspace_visibility)}</p>
+          <ContentEditor ref={editor} defaultValue={draft.manual.description} aria-label={t($ => $.task.instructions)}
+            placeholder={t($ => $.task.instructions)} onUpdate={value => draftStore.getState().setManual({ description: value })}
+            onSubmit={() => void submit()} onUploadFile={uploads.handleUpload} onUploadingChange={uploadGate.onUploadingChange}
+            attachments={uploads.attachments} flushPendingOnUnmount debounceMs={100} />
+          <div className="flex items-center gap-2">
+            <FileUploadButton multiple onSelect={file => editor.current?.uploadFile(file)} />
+            <label className="flex items-center gap-2 text-body">
+              <Checkbox checked={processing} disabled={!editable} onCheckedChange={checked => { draftStore.getState().setSelectionRequestProcessing(checked === true); setSuppressed(new Set()); }} />
+              {t($ => $.task.request_processing)}
+            </label>
+          </div>
+          {processing && <div className="space-y-2 text-caption" aria-live="polite">
+            {preview.isFetching || preview.isPending ? <p>{t($ => $.task.preview_loading)}</p> : preview.isError ? <>
+              <p role="alert">{t($ => $.task.preview_failed)}</p>
+              <Button size="sm" variant="outline" onClick={() => void preview.refetch()}>{t($ => $.task.retry)}</Button>
+            </> : <>
+              {preview.data?.agents.map(agent => <label key={agent.id} className="flex items-center gap-2">
+                <Checkbox checked={!suppressed.has(agent.id)} disabled={!editable} onCheckedChange={() => setSuppressed(previous => { const next = new Set(previous); if (next.has(agent.id)) next.delete(agent.id); else next.add(agent.id); return next; })} />{agent.name}
+              </label>)}
+              {(!preview.data?.agents.length || !!preview.data?.blocked?.length) && <p>{t($ => $.task.blocked)}</p>}
+            </>}
+          </div>}
+          {draft.manual.description.trim() && <div className="max-h-40 overflow-y-auto rounded-md bg-muted p-3"><ReadonlyContent content={draft.manual.description} attachments={uploads.attachments} /></div>}
+          {error && <p role="alert" className="text-destructive">{t($ => $.task.failed)}</p>}
         </div>
-        {processing && <div className="space-y-2 text-caption" aria-live="polite">
-          {preview.isFetching || preview.isPending ? <p>{t($ => $.task.preview_loading)}</p> : preview.isError ? <>
-            <p role="alert">{t($ => $.task.preview_failed)}</p>
-            <Button size="sm" variant="outline" onClick={() => void preview.refetch()}>{t($ => $.task.retry)}</Button>
-          </> : <>
-            {preview.data?.agents.map(agent => <label key={agent.id} className="flex items-center gap-2">
-              <Checkbox checked={!suppressed.has(agent.id)} disabled={!editable} onCheckedChange={() => setSuppressed(previous => { const next = new Set(previous); if (next.has(agent.id)) next.delete(agent.id); else next.add(agent.id); return next; })} />{agent.name}
-            </label>)}
-            {(!preview.data?.agents.length || !!preview.data?.blocked?.length) && <p>{t($ => $.task.blocked)}</p>}
-          </>}
-        </div>}
-        {draft.manual.description.trim() && <div className="max-h-40 overflow-y-auto rounded-md bg-muted p-3"><ReadonlyContent content={draft.manual.description} attachments={uploads.attachments} /></div>}
-        {error && <p role="alert" className="text-destructive">{t($ => $.task.failed)}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
           {editable && onDiscard && (
             <Button type="button" variant="destructive" onClick={onDiscard}>
               {t($ => $.host.discard_short)}
