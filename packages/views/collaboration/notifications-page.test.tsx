@@ -702,6 +702,23 @@ function windowPage(items: CollaborationNotification[], { anchor = false, newer 
     items, unread_count: items.length }));
 }
 
+it("gives collaboration titles a full-width row in narrow inbox panels", async () => {
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => windowPage([
+    notification({ issue_title: "协作通知标题".repeat(8), issue_status: "in_review" }),
+  ]))));
+  mount(inboxDestination(), "zh-Hans", undefined, true);
+
+  const title = await screen.findByRole("link", { name: "协作通知标题".repeat(8) });
+  const titleRow = title.parentElement!.parentElement!;
+  const contentRow = titleRow.parentElement!;
+
+  expect(title).toHaveClass("line-clamp-2", "@[280px]/inbox:line-clamp-none");
+  expect(titleRow).toHaveClass("basis-full", "@[280px]/inbox:basis-auto");
+  expect(contentRow).toHaveClass("flex-wrap", "@[280px]/inbox:flex-nowrap");
+  expect(row(firstId).getByRole("button", { name: "标为已读" })).toBeInTheDocument();
+  expect(row(firstId).getByText("审核中")).toBeInTheDocument();
+});
+
 it("anchors a new explicit inbox target, commits its stable window and hides the duplicated heading", async () => {
   const item = notification({ source_kind: "comment", source_id: commentId });
   const fetch = vi.fn(async (input: string, _init?: RequestInit) => windowPage([item], { anchor: new URL(input).searchParams.has("anchor") }));

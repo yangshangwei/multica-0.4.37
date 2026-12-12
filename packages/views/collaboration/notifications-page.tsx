@@ -859,8 +859,8 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
         isWaitingAttention && selected && "bg-brand/10",
       )}
     >
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 @[280px]/inbox:flex-nowrap">
+        <div className="min-w-0 basis-full flex-1 @[280px]/inbox:basis-auto">
           <div className="flex min-w-0 items-start gap-1.5">
             <span aria-hidden="true" className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", unread && "bg-brand")} />
             {unread && <span className="sr-only">{t(($) => $.notifications.unread)}</span>}
@@ -870,7 +870,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
               aria-current={selected ? "true" : undefined}
               aria-describedby={attention ? `${attentionId} ${metadataId}` : metadataId}
               className={cn(
-                "min-w-0 flex-1 rounded-sm text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                "line-clamp-2 min-w-0 flex-1 rounded-sm text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 @[280px]/inbox:line-clamp-none",
                 selected ? "font-semibold text-foreground" : (unread || actionable) ? "font-medium text-foreground" : "text-muted-foreground",
               )}
             >
@@ -893,7 +893,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 @[280px]/inbox:ml-0 @[280px]/inbox:flex-nowrap @[280px]/inbox:shrink-0">
           <div
             {...rowLinkInteractiveProps}
             className="flex shrink-0 gap-0.5 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/notification:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/notification:opacity-100"
