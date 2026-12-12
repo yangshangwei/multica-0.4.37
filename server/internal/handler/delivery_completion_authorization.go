@@ -39,7 +39,12 @@ func writeDeliveryCompletionError(w http.ResponseWriter, err error, commitAttemp
 	case errors.As(err, &pgerr) && (pgerr.Code == "55P03" || pgerr.Code == "40P01" || pgerr.Code == "40001" || pgerr.Code == "23505"):
 		status, code = 409, "delivery_completion_conflict"
 	}
-	writeJSON(w, status, map[string]any{"code": code, "error": code, "message": code})
+	response := map[string]any{"code": code, "error": code, "message": code}
+	if recovery := deliveryCheckRecovery(code); recovery != "" {
+		response["recovery"] = recovery
+		response["message"] = recovery
+	}
+	writeJSON(w, status, response)
 }
 func (h *Handler) completionAccess(r *http.Request) (service.ArtifactAccess, error) {
 	principal, _, _, err := artifactPrincipal(r)

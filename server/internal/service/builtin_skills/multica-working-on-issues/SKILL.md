@@ -366,7 +366,7 @@ close intent writes the literal `done` key.
   and move to `in_review` only when the whole deliverable awaits acceptance.
   Keep partial work in progress. Pure discussion or advice changes no status.
   Decide by what the issue asks for, not the trigger, lifecycle or assignee.
-  In a gated project, submitting for review requires the current candidate and matching evidence. Respect refused transitions and address the reported gap. Never self-accept.
+  In a gated project, submit only the verified candidate. Stale CI refreshes once on submission or acceptance. Follow the refusal’s recovery action. Recheck any changed head and never self-accept.
   Squad leaders: dispatching members is not delivery — a dispatch turn
   leaves the parent `in_progress`, and it moves to `in_review` only when a
   later re-trigger confirms the overall goal is met.

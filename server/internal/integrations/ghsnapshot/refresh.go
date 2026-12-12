@@ -69,10 +69,8 @@ type Manager struct {
 	queue chan address
 
 	mu       sync.Mutex
-	active   map[address]bool // queued OR in-flight → coalesce (single in-flight per PR)
-	inFlight map[address]bool
-	trailing map[address]bool // one event that arrived while active; replay once after the current fetch
-	attempts map[address]int  // chase attempts for the current undecided window
+	active   map[address]*refreshFlight // queued or in-flight, shared by every trigger
+	attempts map[address]int            // chase attempts for the current undecided window
 	// Last address returned by the bounded TTL sweep. The query starts after
 	// this cursor and wraps, preventing a fixed first page from starving later
 	// installations when early addresses repeatedly fail.
@@ -104,9 +102,7 @@ func NewManager(client *Client, queries *db.Queries, pool TxBeginner, onApplied 
 		jitter:        func() time.Duration { return time.Duration(rand.Int63n(int64(250 * time.Millisecond))) },
 		fetch:         FetchPRSnapshot,
 		queue:         make(chan address, queueBuffer),
-		active:        map[address]bool{},
-		inFlight:      map[address]bool{},
-		trailing:      map[address]bool{},
+		active:        map[address]*refreshFlight{},
 		attempts:      map[address]int{},
 		rateUntil:     map[int64]time.Time{},
 	}
@@ -144,32 +140,41 @@ func (m *Manager) Start(ctx context.Context) {
 // one request per address is in flight, and at most one trailing request is
 // retained. Never blocks the caller.
 func (m *Manager) Enqueue(installationID int64, owner, repo string, number int32) {
+	m.enqueue(address{InstallationID: installationID, Owner: owner, Repo: repo, Number: number}, true)
+}
+
+// Only a webhook indicates that the response in flight may have been
+// superseded. Views and periodic retries are hints, not changes to the PR.
+func (m *Manager) enqueue(addr address, webhook bool) {
 	if !m.Enabled() {
 		return
 	}
-	addr := address{InstallationID: installationID, Owner: owner, Repo: repo, Number: number}
 	m.mu.Lock()
-	if m.active[addr] {
-		if m.inFlight[addr] {
-			m.trailing[addr] = true
+	defer m.mu.Unlock()
+	if flight := m.active[addr]; flight != nil {
+		if flight.inFlight {
+			flight.trailing = true
+			flight.superseded = flight.superseded || webhook
 		}
-		m.mu.Unlock()
+		// A webhook or view refresh must run regardless of a delivery
+		// caller's previously observed timestamp.
+		flight.delivery = nil
 		return
 	}
-	m.active[addr] = true
-	m.mu.Unlock()
+	m.enqueueLocked(addr, nil)
+}
 
+// enqueueLocked never blocks the caller. Publish ownership and enqueue
+// together, so a waiting admission can never attach to a dropped address.
+func (m *Manager) enqueueLocked(addr address, delivery *deliveryObservation) *refreshFlight {
 	select {
 	case m.queue <- addr:
+		flight := &refreshFlight{done: make(chan struct{}), delivery: delivery}
+		m.active[addr] = flight
+		return flight
 	default:
-		// Queue is saturated; drop and let the TTL sweep / next event recover
-		// rather than block a webhook handler. Unmark so it can be re-enqueued.
-		m.mu.Lock()
-		delete(m.active, addr)
-		delete(m.inFlight, addr)
-		delete(m.trailing, addr)
-		m.mu.Unlock()
 		slog.Warn("ghsnapshot: refresh queue full, dropping enqueue")
+		return nil
 	}
 }
 
@@ -183,7 +188,7 @@ func (m *Manager) MaybeEnqueueOnView(installationID int64, owner, repo string, n
 	if hasFetched && m.now().Sub(fetchedAt) < m.viewTTL {
 		return
 	}
-	m.Enqueue(installationID, owner, repo, number)
+	m.enqueue(address{installationID, owner, repo, number}, false)
 }
 
 func (m *Manager) worker(ctx context.Context) {
@@ -196,24 +201,32 @@ func (m *Manager) worker(ctx context.Context) {
 			// the address active while a timer owns it, so events continue to
 			// coalesce without letting one tenant occupy every global worker.
 			if pause := m.rateLimitPause(addr.InstallationID); pause > 0 {
+				m.mu.Lock()
+				m.completeLocked(addr, "", &RateLimitError{RetryAfter: pause})
+				m.active[addr] = &refreshFlight{done: make(chan struct{})}
+				m.mu.Unlock()
 				m.deferActive(ctx, addr, pause)
 				continue
 			}
 			m.mu.Lock()
-			m.inFlight[addr] = true
+			flight := m.active[addr]
+			flight.inFlight = true
+			observed := flight.delivery
 			m.mu.Unlock()
-			m.process(ctx, addr)
-			m.finish(addr)
+			head, err := m.processFlight(ctx, addr, observed)
+			m.mu.Lock()
+			m.completeLocked(addr, head, err)
+			m.mu.Unlock()
 		}
 	}
 }
 
-func (m *Manager) process(ctx context.Context, addr address) {
+func (m *Manager) process(ctx context.Context, addr address) (string, error) {
 	// Per-request jitter smooths bursts. Installation-scoped rate-limit waits
 	// are handled before this point so they never consume a worker slot.
 	if j := m.jitter(); j > 0 {
 		if !sleepCtx(ctx, j) {
-			return
+			return "", ctx.Err()
 		}
 	}
 
@@ -225,13 +238,17 @@ func (m *Manager) process(ctx context.Context, addr address) {
 			// Do not create an unbounded retry loop for a persistently limited
 			// installation. The bounded TTL sweep (open/draft PRs only) or the
 			// next webhook/view event hands the address back after Retry-After.
-			return
+			return "", err
 		}
 		// Transient/GitHub failure: keep the last-known snapshot (the row is
 		// untouched, so the card shows stale data, never wrong data). No secret
 		// is ever logged. The next trigger or the TTL sweep retries.
 		slog.Warn("ghsnapshot: fetch failed", "owner", addr.Owner, "repo", addr.Repo, "number", addr.Number, "err", err.Error())
-		return
+		return "", err
+	}
+
+	if m.superseded(addr) {
+		return snap.HeadSHA, nil
 	}
 
 	rows, err := m.queries.ListGitHubPRRowsByAddress(ctx, db.ListGitHubPRRowsByAddressParams{
@@ -242,13 +259,13 @@ func (m *Manager) process(ctx context.Context, addr address) {
 	})
 	if err != nil {
 		slog.Warn("ghsnapshot: list rows failed", "err", err.Error())
-		return
+		return "", err
 	}
 
 	anyApplied := false
 	anyOpenApplied := false
 	for _, row := range rows {
-		applied, err := m.applySnapshot(ctx, row.ID, snap)
+		applied, err := m.applySnapshot(ctx, addr, row.ID, snap)
 		if err != nil {
 			slog.Warn("ghsnapshot: apply snapshot failed", "err", err.Error())
 			continue
@@ -276,6 +293,7 @@ func (m *Manager) process(ctx context.Context, addr address) {
 		delete(m.attempts, addr)
 		m.mu.Unlock()
 	}
+	return snap.HeadSHA, nil
 }
 
 func (m *Manager) rateLimitPause(installationID int64) time.Duration {
@@ -322,39 +340,33 @@ func (m *Manager) deferActive(ctx context.Context, addr address, delay time.Dura
 
 func (m *Manager) release(addr address) {
 	m.mu.Lock()
-	delete(m.active, addr)
-	delete(m.inFlight, addr)
-	delete(m.trailing, addr)
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	m.completeLocked(addr, "", errDeliveryUnavailable)
 }
 
-// finish releases an address after a worker completes it, or turns the single
-// coalesced trailing edge into the next queued refresh without ever allowing
-// two workers to own the same address concurrently.
-func (m *Manager) finish(addr address) {
-	m.mu.Lock()
-	if !m.trailing[addr] {
-		delete(m.active, addr)
-		delete(m.inFlight, addr)
-		m.mu.Unlock()
-		return
+func (m *Manager) completeLocked(addr address, head string, err error) {
+	flight := m.active[addr]
+	delete(m.active, addr)
+	if flight.trailing {
+		// A check event can supersede even a successful response for the
+		// same SHA. Publish the successor before waking delivery waiters.
+		next := m.enqueueLocked(addr, nil)
+		if flight.superseded {
+			flight.next = next
+			if next == nil && err == nil {
+				err = errDeliveryUnavailable
+			}
+		}
 	}
-	delete(m.trailing, addr)
-	delete(m.inFlight, addr)
-	m.mu.Unlock()
+	flight.head, flight.err = head, err
+	close(flight.done)
+}
 
-	select {
-	case m.queue <- addr:
-	default:
-		// The worker just consumed one slot, so saturation is unlikely, but keep
-		// the webhook path non-blocking and let the TTL sweep recover.
-		m.mu.Lock()
-		delete(m.active, addr)
-		delete(m.inFlight, addr)
-		delete(m.trailing, addr)
-		m.mu.Unlock()
-		slog.Warn("ghsnapshot: refresh queue full, dropping trailing enqueue")
-	}
+func (m *Manager) superseded(addr address) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	flight := m.active[addr]
+	return flight != nil && flight.superseded
 }
 
 // applySnapshot performs the head-SHA-guarded atomic batch replace for one PR
@@ -362,7 +374,7 @@ func (m *Manager) finish(addr address) {
 // the per-check rows — all in one transaction. Returns applied=false (and
 // writes nothing) when the row's head has advanced past the snapshot's head
 // (acceptance criterion 1).
-func (m *Manager) applySnapshot(ctx context.Context, prID pgtype.UUID, snap *PRSnapshot) (bool, error) {
+func (m *Manager) applySnapshot(ctx context.Context, addr address, prID pgtype.UUID, snap *PRSnapshot) (bool, error) {
 	tx, err := m.pool.Begin(ctx)
 	if err != nil {
 		return false, err
@@ -408,6 +420,11 @@ func (m *Manager) applySnapshot(ctx context.Context, prID pgtype.UUID, snap *PRS
 			return false, err
 		}
 	}
+	// A same-head check event can arrive during the database replacement.
+	// Roll the entire transaction back if known before the commit decision.
+	if m.superseded(addr) {
+		return false, nil
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return false, err
 	}
@@ -443,7 +460,7 @@ func (m *Manager) scheduleRetry(addr address, delay time.Duration) {
 		if ctx != nil && ctx.Err() != nil {
 			return
 		}
-		m.Enqueue(addr.InstallationID, addr.Owner, addr.Repo, addr.Number)
+		m.enqueue(addr, false)
 	})
 }
 
@@ -493,7 +510,7 @@ func (m *Manager) sweepOnce(ctx context.Context) {
 		m.mu.Unlock()
 	}
 	for _, r := range rows {
-		m.Enqueue(r.InstallationID, r.RepoOwner, r.RepoName, r.PrNumber)
+		m.enqueue(address{r.InstallationID, r.RepoOwner, r.RepoName, r.PrNumber}, false)
 	}
 }
 

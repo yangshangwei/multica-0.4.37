@@ -1937,7 +1937,10 @@ func (h *Handler) lookupIssueByIdentifier(ctx context.Context, workspaceID pgtyp
 }
 
 func (h *Handler) advanceIssueToDone(ctx context.Context, issue db.Issue, workspaceID string, proof *service.DeliveryWebhookProof) {
-	before, updated, changed, err := service.WriteIssueStatus(ctx, h.TxStarter, h.Queries, issue, "done", "pull_request_close_aggregate", func(ctx context.Context, q *db.Queries, current db.Issue) (bool, error) {
+	policy := func(ctx context.Context, q *db.Queries, current db.Issue) (bool, error) {
+		if err := service.CheckFeatureDeliveryRefreshIssue(ctx, current); err != nil {
+			return false, err
+		}
 		category, err := service.IssueStatusCategory(ctx, q, current)
 		if err != nil {
 			return false, err
@@ -1950,7 +1953,14 @@ func (h *Handler) advanceIssueToDone(ctx context.Context, issue db.Issue, worksp
 			return false, err
 		}
 		return counts.OpenCount == 0 && counts.MergedWithCloseIntentCount > 0, nil
-	}, proof)
+	}
+	var before, updated db.Issue
+	var changed bool
+	err := h.withDeliveryRefresh(ctx, func(writeCtx context.Context) error {
+		var writeErr error
+		before, updated, changed, writeErr = service.WriteIssueStatus(writeCtx, h.TxStarter, h.Queries, issue, "done", "pull_request_close_aggregate", policy, proof)
+		return writeErr
+	})
 	if err != nil {
 		slog.Warn("github: advance issue to done failed", "err", err)
 		return

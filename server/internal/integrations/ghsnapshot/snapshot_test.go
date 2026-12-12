@@ -3,6 +3,7 @@ package ghsnapshot
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -134,7 +135,7 @@ func TestFetchPRSnapshotRejectsHeadChangeDuringPagination(t *testing.T) {
 
 	c := newTestClient(t, srv.URL)
 	snap, err := FetchPRSnapshot(context.Background(), c, 1, "o", "r", 5)
-	if err == nil || !strings.Contains(err.Error(), "head changed during pagination") {
+	if !errors.Is(err, ErrDeliveryHeadChanged) || !strings.Contains(err.Error(), "head changed during pagination") {
 		t.Fatalf("FetchPRSnapshot error = %v, want head-change rejection", err)
 	}
 	if snap != nil {

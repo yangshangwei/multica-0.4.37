@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -174,7 +175,7 @@ func FetchPRSnapshot(ctx context.Context, c *Client, installationID int64, owner
 			// Every page re-reads the PR's latest commit. If a synchronize
 			// event advances the head while pagination is in progress, mixing
 			// those pages would label new-head contexts as the old head.
-			return nil, errors.New("ghsnapshot: pull request head changed during pagination")
+			return nil, fmt.Errorf("%w during pagination", ErrDeliveryHeadChanged)
 		}
 		rollup := pr.rollup()
 		if rollup == nil {

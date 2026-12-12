@@ -178,14 +178,18 @@ func CheckFeatureDeliveryEvidence(ctx context.Context, q *db.Queries, issue db.I
 	if roles[state.producer] != "implementer" || roles[state.qa] != "qa-engineer" || roles[state.reviewer] != "code-reviewer" {
 		return state.current, deliveryHold("evidence_actor_changed")
 	}
-	checks, err := q.ListFeatureDeliveryChecks(ctx, db.ListFeatureDeliveryChecksParams{WorkspaceID: issue.WorkspaceID, IssueID: issue.ID})
+	// A READ COMMITTED join can wait for a concurrent snapshot replacement
+	// and then return a newer locked parent with older child rows. Acquire the
+	// PR and link locks first, then read the checks in a new statement snapshot.
+	params := db.ListFeatureDeliveryChecksParams{WorkspaceID: issue.WorkspaceID, IssueID: issue.ID}
+	if err := q.LockFeatureDeliveryPRs(ctx, db.LockFeatureDeliveryPRsParams(params)); err != nil {
+		return state.current, err
+	}
+	checks, err := q.ListFeatureDeliveryChecks(ctx, params)
 	if err != nil {
 		return state.current, err
 	}
-	if !deliveryChecksPassed(checks, state.current.Candidate.Commit, time.Now()) {
-		return state.current, deliveryHold("checks_unverified")
-	}
-	return state.current, nil
+	return state.current, checkDeliverySnapshot(ctx, issue, state.current, checks, time.Now())
 }
 
 func FeatureDeliveryEvidenceAfter(ctx context.Context, q *db.Queries, issue db.Issue, cutoff time.Time) (bool, error) {
@@ -195,36 +199,81 @@ func FeatureDeliveryEvidenceAfter(ctx context.Context, q *db.Queries, issue db.I
 
 // A green display rollup can include neutral or skipped jobs. Require a fresh
 // complete snapshot from one working PR and an explicit success for each job.
-func deliveryChecksPassed(rows []db.ListFeatureDeliveryChecksRow, commit string, now time.Time) bool {
+func checkDeliverySnapshot(ctx context.Context, issue db.Issue, target protocol.DeliveryVerificationTarget, rows []db.ListFeatureDeliveryChecksRow, now time.Time) error {
+	if err := CheckFeatureDeliveryRefreshIssue(ctx, issue); err != nil {
+		return err
+	}
 	repo := strings.TrimSpace(os.Getenv("MULTICA_FEATURE_DELIVERY_GITHUB_REPOSITORY"))
-	if len(rows) == 0 || repo == "" {
-		return false
+	if repo == "" {
+		return deliveryHold("checks_unverified")
 	}
 	required := map[string]bool{}
 	for _, item := range strings.Split(os.Getenv("MULTICA_FEATURE_DELIVERY_REQUIRED_CHECKS"), ",") {
 		name := strings.TrimSpace(item)
 		if name == "" {
-			return false
+			return deliveryHold("checks_unverified")
 		}
 		required[name] = false
 	}
+	if len(rows) == 0 {
+		return deliveryHold("checks_missing")
+	}
+	pr := rows[0]
 	for _, c := range rows {
-		if c.ID != rows[0].ID || !strings.EqualFold(c.RepoOwner+"/"+c.RepoName, repo) || !c.SnapshotComplete || !c.SnapshotFetchedAt.Valid || c.SnapshotFetchedAt.Time.After(now) || now.Sub(c.SnapshotFetchedAt.Time) > 15*time.Minute || c.HeadSha != commit || c.SnapshotHeadSha != commit {
-			return false
+		if !c.ID.Valid || c.ID != pr.ID || !strings.EqualFold(c.RepoOwner+"/"+c.RepoName, repo) ||
+			c.HeadSha != pr.HeadSha || c.SnapshotHeadSha != pr.SnapshotHeadSha || c.SnapshotComplete != pr.SnapshotComplete || c.SnapshotFetchedAt != pr.SnapshotFetchedAt {
+			return deliveryHold("checks_unverified")
 		}
+	}
+	prior, retry := ctx.Value(featureDeliveryRefreshKey{}).(FeatureDeliveryRefreshRequired)
+	if pr.HeadSha == "" || pr.HeadSha != target.Candidate.Commit || (retry && (prior.Target != target || prior.PRID != pr.ID || prior.Head != pr.HeadSha)) {
+		return deliveryHold("checks_head_changed")
+	}
+	fetched := pr.SnapshotFetchedAt
+	if fetched.Valid && fetched.Time.After(now) {
+		return deliveryHold("checks_unverified")
+	}
+	if !fetched.Valid || !pr.SnapshotComplete || pr.SnapshotHeadSha != pr.HeadSha || now.Sub(fetched.Time) > 15*time.Minute {
+		if retry {
+			return deliveryHold("checks_stale")
+		}
+		return &FeatureDeliveryRefreshRequired{PRID: pr.ID, Head: pr.HeadSha, ObservedAt: fetched.Time, Target: target, IssueID: issue.ID, ProjectID: issue.ProjectID, Revision: issue.Revision}
+	}
+
+	var failed, pending, missing bool
+	for _, c := range rows {
 		seen, needed := required[c.Name.String]
-		if !needed {
+		if !needed || !c.Name.Valid {
 			continue
 		}
-		if seen || !c.IsStatusContext.Valid || c.IsStatusContext.Bool || c.Status.String != "completed" || c.Conclusion.String != "success" || strings.TrimSpace(c.DetailsUrl.String) == "" {
-			return false
+		if seen || !c.IsStatusContext.Valid || c.IsStatusContext.Bool {
+			return deliveryHold("checks_unverified")
 		}
 		required[c.Name.String] = true
-	}
-	for _, passed := range required {
-		if !passed {
-			return false
+		switch {
+		case !c.Status.Valid || c.Status.String == "":
+			missing = true
+		case c.Status.String != "completed":
+			pending = true
+		case !c.Conclusion.Valid || c.Conclusion.String == "":
+			missing = true
+		case c.Conclusion.String != "success":
+			failed = true
+		case !c.DetailsUrl.Valid || strings.TrimSpace(c.DetailsUrl.String) == "":
+			missing = true
 		}
 	}
-	return true
+	if failed {
+		return deliveryHold("checks_failed")
+	}
+	if pending {
+		return deliveryHold("checks_pending")
+	}
+	for _, seen := range required {
+		missing = missing || !seen
+	}
+	if missing {
+		return deliveryHold("checks_missing")
+	}
+	return nil
 }

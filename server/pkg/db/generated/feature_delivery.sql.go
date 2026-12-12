@@ -229,3 +229,25 @@ func (q *Queries) LockFeatureDeliveryActors(ctx context.Context, arg LockFeature
 	}
 	return items, nil
 }
+
+const lockFeatureDeliveryPRs = `-- name: LockFeatureDeliveryPRs :exec
+SELECT p.id
+FROM issue_pull_request l
+JOIN github_pull_request p ON p.id=l.pull_request_id
+WHERE l.issue_id=$1 AND p.workspace_id=$2
+ORDER BY p.id
+FOR SHARE OF p,l NOWAIT
+`
+
+type LockFeatureDeliveryPRsParams struct {
+	IssueID     pgtype.UUID `json:"issue_id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+}
+
+// Also stabilize closed and reference-only links. Either can become a
+// working PR while the current checks are being evaluated. The caller holds
+// the issue FOR UPDATE, which fences new links via the existing issue FK.
+func (q *Queries) LockFeatureDeliveryPRs(ctx context.Context, arg LockFeatureDeliveryPRsParams) error {
+	_, err := q.db.Exec(ctx, lockFeatureDeliveryPRs, arg.IssueID, arg.WorkspaceID)
+	return err
+}

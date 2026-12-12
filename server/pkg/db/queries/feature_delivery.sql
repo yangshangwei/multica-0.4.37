@@ -23,6 +23,17 @@ WHERE issue_id=sqlc.arg(issue_id) AND workspace_id=sqlc.arg(workspace_id)
   AND strpos(content, 'multica-delivery') > 0
 LIMIT 2;
 
+-- name: LockFeatureDeliveryPRs :exec
+-- Also stabilize closed and reference-only links. Either can become a
+-- working PR while the current checks are being evaluated. The caller holds
+-- the issue FOR UPDATE, which fences new links via the existing issue FK.
+SELECT p.id
+FROM issue_pull_request l
+JOIN github_pull_request p ON p.id=l.pull_request_id
+WHERE l.issue_id=sqlc.arg(issue_id) AND p.workspace_id=sqlc.arg(workspace_id)
+ORDER BY p.id
+FOR SHARE OF p,l NOWAIT;
+
 -- name: ListFeatureDeliveryChecks :many
 -- Lock the parent snapshot against its atomic check-run replacement. Expose
 -- missing checks as null rows so they cannot be mistaken for success.

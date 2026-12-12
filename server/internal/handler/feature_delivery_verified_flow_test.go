@@ -1,12 +1,20 @@
 package handler
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/integrations/ghsnapshot"
+	"github.com/multica-ai/multica/server/internal/service"
 	"github.com/multica-ai/multica/server/internal/testutil"
+	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/featureflag"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -14,12 +22,13 @@ import (
 // Real dispatch, claim, start, authenticated comments and acceptance. Git and
 // GitHub are represented by daemon receipts and persisted check snapshots.
 func TestFeatureDeliveryVerifiedFlow(t *testing.T) {
-	for _, end := range []string{"accept", "stale_head", "same_sha_new_task", "scope_change", "missing_checkout", "revoked_at_completion", "old_daemon", "wrong_resource", "stale_checks", "criteria_after_review", "reviewer_removed", "unverified_report", "late_report", "same_sha_wrong_task"} {
+	for _, end := range []string{"accept", "concurrent_accept", "expired_success", "expired_old_snapshot", "secondary_link", "expired_submission", "expired_outage", "expired_revoked", "expired_new_head", "expired_failed", "expired_no_write", "stale_head", "same_sha_new_task", "scope_change", "missing_checkout", "revoked_at_completion", "old_daemon", "wrong_resource", "stale_checks", "criteria_after_review", "reviewer_removed", "unverified_report", "late_report", "same_sha_wrong_task"} {
 		t.Run(end, func(t *testing.T) { runVerifiedFeatureFlow(t, end) })
 	}
 }
 
-func runVerifiedFeatureFlow(t *testing.T, end string) {
+func newVerifiedDelivery(t *testing.T, repo, description string) (*secRemFlow, string) {
+	t.Helper()
 	project := dbfx.Project(t, "RETRY-1")
 	t.Setenv(featureDeliveryGateEnv, project)
 	t.Setenv("FF_FEATURE_DELIVERY_REVIEW_PROJECT", project)
@@ -31,7 +40,7 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	runtime := dbfx.Runtime(t, "Verification runtime", testutil.Cols{"runtime_mode": "local", "daemon_id": secRemDaemonID})
 	resource := dbfx.Insert(t, "project_resource", testutil.Cols{
 		"workspace_id": testWorkspaceID, "project_id": project, "resource_type": "local_directory",
-		"resource_ref": fmt.Sprintf(`{"daemon_id":%q,"local_path":"/repo/retry","execution_mode":"worktree"}`, secRemDaemonID),
+		"resource_ref": fmt.Sprintf(`{"daemon_id":%q,"local_path":%q,"execution_mode":"worktree"}`, secRemDaemonID, repo),
 	})
 	staffed := staffSquad(t, "feature-delivery", map[string]any{"runtime_id": runtime})
 	if len(staffed.ReusedAgents) != 0 {
@@ -45,7 +54,7 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	}
 	syncIssueCounter(t)
 	req := newRequest("POST", "/api/issues?workspace_id="+testWorkspaceID, map[string]any{
-		"title": "RETRY-1", "description": "Stop at the configured limit. Zero keeps the default of three.", "project_id": project,
+		"title": "RETRY-1", "description": description, "project_id": project,
 		"status": "todo", "assignee_type": "squad", "assignee_id": f.squad,
 	})
 	var issue IssueResponse
@@ -54,6 +63,34 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	dbfx.Cleanup(t, "DELETE FROM issue WHERE id=$1", f.issue)
 	dbfx.Cleanup(t, "DELETE FROM activity_log WHERE issue_id=$1", f.issue)
 	f.cleanupIssueRows(t)
+	return f, resource
+}
+
+func claimVerifiedDelivery(t *testing.T, f *secRemFlow, agent string, want *protocol.DeliveryVerificationTarget) AgentTaskResponse {
+	t.Helper()
+	var response struct {
+		Task *AgentTaskResponse `json:"task"`
+	}
+	req := newDaemonTokenRequest("POST", "/api/daemon/runtimes/"+f.runtime+"/tasks/claim", nil, testWorkspaceID, secRemDaemonID)
+	req.Header.Set("X-Client-Capabilities", protocol.DaemonCapabilityLocalWorktreeV1+","+protocol.DaemonCapabilityDeliveryVerificationV1)
+	testutil.Call(t, testHandler.ClaimTaskByRuntime, withURLParam(req, "runtimeId", f.runtime)).Want(200).JSON(&response)
+	task := response.Task
+	if task == nil || task.AgentID != agent || task.AuthToken == "" || task.IsLeaderTask != (agent == f.leader) {
+		t.Fatalf("missing or wrong claim for %s", f.who(agent))
+	}
+	actual := task.DeliveryVerificationTarget
+	if (want == nil) != (actual == nil) || (want != nil && *want != *actual) {
+		t.Fatalf("claim for %s got %+v, want %+v", f.who(agent), actual, want)
+	}
+	start := newDaemonTokenRequest("POST", "/api/daemon/tasks/"+task.ID+"/start", nil, testWorkspaceID, secRemDaemonID)
+	testutil.Call(t, testHandler.StartTask, withURLParam(start, "taskId", task.ID)).Want(200)
+	f.running[agent] = *task
+	return *task
+}
+
+func runVerifiedFeatureFlow(t *testing.T, end string) {
+	f, resource := newVerifiedDelivery(t, "/repo/retry", "Stop at the configured limit. Zero keeps the default of three.")
+	runtime := f.runtime
 
 	a := protocol.LocalWorktreeCandidate{BaseCommit: strings.Repeat("1", 40), Commit: strings.Repeat("a", 40), Tree: strings.Repeat("2", 40)}
 	b := protocol.LocalWorktreeCandidate{BaseCommit: a.Commit, Commit: strings.Repeat("b", 40), Tree: strings.Repeat("3", 40)}
@@ -68,30 +105,12 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 
 	snapshot := func(commit string) {
 		t.Helper()
-		dbfx.Exec(t, "UPDATE github_pull_request SET head_sha=$1,snapshot_head_sha=$1,snapshot_fetched_at=now() WHERE id=$2", commit, pr)
+		dbfx.Exec(t, "UPDATE github_pull_request SET head_sha=$1,snapshot_head_sha=$1,snapshot_fetched_at=now(),snapshot_complete=true WHERE id=$2", commit, pr)
 		dbfx.Exec(t, "UPDATE github_pull_request_check_run SET head_sha=$1 WHERE pr_id=$2", commit, pr)
 	}
 	claim := func(agent string, want *protocol.DeliveryVerificationTarget) {
 		t.Helper()
-		var response struct {
-			Task *struct {
-				AgentTaskResponse
-				Target *protocol.DeliveryVerificationTarget `json:"delivery_verification_target"`
-			} `json:"task"`
-		}
-		req := newDaemonTokenRequest("POST", "/api/daemon/runtimes/"+runtime+"/tasks/claim", nil, testWorkspaceID, secRemDaemonID)
-		req.Header.Set("X-Client-Capabilities", protocol.DaemonCapabilityLocalWorktreeV1+","+protocol.DaemonCapabilityDeliveryVerificationV1)
-		testutil.Call(t, testHandler.ClaimTaskByRuntime, withURLParam(req, "runtimeId", runtime)).Want(200).JSON(&response)
-		task := response.Task
-		if task == nil || task.AgentID != agent || task.AuthToken == "" || task.IsLeaderTask != (agent == f.leader) {
-			t.Fatalf("missing or wrong claim for %s", f.who(agent))
-		}
-		if (want == nil) != (task.Target == nil) || (want != nil && *want != *task.Target) {
-			t.Fatalf("claim for %s got %+v, want %+v", f.who(agent), task.Target, want)
-		}
-		start := newDaemonTokenRequest("POST", "/api/daemon/tasks/"+task.ID+"/start", nil, testWorkspaceID, secRemDaemonID)
-		testutil.Call(t, testHandler.StartTask, withURLParam(start, "taskId", task.ID)).Want(200)
-		f.running[agent] = task.AgentTaskResponse
+		claimVerifiedDelivery(t, f, agent, want)
 	}
 	if end == "old_daemon" || end == "wrong_resource" {
 		claim(f.leader, nil)
@@ -216,12 +235,64 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	blocked("must_fix_open")
 	step("code-reviewer", b, `{"commit":"%s","verdict":"pass","must_fix":[],"resolved":["F1"]}`)
 	dbfx.Exec(t, "UPDATE github_pull_request_check_run SET conclusion='skipped' WHERE pr_id=$1", pr)
-	blocked("checks_unverified")
+	blocked("checks_failed")
 	dbfx.Exec(t, "UPDATE github_pull_request_check_run SET conclusion='success' WHERE pr_id=$1", pr)
-	if end == "stale_checks" {
-		dbfx.Exec(t, "UPDATE github_pull_request SET snapshot_fetched_at=now()-interval '1 hour' WHERE id=$1", pr)
-		blocked("checks_unverified")
-		return
+	expire := func() {
+		dbfx.Exec(t, "UPDATE github_pull_request SET api_mergeable='MERGEABLE',snapshot_fetched_at=now()-interval '16 minutes' WHERE id=$1", pr)
+	}
+	if end == "stale_checks" || strings.HasPrefix(end, "expired_") {
+		previous := testHandler.PRRefresh
+		t.Cleanup(func() { testHandler.PRRefresh = previous })
+		calls := 0
+		testHandler.PRRefresh = deliveryRefreshFixture{refresh: func(ctx context.Context, id pgtype.UUID, head string, observed time.Time) error {
+			calls++
+			if uuidToString(id) != pr || head != b.Commit || (end != "expired_old_snapshot" && time.Since(observed) < 15*time.Minute) {
+				t.Fatal("refresh requested for the wrong PR or version")
+			}
+			// A second connection must be able to lock the issue and PR immediately.
+			var locked string
+			if err := testPool.QueryRow(ctx, "SELECT i.id FROM issue i CROSS JOIN github_pull_request p WHERE i.id=$1 AND p.id=$2 FOR UPDATE OF i,p NOWAIT", f.issue, pr).Scan(&locked); err != nil {
+				t.Fatalf("refresh while holding mutation locks: %v", err)
+			}
+			switch end {
+			case "stale_checks":
+				return errors.New("no GitHub App")
+			case "expired_outage":
+				if calls == 1 {
+					return errors.New("temporary outage")
+				}
+			case "expired_revoked":
+				dbfx.Exec(t, "DELETE FROM squad_member WHERE squad_id=$1 AND member_id=$2", f.squad, f.agent(t, "code-reviewer"))
+			case "expired_new_head":
+				snapshot(strings.Repeat("d", 40))
+				return nil
+			case "expired_failed":
+				dbfx.Exec(t, "UPDATE github_pull_request_check_run SET conclusion='neutral' WHERE pr_id=$1", pr)
+			case "expired_no_write":
+				return nil
+			}
+			snapshot(head)
+			return nil
+		}}
+		defer func() {
+			want := 1
+			if end == "expired_outage" {
+				want = 2
+			}
+			if calls != want {
+				t.Errorf("refresh count %d, want %d", calls, want)
+			}
+		}()
+		if end == "expired_submission" || end == "stale_checks" {
+			expire()
+		}
+		if end == "stale_checks" {
+			out := capabilityCall(t, f.task(t, f.leader).AuthToken, "PUT", "/api/issues/"+f.issue, map[string]any{"status": "in_review"}).Want(503).Map()
+			if out["code"] != "feature_delivery_checks_unavailable" || out["recovery"] == nil {
+				t.Fatalf("missing recovery action: %v", out)
+			}
+			return
+		}
 	}
 	f.setStatus(t, "in_review")
 	f.evaluate(t, "action", "B ready for acceptance")
@@ -229,6 +300,106 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	accept := func(want int) {
 		t.Helper()
 		testutil.Call(t, testHandler.UpdateIssue, ordinaryDeliveryRequest("PUT", f.issue, map[string]any{"status": "done"})).Want(want)
+	}
+	if end == "concurrent_accept" {
+		expire()
+		before := ordinaryDeliveryIssue(t, f.issue)
+		waiters, release := make(chan struct{}, 2), make(chan struct{})
+		previous := testHandler.PRRefresh
+		t.Cleanup(func() { testHandler.PRRefresh = previous })
+		testHandler.PRRefresh = deliveryRefreshFixture{refresh: func(ctx context.Context, id pgtype.UUID, head string, _ time.Time) error {
+			if uuidToString(id) != pr || head != b.Commit {
+				return errors.New("wrong target")
+			}
+			waiters <- struct{}{}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-release:
+				return nil
+			}
+		}}
+		results := make(chan int, 2)
+		for range 2 {
+			req := ordinaryDeliveryRequest("PUT", f.issue, map[string]any{"status": "done"})
+			go func() { results <- testutil.Call(t, testHandler.UpdateIssue, req).Code }()
+		}
+		for range 2 {
+			select {
+			case <-waiters:
+			case <-time.After(5 * time.Second):
+				close(release)
+				<-results
+				<-results
+				t.Fatal("both acceptance attempts must release locks before refresh")
+			}
+		}
+		snapshot(b.Commit)
+		close(release)
+		first, second := <-results, <-results
+		after := ordinaryDeliveryIssue(t, f.issue)
+		if (first != 200 || second != 409) && (first != 409 || second != 200) || after.Status != "done" || after.Revision != before.Revision+1 {
+			t.Fatalf("expected one acceptance and one stale revision, got %d and %d, revision delta %d", first, second, after.Revision-before.Revision)
+		}
+		return
+	}
+	if strings.HasPrefix(end, "expired_") && end != "expired_submission" {
+		expire()
+		if end == "expired_old_snapshot" {
+			dbfx.Exec(t, "UPDATE github_pull_request SET snapshot_head_sha=$1,snapshot_complete=false,snapshot_fetched_at=now() WHERE id=$2", a.Commit, pr)
+			accept(200)
+			return
+		}
+		pending, err := testHandler.Queries.ListStaleUndecidedGitHubPRs(t.Context(), db.ListStaleUndecidedGitHubPRsParams{OlderThan: pgtype.Timestamptz{Time: time.Now().Add(-10 * time.Minute), Valid: true}, MaxRows: 200})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range pending {
+			if row.InstallationID == 1 && row.RepoName == "retry" && row.PrNumber == 421 {
+				t.Fatal("decided PR unexpectedly covered by sweep")
+			}
+		}
+		t.Log("QA and review passed, CI SUCCESS/MERGEABLE at 16 minutes, PR absent from TTL sweep")
+		switch end {
+		case "expired_revoked", "expired_new_head", "expired_failed", "expired_no_write":
+			accept(409)
+			if ordinaryDeliveryIssue(t, f.issue).Status != "in_review" {
+				t.Fatal("refused acceptance changed status")
+			}
+			return
+		case "expired_outage":
+			accept(503)
+			if ordinaryDeliveryIssue(t, f.issue).Status != "in_review" {
+				t.Fatal("service outage changed status")
+			}
+		}
+	}
+	if end == "secondary_link" {
+		other := dbfx.Insert(t, "github_pull_request", testutil.Cols{
+			"workspace_id": testWorkspaceID, "installation_id": 1, "repo_owner": "acme", "repo_name": "retry", "pr_number": 422,
+			"title": "other", "state": "open", "html_url": "https://example.invalid/other", "pr_created_at": testutil.Raw("now()"), "pr_updated_at": testutil.Raw("now()"), "head_sha": b.Commit,
+		})
+		dbfx.InsertNoID(t, "issue_pull_request", testutil.Cols{"issue_id": f.issue, "pull_request_id": other, "reference_only": true}, "issue_id=$1 AND pull_request_id=$2", f.issue, other)
+		tx, err := testPool.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(t.Context())
+		q := db.New(tx)
+		locked, err := q.LockIssueForDescriptionUpdate(t.Context(), db.LockIssueForDescriptionUpdateParams{WorkspaceID: parseUUID(testWorkspaceID), ID: parseUUID(f.issue)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = service.CheckFeatureDeliveryEvidence(t.Context(), q, locked); err != nil {
+			t.Fatal(err)
+		}
+		var id string
+		err = testPool.QueryRow(t.Context(), "SELECT pull_request_id FROM issue_pull_request WHERE issue_id=$1 AND pull_request_id=$2 FOR UPDATE NOWAIT", f.issue, other).Scan(&id)
+		var conflict *pgconn.PgError
+		if !errors.As(err, &conflict) || conflict.Code != "55P03" {
+			t.Fatalf("secondary link could become effective during admission: %v", err)
+		}
+		return
 	}
 	if end == "reviewer_removed" {
 		dbfx.Exec(t, "DELETE FROM squad_member WHERE squad_id=$1 AND member_id=$2", f.squad, f.agent(t, "code-reviewer"))
@@ -252,4 +423,13 @@ func runVerifiedFeatureFlow(t *testing.T, end string) {
 	if ordinaryDeliveryIssue(t, f.issue).Status != "done" {
 		t.Fatal("approved candidate not persisted")
 	}
+}
+
+type deliveryRefreshFixture struct {
+	*ghsnapshot.Manager
+	refresh func(context.Context, pgtype.UUID, string, time.Time) error
+}
+
+func (f deliveryRefreshFixture) RefreshForDelivery(ctx context.Context, id pgtype.UUID, head string, at time.Time) error {
+	return f.refresh(ctx, id, head, at)
 }

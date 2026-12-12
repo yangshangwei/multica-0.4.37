@@ -465,7 +465,7 @@ type Handler struct {
 	// trigger is a no-op) when GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY are unset,
 	// so the feature degrades cleanly on deployments without a private key.
 	// Wired in cmd/server/router.go after New.
-	PRRefresh       *ghsnapshot.Manager
+	PRRefresh       prSnapshotManager
 	cfg             Config
 	changelogReader *changelog.Reader
 }

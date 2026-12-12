@@ -3849,15 +3849,17 @@ func (h *Handler) updateIssueAtomically(r *http.Request, workspaceID pgtype.UUID
 
 	var issue, current db.Issue
 	var outcome issueUpdateOutcome
-	attempt := func() error {
-		issue, current, outcome, err = h.updateIssueAtomicallyOnce(ctx, workspaceID, params, rawFields, titleBase, descriptionBase, attachmentIDs, statusKey, userID, actor, operationID, authorize, completion, credential, reason)
-		return err
-	}
-	if completion != nil {
-		err = attempt()
-	} else {
-		err = service.RetryProjectAssociationTransaction(ctx, attempt)
-	}
+	err = h.withDeliveryRefresh(ctx, func(writeCtx context.Context) error {
+		attempt := func() error {
+			var attemptErr error
+			issue, current, outcome, attemptErr = h.updateIssueAtomicallyOnce(writeCtx, workspaceID, params, rawFields, titleBase, descriptionBase, attachmentIDs, statusKey, userID, actor, operationID, authorize, completion, credential, reason)
+			return attemptErr
+		}
+		if completion != nil {
+			return attempt()
+		}
+		return service.RetryProjectAssociationTransaction(writeCtx, attempt)
+	})
 	return issue, current, outcome, err
 }
 
@@ -4004,6 +4006,9 @@ func (h *Handler) updateIssueAtomicallyOnce(ctx context.Context, workspaceID pgt
 		}
 	}
 
+	if err := service.CheckFeatureDeliveryRefreshIssue(ctx, current); err != nil {
+		return db.Issue{}, current, issueUpdateOutcome{}, err
+	}
 	if shared, checkErr := qtx.IsCollaborationIssue(ctx, current.ID); checkErr != nil {
 		return db.Issue{}, current, issueUpdateOutcome{}, checkErr
 	} else if shared {

@@ -2,13 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/issuestatus"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 // FeatureDeliveryGated selects a dedicated software project independently of
@@ -17,11 +20,49 @@ func FeatureDeliveryGated(project pgtype.UUID) bool {
 	return project.Valid && project.Bytes != [16]byte{} && os.Getenv("MULTICA_FEATURE_DELIVERY_GATE_PROJECT") == util.UUIDToString(project)
 }
 
+// FeatureDeliveryRefreshRequired is a request to leave the status transaction
+// before making any network call. Callers that cannot refresh still receive a
+// normal, content-free refusal through errors.As.
+type FeatureDeliveryRefreshRequired struct {
+	PRID       pgtype.UUID
+	Head       string
+	ObservedAt time.Time
+	Target     protocol.DeliveryVerificationTarget
+	IssueID    pgtype.UUID
+	ProjectID  pgtype.UUID
+	Revision   int64
+}
+
+func (*FeatureDeliveryRefreshRequired) Error() string { return "feature_delivery_checks_stale" }
+func (e *FeatureDeliveryRefreshRequired) Unwrap() error {
+	return DeliveryCompletionError{409, e.Error()}
+}
+
+type featureDeliveryRefreshKey struct{}
+
+// WithFeatureDeliveryRefresh pins the original evidence identity for one retry.
+// This value never conveys permission or replaces any admission check.
+func WithFeatureDeliveryRefresh(ctx context.Context, pending *FeatureDeliveryRefreshRequired) context.Context {
+	return context.WithValue(ctx, featureDeliveryRefreshKey{}, *pending)
+}
+
+// CheckFeatureDeliveryRefreshIssue runs before no-op and ungated shortcuts so
+// a concurrent status or project change cannot turn a retry into another write.
+func CheckFeatureDeliveryRefreshIssue(ctx context.Context, issue db.Issue) error {
+	if prior, ok := ctx.Value(featureDeliveryRefreshKey{}).(FeatureDeliveryRefreshRequired); ok && (prior.IssueID != issue.ID || prior.ProjectID != issue.ProjectID || prior.Revision != issue.Revision) {
+		return deliveryHold("issue_changed")
+	}
+	return nil
+}
+
 // The caller holds the issue row in the actual status transaction. A supplied
 // grant has already passed the existing exact-consumer and artifact checks.
 // Historical receipt recovery must return before this point.
 func checkFeatureDeliveryAdmission(ctx context.Context, tx pgx.Tx, in DeliveryMutationIntent, from, to string, grant *db.DeliveryCompletionAuthorization) error {
 	issue := in.Before
+	if err := CheckFeatureDeliveryRefreshIssue(ctx, issue); err != nil {
+		return err
+	}
 	if in.Collaboration != nil || !FeatureDeliveryGated(issue.ProjectID) || from == to || (to != issuestatus.InReview && to != issuestatus.Done) {
 		return nil
 	}
@@ -51,9 +92,22 @@ func checkFeatureDeliveryAdmission(ctx context.Context, tx pgx.Tx, in DeliveryMu
 	if !completionContentUnchanged(issue, in.Candidate) || in.AuxiliaryChanges {
 		return DeliveryCompletionError{409, "feature_delivery_content_changed"}
 	}
-	target, err := CheckFeatureDeliveryEvidence(ctx, q, issue)
-	if err != nil {
-		return err
+	target, evidenceErr := CheckFeatureDeliveryEvidence(ctx, q, issue)
+	var pending *FeatureDeliveryRefreshRequired
+	if evidenceErr != nil && !errors.As(evidenceErr, &pending) {
+		return evidenceErr
+	}
+	// An expired snapshot is actionable only after the normal grant checks.
+	// In the no-grant path PrepareDeliveryMutationInTx usually tests the policy
+	// after admission. Recheck it here before asking the handler to fetch data.
+	if pending != nil && grant == nil && to == issuestatus.Done {
+		_, policy, err := LockDeliveryProjectPolicy(ctx, tx, issue.WorkspaceID, issue.ProjectID)
+		if err != nil {
+			return err
+		}
+		if policy.Mode == "enforce" {
+			return DeliveryCompletionError{428, "delivery_completion_authorization_required"}
+		}
 	}
 	if grant != nil {
 		if !grant.CreatedAt.Valid || target.Candidate.Commit != grant.SourceRevision {
@@ -67,7 +121,7 @@ func checkFeatureDeliveryAdmission(ctx context.Context, tx pgx.Tx, in DeliveryMu
 			return DeliveryCompletionError{409, "feature_delivery_authorization_stale"}
 		}
 	}
-	return nil
+	return evidenceErr
 }
 
 // A contributor may edit issue fields, but only the current owning leader
