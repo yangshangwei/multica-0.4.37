@@ -243,18 +243,19 @@ export function InboxPage({ destination, workspaceScope, headerSlot, renderHeade
   );
   const displayedItems = useMemo(() => {
     if (!isInboxView) return visibleItems;
-    // InboxList renders blocked -> waiting -> pinned -> ordinary. Keep action
+    // InboxList renders pinned -> blocked -> waiting -> ordinary. Keep action
     // neighbors aligned with that sequence so archiving/snoozing the selected
     // row moves to the same next visible item that keyboard navigation uses.
-    const split = splitInboxAttention(visibleItems.map((item) => ({
+    const pinned = visibleItems.filter(isInboxItemPinned);
+    const unpinnedItems = visibleItems.filter((item) => !isInboxItemPinned(item));
+    const split = splitInboxAttention(unpinnedItems.map((item) => ({
       item,
       attention: attentionByKey.get(inboxGroupKey(item)) ?? null,
     })));
     const blocked = blockedCollapsed ? [] : sortInboxItemsByActivity(split.blocked.map((row) => row.item));
     const waiting = waitingCollapsed ? [] : sortInboxItemsByActivity(split.waiting.map((row) => row.item));
     const other = split.other.map((row) => row.item);
-    const visibleOther = pinsCollapsed ? other.filter((item) => !isInboxItemPinned(item)) : other;
-    return [...blocked, ...waiting, ...visibleOther];
+    return [...(pinsCollapsed ? [] : pinned), ...blocked, ...waiting, ...other];
   }, [visibleItems, isInboxView, blockedCollapsed, waitingCollapsed, pinsCollapsed, attentionByKey]);
   const hasActiveFilters = inboxFilterCount(effectiveFilters) > 0;
 

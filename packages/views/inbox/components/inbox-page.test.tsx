@@ -408,7 +408,7 @@ describe("InboxPage", () => {
     expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=ordinary-issue");
   });
 
-  it("advances to the next older actionable item by activity order, not pin order", () => {
+  it("advances to the next pinned item by pin order", () => {
     reset();
     layout.width = DESKTOP;
     const older = item({ id: "older", issue_id: "older-issue", issue_status: "blocked",
@@ -423,7 +423,7 @@ describe("InboxPage", () => {
 
     act(() => rowActions!.onAction("middle"));
 
-    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=older-issue");
+    expect(replace).toHaveBeenLastCalledWith("/acme/inbox?issue=newest-issue");
   });
 
   it("keeps a contextual introduction on a populated snoozed list without changing its selection", () => {

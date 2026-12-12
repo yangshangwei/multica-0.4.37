@@ -147,7 +147,52 @@ describe("InboxList attention hierarchy", () => {
     expect(screen.getByRole("button", { name: "Issue review" })).toBeTruthy();
   });
 
-  it("keeps actionable rows newest first when pin time differs from activity time", () => {
+  it("shows pinned actionable rows separately and restores their attention group when unpinned", () => {
+    const pinnedBlocked = item("pinned-blocked", {
+      issue_status: "blocked",
+      pinned_at: "2026-12-10T11:00:00Z",
+    });
+    const blocked = item("blocked", { issue_status: "blocked" });
+    const attentionByKey = new Map([
+      ["workspace-1:issue:issue-pinned-blocked", { priority: "blocked" as const, reason: "blocked" as const }],
+      ["workspace-1:issue:issue-blocked", { priority: "blocked" as const, reason: "blocked" as const }],
+    ]);
+    const renderContents = (data: InboxItem[]) => (
+      <NavigationProvider value={adapter}>
+        <InboxList
+          items={data}
+          view="inbox"
+          selectedKey=""
+          archivedCount={0}
+          attentionByKey={attentionByKey}
+          onSelect={vi.fn()}
+          onAction={vi.fn()}
+          onOpenArchived={vi.fn()}
+        />
+      </NavigationProvider>
+    );
+    const view = renderWithI18n(renderContents([pinnedBlocked, blocked]));
+    const scroll = screen.getByRole("list", { name: "Inbox" });
+    const pinnedHeading = screen.getByRole("button", { name: "Pinned 1" });
+    const blockedHeading = scroll.querySelector('[data-inbox-group="blocked"]');
+    const pinnedRow = screen.getByRole("button", { name: "Issue pinned-blocked" }).closest('[role="listitem"]');
+    const blockedRow = screen.getByRole("button", { name: "Issue blocked" }).closest('[role="listitem"]');
+
+    expect(blockedHeading).toHaveAttribute("aria-label", "Blocked & failed 1");
+    expect(pinnedHeading.compareDocumentPosition(pinnedRow!) & 4).toBe(4);
+    expect(pinnedRow!.compareDocumentPosition(blockedHeading!) & 4).toBe(4);
+    expect(blockedHeading!.compareDocumentPosition(blockedRow!) & 4).toBe(4);
+
+    view.rerender(renderContents([{ ...pinnedBlocked, pinned_at: null }, blocked]));
+
+    expect(screen.queryByRole("button", { name: "Pinned 1" })).toBeNull();
+    const restoredBlockedHeading = scroll.querySelector('[data-inbox-group="blocked"]');
+    const restoredPinnedRow = screen.getByRole("button", { name: "Issue pinned-blocked" }).closest('[role="listitem"]');
+    expect(restoredBlockedHeading).toHaveAttribute("aria-label", "Blocked & failed 2");
+    expect(restoredBlockedHeading!.compareDocumentPosition(restoredPinnedRow!) & 4).toBe(4);
+  });
+
+  it("keeps pinned actionable rows in pin-time order", () => {
     const older = item("older", {
       issue_status: "blocked",
       created_at: "2026-12-10T08:00:00Z",
@@ -170,7 +215,7 @@ describe("InboxList attention hierarchy", () => {
     ]));
 
     const scroll = screen.getByRole("list", { name: "Inbox" });
-    const rows = ["newest", "middle", "older"].map((id) =>
+    const rows = ["older", "middle", "newest"].map((id) =>
       screen.getByRole("button", { name: `Issue ${id}` }).closest('[role="listitem"]'),
     );
     expect(rows.every(Boolean)).toBe(true);

@@ -147,18 +147,18 @@ export function InboxList({
         orderedItems: items,
       };
     }
-    const split = splitInboxAttention(items.map((item) => ({ item, attention: attention(item) })));
+    const pinned = sortPinnedInboxItems(items.filter(isInboxItemPinned));
+    const unpinnedItems = items.filter((item) => !isInboxItemPinned(item));
+    const split = splitInboxAttention(unpinnedItems.map((item) => ({ item, attention: attention(item) })));
     const blocked = sortInboxItemsByActivity(split.blocked.map((row) => row.item));
     const waiting = sortInboxItemsByActivity(split.waiting.map((row) => row.item));
-    const other = sortPinnedInboxItems(split.other.map((row) => row.item));
-    const pinned = other.filter(isInboxItemPinned);
-    const ordinary = other.filter((item) => !isInboxItemPinned(item));
+    const ordinary = split.other.map((row) => row.item);
     return {
       blockedItems: blocked,
       waitingItems: waiting,
       pinnedItems: pinned,
       ordinaryItems: ordinary,
-      orderedItems: [...blocked, ...waiting, ...pinned, ...ordinary],
+      orderedItems: [...pinned, ...blocked, ...waiting, ...ordinary],
     };
   }, [items, isInboxView, attention]);
   const blockedCount = blockedItems.length;
@@ -166,9 +166,9 @@ export function InboxList({
   const attentionCount = blockedCount + waitingCount;
   const pinnedCount = pinnedItems.length;
   const visibleItems = useMemo(() => [
+    ...(pinsCollapsed && isInboxView ? [] : pinnedItems),
     ...(blockedCollapsed && isInboxView ? [] : blockedItems),
     ...(waitingCollapsed && isInboxView ? [] : waitingItems),
-    ...(pinsCollapsed && isInboxView ? [] : pinnedItems),
     ...ordinaryItems,
   ], [blockedCollapsed, waitingCollapsed, pinsCollapsed, isInboxView, blockedItems, waitingItems, pinnedItems, ordinaryItems]);
   const rows = useMemo(() => {
@@ -178,6 +178,10 @@ export function InboxList({
       position += 1;
       result.push({ kind: "message", key: inboxGroupKey(item), item, position, attention: attention(item) });
     });
+    if (pinnedCount > 0) {
+      result.push({ kind: "heading", key: "pinned", count: pinnedCount });
+      if (!pinsCollapsed) appendMessages(pinnedItems);
+    }
     if (blockedCount > 0) {
       result.push({ kind: "heading", key: "blocked", count: blockedCount });
       if (!blockedCollapsed) appendMessages(blockedItems);
@@ -185,10 +189,6 @@ export function InboxList({
     if (waitingCount > 0) {
       result.push({ kind: "heading", key: "waiting", count: waitingCount });
       if (!waitingCollapsed) appendMessages(waitingItems);
-    }
-    if (pinnedCount > 0) {
-      result.push({ kind: "heading", key: "pinned", count: pinnedCount });
-      if (!pinsCollapsed) appendMessages(pinnedItems);
     }
     if (ordinaryItems.length > 0) {
       if (attentionCount > 0 || pinnedCount > 0) {
