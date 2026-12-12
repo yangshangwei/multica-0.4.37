@@ -576,6 +576,12 @@ describe("common icon navigation", () => {
     expect(openCreateIssueWithPreference).toHaveBeenCalledOnce();
   });
 
+  it("centers the Inbox icon when the sidebar is collapsed", () => {
+    renderWithI18n(<AppSidebar />);
+
+    expect(screen.getByRole("link", { name: "Inbox" })).toHaveClass("mx-auto");
+  });
+
   it("keeps secondary native destinations and capability gates in More", () => {
     const view = renderWithI18n(<AppSidebar />);
     for (const [name, href] of [["Squads", "/acme/squads"], ["MCP", "/acme/mcp"], ["Analytics", "/acme/usage"], ["Participating", "/account?view=participating"]]) {

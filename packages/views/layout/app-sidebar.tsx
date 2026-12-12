@@ -792,7 +792,7 @@ function UnifiedInboxNavigation({ workspace, workspaceActive }: { workspace: Wor
       isActive={selected} aria-current={selected ? "page" : undefined} aria-label={t(($) => $.page.title)}
       aria-description={unreadLabel}
       tooltip={collapsed ? (unreadLabel ? `${t(($) => $.page.title)} · ${unreadLabel}` : t(($) => $.page.title)) : undefined}
-      className="relative text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent">
+      className={cn("relative text-muted-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent", collapsed && "mx-auto")}>
       <Inbox aria-hidden />{!collapsed && <span className="min-w-0 flex-1 truncate">{t(($) => $.page.title)}</span>}
       {unreadCount > 0 && (
         <span className={collapsed ? "absolute right-0 top-0 rounded bg-sidebar px-0.5 text-micro" : "ml-auto shrink-0"}>
