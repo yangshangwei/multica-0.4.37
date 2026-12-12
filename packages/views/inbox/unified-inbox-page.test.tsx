@@ -83,6 +83,9 @@ function mount(initial = inboxPath({ workspaceId: ws.id }), intent: Partial<Navi
 it("validates the ordinary row before one exact navigation and ignores later unread refresh", async () => {
   const setViewState = vi.fn();
   const view = mount(undefined, {}, { get: () => undefined, setViewState });
+  const loading = screen.getByRole("status");
+  expect(loading).toHaveTextContent("Finding the oldest unread message...");
+  expect(loading.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
   const target = inboxPath({ source: "workspace", workspaceId: ws.id, itemId: id(3), issueId: id(4), commentId: id(5), inboxFilter: "all" });
   await waitFor(() => expect(view.replace).toHaveBeenCalledWith(target));
   expect(setViewState).toHaveBeenCalledWith("inbox-bypass-filters", "true", accountRouteKey(target));
@@ -91,6 +94,7 @@ it("validates the ordinary row before one exact navigation and ignores later unr
   expect(view.replace).toHaveBeenCalledTimes(1);
   view.navigate(target);
   expect(await screen.findByText("Workspace panel")).toBeVisible();
+  expect(loading).not.toBeInTheDocument();
   expect(screen.getAllByRole("heading", { name: "Inbox" })).toHaveLength(1);
 });
 it("revalidates the current representative even when a previous ordinary list is cached with infinite freshness", async () => {
@@ -142,6 +146,7 @@ it("surfaces a replacement query failure without retrying the entry", async () =
   await waitFor(() => expect(f.entry).toHaveBeenCalledTimes(2));
   await act(async () => reject(new ApiError("Unavailable", 503, "Unavailable")));
   expect(await screen.findByText("Could not compare both message sources. Retry or choose a source to browse.")).toBeVisible();
+  expect(screen.queryByText("Finding the oldest unread message...")).not.toBeInTheDocument();
   expect(f.entry).toHaveBeenCalledTimes(2);
   expect(view.replace).not.toHaveBeenCalled();
 });

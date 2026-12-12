@@ -12,6 +12,7 @@ import { isIssueUuid } from "@multica/core/issues/canonical-id";
 import { Button } from "@multica/ui/components/ui/button";
 import { AppLink, currentPath, useNavigation } from "../navigation";
 import { useT } from "../i18n";
+import { InboxResolving } from "./components/inbox-resolving";
 
 export function InvalidInboxDestination({ retry }: { retry?: () => void }) {
   const { t } = useT("inbox");
@@ -34,19 +35,17 @@ export function LegacyInboxRoute() {
   const slug = useWorkspaceSlug();
   const workspaces = useQuery(workspaceListOptions());
   const workspace = workspaces.data?.find((item) => item.slug === slug);
-  const { t } = useT("inbox");
   if (workspaces.isError || (workspaces.isSuccess && !workspace)) return <InvalidInboxDestination retry={() => { void workspaces.refetch(); }} />;
   return workspace ? <ResolvedLegacyInboxRoute key={`${workspace.id}:${routeKey}`} workspaceId={workspace.id}
     isCommitAllowed={() => navigation.getNavigationAttemptKey?.() === attempt.current.value &&
       getApi() === attempt.current.api && getApi().getSessionScope() === attempt.current.session &&
       useAuthStore.getState().user?.id === attempt.current.userId} />
-    : <p role="status" className="p-6">{t(($) => $.unified.resolving)}</p>;
+    : <InboxResolving />;
 }
 
 function ResolvedLegacyInboxRoute({ workspaceId, isCommitAllowed }: { workspaceId: string; isCommitAllowed: () => boolean }) {
   const navigation = useNavigation();
   const { searchParams, hash, replace } = navigation;
-  const { t } = useT("inbox");
   const rawItem = searchParams.get("item");
   const rawTarget = searchParams.get("issue") ?? rawItem ?? "";
   const rawView = searchParams.get("view");
@@ -88,5 +87,5 @@ function ResolvedLegacyInboxRoute({ workspaceId, isCommitAllowed }: { workspaceI
   if (!validQuery || rows.isError || (ready && !target) || (issue.isError && !missingItem)) return <InvalidInboxDestination retry={() => {
     if (rawTarget) { void rows.refetch(); if (!row) void issue.refetch(); }
   }} />;
-  return <p role="status" className="p-6">{t(($) => $.unified.resolving)}</p>;
+  return <InboxResolving />;
 }

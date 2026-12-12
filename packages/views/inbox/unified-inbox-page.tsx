@@ -33,6 +33,7 @@ import { currentPath, useNavigation } from "../navigation";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { SelectionActionHost } from "../selection-actions/selection-action-host";
 import { InboxPage } from "./components/inbox-page";
+import { InboxResolving } from "./components/inbox-resolving";
 
 class EntryTargetChanged extends Error {}
 
@@ -234,6 +235,7 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
   const collaborationCount = counts?.collaboration.unread_count ?? (!collaboration.isError ? collaboration.data?.pages[0]?.unread_count : undefined);
   const bypass = bypassPath === path || restoration?.getViewState?.("inbox-bypass-filters") === "true";
   const workspaceError = directory.unavailable ? "workspace_failed" : invalidWorkspace || workspaceDenied ? "workspace_unavailable" : directory.ready && !workspace ? "no_workspace" : null;
+  const entryStatus = directory.unavailable || invalidWorkspace ? "unavailable" : status ?? "resolving";
   function retry() { cancel(); manualNavigationKey.current = null; void directory.refetch(); setAttempt((value) => value + 1); }
 
   const hasWorkspacePanel = selectedSource === "workspace" && Boolean(workspace) && !workspaceDenied;
@@ -270,7 +272,7 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
               }
             }}
           >
-            <RefreshCw aria-hidden className={cn("size-3.5", (entry.isFetching || refresh?.isFetching) && "animate-spin")} />
+            <RefreshCw aria-hidden className={cn("size-3.5", (entry.isFetching || refresh?.isFetching) && "motion-safe:animate-spin")} />
           </Button>
         </div>
       </PageHeader>
@@ -312,10 +314,12 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
     onKeyDownCapture={(event) => { if (event.key === "Enter" || event.key === " ") cancelAutomaticEntry(event.target); }}>
     <Tabs value={selectedSource} onValueChange={(value) => { if (value === "workspace" && manualWorkspace || value === "collaboration") switchSource(value); }} className="flex min-h-0 flex-1 flex-col gap-0">
       {!hasEmbeddedPanel && inboxHeader}
-      {auto && <div role="status" className="space-y-3 px-4 py-8 text-body text-muted-foreground">
-        <p>{t(($) => $.unified[directory.unavailable || invalidWorkspace ? "unavailable" : status ?? "resolving"])}</p>
-        {(status === "unavailable" || status === "changed") && <Button variant="outline" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
-      </div>}
+      {auto && (entryStatus === "resolving" ? <InboxResolving /> : (
+        <div role="status" className="space-y-3 px-4 py-8 text-body text-muted-foreground">
+          <p>{t(($) => $.unified[entryStatus])}</p>
+          {(status === "unavailable" || status === "changed") && <Button variant="outline" onClick={retry}>{t(($) => $.unified.retry)}</Button>}
+        </div>
+      ))}
       <TabsContent value="workspace" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {hasWorkspacePanel && workspace && <WorkspaceScopeProvider key={`${owner}:${workspace.id}`} scope={{ id: workspace.id, slug: workspace.slug }}>
           <WorkspaceRealtime workspaceId={workspace.id} />
