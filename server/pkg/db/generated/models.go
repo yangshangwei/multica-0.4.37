@@ -3245,6 +3245,20 @@ type TaskUsageHourlyRollupState struct {
 	LastError         pgtype.Text        `json:"last_error"`
 }
 
+type TemplateUpgrade struct {
+	ID            pgtype.UUID        `json:"id"`
+	WorkspaceID   pgtype.UUID        `json:"workspace_id"`
+	ActorID       pgtype.UUID        `json:"actor_id"`
+	Kind          string             `json:"kind"`
+	TargetID      pgtype.UUID        `json:"target_id"`
+	TemplateKey   string             `json:"template_key"`
+	Action        string             `json:"action"`
+	BeforeContent []byte             `json:"before_content"`
+	AfterDigest   string             `json:"after_digest"`
+	Revision      string             `json:"revision"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type TriageAction struct {
 	ID               pgtype.UUID        `json:"id"`
 	WorkspaceID      pgtype.UUID        `json:"workspace_id"`

@@ -120,6 +120,8 @@ var commentContentBigramIndex = usableIndexRequirement{
 // they are still pending: a fresh self-hosted install, which is exactly where an
 // interrupted build would otherwise leave a permanently unusable index.
 var concurrentIndexCleanups = map[string]string{
+	"917_template_upgrade_identity":                         "idx_template_upgrade_identity",
+	"915_agent_task_queue_issue_latest_status":              "idx_agent_task_queue_issue_latest_status",
 	"911_issue_reminder_identity":                           "idx_issue_reminder_identity",
 	"912_issue_reminder_due":                                "idx_issue_reminder_due",
 	"898_conversion_operation_identity":                     "collaboration_conversion_operation_identity",
@@ -650,6 +652,7 @@ var preRollbackHooks = func() map[string]preMigrationHook {
 		hooks[version] = ensureInboxSnoozeRollbackSafe
 	}
 	hooks["909_inbox_pinning"] = ensureInboxPinRollbackSafe
+	hooks["917_template_upgrade_identity"] = ensureTemplateUpgradeRollbackSafe
 	hooks["430_channel_outbound_message_binding_index"] = refuseChannelChatRouteHistoryRollback
 	return hooks
 }()
@@ -740,6 +743,17 @@ func ensureInboxSnoozeRollbackSafe(ctx context.Context, pool *pgxpool.Pool) erro
 	}
 	if retained {
 		return errors.New("restore retained inbox snoozes before rollback")
+	}
+	return nil
+}
+
+func ensureTemplateUpgradeRollbackSafe(ctx context.Context, pool *pgxpool.Pool) error {
+	var retained bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM template_upgrade)").Scan(&retained); err != nil {
+		return fmt.Errorf("inspect template upgrade history: %w", err)
+	}
+	if retained {
+		return errors.New("preserve template upgrade history before rollback")
 	}
 	return nil
 }

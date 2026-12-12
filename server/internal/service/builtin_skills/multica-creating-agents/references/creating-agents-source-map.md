@@ -22,6 +22,24 @@ go test ./internal/service -run TestCreatingAgentsSkillCoversAgentCreationContra
 go test ./internal/service -run TestBuiltinSkillsConformToTemplate
 ```
 
+## Reviewing saved templates
+
+Only a human workspace owner or admin can use `multica template`. Run
+`check --diff` or `check --output json` to inspect `GET /api/template-upgrades`.
+Review each binding, especially for a skill shared across agents. Creation
+version governs task capability. The content version describes the saved copy,
+and an unknown version needs manual inspection.
+
+For `apply plan.json --confirm`, select up to 50 entries in a `changes` array.
+Copy each `kind`, `id` and `revision` from the check. Set `action` to `upgrade`
+for a verified unmodified copy or `merge` with complete reviewed `merged.content`.
+Omitting skill description or files retains them. The CLI sends one confirmed
+`POST /api/template-upgrades`. After a conflict or uncertain result, recheck
+the copies and use `history` (`GET /api/template-upgrades/history`, latest 100).
+To restore a pre-change snapshot, use `rollback <history-id> --revision <current-revision> --confirm`.
+Never substitute the old revision for a fresh check. See
+`server/cmd/multica/cmd_template_upgrade.go` and its fake-server tests.
+
 ## CLI entry points — `server/cmd/multica/cmd_agent.go`
 
 | Contract | Line | Behavior | Safe check |

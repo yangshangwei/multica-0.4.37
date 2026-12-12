@@ -168,7 +168,9 @@ Code Reviewer v2+, Security Reviewer v2+ and Migration Reviewer v3+ can read
 their current issue, comments and activity and add review comments only. Changes
 to names, instructions and autonomy cannot widen Multica API scope. Host and
 ambient access are separate. The claim-time capability briefing takes priority.
-Reused agents and skills retain their saved content and creation version.
+Human owners and admins can run `multica template check --diff` and confirm
+changes to saved copies. Creation version and API capability stay fixed.
+See the source map for binding review, merge and rollback.
 For bound QA and code reviews, use the Delivery verification target section
 of `multica-working-on-issues` even with an older saved role skill.
 
@@ -485,14 +487,12 @@ State-changing (require an explicit instruction — do not run speculatively):
   bindings; using it when you meant `add` silently removes capabilities.
 - "A template agent is a special kind of agent." It is not — same table, same
   Access, same task lifecycle. `template_key` is provenance, not status.
-- "Upgrading Multica updates template agents' instructions." It does not. The
-  text was copied at creation and belongs to the workspace.
+- A Multica release never overwrites saved template instructions.
 
 ## References
 
-`references/creating-agents-source-map.md` maps every contract above to its
-`file:line` on the current tree, the runtime effect, and a safe read-only
-verification command.
+`references/creating-agents-source-map.md` lists sources, runtime effects and
+read-only checks.
 
 Human-only delivery observation, policy, durable evaluation and completion-hint
 APIs never grant completion/execution authority. Missing or unknown evidence

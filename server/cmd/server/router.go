@@ -2464,6 +2464,13 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 				})
 			})
 
+			r.Route("/api/template-upgrades", func(r chi.Router) {
+				r.Use(handler.RequireHumanActor)
+				r.Get("/", h.CheckTemplateUpgrades)
+				r.Get("/history", h.TemplateUpgradeHistory)
+				r.Post("/", h.ApplyTemplateUpgrades)
+			})
+
 			// Squads
 			r.Route("/api/squads", func(r chi.Router) {
 				r.Get("/", h.ListSquads)
