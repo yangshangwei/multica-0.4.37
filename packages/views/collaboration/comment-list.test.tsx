@@ -1,4 +1,5 @@
 import { withHumanDeliveryContract } from "@multica/core/collaboration/test-fixtures";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,6 +8,7 @@ import { ApiClient, setApiInstance } from "@multica/core/api";
 import { collaborationCommentsOptions, collaborationScope, parseCollaborationComment, parseCollaborationIssue, prepareCollaborationCommentChange, prepareCollaborationDiscussion, saveCollaborationDraft } from "@multica/core/collaboration";
 import { collaborationIssueFixture } from "@multica/core/collaboration/test-fixtures";
 import { renderWithI18n } from "../test/i18n";
+import { CollaborationCommentComposer } from "./comment-composer";
 import { CollaborationCommentList, CollaborationInformationReplies } from "./comment-list";
 
 const actor = "00000000-0000-4000-8000-000000000001";
@@ -387,6 +389,83 @@ const list = (comments: (typeof comment)[], props: Partial<React.ComponentProps<
   <QueryClientProvider client={client}><CollaborationCommentList scope={collaborationScope(actor)} issue={issue} comments={comments} onReply={vi.fn()} {...props} /></QueryClientProvider>;
 const foldButton = () => within(document.querySelector<HTMLElement>(`[data-thread-fold="${commentId}"]`)!).getByRole("button");
 
+const recentThreads = (count: number) => Array.from({ length: count }, (_, index) => {
+  const created = new Date(Date.parse(timestamp) + (index + 1) * 60_000).toISOString();
+  return { ...comment, id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}`,
+    created_at: created, updated_at: created, content: `Discussion ${index}`, reactions: [] };
+});
+
+it("shows five recently active threads with their replies, then ten more at a time", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  const roots = recentThreads(16);
+  const newest = { ...threadReply, created_at: "2026-10-20T00:00:00Z" };
+  renderWithI18n(list([comment, ...roots, newest]));
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  expect(row(commentId)).toBeVisible();
+  expect(row(replyId)).toBeVisible();
+  expect(screen.queryByText("Discussion 11")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Show 10 earlier threads" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(16);
+  await userEvent.click(screen.getByRole("button", { name: "Show 2 earlier threads" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(18);
+  expect(screen.queryByRole("button", { name: /earlier thread/ })).toBeNull();
+});
+
+it("shows exactly ten additional threads even with an older link and continues into server pages", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  const roots = recentThreads(30);
+  const load = vi.fn();
+  const view = (start: number) => list([comment, ...roots.slice(start)], { revealCommentId: commentId,
+    renderPagination: (showNext) => <button onClick={() => { showNext(); load(); }}>Load more</button> });
+  const mounted = renderWithI18n(view(13));
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  await userEvent.click(screen.getByRole("button", { name: "Show 10 earlier threads" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(16);
+  await userEvent.click(screen.getByRole("button", { name: "Show 2 earlier threads" }));
+  await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(load).toHaveBeenCalledTimes(1);
+  mounted.rerender(view(0));
+  expect(screen.getAllByRole("listitem")).toHaveLength(28);
+  expect(screen.getByRole("button", { name: "Show 3 earlier threads" })).toBeVisible();
+});
+
+it("reveals an older linked reply without discarding an open edit when new discussions arrive", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ issue_id: actor, attachments: [] })))));
+  const view = (count: number, target: string | null) => list([resolvedRoot, threadReply, ...recentThreads(count)], { revealCommentId: target });
+  const mounted = renderWithI18n(view(11, null));
+  expect(row(replyId)).toBeNull();
+  mounted.rerender(view(11, replyId));
+  expect(row(replyId)).toBeVisible();
+  await chooseMenuItem("Edit comment", replyId);
+  fireEvent.change(screen.getByLabelText("Edit comment text"), { target: { value: "Work in progress" } });
+  mounted.rerender(view(12, null));
+  expect(screen.getByLabelText("Edit comment text")).toHaveValue("Work in progress");
+});
+
+it("moves the same draft immediately below the selected reply target and back on cancel", async () => {
+  setApiInstance(new ApiClient("https://comments.example"));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn(async () => new Response(JSON.stringify({ protocol_version: 2, issue_id: actor, participants: [] })))));
+  function Discussion() {
+    const [target, setTarget] = useState<typeof comment | null>(null);
+    return list([comment, threadReply], { onReply: setTarget, replyToId: target?.id,
+      composer: <CollaborationCommentComposer scope={collaborationScope(actor)} issue={issue} replyTo={target} onCancelReply={() => setTarget(null)} /> });
+  }
+  renderWithI18n(<Discussion />);
+  const input = screen.getByLabelText("Add comment");
+  fireEvent.change(input, { target: { value: "Keep this draft" } });
+  await userEvent.click(within(row(commentId)).getByRole("button", { name: "Reply" }));
+  expect(row(commentId).nextElementSibling).toContainElement(input);
+  expect(input).toHaveFocus();
+  expect(screen.getByText("Add comment", { selector: "label" })).toHaveClass("sr-only");
+  await userEvent.click(within(row(replyId)).getByRole("button", { name: "Reply" }));
+  expect(row(replyId).nextElementSibling).toContainElement(input);
+  await userEvent.click(screen.getByRole("button", { name: "Cancel reply" }));
+  expect(screen.queryByText(/Replying to/)).toBeNull();
+  expect(screen.getByLabelText("Add comment")).toBe(input);
+  expect(input).toHaveValue("Keep this draft");
+});
+
 it.each([["en", "2h ago"], ["zh-Hans", "2 小时前"]] as const)("shows a recent comment's relative time in %s and keeps the full time on hover", (locale, text) => {
   setApiInstance(new ApiClient("https://comments.example"));
   const recent = new Date(Date.now() - 2 * 60 * 60 * 1000 - 5000).toISOString();
@@ -418,6 +497,8 @@ it("keeps one action row and prepares a result only from the explicit menu item"
   renderWithI18n(list([comment], { onPrepareResult }));
   const actions = within(row(commentId)).getAllByRole("group", { name: "Thread and reactions" });
   expect(actions).toHaveLength(1);
+  expect(row(commentId).firstElementChild).toContainElement(actions[0]!);
+  expect(actions[0]!.parentElement).toContainElement(within(row(commentId)).getByRole("button", { name: "Comment actions" }));
   expect(within(actions[0]!).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Reply", "Remove your 👍 reaction", "Choose a reaction", "Resolve thread"]);
   expect(within(row(commentId)).queryByRole("button", { name: "Use in result" })).toBeNull();
   expect(within(row(commentId)).queryByRole("button", { name: "Comment history" })).toBeNull();

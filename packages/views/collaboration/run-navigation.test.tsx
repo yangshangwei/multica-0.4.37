@@ -50,7 +50,7 @@ vi.mock("./activity", () => ({ CollaborationActivity: () => null }));
 vi.mock("./discussion-actions", () => ({ CollaborationIssueReactions: () => null }));
 vi.mock("./attachment-panel", () => ({ CollaborationAttachmentPanel: () => null, CollaborationCommentAttachments: () => null }));
 vi.mock("./field-summary", () => ({ CollaborationFieldSummary: () => null }));
-vi.mock("./comment-list", () => ({ CollaborationCommentList: () => null }));
+vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ composer }: { composer: ReactNode }) => composer }));
 vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: () => <textarea aria-label="Retained draft" defaultValue="" /> }));
 afterEach(() => { client.clear(); localStorage.clear(); vi.unstubAllGlobals(); });
 
@@ -97,7 +97,7 @@ it("restores distinct same-issue notification history offsets without remounting
       { id: issue.id, issue_id: issue.id, event_seq: "10", kind: "issue_edited", is_mention: false, source_kind: "body", source_id: null,
         issue_title: "First notification", can_open: true, created_at: settledAt, read_at: null, archived_at: null },
       { id: secondId, issue_id: issue.id, event_seq: "9", kind: "assigned", is_mention: false, source_kind: "issue", source_id: null,
-        issue_title: "Second notification", can_open: true, created_at: settledAt, read_at: null, archived_at: null },
+        issue_title: "Second notification", can_open: true, created_at: "2026-10-18T23:59:59Z", read_at: null, archived_at: null },
     ], unread_count: 2, next_cursor: null,
   } : { issue_id: issue.id, items: [], next_cursor: null })))));
   function content() {
@@ -113,7 +113,12 @@ it("restores distinct same-issue notification history offsets without remounting
   await act(async () => { view = renderWithI18n(content()); });
   await screen.findByRole("link", { name: "First notification" });
   const draft = await screen.findByRole("textbox", { name: "Retained draft" });
-  await userEvent.type(draft, "An unsent same-issue draft");
+  // Let the initial description anchor take focus before typing in the composer.
+  await waitFor(() => expect(document.getElementById("description")).toHaveFocus());
+  // jsdom has no geometry, so a pointer at (0, 0) hits the panel resize handle.
+  draft.focus();
+  await userEvent.keyboard("An unsent same-issue draft");
+  expect(draft).toHaveValue("An unsent same-issue draft");
   const list = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-notifications-list]")!;
   const detail = document.querySelector<HTMLElement>("[data-tab-scroll-root=account-detail]")!;
   list.scrollTop = 137;

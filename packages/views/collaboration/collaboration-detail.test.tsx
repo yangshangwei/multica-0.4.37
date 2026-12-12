@@ -61,10 +61,9 @@ vi.mock("./activity", () => ({ CollaborationActivity: () => null }));
 vi.mock("./discussion-actions", () => ({ CollaborationIssueReactions: () => null }));
 vi.mock("./attachment-panel", () => ({ CollaborationAttachmentPanel: () => <section data-testid="files-mount" /> }));
 vi.mock("./field-summary", () => ({ CollaborationFieldSummary: () => <section data-testid="fields-mount" /> }));
-// The detail owns these two sibling component identities; their behavior is
-// tested separately in comment-list and comment-composer suites.
-vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ comments, threads, allLoaded, revealCommentId, revealKey, restorePending }: { comments: { id: string }[]; threads: CollaborationCommentThread[]; allLoaded: boolean; revealCommentId: string | null; revealKey?: number | string; restorePending?: boolean }) =>
-  <ol data-testid="comment-list" data-threads={threads.map((thread) => thread.items.length).join(",")} data-all-loaded={String(allLoaded)} data-reveal={`${revealKey}:${revealCommentId}`} data-restore-pending={String(restorePending)}>{comments.map((comment) => <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1} />)}</ol> }));
+// Keep the list slots mounted. Their placement is covered by comment-list tests.
+vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ comments, threads, allLoaded, revealCommentId, revealKey, restorePending, composer, renderPagination }: { composer: ReactNode; renderPagination: (show: () => void) => ReactNode; comments: { id: string }[]; threads: CollaborationCommentThread[]; allLoaded: boolean; revealCommentId: string | null; revealKey?: number | string; restorePending?: boolean }) =>
+  <>{renderPagination(() => {})}<ol data-testid="comment-list" data-threads={threads.map((thread) => thread.items.length).join(",")} data-all-loaded={String(allLoaded)} data-reveal={`${revealKey}:${revealCommentId}`} data-restore-pending={String(restorePending)}>{comments.map((comment) => <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1} />)}</ol>{composer}</> }));
 vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Composer() {
   const [value, setValue] = useState("");
   return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;

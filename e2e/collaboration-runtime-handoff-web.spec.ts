@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { expect, test } from "@playwright/test";
 import type { CollaborationMemory } from "@multica/core/collaboration";
+import { revealLoadedCollaborationThreads } from "./fixtures/collaboration-disclosures";
 import { assertHumanHistory, readCommentPage, recoverLongComment, removeHistoryRecipient, seedRetainedHistory,
   type RetainedRunHandoff } from "./fixtures/collaboration-runtime-handoff";
 
@@ -64,8 +65,11 @@ test("Web human discussion preserves pagination, full text and historical source
   expect(first.items[0]).toMatchObject({ id: fixture.longCommentId, content: "", content_state: "omitted", trust: "data_only" });
   const { comments } = await recoverLongComment(page, fixture);
   await comments.getByRole("button", { name: "Load more", exact: true }).click();
+  await expect(comments.getByRole("button", { name: "Show 10 earlier threads", exact: true })).toBeVisible();
+  await revealLoadedCollaborationThreads(comments, 51);
   await expect(comments.getByText("Loaded 51 of 55 comments", { exact: true })).toBeVisible();
   await comments.getByRole("button", { name: "Load more", exact: true }).click();
+  await revealLoadedCollaborationThreads(comments, 55);
   await expect(comments.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   await expect(comments.getByText(/^Loaded \d+ of \d+ comments$/)).toHaveCount(0);
   await expect(comments.locator("[data-comment-total]")).toHaveText("55");

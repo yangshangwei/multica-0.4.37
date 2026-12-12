@@ -10,7 +10,7 @@ import { CollaborationActivitySchema, CollaborationCommentReceiptSchema, Collabo
   type CollaborationComment, type CollaborationComments, type CollaborationIssue } from "@multica/core/collaboration";
 import { seedOfflineHandoff, selectHandoffRecipient, type HandoffActor, type OfflineHandoffFixture } from "./collaboration-offline-handoff";
 import { deepLink, nativeScreenshot, openDesktop, type NativeHarness } from "./collaboration-native";
-import { revealCollaborationDisclosure } from "./collaboration-disclosures";
+import { revealCollaborationDisclosure, revealLoadedCollaborationThreads } from "./collaboration-disclosures";
 import { revealCollaborationEditingAction } from "./collaboration-editing";
 
 export type RecoveryPlatform = "Web" | "Desktop";
@@ -894,7 +894,8 @@ export async function disconnectObserver(session: RecoverySession, socket: Socke
 
 async function walkCommentPages(session: RecoverySession, expected: CollaborationComment[], after: string, evidence: RecoveryEvidence, phase: string) {
   const total = expected.length;
-  await expect(session.page.locator("#discussion [data-comment-total]")).toHaveText(String(total));
+  const discussion = session.page.locator("#discussion");
+  await expect(discussion.locator("[data-comment-total]")).toHaveText(String(total));
   const head = () => [...session.pages].reverse().find((item) => item.at >= after && item.cursor === null && item.page.total === total);
   await expect.poll(() => head() !== undefined, { message: "The current application must read the full batch's first authorized page" }).toBe(true);
   const chain: CommentPageFact[] = [head()!], cursors = new Set<string>();
@@ -902,7 +903,8 @@ async function walkCommentPages(session: RecoverySession, expected: Collaboratio
     const previous = chain.at(-1)!, cursor = previous.page.next_cursor!;
     expect(cursors.has(cursor)).toBe(false); cursors.add(cursor);
     const find = () => session.pages.find((item) => item.at >= previous.at && item.cursor === cursor && item.page.total === total);
-    const more = session.page.locator("#discussion").getByRole("button", { name: "Load more", exact: true });
+    await revealLoadedCollaborationThreads(discussion, chain.reduce((count, entry) => count + entry.page.items.length, 0));
+    const more = discussion.getByRole("button", { name: "Load more", exact: true });
     if (!find() && await more.isVisible()) { await expect(more).toBeEnabled(); await more.click(); }
     await expect.poll(() => find() !== undefined, { message: "Every actual Load more/refetch cursor must return its authorized page" }).toBe(true);
     chain.push(find()!);
@@ -923,7 +925,8 @@ async function walkCommentPages(session: RecoverySession, expected: Collaboratio
   // complete pass is compared in canonical tuple order, never concatenation order.
   expect([...rows].sort(comparePersistedCommentTuple).map(commentFacts)).toEqual([...expected].sort(comparePersistedCommentTuple).map(commentFacts));
   const grouped = deriveCollaborationCommentThreads([...expected].sort(compareUICommentTuple)).flatMap((thread) => thread.items.map((item) => item.comment.id));
-  const dom = session.page.locator('#discussion li[id^="comment-"]');
+  await revealLoadedCollaborationThreads(discussion, total);
+  const dom = discussion.locator('li[id^="comment-"]');
   await expect(dom).toHaveCount(total);
   expect(await dom.evaluateAll((elements) => elements.map((element) => element.id.slice("comment-".length)))).toEqual(grouped);
   for (const row of expected) {
@@ -931,7 +934,7 @@ async function walkCommentPages(session: RecoverySession, expected: Collaboratio
     if (row.deleted_at) await expect(element.getByText("Comment deleted", { exact: true })).toBeVisible();
     else await expect(element.getByText(row.content, { exact: true })).toBeVisible();
   }
-  await expect(session.page.locator("#discussion").getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
+  await expect(discussion.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   expect(session.read_errors).toEqual([]);
   evidence.checkpoint(`${phase}_complete_quiescent_pass`, { chain, all_unique_persisted_ids: rows.map((row) => row.id),
     canonical_tuple_order: [...rows].sort(comparePersistedCommentTuple).map((row) => row.id), DOM_thread_order: grouped,

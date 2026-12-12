@@ -18,6 +18,7 @@ import { CollaborationQueryState } from "./query-state";
 import { CollaborationWorkflow } from "./workflow";
 import { CollaborationCommentComposer } from "./comment-composer";
 import { CollaborationCommentList } from "./comment-list";
+import { recoverFocus } from "./focus";
 import { CollaborationIssueReactions } from "./discussion-actions";
 import { CollaborationDetailAuxiliary, type CollaborationDetailAuxiliaryHandle } from "./detail-auxiliary";
 import { CollaborationDeliveryPanel } from "./delivery-panel";
@@ -41,7 +42,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const issueId = destination.issueId!;
   const identity = JSON.stringify([scope.server, scope.apiScope, scope.userId, issueId]);
   const discussionIntent = `${identity}:${navigation.navigationKey ?? 0}`;
-  const [discussionFilter, setDiscussionFilter] = useState({ intent: discussionIntent, value: "all" });
+  const [discussionFilter, setDiscussionFilter] = useState<{ intent: string; value: string; pendingId?: string }>({ intent: discussionIntent, value: "all" });
   const visibleDiscussion = discussionFilter.intent === discussionIntent ? discussionFilter.value : "all";
   const query = useCollaborationIssue(scope, issueId);
   const comments = useInfiniteQuery({ ...collaborationCommentsOptions(client, scope, issueId), enabled: query.data?.capabilities.read === true });
@@ -168,15 +169,20 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const total = pages?.[0]?.total;
   // Without every page, an older comment may still carry a thread's resolution.
   const allLoaded = comments.isSuccess && comments.hasNextPage !== true;
+  const reply = replyTo?.identity === identity ? replyTo.comment : null;
+  function finishReply() {
+    setReplyTo(null);
+    if (reply) recoverFocus(() => root.current?.querySelector<HTMLElement>(`[id="comment-${reply.id}"]`));
+  }
   const firstPending = pendingThreads[0]?.items[0]?.comment.id;
   function focusFirstPending() {
-    setDiscussionFilter({ intent: discussionIntent, value: "all" });
-    const element = firstPending ? root.current?.querySelector<HTMLElement>(`[id="comment-${firstPending}"]`) : null;
-    if (!element) return;
-    const thread = element.closest<HTMLElement>("[data-information-thread]");
-    thread?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    setDiscussionFilter({ intent: discussionIntent, value: "all", pendingId: firstPending });
+    // Open an existing information card now. Older ordinary threads mount on the next render.
+    const findTarget = () => root.current?.querySelector<HTMLElement>(`[id="comment-${firstPending}"]`);
+    findTarget()?.closest<HTMLElement>("[data-information-thread]")?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
     requestAnimationFrame(() => {
-      if (!element.isConnected) return;
+      const element = findTarget();
+      if (!element) return;
       const container = element.closest<HTMLElement>('[data-tab-scroll-root="account-detail"]');
       if (container) container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
       else element.scrollIntoView?.({ block: "start" });
@@ -304,13 +310,14 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
       {comments.isSuccess && ordinaryRows.length === 0 && <p className="text-body text-muted-foreground">{t(($) => $.detail.noComments)}</p>}
       {comments.isSuccess && total === undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.coverageUnknown)}</p>}
       <CollaborationCommentList key={`comments:${identity}`} scope={scope} issue={issue} comments={ordinaryRows} threads={threads} allLoaded={allLoaded} restorePending={false}
-        revealCommentId={restoringPosition || returning ? null : destination.commentId} revealKey={navigation.navigationKey} onReply={(comment) => setReplyTo({ identity, comment })}
-        onPrepareResult={canPrepareResult ? (comment) => setResultComment({ identity, comment }) : undefined} />
-      {comments.hasNextPage && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant="outline" className="pointer-coarse:min-h-11" disabled={comments.isFetchingNextPage} onClick={() => void comments.fetchNextPage()}>{t(($) => $.page.more)}</Button>
-        {total !== undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.loaded, { loaded: new Set((pages ?? []).flatMap((page) => page.items.map((item) => item.id))).size, total })}</p>}
-      </div>}
-      <div data-general-composer><CollaborationCommentComposer key={`composer:${identity}`} scope={scope} issue={issue} replyTo={replyTo?.identity === identity ? replyTo.comment : null} onCancelReply={() => setReplyTo(null)} onSent={() => setReplyTo(null)} /></div>
+        revealCommentId={(discussionFilter.intent === discussionIntent ? discussionFilter.pendingId : undefined) ?? (restoringPosition || returning ? null : destination.commentId)}
+        revealKey={navigation.navigationKey} onReply={(comment) => setReplyTo({ identity, comment })}
+        replyToId={reply?.id} composer={<CollaborationCommentComposer scope={scope} issue={issue} replyTo={reply} onCancelReply={finishReply} onSent={finishReply} />}
+        onPrepareResult={canPrepareResult ? (comment) => setResultComment({ identity, comment }) : undefined}
+        renderPagination={(showNextBatch) => comments.hasNextPage && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="outline" className="pointer-coarse:min-h-11" disabled={comments.isFetchingNextPage} onClick={() => { showNextBatch(); void comments.fetchNextPage(); }}>{t(($) => $.page.more)}</Button>
+          {total !== undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.loaded, { loaded: new Set((pages ?? []).flatMap((page) => page.items.map((item) => item.id))).size, total })}</p>}
+        </div>} />
     </div></div></section>
     </div>
     </>} />;

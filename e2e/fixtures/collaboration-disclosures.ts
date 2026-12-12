@@ -34,3 +34,19 @@ export async function revealCollaborationMentions(form: Locator) {
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(form.getByRole("group", { name: "Issue participants", exact: true })).toBeVisible();
 }
+
+// These journeys use unresolved ordinary discussions. Reveal the client-side
+// batches before requesting a server cursor, including after an automatic refetch.
+export async function revealLoadedCollaborationThreads(discussion: Locator, loadedComments: number) {
+  const rows = discussion.locator('li[id^="comment-"]:visible');
+  const earlier = discussion.getByRole("button", { name: /^Show \d+ earlier threads?$/ });
+  const last = rows.nth(loadedComments - 1);
+  await expect(earlier.or(last).first()).toBeVisible();
+  for (let batch = 0; batch < Math.ceil(loadedComments / 10); batch++) {
+    const shown = await rows.count();
+    if (shown >= loadedComments) return;
+    await earlier.click();
+    await expect(rows.nth(shown)).toBeVisible();
+  }
+  await expect(last).toBeVisible();
+}

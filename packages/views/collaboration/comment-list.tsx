@@ -31,11 +31,17 @@ type Editor = { action: "edit" | "delete"; revision: string; content: string; at
 type Placement = { depth: number; pending: boolean; start: boolean; hidden: boolean; compact?: boolean; parentLoaded: boolean; resolveHost: boolean };
 const standalone: Placement = { depth: 0, pending: false, start: true, hidden: false, parentLoaded: false, resolveHost: true };
 const indent = ["pl-3", "pl-8", "pl-12", "pl-16"];
-const rowClass = (placement: Placement) => `min-w-0 ${placement.compact ? "border-l" : "border-l-2"} ${placement.pending ? "border-muted-foreground" : "border-border"} ${indent[Math.min(placement.depth, 3)]} ${placement.start ? "mt-6 first:mt-0" : ""}`;
+const rowClass = (placement: Placement) => `min-w-0 ${placement.compact ? "border-l" : "border-l-2"} ${placement.pending ? "border-muted-foreground" : "border-border"} ${indent[Math.min(placement.depth, 3)]} ${placement.start ? "mt-3 first:mt-0" : ""}`;
 const week = 7 * 24 * 60 * 60 * 1000;
 
-export function CollaborationCommentList({ scope, issue, comments, threads: suppliedThreads, allLoaded = false, restorePending = true, revealCommentId = null, revealKey, onReply, onPrepareResult }: Omit<CommentProps, "comment"> & {
+const initialThreadCount = 5;
+const threadBatchSize = 10;
+
+export function CollaborationCommentList({ scope, issue, comments, composer, replyToId, renderPagination, threads: suppliedThreads, allLoaded = false, restorePending = true, revealCommentId = null, revealKey, onReply, onPrepareResult }: Omit<CommentProps, "comment"> & {
   comments: CollaborationComment[];
+  composer?: ReactNode;
+  replyToId?: string;
+  renderPagination?: (showNextBatch: () => void) => ReactNode;
   /** Threads derived from `comments` by the owner that also needs them; derived here when omitted. */
   threads?: CollaborationCommentThread[];
   /** True only when every comment page is loaded; thread sizes are stated only then. */
@@ -72,8 +78,24 @@ export function CollaborationCommentList({ scope, issue, comments, threads: supp
     if (open === fold.open) open = new Map(open);
     open.set(id, value);
   };
-  const needsAttention = (thread: CollaborationCommentThread) => thread.items.some((item) => draftIds.includes(item.comment.id));
-  for (const thread of derived) {
+  const needsAttention = (thread: CollaborationCommentThread) => thread.items.some(({ comment }) => draftIds.includes(comment.id) || comment.id === replyToId);
+  // Select by latest activity, but keep the original chronological thread order.
+  // Previously displayed rows stay mounted across polling and parent regrouping.
+  const [limit, setLimit] = useState(initialThreadCount);
+  const byActivity = useMemo(() => derived.map(thread => ({
+    thread, latest: thread.items.reduce((latest, { comment }) => Math.max(latest, Date.parse(comment.created_at)), 0),
+  })).reverse().sort((a, b) => b.latest - a.latest), [derived]);
+  const visibleIds = new Set(derived.filter(thread => needsAttention(thread) ||
+    thread.items.some(({ comment }) => fold.threadOf.has(comment.id) || comment.id === revealCommentId ||
+      restoredIds.includes(comment.id))).map(thread => thread.id));
+  for (const [index, { thread }] of byActivity.entries()) {
+    if (index >= initialThreadCount && visibleIds.size >= limit) break;
+    visibleIds.add(thread.id);
+  }
+  const visible = derived.filter(thread => visibleIds.has(thread.id));
+  const earlier = derived.length - visible.length;
+  const showNextBatch = () => setLimit(visible.length + threadBatchSize);
+  for (const thread of visible) {
     let shownOpen = false;
     for (const { comment } of thread.items) {
       const previous = threadOf.get(comment.id);
@@ -97,9 +119,11 @@ export function CollaborationCommentList({ scope, issue, comments, threads: supp
   const current = { open, threadOf, revealed };
   const loaded = new Set(comments.map((comment) => comment.id));
   const card = { scope, issue, onReply, onPrepareResult };
-  return <ol className="min-w-0">
-    {/* One keyed array: a restored row that later joins a loaded thread must keep its identity. */}
-    {[...additionalIds.map((id) => <CommentItem key={id} {...card} commentId={id} placement={standalone} />), ...derived.flatMap((thread) => {
+  // Keep the composer and the comments in a single keyed array. Moving a reply
+  // must preserve its draft, uploads and mutation state.
+  const rows = [
+    ...additionalIds.map((id) => <CommentItem key={id} {...card} commentId={id} placement={standalone} />),
+    ...visible.flatMap((thread) => {
       const resolved = thread.resolvedBy !== null;
       const expanded = current.open.get(thread.id) !== false;
       const bar = resolved ? [<li key={`thread:${thread.id}`} data-thread-fold={thread.id} className={rowClass({ ...standalone, start: true })}>
@@ -116,8 +140,19 @@ export function CollaborationCommentList({ scope, issue, comments, threads: supp
         placement={{ depth, pending: thread.pending, start: index === 0 && !resolved, hidden: !expanded,
           parentLoaded: comment.parent_id !== null && loaded.has(comment.parent_id),
           resolveHost: thread.resolveTarget?.id === comment.id || comment.resolved_at !== null }} />)];
-    })]}
-  </ol>;
+    }),
+  ];
+  if (composer) {
+    const index = rows.findIndex(row => row.key === replyToId);
+    rows.splice(index < 0 ? rows.length : index + 1, 0,
+      <li key="composer" role="presentation" data-general-composer className={index < 0 ? "mt-4" : "mb-3 mt-2 pl-3 sm:pl-8"}>{composer}</li>);
+  }
+  return <>
+    {earlier > 0 ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground pointer-coarse:min-h-11" onClick={showNextBatch}>
+      {t(($) => $.detail.earlierThreads, { count: Math.min(earlier, threadBatchSize) })}
+    </Button> : renderPagination?.(showNextBatch)}
+    <ol className="min-w-0">{rows}</ol>
+  </>;
 }
 
 /** Information replies share comment controls but keep one chronological conversation. */
@@ -253,9 +288,9 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
         </DropdownMenuLabel></DropdownMenuGroup></>}
     </DropdownMenuContent>
   </DropdownMenu>;
-  return <li ref={item} id={`comment-${comment.id}`} tabIndex={-1} hidden={placement.hidden} data-depth={placement.depth} className={`${rowClass(placement)} space-y-2 rounded-r-md ${deleted || placement.compact ? "py-1.5" : "py-3"} outline-none focus-visible:ring-2 focus-visible:ring-ring target:bg-accent`}>
-    <div className="flex min-w-0 items-start gap-2">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+  return <li ref={item} id={`comment-${comment.id}`} tabIndex={-1} hidden={placement.hidden} data-depth={placement.depth} className={`${rowClass(placement)} space-y-1 rounded-r-md py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring target:bg-accent`}>
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-muted-foreground">
         <Avatar className={deleted ? "size-5" : "size-6"}><AvatarImage src={comment.author?.avatar_url || undefined} alt="" /><AvatarFallback>{author.name.slice(0, 1)}</AvatarFallback></Avatar>
         <span className={`min-w-0 font-medium [overflow-wrap:anywhere] ${deleted ? "" : "text-foreground"}`}>{author.name}</span>
         {author.agentLabel && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5">{author.agentLabel}</span>}
@@ -270,7 +305,14 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
           {resolveVisible && <CollaborationResolveButton discussion={discussion} comment={comment} />}
         </span>}
       </div>
-      {menu}
+      <div className="ml-auto flex min-w-0 items-center gap-1 pointer-coarse:gap-0">
+        {!deleted && <div role="group" aria-label={t(($) => $.commentActions.discussion)} className="flex min-w-0 flex-wrap items-center justify-end gap-1 pointer-coarse:gap-0">
+          {canReply && <Button type="button" variant="ghost" size="sm" className="font-normal text-muted-foreground pointer-coarse:min-h-11" disabled={replyDisabled} onClick={() => onReply(comment)}>{t(($) => $.commentActions.reply)}</Button>}
+          <CollaborationReactionButtons discussion={discussion} comment={comment} />
+          {resolveVisible && <span className="min-w-0"><CollaborationResolveButton discussion={discussion} comment={comment} /></span>}
+        </div>}
+        {menu}
+      </div>
     </div>
     {comment.parent_id && !placement.parentLoaded && <AppLink href={accountPath({ view: "participating", issueId: issue.id, commentId: comment.parent_id })} className="inline-block py-1 text-caption text-muted-foreground underline underline-offset-2 pointer-coarse:min-h-11">{t(($) => $.commentActions.parent)}</AppLink>}
     {comment.deleted_at !== null ? null : omitted
@@ -284,11 +326,6 @@ function CommentCard({ scope, issue, comment, placement, onReply, onPrepareResul
         </CollaborationCommentSelectionSource>
       )}
     {comment.deleted_at === null && !omitted && <CollaborationCommentAttachments scope={scope} issueId={issue.id} attachmentIds={comment.attachment_ids} />}
-    {!deleted && <div role="group" aria-label={t(($) => $.commentActions.discussion)} className="flex min-w-0 flex-wrap items-center gap-1">
-      {canReply && <Button type="button" variant="ghost" size="sm" className="font-normal text-muted-foreground pointer-coarse:min-h-11" disabled={replyDisabled} onClick={() => onReply(comment)}>{t(($) => $.commentActions.reply)}</Button>}
-      <CollaborationReactionButtons discussion={discussion} comment={comment} />
-      {resolveVisible && <span className="ml-auto min-w-0"><CollaborationResolveButton discussion={discussion} comment={comment} /></span>}
-    </div>}
     {editor && <form ref={editorForm} tabIndex={-1} aria-label={editor.action === "edit" ? t(($) => $.commentActions.edit) : t(($) => $.commentActions.delete)} className="space-y-3 rounded-md border border-border p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       {editor.action === "edit" ? <>
         <label htmlFor={fieldId} className="block text-body font-medium">{t(($) => $.commentActions.editText)}</label>

@@ -367,6 +367,7 @@
     "pendingThreads_other": "{{count}} 个未解决讨论",
     "pendingThreadsLoaded_other": "已加载评论中有 {{count}} 个未解决讨论",
     "threadComments_other": "{{count}} 条评论",
+    "earlierThreads_other": "展开更早的 {{count}} 组讨论",
     "expandThread": "展开讨论",
     "collapseThread": "收起讨论",
     "sourceStatus": "来源工作空间状态"

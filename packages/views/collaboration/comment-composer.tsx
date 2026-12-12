@@ -44,7 +44,7 @@ export function CollaborationCommentComposer({ scope, issue, replyTo = null, inf
     if (selectedParentId && selectedParent.current !== selectedParentId) delivery.update({ parentCommentId: selectedParentId });
     selectedParent.current = selectedParentId;
   }, [selectedParentId, delivery]);
-  useEffect(() => { if (selectedParentId || autoFocus) { textarea.current?.focus(); textarea.current?.scrollIntoView?.({ block: "nearest" }); } }, [selectedParentId, autoFocus]);
+  useEffect(() => { if (selectedParentId || autoFocus) { textarea.current?.focus({ preventScroll: true }); textarea.current?.scrollIntoView?.({ block: "nearest" }); } }, [selectedParentId, autoFocus]);
   const content = delivery.form.content;
   const [uploading, setUploading] = useState(false);
   const [mentionsOpen, setMentionsOpen] = useState(false);
@@ -133,8 +133,9 @@ export function CollaborationCommentComposer({ scope, issue, replyTo = null, inf
     finally { submitting.current = false; }
   }
   if (issue.capabilities.comment !== true || issue.human_delivery_version !== 1) return null;
-  return <form aria-label={t(($) => $.detail.comments)} className="min-w-0 space-y-4" onSubmit={(event) => { event.preventDefault(); void publish(); }}>
-    <label htmlFor={fieldId} className="block text-body font-medium">{informationRequestId ? t(($) => $.information.threads.replyLabel) : t(($) => $.composer.label)}</label>
+  const inlineReply = selectedParentId !== null && !informationRequestId;
+  return <form aria-label={t(($) => $.detail.comments)} className={inlineReply ? "min-w-0 space-y-2" : "min-w-0 space-y-4"} onSubmit={(event) => { event.preventDefault(); void publish(); }}>
+    <label htmlFor={fieldId} className={inlineReply ? "sr-only" : "block text-body font-medium"}>{informationRequestId ? t(($) => $.information.threads.replyLabel) : t(($) => $.composer.label)}</label>
     {informationRequestId && <p id={`${fieldId}-information-hint`} className="text-caption text-muted-foreground">{t(($) => $.information.threads.replyHint)}</p>}
     {parentId && <div className="flex min-w-0 flex-wrap items-center gap-3 text-caption text-muted-foreground"><span className="min-w-0 [overflow-wrap:anywhere]">{t(($) => $.commentActions.replyingTo, { name: parentAuthor.name })}</span>
       {parentAuthor.agentLabel && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5">{parentAuthor.agentLabel}</span>}
@@ -162,7 +163,7 @@ export function CollaborationCommentComposer({ scope, issue, replyTo = null, inf
           event.preventDefault();
           chooseMention(mentionOptions[activeIndex]);
         }
-      }} className="min-h-28" />
+      }} className={inlineReply ? "min-h-20" : "min-h-28"} />
     <div id={`${fieldId}-mentions`} hidden={!suggestionsOpen} className={activeMention ? "mt-2 max-h-60 w-full overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground" : "mt-3 space-y-3"}>
       {mentions.isPending && <p role="status" className="text-caption text-muted-foreground">{t(($) => $.page.loading)}</p>}
       {mentions.data && <div id={`${fieldId}-mention-options`} role={activeMention ? "listbox" : "group"} aria-label={t(($) => $.composer.mentions)} className={activeMention ? "flex min-w-0 flex-col" : "flex min-w-0 flex-wrap gap-2"}>

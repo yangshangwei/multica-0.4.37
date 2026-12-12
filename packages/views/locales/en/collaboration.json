@@ -373,6 +373,8 @@
     "pendingThreadsLoaded_other": "{{count}} unresolved threads in loaded comments",
     "threadComments_one": "{{count}} comment",
     "threadComments_other": "{{count}} comments",
+    "earlierThreads_one": "Show {{count}} earlier thread",
+    "earlierThreads_other": "Show {{count}} earlier threads",
     "expandThread": "Show thread",
     "collapseThread": "Hide thread",
     "sourceStatus": "Source workspace status"
