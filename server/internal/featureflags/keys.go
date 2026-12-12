@@ -3,10 +3,14 @@ package featureflags
 import (
 	"context"
 
+	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/multica-ai/multica/server/pkg/featureflag"
 )
 
 const (
+	// FeatureDeliveryReviewProject is a server-only variant. Only an exact
+	// project UUID opts into the pilot; boolean rollout values never match.
+	FeatureDeliveryReviewProject = "feature_delivery_review_project"
 	// ProjectsP1 gates new progress writes and discovery, never description CAS or retained history reads.
 	ProjectsP1 = "projects_p1"
 	// BillingWorkspaceSubscriptions gates the workspace-scoped entitlement,
@@ -46,6 +50,20 @@ var frontendPublicFlags = []string{
 	BillingWorkspaceSubscriptions,
 	ComposioMCPApps,
 	PluginsV1,
+}
+
+// FeatureDeliveryReviewProjectID resolves the same explicit pilot project
+// for daemon callbacks, background recovery and issue activity listeners.
+func FeatureDeliveryReviewProjectID(ctx context.Context, flags *featureflag.Service) string {
+	raw := flags.Variant(ctx, FeatureDeliveryReviewProject, "")
+	if raw == "" {
+		return ""
+	}
+	id, err := util.ParseUUID(raw)
+	if err != nil || id.Bytes == [16]byte{} || util.UUIDToString(id) != raw {
+		return ""
+	}
+	return raw
 }
 
 func BillingWorkspaceSubscriptionsEnabled(ctx context.Context, flags *featureflag.Service) bool {

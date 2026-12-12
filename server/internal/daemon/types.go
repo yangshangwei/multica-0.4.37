@@ -392,6 +392,8 @@ type TaskResult struct {
 	EnvType           string                       `json:"env_type,omitempty"`
 	SessionID         string                       `json:"session_id,omitempty"` // Claude session ID for future resumption
 	WorkDir           string                       `json:"work_dir,omitempty"`   // working directory used during execution
+	// Only successful worktree deliveries with changed file content carry this identity.
+	LocalWorktreeCandidate *protocol.LocalWorktreeCandidate `json:"local_worktree_candidate,omitempty"`
 	// DurableWorkDir replaces WorkDir only after a disposable local worktree
 	// was finalized and its removal was confirmed. Empty keeps WorkDir authoritative.
 	DurableWorkDir string `json:"durable_work_dir,omitempty"`

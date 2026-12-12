@@ -32,7 +32,7 @@ func securityRemediationNotificationRouter(t *testing.T) (http.HandlerFunc, *db.
 	// Subscriber listeners register before notification listeners: the
 	// notification listener reads the subscriber table to pick recipients.
 	registerSubscriberListeners(bus, testPool)
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 	registerNotificationListeners(bus, queries, testPool)
 	router, _ := NewRouterWithOptions(testPool, hub, bus, analytics.NoopClient{}, nil, RouterOptions{})
 	return router.ServeHTTP, queries

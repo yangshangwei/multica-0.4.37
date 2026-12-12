@@ -533,10 +533,17 @@ func (c *Client) ReportTaskMessages(ctx context.Context, taskID string, messages
 }
 
 func (c *Client) CompleteTask(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, fence ...*protocol.TaskKnowledgeFence) error {
+	return c.completeTaskWithCandidate(ctx, taskID, output, branchName, sessionID, workDir, sessionRolloutMissing, retiredSessionID, durableWorkDir, nil, fence...)
+}
+
+func (c *Client) completeTaskWithCandidate(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, candidate *protocol.LocalWorktreeCandidate, fence ...*protocol.TaskKnowledgeFence) error {
 	body := map[string]any{"output": output}
 	addKnowledgeFence(body, fence)
 	if branchName != "" {
 		body["branch_name"] = branchName
+		if candidate != nil {
+			body["local_worktree_candidate"] = candidate
+		}
 	}
 	if sessionID != "" {
 		body["session_id"] = sessionID

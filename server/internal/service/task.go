@@ -4444,6 +4444,8 @@ func startsWithAbsolutePath(s string) bool {
 // durableWorkDir is terminal delivery metadata, not a resume pointer: it is
 // populated only after the daemon confirms a disposable worktree is gone.
 func (s *TaskService) CompleteTask(ctx context.Context, taskID pgtype.UUID, result []byte, sessionID, workDir, branchName string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, knowledgeFences ...*protocol.TaskKnowledgeFence) (*db.AgentTaskQueue, error) {
+	var terminalUpdateMissed bool
+	var reviewReturn *delegatedFailureRecoveryTarget
 	var task db.AgentTaskQueue
 	// chatAssistantMsg is the single assistant outcome row written for a chat
 	// task inside the completion transaction below. It is broadcast (chat:done)
@@ -4476,6 +4478,9 @@ func (s *TaskService) CompleteTask(ctx context.Context, taskID pgtype.UUID, resu
 			RetiredSessionID:      pgtype.Text{String: retiredSessionID, Valid: retiredSessionID != ""},
 		})
 		if err != nil {
+			// A later missing row (for example, a failed return signal insert)
+			// rolls back the status change and must be retried by the daemon.
+			terminalUpdateMissed = errors.Is(err, pgx.ErrNoRows)
 			return err
 		}
 		task = t
@@ -4528,14 +4533,15 @@ func (s *TaskService) CompleteTask(ctx context.Context, taskID pgtype.UUID, resu
 			}
 			chatAssistantMsg = msg
 		}
-		return nil
+		reviewReturn, err = s.stageFeatureReviewReturn(ctx, qtx, t)
+		return err
 	}); err != nil {
 		// When parallel agents race, a task may already be completed,
 		// cancelled, or failed by the time this call runs. The UPDATE
 		// … WHERE status = 'running' returns no rows in that case.
 		// Treat it as an idempotent success — same pattern as CancelTask.
 		if existing, lookupErr := s.Queries.GetAgentTask(ctx, taskID); lookupErr == nil {
-			if errors.Is(err, pgx.ErrNoRows) {
+			if terminalUpdateMissed {
 				slog.Info("complete task: already finalized",
 					"task_id", util.UUIDToString(taskID),
 					"current_status", existing.Status,
@@ -4658,8 +4664,13 @@ func (s *TaskService) CompleteTask(ctx context.Context, taskID pgtype.UUID, resu
 	s.broadcastTaskEvent(ctx, protocol.EventTaskCompleted, task)
 
 	// Restricted review comments remain inert. A terminal platform signal may
-	// return a proven security delegation to its original coordinator.
-	if err := s.returnSecurityReviewerCompletion(ctx, task); err != nil {
+	// return a proven delegation to its original coordinator.
+	if reviewReturn != nil {
+		s.publishDelegatedRecoverySignal(reviewReturn)
+		if _, err := s.dispatchDelegatedFailureRecovery(ctx, reviewReturn, pgtype.UUID{}); err != nil {
+			return nil, fmt.Errorf("dispatch feature review completion: %w", err)
+		}
+	} else if err := s.returnSecurityReviewerCompletion(ctx, task); err != nil {
 		return nil, fmt.Errorf("return delegated reviewer completion: %w", err)
 	}
 
@@ -4963,6 +4974,8 @@ func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, 
 	}
 
 	var task db.AgentTaskQueue
+	var terminalUpdateMissed bool
+	var reviewReturn *delegatedFailureRecoveryTarget
 	var retried *db.AgentTaskQueue
 	if err := s.runInTx(ctx, func(qtx *db.Queries) error {
 		if err := lockChatSessionForTaskWrite(ctx, qtx, taskID); err != nil {
@@ -5017,6 +5030,9 @@ func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, 
 			RetiredSessionID:      pgtype.Text{String: retiredSessionID, Valid: retiredSessionID != ""},
 		})
 		if err != nil {
+			// A later missing row (for example, a failed return signal insert)
+			// rolls back the status change and must be retried by the daemon.
+			terminalUpdateMissed = errors.Is(err, pgx.ErrNoRows)
 			return err
 		}
 		task = t
@@ -5193,10 +5209,14 @@ func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, 
 				return fmt.Errorf("write chat failure outcome: %w", err)
 			}
 		}
+		if retried == nil {
+			reviewReturn, err = s.stageFeatureReviewReturn(ctx, qtx, t)
+			return err
+		}
 		return nil
 	}); err != nil {
 		if existing, lookupErr := s.Queries.GetAgentTask(ctx, taskID); lookupErr == nil {
-			if errors.Is(err, pgx.ErrNoRows) {
+			if terminalUpdateMissed {
 				slog.Info("fail task: already finalized",
 					"task_id", util.UUIDToString(taskID),
 					"current_status", existing.Status,
@@ -5260,6 +5280,9 @@ func (s *TaskService) failTask(ctx context.Context, taskID pgtype.UUID, errMsg, 
 	// that task's agent; recoverDelegatedTaskFailure coalesces it with an
 	// existing coordinator run and deduplicates by the failed task id.
 	if retried == nil {
+		if reviewReturn != nil {
+			s.publishDelegatedRecoverySignal(reviewReturn)
+		}
 		_, recoveryErr := s.recoverDelegatedTaskFailure(ctx, task)
 		if recoveryErr != nil {
 			slog.Warn("delegated task failure recovery failed",
@@ -6197,28 +6220,14 @@ func (s *TaskService) ensureDelegatedFailureRecoveryComment(ctx context.Context,
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("find recovery comment: %w", err)
 		}
-		content := delegatedFailureRecoveryContent(target.failed, target.source)
-		if target.securityReturn {
-			content, err = s.securityReviewerReturnContent(ctx, qtx, target.failed, target.source)
-			if err != nil {
-				return err
-			}
+		if failed.Status == "completed" && target.isFeatureReview() {
+			// Only the original terminal transaction may opt a completion in.
+			target = nil
+			return nil
 		}
-		createdComment, err := qtx.CreateComment(ctx, db.CreateCommentParams{
-			ID:           dbid.NewV7(),
-			IssueID:      target.issue.ID,
-			WorkspaceID:  target.issue.WorkspaceID,
-			AuthorType:   "system",
-			AuthorID:     pgtype.UUID{Valid: true},
-			Content:      content,
-			Type:         delegatedFailureRecoveryCommentType,
-			ParentID:     target.source.TriggerCommentID,
-			SourceTaskID: failed.ID,
-		})
-		if err != nil {
-			return fmt.Errorf("create recovery comment: %w", err)
+		if err := s.createDelegatedRecoverySignal(ctx, qtx, target); err != nil {
+			return err
 		}
-		target.comment = createdComment.Comment()
 		created = true
 		return nil
 	}); err != nil {
@@ -6227,7 +6236,43 @@ func (s *TaskService) ensureDelegatedFailureRecoveryComment(ctx context.Context,
 	if target == nil {
 		return nil, false, nil
 	}
-	if created && s.Bus != nil {
+	if created {
+		s.publishDelegatedRecoverySignal(target)
+	}
+	return target, created, nil
+}
+
+func (s *TaskService) createDelegatedRecoverySignal(ctx context.Context, qtx *db.Queries, target *delegatedFailureRecoveryTarget) error {
+	var content string
+	var err error
+	if target.securityReturn {
+		content, err = reviewerReturnContent(ctx, qtx, target)
+		if err != nil {
+			return err
+		}
+	} else {
+		content = delegatedFailureRecoveryContent(target.failed, target.source)
+	}
+	createdComment, err := qtx.CreateComment(ctx, db.CreateCommentParams{
+		ID:           dbid.NewV7(),
+		IssueID:      target.issue.ID,
+		WorkspaceID:  target.issue.WorkspaceID,
+		AuthorType:   "system",
+		AuthorID:     pgtype.UUID{Valid: true},
+		Content:      content,
+		Type:         delegatedFailureRecoveryCommentType,
+		ParentID:     target.source.TriggerCommentID,
+		SourceTaskID: target.failed.ID,
+	})
+	if err != nil {
+		return fmt.Errorf("create recovery comment: %w", err)
+	}
+	target.comment = createdComment.Comment()
+	return nil
+}
+
+func (s *TaskService) publishDelegatedRecoverySignal(target *delegatedFailureRecoveryTarget) {
+	if s.Bus != nil {
 		s.Bus.Publish(events.Event{
 			Type:        protocol.EventCommentCreated,
 			WorkspaceID: util.UUIDToString(target.issue.WorkspaceID),
@@ -6241,7 +6286,6 @@ func (s *TaskService) ensureDelegatedFailureRecoveryComment(ctx context.Context,
 			},
 		})
 	}
-	return target, created, nil
 }
 
 func delegatedFailureRecoveryExhaustionContent(target *delegatedFailureRecoveryTarget) string {

@@ -34,7 +34,7 @@ func cleanupActivities(t *testing.T, issueID string) {
 func TestActivityIssueCreated(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {
@@ -75,7 +75,7 @@ func TestActivityIssueCreated(t *testing.T) {
 func TestActivityIssueUpdated_StatusChanged(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {
@@ -126,7 +126,7 @@ func TestActivityIssueUpdated_StatusChanged(t *testing.T) {
 func TestActivityIssueUpdated_AssigneeChanged(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	assigneeEmail := "activity-assignee-test@multica.ai"
 	assigneeID := createTestUser(t, assigneeEmail)
@@ -185,7 +185,7 @@ func TestActivityIssueUpdated_AssigneeChanged(t *testing.T) {
 func TestActivityIssueUpdated_NoChangeFlags(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {
@@ -224,7 +224,7 @@ func TestActivityIssueUpdated_NoChangeFlags(t *testing.T) {
 func TestActivityIssueUpdated_TitleChanged(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {
@@ -275,7 +275,7 @@ func TestActivityIssueUpdated_TitleChanged(t *testing.T) {
 func TestActivityTaskCompleted(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {
@@ -313,7 +313,7 @@ func TestActivityTaskCompleted(t *testing.T) {
 func TestActivityTaskFailed(t *testing.T) {
 	queries := db.New(testPool)
 	bus := events.New()
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 
 	issueID := createTestIssue(t, testWorkspaceID, testUserID)
 	t.Cleanup(func() {

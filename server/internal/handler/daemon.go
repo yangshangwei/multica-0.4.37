@@ -4055,10 +4055,10 @@ type TaskCompleteRequest struct {
 	// DurableWorkDir is the configured project directory that replaces a
 	// disposable task worktree after the daemon confirms the worktree is gone.
 	DurableWorkDir string `json:"durable_work_dir,omitempty"`
-	// BranchName is the branch this run delivered its work on. Worktree-mode
-	// local_directory tasks never touch the user's working copy, so this is the
-	// only pointer to where the changes went. Empty for every other task kind.
-	BranchName string `json:"branch_name,omitempty"`
+	// BranchName locates the branch. A newer daemon can also report the exact
+	// local revision it finalized. Neither field is a verification verdict.
+	BranchName             string                           `json:"branch_name,omitempty"`
+	LocalWorktreeCandidate *protocol.LocalWorktreeCandidate `json:"local_worktree_candidate,omitempty"`
 	// SessionRolloutMissing: the daemon withheld this task's Codex session
 	// because its rollout was missing (MUL-5305). Clear the resume pointer and
 	// flag the continuity gap for the next claim.
@@ -4070,14 +4070,13 @@ type TaskCompleteRequest struct {
 	RetiredSessionID string `json:"retired_session_id,omitempty"`
 }
 
-// sanitizeTaskCompleteRequest / sanitizeTaskFailRequest scrub every
-// caller-supplied string on a terminal task callback. Both request types are
-// flat bags of strings, so this is exhaustive by construction — but that also
-// means a NEW string field must be added here, or it reopens GH #7098 through a
-// fresh door. The task-row columns these feed (error, work_dir,
-// durable_work_dir, branch_name, session_id) are all TEXT, and result is
-// JSONB; neither tolerates a NUL.
+// Check new callback fields here too. PostgreSQL TEXT and JSONB cannot store
+// NULs (GH #7098). Never strip bytes from a candidate to make it look valid.
 func sanitizeTaskCompleteRequest(req *TaskCompleteRequest) {
+	if req.LocalWorktreeCandidate != nil && (strings.TrimSpace(req.BranchName) == "" ||
+		strings.ContainsRune(req.BranchName, '\x00') || !req.LocalWorktreeCandidate.Valid()) {
+		req.LocalWorktreeCandidate = nil
+	}
 	req.PRURL = util.SanitizeTextForPostgres(req.PRURL)
 	req.Output = util.SanitizeTextForPostgres(req.Output)
 	req.SessionID = util.SanitizeTextForPostgres(req.SessionID)

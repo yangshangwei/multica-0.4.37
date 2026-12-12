@@ -24,6 +24,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	"github.com/multica-ai/multica/server/internal/daemon/repocache"
 	"github.com/multica-ai/multica/server/pkg/agent"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/taskfailure"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -4382,6 +4383,9 @@ func TestReportTaskResult_CompletedHitsCompleteEndpoint(t *testing.T) {
 	if rec.path != "/api/daemon/tasks/task-1/complete" {
 		t.Fatalf("expected /complete endpoint, got %s", rec.path)
 	}
+	if _, ok := rec.payload["local_worktree_candidate"]; ok {
+		t.Error("ordinary completion unexpectedly sent a worktree candidate")
+	}
 	if rec.payload["output"] != "all good" {
 		t.Errorf("output: got %v", rec.payload["output"])
 	}
@@ -4390,6 +4394,60 @@ func TestReportTaskResult_CompletedHitsCompleteEndpoint(t *testing.T) {
 	}
 	if rec.payload["session_id"] != "ses-1" {
 		t.Errorf("session_id: got %v", rec.payload["session_id"])
+	}
+}
+
+func TestReportTaskResult_OmitsCandidateWithoutBranch(t *testing.T) {
+	rec := &reportTaskResultRecorder{}
+	srv := httptest.NewServer(rec.handler(t))
+	t.Cleanup(srv.Close)
+	d := &Daemon{client: NewClient(srv.URL)}
+	d.reportTaskResult(t.Context(), "task-no-branch", TaskResult{
+		Status:                 "completed",
+		LocalWorktreeCandidate: &protocol.LocalWorktreeCandidate{BaseCommit: strings.Repeat("a", 40), Commit: strings.Repeat("b", 40), Tree: strings.Repeat("c", 40)},
+	}, slog.Default())
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if _, ok := rec.payload["local_worktree_candidate"]; ok || rec.path != "/api/daemon/tasks/task-no-branch/complete" {
+		t.Fatalf("branchless callback: %s %+v", rec.path, rec.payload)
+	}
+}
+
+func TestRunTaskWorktreeReportsFinalizedCandidate(t *testing.T) {
+	d, _, cleanup := newLeaderReuseTestDaemon(t)
+	defer cleanup()
+	d.cfg.DaemonID = "worktree-test"
+	d.localPathLocks = NewLocalPathLocker()
+	repo := createDaemonTestRepo(t)
+	ref, err := json.Marshal(localDirectoryRef{LocalPath: repo, DaemonID: d.cfg.DaemonID, ExecutionMode: localDirectoryModeWorktree})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := leaderReuseTestTask("11112222-3333-4444-5555-666677778888")
+	task.IsLeaderTask = false
+	task.ProjectResources = []ProjectResourceData{{ID: "r1", ResourceType: localDirectoryResourceType, ResourceRef: ref}}
+	// Leave the edit uncommitted so only the deferred Finalize knows its identity.
+	const agentScript = `#!/bin/sh
+IFS= read -r _
+echo changed > feature.txt
+echo '{"type":"result","subtype":"success","is_error":false,"result":"done"}'
+`
+	if err := os.WriteFile(d.cfg.Agents["claude"].Path, []byte(agentScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	result, err := d.runTask(t.Context(), task, "claude", 0, d.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != "completed" || result.BranchName == "" || result.LocalWorktreeCandidate == nil {
+		t.Fatalf("missing worktree delivery: status=%s branch=%q candidate=%+v", result.Status, result.BranchName, result.LocalWorktreeCandidate)
+	}
+	candidate := result.LocalWorktreeCandidate
+	if candidate.Commit != runGitForGC(t, repo, "rev-parse", result.BranchName) ||
+		candidate.BaseCommit != runGitForGC(t, repo, "rev-parse", candidate.Commit+"^") ||
+		candidate.Tree != runGitForGC(t, repo, "rev-parse", candidate.Commit+"^{tree}") ||
+		runGitForGC(t, repo, "show", candidate.Commit+":feature.txt") != "changed" {
+		t.Fatalf("candidate does not match the finalized worktree: %+v", candidate)
 	}
 }
 
@@ -4548,11 +4606,19 @@ func TestReportTaskResult_NonCompletedHitsFailEndpoint(t *testing.T) {
 func TestReportTaskResult_RetriesTransientCompleteThenSucceeds(t *testing.T) {
 	defer noSleepRetry(t)()
 
+	candidate := protocol.LocalWorktreeCandidate{BaseCommit: strings.Repeat("a", 40), Commit: strings.Repeat("b", 40), Tree: strings.Repeat("c", 40)}
 	var completeCalls, failCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch {
 		case strings.HasSuffix(req.URL.Path, "/complete"):
 			n := completeCalls.Add(1)
+			var body struct {
+				Candidate map[string]string `json:"local_worktree_candidate"`
+			}
+			want := map[string]string{"base_commit": candidate.BaseCommit, "commit": candidate.Commit, "tree": candidate.Tree}
+			if err := json.NewDecoder(req.Body).Decode(&body); err != nil || !maps.Equal(body.Candidate, want) {
+				t.Errorf("attempt %d: candidate = %v, decode err=%v", n, body.Candidate, err)
+			}
 			if n == 1 {
 				w.WriteHeader(http.StatusBadGateway)
 				return
@@ -4569,8 +4635,10 @@ func TestReportTaskResult_RetriesTransientCompleteThenSucceeds(t *testing.T) {
 
 	d := &Daemon{client: NewClient(srv.URL), logger: slog.Default()}
 	d.reportTaskResult(context.Background(), "task-retry", TaskResult{
-		Status:  "completed",
-		Comment: "ok",
+		Status:                 "completed",
+		Comment:                "ok",
+		BranchName:             "agent/feature",
+		LocalWorktreeCandidate: &candidate,
 	}, slog.Default())
 
 	if got := completeCalls.Load(); got != 2 {
@@ -4636,6 +4704,10 @@ func TestReportTaskResult_PermanentCompleteFallsBackToFail(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 		case strings.HasSuffix(req.URL.Path, "/fail"):
 			failCalls.Add(1)
+			var body map[string]json.RawMessage
+			if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body["local_worktree_candidate"] != nil {
+				t.Errorf("failed callback received a candidate or was invalid: %v", err)
+			}
 			w.WriteHeader(http.StatusOK)
 		default:
 			w.WriteHeader(http.StatusOK)
@@ -4645,8 +4717,10 @@ func TestReportTaskResult_PermanentCompleteFallsBackToFail(t *testing.T) {
 
 	d := &Daemon{client: NewClient(srv.URL), logger: slog.Default()}
 	d.reportTaskResult(context.Background(), "task-bad", TaskResult{
-		Status:  "completed",
-		Comment: "ok",
+		Status:                 "completed",
+		Comment:                "ok",
+		BranchName:             "agent/feature",
+		LocalWorktreeCandidate: &protocol.LocalWorktreeCandidate{BaseCommit: strings.Repeat("a", 40), Commit: strings.Repeat("b", 40), Tree: strings.Repeat("c", 40)},
 	}, slog.Default())
 
 	if got := completeCalls.Load(); got != 1 {

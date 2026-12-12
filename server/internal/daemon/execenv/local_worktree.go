@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 // Local worktree mode gives every task on a local_directory resource its own
@@ -268,6 +270,8 @@ func (w *LocalWorktree) UnmarshalJSON(data []byte) error {
 
 // LocalWorktreeOutcome is what a finished worktree task delivered.
 type LocalWorktreeOutcome struct {
+	// Candidate is absent for failed finalization and for turns with no tree change.
+	Candidate *protocol.LocalWorktreeCandidate
 	// Branch is the branch holding the task's work, or "" when the task made
 	// no changes at all (a read-only run) — in that case the branch is deleted
 	// so it never shows up in the user's `git branch` as an empty artifact.
@@ -740,8 +744,11 @@ func (w *LocalWorktree) Finalize(logger *slog.Logger) (finalOutcome LocalWorktre
 	// line of work, stranding what this turn produced. Ordering it first is what
 	// makes that recoverable — the worktree is still there to preserve, exactly
 	// as for a commit that could not be made.
+	var candidate *protocol.LocalWorktreeCandidate
 	if !dropped {
-		if verifyErr := w.verifyDeliveryPoint(tip); verifyErr != nil {
+		var verifyErr error
+		candidate, verifyErr = w.verifyDeliveryPoint(tip)
+		if verifyErr != nil {
 			outcome.Branch = ""
 			outcome.PreservedPath = w.Path
 			if logger != nil {
@@ -777,6 +784,8 @@ func (w *LocalWorktree) Finalize(logger *slog.Logger) (finalOutcome LocalWorktre
 	if dropped {
 		dropBranch(w.GitRoot, w.Branch, logger)
 		outcome.Branch = ""
+	} else {
+		outcome.Candidate = candidate
 	}
 
 	if logger != nil {
@@ -1535,8 +1544,8 @@ func quotedPaths(paths []string) string {
 	return strings.Join(quoted, ", ")
 }
 
-// verifyDeliveryPoint checks that tip is a commit this conversation can put its
-// name on before it becomes the branch's recorded checkpoint.
+// verifyDeliveryPoint checks the exact tip before recording a checkpoint or
+// reporting a candidate, including on task-scoped branches with no checkpoint.
 //
 // Two things are asserted, and they are the two ways a delivery can be
 // something other than what this task built. The tip has to BE the task's
@@ -1549,30 +1558,42 @@ func quotedPaths(paths []string) string {
 // the checkpoint is what makes a branch they later recreate there look like
 // ours, and a tip without this turn's starting point no longer carries the
 // snapshot about to be recorded as delivered (MUL-6881 review).
-func (w *LocalWorktree) verifyDeliveryPoint(tip string) error {
-	if !w.tracksState {
-		// Nothing will be recorded for this branch, so there is nothing to prove.
-		return nil
-	}
+func (w *LocalWorktree) verifyDeliveryPoint(tip string) (*protocol.LocalWorktreeCandidate, error) {
 	if tip == "" {
-		return errors.New("the task worktree has no resolvable HEAD")
+		return nil, errors.New("the task worktree has no resolvable HEAD")
 	}
 	branchTip, err := runGitTrimmed(w.GitRoot, "rev-parse", "--verify", "refs/heads/"+w.Branch)
 	if err != nil {
-		return fmt.Errorf("resolve branch %s: %w", w.Branch, err)
+		return nil, fmt.Errorf("resolve branch %s: %w", w.Branch, err)
 	}
 	if branchTip != tip {
-		return fmt.Errorf("the worktree delivered %s while branch %s points at %s, so the run did not deliver onto its own branch",
+		return nil, fmt.Errorf("the worktree delivered %s while branch %s points at %s, so the run did not deliver onto its own branch",
 			shortID(tip), w.Branch, shortID(branchTip))
 	}
 	if w.BaseCommit == "" {
-		return fmt.Errorf("branch %s has no commit of this task's own to prove it by", w.Branch)
+		return nil, fmt.Errorf("branch %s has no commit of this task's own to prove it by", w.Branch)
 	}
 	if _, err := runGit(w.GitRoot, "merge-base", "--is-ancestor", w.BaseCommit, tip); err != nil {
-		return fmt.Errorf("the delivered commit %s no longer contains %s, the commit this turn started from",
+		return nil, fmt.Errorf("the delivered commit %s no longer contains %s, the commit this turn started from",
 			shortID(tip), shortID(w.BaseCommit))
 	}
-	return nil
+	if tip == w.BaseCommit {
+		return nil, nil
+	}
+	// Resolve both immutable commits together. Empty commits or a reverted
+	// change can advance the branch without delivering any new file content.
+	trees, err := runGitTrimmed(w.GitRoot, "rev-parse", w.BaseCommit+"^{tree}", tip+"^{tree}")
+	if err != nil {
+		return nil, fmt.Errorf("resolve worktree delivery trees: %w", err)
+	}
+	ids := strings.Fields(trees)
+	if len(ids) != 2 {
+		return nil, errors.New("expected two worktree delivery trees")
+	}
+	if ids[0] == ids[1] {
+		return nil, nil
+	}
+	return &protocol.LocalWorktreeCandidate{BaseCommit: w.BaseCommit, Commit: tip, Tree: ids[1]}, nil
 }
 
 // unmergedPaths lists the files git considers unresolved in a worktree.

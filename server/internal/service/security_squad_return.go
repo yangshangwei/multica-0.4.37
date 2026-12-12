@@ -8,11 +8,45 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/auth"
+	"github.com/multica-ai/multica/server/internal/featureflags"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
-// Security reviewer completion is a platform lifecycle return, never permission
+// The successful terminal update holds the worker row lock. Persist the
+// pilot's recovery signal before commit so even a lost acknowledgement leaves
+// the existing sweeper something to deliver. A later callback must never
+// manufacture an obligation for a completion that predates the pilot.
+func (s *TaskService) stageFeatureReviewReturn(ctx context.Context, q *db.Queries, task db.AgentTaskQueue) (*delegatedFailureRecoveryTarget, error) {
+	if !task.DelegatedFromTaskID.Valid || !task.TriggerCommentID.Valid || !task.IssueID.Valid {
+		return nil, nil
+	}
+	project := featureflags.FeatureDeliveryReviewProjectID(ctx, s.FeatureFlags)
+	if project == "" {
+		return nil, nil
+	}
+	issue, err := q.GetIssue(ctx, task.IssueID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil || !issue.ProjectID.Valid || util.UUIDToString(issue.ProjectID) != project {
+		return nil, err
+	}
+	target, err := s.loadDelegatedFailureRecoveryTarget(ctx, q, task)
+	if err != nil || target == nil || !target.isFeatureReview() {
+		return nil, err
+	}
+	if err := s.createDelegatedRecoverySignal(ctx, q, target); err != nil {
+		return nil, err
+	}
+	return target, nil
+}
+
+func (target *delegatedFailureRecoveryTarget) isFeatureReview() bool {
+	return target.securityReturn && target.agent.TemplateKey == "feature-delivery-lead"
+}
+
+// Restricted reviewer completion is a platform lifecycle return, never permission
 // for an inert reviewer comment to dispatch. Immutable template keys establish
 // the workflow; versions describe creation defaults, not current saved prompts.
 func (s *TaskService) securityReviewerReturnAllowed(ctx context.Context, q *db.Queries, worker, source db.AgentTaskQueue, issue db.Issue, leader db.Agent) (bool, error) {
@@ -20,14 +54,27 @@ func (s *TaskService) securityReviewerReturnAllowed(ctx context.Context, q *db.Q
 		source.Status == "cancelled" ||
 		!worker.TriggerCommentID.Valid || !worker.OriginatorUserID.Valid || worker.OriginatorUserID != source.OriginatorUserID ||
 		!issue.AssigneeType.Valid || issue.AssigneeType.String != "squad" || issue.AssigneeID != source.SquadID ||
-		leader.TemplateKey != "security-remediation-lead" || leader.RuntimeID != source.RuntimeID {
+		leader.RuntimeID != source.RuntimeID {
 		return false, nil
 	}
 	squad, err := q.GetSquadInWorkspace(ctx, db.GetSquadInWorkspaceParams{ID: source.SquadID, WorkspaceID: issue.WorkspaceID})
 	if err != nil {
 		return false, err
 	}
-	if squad.ArchivedAt.Valid || squad.TemplateKey != "security-remediation" || squad.LeaderID != source.AgentID {
+	if squad.ArchivedAt.Valid || squad.LeaderID != source.AgentID {
+		return false, nil
+	}
+	switch squad.TemplateKey {
+	case "security-remediation":
+		if leader.TemplateKey != "security-remediation-lead" {
+			return false, nil
+		}
+	case "feature-delivery":
+		if leader.TemplateKey != "feature-delivery-lead" || !issue.ProjectID.Valid ||
+			featureflags.FeatureDeliveryReviewProjectID(ctx, s.FeatureFlags) != util.UUIDToString(issue.ProjectID) {
+			return false, nil
+		}
+	default:
 		return false, nil
 	}
 	member, err := q.IsSquadMember(ctx, db.IsSquadMemberParams{SquadID: squad.ID, MemberType: "agent", MemberID: worker.AgentID})
@@ -46,7 +93,8 @@ func (s *TaskService) securityReviewerReturnAllowed(ctx context.Context, q *db.Q
 	if err != nil {
 		return false, err
 	}
-	if auth.TaskCapabilityProfile(reviewer.TemplateKey, reviewer.TemplateVersion) != auth.TaskCapabilityReviewer ||
+	if (squad.TemplateKey == "feature-delivery" && reviewer.TemplateKey != "code-reviewer") ||
+		auth.TaskCapabilityProfile(reviewer.TemplateKey, reviewer.TemplateVersion) != auth.TaskCapabilityReviewer ||
 		reviewer.WorkspaceID != issue.WorkspaceID || reviewer.ArchivedAt.Valid || !worker.RuntimeID.Valid || reviewer.RuntimeID != worker.RuntimeID {
 		return false, nil
 	}
@@ -156,7 +204,8 @@ func (s *TaskService) validateSecurityReviewReturnTask(ctx context.Context, q *d
 	return nil
 }
 
-func (s *TaskService) securityReviewerReturnContent(ctx context.Context, q *db.Queries, worker, source db.AgentTaskQueue) (string, error) {
+func reviewerReturnContent(ctx context.Context, q *db.Queries, target *delegatedFailureRecoveryTarget) (string, error) {
+	worker, source := target.failed, target.source
 	if worker.Status == "failed" {
 		return fmt.Sprintf("Delegated reviewer task `%s` failed without an automatic retry pending. Required review evidence is missing: use the workflow's bounded redispatch or report the blocker for human handling. Never skip a required review or accept the issue from this failure. Source coordinator task: `%s`.", util.UUIDToString(worker.ID), util.UUIDToString(source.ID)), nil
 	}
@@ -167,6 +216,10 @@ func (s *TaskService) securityReviewerReturnContent(ctx context.Context, q *db.Q
 	status := "Review evidence is available; read the reviewer's actual result and verify its scope and commit before deciding the next step."
 	if !hasResult {
 		status = "There is no review result (progress and failure notices are not results). Treat the evidence as missing; use the workflow's bounded retry or report the blocker."
+		if target.isFeatureReview() {
+			// This signal precedes any synthesized final-output comment.
+			status = "There was no review result posted before completion. Check for a final output comment and verify its scope and commit. If evidence is missing, use the workflow's bounded retry or report the blocker."
+		}
 	}
 	return fmt.Sprintf("Delegated reviewer task `%s` completed. %s This platform return is not approval or issue acceptance. Source coordinator task: `%s`.", util.UUIDToString(worker.ID), status, util.UUIDToString(source.ID)), nil
 }

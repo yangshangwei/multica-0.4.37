@@ -324,7 +324,7 @@ func stageExecutionRouter(t *testing.T, background bool) (*httptest.Server, *han
 	bus := events.New()
 	registerListeners(bus, hub)
 	registerSubscriberListeners(bus, testPool)
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, nil)
 	registerNotificationListeners(bus, queries, testPool)
 	router, h := NewRouterWithOptions(testPool, hub, bus, analytics.NoopClient{}, nil, RouterOptions{})
 	source, err := newStageControlledSource(testPool)

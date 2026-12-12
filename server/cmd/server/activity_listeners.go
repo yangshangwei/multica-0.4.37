@@ -6,10 +6,12 @@ import (
 	"log/slog"
 
 	"github.com/multica-ai/multica/server/internal/events"
+	"github.com/multica-ai/multica/server/internal/featureflags"
 	"github.com/multica-ai/multica/server/internal/handler"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/dbid"
+	"github.com/multica-ai/multica/server/pkg/featureflag"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
@@ -17,7 +19,7 @@ import (
 // entries in the activity_log table. Each listener creates one or more activity
 // records depending on what changed, then publishes an activity:created event
 // for WS broadcasting.
-func registerActivityListeners(bus *events.Bus, queries *db.Queries) {
+func registerActivityListeners(bus *events.Bus, queries *db.Queries, flags *featureflag.Service) {
 	ctx := context.Background()
 
 	// issue:created — record "created" activity
@@ -251,17 +253,17 @@ func registerActivityListeners(bus *events.Bus, queries *db.Queries) {
 
 	// task:completed — record "task_completed" activity
 	bus.Subscribe(protocol.EventTaskCompleted, func(e events.Event) {
-		handleTaskActivity(ctx, bus, queries, e, "task_completed")
+		handleTaskActivity(ctx, bus, queries, flags, e, "task_completed")
 	})
 
 	// task:failed — record "task_failed" activity
 	bus.Subscribe(protocol.EventTaskFailed, func(e events.Event) {
-		handleTaskActivity(ctx, bus, queries, e, "task_failed")
+		handleTaskActivity(ctx, bus, queries, flags, e, "task_failed")
 	})
 }
 
 // handleTaskActivity records an activity for task:completed or task:failed events.
-func handleTaskActivity(ctx context.Context, bus *events.Bus, queries *db.Queries, e events.Event, action string) {
+func handleTaskActivity(ctx context.Context, bus *events.Bus, queries *db.Queries, flags *featureflag.Service, e events.Event, action string) {
 	payload, ok := e.Payload.(map[string]any)
 	if !ok {
 		return
@@ -280,6 +282,14 @@ func handleTaskActivity(ctx context.Context, bus *events.Bus, queries *db.Querie
 		return
 	}
 
+	details := []byte("{}")
+	if action == "task_completed" && issue.ProjectID.Valid && e.WorkspaceID == util.UUIDToString(issue.WorkspaceID) &&
+		featureflags.FeatureDeliveryReviewProjectID(ctx, flags) == util.UUIDToString(issue.ProjectID) {
+		if candidate := worktreeActivityDetails(ctx, queries, e.TaskID, issue, agentID); candidate != nil {
+			details = candidate
+		}
+	}
+
 	activity, err := queries.CreateActivity(ctx, db.CreateActivityParams{
 		ID:          dbid.NewV7(),
 		WorkspaceID: issue.WorkspaceID,
@@ -287,7 +297,7 @@ func handleTaskActivity(ctx context.Context, bus *events.Bus, queries *db.Querie
 		ActorType:   util.StrToText("agent"),
 		ActorID:     parseUUID(agentID),
 		Action:      action,
-		Details:     []byte("{}"),
+		Details:     details,
 	})
 	if err != nil {
 		slog.Error("activity: failed to record task activity",
@@ -296,6 +306,28 @@ func handleTaskActivity(ctx context.Context, bus *events.Bus, queries *db.Querie
 	}
 
 	publishActivityEvent(bus, e, activity)
+}
+
+// Reviewers can read the issue timeline but cannot fetch arbitrary task
+// results. Project only the committed identifiers, never output or local paths.
+func worktreeActivityDetails(ctx context.Context, queries *db.Queries, taskID string, issue db.Issue, agentID string) []byte {
+	id, err := util.ParseUUID(taskID)
+	if err != nil {
+		return nil
+	}
+	task, err := queries.GetAgentTask(ctx, id)
+	if err != nil || task.Status != "completed" || task.IssueID != issue.ID ||
+		util.UUIDToString(task.AgentID) != agentID || !task.BranchName.Valid || task.BranchName.String == "" {
+		return nil
+	}
+	var result struct {
+		Candidate *protocol.LocalWorktreeCandidate `json:"local_worktree_candidate"`
+	}
+	if json.Unmarshal(task.Result, &result) != nil || !result.Candidate.Valid() {
+		return nil
+	}
+	details, _ := json.Marshal(map[string]any{"task_id": taskID, "local_worktree_candidate": result.Candidate})
+	return details
 }
 
 // publishActivityEvent sends an activity:created event for WS broadcasting.

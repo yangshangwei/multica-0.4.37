@@ -162,6 +162,11 @@ func TestFinalizeCommitsLeftoversAndKeepsBranch(t *testing.T) {
 	if !outcome.AutoCommitted {
 		t.Error("AutoCommitted = false, want true")
 	}
+	if candidate := outcome.Candidate; candidate == nil || candidate.BaseCommit != wt.BaseCommit ||
+		candidate.Commit != gitRun(t, repo, "rev-parse", wt.Branch) ||
+		candidate.Tree != gitRun(t, repo, "rev-parse", wt.Branch+"^{tree}") {
+		t.Fatalf("auto-committed candidate = %+v, want task baseline and delivered revision", candidate)
+	}
 	if outcome.Branch != wt.Branch {
 		t.Errorf("Branch = %q, want %q", outcome.Branch, wt.Branch)
 	}
@@ -190,6 +195,9 @@ func TestFinalizeDropsBranchWhenNothingChanged(t *testing.T) {
 
 	outcome := finalizeOK(t, wt)
 
+	if outcome.Candidate != nil {
+		t.Fatalf("no-op candidate = %+v", outcome.Candidate)
+	}
 	if outcome.Branch != "" {
 		t.Errorf("Branch = %q, want empty for a no-op task", outcome.Branch)
 	}
@@ -1102,6 +1110,9 @@ func TestFinalizeKeepsTheConversationBranchAfterAReadOnlyTurn(t *testing.T) {
 
 	second := prepareTurn(t, repo, "MUL-6881", turnTwoTask)
 	outcome := finalizeOK(t, second)
+	if outcome.Candidate != nil {
+		t.Fatalf("read-only followup borrowed a previous delivery: %+v", outcome.Candidate)
+	}
 	if outcome.Branch != "agent/j/mul-6881" {
 		t.Errorf("read-only turn reported branch %q, want the conversation's branch", outcome.Branch)
 	}
@@ -1559,6 +1570,9 @@ func TestFinalizeFailsWhenTheBranchRecordCannotBeWritten(t *testing.T) {
 	if err == nil {
 		t.Fatal("Finalize reported success without recording the branch")
 	}
+	if outcome.Candidate != nil {
+		t.Fatalf("failed finalization reported candidate: %+v", outcome.Candidate)
+	}
 	if outcome.PreservedPath != wt.Path {
 		t.Errorf("PreservedPath = %q, want the worktree at %q", outcome.PreservedPath, wt.Path)
 	}
@@ -1605,7 +1619,7 @@ func TestBranchRecordPinsTheDeliveredCommitNotTheLiveRef(t *testing.T) {
 
 	first := prepareTurn(t, repo, "MUL-6881", turnOneTask)
 	writeFile(t, filepath.Join(first.WorkDir, "agent.txt"), "turn one\n")
-	finalizeOK(t, first)
+	outcome := finalizeOK(t, first)
 	delivered := gitRun(t, repo, "rev-parse", "agent/j/mul-6881")
 
 	ref, err := readUserStateRef(repo, "agent/j/mul-6881")
@@ -1622,6 +1636,10 @@ func TestBranchRecordPinsTheDeliveredCommitNotTheLiveRef(t *testing.T) {
 
 	// Someone moves the branch after delivery — a force-push, a reset, a script.
 	gitRun(t, repo, "branch", "-f", "agent/j/mul-6881", "HEAD")
+	if candidate := outcome.Candidate; candidate == nil || candidate.Commit != record.checkpoint ||
+		candidate.BaseCommit != first.BaseCommit || candidate.Tree != gitRun(t, repo, "rev-parse", delivered+"^{tree}") {
+		t.Fatalf("candidate did not pin the original delivery: %+v", candidate)
+	}
 	if _, owned := branchOwnedBy(repo, "agent/j/mul-6881", testBranchOwner, worktreeTestLogger()); owned {
 		t.Error("a branch moved off the delivered commit still counted as ours")
 	}
@@ -2090,5 +2108,25 @@ func TestIsolatedPrepareKeepsTheReadOnlyBranchDrop(t *testing.T) {
 	}
 	if _, err := gitTry(t, repo, "rev-parse", "--verify", "agent/j/mul-6881"); err == nil {
 		t.Error("a turn that changed nothing left its branch behind")
+	}
+}
+
+func TestFinalizeOmitsCandidateForEmptyCommit(t *testing.T) {
+	repo := newTestRepo(t)
+	wt := prepareTurn(t, repo, "MUL-6881", turnOneTask)
+	gitRun(t, wt.WorkDir, "commit", "--allow-empty", "-m", "Empty history entry")
+	if out := finalizeOK(t, wt); out.Candidate != nil || out.Branch == "" {
+		t.Fatalf("empty commit should retain branch without claiming a code change: %+v", out)
+	}
+}
+
+func TestFinalizeRefusesOffBranchTaskScopedCandidate(t *testing.T) {
+	repo := newTestRepo(t)
+	wt := prepareForTest(t, repo)
+	gitRun(t, wt.Path, "checkout", "--detach")
+	writeFile(t, filepath.Join(wt.Path, "lost.txt"), "detached change")
+	out, err := wt.Finalize(worktreeTestLogger())
+	if err == nil || out.Candidate != nil || out.PreservedPath != wt.Path {
+		t.Fatalf("off-branch output should be preserved without a candidate: %+v err=%v", out, err)
 	}
 }

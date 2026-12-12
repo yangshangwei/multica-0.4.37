@@ -213,6 +213,7 @@ const (
 // reportTerminalTask gives the durable outbox one insertion point without
 // revisiting every task exit when it is added.
 type terminalTaskReport struct {
+	candidate         *protocol.LocalWorktreeCandidate
 	failureDiagnostic *protocol.FailureDiagnostic
 	knowledgeFence    *protocol.TaskKnowledgeFence
 	kind              terminalTaskReportKind
@@ -5656,6 +5657,7 @@ func (d *Daemon) reportTaskResult(ctx context.Context, taskID string, result Tas
 		taskLog.Info("task completed", "status", result.Status)
 		err := d.reportTerminalTask(ctx, terminalTaskReport{
 			kind:                  terminalTaskReportComplete,
+			candidate:             result.LocalWorktreeCandidate,
 			taskID:                taskID,
 			output:                result.Comment,
 			branchName:            result.BranchName,
@@ -5769,7 +5771,7 @@ func (d *Daemon) reportTerminalTask(parentCtx context.Context, report terminalTa
 
 	switch report.kind {
 	case terminalTaskReportComplete:
-		return d.client.CompleteTask(ctx, report.taskID, report.output, report.branchName, report.sessionID, report.workDir, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.knowledgeFence)
+		return d.client.completeTaskWithCandidate(ctx, report.taskID, report.output, report.branchName, report.sessionID, report.workDir, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.candidate, report.knowledgeFence)
 	case terminalTaskReportFail:
 		return d.client.FailTaskWithDiagnostic(ctx, report.taskID, report.errorMessage, report.sessionID, report.workDir, report.branchName, report.failureReason, report.sessionRolloutMissing, report.retiredSessionID, report.durableWorkDir, report.failureDiagnostic, report.knowledgeFence)
 	default:
@@ -7496,6 +7498,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 				taskResult.BranchName = outcome.Branch
 			}
 			if finalizeErr == nil {
+				if returnErr == nil && taskResult.Status == "completed" {
+					taskResult.LocalWorktreeCandidate = outcome.Candidate
+				}
 				// The configured local_directory becomes authoritative only after
 				// Finalize confirms the disposable task worktree is actually gone.
 				if localAssignment != nil {

@@ -604,7 +604,7 @@ func main() {
 	// The notification listener queries the subscriber table to determine recipients,
 	// so subscribers must be written first within the same synchronous event dispatch.
 	registerSubscriberListeners(bus, pool)
-	registerActivityListeners(bus, queries)
+	registerActivityListeners(bus, queries, flags)
 	registerNotificationListeners(bus, queries, pool)
 
 	metricsConfig := obsmetrics.ConfigFromEnv()
