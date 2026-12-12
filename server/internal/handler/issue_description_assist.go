@@ -58,6 +58,12 @@ type optimizeIssueDescriptionResponse struct {
 // OptimizeIssueDescription only returns a suggestion. It cannot write issues,
 // drafts, comments or tasks, and never enters the daemon/agent execution path.
 func (h *Handler) OptimizeIssueDescription(w http.ResponseWriter, r *http.Request) {
+	h.serveIssueAssist(w, r, false)
+}
+
+// Refinement and draft review share access, admission, timeout and provider
+// handling. Only refinement can stream intermediate replacement text.
+func (h *Handler) serveIssueAssist(w http.ResponseWriter, r *http.Request, draftPreview bool) {
 	workspaceID := h.resolveWorkspaceID(r)
 	if _, ok := h.requireWorkspaceMember(w, r, workspaceID, "workspace not found"); !ok {
 		return
@@ -96,7 +102,7 @@ func (h *Handler) OptimizeIssueDescription(w http.ResponseWriter, r *http.Reques
 	for _, accept := range strings.Split(r.Header.Get("Accept"), ",") {
 		mediaType, parameters, parseErr := mime.ParseMediaType(strings.TrimSpace(accept))
 		if parseErr == nil && strings.EqualFold(mediaType, "text/event-stream") && parameters["q"] != "0" {
-			streaming = true
+			streaming = !draftPreview
 		}
 	}
 	if streaming {
@@ -128,7 +134,11 @@ func (h *Handler) OptimizeIssueDescription(w http.ResponseWriter, r *http.Reques
 			return writeDescriptionStreamEvent(w, "text_delta", map[string]string{"text": delta})
 		})
 	} else {
-		raw, err = h.LLM.GenerateJSON(ctx, "", descriptionAssistSystemPrompt, string(prompt), 0, 16000)
+		systemPrompt := descriptionAssistSystemPrompt
+		if draftPreview {
+			systemPrompt = issueDraftSystemPrompt
+		}
+		raw, err = h.LLM.GenerateJSON(ctx, "", systemPrompt, string(prompt), 0, 16000)
 	}
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -144,6 +154,15 @@ func (h *Handler) OptimizeIssueDescription(w http.ResponseWriter, r *http.Reques
 		}
 		// Upstream errors can contain prompts or credentials. Never reflect or log them.
 		writeFailure(http.StatusBadGateway, "ai_generation_failed", "AI optimization failed; try again")
+		return
+	}
+	if draftPreview {
+		result, ok := parseIssueDraftResponse(req.Text, raw)
+		if !ok {
+			writeFailure(http.StatusBadGateway, "ai_invalid_output", "AI returned an unusable draft; try again")
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
 		return
 	}
 	result, ok := parseDescriptionAssistResponse(raw)

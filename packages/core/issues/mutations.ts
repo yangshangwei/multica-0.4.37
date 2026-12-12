@@ -34,6 +34,7 @@ import type {
   CreateCommentSubIssueManualRequest,
   CreateIssueRequest,
   OptimizeIssueDescriptionRequest,
+  PrepareIssueDraftRequest,
   ListIssuesCache,
   MoveIssueRequest,
   UpdateIssueRequest,
@@ -1217,6 +1218,17 @@ export function useUnsubscribeFromIssueSubtree(issueId: string) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: issueKeys.subscribersAll() });
     },
+  });
+}
+
+/** Only the dialog owns the preview. Preparing it must not change a saved draft. */
+export function usePrepareIssueDraft(wsId: string) {
+  return useSessionMutation({
+    mutationKey: ["issues", wsId, "prepare-draft"],
+    mutationFn: ({ signal, ...data }: PrepareIssueDraftRequest & { signal?: AbortSignal }) =>
+      api.prepareIssueDraft(data, { workspaceId: wsId, signal }),
+    retry: false,
+    gcTime: 0,
   });
 }
 

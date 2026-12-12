@@ -238,6 +238,15 @@ export interface OptimizeIssueDescriptionResponse {
   questions: string[];
 }
 
+export type PrepareIssueDraftRequest = OptimizeIssueDescriptionRequest;
+
+/** A reviewable suggestion. Each criterion quotes its basis in the original text. */
+export interface PrepareIssueDraftResponse {
+  title: string;
+  description: string;
+  criteria: Array<{ text: string; source: string }>;
+}
+
 /** A grounded suggestion only; adopting it never dispatches work. */
 export interface IssueCreatorRecommendation {
   actor_type: "agent" | "squad";

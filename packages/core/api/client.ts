@@ -109,6 +109,8 @@ import type {
   Issue,
   OptimizeIssueDescriptionRequest,
   OptimizeIssueDescriptionResponse,
+  PrepareIssueDraftRequest,
+  PrepareIssueDraftResponse,
   RecommendIssueCreatorsResponse,
   IssuePriority,
   CreateIssueRequest,
@@ -380,7 +382,7 @@ import { createRequestId, createSafeId } from "../utils";
 import { getCurrentSlug, getCurrentWsId } from "../platform/workspace-storage";
 import { parseWithFallback } from "./schema";
 import { readIssueDescriptionStream, IssueDescriptionStreamError } from "./issue-description-stream";
-import { OptimizeIssueDescriptionResponseSchema, RecommendIssueCreatorsResponseSchema } from "./schemas";
+import { OptimizeIssueDescriptionResponseSchema, PrepareIssueDraftResponseSchema, RecommendIssueCreatorsResponseSchema } from "./schemas";
 import {
   AgentListSchema,
   AgentSchema,
@@ -3315,6 +3317,25 @@ export class ApiClient {
     );
     if (!result) {
       throw new ApiError("Invalid creator recommendation response", 502, "Bad Gateway", { code: "ai_invalid_output" });
+    }
+    return result;
+  }
+
+  async prepareIssueDraft(
+    { text, title, mode }: PrepareIssueDraftRequest,
+    options: { workspaceId: string; signal?: AbortSignal },
+  ): Promise<PrepareIssueDraftResponse> {
+    const raw = await this.fetch<unknown>("/api/issues/prepare-draft", {
+      ...workspaceRequestInit(options),
+      method: "POST",
+      body: JSON.stringify({ text, title, mode }),
+    });
+    const result = parseWithFallback<PrepareIssueDraftResponse | null>(
+      raw, PrepareIssueDraftResponseSchema, null,
+      { endpoint: "POST /api/issues/prepare-draft", redact: true },
+    );
+    if (!result || result.criteria.some(({ source }) => !text.includes(source))) {
+      throw new ApiError("Invalid issue draft response", 502, "Bad Gateway", { code: "ai_invalid_output" });
     }
     return result;
   }

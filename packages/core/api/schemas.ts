@@ -4111,6 +4111,19 @@ export const OptimizeIssueDescriptionResponseSchema = z.object({
   questions: z.array(z.string()).nullish().transform((questions) => questions ?? []),
 });
 
+const draftLine = z.string().refine((value) =>
+  value.trim().length > 0 && !/[\r\n\u2028\u2029]/u.test(value) && Array.from(value).length <= 500,
+);
+
+export const PrepareIssueDraftResponseSchema = z.object({
+  title: draftLine,
+  description: z.string().refine((value) => value.trim().length > 0 && Array.from(value).length <= 30_000),
+  criteria: z.array(z.object({
+    text: draftLine,
+    source: z.string().refine((value) => value.trim().length > 0 && Array.from(value).length <= 500),
+  })).max(12),
+});
+
 export const RecommendIssueCreatorsResponseSchema = z.object({
   recommendations: z.array(z.object({
     actor_type: z.enum(["agent", "squad"]),

@@ -364,7 +364,12 @@ export type {
   CreateWorkspaceSubscriptionPortalResponse,
 } from "./billing";
 
-export type { OptimizeIssueDescriptionRequest, OptimizeIssueDescriptionResponse } from "./issue";
+export type {
+  OptimizeIssueDescriptionRequest,
+  OptimizeIssueDescriptionResponse,
+  PrepareIssueDraftRequest,
+  PrepareIssueDraftResponse,
+} from "./issue";
 
 export type {
   IssueCreatorRecommendation,
