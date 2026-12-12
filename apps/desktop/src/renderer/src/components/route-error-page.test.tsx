@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { I18nProvider } from "@multica/core/i18n/react";
+import type { SupportedLocale } from "@multica/core/i18n";
+import { RESOURCES } from "@multica/views/locales";
 
 const openModal = vi.fn();
 const reloadActiveTab = vi.fn();
@@ -44,7 +47,15 @@ function Boom(): null {
  * Router produces a real 404 ErrorResponse — the same object shape the desktop
  * shell sees when a tab opens an unroutable URL.
  */
-function renderUnmatchedRoute(path: string) {
+function renderWithI18n(router: ReturnType<typeof createMemoryRouter>, locale: SupportedLocale = "en") {
+  return render(
+    <I18nProvider locale={locale} resources={RESOURCES}>
+      <RouterProvider router={router} />
+    </I18nProvider>,
+  );
+}
+
+function renderUnmatchedRoute(path: string, locale: SupportedLocale = "en") {
   const router = createMemoryRouter(
     [
       {
@@ -55,7 +66,7 @@ function renderUnmatchedRoute(path: string) {
     ],
     { initialEntries: [path] },
   );
-  return render(<RouterProvider router={router} />);
+  return renderWithI18n(router, locale);
 }
 
 describe("DesktopRouteErrorPage", () => {
@@ -78,7 +89,7 @@ describe("DesktopRouteErrorPage", () => {
       { initialEntries: ["/"] },
     );
 
-    render(<RouterProvider router={router} />);
+    renderWithI18n(router);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong in this tab",
@@ -93,7 +104,7 @@ describe("DesktopRouteErrorPage", () => {
       { initialEntries: ["/acme/issues/1"] },
     );
 
-    render(<RouterProvider router={router} />);
+    renderWithI18n(router);
 
     fireEvent.click(await screen.findByRole("button", { name: /close tab/i }));
     expect(closeActiveTab).toHaveBeenCalledTimes(1);
@@ -105,7 +116,7 @@ describe("DesktopRouteErrorPage", () => {
       { initialEntries: ["/acme/issues"] },
     );
 
-    render(<RouterProvider router={router} />);
+    renderWithI18n(router);
 
     expect(openModal).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: /report error/i }));
@@ -215,11 +226,19 @@ describe("DesktopRouteErrorPage", () => {
         [{ path: "/acme/issues", element: <Boom />, errorElement: <DesktopRouteErrorPage /> }],
         { initialEntries: ["/acme/issues"] },
       );
-      render(<RouterProvider router={router} />);
+      renderWithI18n(router);
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("Something went wrong in this tab");
       expect(alert).not.toHaveTextContent("This page doesn't exist");
+    });
+
+    it("localizes route error pages in Chinese", async () => {
+      renderUnmatchedRoute("/Users/whoever/Desktop/shot.png", "zh-Hans");
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("此页面不存在");
+      expect(screen.getByRole("button", { name: "前往任务列表" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "关闭标签页" })).toBeInTheDocument();
     });
   });
 });

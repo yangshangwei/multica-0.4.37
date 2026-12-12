@@ -1,5 +1,11 @@
 {
+  "navigation": {
+    "go_back": "后退",
+    "go_forward": "前进"
+  },
   "tabs": {
+    "new_tab": "新建标签页",
+    "default_issues_title": "任务",
     "move_left": "向左移动",
     "move_right": "向右移动",
     "reorder_hint": "按 Alt+Shift+左方向键或 Alt+Shift+右方向键移动此标签页，也可以使用右键菜单中的向左移动或向右移动。",
@@ -70,6 +76,37 @@
       "start_hint": "启动守护进程后即可查看日志。",
       "waiting": "等待日志…",
       "realtime_hint": "新日志会实时显示在这里。"
+    }
+  },
+  "errors": {
+    "unknown": "未知路由错误",
+    "not_found": {
+      "title": "此页面不存在",
+      "description": "Multica 中没有匹配该地址的内容。如果你是通过链接进入的，它可能指向他人电脑上的本地文件而非应用页面。"
+    },
+    "route": {
+      "title": "此标签页出现异常",
+      "description": "路由渲染错误已被隔离，未影响整个桌面端窗口。你可以重新加载此标签页，若问题反复出现请提交错误报告。"
+    },
+    "issue_unavailable": {
+      "title": "任务不可用",
+      "description": "该工作空间已不再属于你的账号。"
+    },
+    "issue_window": {
+      "title": "出错了"
+    },
+    "app_crash": {
+      "title": "出错了",
+      "description": "Multica 桌面端遇到意外错误，无法继续渲染。重新加载通常可以恢复——你的工作数据已保存在服务器上。",
+      "fallback_message": "发生了意外错误。"
+    },
+    "actions": {
+      "go_to_issues": "前往任务列表",
+      "close_tab": "关闭标签页",
+      "reload_tab": "重新加载标签页",
+      "report_error": "报告错误",
+      "reload": "重新加载",
+      "close_window": "关闭窗口"
     }
   }
 }

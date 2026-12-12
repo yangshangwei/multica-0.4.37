@@ -4,6 +4,7 @@ import { AlertTriangle, Compass, RotateCw, Send, X } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import type { DesktopRouteErrorFeedbackContext } from "@multica/core/feedback";
 import { useModalStore } from "@multica/core/modals";
+import { useT } from "@multica/views/i18n";
 import { useTabStore } from "@/stores/tab-store";
 
 export function createRouteErrorFeedbackContext({
@@ -56,6 +57,7 @@ export function DesktopRouteErrorPage() {
 }
 
 function DesktopNotFoundPage() {
+  const { t } = useT("desktop");
   const location = useLocation();
   const recoveryRoute = useRecoveryRoute();
 
@@ -68,11 +70,9 @@ function DesktopNotFoundPage() {
         <Compass className="h-6 w-6" aria-hidden="true" />
       </div>
       <div className="space-y-2">
-        <h2 className="text-title font-semibold">This page doesn&apos;t exist</h2>
+        <h2 className="text-title font-semibold">{t(($) => $.errors.not_found.title)}</h2>
         <p className="max-w-lg text-body text-muted-foreground">
-          Nothing in Multica matches this address. If you got here from a link,
-          it probably points at a file on someone else&apos;s computer rather
-          than a page.
+          {t(($) => $.errors.not_found.description)}
         </p>
         <p className="max-w-lg truncate font-mono text-caption text-muted-foreground">
           {location.pathname}
@@ -91,7 +91,7 @@ function DesktopNotFoundPage() {
                 .navigateActiveSession(recoveryRoute, { replace: true })
             }
           >
-            Go to issues
+            {t(($) => $.errors.actions.go_to_issues)}
           </Button>
         ) : null}
         <Button
@@ -99,7 +99,7 @@ function DesktopNotFoundPage() {
           onClick={() => useTabStore.getState().closeActiveTab()}
         >
           <X className="mr-2 h-4 w-4" aria-hidden="true" />
-          Close tab
+          {t(($) => $.errors.actions.close_tab)}
         </Button>
       </div>
     </div>
@@ -107,6 +107,7 @@ function DesktopNotFoundPage() {
 }
 
 function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
+  const { t } = useT("desktop");
   const recoveryRoute = useRecoveryRoute();
   const feedbackContext = useMemo(
     () =>
@@ -116,7 +117,8 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
       }),
     [error],
   );
-  const message = normalizeError(error).message;
+  const rawMessage = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const message = rawMessage || t(($) => $.errors.unknown);
 
   return (
     <div
@@ -127,10 +129,9 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
         <AlertTriangle className="h-6 w-6" aria-hidden="true" />
       </div>
       <div className="space-y-2">
-        <h2 className="text-title font-semibold">Something went wrong in this tab</h2>
+        <h2 className="text-title font-semibold">{t(($) => $.errors.route.title)}</h2>
         <p className="max-w-lg text-body text-muted-foreground">
-          A route-level renderer error was contained before it could take down the
-          desktop shell. Reload this tab, or send the report if it keeps happening.
+          {t(($) => $.errors.route.description)}
         </p>
         <p className="max-w-lg truncate text-caption text-muted-foreground">{message}</p>
       </div>
@@ -141,7 +142,7 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
           onClick={() => useTabStore.getState().reloadActiveTab()}
         >
           <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          Reload tab
+          {t(($) => $.errors.actions.reload_tab)}
         </Button>
         {recoveryRoute ? (
           <Button
@@ -155,7 +156,7 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
                 .navigateActiveSession(recoveryRoute, { replace: true })
             }
           >
-            Go to issues
+            {t(($) => $.errors.actions.go_to_issues)}
           </Button>
         ) : null}
         <Button
@@ -164,7 +165,7 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
           onClick={() => useTabStore.getState().closeActiveTab()}
         >
           <X className="mr-2 h-4 w-4" aria-hidden="true" />
-          Close tab
+          {t(($) => $.errors.actions.close_tab)}
         </Button>
         <Button
           type="button"
@@ -176,7 +177,7 @@ function DesktopUnexpectedErrorPage({ error }: { error: unknown }) {
           }
         >
           <Send className="mr-2 h-4 w-4" aria-hidden="true" />
-          Report error
+          {t(($) => $.errors.actions.report_error)}
         </Button>
       </div>
     </div>

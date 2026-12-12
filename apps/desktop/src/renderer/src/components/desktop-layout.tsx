@@ -33,6 +33,7 @@ import {
 } from "@multica/views/navigation";
 import { getCurrentSlug, subscribeToCurrentSlug } from "@multica/core/platform";
 import { useDesktopUnreadBadge } from "@multica/views/platform";
+import { useT } from "@multica/views/i18n";
 import {
   DesktopNavigationProvider,
   routeContentLinkPath,
@@ -47,7 +48,19 @@ import { AppearanceSettingsTab } from "./appearance-settings-tab";
 import { UpdateNotificationNavigationBridge } from "./update-notification";
 
 const TOP_BAR_HEIGHT_CLASS = "h-12";
-const WINDOW_TOOLBAR_CLEARANCE = 200;
+const MACOS_TOOLBAR_CLEARANCE = 200;
+const NON_MACOS_TOOLBAR_CLEARANCE = 120;
+
+function hasLeftTrafficLights() {
+  const os = window.desktopAPI?.appInfo?.os;
+  return os !== "windows" && os !== "linux";
+}
+
+function getWindowToolbarClearance() {
+  return hasLeftTrafficLights()
+    ? MACOS_TOOLBAR_CLEARANCE
+    : NON_MACOS_TOOLBAR_CLEARANCE;
+}
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const toolbarMotion = {
   type: "spring",
@@ -87,15 +100,20 @@ function useShellGeometry(target: number, shouldReduceMotion: boolean) {
 }
 
 function WindowToolbar() {
+  const { t } = useT("desktop");
   const { canGoBack, canGoForward, goBack, goForward } = useTabHistory();
+  const leftTrafficLights = hasLeftTrafficLights();
+  const goBackLabel = t(($) => $.navigation.go_back);
+  const goForwardLabel = t(($) => $.navigation.go_forward);
   const navButtonClassName =
-    "flex size-7 items-center justify-center rounded-md text-faint-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-30";
+    "flex size-7 items-center justify-center rounded-md text-faint-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
 
   return (
     <div
       data-slot="window-toolbar"
       className={cn(
-        "fixed left-0 top-0 z-30 flex w-50 shrink-0 items-center pr-3 pl-23",
+        "fixed left-0 top-0 z-30 flex shrink-0 items-center pr-3",
+        leftTrafficLights ? "w-50 pl-23" : "w-30 pl-3",
         TOP_BAR_HEIGHT_CLASS,
       )}
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
@@ -113,8 +131,8 @@ function WindowToolbar() {
             type="button"
             onClick={goBack}
             disabled={!canGoBack}
-            aria-label="Go back"
-            title="Go back"
+            aria-label={goBackLabel}
+            title={goBackLabel}
             className={navButtonClassName}
             style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
           >
@@ -124,8 +142,8 @@ function WindowToolbar() {
             type="button"
             onClick={goForward}
             disabled={!canGoForward}
-            aria-label="Go forward"
-            title="Go forward"
+            aria-label={goForwardLabel}
+            title={goForwardLabel}
             className={navButtonClassName}
             style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
           >
@@ -140,12 +158,13 @@ function WindowToolbar() {
 function SidebarTopSpacer() {
   const { state, isCompact } = useSidebar();
   const iconRail = state === "collapsed" && !isCompact;
+  const toolbarClearance = getWindowToolbarClearance();
   // Native drag hit testing ignores the toolbar's z-index. Keep this region
   // beyond its controls so the sidebar toggle and history buttons receive clicks.
   return (
     <div
       className={cn("min-w-0 shrink-0", TOP_BAR_HEIGHT_CLASS)}
-      style={{ WebkitAppRegion: iconRail ? "no-drag" : "drag", marginLeft: iconRail ? 0 : WINDOW_TOOLBAR_CLEARANCE } as React.CSSProperties}
+      style={{ WebkitAppRegion: iconRail ? "no-drag" : "drag", marginLeft: iconRail ? 0 : toolbarClearance } as React.CSSProperties}
     />
   );
 }
@@ -170,8 +189,13 @@ function useNativeNavigationGestures() {
 // tabs do not land beneath the traffic lights or navigation controls.
 function MainTopBar({ shouldReduceMotion }: { shouldReduceMotion: boolean }) {
   const { state, isCompact } = useSidebar();
+  const toolbarClearance = getWindowToolbarClearance();
   const toolbarOffset = useShellGeometry(
-    isCompact ? WINDOW_TOOLBAR_CLEARANCE : state === "collapsed" ? WINDOW_TOOLBAR_CLEARANCE - SIDEBAR_WIDTH_INSET_ICON : 0,
+    isCompact
+      ? toolbarClearance
+      : state === "collapsed"
+        ? Math.max(0, toolbarClearance - SIDEBAR_WIDTH_INSET_ICON)
+        : 0,
     shouldReduceMotion,
   );
 

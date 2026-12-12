@@ -7,7 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@multica/ui/components/ui/select";
-import { SettingsTab } from "@multica/views/settings";
+import { Skeleton } from "@multica/ui/components/ui/skeleton";
+import { SettingsCard, SettingsRow, SettingsTab } from "@multica/views/settings";
 import { useT } from "@multica/views/i18n";
 import { toast } from "sonner";
 import type { CloseBehavior } from "../../../shared/close-behavior";
@@ -70,7 +71,15 @@ export function DesktopBehaviorSettingsTab({ introduction }: SettingsIntroductio
         title={t(($) => $.close_behavior.title)}
         description={t(($) => $.close_behavior.description)}
       >
-        <div />
+        <SettingsCard>
+          <SettingsRow
+            label={t(($) => $.close_behavior.title)}
+            description={t(($) => $.close_behavior.description)}
+            size="select-wide"
+          >
+            <Skeleton className="h-8 w-full rounded-lg" />
+          </SettingsRow>
+        </SettingsCard>
       </SettingsTab>
     );
   }
@@ -87,30 +96,40 @@ export function DesktopBehaviorSettingsTab({ introduction }: SettingsIntroductio
       title={t(($) => $.close_behavior.title)}
       description={t(($) => $.close_behavior.description)}
     >
-      <div className="space-y-3">
-        <Select
-          value={behavior}
-          onValueChange={(v) => void onChange(v as CloseBehavior)}
-          disabled={saving}
-          items={items}
+      <SettingsCard>
+        <SettingsRow
+          label={t(($) => $.close_behavior.title)}
+          description={
+            <>
+              <p>{t(($) => $.close_behavior.description)}</p>
+              {!traySupported && (
+                <p className="mt-1 text-caption text-muted-foreground">
+                  {t(($) => $.close_behavior.unsupported)}
+                </p>
+              )}
+            </>
+          }
+          size="select-wide"
         >
-          <SelectTrigger size="sm" className="w-full max-w-md" aria-label={t(($) => $.close_behavior.title)}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {availableItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {!traySupported && (
-          <p className="text-caption text-muted-foreground">
-            {t(($) => $.close_behavior.unsupported)}
-          </p>
-        )}
-      </div>
+          <Select
+            value={behavior}
+            onValueChange={(v) => void onChange(v as CloseBehavior)}
+            disabled={saving}
+            items={items}
+          >
+            <SelectTrigger size="sm" className="w-full" aria-label={t(($) => $.close_behavior.title)}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {availableItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsCard>
     </SettingsTab>
   );
 }

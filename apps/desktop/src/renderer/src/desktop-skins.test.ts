@@ -61,10 +61,13 @@ describe.each(DESKTOP_SKINS)("%s desktop palette", (skin) => {
       for (const ink of text) {
         expect(ratio(rgb(color(ink)), rgb(color(surface))), `${mode} ${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
-      for (const boundary of ["--input", "--ring", "--sidebar-ring"]) {
+      for (const boundary of ["--input", "--ring", "--sidebar-ring", "--faint-foreground"]) {
         expect(ratio(rgb(color(boundary)), rgb(color(surface))), `${boundary} on ${surface}`).toBeGreaterThanOrEqual(3);
       }
     }
+    expect(color("--primary"), "Signal-Not-Paint: --primary must stay distinct from --brand").not.toBe(color("--brand"));
+    expect(color("--faint-foreground"), "--faint-foreground must step back from --muted-foreground").not.toBe(color("--muted-foreground"));
+    expect(ratio(rgb(color("--primary-foreground")), rgb(color("--primary"))), "filled --primary").toBeGreaterThanOrEqual(4.5);
     for (const fill of ["--brand", "--brand-hover", "--brand-active"]) {
       expect(ratio(rgb(color("--brand-foreground")), rgb(color(fill))), `filled ${fill}`).toBeGreaterThanOrEqual(4.5);
     }

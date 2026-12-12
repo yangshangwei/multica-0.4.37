@@ -48,4 +48,15 @@ describe("DesktopEndpointSetupPage locale", () => {
     expect(testRuntimeConfig).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "保存并继续" })).toBeDisabled();
   });
+
+  it("omits duplicate page heading in settings variant", () => {
+    Object.defineProperty(window, "desktopAPI", {
+      configurable: true,
+      value: { systemLocale: "en-US", testRuntimeConfig: vi.fn() },
+    });
+    render(<DesktopEndpointSetupPage variant="settings" initialApiUrl="http://localhost:18080" />);
+    expect(screen.queryByRole("heading", { name: "Connect to your Multica server" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("http://localhost:18080");
+    expect(screen.getByRole("button", { name: "Test connection" })).toBeInTheDocument();
+  });
 });

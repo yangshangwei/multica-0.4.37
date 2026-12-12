@@ -104,4 +104,11 @@ describe("UpdateNotification", () => {
     unmount();
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
+
+  it("clears the bottom-right chat launcher with raised floating surface styling", () => {
+    render(tree());
+    act(() => updateDownloaded({ version: "0.4.27" }));
+    const banner = screen.getByRole("status", { name: "Update ready" });
+    expect(banner).toHaveClass("above-chat-launcher", "bg-surface-raised");
+  });
 });

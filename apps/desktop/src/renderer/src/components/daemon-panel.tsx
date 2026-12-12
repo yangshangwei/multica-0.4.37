@@ -21,6 +21,7 @@ import {
 import { cn } from "@multica/ui/lib/utils";
 import { copyText } from "@multica/ui/lib/clipboard";
 import { Button } from "@multica/ui/components/ui/button";
+import { Input } from "@multica/ui/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -50,8 +51,8 @@ const LEVELS: readonly LogLevel[] = ["DEBUG", "INFO", "WARN", "ERROR"];
 const LEVEL_BADGE_CLASS: Record<LogLevel, string> = {
   DEBUG: "border-muted-foreground/25 text-muted-foreground",
   INFO: "border-foreground/15 text-foreground",
-  WARN: "border-warning/40 text-warning",
-  ERROR: "border-destructive/40 text-destructive",
+  WARN: "border-warning/40 text-warning-foreground",
+  ERROR: "border-destructive/40 text-destructive-foreground",
 };
 
 // What gets rendered in the viewport — a single line or a folded group of
@@ -278,12 +279,12 @@ export function DaemonPanel({
           {/* Search */}
           <div className="relative w-56">
             <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
+            <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t(($) => $.daemon_logs.search)}
               aria-label={t(($) => $.daemon_logs.search)}
-              className="h-7 w-full rounded-md border bg-background pl-7 pr-2 text-caption placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-7 rounded-md bg-background pl-7 pr-2 text-caption md:text-caption"
             />
           </div>
 
@@ -388,7 +389,7 @@ export function DaemonPanel({
             <button
               type="button"
               onClick={handleResume}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 hover:bg-muted hover:text-foreground"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowDown className="size-3" />
               {t(($) => $.daemon_logs.jump_to_latest)}
@@ -466,7 +467,7 @@ function FilterChip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 text-caption transition-colors hover:bg-accent",
+        "inline-flex h-7 items-center gap-1 rounded-md border bg-background px-2 text-caption transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
           ? variant
             ? LEVEL_BADGE_CLASS[variant]
@@ -605,7 +606,7 @@ function GroupRows({
           type="button"
           onClick={onToggle}
           aria-expanded={false}
-          className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 bg-muted/30 px-2 py-0.5 text-micro italic text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 bg-muted/30 px-2 py-0.5 text-micro italic text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>···</span>
           <span>
@@ -642,7 +643,7 @@ function GroupRows({
         type="button"
         onClick={onToggle}
         aria-expanded
-        className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 px-2 py-0.5 text-micro italic text-muted-foreground hover:text-foreground"
+        className="my-0.5 ml-2 inline-flex w-fit items-center gap-2 rounded border border-dashed border-muted-foreground/25 px-2 py-0.5 text-micro italic text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span>···</span>
         <span>

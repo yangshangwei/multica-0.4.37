@@ -5,6 +5,7 @@ import { Input } from "@multica/ui/components/ui/input";
 import { Label } from "@multica/ui/components/ui/label";
 import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 import { DragStrip } from "@multica/views/platform";
+import { SettingsCard } from "@multica/views/settings";
 import { RESOURCES } from "@multica/views/locales";
 import type { SupportedLocale } from "@multica/core/i18n";
 import { CheckCircle2, Loader2, Server, XCircle } from "lucide-react";
@@ -65,6 +66,7 @@ export function DesktopEndpointSetupPage({
   initialError,
   initialApiUrl,
   embedded = false,
+  variant = "standalone",
   secondaryAction,
   notice,
   saveLabel,
@@ -73,6 +75,7 @@ export function DesktopEndpointSetupPage({
   initialError?: string;
   initialApiUrl?: string;
   embedded?: boolean;
+  variant?: "standalone" | "settings";
   notice?: ReactNode;
   saveLabel?: string;
   locale?: string;
@@ -132,6 +135,32 @@ export function DesktopEndpointSetupPage({
     } catch { setStatus({ kind: "failure", message: t.saveFailed }); }
     finally { setSaving(false); }
   };
+
+  if (variant === "settings") {
+    return (
+      <SettingsCard>
+        <div className="space-y-4 p-4">
+          {initialError && <Alert variant="destructive"><XCircle /><AlertDescription>{initialError}</AlertDescription></Alert>}
+          {notice && <Alert><AlertDescription>{notice}</AlertDescription></Alert>}
+          <div className="max-w-lg space-y-2">
+            <Label htmlFor="runtime-address">{t.address}</Label>
+            <div className="relative">
+              <Server className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input id="runtime-address" className="pl-9" value={address} onBlur={() => setError(validate(address, t.required, t.invalid))} disabled={saving} onChange={(e) => editAddress(e.target.value)} placeholder={t.placeholder} aria-invalid={Boolean(error)} aria-describedby={error ? "runtime-address-error" : undefined} />
+            </div>
+            {error && <p id="runtime-address-error" className="text-caption text-destructive">{error}</p>}
+            {needsRetest && !status && !error && <p role="status" className="text-caption text-muted-foreground">{t.changed}</p>}
+          </div>
+          {status && <Alert className="max-w-lg" variant={status.kind === "failure" ? "destructive" : "default"}>{status.kind === "success" ? <CheckCircle2 className="text-success" /> : <XCircle />}<AlertDescription>{status.message}</AlertDescription></Alert>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={testing || saving} onClick={() => void onTest()}>{testing && <Loader2 className="motion-safe:animate-spin" />}{testing ? t.testing : t.test}</Button>
+            <Button type="button" size="sm" disabled={testing || saving || Boolean(error) || Boolean(validate(address, t.required, t.invalid))} onClick={() => void onSave()}>{saving && <Loader2 className="motion-safe:animate-spin" />}{saving ? t.saving : saveLabel ?? t.save}</Button>
+          </div>
+          {secondaryAction && <div>{secondaryAction}</div>}
+        </div>
+      </SettingsCard>
+    );
+  }
 
   return <div className={`flex ${embedded ? "min-h-full" : "h-screen"} flex-col bg-background text-foreground`}>
     {!embedded && <DragStrip />}

@@ -459,7 +459,15 @@ function SortableTabItem({
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
-        <div className="relative hidden shrink-0 items-center gap-0.5 pr-1 group-hover/tab:flex group-focus-within/tab:flex [@media(hover:none)]:flex">
+        <div
+          className={cn(
+            "pointer-events-none absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-r-md pl-4 pr-0.5 opacity-0 transition-opacity",
+            "group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-within/tab:pointer-events-auto group-focus-within/tab:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
+            isActive
+              ? "bg-gradient-to-l from-page-canvas via-page-canvas/95 to-transparent"
+              : "bg-gradient-to-l from-sidebar-accent via-sidebar-accent/95 to-transparent",
+          )}
+        >
           <button
             onClick={handleTogglePin}
             type="button"
@@ -560,8 +568,10 @@ function NewTabEdgeFeedback({
 }
 
 function NewTabButton() {
+  const { t } = useT("desktop");
   const addTab = useTabStore((s) => s.addTab);
   const setActiveTab = useTabStore((s) => s.setActiveTab);
+  const newTabLabel = t(($) => $.tabs.new_tab);
 
   const handleClick = () => {
     // New tab opens in the currently active workspace — tabs are scoped
@@ -569,7 +579,7 @@ function NewTabButton() {
     const activeSlug = useTabStore.getState().activeWorkspaceSlug;
     if (!activeSlug) return;
     const path = paths.workspace(activeSlug).issues();
-    const tabId = addTab(path, "Issues");
+    const tabId = addTab(path, t(($) => $.tabs.default_issues_title));
     if (tabId) setActiveTab(tabId);
   };
 
@@ -577,10 +587,10 @@ function NewTabButton() {
     <button
       type="button"
       onClick={handleClick}
-      aria-label="New tab"
-      title="New tab"
+      aria-label={newTabLabel}
+      title={newTabLabel}
       style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-      className="mb-1 flex size-7 shrink-0 items-center justify-center self-end rounded-md text-faint-foreground transition-colors hover:bg-muted/50 hover:text-muted-foreground"
+      className="mb-1 flex size-7 shrink-0 items-center justify-center self-end rounded-md text-faint-foreground transition-colors hover:bg-muted/50 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Plus className="size-3.5" />
     </button>

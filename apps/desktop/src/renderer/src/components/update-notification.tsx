@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { Button } from "@multica/ui/components/ui/button";
 import type { SupportedLocale } from "@multica/core/i18n";
 import { paths } from "@multica/core/paths";
 import { useNavigation } from "@multica/views/navigation";
@@ -60,12 +61,12 @@ export function UpdateNotification({ locale }: { locale: SupportedLocale }) {
   if (dismissed) return null;
 
   return (
-    <div role="status" aria-label={copy.ready} className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-background p-4 motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fade-in duration-300">
+    <div role="status" aria-label={copy.ready} className="fixed above-chat-launcher right-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-surface-border bg-surface-raised p-4 shadow-[var(--floating-shadow)] motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fade-in duration-300">
       <button
         type="button"
         aria-label={copy.dismiss}
         onClick={() => setDismissed(true)}
-        className="absolute top-2 right-2 rounded-md p-1 text-muted-foreground hover:text-foreground transition-colors"
+        className="absolute top-2 right-2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden="true" className="size-3.5" />
       </button>
@@ -81,21 +82,22 @@ export function UpdateNotification({ locale }: { locale: SupportedLocale }) {
           </p>
           {!openChangelog ? <p className="mt-1 text-caption text-muted-foreground">{copy.workspace_required}</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={!openChangelog}
               onClick={() => openChangelog?.(state.version)}
-              className="inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-caption font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {copy.changelog}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="sm"
               onClick={() => window.updater.installUpdate()}
-              className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-caption font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               {copy.restart}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

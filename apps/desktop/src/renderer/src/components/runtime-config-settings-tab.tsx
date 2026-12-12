@@ -15,12 +15,12 @@ export function RuntimeConfigSettingsTab({ introduction }: SettingsIntroductionP
     >
       {runtimeConfig.ok ? (
         <DesktopEndpointSetupPage
-          embedded
+          variant="settings"
           initialApiUrl={runtimeConfig.config.apiUrl}
         />
       ) : (
         <DesktopEndpointSetupPage
-          embedded
+          variant="settings"
           initialError={runtimeConfig.error.message}
         />
       )}

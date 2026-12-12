@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RESOURCES } from "@multica/views/locales";
 import type { AuthRecoveryState } from "@multica/core/auth";
 
 const state = vi.hoisted(() => ({
@@ -59,7 +60,10 @@ vi.mock("@multica/views/collaboration", () => ({
 }));
 
 vi.mock("@multica/views/i18n", () => ({
-  useT: () => ({ t: (select: (messages: { page: { title: string } }) => string) => select({ page: { title: "Collaboration" } }) }),
+  useT: (ns?: keyof typeof RESOURCES.en) => ({
+    t: (select: (messages: unknown) => string) =>
+      select(ns ? RESOURCES.en[ns] : RESOURCES.en.collaboration),
+  }),
 }));
 
 vi.mock("@multica/ui/components/common/multica-icon", () => ({

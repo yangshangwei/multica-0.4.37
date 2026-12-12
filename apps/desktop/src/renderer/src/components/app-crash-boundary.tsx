@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { ErrorBoundary } from "@multica/ui/components/common/error-boundary";
 import { Button } from "@multica/ui/components/ui/button";
 import { captureException } from "@multica/core/analytics";
+import type { SupportedLocale } from "@multica/core/i18n";
+import { RESOURCES } from "@multica/views/locales";
 import { DragStrip } from "@multica/views/platform";
 
 /**
@@ -57,7 +59,43 @@ export function AppCrashBoundary({ children }: { children: ReactNode }) {
  * the window all over again. DragStrip and Button are static markup with no
  * hooks, stores or workspace context.
  */
+function getCrashCopy() {
+  try {
+    const rawLocale =
+      window.desktopAPI?.systemLocale ??
+      (typeof navigator !== "undefined" ? navigator.language : "en");
+    const key: SupportedLocale = rawLocale?.startsWith("zh") ? "zh-Hans" : "en";
+    const desktop = RESOURCES[key].desktop as unknown as {
+      errors: {
+        app_crash: {
+          title: string;
+          description: string;
+          fallback_message: string;
+        };
+        actions: {
+          reload: string;
+        };
+      };
+    };
+    return {
+      title: desktop.errors.app_crash.title,
+      description: desktop.errors.app_crash.description,
+      fallbackMessage: desktop.errors.app_crash.fallback_message,
+      reload: desktop.errors.actions.reload,
+    };
+  } catch {
+    return {
+      title: "Something went wrong",
+      description:
+        "Multica Desktop hit an unexpected error and could not keep rendering. Reloading usually recovers — your work is stored on the server.",
+      fallbackMessage: "An unexpected error occurred.",
+      reload: "Reload",
+    };
+  }
+}
+
 function CrashFallback({ error }: { error: Error }) {
+  const copy = getCrashCopy();
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <DragStrip />
@@ -66,17 +104,15 @@ function CrashFallback({ error }: { error: Error }) {
         className="flex flex-1 items-center justify-center overflow-auto p-8"
       >
         <div className="max-w-xl rounded-lg border bg-card p-6 shadow-sm">
-          <h1 className="text-title font-semibold">Something went wrong</h1>
+          <h1 className="text-title font-semibold">{copy.title}</h1>
           <p className="mt-3 text-body text-muted-foreground">
-            Multica Desktop hit an unexpected error and could not keep
-            rendering. Reloading usually recovers — your work is stored on the
-            server.
+            {copy.description}
           </p>
           <pre className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-caption text-muted-foreground">
-            {error.message || "An unexpected error occurred."}
+            {error.message || copy.fallbackMessage}
           </pre>
           <Button className="mt-4" onClick={() => window.location.reload()}>
-            Reload
+            {copy.reload}
           </Button>
         </div>
       </div>

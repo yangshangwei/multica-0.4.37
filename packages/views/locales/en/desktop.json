@@ -1,5 +1,11 @@
 {
+  "navigation": {
+    "go_back": "Go back",
+    "go_forward": "Go forward"
+  },
   "tabs": {
+    "new_tab": "New tab",
+    "default_issues_title": "Issues",
     "move_left": "Move left",
     "move_right": "Move right",
     "reorder_hint": "Press Alt+Shift+Left Arrow or Alt+Shift+Right Arrow to move this tab. You can also use Move left or Move right in its context menu.",
@@ -76,6 +82,37 @@
       "start_hint": "Start the daemon to see logs here.",
       "waiting": "Waiting for logs…",
       "realtime_hint": "New entries will appear in real time."
+    }
+  },
+  "errors": {
+    "unknown": "Unknown route error",
+    "not_found": {
+      "title": "This page doesn't exist",
+      "description": "Nothing in Multica matches this address. If you got here from a link, it probably points at a file on someone else's computer rather than a page."
+    },
+    "route": {
+      "title": "Something went wrong in this tab",
+      "description": "A route-level renderer error was contained before it could take down the desktop shell. Reload this tab, or send the report if it keeps happening."
+    },
+    "issue_unavailable": {
+      "title": "Issue unavailable",
+      "description": "This workspace is no longer available in your account."
+    },
+    "issue_window": {
+      "title": "Something went wrong"
+    },
+    "app_crash": {
+      "title": "Something went wrong",
+      "description": "Multica Desktop hit an unexpected error and could not keep rendering. Reloading usually recovers — your work is stored on the server.",
+      "fallback_message": "An unexpected error occurred."
+    },
+    "actions": {
+      "go_to_issues": "Go to issues",
+      "close_tab": "Close tab",
+      "reload_tab": "Reload tab",
+      "report_error": "Report error",
+      "reload": "Reload",
+      "close_window": "Close window"
     }
   }
 }

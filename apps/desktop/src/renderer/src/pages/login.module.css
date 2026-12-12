@@ -14,6 +14,20 @@
   --login-plane-shade: oklch(0.215 0.01 260);
 }
 
+:global(html[data-desktop-skin]) .scene {
+  --login-canvas: var(--app-shell);
+  --login-edge: color-mix(in oklab, var(--app-shell) 86%, var(--foreground));
+  --login-plane-light: var(--surface);
+  --login-plane-shade: var(--page-canvas);
+}
+
+:global(html[data-desktop-skin].dark) .scene {
+  --login-canvas: var(--page-canvas);
+  --login-edge: var(--app-shell);
+  --login-plane-light: var(--surface-hover);
+  --login-plane-shade: var(--surface);
+}
+
 /* Keep the backdrop behind the drag strip and controls without clipping
    the page's scrollable content in short windows. */
 .scene::before,

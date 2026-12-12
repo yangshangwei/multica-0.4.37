@@ -122,10 +122,11 @@ vi.mock("./tab-content", () => ({
 
 const { DesktopShell } = await import("./desktop-layout");
 
-function renderShell() {
+function renderShell(os: "macos" | "windows" | "linux" = "macos") {
   (
     window as unknown as { desktopAPI: Record<string, unknown> }
   ).desktopAPI = {
+    appInfo: { version: "0.4.37", os },
     onNavigationGesture: () => () => {},
     onInboxOpen: (handler: (payload: SystemNotificationPayload) => void) => { inboxBridge.open = handler; return () => { inboxBridge.open = null; }; },
   };
@@ -274,6 +275,24 @@ describe("DesktopShell sidebar trigger", () => {
     expect(header.style.paddingLeft).toBe("200px");
     expect(dragRegion.style.left).toBe("200px");
     expect(canvas.style.marginLeft).toBe("8px");
+  });
+
+  it.each(["windows", "linux"] as const)("removes macOS traffic-light clearance on %s", async (os) => {
+    reducedMotion = true;
+    const { container } = renderShell(os);
+    const toolbar = container.querySelector("[data-slot='window-toolbar']")!;
+    const spacer = container.querySelector("[data-slot='sidebar-inner'] > :first-child")!;
+    const header = container.querySelector("header")!;
+    const trigger = container.querySelector("[data-slot='sidebar-trigger']")!;
+
+    expect(toolbar).toHaveClass("w-30", "pl-3");
+    expect(spacer).toHaveStyle({ marginLeft: "120px" });
+
+    fireEvent.click(trigger);
+    await act(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+    expect(header.style.paddingLeft).toBe("56px");
   });
 });
 

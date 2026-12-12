@@ -90,4 +90,26 @@ describe("AppCrashBoundary", () => {
       { source: "desktop-renderer-boundary" },
     );
   });
+
+  it("localizes the crash fallback from systemLocale without requiring i18n context", () => {
+    const previous = (window as unknown as { desktopAPI?: unknown }).desktopAPI;
+    Object.defineProperty(window, "desktopAPI", {
+      configurable: true,
+      value: { systemLocale: "zh-CN" },
+    });
+    try {
+      render(
+        <AppCrashBoundary>
+          <Boom />
+        </AppCrashBoundary>,
+      );
+      expect(screen.getByRole("heading", { name: "出错了" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "重新加载" })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "desktopAPI", {
+        configurable: true,
+        value: previous,
+      });
+    }
+  });
 });

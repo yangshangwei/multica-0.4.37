@@ -15,6 +15,7 @@ import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 import { ModalRegistry } from "@multica/views/modals/registry";
 import { WorkspacePresencePrefetch } from "@multica/views/layout";
 import { DragStrip } from "@multica/views/platform";
+import { useT } from "@multica/views/i18n";
 import type { IssueWindowContext } from "../../../shared/issue-window";
 import { DesktopConnectionRecoveryBoundary } from "./connection-recovery-boundary";
 import { useWorkspaceConnectionRecovery } from "../hooks/use-workspace-connection-recovery";
@@ -101,6 +102,8 @@ function IssueWindowFrame({ children }: { children: React.ReactNode }) {
 }
 
 function IssueWindowUnavailable() {
+  const { t } = useT("desktop");
+
   return (
     <IssueWindowFrame>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
@@ -108,13 +111,13 @@ function IssueWindowUnavailable() {
           <AlertTriangle className="size-6" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h1 className="text-title font-semibold">Issue unavailable</h1>
+          <h1 className="text-title font-semibold">{t(($) => $.errors.issue_unavailable.title)}</h1>
           <p className="text-body text-muted-foreground">
-            This workspace is no longer available in your account.
+            {t(($) => $.errors.issue_unavailable.description)}
           </p>
         </div>
         <Button variant="outline" onClick={() => window.desktopAPI.closeWindow()}>
-          Close window
+          {t(($) => $.errors.actions.close_window)}
         </Button>
       </div>
     </IssueWindowFrame>
@@ -122,8 +125,9 @@ function IssueWindowUnavailable() {
 }
 
 function IssueWindowRouteError() {
+  const { t } = useT("desktop");
   const error = useRouteError();
-  const message = error instanceof Error ? error.message : "Unknown route error";
+  const message = error instanceof Error && error.message ? error.message : t(($) => $.errors.unknown);
 
   return (
     <IssueWindowFrame>
@@ -135,7 +139,7 @@ function IssueWindowRouteError() {
           <AlertTriangle className="size-6" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h1 className="text-title font-semibold">Something went wrong</h1>
+          <h1 className="text-title font-semibold">{t(($) => $.errors.issue_window.title)}</h1>
           <p className="max-w-lg truncate text-body text-muted-foreground">
             {message}
           </p>
@@ -143,11 +147,11 @@ function IssueWindowRouteError() {
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => window.location.reload()}>
             <RotateCw className="size-4" aria-hidden="true" />
-            Reload
+            {t(($) => $.errors.actions.reload)}
           </Button>
           <Button variant="outline" onClick={() => window.desktopAPI.closeWindow()}>
             <X className="size-4" aria-hidden="true" />
-            Close window
+            {t(($) => $.errors.actions.close_window)}
           </Button>
         </div>
       </div>

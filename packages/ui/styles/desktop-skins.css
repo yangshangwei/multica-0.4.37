@@ -16,13 +16,13 @@
   --card-foreground: var(--skin-ink);
   --popover: var(--skin-panel);
   --popover-foreground: var(--skin-ink);
-  --primary: var(--skin-accent);
-  --primary-foreground: var(--skin-on-accent);
+  --primary: var(--skin-primary);
+  --primary-foreground: var(--skin-on-primary);
   --secondary: var(--skin-hover);
   --secondary-foreground: var(--skin-ink);
   --muted: var(--skin-hover);
   --muted-foreground: var(--skin-muted-ink);
-  --faint-foreground: var(--skin-muted-ink);
+  --faint-foreground: var(--skin-faint-ink);
   --accent: var(--skin-selection);
   --accent-foreground: var(--skin-ink);
   --border: var(--skin-line);
@@ -36,8 +36,8 @@
   --brand-foreground: var(--skin-on-accent);
   --sidebar: var(--skin-shell);
   --sidebar-foreground: var(--skin-ink);
-  --sidebar-primary: var(--skin-accent);
-  --sidebar-primary-foreground: var(--skin-on-accent);
+  --sidebar-primary: var(--skin-primary);
+  --sidebar-primary-foreground: var(--skin-on-primary);
   --sidebar-accent: var(--skin-selection);
   --sidebar-accent-foreground: var(--skin-ink);
   --sidebar-border: var(--skin-line);
@@ -88,6 +88,9 @@
   --skin-panel: #ffffff;
   --skin-ink: #272b34;
   --skin-muted-ink: #626b7b;
+  --skin-faint-ink: #768091;
+  --skin-primary: #272b34;
+  --skin-on-primary: #ffffff;
   --skin-line: #e0e4eb;
   --skin-accent: #425eb3;
   --skin-on-accent: #ffffff;
@@ -106,6 +109,9 @@
   --skin-panel: #24282f;
   --skin-ink: #edf0f6;
   --skin-muted-ink: #aab2c0;
+  --skin-faint-ink: #8b94a5;
+  --skin-primary: #e4e8f0;
+  --skin-on-primary: #1a1d24;
   --skin-line: #343a45;
   --skin-accent: #afbeff;
   --skin-on-accent: #1c284a;
@@ -124,6 +130,9 @@
   --skin-panel: #fffdf8;
   --skin-ink: #3d3228;
   --skin-muted-ink: #70604f;
+  --skin-faint-ink: #847360;
+  --skin-primary: #3d3228;
+  --skin-on-primary: #fffdf8;
   --skin-line: #e3dacc;
   --skin-accent: #96523a;
   --skin-on-accent: #ffffff;
@@ -142,6 +151,9 @@
   --skin-panel: #312b24;
   --skin-ink: #f4eade;
   --skin-muted-ink: #c0b19e;
+  --skin-faint-ink: #9c8c79;
+  --skin-primary: #ece0d1;
+  --skin-on-primary: #27201a;
   --skin-line: #4a4034;
   --skin-accent: #e7b28e;
   --skin-on-accent: #3f281c;
@@ -160,6 +172,9 @@
   --skin-panel: #fcfdf9;
   --skin-ink: #283e30;
   --skin-muted-ink: #546858;
+  --skin-faint-ink: #6f8273;
+  --skin-primary: #283e30;
+  --skin-on-primary: #fcfdf9;
   --skin-line: #d6e1d2;
   --skin-accent: #37694b;
   --skin-on-accent: #ffffff;
@@ -178,6 +193,9 @@
   --skin-panel: #223e30;
   --skin-ink: #eff4e8;
   --skin-muted-ink: #b2c6b4;
+  --skin-faint-ink: #93a996;
+  --skin-primary: #e4ede0;
+  --skin-on-primary: #182c21;
   --skin-line: #365242;
   --skin-accent: #bdd5a8;
   --skin-on-accent: #203a24;
@@ -196,6 +214,9 @@
   --skin-panel: #ffffff;
   --skin-ink: #293e55;
   --skin-muted-ink: #556980;
+  --skin-faint-ink: #6f8298;
+  --skin-primary: #293e55;
+  --skin-on-primary: #ffffff;
   --skin-line: #dbe4ee;
   --skin-accent: #3e6791;
   --skin-on-accent: #ffffff;
@@ -215,6 +236,9 @@
   --skin-panel: #2d4056;
   --skin-ink: #ecf3fa;
   --skin-muted-ink: #b9c8d9;
+  --skin-faint-ink: #9cb0c5;
+  --skin-primary: #e3edf7;
+  --skin-on-primary: #1f2e40;
   --skin-line: #445973;
   --skin-accent: #b2d4f0;
   --skin-on-accent: #243c54;
@@ -234,6 +258,9 @@
   --skin-panel: #ffffff;
   --skin-ink: #30384a;
   --skin-muted-ink: #59667d;
+  --skin-faint-ink: #737f96;
+  --skin-primary: #30384a;
+  --skin-on-primary: #ffffff;
   --skin-line: #e2e6ef;
   --skin-accent: #536696;
   --skin-on-accent: #ffffff;
@@ -256,6 +283,9 @@
   --skin-panel: #2a3244;
   --skin-ink: #eff2fa;
   --skin-muted-ink: #b4bed3;
+  --skin-faint-ink: #97a3bc;
+  --skin-primary: #e6ebf7;
+  --skin-on-primary: #22293b;
   --skin-line: #3f4b63;
   --skin-accent: #c2cdef;
   --skin-on-accent: #2c3752;

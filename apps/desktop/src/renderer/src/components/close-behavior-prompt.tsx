@@ -110,8 +110,8 @@ export function CloseBehaviorPrompt() {
             </AlertDialogAction>
           )}
           <AlertDialogAction
+            variant="destructive"
             onClick={() => respond("quit")}
-            className="bg-destructive text-white hover:bg-destructive/90"
           >
             {t(($) => $.close_behavior.prompt.quit)}
           </AlertDialogAction>
