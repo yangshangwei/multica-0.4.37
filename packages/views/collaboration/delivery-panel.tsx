@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collaborationAttachmentsOptions, collaborationDeliveryHistoryOptions, deriveCollaborationDetailState,
   type CollaborationIssue, type CollaborationScope, type CollaborationSubmission } from "@multica/core/collaboration";
-import { ChevronDown } from "lucide-react";
+import { BadgeCheck, ChevronDown, FileCheck2, RotateCcw } from "lucide-react";
+import { cn } from "@multica/ui/lib/utils";
 import { accountPath } from "@multica/core/paths";
 import { Button } from "@multica/ui/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@multica/ui/components/ui/collapsible";
@@ -91,18 +92,23 @@ export function CollaborationDeliveryPanel({ scope, issue, submissionId, navigat
   const title = issue.delivery?.current ? t(($) => $.delivery.currentTitle) : submission ? t(($) => $.delivery.latestTitle) : t(($) => $.delivery.title);
   const stage = deriveCollaborationDetailState(issue, scope.userId).stage;
   const deliveryActions = issue.delivery?.current ? actions : null;
-  const currentContent = <section id="delivery" tabIndex={-1} aria-label={title} className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    <div className={`min-w-0 space-y-5 border border-surface-border bg-background p-5 @md/collaboration-detail:p-6 ${deliveryActions ? "rounded-t-lg" : "rounded-lg"}`}>
+  const currentContent = <section id="delivery" tabIndex={-1} aria-label={title} className="min-w-0 rounded-xl outline-none empty:hidden focus-visible:ring-2 focus-visible:ring-ring [&>section]:mt-4">
+    {(submission || issue.delivery === undefined || stage === "completed" || stage === "cancelled") && <div className={`min-w-0 space-y-5 border border-surface-border bg-card p-5 @md/collaboration-detail:p-6 ${deliveryActions ? "rounded-t-xl" : "rounded-xl"}`}>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <h3 className="text-title-sm font-semibold">{title}</h3>
-        {issue.delivery?.current && (stage === "pending_acceptance" || stage === "waiting_information" || stage === "legacy_review") && <span className="max-w-full rounded-md bg-muted px-2 py-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">{t(($) => $.delivery.stages[stage])}</span>}
+        <h3 className="flex items-center gap-2 text-title-sm font-semibold">
+          {submission && <FileCheck2 aria-hidden className="size-5 shrink-0 text-brand" />}{title}
+        </h3>
+        {issue.delivery?.current && (stage === "pending_acceptance" || stage === "waiting_information" || stage === "legacy_review") && <span className={cn(
+          "max-w-full rounded-md px-2 py-1 text-caption font-medium [overflow-wrap:anywhere]",
+          stage === "pending_acceptance" ? "bg-brand/10 text-brand" : "bg-warning/10 text-warning-foreground",
+        )}>{t(($) => $.delivery.stages[stage])}</span>}
       </div>
       {submission ? <CollaborationSubmissionRecord scope={scope} issueId={issue.id} issueTitle={issue.title} submission={submission} primary />
         : <p className="text-body text-muted-foreground">{issue.delivery === undefined ? t(($) => $.delivery.unavailable) : t(($) => $.delivery.empty)}</p>}
       {issue.status_category === "done" && submission?.decision === null && <p className="text-body text-muted-foreground">{t(($) => $.delivery.noAcceptanceRecorded)}</p>}
-    </div>
+    </div>}
     {deliveryActions}
-    <div className="mt-4 empty:hidden"><KnowledgeAutomationStatus scope={scope} issue={issue} onOpenKnowledge={onOpenKnowledge} /></div>
+    <KnowledgeAutomationStatus scope={scope} issue={issue} onOpenKnowledge={onOpenKnowledge} />
   </section>;
   const historyContent = <section ref={historyTarget} tabIndex={-1} id="delivery-history" hidden={issue.delivery?.has_history !== true} aria-label={t(($) => $.delivery.history)} className="min-w-0 space-y-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
     <h3 className="sr-only">{t(($) => $.delivery.history)}</h3>
@@ -166,8 +172,13 @@ export function CollaborationSubmissionRecord({ scope, issueId, issueTitle, subm
     </div>}
     <SubmissionFiles scope={scope} issueId={issueId} attachmentIds={submission.attachment_ids} />
     {submission.source_comment_id && <AppLink href={accountPath({ view: "participating", issueId, commentId: submission.source_comment_id })} className="inline-flex min-h-9 items-center text-caption text-muted-foreground underline underline-offset-4 pointer-coarse:min-h-11">{t(($) => $.delivery.sourceComment)}</AppLink>}
-    {decision && <div className="min-w-0 space-y-3 rounded-md bg-muted/30 p-4">
-      <p className="text-body font-medium">{t(($) => $.delivery.decisions[decision.kind])}</p>
+    {decision && <div className={cn("min-w-0 space-y-3 rounded-md p-4",
+      decision.kind === "accepted" ? "bg-success/5" : decision.kind === "returned" ? "bg-warning/5" : "bg-muted/30")}>
+      <p className="flex items-center gap-1.5 text-body font-semibold">
+        {decision.kind === "accepted" && <BadgeCheck aria-hidden className="size-4 text-success-foreground" />}
+        {decision.kind === "returned" && <RotateCcw aria-hidden className="size-4 text-warning-foreground" />}
+        {t(($) => $.delivery.decisions[decision.kind])}
+      </p>
       <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-caption [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:[overflow-wrap:anywhere]">
         <div><dt>{t(($) => $.delivery.decidedBy)}</dt><dd>{decision.actor?.name ?? t(($) => $.detail.unknownAuthor)}</dd></div>
         <div><dt>{t(($) => $.delivery.decisionAt)}</dt><dd><time dateTime={decision.created_at}>{new Date(decision.created_at).toLocaleString(locale)}</time></dd></div>

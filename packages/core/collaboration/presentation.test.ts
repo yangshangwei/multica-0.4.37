@@ -64,6 +64,14 @@ describe("human detail stage and next action", () => {
     const reopened = issue({ lifecycle_epoch: "2", delivery: { current: null, latest: accepted, has_history: true } });
     expect(deriveCollaborationDetailState(reopened, creator)).toMatchObject({ stage: "working", canAccept: false, latestSubmission: accepted });
   });
+  it("uses only an outstanding return from this lifecycle to guide revisions", () => {
+    const returned = { ...submission, decision: { kind: "returned", submission_id: submission.id, event_seq: "2",
+      actor_user_id: creator, actor: null, created_at: submission.created_at, reason: "Add a test", target_user_id: other } };
+    const delivery = { current: null, latest: returned, has_history: true };
+    expect(deriveCollaborationDetailState(issue({ delivery }), creator).revisionReason).toBe("Add a test");
+    expect(deriveCollaborationDetailState(issue({ delivery, lifecycle_epoch: "3" }), creator).revisionReason).toBeNull();
+    expect(deriveCollaborationDetailState(issue({ delivery, status: "cancelled", status_category: "cancelled" }), creator).revisionReason).toBeNull();
+  });
   it("retains discuss and read when workflow observations are missing", () => {
     expect(deriveCollaborationDetailState(issue({ write_context: null }), creator)).toMatchObject({ primary: "discuss", secondary: [], canSelfComplete: false });
   });
@@ -118,7 +126,15 @@ describe("human detail stage and next action", () => {
       actions: { request: { available: false, code: "forbidden" }, return: { available: false, code: "forbidden" }, repair: { available: false, code: "forbidden" } },
     } });
     const state = deriveCollaborationDetailState(blocked, other);
-    expect(state).toMatchObject({ stage: "waiting_information", primary: "discuss" });
+    expect(state).toMatchObject({ stage: "waiting_information", primary: "discuss", informationReturnBlocked: false });
     for (const action of ["return_information", "repair_information", "request_information", "transfer", "change_status"]) expect(state.secondary).not.toContain(action);
+  });
+  it("distinguishes a broken return path from an observer without return authority", () => {
+    const value = issue({ status: "blocked", status_category: "blocked", current_information_request: {
+      id: submission.id, requester: { ...collaborationIssueFixture.creator, user_id: other }, recipient: collaborationIssueFixture.handler,
+      note: "Clarify", return_status: "in_progress", return_status_fallback: false, created_at: submission.created_at,
+    }, information_workflow: { ...repairWorkflow, active_request_id: submission.id, record_state: "complete",
+      actions: { ...repairWorkflow.actions, return: { available: false, code: "return_target_unavailable" } } } });
+    expect(deriveCollaborationDetailState(value, creator)).toMatchObject({ primary: "repair_information", informationReturnBlocked: true });
   });
 });

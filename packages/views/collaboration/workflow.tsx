@@ -54,13 +54,15 @@ const statusOnlyActions = new Set<ActionName>(["change_status", "cancel", "reope
 
 export interface CollaborationInformationActions {
   disabled: boolean;
+  returnBlocked?: boolean;
   requestInformation?: (opener: HTMLElement) => void;
   returnInformation?: (opener: HTMLElement) => void;
 }
 
-export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, personalWork, toolbarAction, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef, renderHeader, renderLayout }: {
+export function CollaborationWorkflow({ scope, issue, initialAction, initialStatus, resultFromComment, resultFromWork, onResultPrepared, onDiscuss, discussion, progress, personalWork, toolbarAction, information, embedded = false, constrained = false, onDismiss, onApplied, onBusyChange, dismissRef, renderHeader, renderLayout }: {
   scope: CollaborationScope; issue: CollaborationIssue; initialAction?: "transfer" | "change_status" | "edit"; initialStatus?: string;
   resultFromComment?: CollaborationComment | null; resultFromWork?: PersonalWorkResult | null; onResultPrepared?: () => void; onDiscuss?: () => void; discussion?: CollaborationDiscussionSummary;
+  progress?: ReactNode;
   personalWork?: ReactNode;
   toolbarAction?: ReactNode;
   renderHeader?: (participants: ReactNode, headerActions?: ReactNode) => ReactNode;
@@ -338,16 +340,25 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
   </DropdownMenu> : null;
   const headerActions = moveMoreToHeader ? moreMenu : null;
   const hasInlineToolbar = secondary.length > 0 || Boolean(toolbarAction) || (!moveMoreToHeader && moreMenu !== null);
-  const hasWorkflowCard = !deliveryLayout || Boolean(personalWork) || hasInlineToolbar;
+  const hasWorkflowCard = Boolean(progress || information || personalWork) || !deliveryLayout || hasInlineToolbar;
+  const closed = Boolean(progress) && (state.stage === "completed" || state.stage === "cancelled");
+  const discuss = state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>
+    <MessageSquare aria-hidden className="size-3.5" />{progress && !closed ? t(($) => $.progress.followUp) : t(($) => $.detail.comments)}
+  </Button>;
   const workflow = <section ref={section} tabIndex={-1} aria-label={t(($) => $.workflow.title)} className={`${constrained ? "flex min-h-0 flex-1 flex-col gap-4" : "space-y-4"} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring empty:hidden`}>
-    {hasWorkflowCard && <div className={`@container/workflow min-w-0 shrink-0 ${deliveryLayout ? "space-y-3" : "overflow-hidden rounded-lg border border-surface-border bg-card"}`}>
-      {!deliveryLayout && <div className="flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between">
+    {hasWorkflowCard && <div className="@container/workflow min-w-0 shrink-0 overflow-hidden rounded-xl border border-surface-border bg-card">
+      {progress}
+      {information?.({ disabled: locked, returnBlocked: state.informationReturnBlocked,
+        requestInformation: available.includes("request_information") ? opener => { if (!locked) select("request_information", opener); } : undefined,
+        returnInformation: available.includes("return_information") ? opener => { if (!locked) select("return_information", opener); } : undefined })}
+      {!deliveryLayout && !closed && <div className={`flex flex-col items-start gap-3 p-4 @md/workflow:flex-row @md/workflow:items-center @md/workflow:justify-between ${progress ? "border-t border-surface-border bg-brand/5 @md/workflow:px-5" : ""}`}>
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
         {primary && <Button className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => void handlePrimaryClick(primary, event.currentTarget)}>{actionLabel(primary, true)}</Button>}
-        {state.primary === "discuss" && onDiscuss && <Button className="pointer-coarse:min-h-11" onClick={onDiscuss}>{t(($) => $.detail.comments)}</Button>}
+        {discuss}
       </div>}
-      {personalWork && <div className={`space-y-3 bg-muted/20 px-4 py-3 empty:hidden ${deliveryLayout ? "rounded-lg border border-surface-border" : "border-t border-surface-border"}`}>{personalWork}</div>}
-      {hasInlineToolbar && <div className={`flex min-w-0 flex-wrap items-center gap-1 ${deliveryLayout ? "" : "border-t border-surface-border px-2 py-1.5"}`}>
+      {personalWork && <div className="space-y-3 border-t border-surface-border bg-muted/20 px-4 py-3 empty:hidden">{personalWork}</div>}
+      {(hasInlineToolbar || (closed && discuss)) && <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-surface-border px-2 py-1.5">
+        {closed && discuss}
         {secondary.map((action) => {
           const Icon = secondaryIcons[action];
           return <Button key={action} variant="ghost" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 pointer-coarse:min-h-11" disabled={locked} onClick={(event) => select(action, event.currentTarget)}>
@@ -359,9 +370,6 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
         {!moveMoreToHeader && moreMenu}
       </div>}
     </div>}
-    {information?.({ disabled: locked,
-      requestInformation: available.includes("request_information") ? opener => { if (!locked) select("request_information", opener); } : undefined,
-      returnInformation: available.includes("return_information") ? opener => { if (!locked) select("return_information", opener); } : undefined })}
     {!deliveryLayout && discussion && <CollaborationDiscussionNotice summary={discussion} />}
     {!renderHeader && participants}
     {!deliveryLayout && exteriorFeedback}
@@ -380,7 +388,7 @@ export function CollaborationWorkflow({ scope, issue, initialAction, initialStat
     </Dialog>}
   </section>;
   const deliveryActions = deliveryLayout ? <>
-    <div className="@container/delivery-actions min-w-0 space-y-4 rounded-b-lg border border-t-0 border-surface-border bg-muted/30 p-5">
+    <div className="@container/delivery-actions min-w-0 space-y-4 rounded-b-xl border border-t-0 border-surface-border bg-brand/5 p-5">
       <div className="flex min-w-0 flex-col gap-4 @xl/delivery-actions:flex-row @xl/delivery-actions:items-center @xl/delivery-actions:justify-between">
         <CollaborationNextStep issue={issue} viewerId={scope.userId} state={state} />
         <div className="flex min-w-0 flex-wrap items-center gap-2">

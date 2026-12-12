@@ -65,6 +65,9 @@ export function CollaborationInformationDiscussion({ scope, issue, destination, 
   const noticeId = issue.current_information_request?.id ?? latestReply?.id ?? exchange?.response?.handoff_id ?? null;
   const activeId = issue.current_information_request?.id;
   const needsYou = Boolean(activeId && actions.returnInformation);
+  const response = !activeId && !latestReply ? exchange?.response : null;
+  const responder = response && exchange?.accounts.find(account => account.user_id === response.actor_user_id)?.name;
+  const recipient = response && exchange?.accounts.find(account => account.user_id === response.to_user_id)?.name;
   const section = useRef<HTMLDivElement>(null);
   const observation = `${issue.collaboration_revision}:${issue.lifecycle_epoch}:${issue.information_workflow?.context_version ?? ""}`;
   const [settled, setSettled] = useState<Record<string, { observation: string; element: HTMLElement | null; open: boolean }>>({});
@@ -107,11 +110,15 @@ export function CollaborationInformationDiscussion({ scope, issue, destination, 
     {history.hasNextPage && <Button variant="outline" disabled={history.isFetching} onClick={() => void history.fetchNextPage()} className="pointer-coarse:min-h-11">{t(($) => $.information.threads.more)}</Button>}
   </div>;
   return <>
-    {noticeId && (activeId || noticeId !== dismissed) && <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-1.5 ${needsYou ? "border-warning/30 bg-warning/10 text-foreground" : "border-brand/20 bg-brand/5 text-foreground"}`}>
-      {activeId ? <Clock3 aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <MessageSquareText aria-hidden className="size-4 shrink-0 text-brand" />}
-      <p className="flex min-w-0 flex-1 flex-wrap items-baseline text-label"><span className="font-medium">{needsYou ? t(($) => $.information.threads.needsYou)
-        : activeId ? t(($) => $.information.threads.waiting, { name: issue.current_information_request!.recipient.name }) : t(($) => $.information.panel.reply)}</span>
-        <span className="ml-2 line-clamp-1 text-muted-foreground">{issue.current_information_request?.note ?? latestReply?.content ?? exchange?.response?.note}</span></p>
+    {noticeId && (activeId || noticeId !== dismissed) && <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-surface-border px-4 py-2 @md/workflow:px-5 ${activeId ? "bg-warning/5" : ""}`}>
+      {activeId ? <Clock3 aria-hidden className="size-4 shrink-0 text-warning-foreground" /> : <MessageSquareText aria-hidden className="size-4 shrink-0 text-brand" />}
+      <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-label [overflow-wrap:anywhere]">
+        <span className="line-clamp-2 text-balance font-medium">{activeId && actions.returnBlocked ? t(($) => $.progress.cannotReturn)
+          : needsYou ? t(($) => $.information.threads.needsYou)
+          : activeId ? t(($) => $.information.threads.waiting, { name: issue.current_information_request!.recipient.name })
+          : responder && recipient ? t(($) => $.information.threads.returnedBy, { responder, recipient }) : t(($) => $.information.panel.reply)}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 basis-44 text-muted-foreground">{issue.current_information_request?.note ?? latestReply?.content ?? response?.note}</span>
+      </p>
       <Button type="button" variant="link" size="sm" className="h-auto min-h-8 shrink-0 px-0 text-label pointer-coarse:min-h-11" onClick={reveal}>
         {activeId ? t(($) => $.information.threads.view) : t(($) => $.information.threads.viewReply)}
       </Button>
@@ -154,7 +161,8 @@ function InformationThread({ scope, issue, requestId, item, selected, actions, o
     if (selected !== undefined || !query.isPending) onReady(requestId, root.current, open);
   }, [open, selected, query.isPending, query.error, exchange, requestId, onReady]);
   const name = (id: string | null | undefined) => exchange?.accounts.find(account => account.user_id === id)?.name.trim() || t(($) => $.detail.unknownAuthor);
-  const status = active ? actions.returnInformation ? t(($) => $.information.threads.needsYou)
+  const status = active && actions.returnBlocked ? t(($) => $.progress.cannotReturn)
+    : active ? actions.returnInformation ? t(($) => $.information.threads.needsYou)
     : t(($) => $.information.threads.waiting, { name: issue.current_information_request!.recipient.name })
     : (request?.resolution ?? known?.resolution) === "superseded" ? t(($) => $.information.threads.ended)
       : response || (request?.resolution ?? known?.resolution) === "returned" ? t(($) => $.information.threads.replied) : t(($) => $.information.threads.fallbackTopic);

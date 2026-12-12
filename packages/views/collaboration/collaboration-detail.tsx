@@ -22,6 +22,7 @@ import { recoverFocus } from "./focus";
 import { CollaborationIssueReactions } from "./discussion-actions";
 import { CollaborationDetailAuxiliary, type CollaborationDetailAuxiliaryHandle } from "./detail-auxiliary";
 import { CollaborationDeliveryPanel } from "./delivery-panel";
+import { CollaborationProgress } from "./progress";
 import { CollaborationInformationDiscussion } from "./information-discussion";
 import { useRestoredScrollRef } from "../platform";
 import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
@@ -157,7 +158,9 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   const readable = query.data !== undefined && !denied && !isCollaborationDenied(query.error);
   if (!readable && readingOrder !== null) setReadingOrder(null);
   else if (readable && !query.error && !query.isPending && readingOrder?.identity !== identity) {
-    setReadingOrder({ identity, deliveryFirst: deriveCollaborationDetailState(query.data!, scope.userId).stage === "pending_acceptance" });
+    const initial = deriveCollaborationDetailState(query.data!, scope.userId);
+    setReadingOrder({ identity, deliveryFirst: initial.stage === "pending_acceptance" ||
+      (initial.stage === "completed" && initial.latestSubmission?.decision?.kind === "accepted") });
   }
   if (!query.data || denied || isCollaborationDenied(query.error)) return <>
     {query.isPending ? <p role="status" className="py-10 text-body text-muted-foreground">{t(($) => $.page.loading)}</p>
@@ -165,6 +168,7 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
   </>;
   const issue = query.data;
   const state = deriveCollaborationDetailState(issue, scope.userId);
+  const deliveryFirst = readingOrder?.identity === identity && readingOrder.deliveryFirst;
   const canPrepareResult = state.canSelfComplete || state.primary === "submit_acceptance" || state.secondary.includes("submit_acceptance");
   const total = pages?.[0]?.total;
   // Without every page, an older comment may still carry a thread's resolution.
@@ -215,8 +219,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
         const personalWorkPanel = statusPanel || workDrafts ? <>{statusPanel}{workDrafts}</> : null;
         return <CollaborationWorkflow renderHeader={(participants, headerActions) => <header className="space-y-3">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <h2 className="min-w-0 flex-1 text-display-sm font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</h2>
-        <div className="flex shrink-0 flex-wrap items-center gap-1">
+        <h2 className="min-w-0 basis-full text-title-lg font-semibold tracking-tight [overflow-wrap:anywhere] @xl/collaboration-detail:flex-1 @xl/collaboration-detail:text-display-sm">{issue.title}</h2>
+        <div className="flex max-w-full flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11" onClick={() => {
             void copyText(navigation.getShareableUrl(accountPath({ ...destination, view: "participating", ...(destination.runId ? { runId: null, anchor: "description" as const } : {}) }))).then((copied) => {
               if (copied) toast.success(tIssues(($) => $.detail.link_copied));
@@ -253,6 +257,13 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           target={informationTarget} comments={rows} allCommentsLoaded={allLoaded} navigationKey={navigation.navigationKey}
           revealCommentId={restoringPosition || returning ? null : destination.commentId}
           actions={actions} onReveal={() => setDiscussionFilter({ intent: discussionIntent, value: "all" })} onReady={onInformationReady} onPrepareResult={canPrepareResult ? comment => setResultComment({ identity, comment }) : undefined} />}
+        progress={<CollaborationProgress issue={issue} state={state}
+          onViewActivity={opener => auxiliary.current?.open("activity", opener)}
+          onViewDelivery={deliveryFirst ? undefined : () => {
+            const delivery = root.current?.querySelector<HTMLElement>("#delivery");
+            delivery?.scrollIntoView?.({ block: "start" });
+            delivery?.focus({ preventScroll: true });
+          }} />}
         toolbarAction={toolbarAction}
         personalWork={personalWorkPanel}
         discussion={{ count: pendingThreads.length, coverage: comments.isSuccess ? allLoaded ? "complete" : "partial" : "unavailable", onView: () => {
@@ -263,17 +274,22 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           }
         } }}
         onResultPrepared={() => { setResultComment(null); setWorkResult(null); }} onDiscuss={() => {
-          const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion [data-general-composer] textarea");
-          textarea?.focus(); textarea?.scrollIntoView?.({ block: "nearest" });
-        }} renderLayout={({ workflow, deliveryActions }) => <>
-      <div className="flex flex-col gap-4">{workflow}
-      <CollaborationDetailAuxiliary key={`auxiliary:${identity}`} ref={auxiliary} scope={scope} issue={issue}
-        destination={returning && (destination.anchor === "memory" || destination.memoryVersion) ? { ...destination, anchor: undefined, memoryVersion: null } : destination}
-        isScopeResume={restoringPosition} navigationKey={navigation.navigationKey} />
-    </div>
-    <div className="mt-8 min-w-0 space-y-8">
+          if (visibleDiscussion === "information") setDiscussionFilter({ intent: discussionIntent, value: "all" });
+          requestAnimationFrame(() => {
+            const textarea = root.current?.querySelector<HTMLTextAreaElement>("#discussion [data-general-composer] textarea");
+            textarea?.focus({ preventScroll: true });
+            textarea?.scrollIntoView?.({ block: "nearest" });
+          });
+        }} renderLayout={({ workflow, deliveryActions }) => {
+          const coordination = <div key="coordination" className="flex min-w-0 flex-col gap-4">
+            {workflow}
+            <CollaborationDetailAuxiliary key={`auxiliary:${identity}`} ref={auxiliary} scope={scope} issue={issue}
+              destination={returning && (destination.anchor === "memory" || destination.memoryVersion) ? { ...destination, anchor: undefined, memoryVersion: null } : destination}
+              isScopeResume={restoringPosition} navigationKey={navigation.navigationKey} />
+          </div>;
+          return <div className="min-w-0 space-y-8">
     <CollaborationDeliveryPanel key={`delivery:${identity}`} scope={scope} issue={issue} actions={deliveryActions}
-      renderLayout={({ current, history }) => readingOrder?.identity === identity && readingOrder.deliveryFirst ? [current, requirements, history] : [requirements, current, history]} submissionId={returning ? null : destination.submissionId}
+      renderLayout={({ current, history }) => deliveryFirst ? [current, coordination, requirements, history] : [coordination, requirements, current, history]} submissionId={returning ? null : destination.submissionId}
       navigationKey={navigation.navigationKey} isScopeResume={restoringPosition || informationReady !== informationObservation}
       onOpenKnowledge={(opener) => auxiliary.current?.open("knowledge", opener)} onSubmissionReady={(element) => {
         if (restoringPosition || latestReturn.current !== undefined) return;
@@ -319,8 +335,8 @@ export function CollaborationDetail({ scope, destination, returnRestorationKey }
           {total !== undefined && <p className="text-caption text-muted-foreground">{t(($) => $.recall.loaded, { loaded: new Set((pages ?? []).flatMap((page) => page.items.map((item) => item.id))).size, total })}</p>}
         </div>} />
     </div></div></section>
-    </div>
-    </>} />;
+    </div>;
+    }} />;
       }}
     </PersonalWorkIssueLayout>
   </div>;

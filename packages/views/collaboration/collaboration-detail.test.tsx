@@ -31,8 +31,8 @@ vi.mock("@tanstack/react-query", async (original) => ({ ...await original<typeof
 }));
 vi.mock("../platform", () => ({ useRestoredScrollRef: () => restoreScroll }));
 vi.mock("../rich-content", () => ({ RichContent: () => null }));
-vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ personalWork, toolbarAction, resultFromWork, information, renderHeader, renderLayout }: { renderHeader?: (participants: ReactNode) => ReactNode; renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode; personalWork?: ReactNode; toolbarAction?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => {
-  const workflow = <section data-testid="workflow-mount">{information?.({ disabled: true })}{personalWork}{toolbarAction}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section>;
+vi.mock("./workflow", () => ({ CollaborationWorkflow: ({ progress, onDiscuss, personalWork, toolbarAction, resultFromWork, information, renderHeader, renderLayout }: { progress?: ReactNode; onDiscuss?: () => void; renderHeader?: (participants: ReactNode) => ReactNode; renderLayout?: (slots: { workflow: ReactNode; deliveryActions: ReactNode }) => ReactNode; personalWork?: ReactNode; toolbarAction?: ReactNode; resultFromWork?: PersonalWorkResult | null; information?: (actions: CollaborationInformationActions) => ReactNode }) => {
+  const workflow = <section data-testid="workflow-mount">{progress}<button onClick={onDiscuss}>Follow up</button>{information?.({ disabled: true })}{personalWork}{toolbarAction}<output data-testid="selected-work-result">{resultFromWork?.transferId}</output></section>;
   return <>{renderHeader?.(<button>Participants</button>)}{renderLayout ? renderLayout({ workflow, deliveryActions: null }) : workflow}</>;
 } }));
 // The real protected read and paired rendering are covered in information-discussion.test.tsx.
@@ -66,7 +66,7 @@ vi.mock("./comment-list", () => ({ CollaborationCommentList: ({ comments, thread
   <>{renderPagination(() => {})}<ol data-testid="comment-list" data-threads={threads.map((thread) => thread.items.length).join(",")} data-all-loaded={String(allLoaded)} data-reveal={`${revealKey}:${revealCommentId}`} data-restore-pending={String(restorePending)}>{comments.map((comment) => <li id={`comment-${comment.id}`} key={comment.id} tabIndex={-1} />)}</ol>{composer}</> }));
 vi.mock("./comment-composer", () => ({ CollaborationCommentComposer: function Composer() {
   const [value, setValue] = useState("");
-  return <form data-testid="comment-composer"><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
+  return <form data-testid="comment-composer" data-general-composer><textarea aria-label="Composer draft" value={value} onChange={(event) => setValue(event.target.value)} /></form>;
 } }));
 afterEach(() => { client.clear(); localStorage.clear(); state.comments = []; state.linkedComment = undefined; state.restoredComments = []; state.total = undefined; state.pending = true; state.hasNextPage = false; state.available = true; state.personalWork = false; state.informationReady = true; state.children = undefined; state.projection = undefined; restoredQueries.mockClear(); navigation.push.mockClear(); navigation.prefetch.mockClear(); navigation.isScopeResume = false; navigation.isHistoryTraversal = false; navigation.navigationKey = 0; restoreScroll.mockReset(); vi.restoreAllMocks(); });
 
@@ -236,6 +236,50 @@ const delivered = {
 const pendingProjection: Partial<CollaborationIssue> = {
   status: "in_review", status_category: "in_review", delivery: { current: delivered, latest: delivered, has_history: true },
 };
+it("shows the handler and the remaining handoffs instead of a second empty result card, with access to activity", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.projection = { status: "in_progress", status_category: "in_progress", handler: { ...issue.handler, user_id: delivered.id, name: "陈宇" },
+    delivery: { current: null, latest: null, has_history: false } };
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />, { locale: "zh-Hans" });
+  const progress = screen.getByRole("list", { name: "协作进度" });
+  expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent("陈宇");
+  expect(within(progress).getByText("提交结果")).toBeVisible();
+  expect(within(progress).getByText("验收")).toBeVisible();
+  expect(screen.getByText("待交付")).toBeVisible();
+  expect(screen.queryByText("尚未提交结果。")).not.toBeInTheDocument();
+  const history = screen.getByRole("button", { name: "查看流转记录" });
+  await userEvent.click(history);
+  expect(screen.getByRole("dialog", { name: "操作记录" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(history).toHaveFocus());
+});
+
+it("shows the actual recipient, unblock condition and retained result during an information request", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  state.projection = { ...pendingProjection, status: "blocked", status_category: "blocked", current_information_request: {
+    id: delivered.id, requester: issue.creator, recipient: { ...issue.handler, user_id: delivered.id, name: "Jo" },
+    note: "Please verify", created_at: delivered.created_at, return_status: "in_review", return_status_fallback: false,
+    block: { protocol_version: 1, state: "complete", unblock_condition: "Attach a test report", estimated_resolution_at: "2026-12-10T15:00:00.000000Z" },
+  } };
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
+  const progress = screen.getByRole("list", { name: "Collaboration progress" });
+  expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent("Jo");
+  expect(within(progress).getByText("Result submitted")).toBeVisible();
+  expect(within(screen.getByTestId("workflow-mount")).getByText("Attach a test report")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "View result" }));
+  expect(document.getElementById("delivery")).toHaveFocus();
+});
+
+it("leads with the accepted result on fresh entry even after completion advances the lifecycle", () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  const accepted = { ...delivered, decision: { kind: "accepted" as const, submission_id: delivered.id, event_seq: "9",
+    actor_user_id: issue.creator.user_id, actor: issue.creator, created_at: delivered.created_at, target_user_id: null, reason: null } };
+  state.projection = { status: "done", status_category: "done", lifecycle_epoch: "2", delivery: { current: null, latest: accepted, has_history: true } };
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
+  expect(document.getElementById("delivery")!.compareDocumentPosition(document.getElementById("description")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.getElementById("delivery")!.compareDocumentPosition(screen.getByTestId("workflow-mount")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("list", { name: "Collaboration progress" }).querySelector('[aria-current="step"]')).toBeNull();
+});
 it.each(["en", "zh-Hans"] as const)("starts a valid pending delivery before requirements and keeps that reading order on refresh in %s", async locale => {
   setApiInstance(new ApiClient("https://detail.example"));
   state.projection = pendingProjection;
@@ -245,6 +289,7 @@ it.each(["en", "zh-Hans"] as const)("starts a valid pending delivery before requ
   const description = document.getElementById("description")!;
   const composer = screen.getByLabelText("Composer draft");
   expect(delivery.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(delivery.compareDocumentPosition(screen.getByTestId("workflow-mount")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await userEvent.type(composer, "Keep this draft");
   state.projection = { ...pendingProjection, collaboration_revision: "9007199254740994", status: "done", status_category: "done", delivery: { current: null, latest: delivered, has_history: true } };
   mounted.rerender(page());
@@ -350,6 +395,19 @@ it("reopens and focuses shared context on each explicit anchor navigation", asyn
   mounted.rerender(view());
   expect(memory).toBeVisible();
   await waitFor(() => expect(memory).toHaveFocus());
+});
+
+it("reveals the existing draft when following up from the information-only filter", async () => {
+  setApiInstance(new ApiClient("https://detail.example"));
+  renderWithI18n(<CollaborationDetail scope={collaborationScope(issue.creator.user_id)} destination={{ view: "participating", issueId: issue.id, commentId: null }} />);
+  const draft = screen.getByLabelText("Composer draft");
+  await userEvent.type(draft, "Still working");
+  await userEvent.click(screen.getByRole("button", { name: "Information" }));
+  expect(draft).not.toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Follow up" }));
+  await waitFor(() => expect(draft).toHaveFocus());
+  expect(draft).toBeVisible();
+  expect(draft).toHaveValue("Still working");
 });
 
 it("shows the loaded range only beside Load more and keeps an older server's unknown total explicit", () => {

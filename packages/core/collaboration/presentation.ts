@@ -29,6 +29,15 @@ export function deriveCollaborationDetailState(issue: CollaborationIssue, viewer
   else if (currentSubmission !== null || issue.status_category === "in_review") stage = "legacy_review";
   else stage = "working";
 
+  // A reopened issue retains earlier decisions, but they do not assign new work.
+  const revisionReason = stage === "working" && latestSubmission?.lifecycle_epoch === issue.lifecycle_epoch &&
+    latestSubmission.decision?.kind === "returned" ? latestSubmission.decision.reason : null;
+  // An observer's lack of permission says nothing about the recipient's return path.
+  const returnCode = information?.actions.return.code;
+  const informationReturnBlocked = stage === "waiting_information" && request !== null &&
+    (returnCode === "return_target_unavailable" || returnCode === "information_repair_required" ||
+      returnCode === "information_context_unavailable" || returnCode === "status_unavailable");
+
   const available: CollaborationDetailAction[] = [];
   const add = (action: CollaborationDetailAction, enabled: boolean) => { if (enabled && !available.includes(action)) available.push(action); };
   if (writable) {
@@ -62,5 +71,6 @@ export function deriveCollaborationDetailState(issue: CollaborationIssue, viewer
   else if (handler && ["backlog", "todo"].includes(issue.status_category) && available.includes("change_status")) primary = "change_status";
   else if (handler && available.includes("submit_acceptance")) primary = "submit_acceptance";
   else if (available.includes("discuss")) primary = "discuss";
-  return { stage, primary, secondary: available.filter((action) => action !== primary), currentSubmission, latestSubmission, canAccept, canSelfComplete };
+  return { stage, primary, secondary: available.filter((action) => action !== primary), currentSubmission, latestSubmission,
+    revisionReason, informationReturnBlocked, canAccept, canSelfComplete };
 }

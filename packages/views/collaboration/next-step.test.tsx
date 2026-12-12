@@ -19,6 +19,12 @@ it("guides the external handler toward formal delivery and the observer toward t
   expect(screen.getByText(/formal result and basis for Alice/)).toBeVisible();
   rerender(show(issue, otherId));
   expect(screen.getByText(/Handler is handling this issue/)).toBeVisible();
+  expect(screen.getByText(/expected delivery time/)).toBeVisible();
+});
+it("asks for a way to unblock ordinary blocked work without inventing an information request", () => {
+  renderWithI18n(show({ ...issue, status: "blocked", status_category: "blocked" }, otherId), { locale: "zh-Hans" });
+  expect(screen.getByText(/与 Handler 确认受阻原因/)).toBeVisible();
+  expect(screen.queryByText(/补充信息/)).not.toBeInTheDocument();
 });
 it("does not invite submission when capability or write context is missing, including old clients", () => {
   const { rerender } = renderWithI18n(show({ ...issue, capabilities: { ...issue.capabilities, submit_acceptance: false } }));
@@ -46,6 +52,7 @@ it("distinguishes waiting for the initiator from an actionable acceptance", () =
   expect(screen.getByText(/Your acceptance is needed/)).toBeVisible();
   rerender(show({ ...value, capabilities: { ...value.capabilities, complete: false } }, otherId));
   expect(screen.queryByText(/Your acceptance is needed/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/awaiting acceptance by Alice/)).not.toBeInTheDocument();
   expect(screen.getByText(/Submitting or accepting a result is currently unavailable/)).toBeVisible();
 });
 it("aligns todo guidance with Start work and renders the Next step heading semantically", () => {

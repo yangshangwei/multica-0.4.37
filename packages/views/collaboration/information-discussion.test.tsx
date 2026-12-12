@@ -78,6 +78,7 @@ it("moves the exact conversation into discussion, leaving only a compact factual
   reads(); const view = mount();
   const discussion = screen.getByRole("region", { name: "Task discussion" });
   expect(await within(discussion).findByText(answer)).toBeVisible();
+  expect(within(screen.getByTestId("header")).getByText("11052 returned information to yanfa1")).toBeVisible();
   expect(within(screen.getByTestId("header")).queryByText(question)).toBeNull();
   expect(screen.queryByText("New reply")).toBeNull();
   const thread = document.querySelector(`[data-information-thread="${requestId}"]`)!;
