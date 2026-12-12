@@ -147,6 +147,28 @@ describe("ChatSessionSchema", () => {
     })).toEqual(EMPTY_CHAT_SESSION);
   });
 
+  it("parses optional snooze fields and tolerates malformed values", () => {
+    const parsed = ChatSessionSchema.parse({
+      ...baseSession,
+      snoozed_until: "2026-12-13T09:00:00Z",
+      snooze_note: "Follow up",
+      reminded_at: null,
+    });
+    expect(parsed.snoozed_until).toBe("2026-12-13T09:00:00Z");
+    expect(parsed.snooze_note).toBe("Follow up");
+    expect(parsed.reminded_at).toBeNull();
+
+    const malformed = ChatSessionSchema.parse({
+      ...baseSession,
+      snoozed_until: 123,
+      snooze_note: true,
+      reminded_at: {},
+    });
+    expect(malformed.snoozed_until).toBeUndefined();
+    expect(malformed.snooze_note).toBeUndefined();
+    expect(malformed.reminded_at).toBeUndefined();
+  });
+
   it("drops one malformed list item without hiding the other Chats", () => {
     const parsed = ChatSessionListSchema.parse([
       baseSession,

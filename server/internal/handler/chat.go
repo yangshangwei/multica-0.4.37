@@ -196,19 +196,22 @@ func (h *Handler) ListChatSessions(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			resp = append(resp, ChatSessionResponse{
-				ID:          uuidToString(s.ID),
-				WorkspaceID: uuidToString(s.WorkspaceID),
-				AgentID:     uuidToString(s.AgentID),
-				CreatorID:   uuidToString(s.CreatorID),
-				ProjectID:   uuidToPtr(s.ProjectID),
-				Title:       s.Title,
-				Status:      s.Status,
-				HasUnread:   s.UnreadCount > 0,
-				UnreadCount: int(s.UnreadCount),
-				LastMessage: buildChatLastMessage(s.LastMessageAt, s.LastMessageContent, s.LastMessageRole, s.LastMessageFailureReason, s.LastMessageKind),
-				Pinned:      s.PinnedAt.Valid,
-				CreatedAt:   timestampToString(s.CreatedAt),
-				UpdatedAt:   timestampToString(s.UpdatedAt),
+				ID:           uuidToString(s.ID),
+				WorkspaceID:  uuidToString(s.WorkspaceID),
+				AgentID:      uuidToString(s.AgentID),
+				CreatorID:    uuidToString(s.CreatorID),
+				ProjectID:    uuidToPtr(s.ProjectID),
+				Title:        s.Title,
+				Status:       s.Status,
+				HasUnread:    s.UnreadCount > 0,
+				UnreadCount:  int(s.UnreadCount),
+				LastMessage:  buildChatLastMessage(s.LastMessageAt, s.LastMessageContent, s.LastMessageRole, s.LastMessageFailureReason, s.LastMessageKind),
+				Pinned:       s.PinnedAt.Valid,
+				SnoozedUntil: inboxTimePtr(s.SnoozedUntil),
+				SnoozeNote:   inboxReasonPtr(s.SnoozeNote),
+				RemindedAt:   inboxTimePtr(s.RemindedAt),
+				CreatedAt:    timestampToString(s.CreatedAt),
+				UpdatedAt:    timestampToString(s.UpdatedAt),
 			})
 		}
 	} else {
@@ -226,19 +229,22 @@ func (h *Handler) ListChatSessions(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			resp = append(resp, ChatSessionResponse{
-				ID:          uuidToString(s.ID),
-				WorkspaceID: uuidToString(s.WorkspaceID),
-				AgentID:     uuidToString(s.AgentID),
-				CreatorID:   uuidToString(s.CreatorID),
-				ProjectID:   uuidToPtr(s.ProjectID),
-				Title:       s.Title,
-				Status:      s.Status,
-				HasUnread:   s.UnreadCount > 0,
-				UnreadCount: int(s.UnreadCount),
-				LastMessage: buildChatLastMessage(s.LastMessageAt, s.LastMessageContent, s.LastMessageRole, s.LastMessageFailureReason, s.LastMessageKind),
-				Pinned:      s.PinnedAt.Valid,
-				CreatedAt:   timestampToString(s.CreatedAt),
-				UpdatedAt:   timestampToString(s.UpdatedAt),
+				ID:           uuidToString(s.ID),
+				WorkspaceID:  uuidToString(s.WorkspaceID),
+				AgentID:      uuidToString(s.AgentID),
+				CreatorID:    uuidToString(s.CreatorID),
+				ProjectID:    uuidToPtr(s.ProjectID),
+				Title:        s.Title,
+				Status:       s.Status,
+				HasUnread:    s.UnreadCount > 0,
+				UnreadCount:  int(s.UnreadCount),
+				LastMessage:  buildChatLastMessage(s.LastMessageAt, s.LastMessageContent, s.LastMessageRole, s.LastMessageFailureReason, s.LastMessageKind),
+				Pinned:       s.PinnedAt.Valid,
+				SnoozedUntil: inboxTimePtr(s.SnoozedUntil),
+				SnoozeNote:   inboxReasonPtr(s.SnoozeNote),
+				RemindedAt:   inboxTimePtr(s.RemindedAt),
+				CreatedAt:    timestampToString(s.CreatedAt),
+				UpdatedAt:    timestampToString(s.UpdatedAt),
 			})
 		}
 	}
@@ -659,12 +665,19 @@ func (h *Handler) SetChatSessionArchived(w http.ResponseWriter, r *http.Request)
 
 	resolvedSessionID := uuidToString(updated.ID)
 	status := updated.Status
-	h.publishChat(protocol.EventChatSessionUpdated, workspaceID, "member", userID, resolvedSessionID, protocol.ChatSessionUpdatedPayload{
+	payload := protocol.ChatSessionUpdatedPayload{
 		ChatSessionID: resolvedSessionID,
 		Title:         updated.Title,
 		Status:        &status,
 		UpdatedAt:     timestampToString(updated.UpdatedAt),
-	})
+	}
+	if req.Archived {
+		var nilStr *string
+		payload.SnoozedUntil = &nilStr
+		payload.SnoozeNote = &nilStr
+		payload.RemindedAt = &nilStr
+	}
+	h.publishChat(protocol.EventChatSessionUpdated, workspaceID, "member", userID, resolvedSessionID, payload)
 
 	writeJSON(w, http.StatusOK, chatSessionToResponse(updated))
 }
@@ -1924,6 +1937,10 @@ type ChatSessionResponse struct {
 	// Pinned marks a chat the user has stuck to the top of the list. Populated
 	// by list endpoints and by the pin/unpin + single-session responses.
 	Pinned bool `json:"pinned"`
+	// Snooze reminder state for this chat session. Optional/additive for older clients.
+	SnoozedUntil *string `json:"snoozed_until,omitempty"`
+	SnoozeNote   *string `json:"snooze_note,omitempty"`
+	RemindedAt   *string `json:"reminded_at,omitempty"`
 	// ChannelSource is present only for Chats created from an external channel.
 	// IsCurrentChannelRoute distinguishes the active route generation from an
 	// older Chat that remains readable and writable in Multica.
@@ -2027,16 +2044,19 @@ type ChatMessageResponse struct {
 
 func chatSessionToResponse(s db.ChatSession) ChatSessionResponse {
 	return ChatSessionResponse{
-		ID:          uuidToString(s.ID),
-		WorkspaceID: uuidToString(s.WorkspaceID),
-		AgentID:     uuidToString(s.AgentID),
-		CreatorID:   uuidToString(s.CreatorID),
-		ProjectID:   uuidToPtr(s.ProjectID),
-		Title:       s.Title,
-		Status:      s.Status,
-		Pinned:      s.PinnedAt.Valid,
-		CreatedAt:   timestampToString(s.CreatedAt),
-		UpdatedAt:   timestampToString(s.UpdatedAt),
+		ID:           uuidToString(s.ID),
+		WorkspaceID:  uuidToString(s.WorkspaceID),
+		AgentID:      uuidToString(s.AgentID),
+		CreatorID:    uuidToString(s.CreatorID),
+		ProjectID:    uuidToPtr(s.ProjectID),
+		Title:        s.Title,
+		Status:       s.Status,
+		Pinned:       s.PinnedAt.Valid,
+		SnoozedUntil: inboxTimePtr(s.SnoozedUntil),
+		SnoozeNote:   inboxReasonPtr(s.SnoozeNote),
+		RemindedAt:   inboxTimePtr(s.RemindedAt),
+		CreatedAt:    timestampToString(s.CreatedAt),
+		UpdatedAt:    timestampToString(s.UpdatedAt),
 	}
 }
 

@@ -568,7 +568,7 @@ func (q *Queries) LockProjectUpdateEvidenceAgent(ctx context.Context, arg LockPr
 }
 
 const lockProjectUpdateEvidenceChat = `-- name: LockProjectUpdateEvidenceChat :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session WHERE id=$1 AND workspace_id=$2 FOR SHARE NOWAIT
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session WHERE id=$1 AND workspace_id=$2 FOR SHARE NOWAIT
 `
 
 type LockProjectUpdateEvidenceChatParams struct {
@@ -597,6 +597,9 @@ func (q *Queries) LockProjectUpdateEvidenceChat(ctx context.Context, arg LockPro
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }

@@ -697,6 +697,9 @@ type ChatSession struct {
 	PinnedAt            pgtype.Timestamptz `json:"pinned_at"`
 	ProjectID           pgtype.UUID        `json:"project_id"`
 	ExplicitlyCreatedAt pgtype.Timestamptz `json:"explicitly_created_at"`
+	SnoozedUntil        pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeNote          string             `json:"snooze_note"`
+	RemindedAt          pgtype.Timestamptz `json:"reminded_at"`
 }
 
 type ClientUsageDaily struct {

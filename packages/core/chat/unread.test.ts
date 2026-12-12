@@ -43,4 +43,13 @@ describe("countUnreadChatMessages", () => {
     expect(countUnreadChatMessages([session("a", 2)], "ghost")).toBe(2);
     expect(countUnreadChatMessages([session("a", 2)], null)).toBe(2);
   });
+
+  it("excludes snoozed and archived sessions from the unread sum", () => {
+    const sessions: ChatSession[] = [
+      session("active", 2),
+      { ...session("snoozed", 3), snoozed_until: "2026-12-13T09:00:00Z" },
+      { ...session("archived", 4), status: "archived" },
+    ];
+    expect(countUnreadChatMessages(sessions)).toBe(2);
+  });
 });

@@ -6305,6 +6305,34 @@ export class ApiClient {
     });
   }
 
+  async snoozeChatSession(
+    id: string,
+    data: { snoozed_until: string; note?: string },
+    options?: { workspaceId?: string; signal?: AbortSignal },
+  ): Promise<ChatSession> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/snooze`, {
+      ...workspaceRequestInit(options),
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return parseWithFallback(raw, ChatSessionSchema, EMPTY_CHAT_SESSION, {
+      endpoint: "POST /api/chat/sessions/:id/snooze",
+    });
+  }
+
+  async unsnoozeChatSession(
+    id: string,
+    options?: { workspaceId?: string; signal?: AbortSignal },
+  ): Promise<ChatSession> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/unsnooze`, {
+      ...workspaceRequestInit(options),
+      method: "POST",
+    });
+    return parseWithFallback(raw, ChatSessionSchema, EMPTY_CHAT_SESSION, {
+      endpoint: "POST /api/chat/sessions/:id/unsnooze",
+    });
+  }
+
   // Quick-agent bar: per-user pinned agents.
   async listChatPinnedAgents(options?: { workspaceId?: string; signal?: AbortSignal }): Promise<ChatPinnedAgent[]> {
     return this.fetch("/api/chat/pinned-agents", workspaceRequestInit(options));

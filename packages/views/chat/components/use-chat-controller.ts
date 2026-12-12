@@ -24,6 +24,7 @@ import {
   chatMessagesPageOptions,
   pendingChatTaskOptions,
   chatKeys,
+  isChatSessionSnoozed,
   isTaskMessageTaskId,
   sortChatSessions,
 } from "@multica/core/chat/queries";
@@ -847,7 +848,7 @@ export function useChatController(opts?: { isActive?: boolean; selectionOperatio
     (session: { id: string; agent_id: string }) => {
       if (activeSessionId !== session.id) return;
       const history = sortChatSessions(
-        sessions.filter((s) => s.status !== "archived"),
+        sessions.filter((s) => s.status !== "archived" && !isChatSessionSnoozed(s)),
       );
       const idx = history.findIndex((s) => s.id === session.id);
       const next = history[idx + 1] ?? history[idx - 1] ?? null;

@@ -148,7 +148,17 @@ export function useMarkChatSessionRead() {
       const prevSessions = qc.getQueryData<ChatSession[]>(chatKeys.sessions(wsId));
 
       const clear = (old?: ChatSession[]) =>
-        old?.map((s) => (s.id === sessionId ? { ...s, has_unread: false, unread_count: 0 } : s));
+        old?.map((s) =>
+          s.id === sessionId
+            ? {
+                ...s,
+                has_unread: false,
+                unread_count: 0,
+                reminded_at: null,
+                ...(!s.snoozed_until ? { snooze_note: null } : {}),
+              }
+            : s,
+        );
       qc.setQueryData<ChatSession[]>(chatKeys.sessions(wsId), clear);
 
       return { prevSessions };
@@ -318,7 +328,9 @@ export function useSetChatSessionArchived() {
                   ...s,
                   status: archived ? "archived" : "active",
                   updated_at: nowIso,
-                  ...(archived ? { unread_count: 0, has_unread: false } : {}),
+                  ...(archived
+                    ? { unread_count: 0, has_unread: false, snoozed_until: null, snooze_note: null, reminded_at: null }
+                    : {}),
                 }
               : s,
           ),
@@ -333,6 +345,101 @@ export function useSetChatSessionArchived() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: chatKeys.sessions(wsId) });
+    },
+  });
+}
+
+/**
+ * Snoozes an active chat session until a future timestamp. Optimistically sets
+ * `snoozed_until` / `snooze_note`, clears `reminded_at`, and zeroes unread
+ * counts so the row moves to the Snoozed view immediately; rolls back on error.
+ */
+export function useSnoozeChatSession() {
+  const qc = useQueryClient();
+  const wsId = useOptionalWorkspaceId();
+
+  return useMutation({
+    mutationFn: (data: { sessionId: string; snoozedUntil: string; note?: string }) => {
+      logger.info("snoozeChatSession.start", { sessionId: data.sessionId, snoozedUntil: data.snoozedUntil });
+      return api.snoozeChatSession(
+        data.sessionId,
+        { snoozed_until: data.snoozedUntil, ...(data.note ? { note: data.note } : {}) },
+        wsId ? { workspaceId: wsId } : undefined,
+      );
+    },
+    onMutate: async ({ sessionId, snoozedUntil, note }) => {
+      if (!wsId) return {};
+      await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
+      const prevSessions = qc.getQueryData<ChatSession[]>(chatKeys.sessions(wsId));
+      qc.setQueryData<ChatSession[]>(chatKeys.sessions(wsId), (old) =>
+        old?.map((s) =>
+          s.id === sessionId
+            ? {
+                ...s,
+                snoozed_until: snoozedUntil,
+                snooze_note: note?.trim() ? note.trim() : null,
+                reminded_at: null,
+                unread_count: 0,
+                has_unread: false,
+              }
+            : s,
+        ),
+      );
+      return { prevSessions };
+    },
+    onError: (err, vars, ctx) => {
+      logger.error("snoozeChatSession.error.rollback", { sessionId: vars.sessionId, err });
+      if (wsId && ctx?.prevSessions) qc.setQueryData(chatKeys.sessions(wsId), ctx.prevSessions);
+    },
+    onSettled: () => {
+      if (wsId) qc.invalidateQueries({ queryKey: chatKeys.sessions(wsId) });
+    },
+  });
+}
+
+/**
+ * Immediately restores a snoozed chat session as a surfaced reminder in the
+ * main list with an unread badge.
+ */
+export function useUnsnoozeChatSession() {
+  const qc = useQueryClient();
+  const wsId = useOptionalWorkspaceId();
+
+  return useMutation({
+    mutationFn: (sessionId: string) => {
+      logger.info("unsnoozeChatSession.start", { sessionId });
+      return api.unsnoozeChatSession(sessionId, wsId ? { workspaceId: wsId } : undefined);
+    },
+    onMutate: async (sessionId) => {
+      if (!wsId) return {};
+      await qc.cancelQueries({ queryKey: chatKeys.sessions(wsId) });
+      const prevSessions = qc.getQueryData<ChatSession[]>(chatKeys.sessions(wsId));
+      const nowIso = new Date().toISOString();
+      qc.setQueryData<ChatSession[]>(chatKeys.sessions(wsId), (old) =>
+        old &&
+        sortChatSessions(
+          old.map((s) =>
+            s.id === sessionId
+              ? {
+                  ...s,
+                  snoozed_until: null,
+                  reminded_at: nowIso,
+                  updated_at: nowIso,
+                  has_unread: true,
+                  unread_count: Math.max(s.unread_count ?? 0, 1),
+                }
+              : s,
+          ),
+        ),
+      );
+      return { prevSessions };
+    },
+    onError: (err, sessionId, ctx) => {
+      logger.error("unsnoozeChatSession.error.rollback", { sessionId, err });
+      if (wsId && ctx?.prevSessions) qc.setQueryData(chatKeys.sessions(wsId), ctx.prevSessions);
+    },
+    onSettled: () => {
+      if (wsId) qc.invalidateQueries({ queryKey: chatKeys.sessions(wsId) });
     },
   });
 }

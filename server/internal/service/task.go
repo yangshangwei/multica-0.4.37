@@ -3030,6 +3030,9 @@ func createAssistantChatMessage(ctx context.Context, qtx *db.Queries, params db.
 	}); err != nil {
 		return db.ChatMessage{}, fmt.Errorf("reanchor next queued direct chat input: %w", err)
 	}
+	if err := qtx.ClearChatSessionSnooze(ctx, row.ChatSessionID); err != nil {
+		return db.ChatMessage{}, fmt.Errorf("clear chat session snooze: %w", err)
+	}
 	return row, nil
 }
 

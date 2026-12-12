@@ -227,6 +227,21 @@ func (q *Queries) ClearChatSessionSessionIfMatches(ctx context.Context, arg Clea
 	return err
 }
 
+const clearChatSessionSnooze = `-- name: ClearChatSessionSnooze :exec
+UPDATE chat_session
+SET snoozed_until = NULL,
+    snooze_note = '',
+    reminded_at = NULL
+WHERE id = $1
+  AND (snoozed_until IS NOT NULL OR reminded_at IS NOT NULL OR snooze_note <> '')
+`
+
+// Clear any active snooze or reminder state when new chat activity occurs.
+func (q *Queries) ClearChatSessionSnooze(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearChatSessionSnooze, id)
+	return err
+}
+
 const createChatDraftRestore = `-- name: CreateChatDraftRestore :one
 INSERT INTO chat_draft_restore (id, chat_session_id, task_id, content, attachment_ids)
 VALUES ($1, $2, $3, $4, $5)
@@ -349,7 +364,7 @@ func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessagePa
 const createChatSession = `-- name: CreateChatSession :one
 INSERT INTO chat_session (workspace_id, agent_id, creator_id, title, runtime_id, is_agent_intro, project_id, id)
 VALUES ($1, $2, $3, $4, (SELECT runtime_id FROM agent WHERE id = $2), $5, $6, COALESCE($7::uuid, gen_random_uuid()))
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type CreateChatSessionParams struct {
@@ -391,6 +406,9 @@ func (q *Queries) CreateChatSession(ctx context.Context, arg CreateChatSessionPa
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -818,6 +836,59 @@ func (q *Queries) DeleteUserChatMessageByTask(ctx context.Context, taskID pgtype
 	return i, err
 }
 
+const expireDueChatSessionSnoozes = `-- name: ExpireDueChatSessionSnoozes :many
+UPDATE chat_session
+SET snoozed_until = NULL,
+    reminded_at = now(),
+    updated_at = now()
+WHERE status = 'active'
+  AND snoozed_until IS NOT NULL
+  AND snoozed_until <= now()
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
+`
+
+// Atomically wake all active chat sessions whose snooze deadline has passed.
+func (q *Queries) ExpireDueChatSessionSnoozes(ctx context.Context) ([]ChatSession, error) {
+	rows, err := q.db.Query(ctx, expireDueChatSessionSnoozes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatSession{}
+	for rows.Next() {
+		var i ChatSession
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AgentID,
+			&i.CreatorID,
+			&i.Title,
+			&i.SessionID,
+			&i.WorkDir,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.UnreadSince,
+			&i.RuntimeID,
+			&i.LastReadAt,
+			&i.IsAgentIntro,
+			&i.PinnedAt,
+			&i.ProjectID,
+			&i.ExplicitlyCreatedAt,
+			&i.SnoozedUntil,
+			&i.SnoozeNote,
+			&i.RemindedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getChannelMediaPendingUntil = `-- name: GetChannelMediaPendingUntil :one
 SELECT channel_media_pending_until
 FROM chat_message
@@ -920,7 +991,7 @@ func (q *Queries) GetChatMessageByTaskAssistant(ctx context.Context, taskID pgty
 }
 
 const getChatSession = `-- name: GetChatSession :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session
 WHERE id = $1
 `
 
@@ -945,12 +1016,15 @@ func (q *Queries) GetChatSession(ctx context.Context, id pgtype.UUID) (ChatSessi
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
 
 const getChatSessionInWorkspace = `-- name: GetChatSessionInWorkspace :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -980,6 +1054,9 @@ func (q *Queries) GetChatSessionInWorkspace(ctx context.Context, arg GetChatSess
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -1155,7 +1232,7 @@ func (q *Queries) GetLatestAssistantChatMessageForSession(ctx context.Context, c
 }
 
 const getOldestActiveChatSessionForCreatorAgent = `-- name: GetOldestActiveChatSessionForCreatorAgent :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session
 WHERE workspace_id = $1
   AND creator_id = $2
   AND agent_id = $3
@@ -1196,6 +1273,9 @@ func (q *Queries) GetOldestActiveChatSessionForCreatorAgent(ctx context.Context,
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -1230,7 +1310,7 @@ func (q *Queries) GetPendingChatTask(ctx context.Context, chatSessionID pgtype.U
 }
 
 const getPublicChatSessionInWorkspace = `-- name: GetPublicChatSessionInWorkspace :one
-SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at FROM chat_session AS cs
+SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at, cs.snoozed_until, cs.snooze_note, cs.reminded_at FROM chat_session AS cs
 WHERE cs.id = $1
   AND cs.workspace_id = $2
   AND (
@@ -1275,6 +1355,9 @@ func (q *Queries) GetPublicChatSessionInWorkspace(ctx context.Context, arg GetPu
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -1387,7 +1470,7 @@ WHERE session.id = $2
       AND other_message.message_kind != 'channel_command'
       AND other_message.id != $3
   )
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type InitializeChatSessionMediaTitleParams struct {
@@ -1417,6 +1500,9 @@ func (q *Queries) InitializeChatSessionMediaTitle(ctx context.Context, arg Initi
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -1432,7 +1518,7 @@ WHERE session.id = $2
       AND message.role = 'user'
       AND message.message_kind != 'channel_command'
   )
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type InitializeChatSessionTitleParams struct {
@@ -1461,6 +1547,9 @@ func (q *Queries) InitializeChatSessionTitle(ctx context.Context, arg Initialize
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -1654,12 +1743,15 @@ func (q *Queries) ListAgentBuilderSessionsByCreator(ctx context.Context, arg Lis
 }
 
 const listAllChatSessionsByCreator = `-- name: ListAllChatSessionsByCreator :many
-SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at,
-       CASE WHEN cs.status = 'archived' THEN 0
-            ELSE (SELECT count(*) FROM chat_message m
-                    WHERE m.chat_session_id = cs.id
-                      AND m.role = 'assistant'
-                      AND m.created_at > cs.last_read_at)
+SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at, cs.snoozed_until, cs.snooze_note, cs.reminded_at,
+       CASE WHEN cs.status = 'archived' OR (cs.snoozed_until IS NOT NULL AND cs.snoozed_until > now()) THEN 0
+            ELSE GREATEST(
+              (SELECT count(*) FROM chat_message m
+                 WHERE m.chat_session_id = cs.id
+                   AND m.role = 'assistant'
+                   AND m.created_at > cs.last_read_at),
+              CASE WHEN cs.reminded_at IS NOT NULL THEN 1 ELSE 0 END
+            )
        END::int AS unread_count,
        COALESCE(lm.content, '') AS last_message_content,
        COALESCE(lm.role, '') AS last_message_role,
@@ -1681,7 +1773,7 @@ WHERE cs.workspace_id = $1 AND cs.creator_id = $2
     OR
     lm.created_at IS NOT NULL
   )
-ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, COALESCE(lm.created_at, cs.updated_at) DESC
+ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, GREATEST(COALESCE(lm.created_at, cs.updated_at), COALESCE(cs.reminded_at, '-infinity'::timestamptz)) DESC
 `
 
 type ListAllChatSessionsByCreatorParams struct {
@@ -1707,6 +1799,9 @@ type ListAllChatSessionsByCreatorRow struct {
 	PinnedAt                 pgtype.Timestamptz `json:"pinned_at"`
 	ProjectID                pgtype.UUID        `json:"project_id"`
 	ExplicitlyCreatedAt      pgtype.Timestamptz `json:"explicitly_created_at"`
+	SnoozedUntil             pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeNote               string             `json:"snooze_note"`
+	RemindedAt               pgtype.Timestamptz `json:"reminded_at"`
 	UnreadCount              int32              `json:"unread_count"`
 	LastMessageContent       string             `json:"last_message_content"`
 	LastMessageRole          string             `json:"last_message_role"`
@@ -1749,6 +1844,9 @@ func (q *Queries) ListAllChatSessionsByCreator(ctx context.Context, arg ListAllC
 			&i.PinnedAt,
 			&i.ProjectID,
 			&i.ExplicitlyCreatedAt,
+			&i.SnoozedUntil,
+			&i.SnoozeNote,
+			&i.RemindedAt,
 			&i.UnreadCount,
 			&i.LastMessageContent,
 			&i.LastMessageRole,
@@ -2241,11 +2339,16 @@ func (q *Queries) ListChatMessagesPageForChannelContext(ctx context.Context, arg
 }
 
 const listChatSessionsByCreator = `-- name: ListChatSessionsByCreator :many
-SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at,
-       (SELECT count(*) FROM chat_message m
-          WHERE m.chat_session_id = cs.id
-            AND m.role = 'assistant'
-            AND m.created_at > cs.last_read_at)::int AS unread_count,
+SELECT cs.id, cs.workspace_id, cs.agent_id, cs.creator_id, cs.title, cs.session_id, cs.work_dir, cs.status, cs.created_at, cs.updated_at, cs.unread_since, cs.runtime_id, cs.last_read_at, cs.is_agent_intro, cs.pinned_at, cs.project_id, cs.explicitly_created_at, cs.snoozed_until, cs.snooze_note, cs.reminded_at,
+       CASE WHEN cs.snoozed_until IS NOT NULL AND cs.snoozed_until > now() THEN 0
+            ELSE GREATEST(
+              (SELECT count(*) FROM chat_message m
+                 WHERE m.chat_session_id = cs.id
+                   AND m.role = 'assistant'
+                   AND m.created_at > cs.last_read_at),
+              CASE WHEN cs.reminded_at IS NOT NULL THEN 1 ELSE 0 END
+            )
+       END::int AS unread_count,
        COALESCE(lm.content, '') AS last_message_content,
        COALESCE(lm.role, '') AS last_message_role,
        lm.created_at AS last_message_at,
@@ -2266,7 +2369,7 @@ WHERE cs.workspace_id = $1 AND cs.creator_id = $2 AND cs.status = 'active'
     OR
     lm.created_at IS NOT NULL
   )
-ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, COALESCE(lm.created_at, cs.updated_at) DESC
+ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, GREATEST(COALESCE(lm.created_at, cs.updated_at), COALESCE(cs.reminded_at, '-infinity'::timestamptz)) DESC
 `
 
 type ListChatSessionsByCreatorParams struct {
@@ -2292,6 +2395,9 @@ type ListChatSessionsByCreatorRow struct {
 	PinnedAt                 pgtype.Timestamptz `json:"pinned_at"`
 	ProjectID                pgtype.UUID        `json:"project_id"`
 	ExplicitlyCreatedAt      pgtype.Timestamptz `json:"explicitly_created_at"`
+	SnoozedUntil             pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeNote               string             `json:"snooze_note"`
+	RemindedAt               pgtype.Timestamptz `json:"reminded_at"`
 	UnreadCount              int32              `json:"unread_count"`
 	LastMessageContent       string             `json:"last_message_content"`
 	LastMessageRole          string             `json:"last_message_role"`
@@ -2330,6 +2436,9 @@ func (q *Queries) ListChatSessionsByCreator(ctx context.Context, arg ListChatSes
 			&i.PinnedAt,
 			&i.ProjectID,
 			&i.ExplicitlyCreatedAt,
+			&i.SnoozedUntil,
+			&i.SnoozeNote,
+			&i.RemindedAt,
 			&i.UnreadCount,
 			&i.LastMessageContent,
 			&i.LastMessageRole,
@@ -2571,7 +2680,7 @@ func (q *Queries) LockChatSessionForDelete(ctx context.Context, id pgtype.UUID) 
 }
 
 const lockChatSessionForDraftWrite = `-- name: LockChatSessionForDraftWrite :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session
 WHERE id = $1
 FOR UPDATE
 `
@@ -2617,12 +2726,15 @@ func (q *Queries) LockChatSessionForDraftWrite(ctx context.Context, id pgtype.UU
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
 
 const lockChatSessionForEnqueue = `-- name: LockChatSessionForEnqueue :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session
 WHERE id = $1
 FOR NO KEY UPDATE
 `
@@ -2684,6 +2796,9 @@ func (q *Queries) LockChatSessionForEnqueue(ctx context.Context, id pgtype.UUID)
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -2820,7 +2935,7 @@ const markChatSessionExplicitlyCreated = `-- name: MarkChatSessionExplicitlyCrea
 UPDATE chat_session
 SET explicitly_created_at = COALESCE(explicitly_created_at, now())
 WHERE id = $1
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 func (q *Queries) MarkChatSessionExplicitlyCreated(ctx context.Context, id pgtype.UUID) (ChatSession, error) {
@@ -2844,16 +2959,23 @@ func (q *Queries) MarkChatSessionExplicitlyCreated(ctx context.Context, id pgtyp
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
 
 const markChatSessionRead = `-- name: MarkChatSessionRead :exec
-UPDATE chat_session SET last_read_at = now()
+UPDATE chat_session
+SET last_read_at = now(),
+    reminded_at = NULL,
+    snooze_note = CASE WHEN snoozed_until IS NULL OR snoozed_until <= now() THEN '' ELSE snooze_note END
 WHERE id = $1
 `
 
-// Advances the read cursor to now, dropping the session's unread_count to 0.
+// Advances the read cursor to now, dropping the session's unread_count to 0
+// and clearing any surfaced reminder marker.
 func (q *Queries) MarkChatSessionRead(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, markChatSessionRead, id)
 	return err
@@ -3249,7 +3371,7 @@ WHERE session.id = $2
       AND message.role = 'user'
       AND message.message_kind != 'channel_command'
   )
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type ReplaceImplicitChatSessionTitleParams struct {
@@ -3282,6 +3404,9 @@ func (q *Queries) ReplaceImplicitChatSessionTitle(ctx context.Context, arg Repla
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -3368,9 +3493,12 @@ func (q *Queries) SetChatMessageQuickActionsByTask(ctx context.Context, arg SetC
 const setChatSessionArchived = `-- name: SetChatSessionArchived :one
 UPDATE chat_session
 SET status = CASE WHEN $2::bool THEN 'archived' ELSE 'active' END,
+    snoozed_until = CASE WHEN $2::bool THEN NULL ELSE snoozed_until END,
+    snooze_note = CASE WHEN $2::bool THEN '' ELSE snooze_note END,
+    reminded_at = CASE WHEN $2::bool THEN NULL ELSE reminded_at END,
     updated_at = now()
 WHERE id = $1
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type SetChatSessionArchivedParams struct {
@@ -3403,6 +3531,9 @@ func (q *Queries) SetChatSessionArchived(ctx context.Context, arg SetChatSession
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -3411,7 +3542,7 @@ const setChatSessionPinned = `-- name: SetChatSessionPinned :one
 UPDATE chat_session
 SET pinned_at = CASE WHEN $2::bool THEN COALESCE(pinned_at, now()) ELSE NULL END
 WHERE id = $1
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type SetChatSessionPinnedParams struct {
@@ -3445,6 +3576,55 @@ func (q *Queries) SetChatSessionPinned(ctx context.Context, arg SetChatSessionPi
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
+	)
+	return i, err
+}
+
+const setChatSessionSnooze = `-- name: SetChatSessionSnooze :one
+UPDATE chat_session
+SET snoozed_until = $1,
+    snooze_note = $2,
+    reminded_at = NULL
+WHERE id = $3
+  AND status = 'active'
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
+`
+
+type SetChatSessionSnoozeParams struct {
+	SnoozedUntil pgtype.Timestamptz `json:"snoozed_until"`
+	SnoozeNote   string             `json:"snooze_note"`
+	ID           pgtype.UUID        `json:"id"`
+}
+
+// Snooze an active chat session until a future time with an optional note.
+// Deliberately does not touch updated_at: scheduling a reminder is not chat activity.
+func (q *Queries) SetChatSessionSnooze(ctx context.Context, arg SetChatSessionSnoozeParams) (ChatSession, error) {
+	row := q.db.QueryRow(ctx, setChatSessionSnooze, arg.SnoozedUntil, arg.SnoozeNote, arg.ID)
+	var i ChatSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.AgentID,
+		&i.CreatorID,
+		&i.Title,
+		&i.SessionID,
+		&i.WorkDir,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UnreadSince,
+		&i.RuntimeID,
+		&i.LastReadAt,
+		&i.IsAgentIntro,
+		&i.PinnedAt,
+		&i.ProjectID,
+		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -3605,13 +3785,57 @@ func (q *Queries) TaskInputIsOnboardingKickoffOnly(ctx context.Context, taskID p
 }
 
 const touchChatSession = `-- name: TouchChatSession :exec
-UPDATE chat_session SET updated_at = now()
+UPDATE chat_session
+SET updated_at = now(),
+    snoozed_until = NULL,
+    snooze_note = '',
+    reminded_at = NULL
 WHERE id = $1
 `
 
 func (q *Queries) TouchChatSession(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, touchChatSession, id)
 	return err
+}
+
+const unsnoozeChatSession = `-- name: UnsnoozeChatSession :one
+UPDATE chat_session
+SET snoozed_until = NULL,
+    reminded_at = now(),
+    updated_at = now()
+WHERE id = $1
+  AND status = 'active'
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
+`
+
+// Immediately restore a snoozed chat session as a due reminder so it returns
+// to the main list with an unread reminder marker (preserving snooze_note).
+func (q *Queries) UnsnoozeChatSession(ctx context.Context, id pgtype.UUID) (ChatSession, error) {
+	row := q.db.QueryRow(ctx, unsnoozeChatSession, id)
+	var i ChatSession
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.AgentID,
+		&i.CreatorID,
+		&i.Title,
+		&i.SessionID,
+		&i.WorkDir,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UnreadSince,
+		&i.RuntimeID,
+		&i.LastReadAt,
+		&i.IsAgentIntro,
+		&i.PinnedAt,
+		&i.ProjectID,
+		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
+	)
+	return i, err
 }
 
 const updateChatMessageContentForChannelMedia = `-- name: UpdateChatMessageContentForChannelMedia :execrows
@@ -3645,7 +3869,7 @@ const updateChatSessionProject = `-- name: UpdateChatSessionProject :one
 UPDATE chat_session
 SET project_id = $1
 WHERE id = $2 AND workspace_id = $3
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type UpdateChatSessionProjectParams struct {
@@ -3677,6 +3901,9 @@ func (q *Queries) UpdateChatSessionProject(ctx context.Context, arg UpdateChatSe
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -3715,7 +3942,7 @@ func (q *Queries) UpdateChatSessionSession(ctx context.Context, arg UpdateChatSe
 const updateChatSessionTitle = `-- name: UpdateChatSessionTitle :one
 UPDATE chat_session SET title = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type UpdateChatSessionTitleParams struct {
@@ -3744,6 +3971,9 @@ func (q *Queries) UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSess
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }
@@ -3751,7 +3981,7 @@ func (q *Queries) UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSess
 const updateChatSessionTitleIfCurrent = `-- name: UpdateChatSessionTitleIfCurrent :one
 UPDATE chat_session SET title = $1, updated_at = now()
 WHERE id = $2 AND title = $3
-RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at
+RETURNING id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at
 `
 
 type UpdateChatSessionTitleIfCurrentParams struct {
@@ -3789,6 +4019,9 @@ func (q *Queries) UpdateChatSessionTitleIfCurrent(ctx context.Context, arg Updat
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }

@@ -1,4 +1,5 @@
 import type { ChatSession } from "../types/chat";
+import { isChatSessionSnoozed } from "./queries";
 
 /**
  * The chat unread badge number: total unread assistant *messages* across
@@ -25,7 +26,9 @@ export function countUnreadChatMessages(
   if (!sessions) return 0;
   return sessions.reduce(
     (sum, s) =>
-      s.id === excludeSessionId ? sum : sum + (s.unread_count ?? 0),
+      s.id === excludeSessionId || s.status === "archived" || isChatSessionSnoozed(s)
+        ? sum
+        : sum + (s.unread_count ?? 0),
     0,
   );
 }

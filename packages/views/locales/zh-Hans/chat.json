@@ -246,6 +246,21 @@
     "archive": "归档会话",
     "unarchive": "取消归档"
   },
+  "snooze": {
+    "action": "延后",
+    "menu": "延后...",
+    "change_time": "更改时间",
+    "change_time_menu": "更改时间...",
+    "remind_now": "现在提醒",
+    "remind_at": "将在 {{time}} 提醒",
+    "reminder": "延后提醒",
+    "snoozed_title": "已延后",
+    "hint": "到时回到 AI 对话列表。发送新消息或收到新回复时，会提前提醒。",
+    "saved": "已延后至 {{time}}",
+    "restored": "对话已回到列表",
+    "failed": "无法延后这个对话，请重试。",
+    "remind_failed": "无法恢复这条提醒，请重试。"
+  },
   "recovery": {
     "loading_sessions": "正在加载对话…",
     "sessions_failed": "无法加载对话，请重试。",

@@ -54,12 +54,14 @@ function normalizeTarget(target: SnoozeTarget | null): SnoozePickerTarget | null
 export function InboxSnoozePicker({
   target: inputTarget,
   busy,
+  hint,
   onClose,
   onSave,
   onRefresh,
 }: {
   target: SnoozeTarget | null;
   busy: boolean;
+  hint?: string;
   onClose: () => void;
   onSave: (until: string, note?: string) => Promise<void>;
   onRefresh: () => Promise<void>;
@@ -315,7 +317,7 @@ export function InboxSnoozePicker({
                 {conflict && <Button variant="outline" size="sm" disabled={pending} onClick={() => void refresh()} className="min-h-11">{t(($) => $.snooze.refresh)}</Button>}
               </div>
             )}
-            <PopoverPrimitive.Description className="px-1 text-caption leading-relaxed text-muted-foreground">{t(($) => $.snooze.hint)}</PopoverPrimitive.Description>
+            <PopoverPrimitive.Description className="px-1 text-caption leading-relaxed text-muted-foreground">{hint ?? t(($) => $.snooze.hint)}</PopoverPrimitive.Description>
             <Button variant="ghost" size="sm" disabled={pending} onClick={onClose} className="min-h-11 self-end text-muted-foreground">{t(($) => $.snooze.cancel)}</Button>
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>

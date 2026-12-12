@@ -356,6 +356,11 @@ type ChatSessionUpdatedPayload = {
   project_id?: string | null;
   pinned?: boolean;
   status?: "active" | "archived";
+  snoozed_until?: string | null;
+  snooze_note?: string | null;
+  reminded_at?: string | null;
+  has_unread?: boolean;
+  unread_count?: number;
   updated_at?: string;
 };
 
@@ -391,14 +396,19 @@ export function applyChatSessionUpdatedToCache(
             ...("project_id" in payload ? { project_id: payload.project_id } : {}),
             pinned: payload.pinned ?? s.pinned,
             status: payload.status ?? s.status,
+            ...("snoozed_until" in payload ? { snoozed_until: payload.snoozed_until } : {}),
+            ...("snooze_note" in payload ? { snooze_note: payload.snooze_note } : {}),
+            ...("reminded_at" in payload ? { reminded_at: payload.reminded_at } : {}),
+            ...(payload.has_unread !== undefined ? { has_unread: payload.has_unread } : {}),
+            ...(payload.unread_count !== undefined ? { unread_count: payload.unread_count } : {}),
             updated_at: payload.updated_at ?? s.updated_at,
             ...(payload.status === "archived"
-              ? { unread_count: 0, has_unread: false }
+              ? { unread_count: 0, has_unread: false, snoozed_until: null, snooze_note: null, reminded_at: null }
               : {}),
           }
         : s,
     );
-    return payload.pinned === undefined && payload.status === undefined
+    return payload.pinned === undefined && payload.status === undefined && !("reminded_at" in payload)
       ? next
       : sortChatSessions(next);
   });

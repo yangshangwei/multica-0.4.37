@@ -60,10 +60,15 @@ WHERE cs.id = $1
 -- messages after the read cursor), a preview of the latest message, and
 -- ordered by most-recent activity so a new reply bumps a session to the top.
 SELECT cs.*,
-       (SELECT count(*) FROM chat_message m
-          WHERE m.chat_session_id = cs.id
-            AND m.role = 'assistant'
-            AND m.created_at > cs.last_read_at)::int AS unread_count,
+       CASE WHEN cs.snoozed_until IS NOT NULL AND cs.snoozed_until > now() THEN 0
+            ELSE GREATEST(
+              (SELECT count(*) FROM chat_message m
+                 WHERE m.chat_session_id = cs.id
+                   AND m.role = 'assistant'
+                   AND m.created_at > cs.last_read_at),
+              CASE WHEN cs.reminded_at IS NOT NULL THEN 1 ELSE 0 END
+            )
+       END::int AS unread_count,
        COALESCE(lm.content, '') AS last_message_content,
        COALESCE(lm.role, '') AS last_message_role,
        lm.created_at AS last_message_at,
@@ -84,7 +89,7 @@ WHERE cs.workspace_id = $1 AND cs.creator_id = $2 AND cs.status = 'active'
     OR
     lm.created_at IS NOT NULL
   )
-ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, COALESCE(lm.created_at, cs.updated_at) DESC;
+ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, GREATEST(COALESCE(lm.created_at, cs.updated_at), COALESCE(cs.reminded_at, '-infinity'::timestamptz)) DESC;
 
 -- name: ListAllChatSessionsByCreator :many
 -- Unlike ListChatSessionsByCreator this returns archived sessions too (for the
@@ -95,11 +100,14 @@ ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, COALESCE(lm.created
 -- on status here is the single source of truth for all unread surfaces (FAB,
 -- sidebar Chat tab, chat-window header) — see MUL-4360.
 SELECT cs.*,
-       CASE WHEN cs.status = 'archived' THEN 0
-            ELSE (SELECT count(*) FROM chat_message m
-                    WHERE m.chat_session_id = cs.id
-                      AND m.role = 'assistant'
-                      AND m.created_at > cs.last_read_at)
+       CASE WHEN cs.status = 'archived' OR (cs.snoozed_until IS NOT NULL AND cs.snoozed_until > now()) THEN 0
+            ELSE GREATEST(
+              (SELECT count(*) FROM chat_message m
+                 WHERE m.chat_session_id = cs.id
+                   AND m.role = 'assistant'
+                   AND m.created_at > cs.last_read_at),
+              CASE WHEN cs.reminded_at IS NOT NULL THEN 1 ELSE 0 END
+            )
        END::int AS unread_count,
        COALESCE(lm.content, '') AS last_message_content,
        COALESCE(lm.role, '') AS last_message_role,
@@ -121,7 +129,7 @@ WHERE cs.workspace_id = $1 AND cs.creator_id = $2
     OR
     lm.created_at IS NOT NULL
   )
-ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, COALESCE(lm.created_at, cs.updated_at) DESC;
+ORDER BY (cs.pinned_at IS NOT NULL) DESC, cs.pinned_at DESC, GREATEST(COALESCE(lm.created_at, cs.updated_at), COALESCE(cs.reminded_at, '-infinity'::timestamptz)) DESC;
 
 -- name: ListAgentBuilderSessionsByCreator :many
 -- The caller's unfinished agent-creation conversations.
@@ -284,8 +292,53 @@ RETURNING *;
 -- conversation is effectively read-only until it is unarchived.
 UPDATE chat_session
 SET status = CASE WHEN @archived::bool THEN 'archived' ELSE 'active' END,
+    snoozed_until = CASE WHEN @archived::bool THEN NULL ELSE snoozed_until END,
+    snooze_note = CASE WHEN @archived::bool THEN '' ELSE snooze_note END,
+    reminded_at = CASE WHEN @archived::bool THEN NULL ELSE reminded_at END,
     updated_at = now()
 WHERE id = $1
+RETURNING *;
+
+-- name: SetChatSessionSnooze :one
+-- Snooze an active chat session until a future time with an optional note.
+-- Deliberately does not touch updated_at: scheduling a reminder is not chat activity.
+UPDATE chat_session
+SET snoozed_until = @snoozed_until,
+    snooze_note = @snooze_note,
+    reminded_at = NULL
+WHERE id = @id
+  AND status = 'active'
+RETURNING *;
+
+-- name: UnsnoozeChatSession :one
+-- Immediately restore a snoozed chat session as a due reminder so it returns
+-- to the main list with an unread reminder marker (preserving snooze_note).
+UPDATE chat_session
+SET snoozed_until = NULL,
+    reminded_at = now(),
+    updated_at = now()
+WHERE id = @id
+  AND status = 'active'
+RETURNING *;
+
+-- name: ClearChatSessionSnooze :exec
+-- Clear any active snooze or reminder state when new chat activity occurs.
+UPDATE chat_session
+SET snoozed_until = NULL,
+    snooze_note = '',
+    reminded_at = NULL
+WHERE id = $1
+  AND (snoozed_until IS NOT NULL OR reminded_at IS NOT NULL OR snooze_note <> '');
+
+-- name: ExpireDueChatSessionSnoozes :many
+-- Atomically wake all active chat sessions whose snooze deadline has passed.
+UPDATE chat_session
+SET snoozed_until = NULL,
+    reminded_at = now(),
+    updated_at = now()
+WHERE status = 'active'
+  AND snoozed_until IS NOT NULL
+  AND snoozed_until <= now()
 RETURNING *;
 
 -- name: UpdateChatSessionSession :exec
@@ -486,7 +539,11 @@ FOR UPDATE;
 DELETE FROM chat_session WHERE id = $1 AND workspace_id = $2;
 
 -- name: TouchChatSession :exec
-UPDATE chat_session SET updated_at = now()
+UPDATE chat_session
+SET updated_at = now(),
+    snoozed_until = NULL,
+    snooze_note = '',
+    reminded_at = NULL
 WHERE id = $1;
 
 -- name: CreateChatMessage :one
@@ -1439,8 +1496,12 @@ SELECT EXISTS (
 ) AS has_pending;
 
 -- name: MarkChatSessionRead :exec
--- Advances the read cursor to now, dropping the session's unread_count to 0.
-UPDATE chat_session SET last_read_at = now()
+-- Advances the read cursor to now, dropping the session's unread_count to 0
+-- and clearing any surfaced reminder marker.
+UPDATE chat_session
+SET last_read_at = now(),
+    reminded_at = NULL,
+    snooze_note = CASE WHEN snoozed_until IS NULL OR snoozed_until <= now() THEN '' ELSE snooze_note END
 WHERE id = $1;
 
 -- name: ChatSessionHasUserMessage :one

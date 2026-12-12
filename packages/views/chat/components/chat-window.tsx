@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { Minus, Maximize2, Minimize2, ChevronDown, Plus, Check, Archive, Pencil, Loader2, Square } from "lucide-react";
+import { Minus, Maximize2, Minimize2, ChevronDown, ChevronLeft, ChevronRight, Clock, BellRing, Plus, Check, Archive, Pencil, Loader2, Square } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import { cn } from "@multica/ui/lib/utils";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@multica/ui/components/ui/tooltip";
@@ -44,6 +44,7 @@ import {
   pendingChatTaskOptions,
   pendingChatTasksOptions,
   chatKeys,
+  isChatSessionSnoozed,
   isTaskMessageTaskId,
 } from "@multica/core/chat/queries";
 import {
@@ -52,6 +53,8 @@ import {
   useRegenerateChatQuickActions,
   useSetChatSessionArchived,
   useSetChatSessionProject,
+  useSnoozeChatSession,
+  useUnsnoozeChatSession,
   useUpdateChatSession,
 } from "@multica/core/chat/mutations";
 import { useChatStore } from "@multica/core/chat";
@@ -68,6 +71,8 @@ import { ChatMessageList, ChatMessageSkeleton } from "./chat-message-list";
 import { ChatInput } from "./chat-input";
 import { ChatQueue } from "./chat-queue";
 import { ChatQueryFeedback } from "./chat-query-feedback";
+import { InboxSnoozePicker, type SnoozePickerTarget } from "../../inbox/components/inbox-snooze-picker";
+import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
 import { EmptyState } from "./chat-empty-state";
 import { SessionRenameInput } from "./session-rename-input";
 import { ChatResizeHandles } from "./chat-resize-handles";
@@ -1143,21 +1148,28 @@ function SessionDropdown({
   activeSessionId: string | null;
   onSelectSession: (session: ChatSession) => void;
 }) {
-  const { t } = useT("chat");
+  const { t, i18n } = useT("chat");
   const wsId = useWorkspaceId();
   const agentById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const title = activeSession?.title?.trim() || t(($) => $.window.untitled);
   const triggerAgent = activeSession ? agentById.get(activeSession.agent_id) ?? null : null;
 
-  // The old soft-archive feature was removed. Pre-existing rows with
-  // status='archived' are legacy dead data and are excluded from history.
   const historySessions = useMemo(
-    () => sessions.filter((s) => s.status !== "archived"),
+    () => sessions.filter((s) => s.status !== "archived" && !isChatSessionSnoozed(s)),
+    [sessions],
+  );
+  const snoozedSessions = useMemo(
+    () =>
+      [...sessions]
+        .filter((s) => isChatSessionSnoozed(s))
+        .sort((a, b) => Date.parse(a.snoozed_until!) - Date.parse(b.snoozed_until!)),
     [sessions],
   );
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyView, setHistoryView] = useState<"history" | "snoozed">("history");
+  const [snoozeTarget, setSnoozeTarget] = useState<(SnoozePickerTarget & { session: ChatSession }) | null>(null);
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
   const [stoppingTaskId, setStoppingTaskId] = useState<string | null>(null);
   const [completedFlashIds, setCompletedFlashIds] = useState<Set<string>>(() => new Set());
@@ -1168,6 +1180,8 @@ function SessionDropdown({
   // newer rename pulled in via WS.
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const setArchived = useSetChatSessionArchived();
+  const snoozeSession = useSnoozeChatSession();
+  const unsnoozeSession = useUnsnoozeChatSession();
   const updateSession = useUpdateChatSession();
   const setActiveSession = useChatStore((s) => s.setActiveSession);
   const queryClient = useQueryClient();
@@ -1225,6 +1239,14 @@ function SessionDropdown({
   }, []);
 
   useEffect(() => {
+    if (historyView === "snoozed" && snoozedSessions.length === 0) setHistoryView("history");
+  }, [historyView, snoozedSessions.length]);
+
+  useEffect(() => {
+    if (!isHistoryOpen) setHistoryView("history");
+  }, [isHistoryOpen]);
+
+  useEffect(() => {
     if (!confirmingStopId || pendingTaskBySessionId.has(confirmingStopId)) return;
     setConfirmingStopId(null);
   }, [confirmingStopId, pendingTaskBySessionId]);
@@ -1237,7 +1259,7 @@ function SessionDropdown({
     (s) => s.id !== activeSessionId && inFlightSessionIds.has(s.id),
   ).length;
   const otherUnreadCount = sessions.filter(
-    (s) => s.id !== activeSessionId && s.has_unread,
+    (s) => s.id !== activeSessionId && s.status !== "archived" && !isChatSessionSnoozed(s) && s.has_unread,
   ).length;
 
   // Archive (not hard-delete) is the reversible, one-click default here — the
@@ -1258,6 +1280,46 @@ function SessionDropdown({
       else setActiveSession(null);
     }
     setArchived.mutate({ sessionId: session.id, archived: true });
+  };
+
+  const handleOpenSnooze = (session: ChatSession) => {
+    if (session.status === "archived" || snoozeSession.isPending) return;
+    const rowEl = document.querySelector<HTMLElement>(`[data-chat-window-session-row="${session.id}"]`);
+    setSnoozeTarget({
+      key: session.id,
+      snoozedUntil: session.snoozed_until,
+      snoozeNote: session.snooze_note,
+      anchor: rowEl ?? null,
+      session,
+    });
+  };
+
+  const handleSaveSnooze = async (until: string, note?: string) => {
+    if (!snoozeTarget) return;
+    const { session } = snoozeTarget;
+    const updated = await snoozeSession.mutateAsync({
+      sessionId: session.id,
+      snoozedUntil: until,
+      note,
+    });
+    setSnoozeTarget(null);
+    if (activeSessionId === session.id) {
+      const idx = historySessions.findIndex((s) => s.id === session.id);
+      const next = historySessions[idx + 1] ?? historySessions[idx - 1] ?? null;
+      if (next) onSelectSession(next);
+      else setActiveSession(null);
+    }
+    const timeText = updated.snoozed_until
+      ? formatInboxReminderTime(updated.snoozed_until, i18n?.language ?? "en")
+      : formatInboxReminderTime(until, i18n?.language ?? "en");
+    toast.success(t(($) => $.snooze.saved, { time: timeText }));
+  };
+
+  const handleUnsnooze = (session: ChatSession) => {
+    unsnoozeSession.mutate(session.id, {
+      onSuccess: () => toast.success(t(($) => $.snooze.restored)),
+      onError: () => toast.error(t(($) => $.snooze.remind_failed)),
+    });
   };
 
   const handleSubmitRename = (sessionId: string, raw: string) => {
@@ -1329,13 +1391,21 @@ function SessionDropdown({
     const isConfirmingStop = confirmingStopId === session.id && !!pendingTask;
     const isConfirmingAction = isConfirmingStop;
     const titleText = session.title?.trim() || t(($) => $.window.untitled);
-    const trailingStatus = isRunning
-      ? t(($) => $.session_history.row_subtitle.working)
-      : showCompleted
-        ? t(($) => $.session_history.row_subtitle.completed)
-        : showUnread
-          ? t(($) => $.session_history.row_subtitle.new_reply)
-          : formatTimeAgo(session.updated_at);
+    const isSnoozedRow = historyView === "snoozed";
+    const snoozeReminderTime = session.snoozed_until
+      ? formatInboxReminderTime(session.snoozed_until, i18n?.language ?? "en")
+      : "";
+    const trailingStatus = isSnoozedRow && snoozeReminderTime
+      ? t(($) => $.snooze.remind_at, { time: snoozeReminderTime })
+      : isRunning
+        ? t(($) => $.session_history.row_subtitle.working)
+        : showCompleted
+          ? t(($) => $.session_history.row_subtitle.completed)
+          : showUnread && session.reminded_at
+            ? t(($) => $.snooze.reminder)
+            : showUnread
+              ? t(($) => $.session_history.row_subtitle.new_reply)
+              : formatTimeAgo(session.updated_at);
 
     // One list drives both action surfaces — the compact menu without hover
     // and the hover strip with it — so they cannot drift.
@@ -1350,24 +1420,52 @@ function SessionDropdown({
             onSelect: () => setConfirmingStopId(session.id),
           },
         ]
-      : [
-          {
-            key: "rename",
-            icon: <Pencil className="size-3.5" />,
-            label: t(($) => $.session_history.row_rename_aria),
-            onSelect: () => setRenamingId(session.id),
-          },
-          {
-            key: "archive",
-            icon: <Archive className="size-3.5" />,
-            label: t(($) => $.list.archive),
-            onSelect: () => handleArchive(session),
-          },
-        ];
+      : isSnoozedRow
+        ? [
+            {
+              key: "snooze",
+              icon: <Clock className="size-3.5" />,
+              label: t(($) => $.snooze.change_time),
+              onSelect: () => handleOpenSnooze(session),
+            },
+            {
+              key: "remind-now",
+              icon: <BellRing className="size-3.5" />,
+              label: t(($) => $.snooze.remind_now),
+              onSelect: () => handleUnsnooze(session),
+            },
+            {
+              key: "archive",
+              icon: <Archive className="size-3.5" />,
+              label: t(($) => $.list.archive),
+              onSelect: () => handleArchive(session),
+            },
+          ]
+        : [
+            {
+              key: "rename",
+              icon: <Pencil className="size-3.5" />,
+              label: t(($) => $.session_history.row_rename_aria),
+              onSelect: () => setRenamingId(session.id),
+            },
+            {
+              key: "snooze",
+              icon: <Clock className="size-3.5" />,
+              label: t(($) => $.snooze.action),
+              onSelect: () => handleOpenSnooze(session),
+            },
+            {
+              key: "archive",
+              icon: <Archive className="size-3.5" />,
+              label: t(($) => $.list.archive),
+              onSelect: () => handleArchive(session),
+            },
+          ];
 
     return (
       <div
         key={session.id}
+        data-chat-window-session-row={session.id}
         aria-current={isCurrent ? "true" : undefined}
         tabIndex={0}
         onClick={() => {
@@ -1560,20 +1658,57 @@ function SessionDropdown({
           onClick={(e) => e.stopPropagation()}
         >
           <ChatQueryFeedback kind="sessions" loading={loading} failed={failed} hasData={hasData} retrying={retrying} onRetry={onRetry} />
-          {historySessions.length === 0 ? !loading && !failed && (
-            <div className="px-2 py-1.5 text-caption text-muted-foreground">
-              {t(($) => $.window.no_previous)}
+          {historyView === "snoozed" ? (
+            <div role="group" aria-label={t(($) => $.snooze.snoozed_title)}>
+              <button
+                type="button"
+                onClick={() => setHistoryView("history")}
+                className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-caption font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <ChevronLeft className="size-3.5 shrink-0" />
+                <span className="truncate">{t(($) => $.snooze.snoozed_title)}</span>
+                <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{snoozedSessions.length}</span>
+              </button>
+              {snoozedSessions.map(renderRow)}
             </div>
           ) : (
-            <div role="group" aria-label={t(($) => $.window.history_group)}>
-              <div className="px-1.5 py-1 text-caption font-medium text-muted-foreground">
-                {t(($) => $.window.history_group)}
-              </div>
-              {historySessions.map(renderRow)}
-            </div>
+            <>
+              {historySessions.length === 0 ? !loading && !failed && (
+                <div className="px-2 py-1.5 text-caption text-muted-foreground">
+                  {t(($) => $.window.no_previous)}
+                </div>
+              ) : (
+                <div role="group" aria-label={t(($) => $.window.history_group)}>
+                  <div className="px-1.5 py-1 text-caption font-medium text-muted-foreground">
+                    {t(($) => $.window.history_group)}
+                  </div>
+                  {historySessions.map(renderRow)}
+                </div>
+              )}
+              {snoozedSessions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryView("snoozed")}
+                  className="mt-1 flex min-h-9 w-full items-center gap-2 rounded-md border-t border-border/50 px-2 py-1.5 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <Clock className="size-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{t(($) => $.snooze.snoozed_title)}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{snoozedSessions.length}</span>
+                  <ChevronRight className="size-3.5 shrink-0 text-faint-foreground" />
+                </button>
+              )}
+            </>
           )}
         </PopoverContent>
       </Popover>
+      <InboxSnoozePicker
+        target={snoozeTarget}
+        busy={snoozeSession.isPending}
+        hint={t(($) => $.snooze.hint)}
+        onClose={() => setSnoozeTarget(null)}
+        onSave={handleSaveSnooze}
+        onRefresh={async () => { await queryClient.invalidateQueries({ queryKey: chatKeys.sessions(wsId) }); }}
+      />
     </>
   );
 }

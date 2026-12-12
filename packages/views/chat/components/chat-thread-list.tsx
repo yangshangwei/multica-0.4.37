@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   ArchiveRestore,
+  BellRing,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,7 +20,7 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { paths, useWorkspaceSlug } from "@multica/core/paths";
 import { useWorkspacePresenceMap } from "@multica/core/agents";
 import { api } from "@multica/core/api";
-import { pendingChatTasksOptions, chatKeys, sortChatSessions } from "@multica/core/chat/queries";
+import { isChatSessionSnoozed, pendingChatTasksOptions, chatKeys, sortChatSessions } from "@multica/core/chat/queries";
 import {
   useDeleteChatSession,
   useSetChatSessionArchived,
@@ -36,6 +37,7 @@ import {
 import { resolveClickIntent, useOptionalNavigation } from "../../navigation";
 import { createLogger } from "@multica/core/logger";
 import { removeChatMessageFromCaches } from "@multica/core/realtime";
+import { formatInboxReminderTime } from "../../inbox/components/inbox-reminder-time";
 import { useT } from "../../i18n";
 
 const apiLogger = createLogger("chat.api");
@@ -84,6 +86,8 @@ export function ChatThreadList({
   activeSessionId,
   onSelectSession,
   onArchive,
+  onSnooze,
+  onUnsnooze,
 }: {
   sessions: ChatSession[];
   agents: Agent[];
@@ -93,8 +97,10 @@ export function ChatThreadList({
   // aware (desktop advances to the next chat; mobile drops back to the list)
   // and routes through the shared controller — see ChatPage.handleArchive.
   onArchive: (session: ChatSession) => void;
+  onSnooze?: (session: ChatSession, anchor?: HTMLElement) => void;
+  onUnsnooze?: (session: ChatSession) => void;
 }) {
-  const { t } = useT("chat");
+  const { t, i18n } = useT("chat");
   const wsId = useWorkspaceId();
   // Null-safe slug (not useWorkspacePaths, which throws): the list renders in
   // tests outside a workspace route; without a slug the web modifier-click
@@ -114,7 +120,14 @@ export function ChatThreadList({
   // activity) so the list stays ordered even after an optimistic pin/archive or
   // a WS patch mutates the flat cache in place.
   const historySessions = useMemo(
-    () => sortChatSessions(sessions.filter((s) => s.status !== "archived")),
+    () => sortChatSessions(sessions.filter((s) => s.status !== "archived" && !isChatSessionSnoozed(s))),
+    [sessions],
+  );
+  const snoozedSessions = useMemo(
+    () =>
+      [...sessions]
+        .filter((s) => isChatSessionSnoozed(s))
+        .sort((a, b) => Date.parse(a.snoozed_until!) - Date.parse(b.snoozed_until!)),
     [sessions],
   );
   const archivedSessions = useMemo(
@@ -122,13 +135,13 @@ export function ChatThreadList({
     [sessions],
   );
 
-  // Which view is showing. Falls back to history when the archived list drains
-  // (last chat unarchived / deleted) so we never strand the user on an empty
-  // archive.
-  const [view, setView] = useState<"history" | "archived">("history");
+  // Which view is showing. Falls back to history when the active sub-view
+  // drains so we never strand the user on an empty list.
+  const [view, setView] = useState<"history" | "snoozed" | "archived">("history");
   useEffect(() => {
     if (view === "archived" && archivedSessions.length === 0) setView("history");
-  }, [view, archivedSessions.length]);
+    if (view === "snoozed" && snoozedSessions.length === 0) setView("history");
+  }, [view, archivedSessions.length, snoozedSessions.length]);
 
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
@@ -222,9 +235,21 @@ export function ChatThreadList({
     const last = session.last_message ?? null;
     const timeText = last ? formatChatTime(last.created_at) : formatChatTime(session.updated_at);
 
-    // The second line: typing/waiting → failed → preview.
+    const reminderTime = session.snoozed_until
+      ? formatInboxReminderTime(session.snoozed_until, i18n?.language ?? "en")
+      : "";
+    const snoozeNote = session.snooze_note ? ` · ${session.snooze_note}` : "";
+
+    // The second line: snooze schedule (in snoozed view) → typing/waiting → failed → reminder/preview.
     let previewNode: React.ReactNode;
-    if (isRunning && agentOffline) {
+    if (view === "snoozed" && reminderTime) {
+      previewNode = (
+        <span className="block truncate text-muted-foreground">
+          {t(($) => $.snooze.remind_at, { time: reminderTime })}
+          {snoozeNote}
+        </span>
+      );
+    } else if (isRunning && agentOffline) {
       // Task is queued but the agent is offline — it will run once the agent
       // is back. Show a static "waiting", not an animated "typing".
       previewNode = (
@@ -249,6 +274,17 @@ export function ChatThreadList({
       previewNode = (
         <span className="block truncate italic text-muted-foreground">
           {t(($) => $.list.no_response_preview)}
+        </span>
+      );
+    } else if (session.reminded_at && unread > 0) {
+      const lastText = last
+        ? ` · ${last.role === "user" ? t(($) => $.list.you_prefix) : ""}${toPreview(last.content)}`
+        : "";
+      previewNode = (
+        <span className="block truncate text-foreground">
+          {t(($) => $.snooze.reminder)}
+          {snoozeNote}
+          {lastText}
         </span>
       );
     } else if (last) {
@@ -284,39 +320,79 @@ export function ChatThreadList({
               onSelect: () => setConfirmingDeleteId(session.id),
             },
           ]
-        : [
-            {
-              key: "pin",
-              icon: session.pinned ? (
-                <PinOff className="size-3.5" />
-              ) : (
-                <Pin className="size-3.5 -rotate-45" />
-              ),
-              label: session.pinned
-                ? t(($) => $.list.unpin)
-                : t(($) => $.list.pin),
-              onSelect: () =>
-                setPinned.mutate({ sessionId: session.id, pinned: !session.pinned }),
-            },
-            isRunning
-              ? {
-                  key: "stop",
-                  icon: <Square className="size-3 fill-current" />,
-                  label: t(($) => $.session_history.row_stop_aria),
-                  danger: true,
-                  onSelect: () => setConfirmingStopId(session.id),
-                }
-              : {
-                  key: "archive",
-                  icon: <Archive className="size-3.5" />,
-                  label: t(($) => $.list.archive),
-                  onSelect: () => onArchive(session),
-                },
-          ];
+        : view === "snoozed"
+          ? [
+              ...(onSnooze
+                ? [
+                    {
+                      key: "snooze",
+                      icon: <Clock className="size-3.5" />,
+                      label: t(($) => $.snooze.change_time),
+                      onSelect: () => onSnooze(session),
+                    },
+                  ]
+                : []),
+              ...(onUnsnooze
+                ? [
+                    {
+                      key: "remind-now",
+                      icon: <BellRing className="size-3.5" />,
+                      label: t(($) => $.snooze.remind_now),
+                      onSelect: () => onUnsnooze(session),
+                    },
+                  ]
+                : []),
+              {
+                key: "archive",
+                icon: <Archive className="size-3.5" />,
+                label: t(($) => $.list.archive),
+                onSelect: () => onArchive(session),
+              },
+            ]
+          : [
+              {
+                key: "pin",
+                icon: session.pinned ? (
+                  <PinOff className="size-3.5" />
+                ) : (
+                  <Pin className="size-3.5 -rotate-45" />
+                ),
+                label: session.pinned
+                  ? t(($) => $.list.unpin)
+                  : t(($) => $.list.pin),
+                onSelect: () =>
+                  setPinned.mutate({ sessionId: session.id, pinned: !session.pinned }),
+              },
+              ...(!isRunning && onSnooze
+                ? [
+                    {
+                      key: "snooze",
+                      icon: <Clock className="size-3.5" />,
+                      label: t(($) => $.snooze.action),
+                      onSelect: () => onSnooze(session),
+                    },
+                  ]
+                : []),
+              isRunning
+                ? {
+                    key: "stop",
+                    icon: <Square className="size-3 fill-current" />,
+                    label: t(($) => $.session_history.row_stop_aria),
+                    danger: true,
+                    onSelect: () => setConfirmingStopId(session.id),
+                  }
+                : {
+                    key: "archive",
+                    icon: <Archive className="size-3.5" />,
+                    label: t(($) => $.list.archive),
+                    onSelect: () => onArchive(session),
+                  },
+            ];
 
     return (
       <div
         key={session.id}
+        data-chat-session-row={session.id}
         aria-current={isCurrent ? "true" : undefined}
         tabIndex={0}
         onClick={(e) => {
@@ -474,6 +550,26 @@ export function ChatThreadList({
     );
   };
 
+  // Snoozed view: a back header, then the snoozed rows.
+  if (view === "snoozed") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setView("history")}
+          className="flex w-full items-center gap-1.5 rounded-md px-2 py-2 text-left text-caption font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <ChevronLeft className="size-4 shrink-0" />
+          <span className="truncate">{t(($) => $.snooze.snoozed_title)}</span>
+          <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
+            {snoozedSessions.length}
+          </span>
+        </button>
+        {snoozedSessions.map(renderRow)}
+      </>
+    );
+  }
+
   // Archived view: a back header, then the archived rows. Delete lives only
   // here (via each row's hover actions).
   if (view === "archived") {
@@ -495,7 +591,22 @@ export function ChatThreadList({
     );
   }
 
-  // History (default) view: active rows + a footer entry into the archive.
+  // History (default) view: active rows + footer entries for snoozed and archived.
+  const snoozedEntry = snoozedSessions.length > 0 && (
+    <button
+      type="button"
+      onClick={() => setView("snoozed")}
+      className="mt-1 flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-caption text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center">
+        <Clock className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-medium">{t(($) => $.snooze.snoozed_title)}</span>
+      <span className="shrink-0 tabular-nums text-muted-foreground">{snoozedSessions.length}</span>
+      <ChevronRight className="size-4 shrink-0 text-faint-foreground" />
+    </button>
+  );
+
   const archivedEntry = archivedSessions.length > 0 && (
     <button
       type="button"
@@ -517,6 +628,7 @@ export function ChatThreadList({
         <div className="px-2 py-1.5 text-caption text-muted-foreground">
           {t(($) => $.window.no_previous)}
         </div>
+        {snoozedEntry}
         {archivedEntry}
       </>
     );
@@ -525,6 +637,7 @@ export function ChatThreadList({
   return (
     <>
       {historySessions.map(renderRow)}
+      {snoozedEntry}
       {archivedEntry}
     </>
   );

@@ -15,7 +15,13 @@ import { useIsCompact } from "@multica/ui/hooks/use-mobile";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { useChatStore } from "@multica/core/chat";
 import { chatQuickActionsPendingOptions } from "@multica/core/chat/queries";
-import { useRegenerateChatQuickActions } from "@multica/core/chat/mutations";
+import {
+  useRegenerateChatQuickActions,
+  useSnoozeChatSession,
+  useUnsnoozeChatSession,
+} from "@multica/core/chat/mutations";
+import { InboxSnoozePicker, type SnoozePickerTarget } from "../inbox/components/inbox-snooze-picker";
+import { formatInboxReminderTime } from "../inbox/components/inbox-reminder-time";
 import { useQuickActionsPendingTimeout } from "@multica/core/chat/use-quick-actions-pending-timeout";
 import { useQuickActionsFailureToast } from "./components/use-quick-actions-failure-toast";
 import { useQuery } from "@tanstack/react-query";
@@ -60,7 +66,7 @@ import { RuntimeRequiredBanner } from "./components/runtime-required-banner";
  */
 export function ChatPage() {
   const pageGuide = usePageGuideController();
-  const { t } = useT("chat");
+  const { t, i18n } = useT("chat");
   const { searchParams, replace } = useNavigation();
   const wsPaths = useWorkspacePaths();
   const isCompact = useIsCompact();
@@ -75,6 +81,9 @@ export function ChatPage() {
   // Toast when an accepted refresh later fails in the daemon (async half).
   useQuickActionsFailureToast(c.activeSessionId ?? null);
   const regenerateQuickActions = useRegenerateChatQuickActions();
+  const snoozeSession = useSnoozeChatSession();
+  const unsnoozeSession = useUnsnoozeChatSession();
+  const [snoozeTarget, setSnoozeTarget] = useState<(SnoozePickerTarget & { session: ChatSession }) | null>(null);
   const urlSession = searchParams.get("session") || null;
   const urlAgent = searchParams.get("agent") || null;
 
@@ -165,6 +174,48 @@ export function ChatPage() {
     c.archiveSession(session.id);
   };
 
+  const handleOpenSnooze = (session: ChatSession, anchor?: HTMLElement) => {
+    if (session.status === "archived" || snoozeSession.isPending) return;
+    const rowEl = document.querySelector<HTMLElement>(`[data-chat-session-row="${session.id}"]`);
+    setSnoozeTarget({
+      key: session.id,
+      snoozedUntil: session.snoozed_until,
+      snoozeNote: session.snooze_note,
+      anchor: anchor ?? rowEl ?? null,
+      session,
+    });
+  };
+
+  const handleSaveSnooze = async (until: string, note?: string) => {
+    if (!snoozeTarget) return;
+    const { session } = snoozeTarget;
+    const updated = await snoozeSession.mutateAsync({
+      sessionId: session.id,
+      snoozedUntil: until,
+      note,
+    });
+    setSnoozeTarget(null);
+    if (session.id === c.activeSessionId) {
+      if (isCompact) {
+        c.setActiveSession(null);
+        setComposingNew(false);
+      } else {
+        c.advanceSelectionAfterArchive(session);
+      }
+    }
+    const timeText = updated.snoozed_until
+      ? formatInboxReminderTime(updated.snoozed_until, i18n?.language ?? "en")
+      : formatInboxReminderTime(until, i18n?.language ?? "en");
+    toast.success(t(($) => $.snooze.saved, { time: timeText }));
+  };
+
+  const handleUnsnooze = (session: ChatSession) => {
+    unsnoozeSession.mutate(session.id, {
+      onSuccess: () => toast.success(t(($) => $.snooze.restored)),
+      onError: () => toast.error(t(($) => $.snooze.remind_failed)),
+    });
+  };
+
   const startNewChat = (agent: Agent | null) => {
     // A manual ⊕ pick outranks a pending deep link; when called FROM the
     // intent effect the ref is already set to this param, so this is a no-op.
@@ -227,6 +278,14 @@ export function ChatPage() {
   const withPageGuide = (content: ReactNode) => <>
     <PageGuideHost context={{ id: "chat" }} controller={pageGuide} />
     {content}
+    <InboxSnoozePicker
+      target={snoozeTarget}
+      busy={snoozeSession.isPending}
+      hint={t(($) => $.snooze.hint)}
+      onClose={() => setSnoozeTarget(null)}
+      onSave={handleSaveSnooze}
+      onRefresh={async () => { await c.refetchSessions(); }}
+    />
   </>;
 
   const listHeader = (
@@ -255,6 +314,8 @@ export function ChatPage() {
         activeSessionId={c.activeSessionId}
         onSelectSession={handleSelect}
         onArchive={handleArchive}
+        onSnooze={handleOpenSnooze}
+        onUnsnooze={handleUnsnooze}
       />}
     </div>
   );
@@ -273,6 +334,8 @@ export function ChatPage() {
           session={c.currentSession}
           agent={c.activeAgent}
           onArchive={handleArchive}
+          onSnooze={handleOpenSnooze}
+          onUnsnooze={handleUnsnooze}
         />
       )}
       <ChatQueryFeedback

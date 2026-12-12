@@ -9,6 +9,7 @@ import type { ChatSession } from "../types/chat";
 import {
   chatSessionsOptions,
   countUnreadChatSessions,
+  isChatSessionSnoozed,
   isTaskMessageTaskId,
   isTaskMessageTimelineHeld,
   chatKeys,
@@ -201,6 +202,29 @@ describe("countUnreadChatSessions", () => {
     ];
 
     expect(countUnreadChatSessions(sessions)).toBe(0);
+  });
+
+  it("ignores snoozed sessions and ranks reminded sessions by reminded_at", () => {
+    const snoozed = session({
+      id: "snoozed-1",
+      has_unread: true,
+      snoozed_until: "2026-12-13T09:00:00Z",
+    });
+    const reminded = session({
+      id: "reminded-1",
+      has_unread: true,
+      reminded_at: "2026-12-12T10:00:00Z",
+      updated_at: "2026-12-01T00:00:00Z",
+    });
+    const older = session({
+      id: "older-1",
+      has_unread: false,
+      updated_at: "2026-12-11T00:00:00Z",
+    });
+    expect(isChatSessionSnoozed(snoozed)).toBe(true);
+    expect(isChatSessionSnoozed(reminded)).toBe(false);
+    expect(countUnreadChatSessions([snoozed, reminded])).toBe(1);
+    expect(sortChatSessions([older, reminded]).map((s) => s.id)).toEqual(["reminded-1", "older-1"]);
   });
 });
 

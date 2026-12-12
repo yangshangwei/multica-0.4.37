@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2, UserRound } from "lucide-react";
+import { Archive, ArchiveRestore, BellRing, Clock, MoreHorizontal, Pencil, Trash2, UserRound } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import {
   useDeleteChatSession,
   useSetChatSessionArchived,
 } from "@multica/core/chat/mutations";
+import { isChatSessionSnoozed } from "@multica/core/chat/queries";
 import { useChatStore } from "@multica/core/chat";
 import type { Agent, ChatSession } from "@multica/core/types";
 import { isImeComposing } from "@multica/core/utils";
@@ -43,6 +44,8 @@ export function ChatSessionHeader({
   session,
   agent,
   onArchive,
+  onSnooze,
+  onUnsnooze,
 }: {
   session: ChatSession;
   agent: Agent | null;
@@ -50,6 +53,8 @@ export function ChatSessionHeader({
   // next chat on desktop, back to the list on mobile), so the parent owns it —
   // see ChatPage.handleArchive. Falls back to a plain status flip if unwired.
   onArchive?: (session: ChatSession) => void;
+  onSnooze?: (session: ChatSession, anchor?: HTMLElement) => void;
+  onUnsnooze?: (session: ChatSession) => void;
 }) {
   const { t } = useT("chat");
   const wsPaths = useWorkspacePaths();
@@ -59,6 +64,8 @@ export function ChatSessionHeader({
   const setActiveSession = useChatStore((s) => s.setActiveSession);
 
   const isArchived = session.status === "archived";
+  const isSnoozed = isChatSessionSnoozed(session);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -209,7 +216,7 @@ export function ChatSessionHeader({
 
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={t(($) => $.header.actions)} title={t(($) => $.header.actions)} className="text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />}
+          render={<Button ref={menuTriggerRef} variant="ghost" size="icon-sm" aria-label={t(($) => $.header.actions)} title={t(($) => $.header.actions)} className="text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />}
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
@@ -225,6 +232,22 @@ export function ChatSessionHeader({
               <UserRound className="h-4 w-4" />
               {t(($) => $.header.view_profile)}
             </DropdownMenuItem>
+          )}
+          {!isArchived && (onSnooze || (isSnoozed && onUnsnooze)) && (
+            <>
+              {onSnooze && (
+                <DropdownMenuItem onClick={() => onSnooze(session, menuTriggerRef.current ?? undefined)}>
+                  <Clock className="h-4 w-4" />
+                  {isSnoozed ? t(($) => $.snooze.change_time_menu) : t(($) => $.snooze.menu)}
+                </DropdownMenuItem>
+              )}
+              {isSnoozed && onUnsnooze && (
+                <DropdownMenuItem onClick={() => onUnsnooze(session)}>
+                  <BellRing className="h-4 w-4" />
+                  {t(($) => $.snooze.remind_now)}
+                </DropdownMenuItem>
+              )}
+            </>
           )}
           <DropdownMenuSeparator />
           {isArchived ? (

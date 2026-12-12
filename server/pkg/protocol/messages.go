@@ -352,8 +352,15 @@ type ChatSessionUpdatedPayload struct {
 	Pinned *bool `json:"pinned,omitempty"`
 	// Status is set only by the archive/unarchive path ("active"/"archived");
 	// nil on rename/pin so a receiver leaves the existing status untouched.
-	Status    *string `json:"status,omitempty"`
-	UpdatedAt string  `json:"updated_at"`
+	Status *string `json:"status,omitempty"`
+	// Snooze fields are set only by snooze/unsnooze/expiry/archive paths.
+	// Double pointers distinguish omitted fields from explicit JSON null.
+	SnoozedUntil **string `json:"snoozed_until,omitempty"`
+	SnoozeNote   **string `json:"snooze_note,omitempty"`
+	RemindedAt   **string `json:"reminded_at,omitempty"`
+	HasUnread    *bool    `json:"has_unread,omitempty"`
+	UnreadCount  *int     `json:"unread_count,omitempty"`
+	UpdatedAt    string   `json:"updated_at"`
 }
 
 // DaemonHeartbeatRequestPayload is sent from daemon to server over WebSocket

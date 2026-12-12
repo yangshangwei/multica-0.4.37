@@ -301,3 +301,53 @@ describe("ChatThreadList row keyboard semantics", () => {
     expect(onSelectSession).not.toHaveBeenCalled();
   });
 });
+
+describe("ChatThreadList snooze interactions", () => {
+  it("shows snooze action on active rows and switches to Snoozed view", () => {
+    const onSnooze = vi.fn();
+    const onUnsnooze = vi.fn();
+    const active = makeSession({ id: "s-active", title: "Active Chat", updated_at: "2026-12-12T09:00:00Z" });
+    const snoozed = makeSession({
+      id: "s-snoozed",
+      title: "Snoozed Chat",
+      snoozed_until: "2026-12-13T09:00:00Z",
+      snooze_note: "Check tomorrow",
+    });
+    const reminded = makeSession({
+      id: "s-reminded",
+      title: "Reminded Chat",
+      has_unread: true,
+      unread_count: 1,
+      reminded_at: "2026-12-12T08:00:00Z",
+      snooze_note: "Follow up",
+    });
+
+    render(
+      <I18nProvider locale="en" resources={TEST_RESOURCES}>
+        <ChatThreadList
+          sessions={[active, snoozed, reminded]}
+          agents={[agent]}
+          activeSessionId={null}
+          onSelectSession={vi.fn()}
+          onArchive={vi.fn()}
+          onSnooze={onSnooze}
+          onUnsnooze={onUnsnooze}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Active Chat")).toBeInTheDocument();
+    expect(screen.queryByText("Snoozed Chat")).not.toBeInTheDocument();
+    expect(screen.getByText(/Snoozed reminder · Follow up/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: enChat.snooze.action })[0]!);
+    expect(onSnooze).toHaveBeenCalledWith(active);
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(enChat.snooze.snoozed_title) }));
+    expect(screen.getByText("Snoozed Chat")).toBeInTheDocument();
+    expect(screen.getByText(/Check tomorrow/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: enChat.snooze.remind_now }));
+    expect(onUnsnooze).toHaveBeenCalledWith(snoozed);
+  });
+});

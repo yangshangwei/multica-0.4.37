@@ -82,9 +82,16 @@ export function chatSessionsOptions(wsId: string) {
   });
 }
 
+/** True when a non-archived chat session is currently snoozed. */
+export function isChatSessionSnoozed(s: ChatSession): boolean {
+  return s.status !== "archived" && typeof s.snoozed_until === "string" && Number.isFinite(Date.parse(s.snoozed_until));
+}
+
 /** Last-activity timestamp used to rank the IM list (newest first). */
 function sessionActivityTime(s: ChatSession): number {
-  return new Date(s.last_message?.created_at ?? s.updated_at).getTime();
+  const base = new Date(s.last_message?.created_at ?? s.updated_at).getTime();
+  const reminded = s.reminded_at ? new Date(s.reminded_at).getTime() : 0;
+  return Math.max(Number.isFinite(base) ? base : 0, Number.isFinite(reminded) ? reminded : 0);
 }
 
 /**
@@ -115,7 +122,7 @@ export function sortChatSessions(sessions: ChatSession[]): ChatSession[] {
  * half of that guarantee (MUL-4372).
  */
 export function countUnreadChatSessions(sessions: ChatSession[]): number {
-  return sessions.filter((s) => s.has_unread && s.status !== "archived").length;
+  return sessions.filter((s) => s.has_unread && s.status !== "archived" && !isChatSessionSnoozed(s)).length;
 }
 
 export function chatPinnedAgentsOptions(wsId: string) {

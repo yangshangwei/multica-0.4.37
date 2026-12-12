@@ -303,7 +303,7 @@ func (q *Queries) LockTaskKnowledgeAutopilotRun(ctx context.Context, id pgtype.U
 }
 
 const lockTaskKnowledgeChat = `-- name: LockTaskKnowledgeChat :one
-SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at FROM chat_session WHERE id=$1 FOR SHARE NOWAIT
+SELECT id, workspace_id, agent_id, creator_id, title, session_id, work_dir, status, created_at, updated_at, unread_since, runtime_id, last_read_at, is_agent_intro, pinned_at, project_id, explicitly_created_at, snoozed_until, snooze_note, reminded_at FROM chat_session WHERE id=$1 FOR SHARE NOWAIT
 `
 
 func (q *Queries) LockTaskKnowledgeChat(ctx context.Context, id pgtype.UUID) (ChatSession, error) {
@@ -327,6 +327,9 @@ func (q *Queries) LockTaskKnowledgeChat(ctx context.Context, id pgtype.UUID) (Ch
 		&i.PinnedAt,
 		&i.ProjectID,
 		&i.ExplicitlyCreatedAt,
+		&i.SnoozedUntil,
+		&i.SnoozeNote,
+		&i.RemindedAt,
 	)
 	return i, err
 }

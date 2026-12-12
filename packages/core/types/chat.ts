@@ -104,6 +104,12 @@ export interface ChatSession {
   /** True when the user has pinned this chat to the top of the list.
    *  Optional so older clients / non-list payloads stay valid. */
   pinned?: boolean;
+  /** ISO timestamp until which this chat is snoozed. Optional for older servers. */
+  snoozed_until?: string | null;
+  /** Optional reminder note attached when snoozing. */
+  snooze_note?: string | null;
+  /** ISO timestamp when a snoozed chat woke up as a reminder (cleared on read). */
+  reminded_at?: string | null;
   /** Present for Chats created by an external Channel. Historical Chats keep
    *  their source even after a newer route generation becomes current. */
   channel_source?: ChatChannelSource;

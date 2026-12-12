@@ -250,6 +250,21 @@
     "unarchive": "Unarchive chat",
     "delete": "Delete chat"
   },
+  "snooze": {
+    "action": "Snooze",
+    "menu": "Snooze...",
+    "change_time": "Change time",
+    "change_time_menu": "Change time...",
+    "remind_now": "Remind now",
+    "remind_at": "Reminds {{time}}",
+    "reminder": "Snoozed reminder",
+    "snoozed_title": "Snoozed",
+    "hint": "Returns to your AI Chat list at this time. Sending a message or receiving a reply wakes it up early.",
+    "saved": "Snoozed until {{time}}",
+    "restored": "Conversation returned to list",
+    "failed": "Couldn't snooze this conversation. Please try again.",
+    "remind_failed": "Couldn't restore this reminder. Please try again."
+  },
   "recovery": {
     "loading_sessions": "Loading conversations…",
     "sessions_failed": "Could not load conversations. Try again.",
