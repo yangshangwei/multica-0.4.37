@@ -138,8 +138,14 @@ export type CollaborationCommentInput = z.infer<typeof CollaborationCommentInput
 export const CollaborationNotificationSchema = z.object({
   id: uuid, issue_id: uuid.nullable(), event_seq: positiveVersion, kind: z.string(), is_mention: z.boolean(),
   source_kind: z.enum(["issue", "comment", "body"]), source_id: uuid.nullable(), issue_title: z.string().nullable(),
+  workspace_id: uuid.nullish().catch(undefined),
   issue_status: z.string().min(1).nullish().catch(undefined),
   workspace_name: z.string().min(1).nullish().catch(undefined),
+  // Personal pin/snooze state is additive: a malformed field is dropped, and a
+  // stale or missing revision is answered by the server's 409 conflict.
+  pinned_at: timestamp.nullish().catch(undefined), pin_revision: z.number().int().nonnegative().optional().catch(undefined),
+  snoozed_until: timestamp.nullish().catch(undefined), snooze_revision: z.number().int().nonnegative().optional().catch(undefined),
+  snooze_note: z.string().max(200).nullish().catch(undefined),
   // Additive so installed clients can keep opening the issue without run support.
   run_id: uuid.optional(),
   information_handoff_id: uuid.refine((value) => value !== "00000000-0000-0000-0000-000000000000").nullish().catch(undefined),
@@ -149,27 +155,53 @@ export const CollaborationNotificationSchema = z.object({
   .refine((value) => value.can_open ? value.issue_id !== null && value.issue_title !== null && (value.source_kind !== "comment" || value.source_id !== null) : value.issue_title === null && value.source_kind === "issue" && value.source_id === null)
   .refine((value) => value.run_id === undefined || (value.can_open && !value.is_mention &&
     value.source_kind === "issue" && value.source_id === null && ["ai_completed", "ai_failed", "ai_stopped"].includes(value.kind)))
-  .transform(({ information_handoff_id, information_preview, issue_status, workspace_name, ...value }) => ({ ...value,
+  .transform(({ information_handoff_id, information_preview, issue_status, workspace_name, workspace_id,
+    pinned_at, pin_revision, snoozed_until, snooze_revision, snooze_note, ...value }) => ({ ...value,
     ...(value.can_open && value.kind !== "removed" && issue_status ? { issue_status } : {}),
+    ...(value.can_open && value.kind !== "removed" && workspace_id ? { workspace_id } : {}),
     ...(value.can_open && value.kind !== "removed" && workspace_name ? { workspace_name } : {}),
+    ...(value.can_open && value.kind !== "removed" ? {
+      ...(pinned_at !== undefined ? { pinned_at } : {}),
+      ...(pin_revision !== undefined ? { pin_revision } : {}),
+      ...(snoozed_until !== undefined ? { snoozed_until } : {}),
+      ...(snooze_revision !== undefined ? { snooze_revision } : {}),
+      ...(snooze_note !== undefined ? { snooze_note } : {}),
+    } : {}),
     ...(information_handoff_id && value.can_open && !value.is_mention && value.source_kind === "issue" && value.source_id === null &&
       value.run_id === undefined && ["information_requested", "information_returned"].includes(value.kind)
       ? { information_handoff_id, ...(information_preview != null ? { information_preview } : {}) } : {}),
   }));
-function notificationMatchesView(item: { read_at: string | null; archived_at: string | null }, view: CollaborationNotificationView | undefined): boolean {
+export function matchesCollaborationNotificationView(
+  item: { read_at: string | null; archived_at: string | null; snoozed_until?: string | null },
+  view: CollaborationNotificationView | undefined,
+): boolean {
   switch (view) {
-    case "unread": return item.archived_at === null && item.read_at === null;
-    case "all": return item.archived_at === null;
+    case "unread": return item.archived_at === null && item.read_at === null && item.snoozed_until == null;
+    case "all": return item.archived_at === null && item.snoozed_until == null;
+    case "snoozed": return item.archived_at === null && item.snoozed_until != null;
     case "archived": return item.archived_at !== null;
     default: return true;
   }
 }
+export function validPinnedNotificationRepresentatives(
+  items: readonly z.infer<typeof CollaborationNotificationSchema>[] | undefined,
+  view: CollaborationNotificationView | undefined,
+): boolean {
+  if (items === undefined) return true;
+  return items.length <= 50 && items.every((item) =>
+    item.can_open && item.kind !== "removed" && item.issue_id !== null && item.archived_at === null &&
+    item.pinned_at != null && item.snoozed_until == null &&
+    matchesCollaborationNotificationView(item, view)) &&
+    new Set(items.map((item) => item.issue_id)).size === items.length;
+}
 export const CollaborationNotificationsSchema = z.object({
   items: z.array(CollaborationNotificationSchema), unread_count: z.number().int().nonnegative().safe(), next_cursor: z.string().max(2048).nullable(),
+  pinned_items: z.array(CollaborationNotificationSchema).max(50).optional(),
   view: z.enum(COLLABORATION_NOTIFICATION_VIEWS).optional(),
   window_version: z.literal(1).optional(), anchor_id: uuid.nullable().optional(),
   position_cursor: z.string().min(1).max(2048).optional(), newer_cursor: z.string().max(2048).nullable().optional(),
-}).refine((value) => value.items.every((item) => notificationMatchesView(item, value.view)));
+}).refine((value) => value.items.every((item) => matchesCollaborationNotificationView(item, value.view)) &&
+  validPinnedNotificationRepresentatives(value.pinned_items, value.view));
 export const CollaborationNotificationReceiptSchema = z.object({ id: uuid, read_at: timestamp.nullable(), archived_at: timestamp.nullable() });
 export const CollaborationNotificationBatchReceiptSchema = z.object({
   updated_count: z.number().int().nonnegative().safe(),
@@ -189,7 +221,8 @@ export function parseCollaborationNotifications(data: unknown, requestedView?: C
   // Only All shares the legacy unarchived selection and can omit its marker.
   const schema = requestedView === undefined ? CollaborationNotificationsSchema : CollaborationNotificationsSchema.refine((value) =>
     (value.view === requestedView || requestedView === "all" && value.view === undefined) &&
-    value.items.every((item) => notificationMatchesView(item, requestedView)));
+    value.items.every((item) => matchesCollaborationNotificationView(item, requestedView)) &&
+    validPinnedNotificationRepresentatives(value.pinned_items, requestedView));
   return parse(data, schema, "collaboration notifications");
 }
 export const parseCollaborationNotificationReceipt = (data: unknown) => parse(data, CollaborationNotificationReceiptSchema, "collaboration notification receipt");

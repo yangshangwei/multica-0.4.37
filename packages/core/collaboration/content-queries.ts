@@ -1,6 +1,8 @@
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient, replaceEqualDeep, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { getApi } from "../api";
+import { ApiError, getApi } from "../api";
 import { collaborationKeys, CollaborationUnavailableError, protectCollaborationRead, type CollaborationScope } from "./access";
+import type { InboxPinReceipt, InboxSnoozeReceipt } from "../types";
+import { inboxKeys } from "../inbox/queries";
 import type { CollaborationNotificationView } from "./notification-view";
 import { parseCollaborationNotificationWindow, compareNotificationPosition, notificationWindowCoordinate, type CollaborationNotificationWindow } from "./notification-window";
 import { withQueryAccessBoundary } from "../query-access";
@@ -171,4 +173,68 @@ export function useArchiveReadCollaborationNotifications(scope: CollaborationSco
       void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
     },
   });
+}
+
+export type CollaborationNotificationPreferenceInput =
+  | { issueId: string; action: "pin"; pinned: boolean; expectedRevision: number }
+  | { issueId: string; action: "snooze"; snoozedUntil: string; expectedRevision: number; note?: string }
+  | { issueId: string; action: "unsnooze"; expectedRevision: number }
+  | { issueId: string; action: "undo"; undoToken: string };
+
+/** Pin answers with its own receipt; every snooze transition shares one. */
+export type CollaborationNotificationPreferenceReceipt<A extends CollaborationNotificationPreferenceInput["action"] = CollaborationNotificationPreferenceInput["action"]> =
+  A extends "pin" ? InboxPinReceipt : InboxSnoozeReceipt;
+
+function writeCollaborationNotificationPreference(input: CollaborationNotificationPreferenceInput): Promise<InboxPinReceipt | InboxSnoozeReceipt> {
+  switch (input.action) {
+    case "pin":
+      return getApi().setCollaborationIssueInboxPin(input.issueId, { pinned: input.pinned, expected_revision: input.expectedRevision });
+    case "snooze":
+      return getApi().snoozeCollaborationIssue(input.issueId, {
+        snoozed_until: input.snoozedUntil, expected_revision: input.expectedRevision,
+        ...(input.note !== undefined ? { note: input.note } : {}),
+      });
+    case "unsnooze":
+      return getApi().unsnoozeCollaborationIssue(input.issueId, { expected_revision: input.expectedRevision });
+    case "undo":
+      return getApi().undoCollaborationIssueSnooze(input.issueId, { undo_token: input.undoToken });
+  }
+}
+
+/**
+ * Writes the task-level pin/snooze state the workspace inbox also shows, from
+ * the cross-workspace collaboration list. Confirmed writes refetch both lists;
+ * nothing is applied optimistically because the receipt carries new revisions.
+ */
+export function useCollaborationNotificationPreference(scope: CollaborationScope) {
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationKey: [...collaborationKeys.notifications(scope), "preference"],
+    retry: false,
+    networkMode: "always",
+    gcTime: 0,
+    mutationFn: (input: CollaborationNotificationPreferenceInput) =>
+      protectCollaborationRead<InboxPinReceipt | InboxSnoozeReceipt>(client, scope, input.issueId, () => writeCollaborationNotificationPreference(input)),
+    onSuccess: (receipt) => Promise.all([
+      client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) }),
+      client.invalidateQueries({ queryKey: inboxKeys.all(receipt.workspace_id) }),
+      client.invalidateQueries({ queryKey: inboxKeys.unreadSummary() }),
+      client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] }),
+    ]),
+    // A stale revision means another tab or device changed the task first. The
+    // error carries no workspace, so refresh every workspace inbox projection.
+    onError: (error) => {
+      if (!(error instanceof ApiError) || error.status !== 409) return;
+      void client.invalidateQueries({ queryKey: collaborationKeys.notifications(scope) });
+      void client.invalidateQueries({ queryKey: ["inbox"] });
+      void client.invalidateQueries({ queryKey: ["inbox-entry", scope.apiScope, scope.userId] });
+    },
+  });
+  return {
+    isPending: mutation.isPending,
+    pendingIssueId: mutation.isPending ? mutation.variables?.issueId ?? null : null,
+    // writeCollaborationNotificationPreference maps each action to its receipt.
+    mutateAsync: <I extends CollaborationNotificationPreferenceInput>(input: I) =>
+      mutation.mutateAsync(input) as Promise<CollaborationNotificationPreferenceReceipt<I["action"]>>,
+  };
 }

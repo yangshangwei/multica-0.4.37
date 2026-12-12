@@ -186,11 +186,13 @@
     "filters": {
       "unread": "未读",
       "all": "全部",
+      "snoozed": "已延后",
       "archived": "已归档"
     },
     "empty": {
       "unread": "暂无未读通知。",
       "all": "暂无待查看的通知。",
+      "snoozed": "暂无已延后的通知。",
       "archived": "暂无已归档通知。"
     },
     "select": "选择通知，查看对应的协作任务。",

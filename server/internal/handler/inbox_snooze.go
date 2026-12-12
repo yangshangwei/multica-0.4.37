@@ -213,7 +213,7 @@ func (h *Handler) expireInboxSnoozesOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		state, err := inboxstate.Lock(ctx, tx, inboxstate.ForState(candidate))
+		state, err := inboxstate.LockReminder(ctx, tx, inboxstate.ForState(candidate))
 		if errors.Is(err, pgx.ErrNoRows) {
 			tx.Rollback(ctx)
 			continue

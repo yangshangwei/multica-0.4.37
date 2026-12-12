@@ -1863,6 +1863,102 @@ export class ApiClient {
     );
   }
 
+  async setCollaborationIssueInboxPin(
+    issueId: string,
+    data: { pinned: boolean; expected_revision: number },
+    options?: { signal?: AbortSignal },
+  ): Promise<InboxPinReceipt> {
+    if (!z.uuid().safeParse(issueId).success || !Number.isInteger(data.expected_revision) || data.expected_revision < 0) {
+      throw new TypeError("Invalid collaboration issue pin request");
+    }
+    const raw = await this.fetchCollaboration(`/api/me/collaboration-notifications/issues/${encodeURIComponent(issueId)}/pin`, {
+      method: "PUT", body: JSON.stringify(data), signal: options?.signal,
+    });
+    const receipt = parseWithFallback<InboxPinReceipt | null>(raw, InboxPinReceiptSchema, null, {
+      endpoint: "PUT /api/me/collaboration-notifications/issues/:issueId/pin", redact: true,
+    });
+    if (!receipt || receipt.group_kind !== "issue" || !sameResourceIdentity(receipt.group_id, issueId) ||
+      receipt.pin_revision <= data.expected_revision || (receipt.pinned_at !== null) !== data.pinned) {
+      throw new Error("Invalid collaboration issue pin response");
+    }
+    return receipt;
+  }
+
+  async snoozeCollaborationIssue(
+    issueId: string,
+    data: { snoozed_until: string; expected_revision: number; note?: string },
+    options?: { signal?: AbortSignal },
+  ): Promise<InboxSnoozeReceipt> {
+    if (!z.uuid().safeParse(issueId).success || !Number.isInteger(data.expected_revision) || data.expected_revision < 0 ||
+      !z.iso.datetime({ offset: true }).safeParse(data.snoozed_until).success) {
+      throw new TypeError("Invalid collaboration issue snooze request");
+    }
+    const body: { snoozed_until: string; expected_revision: number; note?: string } = {
+      snoozed_until: data.snoozed_until, expected_revision: data.expected_revision,
+    };
+    if (data.note !== undefined && data.note.trim() !== "") body.note = data.note.trim();
+    return this.writeCollaborationIssueSnooze(issueId, "snooze", body, options);
+  }
+
+  async unsnoozeCollaborationIssue(
+    issueId: string,
+    data: { expected_revision: number },
+    options?: { signal?: AbortSignal },
+  ): Promise<InboxSnoozeReceipt> {
+    if (!z.uuid().safeParse(issueId).success || !Number.isInteger(data.expected_revision) || data.expected_revision < 0) {
+      throw new TypeError("Invalid collaboration issue unsnooze request");
+    }
+    return this.writeCollaborationIssueSnooze(issueId, "unsnooze", data, options);
+  }
+
+  async undoCollaborationIssueSnooze(
+    issueId: string,
+    data: { undo_token: string },
+    options?: { signal?: AbortSignal },
+  ): Promise<InboxSnoozeReceipt> {
+    if (!z.uuid().safeParse(issueId).success || data.undo_token.trim() === "") {
+      throw new TypeError("Invalid collaboration issue snooze undo request");
+    }
+    return this.writeCollaborationIssueSnooze(issueId, "snooze/undo", data, options);
+  }
+
+  private async writeCollaborationIssueSnooze(
+    issueId: string,
+    action: "snooze" | "unsnooze" | "snooze/undo",
+    data: Record<string, string | number>,
+    options?: { signal?: AbortSignal },
+  ): Promise<InboxSnoozeReceipt> {
+    const raw = await this.fetchCollaboration(
+      `/api/me/collaboration-notifications/issues/${encodeURIComponent(issueId)}/${action}`,
+      { method: "POST", body: JSON.stringify(data), signal: options?.signal },
+    );
+    const receipt = parseWithFallback<InboxSnoozeReceipt | null>(raw, InboxSnoozeReceiptSchema, null, {
+      endpoint: `POST /api/me/collaboration-notifications/issues/:issueId/${action}`, redact: true,
+    });
+    if (!receipt || receipt.group_kind !== "issue" || !sameResourceIdentity(receipt.group_id, issueId) || receipt.revision <= 0) {
+      throw new Error("Invalid collaboration issue snooze response");
+    }
+    if (action !== "snooze/undo" && (
+      typeof data.expected_revision !== "number" || receipt.revision <= data.expected_revision
+    )) {
+      throw new Error("Invalid collaboration issue snooze response");
+    }
+    if (action === "snooze") {
+      const requestedUntil = data.snoozed_until;
+      const returnedUntil = receipt.snoozed_until;
+      const fraction = (value: string) => value.match(/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/)?.[1]?.replace(/0+$/, "") ?? "";
+      if (typeof requestedUntil !== "string" || returnedUntil === null ||
+        Date.parse(returnedUntil) !== Date.parse(requestedUntil) || fraction(returnedUntil) !== fraction(requestedUntil)) {
+        throw new Error("Invalid collaboration issue snooze response");
+      }
+    } else if (action === "unsnooze" && (
+      receipt.snoozed_until !== null || receipt.reminded_at === null || !Number.isFinite(Date.parse(receipt.reminded_at))
+    )) {
+      throw new Error("Invalid collaboration issue snooze response");
+    }
+    return receipt;
+  }
+
   async markAllCollaborationNotificationsRead(options?: { signal?: AbortSignal }) {
     return parseCollaborationNotificationBatchReceipt(
       await this.fetchCollaboration("/api/me/collaboration-notifications/read-all", { method: "POST", signal: options?.signal }),

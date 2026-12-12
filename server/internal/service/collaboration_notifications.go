@@ -91,6 +91,7 @@ type CollaborationNotificationsQuery struct {
 type CollaborationNotificationView struct {
 	ID                   pgtype.UUID `json:"id"`
 	IssueID              pgtype.UUID `json:"issue_id"`
+	WorkspaceID          *string     `json:"workspace_id,omitempty"`
 	EventSeq             int64       `json:"event_seq,string"`
 	Kind                 string      `json:"kind"`
 	IsMention            bool        `json:"is_mention"`
@@ -104,12 +105,18 @@ type CollaborationNotificationView struct {
 	CreatedAt            time.Time   `json:"created_at"`
 	ReadAt               *time.Time  `json:"read_at"`
 	ArchivedAt           *time.Time  `json:"archived_at"`
+	PinnedAt             *time.Time  `json:"pinned_at,omitempty"`
+	PinRevision          *int64      `json:"pin_revision,omitempty"`
+	SnoozedUntil         *time.Time  `json:"snoozed_until,omitempty"`
+	SnoozeRevision       *int64      `json:"snooze_revision,omitempty"`
+	SnoozeNote           *string     `json:"snooze_note,omitempty"`
 	InformationHandoffID *string     `json:"information_handoff_id,omitempty"`
 	InformationPreview   *string     `json:"information_preview,omitempty"`
 }
 
 type CollaborationNotificationsPage struct {
 	Items       []CollaborationNotificationView
+	PinnedItems []CollaborationNotificationView
 	UnreadCount int64
 	HasMore     bool
 }
@@ -123,6 +130,15 @@ type CollaborationNotificationState struct {
 type CollaborationNotificationBatchResult struct {
 	UpdatedCount int64 `json:"updated_count"`
 	UnreadCount  int64 `json:"unread_count"`
+}
+
+type collaborationNotificationState struct {
+	workspaceID    pgtype.UUID
+	pinnedAt       pgtype.Timestamptz
+	pinRevision    int64
+	snoozedUntil   pgtype.Timestamptz
+	snoozeRevision int64
+	snoozeNote     string
 }
 
 func collaborationContentTime(value pgtype.Timestamptz) *time.Time {
@@ -159,7 +175,7 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 	ctx, cancel := context.WithTimeout(ctx, informationReadTimeout)
 	defer cancel()
 	switch p.View {
-	case "", "all", "unread", "archived":
+	case "", "all", "unread", "archived", "snoozed":
 	default:
 		return out, collaborationError(http.StatusBadRequest, "invalid_notification_query")
 	}
@@ -195,7 +211,10 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 			out.HasMore = true
 			break
 		}
-		item, projectErr := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, informationFences)
+		item, projectErr := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, collaborationNotificationState{
+			workspaceID: row.WorkspaceID, pinnedAt: row.PinnedAt, pinRevision: row.PinRevision,
+			snoozedUntil: row.SnoozedUntil, snoozeRevision: row.SnoozeRevision, snoozeNote: row.SnoozeNote,
+		}, informationFences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -203,6 +222,12 @@ func (s *CollaborationService) ListNotifications(ctx context.Context, p Collabor
 		// Entry/window reads use the content-free projection for denied rows.
 		item.IssueID = row.CollaborationNotification.IssueID
 		out.Items = append(out.Items, item)
+	}
+	if !p.BeforeAt.Valid && (p.View == "all" || p.View == "unread") {
+		out.PinnedItems, err = s.listPinnedNotifications(ctx, q, viewer, p.View, informationFences)
+		if err != nil {
+			return out, err
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return CollaborationNotificationsPage{}, err

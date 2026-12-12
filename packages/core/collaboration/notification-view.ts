@@ -1,4 +1,4 @@
-export const COLLABORATION_NOTIFICATION_VIEWS = ["unread", "all", "archived"] as const;
+export const COLLABORATION_NOTIFICATION_VIEWS = ["unread", "all", "snoozed", "archived"] as const;
 
 export type CollaborationNotificationView = (typeof COLLABORATION_NOTIFICATION_VIEWS)[number];
 

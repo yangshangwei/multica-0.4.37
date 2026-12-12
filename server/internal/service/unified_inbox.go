@@ -133,7 +133,10 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	collab := InboxEntrySource[CollaborationInboxEntryCandidate]{Status: "ready", UnreadCount: unread, ActiveCount: active}
 	oldest, err := q.GetOldestUnreadCollaborationNotification(ctx, viewer)
 	if err == nil {
-		item, projectErr := s.projectNotification(ctx, q, oldest.CollaborationNotification, oldest.IssueTitle, oldest.IssueStatus, oldest.WorkspaceName, oldest.CanOpen, fences)
+		item, projectErr := s.projectNotification(ctx, q, oldest.CollaborationNotification, oldest.IssueTitle, oldest.IssueStatus, oldest.WorkspaceName, oldest.CanOpen, collaborationNotificationState{
+			workspaceID: oldest.WorkspaceID, pinnedAt: oldest.PinnedAt, pinRevision: oldest.PinRevision,
+			snoozedUntil: oldest.SnoozedUntil, snoozeRevision: oldest.SnoozeRevision, snoozeNote: oldest.SnoozeNote,
+		}, fences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -144,7 +147,10 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	}
 	newest, err := q.GetNewestActiveCollaborationNotification(ctx, viewer)
 	if err == nil {
-		item, projectErr := s.projectNotification(ctx, q, newest.CollaborationNotification, newest.IssueTitle, newest.IssueStatus, newest.WorkspaceName, newest.CanOpen, fences)
+		item, projectErr := s.projectNotification(ctx, q, newest.CollaborationNotification, newest.IssueTitle, newest.IssueStatus, newest.WorkspaceName, newest.CanOpen, collaborationNotificationState{
+			workspaceID: newest.WorkspaceID, pinnedAt: newest.PinnedAt, pinRevision: newest.PinRevision,
+			snoozedUntil: newest.SnoozedUntil, snoozeRevision: newest.SnoozeRevision, snoozeNote: newest.SnoozeNote,
+		}, fences)
 		if projectErr != nil {
 			return out, projectErr
 		}
@@ -165,11 +171,22 @@ func (s *CollaborationService) UnifiedInboxEntry(ctx context.Context, workspaceI
 	return out, nil
 }
 
-func (s *CollaborationService) projectNotification(ctx context.Context, q *db.Queries, notification db.CollaborationNotification, title, issueStatus, workspaceName string, canOpen bool, fences map[pgtype.UUID]*informationState) (CollaborationNotificationView, error) {
+func (s *CollaborationService) projectNotification(ctx context.Context, q *db.Queries, notification db.CollaborationNotification, title, issueStatus, workspaceName string, canOpen bool, state collaborationNotificationState, fences map[pgtype.UUID]*informationState) (CollaborationNotificationView, error) {
 	item := CollaborationNotificationView{ID: notification.ID, EventSeq: notification.EventSeq, Kind: notification.Kind, IsMention: notification.IsMention,
 		SourceKind: "issue", CreatedAt: notification.CreatedAt.Time, ReadAt: collaborationContentTime(notification.ReadAt), ArchivedAt: collaborationContentTime(notification.ArchivedAt)}
 	if canOpen && notification.Kind != "removed" {
 		item.CanOpen, item.IssueID, item.IssueTitle, item.SourceKind, item.SourceID = true, notification.IssueID, &title, notification.SourceKind, notification.SourceID
+		item.WorkspaceID = util.UUIDToPtr(state.workspaceID)
+		item.PinnedAt = collaborationContentTime(state.pinnedAt)
+		pinRevision := state.pinRevision
+		item.PinRevision = &pinRevision
+		item.SnoozedUntil = collaborationContentTime(state.snoozedUntil)
+		snoozeRevision := state.snoozeRevision
+		item.SnoozeRevision = &snoozeRevision
+		if state.snoozedUntil.Valid && state.snoozeNote != "" {
+			note := state.snoozeNote
+			item.SnoozeNote = &note
+		}
 		if issueStatus != "" {
 			statusCopy := issueStatus
 			item.IssueStatus = &statusCopy
@@ -186,4 +203,22 @@ func (s *CollaborationService) projectNotification(ctx context.Context, q *db.Qu
 		}
 	}
 	return item, nil
+}
+
+func (s *CollaborationService) listPinnedNotifications(ctx context.Context, q *db.Queries, viewer pgtype.UUID, view string, fences map[pgtype.UUID]*informationState) ([]CollaborationNotificationView, error) {
+	rows, err := q.ListPinnedCollaborationNotifications(ctx, db.ListPinnedCollaborationNotificationsParams{RecipientID: viewer, UnreadOnly: view == "unread"})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]CollaborationNotificationView, 0, len(rows))
+	for _, row := range rows {
+		item, err := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, true, collaborationNotificationState{
+			workspaceID: row.WorkspaceID, pinnedAt: row.PinnedAt, pinRevision: row.PinRevision, snoozeRevision: row.SnoozeRevision,
+		}, fences)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }

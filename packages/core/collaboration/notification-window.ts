@@ -2,7 +2,12 @@ import { z } from "zod";
 import { parseWithFallback } from "../api/schema";
 import { isNotificationWindowPosition } from "../paths/account";
 import { compareInboxInstants } from "../inbox/time-order";
-import { CollaborationNotificationSchema, type CollaborationNotification } from "./content-schema";
+import {
+  CollaborationNotificationSchema,
+  matchesCollaborationNotificationView,
+  validPinnedNotificationRepresentatives,
+  type CollaborationNotification,
+} from "./content-schema";
 import { COLLABORATION_NOTIFICATION_VIEWS, type CollaborationNotificationView } from "./notification-view";
 
 export interface CollaborationNotificationWindowRequest { anchor?: string; position?: string; newerCursor?: string; cursor?: string }
@@ -26,9 +31,11 @@ export const CollaborationNotificationWindowSchema = z.object({
   window_version: z.literal(1), view: z.enum(COLLABORATION_NOTIFICATION_VIEWS), anchor_id: z.uuid().nullable(),
   position_cursor: token, newer_cursor: token.nullable(), next_cursor: token.nullable(),
   unread_count: z.number().int().nonnegative().safe(), items: z.array(CollaborationNotificationSchema).max(50),
+  pinned_items: z.array(CollaborationNotificationSchema).max(50).optional(),
 }).refine((page) => page.items.every((item) =>
   (item.can_open || item.issue_id === null) &&
-  (page.view === "archived" ? item.archived_at !== null : item.archived_at === null && (page.view !== "unread" || item.read_at === null))))
+  matchesCollaborationNotificationView(item, page.view)))
+  .refine((page) => validPinnedNotificationRepresentatives(page.pinned_items, page.view))
   .refine((page) => new Set(page.items.map((item) => item.id)).size === page.items.length)
   .refine((page) => page.items.every((item, index) => index === 0 || compareNotificationPosition(page.items[index - 1]!, item) > 0));
 export type CollaborationNotificationWindow = z.infer<typeof CollaborationNotificationWindowSchema>;
@@ -66,10 +73,14 @@ export function parseCollaborationNotificationWindow(value: unknown, view: Colla
   return parseWithFallback<CollaborationNotificationWindow | null>(value, schema, null, { endpoint: "collaboration notification window", redact: true });
 }
 
-/** Merge overlapping refreshed boundaries without duplicating notification identities. */
-export function flattenNotificationPages(pages: readonly { items: CollaborationNotification[] }[]): CollaborationNotification[] {
+/**
+ * Merge overlapping refreshed boundaries without duplicating notification
+ * identities. A page's pinned representatives join the list so a pinned task
+ * older than the loaded window still renders in the pinned section.
+ */
+export function flattenNotificationPages(pages: readonly { items: CollaborationNotification[]; pinned_items?: CollaborationNotification[] }[]): CollaborationNotification[] {
   const seen = new Set<string>();
-  return pages.flatMap((page) => page.items.filter((item) => {
+  return pages.flatMap((page) => [...page.items, ...(page.pinned_items ?? [])].filter((item) => {
     if (seen.has(item.id)) return false;
     seen.add(item.id); return true;
   }));

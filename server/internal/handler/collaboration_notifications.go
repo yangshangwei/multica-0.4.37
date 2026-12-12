@@ -37,7 +37,7 @@ func (h *Handler) ListCollaborationNotifications(w http.ResponseWriter, r *http.
 		return
 	}
 	view := query.Get("view")
-	if query.Has("view") && view != "all" && view != "unread" && view != "archived" {
+	if query.Has("view") && view != "all" && view != "unread" && view != "archived" && view != "snoozed" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "invalid_notification_query", "error": "Invalid notification view"})
 		return
 	}
@@ -102,6 +102,9 @@ func (h *Handler) ListCollaborationNotifications(w http.ResponseWriter, r *http.
 		}
 	}
 	response := map[string]any{"items": page.Items, "unread_count": page.UnreadCount, "next_cursor": next}
+	if len(page.PinnedItems) > 0 {
+		response["pinned_items"] = page.PinnedItems
+	}
 	if view != "" {
 		response["view"] = view
 	}

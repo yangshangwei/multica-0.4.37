@@ -14,13 +14,21 @@ const notification = {
   created_at: timestamp, read_at: null, archived_at: null,
 };
 const page = { items: [notification], unread_count: 7, next_cursor: null };
+const workspaceId = id(8);
+const issueId = notification.issue_id;
+const pinReceipt = { workspace_id: workspaceId, group_kind: "issue", group_id: issueId, pinned_at: timestamp, pin_revision: 2 };
+const snoozeReceipt = (revision: number, snoozedUntil: string | null, remindedAt: string | null = null) => ({
+  workspace_id: workspaceId, group_kind: "issue", group_id: issueId, revision,
+  snoozed_until: snoozedUntil, reminded_at: remindedAt, undo_token: id(7),
+});
 const response = (value: unknown) => new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json" } });
 afterEach(() => { vi.unstubAllGlobals(); setCurrentWorkspace(null, null); setSchemaLogger(noopLogger); });
 
 describe("collaboration notification transport", () => {
-  it.each(["unread", "all", "archived"] as const)("requests %s with the original cursor and no workspace headers", async (view) => {
+  it.each(["unread", "all", "snoozed", "archived"] as const)("requests %s with the original cursor and no workspace headers", async (view) => {
     setCurrentWorkspace("ambient", id(9));
-    const wire = { ...page, view, items: [{ ...notification, archived_at: view === "archived" ? timestamp : null }] };
+    const wire = { ...page, view, items: [{ ...notification, archived_at: view === "archived" ? timestamp : null,
+      ...(view === "snoozed" ? { snoozed_until: timestamp } : {}) }] };
     const fetch = vi.fn().mockResolvedValue(response(wire));
     vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
     const cancellation = new AbortController();
@@ -88,6 +96,80 @@ describe("collaboration notification transport", () => {
     expect(await new ApiClient("https://server.example").getCollaborationNotifications({ view: "unread" })).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).not.toContain("PRIVATE_SENTINEL");
+  });
+
+  it("parses pin and snooze state only for readable collaboration notifications", async () => {
+    const active = { ...notification, workspace_id: workspaceId, pinned_at: timestamp, pin_revision: 2,
+      snoozed_until: null, snooze_revision: 3, snooze_note: "Later" };
+    const denied = { ...notification, id: id(4), issue_id: null, can_open: false, issue_title: null,
+      source_kind: "issue", source_id: null, workspace_id: workspaceId, pinned_at: timestamp, pin_revision: 2,
+      snoozed_until: null, snooze_revision: 3, snooze_note: "Private" };
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ items: [active, denied], unread_count: 7, next_cursor: null }))));
+    const result = await new ApiClient("https://server.example").getCollaborationNotifications({ includeArchived: true });
+    expect(result?.items[0]).toMatchObject({ workspace_id: workspaceId, pinned_at: timestamp, pin_revision: 2, snooze_revision: 3, snooze_note: "Later" });
+    expect(result?.items[1]).not.toHaveProperty("pinned_at");
+    expect(result?.items[1]).not.toHaveProperty("snooze_note");
+  });
+
+  it.each([
+    { pinned_at: "bad-time" }, { pin_revision: -1 }, { snoozed_until: "bad-time" }, { snooze_revision: 1.5 }, { snooze_note: 3 },
+  ])("drops a malformed preference field %j without hiding the list", async (change) => {
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ ...page, view: "all", items: [{ ...notification, ...change }] }))));
+    const result = await new ApiClient("https://server.example").getCollaborationNotifications({ view: "all" });
+    expect(result?.items).toHaveLength(1);
+    expect(result?.items[0]).not.toHaveProperty(Object.keys(change)[0]!);
+  });
+
+  it("uses the shared inbox pin receipt on the account issue route", async () => {
+    setCurrentWorkspace("ambient", id(9));
+    const fetch = vi.fn().mockResolvedValue(response(pinReceipt));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+    expect(await new ApiClient("https://server.example").setCollaborationIssueInboxPin(issueId, { pinned: true, expected_revision: 1 })).toEqual(pinReceipt);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(new URL(url).pathname).toBe(`/api/me/collaboration-notifications/issues/${issueId}/pin`);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ pinned: true, expected_revision: 1 });
+    expect(new Headers(init.headers).has("X-Workspace-ID")).toBe(false);
+  });
+
+  it.each([
+    { action: "snooze" as const, data: { snoozed_until: "2027-01-01T09:30:00.000Z", expected_revision: 1, note: "  after review  " }, receipt: snoozeReceipt(2, "2027-01-01T09:30:00Z"), method: "POST", path: "snooze" },
+    { action: "unsnooze" as const, data: { expected_revision: 2 }, receipt: snoozeReceipt(3, null, timestamp), method: "POST", path: "unsnooze" },
+    { action: "undo" as const, data: { undo_token: id(7) }, receipt: snoozeReceipt(4, null), method: "POST", path: "snooze/undo" },
+  ])("writes the collaboration issue $action through the shared snooze contract", async ({ action, data, receipt, method, path }) => {
+    const fetch = vi.fn().mockResolvedValue(response(receipt));
+    vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+    const client = new ApiClient("https://server.example");
+    const result = action === "snooze" ? await client.snoozeCollaborationIssue(issueId, data)
+      : action === "unsnooze" ? await client.unsnoozeCollaborationIssue(issueId, data)
+        : await client.undoCollaborationIssueSnooze(issueId, data);
+    expect(result).toEqual(receipt);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(new URL(url).pathname).toBe(`/api/me/collaboration-notifications/issues/${issueId}/${path}`);
+    expect(init.method).toBe(method);
+    expect(JSON.parse(String(init.body))).toEqual(action === "snooze"
+      ? { snoozed_until: data.snoozed_until, expected_revision: data.expected_revision, note: "after review" }
+      : data);
+  });
+
+  it.each([
+    { workspace_id: workspaceId, group_kind: "item", group_id: issueId, pinned_at: timestamp, pin_revision: 2 },
+    { ...pinReceipt, group_id: id(3) }, { ...pinReceipt, pinned_at: null }, { ...pinReceipt, pin_revision: 1 },
+  ])("rejects an invalid collaboration pin receipt %j", async (receipt) => {
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response(receipt))));
+    await expect(new ApiClient("https://server.example").setCollaborationIssueInboxPin(issueId, { pinned: true, expected_revision: 1 })).rejects.toThrow("Invalid collaboration issue pin response");
+  });
+
+  it.each([
+    snoozeReceipt(1, "2027-01-01T09:30:00Z"),
+    { ...snoozeReceipt(2, "2027-01-01T09:30:00Z"), group_kind: "item" },
+    { ...snoozeReceipt(2, "2027-01-01T09:30:00Z"), group_id: id(3) },
+    { ...snoozeReceipt(2, null), snoozed_until: "bad-time" },
+  ])("rejects an invalid collaboration snooze receipt %j", async (receipt) => {
+    vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response(receipt))));
+    await expect(new ApiClient("https://server.example").snoozeCollaborationIssue(issueId, {
+      snoozed_until: "2027-01-01T09:30:00Z", expected_revision: 1,
+    })).rejects.toThrow("Invalid collaboration issue snooze response");
   });
 
   it.each(["read", "archive", "unarchive"] as const)("retains the confirmed %s receipt without private issue data", async (action) => {

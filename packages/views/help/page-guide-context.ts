@@ -19,7 +19,7 @@ export function resolvePageGuideContext(input: PageGuideRouteContext): PageGuide
     if (account.administration) return null;
     if (account.view === "inbox") return { id: "inbox", variant: account.inboxFilter === "snoozed" || account.inboxFilter === "archived" ? account.inboxFilter : "inbox" };
     return account.view === "notifications"
-      ? { id: "inbox", variant: account.notificationView === "archived" ? "archived" : "inbox" }
+      ? { id: "inbox", variant: account.notificationView === "archived" || account.notificationView === "snoozed" ? account.notificationView : "inbox" }
       : { id: "collaboration", variant: account.view };
   }
   if (!workspaceSlug) return null;

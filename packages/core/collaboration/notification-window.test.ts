@@ -59,6 +59,25 @@ describe("notification window boundary", () => {
     expect(notificationWindowCoordinate(`ni1.e30.${"a".repeat(43)}`)).toBeNull();
     expect(flattenNotificationPages([page([8, 7, 6]), page([6, 5, 4])]).map((item) => item.id)).toEqual([8, 7, 6, 5, 4].map(id));
   });
+
+  it("validates pinned representatives and flattens them after the page items", () => {
+    const pinned = { ...notification(20), issue_id: id(20), pinned_at: time, pin_revision: 2 };
+    const secondPin = { ...notification(21), issue_id: id(21), pinned_at: time, pin_revision: 1 };
+    expect(parseCollaborationNotificationWindow(page([6, 5, 4], { pinned_items: [pinned, secondPin] }), "unread", { position })).not.toBeNull();
+    expect(parseCollaborationNotificationWindow(page([6, 5, 4], { pinned_items: [pinned, { ...pinned, id: id(22) }] }), "unread", { position })).toBeNull();
+    expect(parseCollaborationNotificationWindow(page([6, 5, 4], { pinned_items: [{ ...pinned, pinned_at: null }] }), "unread", { position })).toBeNull();
+
+    expect(flattenNotificationPages([{ items: [notification(6), notification(5)], pinned_items: [pinned, notification(5)] }]).map((item) => item.id))
+      .toEqual([id(6), id(5), id(20)]);
+  });
+
+  it("requires snoozed window members to carry snooze state", () => {
+    const snoozedPosition = token("position", 5, 5, "snoozed");
+    const snoozedPage = { ...page([5]), view: "snoozed", position_cursor: snoozedPosition,
+      items: [{ ...notification(5), snoozed_until: "2027-01-01T09:00:00Z" }] };
+    expect(parseCollaborationNotificationWindow(snoozedPage, "snoozed", { position: snoozedPosition })).not.toBeNull();
+    expect(parseCollaborationNotificationWindow({ ...snoozedPage, items: [notification(5)] }, "snoozed", { position: snoozedPosition })).toBeNull();
+  });
 });
 
 describe("notification window queries", () => {

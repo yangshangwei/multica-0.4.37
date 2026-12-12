@@ -20,7 +20,7 @@ function setup() {
   return { client, scope };
 }
 
-it("keeps all three filtered cursor chains in independent account caches", async () => {
+it("keeps filtered cursor chains in independent account caches", async () => {
   const { client, scope } = setup();
   const calls: string[] = [];
   vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn((url: string) => {
@@ -29,7 +29,7 @@ it("keeps all three filtered cursor chains in independent account caches", async
     const view = query.get("view");
     return Promise.resolve(response({ items: [], unread_count: 7, view, next_cursor: query.has("cursor") ? null : `${view}-next` }));
   })));
-  const options = (["unread", "all", "archived"] as const).map((view) => collaborationNotificationsOptions(client, scope, view));
+  const options = (["unread", "all", "snoozed", "archived"] as const).map((view) => collaborationNotificationsOptions(client, scope, view));
   for (const option of options) {
     const result = await client.fetchInfiniteQuery({ ...option, pages: 2 });
     expect(result.pages).toHaveLength(2);
@@ -37,8 +37,8 @@ it("keeps all three filtered cursor chains in independent account caches", async
     expect(result.pages.every((page) => page.unread_count === 7)).toBe(true);
     expect(result.pageParams).toEqual([undefined, `${result.pages[0]?.view}-next`]);
   }
-  expect(client.getQueryCache().findAll({ queryKey: collaborationKeys.notifications(scope) })).toHaveLength(3);
-  expect(options.map((option) => client.getQueryData(option.queryKey)?.pages[0]?.view)).toEqual(["unread", "all", "archived"]);
+  expect(client.getQueryCache().findAll({ queryKey: collaborationKeys.notifications(scope) })).toHaveLength(4);
+  expect(options.map((option) => client.getQueryData(option.queryKey)?.pages[0]?.view)).toEqual(["unread", "all", "snoozed", "archived"]);
   expect(collaborationNotificationsOptions(client, scope).queryKey).toEqual(options[1]?.queryKey);
 });
 

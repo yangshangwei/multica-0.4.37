@@ -13,6 +13,12 @@ describe("unified inbox routes", () => {
     expect(parseAccountPath(inboxPath({ source: "collaboration" }))).toMatchObject({ source: "collaboration", workspaceId: null, inboxFilter: "unread" });
   });
 
+  it("round-trips the collaboration snoozed filter in the unified inbox", () => {
+    const path = inboxPath({ source: "collaboration", inboxFilter: "snoozed" });
+    expect(path).toBe("/account?view=inbox&source=collaboration&filter=snoozed");
+    expect(parseAccountPath(path)).toMatchObject({ source: "collaboration", inboxFilter: "snoozed" });
+  });
+
   it.each([
     { commentId: other }, { runId: other }, { submissionId: other },
     { informationHandoffId: other }, { anchor: "description" as const },
@@ -25,7 +31,7 @@ describe("unified inbox routes", () => {
 
   it.each([
     "&source=workspace", "&source=collaboration&workspace=" + id,
-    "&source=collaboration&filter=snoozed", "&source=collaboration&item=" + id,
+    "&source=collaboration&item=" + id,
     "&source=workspace&workspace=" + id + "&notification=" + other,
     "&source=collaboration&window=ni2.invalid", "&filter=all", "&issue=" + id,
     "&workspace=invalid", "&source=collaboration&source=workspace", "&unknown=1",

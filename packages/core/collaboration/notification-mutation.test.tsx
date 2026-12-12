@@ -6,10 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ApiClient, setApiInstance } from "../api";
 import { collaborationScope } from "./access";
-import { collaborationNotificationsOptions, useUpdateCollaborationNotification } from "./content-queries";
+import { collaborationNotificationsOptions, useCollaborationNotificationPreference, useUpdateCollaborationNotification } from "./content-queries";
+import { inboxKeys } from "../inbox/queries";
 import { COLLABORATION_NOTIFICATION_VIEWS } from "./notification-view";
 
 const id = "00000000-0000-4000-8000-000000000001";
+const issueId = "00000000-0000-4000-8000-000000000002";
+const workspaceId = "00000000-0000-4000-8000-000000000008";
 const timestamp = "2026-11-22T00:00:00Z";
 vi.mock("../auth", () => ({ useAuthStore: { getState: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" } }) } }));
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -66,4 +69,53 @@ it("preserves a failed write while a list refresh retries only GET, and permits 
   await act(async () => { await hook.result.current.mutateAsync({ id, action: "read" }); });
   expect(fetch.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["POST", "GET", "POST"]);
   expect(options.every((option) => client.getQueryState(option.queryKey)?.isInvalidated === true)).toBe(true);
+});
+
+it.each([
+  { action: "pin" as const, variables: { issueId, action: "pin" as const, pinned: true, expectedRevision: 1 },
+    receipt: { workspace_id: workspaceId, group_kind: "issue", group_id: issueId, pinned_at: timestamp, pin_revision: 2 } },
+  { action: "snooze" as const, variables: { issueId, action: "snooze" as const, snoozedUntil: "2027-01-01T09:30:00Z", expectedRevision: 1 },
+    receipt: { workspace_id: workspaceId, group_kind: "issue", group_id: issueId, revision: 2, snoozed_until: "2027-01-01T09:30:00Z", reminded_at: null, undo_token: "00000000-0000-4000-8000-000000000007" } },
+  { action: "unsnooze" as const, variables: { issueId, action: "unsnooze" as const, expectedRevision: 2 },
+    receipt: { workspace_id: workspaceId, group_kind: "issue", group_id: issueId, revision: 3, snoozed_until: null, reminded_at: timestamp } },
+  { action: "undo" as const, variables: { issueId, action: "undo" as const, undoToken: "00000000-0000-4000-8000-000000000007" },
+    receipt: { workspace_id: workspaceId, group_kind: "issue", group_id: issueId, revision: 4, snoozed_until: null, reminded_at: null } },
+])("invalidates collaboration and workspace inbox caches after confirmed $action", async ({ variables, receipt }) => {
+  const { client, options } = setup();
+  const inboxListKey = inboxKeys.list(workspaceId);
+  const inboxSnoozedKey = inboxKeys.snoozed(workspaceId);
+  const unreadSummaryKey = inboxKeys.unreadSummary();
+  const entryKey = ["inbox-entry", collaborationScope(id).apiScope, id, null];
+  client.setQueryData(inboxListKey, []);
+  client.setQueryData(inboxSnoozedKey, []);
+  client.setQueryData(unreadSummaryKey, []);
+  client.setQueryData(entryKey, {});
+  const fetch = vi.fn().mockResolvedValue(response(receipt));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const hook = renderHook(() => useCollaborationNotificationPreference(collaborationScope(id)), {
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await act(async () => { await hook.result.current.mutateAsync(variables); });
+  expect(options.every((option) => client.getQueryState(option.queryKey)?.isInvalidated === true)).toBe(true);
+  expect(client.getQueryState(inboxListKey)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(inboxSnoozedKey)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(unreadSummaryKey)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(entryKey)?.isInvalidated).toBe(true);
+});
+
+it("refreshes collaboration and inbox state after a stale preference conflict", async () => {
+  const { client, options } = setup();
+  const inboxListKey = inboxKeys.list(workspaceId);
+  client.setQueryData(inboxListKey, []);
+  client.setQueryData(inboxKeys.unreadSummary(), []);
+  vi.stubGlobal("fetch", withHumanDeliveryContract(vi.fn().mockResolvedValue(response({ code: "changed" }, 409))));
+  const hook = renderHook(() => useCollaborationNotificationPreference(collaborationScope(id)), {
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await act(async () => {
+    await expect(hook.result.current.mutateAsync({ issueId, action: "snooze", snoozedUntil: "2027-01-01T09:30:00Z", expectedRevision: 1 })).rejects.toMatchObject({ status: 409 });
+  });
+  expect(options.every((option) => client.getQueryState(option.queryKey)?.isInvalidated === true)).toBe(true);
+  expect(client.getQueryState(inboxListKey)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(inboxKeys.unreadSummary())?.isInvalidated).toBe(true);
 });

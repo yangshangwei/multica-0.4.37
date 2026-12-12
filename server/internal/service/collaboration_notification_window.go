@@ -40,6 +40,7 @@ type CollaborationNotificationWindow struct {
 	NewerCursor    *string                         `json:"newer_cursor"`
 	NextCursor     *string                         `json:"next_cursor"`
 	Items          []CollaborationNotificationView `json:"items"`
+	PinnedItems    []CollaborationNotificationView `json:"pinned_items,omitempty"`
 	UnreadCount    int64                           `json:"unread_count"`
 }
 
@@ -66,7 +67,7 @@ func notificationWindowCursorValid(c notificationWindowCursor) bool {
 	if c.Version != 1 || !informationUUID(&c.ViewerID) || !informationUUID(&c.ID) || !informationUUID(&c.CenterID) {
 		return false
 	}
-	if c.View != "unread" && c.View != "all" && c.View != "archived" {
+	if c.View != "unread" && c.View != "all" && c.View != "archived" && c.View != "snoozed" {
 		return false
 	}
 	if c.Direction != "position" && c.Direction != "newer" && c.Direction != "older" {
@@ -137,14 +138,16 @@ func decodeNotificationWindowCursor(raw string, viewer pgtype.UUID, view, direct
 	return c, nil
 }
 
-func notificationMatchesView(n db.CollaborationNotification, view string) bool {
+func notificationMatchesView(n db.CollaborationNotification, view string, snoozed bool) bool {
 	switch view {
 	case "unread":
-		return !n.ReadAt.Valid && !n.ArchivedAt.Valid
+		return !n.ReadAt.Valid && !n.ArchivedAt.Valid && !snoozed
 	case "all":
-		return !n.ArchivedAt.Valid
+		return !n.ArchivedAt.Valid && !snoozed
 	case "archived":
 		return n.ArchivedAt.Valid
+	case "snoozed":
+		return !n.ArchivedAt.Valid && snoozed
 	default:
 		return false
 	}
@@ -158,7 +161,7 @@ func (s *CollaborationService) NotificationWindow(ctx context.Context, p Collabo
 			selectors++
 		}
 	}
-	if selectors != 1 || p.Limit < 1 || p.Limit > 100 || p.View != "unread" && p.View != "all" && p.View != "archived" {
+	if selectors != 1 || p.Limit < 1 || p.Limit > 100 || p.View != "unread" && p.View != "all" && p.View != "archived" && p.View != "snoozed" {
 		return out, collaborationError(http.StatusBadRequest, "invalid_notification_query")
 	}
 	ctx, cancel := context.WithTimeout(ctx, informationReadTimeout)
@@ -185,12 +188,12 @@ func (s *CollaborationService) NotificationWindow(ctx context.Context, p Collabo
 		if err != nil {
 			return out, err
 		}
-		if !notificationMatchesView(anchor, p.View) {
+		if !notificationMatchesView(anchor.CollaborationNotification, p.View, anchor.IsSnoozed) {
 			return out, collaborationError(http.StatusConflict, "anchor_unavailable")
 		}
-		at := inboxEntryTimestamp(anchor.CreatedAt.Time)
-		cursor = notificationWindowCursor{Version: 1, ViewerID: viewer, View: p.View, Direction: "position", CreatedAt: at, ID: anchor.ID, CenterAt: at, CenterID: anchor.ID}
-		out.AnchorID = &anchor.ID
+		at := inboxEntryTimestamp(anchor.CollaborationNotification.CreatedAt.Time)
+		cursor = notificationWindowCursor{Version: 1, ViewerID: viewer, View: p.View, Direction: "position", CreatedAt: at, ID: anchor.CollaborationNotification.ID, CenterAt: at, CenterID: anchor.CollaborationNotification.ID}
+		out.AnchorID = &anchor.CollaborationNotification.ID
 	} else {
 		raw, direction := p.Position, "position"
 		if p.NewerCursor != "" {
@@ -287,11 +290,20 @@ func (s *CollaborationService) NotificationWindow(ctx context.Context, p Collabo
 	}
 	fences := make(map[pgtype.UUID]*informationState)
 	for _, row := range rows {
-		item, err := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, fences)
+		item, err := s.projectNotification(ctx, q, row.CollaborationNotification, row.IssueTitle, row.IssueStatus, row.WorkspaceName, row.CanOpen, collaborationNotificationState{
+			workspaceID: row.WorkspaceID, pinnedAt: row.PinnedAt, pinRevision: row.PinRevision,
+			snoozedUntil: row.SnoozedUntil, snoozeRevision: row.SnoozeRevision, snoozeNote: row.SnoozeNote,
+		}, fences)
 		if err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, item)
+	}
+	if cursor.Direction == "position" && (p.View == "all" || p.View == "unread") {
+		out.PinnedItems, err = s.listPinnedNotifications(ctx, q, viewer, p.View, fences)
+		if err != nil {
+			return out, err
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return CollaborationNotificationWindow{}, err

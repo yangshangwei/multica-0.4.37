@@ -31,4 +31,9 @@ RETURNING *;
 WITH sources AS (
     DELETE FROM inbox_critical_source WHERE inbox_critical_source.workspace_id=$1 AND inbox_critical_source.recipient_type='member' AND inbox_critical_source.recipient_id=$2
 )
-DELETE FROM inbox_snooze WHERE inbox_snooze.workspace_id=$1 AND inbox_snooze.recipient_type='member' AND inbox_snooze.recipient_id=$2;
+DELETE FROM inbox_snooze s
+WHERE s.workspace_id=$1 AND s.recipient_type='member' AND s.recipient_id=$2
+  AND NOT (s.group_kind='issue' AND EXISTS (
+      SELECT 1 FROM issue_participant p
+      WHERE p.issue_id=s.group_id AND p.user_id=s.recipient_id AND p.revoked_at IS NULL
+  ));

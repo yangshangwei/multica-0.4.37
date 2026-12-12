@@ -186,11 +186,13 @@
     "filters": {
       "unread": "Unread",
       "all": "All",
+      "snoozed": "Snoozed",
       "archived": "Archived"
     },
     "empty": {
       "unread": "No unread notifications.",
       "all": "No notifications to review.",
+      "snoozed": "No snoozed notifications.",
       "archived": "No archived notifications."
     },
     "select": "Select a notification to view its collaboration issue.",

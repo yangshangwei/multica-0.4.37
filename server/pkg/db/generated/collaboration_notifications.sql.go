@@ -67,6 +67,17 @@ UPDATE collaboration_notification SET archived_at = now()
 WHERE recipient_user_id = $1::uuid
   AND archived_at IS NULL
   AND read_at IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM issue i
+      JOIN inbox_snooze s ON s.workspace_id = i.workspace_id
+        AND s.recipient_type = 'member' AND s.recipient_id = collaboration_notification.recipient_user_id
+        AND s.group_kind = 'issue' AND s.group_id = i.id
+      WHERE i.id = collaboration_notification.issue_id AND collaboration_notification.kind <> 'removed'
+        AND s.snoozed_until > now()
+        AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = i.id
+                     AND p.user_id = collaboration_notification.recipient_user_id AND p.revoked_at IS NULL)
+             OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                        AND m.user_id = collaboration_notification.recipient_user_id)))
 `
 
 func (q *Queries) ArchiveReadCollaborationNotifications(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
@@ -78,21 +89,43 @@ func (q *Queries) ArchiveReadCollaborationNotifications(ctx context.Context, rec
 }
 
 const countActiveCollaborationNotifications = `-- name: CountActiveCollaborationNotifications :one
-SELECT count(*)::bigint FROM collaboration_notification WHERE recipient_user_id=$1 AND archived_at IS NULL
+SELECT count(*)::bigint
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
+WHERE n.recipient_user_id = $1::uuid AND n.archived_at IS NULL
+  AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
 `
 
-func (q *Queries) CountActiveCollaborationNotifications(ctx context.Context, recipientUserID pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveCollaborationNotifications, recipientUserID)
+func (q *Queries) CountActiveCollaborationNotifications(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveCollaborationNotifications, recipientID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
 }
 
 const countUnreadCollaborationNotifications = `-- name: CountUnreadCollaborationNotifications :one
-SELECT count(*)::bigint FROM collaboration_notification
-WHERE recipient_user_id = $1::uuid AND read_at IS NULL AND archived_at IS NULL
+SELECT count(*)::bigint
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
+WHERE n.recipient_user_id = $1::uuid AND n.read_at IS NULL AND n.archived_at IS NULL
+  AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
 `
 
+// A snoozed task leaves the unread badge until it is due, as in the workspace inbox.
 func (q *Queries) CountUnreadCollaborationNotifications(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countUnreadCollaborationNotifications, recipientID)
 	var column_1 int64
@@ -153,16 +186,28 @@ const getNewestActiveCollaborationNotification = `-- name: GetNewestActiveCollab
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
        COALESCE(i.status, '')::text AS issue_status,
        COALESCE(w.name, '')::text AS workspace_name,
-       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
-           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       COALESCE(s.pin_revision, 0)::bigint AS pin_revision,
+       CASE WHEN s.snoozed_until > now() THEN s.snoozed_until END::timestamptz AS snoozed_until,
+       COALESCE(s.revision, 0)::bigint AS snooze_revision,
+       COALESCE(s.note, '')::text AS snooze_note,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
-                      AND m.user_id = n.recipient_user_id)
-       ))::boolean AS can_open
+                      AND m.user_id = n.recipient_user_id)))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
 LEFT JOIN workspace w ON w.id = i.workspace_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
 WHERE n.recipient_user_id=$1::uuid AND n.archived_at IS NULL
+  AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
 ORDER BY n.created_at DESC,n.id DESC LIMIT 1
 `
 
@@ -171,6 +216,12 @@ type GetNewestActiveCollaborationNotificationRow struct {
 	IssueTitle                string                    `json:"issue_title"`
 	IssueStatus               string                    `json:"issue_status"`
 	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozedUntil              pgtype.Timestamptz        `json:"snoozed_until"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -193,6 +244,12 @@ func (q *Queries) GetNewestActiveCollaborationNotification(ctx context.Context, 
 		&i.IssueTitle,
 		&i.IssueStatus,
 		&i.WorkspaceName,
+		&i.WorkspaceID,
+		&i.PinnedAt,
+		&i.PinRevision,
+		&i.SnoozedUntil,
+		&i.SnoozeRevision,
+		&i.SnoozeNote,
 		&i.CanOpen,
 	)
 	return i, err
@@ -202,16 +259,28 @@ const getOldestUnreadCollaborationNotification = `-- name: GetOldestUnreadCollab
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
        COALESCE(i.status, '')::text AS issue_status,
        COALESCE(w.name, '')::text AS workspace_name,
-       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
-           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       COALESCE(s.pin_revision, 0)::bigint AS pin_revision,
+       CASE WHEN s.snoozed_until > now() THEN s.snoozed_until END::timestamptz AS snoozed_until,
+       COALESCE(s.revision, 0)::bigint AS snooze_revision,
+       COALESCE(s.note, '')::text AS snooze_note,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
-                      AND m.user_id = n.recipient_user_id)
-       ))::boolean AS can_open
+                      AND m.user_id = n.recipient_user_id)))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
 LEFT JOIN workspace w ON w.id = i.workspace_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
 WHERE n.recipient_user_id=$1::uuid AND n.read_at IS NULL AND n.archived_at IS NULL
+  AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
 ORDER BY n.created_at ASC,n.id ASC LIMIT 1
 `
 
@@ -220,6 +289,12 @@ type GetOldestUnreadCollaborationNotificationRow struct {
 	IssueTitle                string                    `json:"issue_title"`
 	IssueStatus               string                    `json:"issue_status"`
 	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozedUntil              pgtype.Timestamptz        `json:"snoozed_until"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -242,13 +317,29 @@ func (q *Queries) GetOldestUnreadCollaborationNotification(ctx context.Context, 
 		&i.IssueTitle,
 		&i.IssueStatus,
 		&i.WorkspaceName,
+		&i.WorkspaceID,
+		&i.PinnedAt,
+		&i.PinRevision,
+		&i.SnoozedUntil,
+		&i.SnoozeRevision,
+		&i.SnoozeNote,
 		&i.CanOpen,
 	)
 	return i, err
 }
 
 const getOwnedCollaborationNotification = `-- name: GetOwnedCollaborationNotification :one
-SELECT id, recipient_user_id, issue_id, event_seq, kind, is_mention, created_at, read_at, archived_at, source_kind, source_id, run_id FROM collaboration_notification WHERE id=$1::uuid AND recipient_user_id=$2::uuid
+SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(s.snoozed_until > now(), false)::boolean AS is_snoozed
+FROM collaboration_notification n
+LEFT JOIN issue i ON i.id = n.issue_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
+WHERE n.id = $1::uuid AND n.recipient_user_id = $2::uuid
 `
 
 type GetOwnedCollaborationNotificationParams struct {
@@ -256,22 +347,28 @@ type GetOwnedCollaborationNotificationParams struct {
 	RecipientID    pgtype.UUID `json:"recipient_id"`
 }
 
-func (q *Queries) GetOwnedCollaborationNotification(ctx context.Context, arg GetOwnedCollaborationNotificationParams) (CollaborationNotification, error) {
+type GetOwnedCollaborationNotificationRow struct {
+	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
+	IsSnoozed                 bool                      `json:"is_snoozed"`
+}
+
+func (q *Queries) GetOwnedCollaborationNotification(ctx context.Context, arg GetOwnedCollaborationNotificationParams) (GetOwnedCollaborationNotificationRow, error) {
 	row := q.db.QueryRow(ctx, getOwnedCollaborationNotification, arg.NotificationID, arg.RecipientID)
-	var i CollaborationNotification
+	var i GetOwnedCollaborationNotificationRow
 	err := row.Scan(
-		&i.ID,
-		&i.RecipientUserID,
-		&i.IssueID,
-		&i.EventSeq,
-		&i.Kind,
-		&i.IsMention,
-		&i.CreatedAt,
-		&i.ReadAt,
-		&i.ArchivedAt,
-		&i.SourceKind,
-		&i.SourceID,
-		&i.RunID,
+		&i.CollaborationNotification.ID,
+		&i.CollaborationNotification.RecipientUserID,
+		&i.CollaborationNotification.IssueID,
+		&i.CollaborationNotification.EventSeq,
+		&i.CollaborationNotification.Kind,
+		&i.CollaborationNotification.IsMention,
+		&i.CollaborationNotification.CreatedAt,
+		&i.CollaborationNotification.ReadAt,
+		&i.CollaborationNotification.ArchivedAt,
+		&i.CollaborationNotification.SourceKind,
+		&i.CollaborationNotification.SourceID,
+		&i.CollaborationNotification.RunID,
+		&i.IsSnoozed,
 	)
 	return i, err
 }
@@ -280,20 +377,32 @@ const listCollaborationNotifications = `-- name: ListCollaborationNotifications 
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
        COALESCE(i.status, '')::text AS issue_status,
        COALESCE(w.name, '')::text AS workspace_name,
-       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
-           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       COALESCE(s.pin_revision, 0)::bigint AS pin_revision,
+       CASE WHEN s.snoozed_until > now() THEN s.snoozed_until END::timestamptz AS snoozed_until,
+       COALESCE(s.revision, 0)::bigint AS snooze_revision,
+       COALESCE(s.note, '')::text AS snooze_note,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
-                      AND m.user_id = n.recipient_user_id)
-       ))::boolean AS can_open
+                      AND m.user_id = n.recipient_user_id)))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
 LEFT JOIN workspace w ON w.id = i.workspace_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
-      WHEN '' THEN $3::boolean OR n.archived_at IS NULL
-      WHEN 'all' THEN n.archived_at IS NULL
-      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL
+      WHEN '' THEN $3::boolean OR (n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now()))
+      WHEN 'all' THEN n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'snoozed' THEN n.archived_at IS NULL AND s.snoozed_until > now()
       WHEN 'archived' THEN n.archived_at IS NOT NULL
       ELSE false
   END
@@ -317,6 +426,12 @@ type ListCollaborationNotificationsRow struct {
 	IssueTitle                string                    `json:"issue_title"`
 	IssueStatus               string                    `json:"issue_status"`
 	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozedUntil              pgtype.Timestamptz        `json:"snoozed_until"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -352,6 +467,12 @@ func (q *Queries) ListCollaborationNotifications(ctx context.Context, arg ListCo
 			&i.IssueTitle,
 			&i.IssueStatus,
 			&i.WorkspaceName,
+			&i.WorkspaceID,
+			&i.PinnedAt,
+			&i.PinRevision,
+			&i.SnoozedUntil,
+			&i.SnoozeRevision,
+			&i.SnoozeNote,
 			&i.CanOpen,
 		); err != nil {
 			return nil, err
@@ -368,20 +489,32 @@ const listCollaborationNotificationsAfter = `-- name: ListCollaborationNotificat
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
        COALESCE(i.status, '')::text AS issue_status,
        COALESCE(w.name, '')::text AS workspace_name,
-       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
-           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       COALESCE(s.pin_revision, 0)::bigint AS pin_revision,
+       CASE WHEN s.snoozed_until > now() THEN s.snoozed_until END::timestamptz AS snoozed_until,
+       COALESCE(s.revision, 0)::bigint AS snooze_revision,
+       COALESCE(s.note, '')::text AS snooze_note,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
-                      AND m.user_id = n.recipient_user_id)
-       ))::boolean AS can_open
+                      AND m.user_id = n.recipient_user_id)))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
 LEFT JOIN workspace w ON w.id = i.workspace_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
-      WHEN '' THEN $3::boolean OR n.archived_at IS NULL
-      WHEN 'all' THEN n.archived_at IS NULL
-      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL
+      WHEN '' THEN $3::boolean OR (n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now()))
+      WHEN 'all' THEN n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'snoozed' THEN n.archived_at IS NULL AND s.snoozed_until > now()
       WHEN 'archived' THEN n.archived_at IS NOT NULL
       ELSE false
   END
@@ -404,6 +537,12 @@ type ListCollaborationNotificationsAfterRow struct {
 	IssueTitle                string                    `json:"issue_title"`
 	IssueStatus               string                    `json:"issue_status"`
 	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozedUntil              pgtype.Timestamptz        `json:"snoozed_until"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -439,6 +578,12 @@ func (q *Queries) ListCollaborationNotificationsAfter(ctx context.Context, arg L
 			&i.IssueTitle,
 			&i.IssueStatus,
 			&i.WorkspaceName,
+			&i.WorkspaceID,
+			&i.PinnedAt,
+			&i.PinRevision,
+			&i.SnoozedUntil,
+			&i.SnoozeRevision,
+			&i.SnoozeNote,
 			&i.CanOpen,
 		); err != nil {
 			return nil, err
@@ -455,20 +600,32 @@ const listCollaborationNotificationsAtOrBefore = `-- name: ListCollaborationNoti
 SELECT n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
        COALESCE(i.status, '')::text AS issue_status,
        COALESCE(w.name, '')::text AS workspace_name,
-       (n.kind <> 'removed' AND i.id IS NOT NULL AND (
-           EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       COALESCE(s.pin_revision, 0)::bigint AS pin_revision,
+       CASE WHEN s.snoozed_until > now() THEN s.snoozed_until END::timestamptz AS snoozed_until,
+       COALESCE(s.revision, 0)::bigint AS snooze_revision,
+       COALESCE(s.note, '')::text AS snooze_note,
+       (n.kind <> 'removed' AND i.id IS NOT NULL AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
                    AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
            OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
-                      AND m.user_id = n.recipient_user_id)
-       ))::boolean AS can_open
+                      AND m.user_id = n.recipient_user_id)))::boolean AS can_open
 FROM collaboration_notification n
 LEFT JOIN issue i ON i.id = n.issue_id
 LEFT JOIN workspace w ON w.id = i.workspace_id
+LEFT JOIN inbox_snooze s ON n.kind <> 'removed' AND s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
 WHERE n.recipient_user_id = $1::uuid
   AND CASE $2::text
-      WHEN '' THEN $3::boolean OR n.archived_at IS NULL
-      WHEN 'all' THEN n.archived_at IS NULL
-      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL
+      WHEN '' THEN $3::boolean OR (n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now()))
+      WHEN 'all' THEN n.archived_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'unread' THEN n.archived_at IS NULL AND n.read_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+      WHEN 'snoozed' THEN n.archived_at IS NULL AND s.snoozed_until > now()
       WHEN 'archived' THEN n.archived_at IS NOT NULL
       ELSE false
   END
@@ -491,6 +648,12 @@ type ListCollaborationNotificationsAtOrBeforeRow struct {
 	IssueTitle                string                    `json:"issue_title"`
 	IssueStatus               string                    `json:"issue_status"`
 	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozedUntil              pgtype.Timestamptz        `json:"snoozed_until"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
 	CanOpen                   bool                      `json:"can_open"`
 }
 
@@ -526,7 +689,98 @@ func (q *Queries) ListCollaborationNotificationsAtOrBefore(ctx context.Context, 
 			&i.IssueTitle,
 			&i.IssueStatus,
 			&i.WorkspaceName,
+			&i.WorkspaceID,
+			&i.PinnedAt,
+			&i.PinRevision,
+			&i.SnoozedUntil,
+			&i.SnoozeRevision,
+			&i.SnoozeNote,
 			&i.CanOpen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPinnedCollaborationNotifications = `-- name: ListPinnedCollaborationNotifications :many
+SELECT DISTINCT ON (n.issue_id) n.id, n.recipient_user_id, n.issue_id, n.event_seq, n.kind, n.is_mention, n.created_at, n.read_at, n.archived_at, n.source_kind, n.source_id, n.run_id, COALESCE(i.title, '')::text AS issue_title,
+       COALESCE(i.status, '')::text AS issue_status,
+       COALESCE(w.name, '')::text AS workspace_name,
+       i.workspace_id AS workspace_id,
+       s.pinned_at AS pinned_at,
+       s.pin_revision AS pin_revision,
+       s.revision AS snooze_revision,
+       s.note AS snooze_note
+FROM collaboration_notification n
+JOIN issue i ON i.id = n.issue_id
+LEFT JOIN workspace w ON w.id = i.workspace_id
+JOIN inbox_snooze s ON s.workspace_id = i.workspace_id
+  AND s.recipient_type = 'member' AND s.recipient_id = n.recipient_user_id
+  AND s.group_kind = 'issue' AND s.group_id = n.issue_id
+WHERE n.recipient_user_id = $1::uuid AND n.kind <> 'removed' AND n.archived_at IS NULL
+  AND s.pinned_at IS NOT NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= now())
+  AND (NOT $2::boolean OR n.read_at IS NULL)
+  AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = n.issue_id
+                   AND p.user_id = n.recipient_user_id AND p.revoked_at IS NULL)
+           OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                      AND m.user_id = n.recipient_user_id))
+ORDER BY n.issue_id, n.created_at DESC, n.id DESC
+`
+
+type ListPinnedCollaborationNotificationsParams struct {
+	RecipientID pgtype.UUID `json:"recipient_id"`
+	UnreadOnly  bool        `json:"unread_only"`
+}
+
+type ListPinnedCollaborationNotificationsRow struct {
+	CollaborationNotification CollaborationNotification `json:"collaboration_notification"`
+	IssueTitle                string                    `json:"issue_title"`
+	IssueStatus               string                    `json:"issue_status"`
+	WorkspaceName             string                    `json:"workspace_name"`
+	WorkspaceID               pgtype.UUID               `json:"workspace_id"`
+	PinnedAt                  pgtype.Timestamptz        `json:"pinned_at"`
+	PinRevision               int64                     `json:"pin_revision"`
+	SnoozeRevision            int64                     `json:"snooze_revision"`
+	SnoozeNote                string                    `json:"snooze_note"`
+}
+
+// One newest representative per pinned, readable, unsnoozed task. The first
+// page carries these so a pin older than the loaded window still leads the list.
+func (q *Queries) ListPinnedCollaborationNotifications(ctx context.Context, arg ListPinnedCollaborationNotificationsParams) ([]ListPinnedCollaborationNotificationsRow, error) {
+	rows, err := q.db.Query(ctx, listPinnedCollaborationNotifications, arg.RecipientID, arg.UnreadOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPinnedCollaborationNotificationsRow{}
+	for rows.Next() {
+		var i ListPinnedCollaborationNotificationsRow
+		if err := rows.Scan(
+			&i.CollaborationNotification.ID,
+			&i.CollaborationNotification.RecipientUserID,
+			&i.CollaborationNotification.IssueID,
+			&i.CollaborationNotification.EventSeq,
+			&i.CollaborationNotification.Kind,
+			&i.CollaborationNotification.IsMention,
+			&i.CollaborationNotification.CreatedAt,
+			&i.CollaborationNotification.ReadAt,
+			&i.CollaborationNotification.ArchivedAt,
+			&i.CollaborationNotification.SourceKind,
+			&i.CollaborationNotification.SourceID,
+			&i.CollaborationNotification.RunID,
+			&i.IssueTitle,
+			&i.IssueStatus,
+			&i.WorkspaceName,
+			&i.WorkspaceID,
+			&i.PinnedAt,
+			&i.PinRevision,
+			&i.SnoozeRevision,
+			&i.SnoozeNote,
 		); err != nil {
 			return nil, err
 		}
@@ -543,8 +797,20 @@ UPDATE collaboration_notification SET read_at = now()
 WHERE recipient_user_id = $1::uuid
   AND archived_at IS NULL
   AND read_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM issue i
+      JOIN inbox_snooze s ON s.workspace_id = i.workspace_id
+        AND s.recipient_type = 'member' AND s.recipient_id = collaboration_notification.recipient_user_id
+        AND s.group_kind = 'issue' AND s.group_id = i.id
+      WHERE i.id = collaboration_notification.issue_id AND collaboration_notification.kind <> 'removed'
+        AND s.snoozed_until > now()
+        AND (EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id = i.id
+                     AND p.user_id = collaboration_notification.recipient_user_id AND p.revoked_at IS NULL)
+             OR EXISTS (SELECT 1 FROM member m WHERE m.workspace_id = i.workspace_id
+                        AND m.user_id = collaboration_notification.recipient_user_id)))
 `
 
+// Bulk actions skip snoozed tasks, as the workspace inbox does.
 func (q *Queries) MarkAllCollaborationNotificationsRead(ctx context.Context, recipientID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, markAllCollaborationNotificationsRead, recipientID)
 	if err != nil {

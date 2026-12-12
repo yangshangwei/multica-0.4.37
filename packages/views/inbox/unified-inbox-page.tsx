@@ -150,7 +150,7 @@ function InboxSession({ destination }: { destination: AccountInboxDestination })
         return prepareWorkspaceList(inboxListOptions(ws), deduplicateInboxItems, target, unread);
       }
       if (target.source === "collaboration" && target.notificationId) {
-        const view = target.inboxFilter === "all" || target.inboxFilter === "archived" ? target.inboxFilter : "unread";
+        const view = target.inboxFilter === "all" || target.inboxFilter === "archived" || target.inboxFilter === "snoozed" ? target.inboxFilter : "unread";
         if (target.windowPosition) {
           const options = collaborationNotificationsOptions(client, scope, view, target.windowPosition);
           await readPending(options.queryKey, client.fetchInfiniteQuery(options));

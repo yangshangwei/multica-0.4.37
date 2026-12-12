@@ -4,6 +4,7 @@ import { protectCollaborationRead, type CollaborationScope } from "../collaborat
 import { withQueryAccessBoundary } from "../query-access";
 import { accountPath, parseAccountPath, type AccountInboxDestination, type InboxSource } from "../paths/account";
 import type { InboxEntry, WorkspaceInboxCandidate, CollaborationInboxCandidate } from "../api/inbox-entry-schema";
+import type { CollaborationNotificationView } from "../collaboration/notification-view";
 export type { InboxEntry, WorkspaceInboxCandidate, CollaborationInboxCandidate } from "../api/inbox-entry-schema";
 export { parseInboxEntryResponse as parseInboxEntry } from "../api/inbox-entry-schema";
 
@@ -42,7 +43,7 @@ function workspaceDestination(candidate: WorkspaceInboxCandidate): AccountInboxD
   return { ...emptyDestination("workspace", candidate.workspace_id), itemId: candidate.id, issueId: candidate.item.issue_id,
     commentId: candidate.item.issue_id && commentId && /^[0-9a-f-]{36}$/i.test(commentId) ? commentId : null };
 }
-export function collaborationInboxDestination(candidate: CollaborationInboxCandidate["notification"], filter: "all" | "unread" | "archived" = "unread"): AccountInboxDestination {
+export function collaborationInboxDestination(candidate: CollaborationInboxCandidate["notification"], filter: CollaborationNotificationView = "unread"): AccountInboxDestination {
   const base = { ...emptyDestination("collaboration", null), inboxFilter: filter, notificationId: candidate.id };
   if (!candidate.can_open || !candidate.issue_id) return base;
   return { ...base, issueId: candidate.issue_id,

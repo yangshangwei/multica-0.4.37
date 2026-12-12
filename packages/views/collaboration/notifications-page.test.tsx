@@ -1053,3 +1053,81 @@ it("places batch actions in renderHeader and keeps the embedded filter bar free 
   await userEvent.click(within(header).getByRole("button", { name: "Header refresh" }));
   await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(callsBeforeRefresh));
 });
+
+// Pin/snooze wire validation lives in core api/collaboration-notifications.test.ts;
+// this covers the list sections, the picker's revision and the snoozed view.
+it("lists pinned tasks first, including a pin older than the loaded page, and toggles the pin by issue", async () => {
+  let pinned = true;
+  // Pins reorder the ordinary tier only; attention tiers keep their own order.
+  const newer = notification({ id: firstId, issue_id: issueId, kind: "comment_created", issue_title: "Fresh task", created_at: "2026-11-21T10:05:00Z" });
+  const older = notification({ id: secondId, issue_id: secondIssueId, kind: "comment_created", issue_title: "Pinned task", created_at: "2026-11-01T10:00:00Z" });
+  const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
+    if (options?.method === "PUT") {
+      pinned = false;
+      return new Response(JSON.stringify({ workspace_id: viewerId, group_kind: "issue", group_id: secondIssueId, pinned_at: null, pin_revision: 2 }));
+    }
+    const body = { items: [newer], view: "all", unread_count: 2, next_cursor: null,
+      ...(pinned ? { pinned_items: [{ ...older, workspace_id: viewerId, pinned_at: timestamp, pin_revision: 1 }] } : {}) };
+    return new Response(JSON.stringify(body));
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(destination({ notificationView: "all" }));
+
+  await screen.findByRole("link", { name: "Pinned task" });
+  const order = [...document.querySelectorAll<HTMLElement>("[data-collaboration-group], [data-notification-id]")]
+    .map((element) => element.dataset.collaborationGroup ?? element.dataset.notificationId);
+  expect(order).toEqual(["pinned", secondId, "other", firstId]);
+  await userEvent.click(row(secondId).getByRole("button", { name: "Unpin" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Pinned task" })).not.toBeInTheDocument());
+  const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT")!;
+  expect(new URL(put[0]).pathname).toBe(`/api/me/collaboration-notifications/issues/${secondIssueId}/pin`);
+  expect(JSON.parse(String(put[1]!.body))).toEqual({ pinned: false, expected_revision: 1 });
+  expect(document.querySelector('[data-collaboration-group="pinned"]')).toBeNull();
+});
+
+it("snoozes a task with the revision the picker rendered and removes it from the active list", async () => {
+  let snoozed = false;
+  const fetch = vi.fn(async (input: string, options?: RequestInit) => {
+    if (options?.method === "POST" && new URL(input).pathname.endsWith("/snooze")) {
+      const body = JSON.parse(String(options.body)) as { snoozed_until: string };
+      snoozed = true;
+      return new Response(JSON.stringify({ workspace_id: viewerId, group_kind: "issue", group_id: issueId, revision: 4,
+        snoozed_until: body.snoozed_until, reminded_at: null, reminder_reason: null, undo_token: bodyId }));
+    }
+    return page(snoozed ? [] : [notification({ workspace_id: viewerId, snooze_revision: 3, pin_revision: 0 })], "unread");
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount();
+
+  await screen.findByRole("link", { name: "Shared issue" });
+  await userEvent.click(row(firstId).getByRole("button", { name: "Snooze..." }));
+  await userEvent.click(await screen.findByRole("button", { name: /^In 1 hour/ }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Shared issue" })).not.toBeInTheDocument());
+  const post = fetch.mock.calls.find(([url, init]) => init?.method === "POST" && new URL(url).pathname.endsWith("/snooze"))!;
+  expect(new URL(post[0]).pathname).toBe(`/api/me/collaboration-notifications/issues/${issueId}/snooze`);
+  expect(JSON.parse(String(post[1]!.body))).toMatchObject({ expected_revision: 3 });
+});
+
+it("shows the reminder time in the snoozed view and restores the task with remind now", async () => {
+  let reminded = false;
+  const until = "2027-01-02T09:30:00Z";
+  const fetch = vi.fn(async (_input: string, options?: RequestInit) => {
+    if (options?.method === "POST") {
+      reminded = true;
+      return new Response(JSON.stringify({ workspace_id: viewerId, group_kind: "issue", group_id: issueId, revision: 5,
+        snoozed_until: null, reminded_at: timestamp, reminder_reason: "manual", undo_token: bodyId }));
+    }
+    return page(reminded ? [] : [notification({ workspace_id: viewerId, snoozed_until: until, snooze_revision: 4, snooze_note: "After the release" })], "snoozed");
+  });
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  mount(destination({ notificationView: "snoozed" }));
+
+  await screen.findByRole("link", { name: "Shared issue" });
+  expect(row(firstId).getByText(/^Reminds at/)).toHaveAttribute("title", "After the release");
+  expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument();
+  await userEvent.click(row(firstId).getByRole("button", { name: "Remind now" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Shared issue" })).not.toBeInTheDocument());
+  const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(new URL(post[0]).pathname).toBe(`/api/me/collaboration-notifications/issues/${issueId}/unsnooze`);
+  expect(JSON.parse(String(post[1]!.body))).toEqual({ expected_revision: 4 });
+});

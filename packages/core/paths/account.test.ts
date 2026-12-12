@@ -42,7 +42,7 @@ describe("account destinations", () => {
     expect(() => accountPath({ help: "changelog", helpPage: "agents" })).toThrow(TypeError);
   });
 
-  it.each(["unread", "all", "archived"] as const)("round-trips the %s notification view and a content-free selection", (notificationView) => {
+  it.each(["unread", "all", "snoozed", "archived"] as const)("round-trips the %s notification view and a content-free selection", (notificationView) => {
     const path = accountPath({ view: "notifications", notificationView, notificationId });
     expect(path).toBe(`/account?view=notifications&filter=${notificationView}&notification=${notificationId}`);
     const destination = parseAccountPath(path);

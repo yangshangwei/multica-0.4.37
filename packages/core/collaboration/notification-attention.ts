@@ -35,6 +35,11 @@ export interface CollaborationNotificationGroup {
   issueId: string | null;
   issueStatus: string | null;
   workspaceName: string | null;
+  pinnedAt: string | null;
+  pinRevision: number;
+  snoozedUntil: string | null;
+  snoozeRevision: number;
+  snoozeNote: string | null;
   attention: CollaborationAttention | null;
 }
 
@@ -167,6 +172,11 @@ export function groupCollaborationNotificationsByIssue(
       issueId: canOpen ? latest.issue_id : null,
       issueStatus,
       workspaceName,
+      pinnedAt: canOpen ? latest.pinned_at ?? null : null,
+      pinRevision: canOpen ? latest.pin_revision ?? 0 : 0,
+      snoozedUntil: canOpen ? latest.snoozed_until ?? null : null,
+      snoozeRevision: canOpen ? latest.snooze_revision ?? 0 : 0,
+      snoozeNote: canOpen ? latest.snooze_note ?? null : null,
       attention: highestAttention,
     });
   }

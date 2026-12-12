@@ -21,7 +21,7 @@ vi.mock("./inbox-snooze-picker", async (importOriginal) => {
       // Exercise a retry as soon as the refreshed picker commits, before the
       // page's passive effects run. Keep the real input and conflict UI.
       useLayoutEffect(() => {
-        if (props.target?.item.snooze_revision === 2) pickerCommit.onRefresh?.(props);
+        if (props.target && "item" in props.target && props.target.item.snooze_revision === 2) pickerCommit.onRefresh?.(props);
       }, [props]);
       return <original.InboxSnoozePicker {...props} />;
     },

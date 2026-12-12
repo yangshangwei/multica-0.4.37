@@ -25,25 +25,51 @@ export interface InboxSnoozeTarget {
   focusScope?: HTMLElement | null;
 }
 
+/** A non-workspace caller (the collaboration list) names its own group key. */
+export interface SnoozePickerTarget {
+  key: string;
+  snoozedUntil?: string | null;
+  snoozeNote?: string | null;
+  anchor: HTMLElement | null;
+  focusScope?: HTMLElement | null;
+}
+
+type SnoozeTarget = InboxSnoozeTarget | SnoozePickerTarget;
+
+function normalizeTarget(target: SnoozeTarget | null): SnoozePickerTarget | null {
+  if (!target) return null;
+  if ("item" in target) {
+    return {
+      key: target.item.issue_id ?? target.item.id,
+      snoozedUntil: target.item.snoozed_until,
+      snoozeNote: target.item.snooze_note,
+      anchor: target.anchor,
+      focusScope: target.focusScope,
+    };
+  }
+  return target;
+}
+
 /** One anchored picker serves row, context-menu, touch and detail actions. */
 export function InboxSnoozePicker({
-  target,
+  target: inputTarget,
   busy,
   onClose,
   onSave,
   onRefresh,
 }: {
-  target: InboxSnoozeTarget | null;
+  target: SnoozeTarget | null;
   busy: boolean;
   onClose: () => void;
   onSave: (until: string, note?: string) => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
   const { t, i18n } = useT("inbox");
+  const target = normalizeTarget(inputTarget);
   const open = target !== null;
   const visible = usePopupVisibility();
   const popupId = useId();
-  const groupKey = target ? target.item.issue_id ?? target.item.id : "";
+  const groupKey = target?.key ?? "";
   const targetRef = useRef(target);
   const firstPresetRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,8 +98,8 @@ export function InboxSnoozePicker({
     if (!open) return;
     const current = targetRef.current;
     const now = new Date();
-    const existing = current?.item.snoozed_until
-      ? new Date(current.item.snoozed_until)
+    const existing = current?.snoozedUntil
+      ? new Date(current.snoozedUntil)
       : null;
     const initial = existing && existing.getTime() > now.getTime()
       ? existing
@@ -81,7 +107,7 @@ export function InboxSnoozePicker({
     setOpenedAt(now);
     const initialValue = initial ? toInboxLocalDateTime(initial) : "";
     setValue(initialValue);
-    setNote(current?.item.snooze_note ?? "");
+    setNote(current?.snoozeNote ?? "");
     setOriginalTime(initial ? { value: initialValue, date: initial } : null);
     setCustom(false);
     setError("");
@@ -180,7 +206,7 @@ export function InboxSnoozePicker({
               if (anchor?.isConnected) return anchor;
               const scope = targetRef.current?.focusScope;
               return scope?.isConnected
-                ? scope.querySelector<HTMLElement>('[data-tab-scroll-root="list"]') ?? scope.querySelector<HTMLElement>("button[data-inbox-snoozed-entry]") ?? false
+                ? scope.querySelector<HTMLElement>('[data-tab-scroll-root="list"], [data-tab-scroll-root="account-notifications-list"]') ?? scope.querySelector<HTMLElement>("button[data-inbox-snoozed-entry]") ?? false
                 : false;
             }}
             className="flex w-80 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-2rem)] flex-col gap-2 overflow-y-auto rounded-lg bg-surface-raised p-2.5 text-body text-popover-foreground shadow-[var(--menu-shadow)] ring-1 ring-surface-border outline-none"
@@ -205,7 +231,7 @@ export function InboxSnoozePicker({
             <div className="flex items-center gap-2 px-1 py-1">
               <Clock className="size-4 shrink-0 text-muted-foreground" />
               <PopoverPrimitive.Title className="min-w-0 flex-1 text-body font-semibold">
-                {target?.item.snoozed_until ? t(($) => $.snooze.change_time) : t(($) => $.snooze.title)}
+                {target?.snoozedUntil ? t(($) => $.snooze.change_time) : t(($) => $.snooze.title)}
               </PopoverPrimitive.Title>
             </div>
             <div className="px-1">
@@ -279,7 +305,7 @@ export function InboxSnoozePicker({
                 <p className="text-caption text-muted-foreground">{t(($) => $.snooze.timezone, { zone })}</p>
                 {validCustomDate && <p className="text-caption tabular-nums text-muted-foreground">{formatInboxReminderTime(validCustomDate.toISOString(), locale, true)}</p>}
                 <Button type="submit" disabled={pending} className="min-h-11 w-full">
-                  {pending ? t(($) => $.snooze.saving) : target?.item.snoozed_until ? t(($) => $.snooze.save_time) : t(($) => $.snooze.confirm)}
+                  {pending ? t(($) => $.snooze.saving) : target?.snoozedUntil ? t(($) => $.snooze.save_time) : t(($) => $.snooze.confirm)}
                 </Button>
               </form>
             )}

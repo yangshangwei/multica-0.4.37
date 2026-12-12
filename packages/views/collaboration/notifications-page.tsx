@@ -3,11 +3,12 @@
 import { PageGuideEntry } from "../help/page-guide-entry";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
-import { Archive, ArchiveRestore, ArrowLeft, Bell, Check, CheckCheck, ChevronDown, ChevronRight, Inbox, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellRing, Check, CheckCheck, ChevronDown, ChevronRight, Clock, Inbox, MoreHorizontal, Pin, PinOff, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ApiClient } from "@multica/core/api";
-import { collaborationInboxDestination } from "@multica/core/inbox";
+import { ApiError, type ApiClient } from "@multica/core/api";
+import type { InboxSnoozeReceipt } from "@multica/core/types";
+import { collaborationInboxDestination, compareInboxInstants } from "@multica/core/inbox";
 import {
   COLLABORATION_NOTIFICATION_VIEWS,
   collaborationNotificationAnchorOptions,
@@ -22,6 +23,7 @@ import {
   useMarkAllCollaborationNotificationsRead,
   useUpdateCollaborationIssueNotifications,
   useUpdateCollaborationNotification,
+  useCollaborationNotificationPreference,
   type CollaborationNotification,
   type CollaborationNotificationGroup,
   type CollaborationNotificationView,
@@ -30,6 +32,7 @@ import {
 import { useCollaborationRealtime } from "@multica/core/realtime";
 import { accountPath, inboxPath, legacyNotificationsToInbox, parseAccountPath, type AccountInboxDestination, type AccountNotificationsDestination } from "@multica/core/paths";
 import { Button, buttonVariants } from "@multica/ui/components/ui/button";
+import { RowActionsMenu, type RowActionItem } from "../common/row-actions-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +55,8 @@ import { useScrollRestorationAdapter } from "../platform/scroll-restoration";
 import { CollaborationDetail } from "./collaboration-detail";
 import { CollaborationSelectionHost } from "./collaboration-selection-host";
 import { recoverFocus } from "./focus";
+import { InboxSnoozePicker, type SnoozePickerTarget } from "../inbox/components/inbox-snooze-picker";
+import { formatInboxReminderTime } from "../inbox/components/inbox-reminder-time";
 import { useCollaborationLabels } from "./labels";
 import { useCollaborationNotificationLabel } from "./notifications";
 import { CollaborationQueryState } from "./query-state";
@@ -61,6 +66,7 @@ type NotificationPage = NonNullable<Awaited<ReturnType<ApiClient["getCollaborati
 type NotificationsQuery = UseInfiniteQueryResult<InfiniteData<NotificationPage>>;
 type NotificationDestination = AccountInboxDestination & { inboxFilter: CollaborationNotificationView };
 type AnchorRead = { pending: boolean; error: Error | null; retry: () => void };
+type CollaborationSnoozeTarget = SnoozePickerTarget & { issueId: string; snoozeRevision: number };
 
 /** Notification identity and exact content stay route-owned across confirmed writes. */
 export function CollaborationNotificationsPage({ destination: input, embedded = false, headerSlot, renderHeader, isAnchorCommitAllowed }: {
@@ -150,6 +156,7 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
   const archiveRead = useArchiveReadCollaborationNotifications(scope);
   const batchBusy = markAllRead.isPending || archiveRead.isPending;
   const isArchivedView = destination.inboxFilter === "archived";
+  const isSnoozedView = destination.inboxFilter === "snoozed";
 
   async function handleMarkAllRead() {
     if (batchBusy || !unread) return;
@@ -177,7 +184,7 @@ export function CollaborationNotificationsPage({ destination: input, embedded = 
     }
   }
 
-  const batchControls = !isArchivedView ? (
+  const batchControls = !isArchivedView && !isSnoozedView ? (
     <div className="flex shrink-0 items-center gap-0.5">
       <Button
         type="button"
@@ -364,6 +371,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   root: RefObject<HTMLElement | null>; hidden: boolean; showWelcome: boolean; embedded?: boolean; returnRestorationKey?: string | null; onActionSettled: (row: HTMLElement | null) => void;
 }) {
   const { t } = useT("collaboration");
+  const { t: inboxT, i18n } = useT("inbox");
   const restoration = useScrollRestorationAdapter();
   const restored = useRef(false);
   const consumedReturn = useRef<string | null>(null);
@@ -374,11 +382,21 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
   const [blockedCollapsed, setBlockedCollapsed] = useState(false);
   const [waitingCollapsed, setWaitingCollapsed] = useState(false);
   const [otherCollapsed, setOtherCollapsed] = useState(false);
+  const [pinsCollapsed, setPinsCollapsed] = useState(false);
+  const [snoozeTarget, setSnoozeTarget] = useState<CollaborationSnoozeTarget | null>(null);
+  const snoozeTargetRef = useRef(snoozeTarget);
+  const preference = useCollaborationNotificationPreference(scope);
+  const preferencePendingFor = (issueId: string | null) => issueId !== null && preference.pendingIssueId === issueId;
+
+  useEffect(() => {
+    snoozeTargetRef.current = snoozeTarget;
+  }, [snoozeTarget]);
 
   const isArchivedView = destination.inboxFilter === "archived";
+  const isSnoozedView = destination.inboxFilter === "snoozed";
   const groups = useMemo(() => groupCollaborationNotificationsByIssue(items), [items]);
   const { blockedGroups, waitingGroups, otherGroups } = useMemo(() => {
-    if (isArchivedView) {
+    if (isArchivedView || isSnoozedView) {
       return {
         blockedGroups: [] as CollaborationNotificationGroup[],
         waitingGroups: [] as CollaborationNotificationGroup[],
@@ -391,8 +409,119 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       waitingGroups: split.waiting,
       otherGroups: split.other,
     };
-  }, [groups, isArchivedView]);
-  const hasAttentionSections = !isArchivedView && (blockedGroups.length > 0 || waitingGroups.length > 0);
+  }, [groups, isArchivedView, isSnoozedView]);
+  const isActiveView = !isArchivedView && !isSnoozedView;
+  const pinnedGroups = useMemo(() => isActiveView
+    ? otherGroups.filter((group) => group.pinnedAt !== null).sort((left, right) =>
+      compareInboxInstants(right.pinnedAt, left.pinnedAt) || (left.issueId ?? "").localeCompare(right.issueId ?? ""))
+    : [], [isActiveView, otherGroups]);
+  const unpinnedOtherGroups = useMemo(() => isActiveView
+    ? otherGroups.filter((group) => group.pinnedAt === null)
+    : otherGroups, [isActiveView, otherGroups]);
+  const hasAttentionSections = isActiveView && (blockedGroups.length > 0 || waitingGroups.length > 0);
+  // Same heading copy as the workspace inbox once pins split the list.
+  const otherHeading = hasAttentionSections ? t(($) => $.notifications.attention.otherHeading) : inboxT(($) => $.pin.other);
+
+  function openSnooze(group: CollaborationNotificationGroup, anchor: HTMLElement | null) {
+    if (!group.issueId || preferencePendingFor(group.issueId)) return;
+    setSnoozeTarget({
+      key: group.issueId,
+      issueId: group.issueId,
+      snoozedUntil: group.snoozedUntil,
+      snoozeRevision: group.snoozeRevision,
+      snoozeNote: group.snoozeNote,
+      anchor,
+      focusScope: root.current,
+    });
+  }
+
+  async function refreshSnoozeTarget() {
+    const target = snoozeTargetRef.current;
+    if (!target) return;
+    const result = await query.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+    const refreshed = groupCollaborationNotificationsByIssue(flattenNotificationPages(result.data?.pages ?? []))
+      .find((group) => group.issueId === target.issueId);
+    if (!refreshed) throw new Error(inboxT(($) => $.snooze.unavailable));
+    if (snoozeTargetRef.current?.issueId !== target.issueId) return;
+    setSnoozeTarget({
+      ...target,
+      snoozedUntil: refreshed.snoozedUntil,
+      snoozeRevision: refreshed.snoozeRevision,
+      snoozeNote: refreshed.snoozeNote,
+    });
+  }
+
+  // Same toast and undo as the workspace inbox; the undo token is single-use.
+  function showSnoozeUndo(issueId: string, receipt: InboxSnoozeReceipt, message: string) {
+    const token = receipt.undo_token;
+    toast.success(message, token ? {
+      action: {
+        label: inboxT(($) => $.snooze.undo),
+        onClick: () => {
+          void preference.mutateAsync({ issueId, action: "undo", undoToken: token }).then(
+            async () => {
+              await query.refetch({ cancelRefetch: false });
+              toast.success(inboxT(($) => $.snooze.undone));
+            },
+            (failure: unknown) => toast.error(failure instanceof ApiError && failure.status === 409
+              ? inboxT(($) => $.snooze.undo_changed) : inboxT(($) => $.snooze.undo_failed)),
+          );
+        },
+      },
+    } : undefined);
+  }
+
+  // The picker shows the save failure itself, so this only reports success.
+  async function saveSnooze(until: string, note?: string) {
+    // Submit the revision this picker rendered, not a newer list projection.
+    const target = snoozeTarget;
+    if (!target) return;
+    const receipt = await preference.mutateAsync({
+      issueId: target.issueId,
+      action: "snooze",
+      snoozedUntil: until,
+      expectedRevision: target.snoozeRevision,
+      ...(note ? { note } : {}),
+    });
+    if (snoozeTargetRef.current === target) setSnoozeTarget(null);
+    await query.refetch({ cancelRefetch: false });
+    showSnoozeUndo(target.issueId, receipt, receipt.snoozed_until
+      ? inboxT(($) => $.snooze.saved, { time: formatInboxReminderTime(receipt.snoozed_until, i18n?.language ?? "en") })
+      : inboxT(($) => $.snooze.restored));
+    onActionSettled(null);
+  }
+
+  async function togglePin(group: CollaborationNotificationGroup) {
+    if (!group.issueId || preferencePendingFor(group.issueId)) return;
+    try {
+      await preference.mutateAsync({
+        issueId: group.issueId,
+        action: "pin",
+        pinned: group.pinnedAt === null,
+        expectedRevision: group.pinRevision,
+      });
+      if (group.pinnedAt === null) setPinsCollapsed(false);
+      await query.refetch({ cancelRefetch: false });
+    } catch (error) {
+      toast.error(error instanceof ApiError && error.status === 409
+        ? inboxT(($) => $.pin.changed) : inboxT(($) => $.pin.failed));
+    }
+  }
+
+  async function remindNow(group: CollaborationNotificationGroup) {
+    const issueId = group.issueId;
+    if (!issueId || preferencePendingFor(issueId)) return;
+    try {
+      const receipt = await preference.mutateAsync({ issueId, action: "unsnooze", expectedRevision: group.snoozeRevision });
+      await query.refetch({ cancelRefetch: false });
+      showSnoozeUndo(issueId, receipt, inboxT(($) => $.snooze.restored));
+      onActionSettled(null);
+    } catch (error) {
+      toast.error(error instanceof ApiError && error.status === 409
+        ? inboxT(($) => $.snooze.changed) : inboxT(($) => $.snooze.remind_failed));
+    }
+  }
 
   // Auto-expand a collapsed tier if the route selects a notification inside it.
   useLayoutEffect(() => {
@@ -402,10 +531,12 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
       setBlockedCollapsed(false);
     } else if (waitingCollapsed && waitingGroups.some((g) => g.notificationIds.includes(id))) {
       setWaitingCollapsed(false);
-    } else if (otherCollapsed && otherGroups.some((g) => g.notificationIds.includes(id))) {
+    } else if (pinsCollapsed && pinnedGroups.some((g) => g.notificationIds.includes(id))) {
+      setPinsCollapsed(false);
+    } else if (otherCollapsed && unpinnedOtherGroups.some((g) => g.notificationIds.includes(id))) {
       setOtherCollapsed(false);
     }
-  }, [destination.notificationId, isArchivedView, blockedCollapsed, waitingCollapsed, otherCollapsed, blockedGroups, waitingGroups, otherGroups]);
+  }, [destination.notificationId, isArchivedView, blockedCollapsed, waitingCollapsed, pinsCollapsed, otherCollapsed, blockedGroups, waitingGroups, pinnedGroups, unpinnedOtherGroups]);
 
   const rememberVisibleRow = useCallback(() => {
     if (!root.current) return;
@@ -453,7 +584,7 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
     // Move only this list's scroll root; native scrollIntoView can also move the page.
     if (row.top < bounds.top) root.current.scrollTop += row.top - bounds.top;
     else if (row.bottom > bounds.bottom) root.current.scrollTop += row.bottom - bounds.bottom;
-  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root, blockedCollapsed, waitingCollapsed, otherCollapsed]);
+  }, [anchorRead, destination.notificationId, query.data, returnRestorationKey, root, blockedCollapsed, waitingCollapsed, pinsCollapsed, otherCollapsed]);
   function loadNewer() {
     if (!root.current || query.isFetching) return;
     prepend.current = { data: query.data, top: root.current.scrollTop, height: root.current.scrollHeight };
@@ -473,6 +604,11 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
           query={query}
           destination={destination}
           onActionSettled={onActionSettled}
+          onTogglePin={() => void togglePin(group)}
+          onSnooze={(anchor) => openSnooze(group, anchor)}
+          onUnsnooze={() => void remindNow(group)}
+          preferencePending={preferencePendingFor(group.issueId)}
+          snoozeOpen={snoozeTarget?.issueId === group.issueId}
         />
       ))}
     </ul>
@@ -536,37 +672,63 @@ function NotificationsList({ scope, query, anchorRead, items, destination, root,
             {!waitingCollapsed && renderRows(waitingGroups)}
           </div>
         )}
-        {otherGroups.length > 0 && (
+        {pinnedGroups.length > 0 && (
           <div>
-            {hasAttentionSections && (
+            <button
+              type="button"
+              data-collaboration-group="pinned"
+              aria-expanded={!pinsCollapsed}
+              aria-label={`${inboxT(($) => $.pin.pinned)} ${pinnedGroups.length}`}
+              onClick={() => setPinsCollapsed((current) => !current)}
+              className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <Pin aria-hidden="true" className="size-3" />
+              <span>{inboxT(($) => $.pin.pinned)}</span>
+              <span className="tabular-nums">{pinnedGroups.length}</span>
+              {pinsCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
+            </button>
+            {!pinsCollapsed && renderRows(pinnedGroups)}
+          </div>
+        )}
+        {unpinnedOtherGroups.length > 0 && (
+          <div>
+            {(hasAttentionSections || pinnedGroups.length > 0) && (
               <button
                 type="button"
                 data-collaboration-group="other"
                 aria-expanded={!otherCollapsed}
-                aria-label={`${t(($) => $.notifications.attention.otherHeading)} ${otherGroups.length}`}
+                aria-label={`${otherHeading} ${unpinnedOtherGroups.length}`}
                 onClick={() => setOtherCollapsed((current) => !current)}
                 className="flex h-8 w-full items-center gap-1.5 rounded px-2 text-left text-caption text-muted-foreground outline-none hover:bg-accent/40 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <span>{t(($) => $.notifications.attention.otherHeading)}</span>
-                <span className="tabular-nums">{otherGroups.length}</span>
+                <span>{otherHeading}</span>
+                <span className="tabular-nums">{unpinnedOtherGroups.length}</span>
                 {otherCollapsed ? <ChevronRight className="ml-auto size-3.5" /> : <ChevronDown className="ml-auto size-3.5" />}
               </button>
             )}
-            {(!hasAttentionSections || !otherCollapsed) && renderRows(otherGroups)}
+            {(!(hasAttentionSections || pinnedGroups.length > 0) || !otherCollapsed) && renderRows(unpinnedOtherGroups)}
           </div>
         )}
       </div>
     )}
     {query.hasNextPage && <Button type="button" variant="ghost" className="mt-4 h-auto min-h-8 w-full whitespace-normal pointer-coarse:min-h-11" disabled={query.isFetchingNextPage}
       onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? t(($) => $.notifications.loading) : destination.windowPosition ? t(($) => $.notifications.loadOlder) : t(($) => $.page.more)}</Button>}
+    <InboxSnoozePicker target={snoozeTarget} busy={preferencePendingFor(snoozeTarget?.issueId ?? null)}
+      onClose={() => setSnoozeTarget(null)} onSave={saveSnooze} onRefresh={refreshSnoozeTarget} />
   </section>;
 }
 
-function NotificationRow({ scope, group, query, destination, onActionSettled }: {
+function NotificationRow({ scope, group, query, destination, onActionSettled, onTogglePin, onSnooze, onUnsnooze, preferencePending, snoozeOpen }: {
   scope: CollaborationScope; group: CollaborationNotificationGroup; query: NotificationsQuery; destination: NotificationDestination;
   onActionSettled: (row: HTMLElement | null) => void;
+  onTogglePin: () => void;
+  onSnooze: (anchor: HTMLElement | null) => void;
+  onUnsnooze: () => void;
+  preferencePending: boolean;
+  snoozeOpen: boolean;
 }) {
   const { t } = useT("collaboration");
+  const { t: inboxT } = useT("inbox");
   const locale = useLocale();
   const timeAgo = useTimeAgo();
   const notificationLabel = useCollaborationNotificationLabel();
@@ -589,6 +751,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
     ? updateIssue.variables.action
     : undefined;
   const isArchivedView = destination.inboxFilter === "archived";
+  const isSnoozedView = destination.inboxFilter === "snoozed";
   const unread = confirmedSingle
     ? confirmedSingle.read_at === null
     : confirmedIssueAction === "read"
@@ -628,11 +791,32 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
     anchor: canOpen && !linkHandoffId && linkTarget.source_kind === "body" ? "description" : undefined,
   });
 
-  const attention = !isArchivedView ? group.attention : null;
+  const attention = !isArchivedView && !isSnoozedView ? group.attention : null;
   const isBlockedAttention = attention?.priority === "blocked";
   const isWaitingAttention = attention?.priority === "waiting";
   const actionable = attention !== null;
   const date = new Date(item.created_at);
+  const pinLabel = group.pinnedAt ? inboxT(($) => $.pin.unpin) : inboxT(($) => $.pin.pin);
+  const snoozeLabel = isSnoozedView ? inboxT(($) => $.snooze.change_time_menu) : inboxT(($) => $.snooze.menu);
+  const rowActions: RowActionItem[][] = canOpen ? [[{
+    key: "pin-toggle",
+    icon: group.pinnedAt ? <PinOff className="size-4" /> : <Pin className="size-4" />,
+    label: pinLabel,
+    onSelect: onTogglePin,
+    disabled: preferencePending,
+  }], ...(!isArchivedView ? [[{
+    key: "snooze",
+    icon: <Clock className="size-4" />,
+    label: snoozeLabel,
+    onSelect: () => onSnooze(root.current),
+    disabled: preferencePending,
+  }, ...(isSnoozedView ? [{
+    key: "remind-now",
+    icon: <BellRing className="size-4" />,
+    label: inboxT(($) => $.snooze.remind_now),
+    onSelect: onUnsnooze,
+    disabled: preferencePending,
+  }] : [])]] : [])] : [];
 
   async function change(action: "read" | "archive" | "unarchive") {
     if (isPending) return;
@@ -728,6 +912,38 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
                 <Check aria-hidden="true" className="size-3.5" />
               </Button>
             )}
+            {canOpen && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={pinLabel}
+                aria-pressed={group.pinnedAt !== null}
+                title={pinLabel}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={preferencePending}
+                onClick={onTogglePin}
+              >
+                {group.pinnedAt ? <PinOff aria-hidden="true" className="size-3.5" /> : <Pin aria-hidden="true" className="size-3.5" />}
+              </Button>
+            )}
+            {canOpen && !isArchivedView && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-collaboration-snooze-trigger=""
+                aria-label={snoozeLabel}
+                title={snoozeLabel}
+                aria-haspopup="dialog"
+                aria-expanded={snoozeOpen}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={preferencePending}
+                onClick={(event) => onSnooze(event.currentTarget)}
+              >
+                <Clock aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
             {!archived && (
               <Button
                 type="button"
@@ -740,6 +956,20 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
                 onClick={() => void change("archive")}
               >
                 <Archive aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
+            {isSnoozedView && canOpen && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={inboxT(($) => $.snooze.remind_now)}
+                title={inboxT(($) => $.snooze.remind_now)}
+                className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                disabled={preferencePending}
+                onClick={onUnsnooze}
+              >
+                <BellRing aria-hidden="true" className="size-3.5" />
               </Button>
             )}
             {isArchivedView && archived && (
@@ -757,6 +987,8 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
               </Button>
             )}
           </div>
+          {rowActions.length > 0 && <RowActionsMenu label={inboxT(($) => $.list.actions_aria)} groups={rowActions}
+            triggerClassName="pointer-coarse:size-11" contentClassName="[@media(pointer:coarse)]:[&_[role=menuitem]]:min-h-11" />}
           {canOpen && group.issueStatus && (
             <StatusPill
               status={group.issueStatus}
@@ -777,6 +1009,12 @@ function NotificationRow({ scope, group, query, destination, onActionSettled }: 
           )}
           {canOpen && group.workspaceName && (
             <span className="truncate text-micro text-muted-foreground">· {group.workspaceName}</span>
+          )}
+          {isSnoozedView && group.snoozedUntil && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-micro tabular-nums" title={group.snoozeNote ?? undefined}>
+              <Clock aria-hidden="true" className="size-3" />
+              {inboxT(($) => $.snooze.remind_at, { time: formatInboxReminderTime(group.snoozedUntil, locale) })}
+            </span>
           )}
         </div>
         <time dateTime={item.created_at} title={date.toLocaleString(locale)} className="shrink-0 whitespace-nowrap tabular-nums">

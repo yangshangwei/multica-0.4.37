@@ -22,7 +22,7 @@ describe("scope history", () => {
     expect(useScopeHistoryStore.getState().recentInboxPath).toBeNull();
     expect(useScopeHistoryStore.getState().inboxPaths).toEqual({});
   });
-  it.each(["unread", "all", "archived"])("resumes the exact %s notification selection after workspace navigation", (filter) => {
+  it.each(["unread", "all", "snoozed", "archived"])("resumes the exact %s notification selection after workspace navigation", (filter) => {
     const store = useScopeHistoryStore.getState();
     store.setOwner(owner);
     const notification = "00000000-0000-4000-8000-000000000002";

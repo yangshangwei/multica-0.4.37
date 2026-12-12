@@ -73,6 +73,44 @@ func Lock(ctx context.Context, tx pgx.Tx, g Group) (State, error) {
 	if err := LockScope(ctx, tx, g.WorkspaceID, g.RecipientID, g.RecipientType); err != nil {
 		return State{}, err
 	}
+	return lockGroup(ctx, tx, g)
+}
+
+// LockReminder is Lock for callers that also serve collaboration recipients.
+// A workspace member takes the ordinary fences. A recipient outside the
+// workspace may hold issue state only while an active participant of it.
+func LockReminder(ctx context.Context, tx pgx.Tx, g Group) (State, error) {
+	err := LockScope(ctx, tx, g.WorkspaceID, g.RecipientID, g.RecipientType)
+	memberMissing := errors.Is(err, pgx.ErrNoRows) && g.Kind == "issue" && g.RecipientType == "member"
+	if err != nil && !memberMissing {
+		return State{}, err
+	}
+	if memberMissing {
+		// Same issue -> collaboration -> participant order as collaboration
+		// writes, so a concurrent participant revoke serializes with this one.
+		q := db.New(tx)
+		issue, err := q.LockCollaborationIssue(ctx, g.ID)
+		if err != nil {
+			return State{}, err
+		}
+		if issue.WorkspaceID != g.WorkspaceID {
+			return State{}, pgx.ErrNoRows
+		}
+		if _, err = q.LockIssueCollaboration(ctx, g.ID); err != nil {
+			return State{}, err
+		}
+		participant, err := q.LockCollaborationParticipant(ctx, db.LockCollaborationParticipantParams{IssueID: g.ID, UserID: g.RecipientID})
+		if err != nil {
+			return State{}, err
+		}
+		if participant.RevokedAt.Valid {
+			return State{}, pgx.ErrNoRows
+		}
+	}
+	return lockGroup(ctx, tx, g)
+}
+
+func lockGroup(ctx context.Context, tx pgx.Tx, g Group) (State, error) {
 	key := "inbox-snooze:" + util.UUIDToString(g.WorkspaceID) + ":" + g.RecipientType + ":" + util.UUIDToString(g.RecipientID) + ":" + g.Kind + ":" + util.UUIDToString(g.ID)
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, key); err != nil {
 		return State{}, err
@@ -109,7 +147,9 @@ func Now(ctx context.Context, tx pgx.Tx) (time.Time, error) {
 
 func Active(ctx context.Context, tx pgx.Tx, g Group) (bool, error) {
 	var active bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM inbox_item i WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND archived=false AND CASE WHEN issue_id IS NULL THEN 'item' ELSE 'issue' END=$4 AND COALESCE(issue_id,id)=$5)`, g.args()...).Scan(&active)
+	err := tx.QueryRow(ctx, `SELECT
+ EXISTS(SELECT 1 FROM inbox_item i WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND archived=false AND CASE WHEN issue_id IS NULL THEN 'item' ELSE 'issue' END=$4 AND COALESCE(issue_id,id)=$5)
+ OR ($2='member' AND $4='issue' AND EXISTS(SELECT 1 FROM collaboration_notification n WHERE n.issue_id=$5 AND n.recipient_user_id=$3 AND n.archived_at IS NULL AND n.kind<>'removed'))`, g.args()...).Scan(&active)
 	if err != nil || !active || g.Kind != "issue" {
 		return active, err
 	}
@@ -129,6 +169,11 @@ func Remind(ctx context.Context, tx pgx.Tx, state *State, at time.Time, reason s
 	g := ForState(*state)
 	if _, err := tx.Exec(ctx, `UPDATE inbox_item SET read=false WHERE id=(SELECT id FROM inbox_item WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND archived=false AND CASE WHEN issue_id IS NULL THEN 'item' ELSE 'issue' END=$4 AND COALESCE(issue_id,id)=$5 ORDER BY created_at DESC,id DESC LIMIT 1)`, g.args()...); err != nil {
 		return err
+	}
+	if g.Kind == "issue" && g.RecipientType == "member" {
+		if _, err := tx.Exec(ctx, `UPDATE collaboration_notification SET read_at=NULL WHERE id=(`+latestCollaborationNotification+`)`, g.ID, g.RecipientID); err != nil {
+			return err
+		}
 	}
 	InvalidateUndo(state)
 	state.SnoozedUntil = pgtype.Timestamptz{}
@@ -164,14 +209,20 @@ func Clear(state *State) {
 	state.Note = ""
 }
 
+const latestCollaborationNotification = `SELECT id FROM collaboration_notification
+ WHERE issue_id=$1 AND recipient_user_id=$2 AND archived_at IS NULL AND kind<>'removed'
+ ORDER BY created_at DESC,id DESC LIMIT 1`
+
 type snapshot struct {
-	Until      pgtype.Timestamptz `json:"until"`
-	At         pgtype.Timestamptz `json:"at"`
-	Watermark  pgtype.Int8        `json:"watermark"`
-	RemindedAt pgtype.Timestamptz `json:"reminded_at"`
-	Reason     pgtype.Text        `json:"reason"`
-	Note       string             `json:"note,omitempty"`
-	Reads      map[string]bool    `json:"reads,omitempty"`
+	Until               pgtype.Timestamptz `json:"until"`
+	At                  pgtype.Timestamptz `json:"at"`
+	Watermark           pgtype.Int8        `json:"watermark"`
+	RemindedAt          pgtype.Timestamptz `json:"reminded_at"`
+	Reason              pgtype.Text        `json:"reason"`
+	Note                string             `json:"note,omitempty"`
+	Reads               map[string]bool    `json:"reads,omitempty"`
+	CollaborationReadID pgtype.UUID        `json:"collaboration_read_id,omitempty"`
+	CollaborationReadAt *time.Time         `json:"collaboration_read_at,omitempty"`
 }
 
 func capture(ctx context.Context, tx pgx.Tx, state State, reads bool) ([]byte, error) {
@@ -185,6 +236,12 @@ func capture(ctx context.Context, tx pgx.Tx, state State, reads bool) ([]byte, e
 		}
 		if err == nil {
 			s.Reads = map[string]bool{util.UUIDToString(id): read}
+		}
+		if state.GroupKind == "issue" && state.RecipientType == "member" {
+			err = tx.QueryRow(ctx, `SELECT id,read_at FROM collaboration_notification WHERE id=(`+latestCollaborationNotification+`) FOR UPDATE`, state.GroupID, state.RecipientID).Scan(&s.CollaborationReadID, &s.CollaborationReadAt)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
 		}
 	}
 	return json.Marshal(s)
@@ -307,6 +364,11 @@ func Undo(ctx context.Context, tx pgx.Tx, state *State, token pgtype.UUID) error
 		g := ForState(*state)
 		args := append(g.args(), id, read)
 		if _, err = tx.Exec(ctx, `UPDATE inbox_item SET read=$7 WHERE workspace_id=$1 AND recipient_type=$2 AND recipient_id=$3 AND archived=false AND CASE WHEN issue_id IS NULL THEN 'item' ELSE 'issue' END=$4 AND COALESCE(issue_id,id)=$5 AND id=$6`, args...); err != nil {
+			return err
+		}
+	}
+	if prior.CollaborationReadID.Valid && prior.CollaborationReadAt != nil {
+		if _, err = tx.Exec(ctx, `UPDATE collaboration_notification SET read_at=$4 WHERE id=$1 AND issue_id=$2 AND recipient_user_id=$3 AND archived_at IS NULL AND read_at IS NULL`, prior.CollaborationReadID, state.GroupID, state.RecipientID, prior.CollaborationReadAt); err != nil {
 			return err
 		}
 	}
@@ -552,7 +614,17 @@ func Payload(state State) map[string]any {
 // Normal application cleanup also removes these rows inside its transaction.
 func CleanupUnavailable(ctx context.Context, executor db.DBTX) error {
 	for _, table := range []string{"inbox_critical_source", "inbox_snooze"} {
-		_, err := executor.Exec(ctx, fmt.Sprintf(`DELETE FROM %s s WHERE NOT EXISTS(SELECT 1 FROM workspace w WHERE w.id=s.workspace_id) OR (s.recipient_type='member' AND NOT EXISTS(SELECT 1 FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.workspace_id=s.workspace_id AND m.user_id=s.recipient_id)) OR (s.group_kind='issue' AND NOT EXISTS(SELECT 1 FROM issue i WHERE i.id=s.group_id AND i.workspace_id=s.workspace_id)) OR (s.group_kind='item' AND NOT EXISTS(SELECT 1 FROM inbox_item i WHERE i.id=s.group_id AND i.workspace_id=s.workspace_id AND i.recipient_id=s.recipient_id AND i.recipient_type=s.recipient_type))`, table))
+		membership := `NOT EXISTS (SELECT 1 FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.workspace_id=s.workspace_id AND m.user_id=s.recipient_id)`
+		if table == "inbox_snooze" {
+			membership = `NOT EXISTS (SELECT 1 FROM "user" u WHERE u.id=s.recipient_id AND (
+              EXISTS (SELECT 1 FROM member m WHERE m.workspace_id=s.workspace_id AND m.user_id=u.id)
+              OR (s.group_kind='issue' AND EXISTS (SELECT 1 FROM issue_participant p WHERE p.issue_id=s.group_id AND p.user_id=u.id AND p.revoked_at IS NULL))))`
+		}
+		_, err := executor.Exec(ctx, fmt.Sprintf(`DELETE FROM %s s WHERE
+ NOT EXISTS (SELECT 1 FROM workspace w WHERE w.id=s.workspace_id)
+ OR (s.recipient_type='member' AND %s)
+ OR (s.group_kind='issue' AND NOT EXISTS (SELECT 1 FROM issue i WHERE i.id=s.group_id AND i.workspace_id=s.workspace_id))
+	 OR (s.group_kind='item' AND NOT EXISTS (SELECT 1 FROM inbox_item i WHERE i.id=s.group_id AND i.workspace_id=s.workspace_id AND i.recipient_id=s.recipient_id AND i.recipient_type=s.recipient_type))`, table, membership))
 		if err != nil {
 			return err
 		}
