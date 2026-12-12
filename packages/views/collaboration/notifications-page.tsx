@@ -57,6 +57,7 @@ import { CollaborationSelectionHost } from "./collaboration-selection-host";
 import { recoverFocus } from "./focus";
 import { InboxSnoozePicker, type SnoozePickerTarget } from "../inbox/components/inbox-snooze-picker";
 import { formatInboxReminderTime } from "../inbox/components/inbox-reminder-time";
+import { InboxMessagePreview } from "../inbox/components/inbox-message-preview";
 import { useCollaborationLabels } from "./labels";
 import { useCollaborationNotificationLabel } from "./notifications";
 import { CollaborationQueryState } from "./query-state";
@@ -792,6 +793,9 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
   });
 
   const attention = !isArchivedView && !isSnoozedView ? group.attention : null;
+  const title = canOpen ? item.issue_title : t(($) => $.page.notificationUnavailable);
+  const summary = item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind);
+  const attentionReason = attention ? t(($) => $.notifications.attention.reasons[attention.reason]) : "";
   const isBlockedAttention = attention?.priority === "blocked";
   const isWaitingAttention = attention?.priority === "waiting";
   const actionable = attention !== null;
@@ -841,7 +845,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
     onActionSettled(rowStaysInView ? root.current : null);
   }
 
-  return (
+  const row = (
     <li
       ref={root}
       {...rowLink(href)}
@@ -867,6 +871,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
             <AppLink
               href={href}
               {...rowLinkInteractiveProps}
+              data-inbox-preview=""
               aria-current={selected ? "true" : undefined}
               aria-describedby={attention ? `${attentionId} ${metadataId}` : metadataId}
               className={cn(
@@ -874,7 +879,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
                 selected ? "font-semibold text-foreground" : (unread || actionable) ? "font-medium text-foreground" : "text-muted-foreground",
               )}
             >
-              {canOpen ? item.issue_title : t(($) => $.page.notificationUnavailable)}
+              {title}
             </AppLink>
           </div>
           {attention && (
@@ -887,8 +892,8 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
               >
                 {t(($) => $.notifications.attention.badges[attention.reason])}
               </span>
-              <span className="min-w-0 truncate text-caption text-muted-foreground">
-                {t(($) => $.notifications.attention.reasons[attention.reason])}
+              <span data-inbox-preview="" className="min-w-0 truncate text-caption text-muted-foreground">
+                {attentionReason}
               </span>
             </div>
           )}
@@ -999,7 +1004,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
       </div>
       <div className="mt-1 flex min-w-0 items-center justify-between gap-2 pl-3 text-caption text-muted-foreground">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <p id={metadataId} className="truncate">{item.is_mention ? t(($) => $.notifications.mention) : notificationLabel(item.kind)}</p>
+          <p id={metadataId} data-inbox-preview="" className="truncate">{summary}</p>
           {group.count > 1 && (
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-micro font-medium tabular-nums text-muted-foreground">
               {unread && !isArchivedView && group.unreadCount > 0
@@ -1008,7 +1013,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
             </span>
           )}
           {canOpen && group.workspaceName && (
-            <span className="truncate text-micro text-muted-foreground">· {group.workspaceName}</span>
+            <span data-inbox-preview="" className="truncate text-micro text-muted-foreground">· {group.workspaceName}</span>
           )}
           {isSnoozedView && group.snoozedUntil && (
             <span className="inline-flex shrink-0 items-center gap-1 text-micro tabular-nums" title={group.snoozeNote ?? undefined}>
@@ -1022,7 +1027,7 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
         </time>
       </div>
       {informationHandoffId && informationPreview && (
-        <p className="mt-2 line-clamp-3 pl-3 text-body text-foreground [overflow-wrap:anywhere]">{informationPreview}</p>
+        <p data-inbox-preview="" className="mt-2 line-clamp-3 pl-3 text-body text-foreground [overflow-wrap:anywhere]">{informationPreview}</p>
       )}
       {isPending && (
         <p role="status" className="mt-2 pl-3 text-caption text-muted-foreground">
@@ -1059,5 +1064,16 @@ function NotificationRow({ scope, group, query, destination, onActionSettled, on
         </div>
       )}
     </li>
+  );
+
+  if (!canOpen) return row;
+  return (
+    <InboxMessagePreview
+      title={title}
+      metadata={[summary, group.workspaceName, attentionReason].filter(Boolean).join(" · ")}
+      detail={informationPreview}
+    >
+      {row}
+    </InboxMessagePreview>
   );
 }

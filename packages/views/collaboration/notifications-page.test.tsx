@@ -96,6 +96,24 @@ function row(id: string) {
   return within(element);
 }
 
+it("previews a line-clamped information exchange without opening or reading it", async () => {
+  const message = "Please include the numeric codes and the source of each value.";
+  const item = notification({ kind: "information_returned", information_handoff_id: bodyId, information_preview: message });
+  const fetch = vi.fn(async (_input: string, _options?: RequestInit) => page([item]));
+  vi.stubGlobal("fetch", withHumanDeliveryContract(fetch));
+  const view = mount();
+  const preview = await screen.findByText(message);
+  Object.defineProperties(preview, { clientHeight: { value: 60 }, scrollHeight: { value: 100 } });
+
+  await userEvent.hover(preview);
+  const tooltip = await screen.findByRole("tooltip");
+  expect(tooltip).toHaveTextContent("Shared issue");
+  expect(tooltip).toHaveTextContent(message);
+  expect(view.push).not.toHaveBeenCalled();
+  expect(detailMount).not.toHaveBeenCalled();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
 it("opens the exact information exchange from its preview without marking the notification read", async () => {
   const item = notification({ kind: "information_returned", information_handoff_id: bodyId, information_preview: "Only numeric codes are needed." });
   const fetch = vi.fn(async (_input: string, _options?: RequestInit) => page([item], "all"));

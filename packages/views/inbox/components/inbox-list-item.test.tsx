@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
@@ -71,7 +71,9 @@ vi.mock("../../common/actor-avatar", () => ({
     />
   ),
 }));
-vi.mock("./inbox-detail-label", () => ({ InboxDetailLabel: () => null }));
+vi.mock("./inbox-detail-label", () => ({
+  InboxDetailLabel: ({ item }: { item: InboxItem }) => <span>{item.body}</span>,
+}));
 const { translate } = vi.hoisted(() => {
   const namespacePaths = new WeakMap<object, string>();
   const makeNamespace = (path: string): object => {
@@ -168,6 +170,81 @@ function renderRow(props: {
 
 const unreadDot = (container: HTMLElement) => container.querySelector(".bg-brand");
 const title = (container: HTMLElement) => container.querySelector(".truncate");
+
+describe("InboxListItem message preview", () => {
+  it("previews a clipped comment without selecting the row", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const body = "Please keep the release notes and migration instructions together.";
+    renderRow({ item: item({ body }), view: "inbox", onClick });
+    const detail = screen.getByText(body).closest("p")!;
+    Object.defineProperties(detail, { clientWidth: { value: 110 }, scrollWidth: { value: 430 } });
+
+    await user.hover(detail);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    const preview = await screen.findByRole("tooltip");
+    expect(preview).toHaveTextContent("Issue title");
+    expect(preview).toHaveTextContent(body);
+    expect(onClick).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(preview).not.toBeInTheDocument());
+    await user.click(detail);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("shows a clipped title on keyboard focus and dismisses it on activation", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    renderRow({ item: item(), view: "inbox", onClick });
+    const button = screen.getByRole("button", { name: "Issue title" });
+    Object.defineProperties(button, { clientWidth: { value: 60 }, scrollWidth: { value: 100 } });
+    await user.tab();
+    expect(button).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Issue title");
+    await user.keyboard("{Enter}");
+    expect(onClick).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+    await user.click(button);
+    await user.tab();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await user.tab({ shift: true });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Issue title");
+  });
+
+  it("rechecks clipping after moving from an action to the title within one row", async () => {
+    renderRow({ item: item(), view: "inbox" });
+    const action = screen.getByRole("button", { name: "label" });
+    const button = screen.getByRole("button", { name: "Issue title" });
+    Object.defineProperties(button, { clientWidth: { value: 60 }, scrollWidth: { value: 100 } });
+    vi.useFakeTimers();
+    try {
+      fireEvent.mouseOver(action);
+      fireEvent.mouseEnter(screen.getByRole("listitem"));
+      fireEvent.mouseMove(action);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      fireEvent.mouseOver(button, { relatedTarget: action });
+      fireEvent.mouseMove(button);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.getByRole("tooltip")).toHaveTextContent("Issue title");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a fully visible message alone", async () => {
+    renderRow({ item: item(), view: "inbox" });
+    vi.useFakeTimers();
+    try {
+      fireEvent.mouseEnter(screen.getByRole("listitem"));
+      fireEvent.mouseMove(screen.getByRole("button", { name: "Issue title" }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe("InboxListItem unread affordance", () => {
   it("marks an unread row in the main inbox", () => {

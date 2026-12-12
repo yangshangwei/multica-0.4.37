@@ -12,6 +12,7 @@ import { Archive, ArchiveRestore, Clock } from "lucide-react";
 import type { InboxItem } from "@multica/core/types";
 import type { InboxView } from "./inbox-view";
 import { InboxDetailLabel } from "./inbox-detail-label";
+import { InboxMessagePreview } from "./inbox-message-preview";
 import { getInboxDisplayTitle, getInboxDestination } from "./inbox-display";
 import { useInboxContextMenu, useInboxRowActions } from "./inbox-context-menu";
 import { useStatusLabel } from "../../issues/utils/status-label";
@@ -124,8 +125,17 @@ export function InboxListItem({
   const attentionLabel = attention
     ? t(($) => $.list.attention.badges[attention.reason])
     : "";
+  const snoozeNote = item.snooze_note ? ` · ${item.snooze_note}` : "";
+  const detail = view === "snoozed" && reminderTime ? (
+    <>{t(($) => $.snooze.remind_at, { time: reminderTime })}{snoozeNote}</>
+  ) : (
+    <>
+      {item.reminded_at && showUnread && <span>{t(($) => $.snooze.reminder)}{snoozeNote} · </span>}
+      <InboxDetailLabel item={item} />
+    </>
+  );
 
-  return (
+  const row = (
     // The title selects this notification. Other row controls remain siblings
     // rather than descendants of a button/listbox option, where assistive
     // technology can lose their independent semantics.
@@ -187,6 +197,7 @@ export function InboxListItem({
             <button
               ref={attachSelection}
               type="button"
+              data-inbox-preview=""
               data-inbox-selection={item.id}
               data-inbox-focus-key={groupKey}
               data-inbox-focus-control="selection"
@@ -209,7 +220,7 @@ export function InboxListItem({
               )}>
                 {attentionLabel}
               </span>
-              <span className="min-w-0 truncate text-caption text-muted-foreground">{attentionReason}</span>
+              <span data-inbox-preview="" className="min-w-0 truncate text-caption text-muted-foreground">{attentionReason}</span>
             </div>
           )}
           </div>
@@ -294,10 +305,8 @@ export function InboxListItem({
           </div>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p id={detailId} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
-            {view === "snoozed" && reminderTime
-              ? <>{t(($) => $.snooze.remind_at, { time: reminderTime })}{item.snooze_note ? ` · ${item.snooze_note}` : ""}</>
-              : <>{item.reminded_at && showUnread && <span>{t(($) => $.snooze.reminder)}{item.snooze_note ? ` · ${item.snooze_note}` : ""} · </span>}<InboxDetailLabel item={item} /></>}
+          <p id={detailId} data-inbox-preview="" className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
+            {detail}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {/* Badge only, no hover card (MUL-5189). "An agent is on this"
@@ -318,5 +327,11 @@ export function InboxListItem({
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <InboxMessagePreview title={displayTitle} metadata={attentionReason} detail={detail}>
+      {row}
+    </InboxMessagePreview>
   );
 }
